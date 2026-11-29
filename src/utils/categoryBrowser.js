@@ -14,16 +14,106 @@
   const MAIN_CATEGORY_CATALOG = Object.freeze([
     { id: "custom-packs", label: "فئاتي الخاصة", icon: "✨", color: "#f59e0b" },
     { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899" },
-    { id: "jordan-arab", label: "الأردن والعرب وإسلاميات", icon: "🇯🇴", color: "#ef4444" },
+    { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444" },
+    { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6" },
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
     { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6" },
     { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899" },
-    { id: "sports-life", label: "رياضة ولايف ستايل", icon: "⚽", color: "#10b981" },
+    { id: "sports", label: "الرياضة", icon: "⚽", color: "#10b981" },
+    { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
     { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
     { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
     { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316" },
     { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8" }
   ]);
+
+  /* =========================================================
+     الفرز التلقائي الذكي (Smart Mapping) لفصل المجموعات المدمجة القديمة:
+     - jordan-arab  -> jordan (الأردن 🇯🇴) / islamic (إسلاميات 🕌)
+     - sports-life  -> sports (الرياضة ⚽) / lifestyle (لايف ستايل ✨)
+     ========================================================= */
+  const ISLAMIC_CATEGORY_IDS = new Set([
+    "sh2-isl",
+    "sh12-prophets",
+    "sh18-sahaba",
+    "sh18-battles",
+    "sh18-quran",
+    "sh18-andalus",
+    "sh18-ramadan",
+    "sh18-scholars",
+    "bank-islamic"
+  ]);
+
+  const JORDAN_CATEGORY_IDS = new Set([
+    "sh2-jo",
+    "sh8-jo-dial",
+    "sh12-amman",
+    "sh18-jo-gov",
+    "sh18-badia",
+    "sh7-arab-geo",
+    "sh18-dialects",
+    "sh18-leaders",
+    "jordan",
+    "bank-jordan"
+  ]);
+
+  const SPORTS_CATEGORY_IDS = new Set([
+    "sh3-fb",
+    "sh6-sports",
+    "sh17-wc",
+    "sh17-ucl",
+    "sh17-arab-fb",
+    "sh17-fb-rec",
+    "sh17-combat",
+    "sh17-f1",
+    "sh17-fitness",
+    "sports"
+  ]);
+
+  const LIFESTYLE_CATEGORY_IDS = new Set([
+    "sh2-food",
+    "sh2-cars",
+    "sh13-coffee",
+    "sh13-perfume",
+    "sh17-sweets",
+    "sh17-spices",
+    "sh17-luxury",
+    "sh17-traffic",
+    "bank-cars"
+  ]);
+
+  const ISLAMIC_KEYWORDS_RE =
+    /(اسلام|قران|سيره|صحاب|انبياء|نبوه|غزوات|غزوه|فقه|رمضان|حديث|تفسير|اندلس|مسلم|عبادات|زكاه|حج|خلفاء|عقيده|شريعه|islamic|quran|sahaba|prophets|ramadan|battles|scholars|andalus)/i;
+  const JORDAN_KEYWORDS_RE =
+    /(اردن|عمان|اربد|عقبه|بتراء|باديه|شاميه|محافظات|تراث|لهجات|وطن عربي|قاده عرب|jordan|amman|badia|jo-)/i;
+  const SPORTS_KEYWORDS_RE =
+    /(رياض|كره قدم|كاس العالم|دوري ابطال|اولمبياد|مصارع|ملاكم|قتال|فورمولا|رالي|لياق|كمال اجسام|انديه|منتخب|ملاعب|انتقالات|تنس|سباح|سله|sports|football|ufc|wwe|ucl|f1|fitness|-fb)/i;
+  const LIFESTYLE_KEYWORDS_RE =
+    /(قهو|اكل|مطابخ|طبخ|حلويات|توابل|بهار|اعشاب|سيار|موض|عطور|ساعات|مجوهرات|احجار كريمه|سفر|سياح|طيران|مرور|قياد|لايف ستايل|food|cars|coffee|perfume|sweets|spices|luxury|traffic|lifestyle)/i;
+
+  function classifyLegacyMergedGroup(rawGroupId, cat) {
+    const g = String(rawGroupId || "").trim().toLowerCase();
+    const id = cat && typeof cat.id === "string" ? cat.id.trim().toLowerCase() : "";
+    const text = normalizeArabicSearch(`${id} ${(cat && cat.name) || ""} ${(cat && cat.description) || ""}`);
+
+    if (g === "jordan-arab" || normalizeArabicSearch(g) === "الاردن والعرب واسلاميات") {
+      if (ISLAMIC_CATEGORY_IDS.has(id)) return "islamic";
+      if (JORDAN_CATEGORY_IDS.has(id)) return "jordan";
+      if (ISLAMIC_KEYWORDS_RE.test(text)) return "islamic";
+      if (JORDAN_KEYWORDS_RE.test(text)) return "jordan";
+      return "jordan";
+    }
+
+    if (g === "sports-life" || normalizeArabicSearch(g) === "رياضه ولايف ستايل") {
+      if (SPORTS_CATEGORY_IDS.has(id)) return "sports";
+      if (LIFESTYLE_CATEGORY_IDS.has(id)) return "lifestyle";
+      if (SPORTS_KEYWORDS_RE.test(text)) return "sports";
+      if (LIFESTYLE_KEYWORDS_RE.test(text)) return "lifestyle";
+      return "lifestyle";
+    }
+
+    return rawGroupId;
+  }
 
   const FALLBACK_MOVIES_SERIES_SUBGROUPS = Object.freeze([
     Object.freeze({ id: "egyptian-art", label: "الفن المصري", icon: "🇪🇬", color: "#f59e0b", parentMainId: "movies-series" }),
@@ -256,25 +346,28 @@
       return resolveThemeEntry(subGroupMeta.parentMainId);
     }
 
-    // 3) حقل mainCategory / section صريح من الشيت (يدعم الدول العربية الـ 22 والفئات الموسّعة أو أي قسم جديد)
+    // 3) حقل mainCategory / section صريح من الشيت (مع فرز تلقائي للمجموعات المدمجة القديمة إن وُجدت)
     const rawExplicit =
       (typeof cat.mainCategory === "string" && cat.mainCategory.trim()) ||
       (typeof cat.section === "string" && cat.section.trim()) ||
       "";
     if (rawExplicit) {
-      return resolveThemeEntry(rawExplicit, cat.mainIcon || "");
+      const mappedExplicit = classifyLegacyMergedGroup(rawExplicit, cat);
+      return resolveThemeEntry(mappedExplicit, cat.mainIcon || "");
     }
 
-    // 4) حقل group صريح من الشيت أو البيانات المحلية
+    // 4) حقل group صريح من الشيت أو البيانات المحلية (يدعم jordan, islamic, sports, lifestyle ويفصل jordan-arab و sports-life تلقائياً)
     const rawGroup = typeof cat.group === "string" ? cat.group.trim() : "";
     if (rawGroup) {
-      return resolveThemeEntry(rawGroup, cat.mainIcon || "");
+      const mappedGroup = classifyLegacyMergedGroup(rawGroup, cat);
+      return resolveThemeEntry(mappedGroup, cat.mainIcon || "");
     }
 
     // 5) الاعتماد على resolveCategoryGroup الحالي إن كان موجوداً
     const groupId = typeof resolveGroupFn === "function" ? resolveGroupFn(cat) : cat.group;
     if (groupId) {
-      return resolveThemeEntry(groupId);
+      const mappedFallback = classifyLegacyMergedGroup(groupId, cat);
+      return resolveThemeEntry(mappedFallback);
     }
 
     // 6) أي فئة بدون فئة رئيسية -> منوّعات عامة
@@ -634,6 +727,7 @@
     isCustomCategory,
     resolveSubGroupInfo,
     getSubGroupsForMain,
+    classifyLegacyMergedGroup,
     resolveMainCategoryInfo,
     resolveMainCategoryId,
     buildMainCategoryGroups,

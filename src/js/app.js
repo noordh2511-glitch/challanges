@@ -56,11 +56,13 @@
   const CATEGORY_GROUPS = [
     { id: "all", label: "الكل", icon: "✨" },
     { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬" },
-    { id: "jordan-arab", label: "الأردن والعرب وإسلاميات", icon: "🇯🇴" },
+    { id: "jordan", label: "الأردن", icon: "🇯🇴" },
+    { id: "islamic", label: "إسلاميات", icon: "🕌" },
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍" },
     { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬" },
     { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬" },
-    { id: "sports-life", label: "رياضة ولايف ستايل", icon: "⚽" },
+    { id: "sports", label: "الرياضة", icon: "⚽" },
+    { id: "lifestyle", label: "لايف ستايل", icon: "✨" },
     { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩" },
     { id: "visual", label: "تحديات بصرية وصور", icon: "👁️" },
     { id: "charades", label: "من غير كلام", icon: "🎭" }
@@ -74,11 +76,13 @@
 
   const GROUP_FALLBACK_COLORS = {
     "movies-series": "#ec4899",
-    "jordan-arab": "#ef4444",
+    jordan: "#ef4444",
+    islamic: "#14b8a6",
     "culture-geo": "#06b6d4",
     "science-tech": "#8b5cf6",
     entertainment: "#ec4899",
-    "sports-life": "#10b981",
+    sports: "#10b981",
+    lifestyle: "#f59e0b",
     puzzles: "#f59e0b",
     visual: "#6366f1",
     charades: "#f97316"
@@ -101,15 +105,27 @@
   const VISUAL_GROUP_MODES = new Set(["blur", "zoom", "spot-diff", "memory", "multi-image"]);
 
   const CATEGORY_GROUP_ID_FALLBACK = {
-    "jordan-arab": [
+    jordan: [
       "sh2-jo",
       "sh12-amman",
       "sh8-jo-dial",
       "sh7-arab-geo",
+      "sh18-jo-gov",
+      "sh18-badia",
+      "sh18-dialects",
+      "sh18-leaders",
+      "jordan",
+      "bank-jordan"
+    ],
+    islamic: [
       "sh2-isl",
       "sh12-prophets",
-      "jordan",
-      "bank-jordan",
+      "sh18-sahaba",
+      "sh18-battles",
+      "sh18-quran",
+      "sh18-andalus",
+      "sh18-ramadan",
+      "sh18-scholars",
       "bank-islamic"
     ],
     "culture-geo": [
@@ -153,14 +169,27 @@
       "sh7-gaming",
       "sh11-lyrics"
     ],
-    "sports-life": [
+    sports: [
       "sh3-fb",
       "sh6-sports",
+      "sh17-wc",
+      "sh17-ucl",
+      "sh17-arab-fb",
+      "sh17-fb-rec",
+      "sh17-combat",
+      "sh17-f1",
+      "sh17-fitness",
+      "sports"
+    ],
+    lifestyle: [
       "sh2-cars",
       "sh2-food",
       "sh13-coffee",
       "sh13-perfume",
-      "sports",
+      "sh17-sweets",
+      "sh17-spices",
+      "sh17-luxury",
+      "sh17-traffic",
       "bank-cars"
     ],
     puzzles: [
@@ -208,16 +237,16 @@
 
   const CATEGORY_NAME_TO_GROUP_MAP = new Map(
     [
-      ["رياضة", "sports-life"],
+      ["رياضة", "sports"],
       ["ألغاز وأمثال", "puzzles"],
       ["معلومات عامة", "culture-geo"],
-      ["الأردن", "jordan-arab"],
-      ["الأردن ومعالمه", "jordan-arab"],
-      ["ثقافة إسلامية", "jordan-arab"],
+      ["الأردن", "jordan"],
+      ["الأردن ومعالمه", "jordan"],
+      ["ثقافة إسلامية", "islamic"],
       ["علوم", "science-tech"],
       ["تقنية", "science-tech"],
       ["طب وصحة", "science-tech"],
-      ["عالم السيارات", "sports-life"]
+      ["عالم السيارات", "lifestyle"]
     ].map(([name, groupId]) => [normalizeArabicText(name), groupId])
   );
 
@@ -229,9 +258,16 @@
     }
 
     if (typeof category.group === "string") {
-      const explicitGroup = category.group.trim().toLowerCase();
+      let explicitGroup = category.group.trim().toLowerCase();
       if (MOVIES_SERIES_SUBGROUP_IDS.has(explicitGroup)) {
         return "movies-series";
+      }
+      if (
+        (explicitGroup === "jordan-arab" || explicitGroup === "sports-life") &&
+        window.SeenJeemCategoryBrowser &&
+        typeof window.SeenJeemCategoryBrowser.classifyLegacyMergedGroup === "function"
+      ) {
+        explicitGroup = window.SeenJeemCategoryBrowser.classifyLegacyMergedGroup(explicitGroup, category);
       }
       if (VALID_CATEGORY_GROUP_IDS.has(explicitGroup)) {
         return explicitGroup;
