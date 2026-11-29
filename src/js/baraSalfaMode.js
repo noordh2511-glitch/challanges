@@ -682,7 +682,8 @@
       }
 
       if (this.phase === "setup" && window.AdInterstitialModal) {
-        await window.AdInterstitialModal.showBeforeGame({ gameName: "برا السالفة" });
+        const proceed = await window.AdInterstitialModal.showBeforeGame({ gameName: "برا السالفة" });
+        if (!proceed) return;
       }
 
       // تصفير أي أسماء فارغة وحفظ الأسماء المحلية

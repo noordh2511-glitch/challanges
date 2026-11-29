@@ -9798,9 +9798,52 @@
         </div>
         <div id="profile-modal-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
       </section>
+
+      <section class="profile-section profile-credits-section">
+        <h4 class="profile-section-title">💎 رصيد اللعب بدون إعلانات</h4>
+        <div class="profile-credits-bar">
+          <div>
+            <strong>${window.AlMaidanPlatform ? window.AlMaidanPlatform.getUnlockedGames() : 0}</strong>
+            <span>لعبة بدون إعلانات متوفرة في حسابك</span>
+          </div>
+          <button type="button" id="btn-profile-buy-cliq" class="btn btn-amber btn-xs">💎 شحن رصيد عبر كليك</button>
+        </div>
+      </section>
+
+      ${
+        isAdminAllowed()
+          ? `
+        <section class="profile-section profile-admin-hub-section">
+          <h4 class="profile-section-title">🛡️ لوحة تحكم الأدمن الشاملة (للمالك فقط)</h4>
+          <p class="platform-muted-note" style="margin:0 0 10px;">إدارة معلومات الموقع، إعدادات كليك، طلبات الدفع، اقتراحات الفئات، وسجل البلاغات مباشرة.</p>
+          <div class="profile-admin-btns">
+            <button type="button" class="btn btn-primary btn-xs" data-open-admin-dash="payments">💳 طلبات الدفع عبر كليك</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="community">💡 الاقتراحات والبلاغات</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="monetization">⚙️ إعدادات كليك والإعلانات</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="siteInfo">🌐 معلومات الموقع والاتصال</button>
+          </div>
+        </section>
+      `
+          : ""
+      }
     `;
 
     // ربط الأحداث داخل نافذة الملف الشخصي
+    const btnBuyCliq = body.querySelector("#btn-profile-buy-cliq");
+    if (btnBuyCliq) {
+      btnBuyCliq.addEventListener("click", () => {
+        closeProfileModal();
+        if (window.AlMaidanPaymentModal) window.AlMaidanPaymentModal.open();
+      });
+    }
+    body.querySelectorAll("[data-open-admin-dash]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        const tab = btn.dataset.openAdminDash || "payments";
+        closeProfileModal();
+        if (window.AlMaidanAdminDashboard) window.AlMaidanAdminDashboard.open(tab);
+      });
+    });
     let draftAvatar = currentEmoji;
     let draftAvatarType = showPhoto ? "google" : "emoji";
     let draftColor = accent;
@@ -16655,8 +16698,29 @@
       openResumeMatchPrompt(savedMatch);
     }
 
-    // 4) مزامنة وتحديث البيانات من Google Sheets في الخلفية
+    // 4) مزامنة وتحديث الأسئلة في الخلفية
     syncFromGoogleSheets(false);
+
+    // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
+    if (window.AlMaidanPlatform) {
+      window.AlMaidanPlatform.startRealtimeSync();
+    }
+    if (window.AlMaidanNotificationsUI) {
+      window.AlMaidanNotificationsUI.init();
+    }
+    if (window.AdBlockDetector) {
+      window.AdBlockDetector.init();
+    }
+
+    const bindModalTrigger = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", fn);
+    };
+    bindModalTrigger("btn-open-bug-report", () => window.AlMaidanBugReportModal && window.AlMaidanBugReportModal.open());
+    bindModalTrigger("btn-footer-bug-report", () => window.AlMaidanBugReportModal && window.AlMaidanBugReportModal.open());
+    bindModalTrigger("btn-floating-bug-report", () => window.AlMaidanBugReportModal && window.AlMaidanBugReportModal.open());
+    bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
+    bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
   }
 
   if (document.readyState === "loading") {

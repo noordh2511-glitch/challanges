@@ -650,7 +650,8 @@
       }
 
       if (window.AdInterstitialModal) {
-        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الكل" });
+        const proceed = await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الكل" });
+        if (!proceed) return;
       }
 
       this._clearAllTimers();

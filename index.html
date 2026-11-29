@@ -8,12 +8,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_AR" />
   <meta property="og:site_name" content="الميدان" />
+  <meta property="og:url" content="https://meedanplay.app" />
   <meta property="og:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
   <meta property="og:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
   <meta name="twitter:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
   <meta name="theme-color" content="#0b1228" />
+  <link rel="canonical" href="https://meedanplay.app/" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8453095755766051" crossorigin="anonymous"></script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -127,6 +130,25 @@
               aria-expanded="false"
             >
               🎚️
+            </button>
+            <button
+              type="button"
+              id="btn-unlocked-games-pill"
+              class="btn btn-gold-outline btn-xs credits-header-pill"
+              title="رصيد الألعاب بدون إعلانات — اضغط للشحن عبر كليك"
+            >
+              <span>💎</span>
+              <span id="unlocked-games-count">0</span>
+            </button>
+            <button
+              type="button"
+              id="btn-open-notifications"
+              class="btn btn-icon-only btn-sm hero-sound-btn notif-bell-btn"
+              title="الإشعارات"
+              aria-label="الإشعارات"
+            >
+              <span>🔔</span>
+              <span id="notif-unread-badge" class="notif-unread-badge" hidden>0</span>
             </button>
             <button
               type="button"
@@ -272,14 +294,55 @@
               <span>اصنع أسئلتك وصورك وأصواتك على جهازك</span>
             </div>
           </button>
+
+          <button type="button" id="btn-open-suggest-category" class="hub-quick-card">
+            <span class="hub-quick-icon" aria-hidden="true">💡</span>
+            <div class="hub-quick-text">
+              <strong>اقتراح فئة جديدة</strong>
+              <span>اقترح فئة ونُشعرك فور إضافتها</span>
+            </div>
+          </button>
+
+          <a href="/how-to-play" class="hub-quick-card hub-quick-link-card">
+            <span class="hub-quick-icon" aria-hidden="true">📖</span>
+            <div class="hub-quick-text">
+              <strong>طريقة اللعب</strong>
+              <span>شرح وقوانين جميع ألعاب المنصة</span>
+            </div>
+          </a>
+
+          <button type="button" id="btn-open-bug-report" class="hub-quick-card">
+            <span class="hub-quick-icon" aria-hidden="true">🐞</span>
+            <div class="hub-quick-text">
+              <strong>تبليغ عن مشكلة</strong>
+              <span>أرسل لنا ملاحظتك مع صورة اختيارية</span>
+            </div>
+          </button>
         </div>
 
         <footer class="hub-site-footer" aria-label="معلومات المنصة">
-          <span>© 2026 الميدان — منصة ألعاب الجمعات والتحدي</span>
-          <span class="hub-footer-sep" aria-hidden="true">•</span>
-          <a href="/privacy" class="hub-footer-link">سياسة الخصوصية</a>
+          <div class="hub-footer-links-row">
+            <a href="/how-to-play" class="hub-footer-link">📖 طريقة اللعب</a>
+            <span class="hub-footer-sep" aria-hidden="true">•</span>
+            <button type="button" id="btn-footer-suggest-category" class="hub-footer-link hub-footer-btn">💡 اقتراح فئة</button>
+            <span class="hub-footer-sep" aria-hidden="true">•</span>
+            <button type="button" id="btn-footer-bug-report" class="hub-footer-link hub-footer-btn">🐞 تبليغ عن مشكلة</button>
+            <span class="hub-footer-sep" aria-hidden="true">•</span>
+            <a href="/privacy" class="hub-footer-link">سياسة الخصوصية</a>
+            <span class="hub-footer-sep" aria-hidden="true">•</span>
+            <a href="/terms" class="hub-footer-link">شروط الاستخدام</a>
+            <span class="hub-footer-sep" aria-hidden="true">•</span>
+            <a href="/contact" class="hub-footer-link">اتصل بنا</a>
+          </div>
+          <div class="hub-footer-copy">© 2026 الميدان (meedanplay.app) — منصة ألعاب الجمعات والتحدي</div>
         </footer>
       </section>
+
+      <!-- زر عائم سريع للتبليغ عن مشكلة -->
+      <button type="button" id="btn-floating-bug-report" class="floating-bug-btn" title="تبليغ عن مشكلة" aria-label="تبليغ عن مشكلة">
+        <span aria-hidden="true">🐞</span>
+        <span class="floating-bug-label">تبليغ عن مشكلة</span>
+      </button>
 
       <!-- =========================================================
            2) شاشة إعداد التحدي الثقافي المنفصلة
@@ -3372,7 +3435,10 @@
   <script src="src/utils/playerProfileManager.js"></script>
   <script src="src/utils/sheetReportSync.js"></script>
   <script src="src/utils/pwaManager.js"></script>
+  <script src="src/utils/platformService.js"></script>
   <script src="src/js/adInterstitialModal.js"></script>
+  <script src="src/js/adBlockDetector.js"></script>
+  <script src="src/js/platformModals.js"></script>
   <script src="src/js/audio.js"></script>
   <script src="src/js/confetti.js"></script>
   <script src="src/js/displayView.js"></script>

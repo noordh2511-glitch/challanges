@@ -1,7 +1,9 @@
 /**
  * مكوّن الإعلان الفاصل قبل بدء أي لعبة (AdInterstitialModal) + منقّي رسائل الخطأ الودّية
- * - يدعم Google AdSense H5 Games Ads (window.adBreak) تلقائياً عند توفره
- * - يعرض نافذة إعلان كاملة بملء الشاشة مع حاوية إعلان جاهزة (.ad-slot) وعدّاد تنازلي 5 ثوانٍ كبديل فوري
+ * - يتحقق أولاً من رصيد اللاعب المدفوع (unlockedGames > 0): إذا توفر رصيد يخصم لعبة واحدة ويبدأ اللعب مباشرة بدون إعلان
+ * - عند عدم توفر رصيد يعرض شاشة كاملة بخيارين:
+ *   1) «متابعة اللعب مجاناً (مع إعلان)» — يستدعي window.adBreak عند توفره أو يعرض حاوية إعلان (.ad-slot) مع عدّاد تنازلي 5 ثوانٍ
+ *   2) «العب بدون إعلان (0.50 د.أ)» — يفتح نافذة الدفع عبر كليك (PaymentModal)
  * - يحوّل أي رسالة خطأ تقنية أو إنجليزية (مثل PERMISSION_DENIED) إلى رسالة عربية واضحة وسلسة
  */
 (function () {
@@ -23,9 +25,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  /**
-   * يحوّل أي خطأ تقني أو إنجليزي إلى رسالة عربية ودّية ومفهومة للاعب العادي
-   */
   function formatFriendlyError(err, fallback = "تعذّر إتمام العملية حالياً، يرجى المحاولة مرة أخرى.") {
     const raw =
       typeof err === "string"
@@ -77,6 +76,16 @@
       }
     }
 
+    _closeOverlay() {
+      this._clearTimer();
+      if (this._overlayEl) {
+        this._overlayEl.classList.remove("open");
+        this._overlayEl.setAttribute("aria-hidden", "true");
+        this._overlayEl.hidden = true;
+      }
+      this._isOpen = false;
+    }
+
     _tryNativeAdBreak(gameName) {
       return new Promise((resolve) => {
         if (typeof window.adBreak !== "function") {
@@ -124,135 +133,214 @@
       });
     }
 
-    _showFallbackModal(gameName) {
+    _getSingleGamePriceLabel() {
+      const cfg = window.AlMaidanPlatform ? window.AlMaidanPlatform.getMonetization() : null;
+      const price = cfg && Number(cfg.singleGamePrice) > 0 ? Number(cfg.singleGamePrice) : 0.5;
+      return `${price.toFixed(2)} د.أ`;
+    }
+
+    /**
+     * شاشة الاختيار بين اللعب مجاناً (مع إعلان) أو اللعب بدون إعلان (كليك)
+     */
+    _showChoiceAndAdModal(gameName) {
       return new Promise((resolve) => {
         const overlay = this._ensureOverlay();
         this._clearTimer();
-
-        let secondsLeft = COUNTDOWN_SECONDS;
         const safeLabel = escapeHtml(String(gameName || "الميدان"));
+        const priceLabel = this._getSingleGamePriceLabel();
 
-        overlay.innerHTML = `
-          <div class="ad-interstitial-card">
-            <div class="ad-interstitial-top">
-              <span class="ad-interstitial-badge">إعلان • الميدان</span>
-              <span id="ad-countdown-pill" class="ad-countdown-pill">سيبدأ اللعب خلال <strong>${secondsLeft}</strong> ثوانٍ</span>
-            </div>
+        const renderChoiceView = () => {
+          overlay.innerHTML = `
+            <div class="ad-interstitial-card">
+              <div class="ad-interstitial-top">
+                <span class="ad-interstitial-badge">🏟️ الميدان</span>
+                <span class="ad-countdown-pill">اختر طريقة البدء</span>
+              </div>
 
-            <div class="ad-interstitial-header">
-              <h2 id="ad-interstitial-title" class="ad-interstitial-title">استعد للانطلاق في «${safeLabel}» 🎯</h2>
-              <p class="ad-interstitial-sub">استراحة قصيرة لدعم استمرار المنصة مجاناً للجميع</p>
-            </div>
+              <div class="ad-interstitial-header">
+                <h2 id="ad-interstitial-title" class="ad-interstitial-title">استعد للانطلاق في «${safeLabel}» 🎯</h2>
+                <p class="ad-interstitial-sub">يمكنك اللعب مجاناً بدعم الإعلانات، أو فتح ألعاب بدون إعلانات عبر كليك</p>
+              </div>
 
-            <div class="ad-slot" id="ad-interstitial-slot" data-ad-slot="interstitial" aria-label="مساحة إعلانية">
-              <div class="ad-slot-placeholder">
-                <span class="ad-slot-icon" aria-hidden="true">🏟️</span>
-                <strong class="ad-slot-brand">منصة الميدان للألعاب الجماعية</strong>
-                <span class="ad-slot-note">مساحة إعلانية مخصّصة — تحدّى أصدقاءك في التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور</span>
+              <div class="ad-choice-stack">
+                <button type="button" id="btn-ad-play-free" class="btn btn-primary btn-lg ad-choice-btn">
+                  ▶️ متابعة اللعب مجاناً (مع إعلان)
+                </button>
+                <button type="button" id="btn-ad-play-adfree" class="btn btn-amber btn-lg ad-choice-btn">
+                  💎 العب بدون إعلان (${escapeHtml(priceLabel)})
+                </button>
+              </div>
+
+              <div class="ad-choice-footnote">
+                تفعيل الرصيد يمنحك دخولاً فورياً بدون إعلانات في جميع ألعاب المنصة.
               </div>
             </div>
+          `;
 
-            <div class="ad-progress-track" aria-hidden="true">
-              <div id="ad-progress-fill" class="ad-progress-fill" style="width: 0%"></div>
-            </div>
+          const freeBtn = overlay.querySelector("#btn-ad-play-free");
+          const paidBtn = overlay.querySelector("#btn-ad-play-adfree");
 
-            <div class="ad-interstitial-actions">
-              <button type="button" id="btn-ad-continue" class="btn btn-primary btn-lg ad-continue-btn" disabled>
-                ⏳ انتظر ${secondsLeft} ثوانٍ...
-              </button>
+          if (freeBtn) {
+            freeBtn.addEventListener("click", async () => {
+              freeBtn.disabled = true;
+              const nativeRes = await this._tryNativeAdBreak(gameName);
+              if (nativeRes && nativeRes.handled) {
+                this._hasShownOnce = true;
+                this._closeOverlay();
+                resolve({ proceed: true });
+                return;
+              }
+              renderCountdownAdView();
+            });
+          }
+
+          if (paidBtn) {
+            paidBtn.addEventListener("click", () => {
+              if (window.AlMaidanPaymentModal && typeof window.AlMaidanPaymentModal.open === "function") {
+                this._closeOverlay();
+                window.AlMaidanPaymentModal.open({
+                  onClosed: () => {
+                    resolve({ proceed: false });
+                  }
+                });
+              } else {
+                renderCountdownAdView();
+              }
+            });
+          }
+        };
+
+        const renderCountdownAdView = () => {
+          this._clearTimer();
+          let secondsLeft = COUNTDOWN_SECONDS;
+
+          overlay.innerHTML = `
+            <div class="ad-interstitial-card">
+              <div class="ad-interstitial-top">
+                <span class="ad-interstitial-badge">إعلان • الميدان</span>
+                <span id="ad-countdown-pill" class="ad-countdown-pill">سيبدأ اللعب خلال <strong>${secondsLeft}</strong> ثوانٍ</span>
+              </div>
+
+              <div class="ad-interstitial-header">
+                <h2 id="ad-interstitial-title" class="ad-interstitial-title">استعد للانطلاق في «${safeLabel}» 🎯</h2>
+                <p class="ad-interstitial-sub">استراحة قصيرة لدعم استمرار المنصة مجاناً للجميع</p>
+              </div>
+
+              <div class="ad-slot" id="ad-interstitial-slot" data-ad-slot="interstitial" aria-label="مساحة إعلانية">
+                <div class="ad-slot-placeholder">
+                  <span class="ad-slot-icon" aria-hidden="true">🏟️</span>
+                  <strong class="ad-slot-brand">منصة الميدان للألعاب الجماعية</strong>
+                  <span class="ad-slot-note">تحدّى أصدقاءك في التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور</span>
+                </div>
+              </div>
+
+              <div class="ad-progress-track" aria-hidden="true">
+                <div id="ad-progress-fill" class="ad-progress-fill" style="width: 0%"></div>
+              </div>
+
+              <div class="ad-interstitial-actions">
+                <button type="button" id="btn-ad-continue" class="btn btn-primary btn-lg ad-continue-btn" disabled>
+                  ⏳ انتظر ${secondsLeft} ثوانٍ...
+                </button>
+              </div>
             </div>
-          </div>
-        `;
+          `;
+
+          const continueBtn = overlay.querySelector("#btn-ad-continue");
+          const pillEl = overlay.querySelector("#ad-countdown-pill");
+          const fillEl = overlay.querySelector("#ad-progress-fill");
+
+          requestAnimationFrame(() => {
+            if (fillEl) fillEl.style.width = `${Math.round((0.2 / COUNTDOWN_SECONDS) * 100)}%`;
+          });
+
+          const updateUi = () => {
+            const pct = Math.min(100, Math.round(((COUNTDOWN_SECONDS - secondsLeft) / COUNTDOWN_SECONDS) * 100));
+            if (fillEl) fillEl.style.width = `${pct}%`;
+
+            if (secondsLeft > 0) {
+              if (pillEl) pillEl.innerHTML = `سيبدأ اللعب خلال <strong>${secondsLeft}</strong> ثوانٍ`;
+              if (continueBtn) {
+                continueBtn.disabled = true;
+                continueBtn.textContent = `⏳ انتظر ${secondsLeft} ثوانٍ...`;
+              }
+            } else {
+              if (pillEl) pillEl.innerHTML = `✅ <strong>جاهز للانطلاق!</strong>`;
+              if (continueBtn) {
+                continueBtn.disabled = false;
+                continueBtn.classList.add("is-ready");
+                continueBtn.textContent = "▶️ متابعة اللعب";
+                try {
+                  continueBtn.focus();
+                } catch (_err) {}
+              }
+            }
+          };
+
+          this._timerId = setInterval(() => {
+            secondsLeft = Math.max(0, secondsLeft - 1);
+            updateUi();
+            if (secondsLeft <= 0) {
+              this._clearTimer();
+            }
+          }, 1000);
+
+          if (continueBtn) {
+            continueBtn.addEventListener("click", () => {
+              if (secondsLeft > 0) return;
+              this._hasShownOnce = true;
+              this._closeOverlay();
+              resolve({ proceed: true });
+            });
+          }
+        };
 
         overlay.hidden = false;
         overlay.classList.add("open");
         overlay.setAttribute("aria-hidden", "false");
-
-        const continueBtn = overlay.querySelector("#btn-ad-continue");
-        const pillEl = overlay.querySelector("#ad-countdown-pill");
-        const fillEl = overlay.querySelector("#ad-progress-fill");
-
-        // تفعيل حركة شريط التقدّم بسلاسة
-        requestAnimationFrame(() => {
-          if (fillEl) fillEl.style.width = `${Math.round(((COUNTDOWN_SECONDS - secondsLeft + 0.2) / COUNTDOWN_SECONDS) * 100)}%`;
-        });
-
-        const updateUi = () => {
-          const pct = Math.min(100, Math.round(((COUNTDOWN_SECONDS - secondsLeft) / COUNTDOWN_SECONDS) * 100));
-          if (fillEl) fillEl.style.width = `${pct}%`;
-
-          if (secondsLeft > 0) {
-            if (pillEl) pillEl.innerHTML = `سيبدأ اللعب خلال <strong>${secondsLeft}</strong> ثوانٍ`;
-            if (continueBtn) {
-              continueBtn.disabled = true;
-              continueBtn.textContent = `⏳ انتظر ${secondsLeft} ثوانٍ...`;
-            }
-          } else {
-            if (pillEl) pillEl.innerHTML = `✅ <strong>جاهز للانطلاق!</strong>`;
-            if (continueBtn) {
-              continueBtn.disabled = false;
-              continueBtn.classList.add("is-ready");
-              continueBtn.textContent = "▶️ متابعة اللعب";
-              try {
-                continueBtn.focus();
-              } catch (_err) {}
-            }
-          }
-        };
-
-        this._timerId = setInterval(() => {
-          secondsLeft = Math.max(0, secondsLeft - 1);
-          updateUi();
-          if (secondsLeft <= 0) {
-            this._clearTimer();
-          }
-        }, 1000);
-
-        const done = () => {
-          this._clearTimer();
-          overlay.classList.remove("open");
-          overlay.setAttribute("aria-hidden", "true");
-          overlay.hidden = true;
-          this._isOpen = false;
-          this._hasShownOnce = true;
-          resolve();
-        };
-
-        if (continueBtn) {
-          continueBtn.addEventListener("click", () => {
-            if (secondsLeft > 0) return;
-            done();
-          });
-        }
+        renderChoiceView();
       });
     }
 
     /**
-     * يعرض الإعلان الفاصل قبل بدء أي لعبة أو طور جديد، ثم ينفّذ onContinue
+     * يعرض الإعلان الفاصل قبل بدء أي لعبة أو طور جديد، أو يخصم رصيداً مدفوعاً تلقائياً
      */
     async showBeforeGame({ gameName = "الميدان", onContinue = null } = {}) {
       if (this._isOpen) {
         if (typeof onContinue === "function") onContinue();
-        return;
+        return true;
       }
-      this._isOpen = true;
 
-      try {
-        const nativeRes = await this._tryNativeAdBreak(gameName);
-        if (nativeRes && nativeRes.handled) {
-          this._hasShownOnce = true;
-          this._isOpen = false;
-        } else {
-          await this._showFallbackModal(gameName);
+      // 1) التحقق أولاً من وجود رصيد ألعاب مدفوعة (unlockedGames > 0)
+      if (window.AlMaidanPlatform && window.AlMaidanPlatform.getUnlockedGames() > 0) {
+        const res = await window.AlMaidanPlatform.consumeOneUnlockedGame();
+        if (res && res.ok) {
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.showToast === "function") {
+            window.SeenJeemHostBridge.showToast(
+              `💎 لعب بدون إعلانات! الرصيد المتبقي: ${res.remaining} لعبة`,
+              "success"
+            );
+          }
+          if (typeof onContinue === "function") onContinue();
+          return true;
         }
-      } catch (_err) {
-        this._clearTimer();
-        this._isOpen = false;
       }
 
-      if (typeof onContinue === "function") {
+      // 2) فتح شاشة الاختيار والإعلان الفاصل
+      this._isOpen = true;
+      let shouldProceed = true;
+      try {
+        const result = await this._showChoiceAndAdModal(gameName);
+        shouldProceed = Boolean(result && result.proceed);
+      } catch (_err) {
+        this._closeOverlay();
+        shouldProceed = true;
+      }
+
+      if (shouldProceed && typeof onContinue === "function") {
         onContinue();
       }
+      return shouldProceed;
     }
   }
 

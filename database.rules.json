@@ -380,6 +380,58 @@
           }
         }
       }
+    },
+    "appConfig": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+    },
+    "userCredits": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'noor.dh2511@gmail.com')",
+        "unlockedGames": {
+          ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (auth.uid === $uid && newData.isNumber() && data.isNumber() && newData.val() === data.val() - 1 && newData.val() >= 0))",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "paymentRequests": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      "$reqId": {
+        ".read": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'senderName', 'gamesCount', 'amount', 'status']) && newData.child('senderName').isString() && newData.child('senderName').val().length >= 2 && newData.child('gamesCount').isNumber() && newData.child('amount').isNumber())"
+      }
+    },
+    "categorySuggestions": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      "$sugId": {
+        ".read": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || data.child('uid').val() === auth.uid)",
+        ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'categoryName', 'status']) && newData.child('categoryName').isString() && newData.child('categoryName').val().length >= 2)"
+      }
+    },
+    "bugReports": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+      "$bugId": {
+        ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (!data.exists() && newData.child('uid').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'description']) && newData.child('description').isString() && newData.child('description').val().length >= 5)"
+      }
+    },
+    "userNotifications": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'noor.dh2511@gmail.com')",
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com'",
+        "$notifId": {
+          ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (auth.uid === $uid && data.exists() && newData.child('read').val() === true))"
+        }
+      }
     }
   }
 }

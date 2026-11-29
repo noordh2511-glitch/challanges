@@ -357,7 +357,8 @@
       }
 
       if (window.AdInterstitialModal) {
-        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الجمهور" });
+        const proceed = await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الجمهور" });
+        if (!proceed) return;
       }
 
       this.deck = deck;

@@ -821,7 +821,8 @@
       }
 
       if (window.AdInterstitialModal) {
-        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الصوت" });
+        const proceed = await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الصوت" });
+        if (!proceed) return;
       }
 
       if (offlineOnly && this.quickRoom.active) {

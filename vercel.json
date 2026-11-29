@@ -22,12 +22,12 @@
     }
   ],
   "rewrites": [
+    { "source": "/how-to-play", "destination": "/how-to-play.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
+    { "source": "/contact", "destination": "/contact.html" },
     {
-      "source": "/privacy",
-      "destination": "/privacy.html"
-    },
-    {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|privacy\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|privacy\\.html|terms\\.html|contact\\.html|how-to-play\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]

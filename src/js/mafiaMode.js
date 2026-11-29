@@ -919,7 +919,8 @@
       }
 
       if (window.AdInterstitialModal) {
-        await window.AdInterstitialModal.showBeforeGame({ gameName: "المافيا" });
+        const proceed = await window.AdInterstitialModal.showBeforeGame({ gameName: "المافيا" });
+        if (!proceed) return;
       }
 
       this._stopTimer();
