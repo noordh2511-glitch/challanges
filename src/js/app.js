@@ -2924,7 +2924,7 @@
     const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
     if (!cfg || !cfg.categoriesCsvUrl || !cfg.questionsCsvUrl) {
       if (isManual) {
-        showToast("لم يتم إعداد روابط الشيت بعد.", "warning");
+        showToast("لم يتم إعداد مصدر تحديث الأسئلة بعد.", "warning");
       }
       return;
     }
@@ -2983,9 +2983,9 @@
       }
 
       if (parsed.realCategoriesCount === 0 && parsed.questionsCount === 0) {
-        setSheetsStatus("success", "✅ تم التحقق — لا توجد صفوف إضافية حالياً", false);
+        setSheetsStatus("success", "✅ تم التحقق — لديك أحدث الأسئلة بالفعل", false);
         if (isManual) {
-          showToast("تم التحقق من الشيت بنجاح — لا توجد أسئلة إضافية بعد", "info");
+          showToast("تم التحقق بنجاح — لديك أحدث الأسئلة بالفعل", "info");
         }
       } else {
         setSheetsStatus(
@@ -3019,7 +3019,7 @@
   function validateImportedJson(rawText) {
     const trimmed = typeof rawText === "string" ? rawText.trim() : "";
     if (!trimmed) {
-      return { ok: false, error: "يرجى لصق كود JSON أولاً داخل مربع النص." };
+      return { ok: false, error: "يرجى لصق قائمة الأسئلة أولاً داخل مربع النص." };
     }
 
     let parsed;
@@ -3028,7 +3028,7 @@
     } catch (_err) {
       return {
         ok: false,
-        error: "خطأ في صيغة JSON: تأكد من سلامة الأقواس والفواصل وعلامات التنصيص المزدوجة (\"...\") وعدم وجود فاصلة زائدة في نهاية القائمة."
+        error: "صيغة القائمة غير صحيحة: تأكد من سلامة الأقواس والفواصل وعلامات التنصيص."
       };
     }
 
@@ -3329,11 +3329,11 @@
       if (state.lastSheetsSyncAt) {
         const modeTag =
           state.sheetsSourceState === "live"
-            ? "سحابي محدّث"
-            : "كاش محلي";
-        dom.bankLastSyncPill.textContent = `آخر مزامنة (${modeTag}): ${formatTimestampArabic(state.lastSheetsSyncAt)}`;
+            ? "محدّث"
+            : "محفوظ على الجهاز";
+        dom.bankLastSyncPill.textContent = `آخر تحديث (${modeTag}): ${formatTimestampArabic(state.lastSheetsSyncAt)}`;
       } else {
-        dom.bankLastSyncPill.textContent = "آخر مزامنة: الوضع المحلي فقط";
+        dom.bankLastSyncPill.textContent = "آخر تحديث: الأسئلة المدمجة";
       }
     }
 
@@ -3473,9 +3473,9 @@
     dom.bankSourcesSummary.innerHTML = `
       الإجمالي المدمج: <strong>${state.allCategories.length}</strong> فئة (<strong>${totalMergedQ}</strong> سؤالاً)
       • الأساسي: <strong>${baseQCount}</strong>
-      • الشيت: <strong>${sheetsQCount}</strong>
-      • ملف extra: <strong>${extraFileQCount}</strong>
-      • المتصفح: <strong>${customQCount}</strong>
+      • المحدّث: <strong>${sheetsQCount}</strong>
+      • الإضافي: <strong>${extraFileQCount}</strong>
+      • على الجهاز: <strong>${customQCount}</strong>
     `;
 
     renderBankProfileStatsSection();
@@ -3492,7 +3492,7 @@
     if (state.customCategories.length === 0) {
       dom.bankCustomList.innerHTML = `
         <div class="bank-empty-state">
-          لا توجد فئات مستوردة في المتصفح حالياً. الصق دفعة JSON في القسم (أ) أعلاه لإضافتها فوراً!
+          لا توجد فئات مستوردة على جهازك حالياً. الصق قائمة الأسئلة في القسم (أ) أعلاه لإضافتها فوراً!
         </div>
       `;
       return;
@@ -8708,7 +8708,7 @@
     });
 
     const lines = [
-      "🎯 نتائج مباراة «سين جيم»",
+      "🎯 نتائج مباراة «الميدان»",
       winnerLine,
       ...teamLines,
       `📊 إجمالي الأسئلة المحسومة: ${an.totalQuestions} • دقة الإجابة: ${an.overallAccuracy}%`
@@ -9348,7 +9348,7 @@
 
     const textEl = document.createElement("span");
     textEl.className = "toast-text";
-    textEl.textContent = "يتوفر تحديث جديد لتطبيق «سين جيم»";
+    textEl.textContent = "يتوفر تحديث جديد لتطبيق «الميدان»";
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -9693,7 +9693,7 @@
         <h4 class="profile-section-title">📊 إحصائياتي في جميع الألعاب</h4>
         <div class="profile-stats-grid">
           <div class="profile-stat-card"><div class="profile-stat-val">${Number(stats.totalSessions) || 0}</div><div class="profile-stat-lbl">إجمالي الجلسات</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(sjStats.matches) || 0}</div><div class="profile-stat-lbl">🎯 سين جيم والبرق</div></div>
+          <div class="profile-stat-card"><div class="profile-stat-val">${Number(sjStats.matches) || 0}</div><div class="profile-stat-lbl">🎯 التحدي والبرق</div></div>
           <div class="profile-stat-card"><div class="profile-stat-val">${Number(bsStats.rounds) || 0}</div><div class="profile-stat-lbl">🕵️ برا السالفة</div></div>
           <div class="profile-stat-card"><div class="profile-stat-val">${Number(mfStats.sessions) || 0}</div><div class="profile-stat-lbl">🕶️ المافيا</div></div>
           <div class="profile-stat-card"><div class="profile-stat-val">${Number(acStats.clipsPlayed) || 0}</div><div class="profile-stat-lbl">🎵 مقاطع تحدي الصوت</div></div>
@@ -10044,7 +10044,7 @@
       dom.btnSendPendingFlags.disabled = pendingCount === 0 || !(reportSync && reportSync.isConfigured());
       dom.btnSendPendingFlags.textContent =
         pendingCount > 0
-          ? `📤 إرسال جميع البلاغات المعلّقة للشيت (${pendingCount})`
+          ? `📤 إرسال جميع البلاغات المعلّقة (${pendingCount})`
           : "📤 لا توجد بلاغات معلّقة";
     }
     if (dom.btnCopyFlaggedReport) dom.btnCopyFlaggedReport.disabled = count === 0;
@@ -10067,7 +10067,7 @@
       const syncStatus = item.sheetSyncStatus || (item.reportedToSheet ? "sent" : "pending");
       const syncPillHtml =
         syncStatus === "sent"
-          ? `<span class="flagged-sync-pill is-sent">✅ تم الإرسال للشيت</span>`
+          ? `<span class="flagged-sync-pill is-sent">✅ تم الإرسال</span>`
           : syncStatus === "failed"
             ? `<span class="flagged-sync-pill is-failed">⚠️ تعذّر الإرسال</span>`
             : `<span class="flagged-sync-pill is-pending">⏳ معلّق</span>`;
@@ -10114,12 +10114,12 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `seen-jeem-flagged-${dateStr}.csv`;
+    a.download = `al-maidan-flagged-${dateStr}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    showToast("📄 تم تنزيل ملف الأسئلة المحدّدة للمراجعة (CSV)", "success");
+    showToast("📄 تم تنزيل جدول الأسئلة المحدّدة للمراجعة", "success");
   }
 
   function copyFlaggedReport() {
@@ -10129,9 +10129,9 @@
       navigator.clipboard
         .writeText(report)
         .then(() => showToast("📋 تم نسخ تقرير الأسئلة للمراجعة بنجاح", "success"))
-        .catch(() => showToast("تعذّر النسخ للحافظة — استخدم زر تصدير JSON", "warning"));
+        .catch(() => showToast("تعذّر النسخ للحافظة — استخدم زر تصدير القائمة", "warning"));
     } else {
-      showToast("تعذّر النسخ للحافظة — استخدم زر تصدير JSON", "warning");
+      showToast("تعذّر النسخ للحافظة — استخدم زر تصدير القائمة", "warning");
     }
   }
 
@@ -10197,7 +10197,7 @@
         if (dom.backupFeedbackBox) dom.backupFeedbackBox.hidden = true;
       } catch (_err) {
         clearPendingBackupImport();
-        showBackupFeedback("error", "❌ تعذّر قراءة الملف — تأكد أنه ملف JSON صالح.");
+        showBackupFeedback("error", "❌ تعذّر قراءة الملف — تأكد أنه ملف نسخة احتياطية صالح.");
         showToast("❌ ملف النسخة الاحتياطية تالف أو غير صالح — لم تُعدَّل بياناتك الحالية", "error");
       }
     };
@@ -11623,7 +11623,10 @@
       renderBlitzQuickUI();
     } catch (err) {
       qr.feedbackKind = "warning";
-      qr.feedback = `⚠️ ${(err && err.message) || "تعذّر إنشاء غرفة الهواتف حالياً."}`;
+      const msg = window.AlMaidanFriendlyError
+        ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+        : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+      qr.feedback = `⚠️ ${msg}`;
       renderBlitzQuickUI();
     }
   }
@@ -11820,7 +11823,10 @@
       renderCsoloQuickUI();
     } catch (err) {
       qr.feedbackKind = "warning";
-      qr.feedback = `⚠️ ${(err && err.message) || "تعذّر إنشاء غرفة الهواتف حالياً."}`;
+      const msg = window.AlMaidanFriendlyError
+        ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+        : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+      qr.feedback = `⚠️ ${msg}`;
       renderCsoloQuickUI();
     }
   }
@@ -14250,7 +14256,10 @@
       broadcastLiveDisplayState();
       showToast(`📡 الغرفة اللاسلكية ${info.roomCode} جاهزة الآن!`, "success");
     } catch (err) {
-      setWirelessFeedback("error", `❌ ${(err && err.message) || "تعذّر إنشاء الغرفة اللاسلكية."}`);
+      const msg = window.AlMaidanFriendlyError
+        ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+        : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+      setWirelessFeedback("error", `❌ ${msg}`);
     } finally {
       if (dom.btnCreateWirelessRoom) dom.btnCreateWirelessRoom.disabled = false;
     }
@@ -14785,7 +14794,18 @@
     if (dom.btnOpenBankManager) dom.btnOpenBankManager.addEventListener("click", openBankManagerModal);
     if (dom.btnRandomCategories) dom.btnRandomCategories.addEventListener("click", selectRandomCategories);
     if (dom.btnResetHistory) dom.btnResetHistory.addEventListener("click", openResetConfirmModal);
-    if (dom.btnStartGame) dom.btnStartGame.addEventListener("click", () => startNewGame());
+    if (dom.btnStartGame) {
+      dom.btnStartGame.addEventListener("click", () => {
+        if (window.AdInterstitialModal) {
+          window.AdInterstitialModal.showBeforeGame({
+            gameName: "التحدي الثقافي",
+            onContinue: () => startNewGame()
+          });
+        } else {
+          startNewGame();
+        }
+      });
+    }
 
     if (dom.categorySearchInput) {
       dom.categorySearchInput.addEventListener("input", (e) => {
@@ -15236,7 +15256,7 @@
         if (!pwaManager) return;
         const res = await pwaManager.promptInstall();
         if (res.ok) {
-          showToast("📲 تم تثبيت تطبيق «سين جيم» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
+          showToast("📲 تم تثبيت تطبيق «الميدان» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
         }
       });
     }
@@ -15296,7 +15316,7 @@
         if (!flaggedStore || flaggedStore.getCount() === 0) return;
         openConfirmDialog({
           title: "مسح جميع الأسئلة المحدّدة للمراجعة؟",
-          message: `سيتم حذف ${flaggedStore.getCount()} سؤالاً من قائمة المراجعة المحلية (يمكنك تصدير JSON أو CSV قبل المسح).`,
+          message: `سيتم حذف ${flaggedStore.getCount()} سؤالاً من قائمة المراجعة المحفوظة على جهازك (يمكنك تصدير القائمة قبل المسح).`,
           confirmText: "نعم، امسح القائمة",
           onConfirm: () => {
             flaggedStore.clearAll();
@@ -15614,7 +15634,18 @@
         });
       });
     }
-    if (dom.btnBlitzStartSession) dom.btnBlitzStartSession.addEventListener("click", startBlitzSession);
+    if (dom.btnBlitzStartSession) {
+      dom.btnBlitzStartSession.addEventListener("click", () => {
+        if (window.AdInterstitialModal) {
+          window.AdInterstitialModal.showBeforeGame({
+            gameName: "جولة البرق",
+            onContinue: () => startBlitzSession()
+          });
+        } else {
+          startBlitzSession();
+        }
+      });
+    }
     if (dom.btnBlitzBeginTurn) dom.btnBlitzBeginTurn.addEventListener("click", beginBlitzTurn);
     if (dom.btnBlitzPause) dom.btnBlitzPause.addEventListener("click", toggleBlitzPause);
     if (dom.btnBlitzCorrect) dom.btnBlitzCorrect.addEventListener("click", () => handleBlitzJudge("correct"));
@@ -15664,7 +15695,16 @@
       });
     }
     if (btnCsoloStartOffline) {
-      btnCsoloStartOffline.addEventListener("click", () => startCsoloSession({ offlineOnly: true }));
+      btnCsoloStartOffline.addEventListener("click", () => {
+        if (window.AdInterstitialModal) {
+          window.AdInterstitialModal.showBeforeGame({
+            gameName: "من غير كلام",
+            onContinue: () => startCsoloSession({ offlineOnly: true })
+          });
+        } else {
+          startCsoloSession({ offlineOnly: true });
+        }
+      });
     }
     if (csoloQrLobbyBox) csoloQrLobbyBox.addEventListener("click", handleQuickHostBoxClick);
     if (csoloMidgameQrBar) csoloMidgameQrBar.addEventListener("click", handleQuickHostBoxClick);
@@ -15701,7 +15741,18 @@
         });
       });
     }
-    if (dom.btnCsoloStartSession) dom.btnCsoloStartSession.addEventListener("click", startCsoloSession);
+    if (dom.btnCsoloStartSession) {
+      dom.btnCsoloStartSession.addEventListener("click", () => {
+        if (window.AdInterstitialModal) {
+          window.AdInterstitialModal.showBeforeGame({
+            gameName: "من غير كلام",
+            onContinue: () => startCsoloSession()
+          });
+        } else {
+          startCsoloSession();
+        }
+      });
+    }
     if (dom.btnCsoloBeginTurn) dom.btnCsoloBeginTurn.addEventListener("click", beginCsoloTurn);
     if (dom.btnCsoloPause) dom.btnCsoloPause.addEventListener("click", toggleCsoloPause);
     if (dom.btnCsoloGuessed) dom.btnCsoloGuessed.addEventListener("click", handleCsoloGuessed);
@@ -16130,9 +16181,9 @@
           secret: dom.sheetReportSecretInput ? dom.sheetReportSecretInput.value : ""
         });
         if (res.ok) {
-          setSheetReportFeedback("success", "✅ تم حفظ إعدادات إرسال البلاغات إلى Google Sheets بنجاح.");
+          setSheetReportFeedback("success", "✅ تم حفظ إعدادات إرسال البلاغات بنجاح.");
           renderBankFlaggedSection();
-          showToast("💾 تم حفظ رابط بلاغات Google Sheets", "success");
+          showToast("💾 تم حفظ إعدادات إرسال البلاغات", "success");
         } else {
           setSheetReportFeedback("error", `❌ ${res.error}`);
         }
@@ -16151,12 +16202,12 @@
           return;
         }
         dom.btnTestSheetReport.disabled = true;
-        setSheetReportFeedback("info", "⏳ جاري إرسال صف تجريبي إلى Google Sheets...");
+        setSheetReportFeedback("info", "⏳ جاري إرسال اختبار اتصال...");
         const res = await rs.testConnection();
         dom.btnTestSheetReport.disabled = false;
         if (res.ok) {
-          setSheetReportFeedback("success", "✅ نجح الاتصال! تم إضافة صف تجريبي في ورقة Flagged_Reports.");
-          showToast("🧪 نجح اختبار الإرسال إلى Google Sheets!", "success");
+          setSheetReportFeedback("success", "✅ نجح الاتصال! تم استلام الاختبار بنجاح.");
+          showToast("🧪 نجح اختبار إرسال البلاغات!", "success");
         } else {
           setSheetReportFeedback("error", `❌ ${res.error}`);
         }
@@ -16167,14 +16218,14 @@
         const rs = window.SeenJeemSheetReportSync;
         if (!rs) return;
         dom.btnSendPendingFlags.disabled = true;
-        setSheetReportFeedback("info", "📤 جاري إرسال البلاغات المعلّقة إلى Google Sheets...");
+        setSheetReportFeedback("info", "📤 جاري إرسال البلاغات المعلّقة...");
         const res = await rs.sendAllPending();
         renderBankFlaggedSection();
         if (res.total === 0) {
           setSheetReportFeedback("info", "جميع البلاغات مرسلة مسبقاً — لا توجد بلاغات معلّقة.");
         } else if (res.ok) {
           setSheetReportFeedback("success", `✅ تم إرسال جميع البلاغات المعلّقة بنجاح (${res.sent} / ${res.total}).`);
-          showToast(`📤 تم إرسال ${res.sent} بلاغ إلى الشيت بنجاح!`, "success");
+          showToast(`📤 تم إرسال ${res.sent} بلاغ بنجاح!`, "success");
         } else {
           setSheetReportFeedback("warning", `⚠️ تم إرسال ${res.sent} وفشل ${res.failed}: ${res.error || ""}`);
         }
@@ -16213,7 +16264,7 @@
         if (!firebaseCfgStore) return;
         const parsed = firebaseCfgStore.parseConfigSnippet(dom.fbPasteSnippet.value);
         if (!parsed) {
-          setWirelessFeedback("warning", "تعذّر استخراج الإعدادات من النص — تأكد من لصق كائن firebaseConfig بشكل صحيح.");
+          setWirelessFeedback("warning", "تعذّر استخراج الإعدادات من النص — تأكد من لصق بيانات الربط بشكل صحيح.");
           return;
         }
         if (dom.fbApiKey) dom.fbApiKey.value = parsed.apiKey;
@@ -16221,7 +16272,7 @@
         if (dom.fbDatabaseUrl) dom.fbDatabaseUrl.value = parsed.databaseURL;
         if (dom.fbProjectId) dom.fbProjectId.value = parsed.projectId;
         if (dom.fbAppId) dom.fbAppId.value = parsed.appId;
-        setWirelessFeedback("success", "✨ تم استخراج حقول Firebase بنجاح — اضغط «💾 حفظ الإعدادات» ثم «🔌 اختبار الاتصال».");
+        setWirelessFeedback("success", "✨ تم استخراج بيانات الربط بنجاح — اضغط «💾 حفظ الإعدادات» ثم «🔌 اختبار الاتصال».");
       });
     }
     if (dom.btnFbSaveConfig) dom.btnFbSaveConfig.addEventListener("click", saveFirebaseSettingsFromForm);
@@ -16230,7 +16281,7 @@
       dom.btnFbClearConfig.addEventListener("click", () => {
         if (firebaseCfgStore) firebaseCfgStore.clearOverrideConfig();
         populateFirebaseSettingsInputs();
-        setWirelessFeedback("info", "تم مسح إعدادات Firebase المحفوظة في المتصفح.");
+        setWirelessFeedback("info", "تم مسح إعدادات الربط المحفوظة على جهازك.");
       });
     }
     if (dom.btnToggleHostQrPrivacy) {
@@ -16593,7 +16644,7 @@
     if (cachedSheets && cachedSheets.categories.length > 0) {
       setSheetsStatus(
         "success",
-        `⚡ تم تحميل البنك فوراً من الكاش المحلي (آخر مزامنة: ${formatTimestampArabic(cachedSheets.syncedAt)})`,
+        `⚡ تم تحميل الأسئلة المحفوظة (آخر تحديث: ${formatTimestampArabic(cachedSheets.syncedAt)})`,
         false
       );
     }

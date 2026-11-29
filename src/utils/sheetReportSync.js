@@ -183,7 +183,7 @@
         reportedAt: Date.now(),
         questionId: "TEST-001",
         categoryId: "test",
-        categoryName: "اختبار اتصال سين جيم",
+        categoryName: "اختبار اتصال الميدان",
         points: 200,
         visualType: "normal",
         questionText: "صف تجريبي للتحقق من ربط إرسال البلاغات التلقائي",

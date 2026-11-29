@@ -337,7 +337,10 @@
         this._toast(`📡 غرفة برا السالفة ${info.roomCode} جاهزة!`, "success");
       } catch (err) {
         this.wireless.feedbackKind = "error";
-        this.wireless.feedback = `❌ ${(err && err.message) || "تعذّر إنشاء الغرفة اللاسلكية."}`;
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        this.wireless.feedback = `❌ ${msg}`;
         this._render();
       }
     }
@@ -676,6 +679,10 @@
       if (activePlayers.length < MIN_PLAYERS) {
         this._toast(`يلزم وجود ${MIN_PLAYERS} لاعبين على الأقل لبدء اللعبة`, "warning");
         return;
+      }
+
+      if (this.phase === "setup" && window.AdInterstitialModal) {
+        await window.AdInterstitialModal.showBeforeGame({ gameName: "برا السالفة" });
       }
 
       // تصفير أي أسماء فارغة وحفظ الأسماء المحلية

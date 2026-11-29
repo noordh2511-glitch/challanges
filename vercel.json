@@ -23,7 +23,11 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|images/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|privacy\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]

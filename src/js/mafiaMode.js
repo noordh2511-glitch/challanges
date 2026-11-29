@@ -667,7 +667,10 @@
         this._render();
         this._syncDisplayAndFirebase();
       } catch (err) {
-        this._toast(`❌ ${(err && err.message) || "تعذّر فتح غرفة المافيا"}`, "warning");
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        this._toast(`❌ ${msg}`, "warning");
       }
     }
 
@@ -913,6 +916,10 @@
       if (lobby.length > 16) {
         this._toast("⚠️ الحد الأقصى للاعبين في الغرفة هو 16 لاعباً", "warning");
         return;
+      }
+
+      if (window.AdInterstitialModal) {
+        await window.AdInterstitialModal.showBeforeGame({ gameName: "المافيا" });
       }
 
       this._stopTimer();

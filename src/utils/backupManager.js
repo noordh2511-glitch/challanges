@@ -181,7 +181,7 @@
 
   function validateBackupObject(raw) {
     if (!raw || typeof raw !== "object") {
-      return { ok: false, error: "الملف لا يحتوي على كائن JSON صالح." };
+      return { ok: false, error: "الملف غير صالح — يرجى اختيار ملف نسخة احتياطية صحيح." };
     }
     if (
       raw.format !== BACKUP_FORMAT ||
@@ -191,7 +191,7 @@
     ) {
       return {
         ok: false,
-        error: "هذا الملف ليس نسخة احتياطية صالحة لتطبيق «سين جيم»."
+        error: "هذا الملف ليس نسخة احتياطية صالحة لتطبيق «الميدان»."
       };
     }
 

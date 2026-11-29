@@ -61,7 +61,7 @@
       this.root = document.getElementById("bara-player-root");
       if (!this.root) return;
 
-      document.title = "سين جيم | برا السالفة — هاتف اللاعب";
+      document.title = "الميدان | برا السالفة — هاتف اللاعب";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll("body > .screen, body > .modal-overlay, #tv-display-root, #remote-host-root, #player-view-root")
@@ -212,7 +212,9 @@
             if (!this.kicked) this._render();
           },
           onError: (err) => {
-            this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة.";
+            this.errorMessage = window.AlMaidanFriendlyError
+              ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+              : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
             this._render();
           }
         });
@@ -224,7 +226,9 @@
           this._render();
         }
       } catch (err) {
-        this.errorMessage = (err && err.message) || "تعذّر الانضمام للغرفة.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._render();
       }
     }

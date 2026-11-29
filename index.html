@@ -3,13 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سين جيم | لعبة المسابقات الجماعية</title>
-  <meta name="description" content="لعبة مسابقات جماعية عربية تفاعلية بنظام سين جيم مع 6 فئات، مؤقت، وسائل مساعدة، ولوحة نقاط احترافية." />
+  <title>الميدان | منصة ألعاب الجمعات والتحدي</title>
+  <meta name="description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ar_AR" />
+  <meta property="og:site_name" content="الميدان" />
+  <meta property="og:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
+  <meta property="og:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
+  <meta name="twitter:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
   <meta name="theme-color" content="#0b1228" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="سين جيم" />
+  <meta name="apple-mobile-web-app-title" content="الميدان" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="src/assets/icons/icon.svg" />
@@ -60,8 +68,8 @@
         <div class="hero-top-row hub-top-row">
           <div class="hero-badges-group">
             <div class="hub-brand-lockup" id="btn-hub-logo-home" role="button" tabindex="0" title="العودة للقائمة الرئيسية">
-              <span class="hub-logo-icon" aria-hidden="true">🎯</span>
-              <span class="hub-logo-name"><span class="brand-highlight">سين</span> جيم</span>
+              <span class="hub-logo-icon" aria-hidden="true">🏟️</span>
+              <span class="hub-logo-name"><span class="brand-highlight">الميدان</span></span>
             </div>
             <span id="offline-status-badge" class="offline-status-badge" hidden aria-live="polite">
               📡 بدون إنترنت
@@ -75,8 +83,8 @@
               hidden
               title="تثبيت التطبيق على جهازك للعب بدون إنترنت"
             >
-              <span>📲</span>
-              <span>تثبيت التطبيق</span>
+              <span class="btn-icon">📲</span>
+              <span>تثبيت التطبيق على جهازك</span>
             </button>
             <button
               type="button"
@@ -149,8 +157,8 @@
         <div class="ios-pwa-install-body">
           <span class="ios-pwa-install-icon" aria-hidden="true">📲</span>
           <div class="ios-pwa-install-text">
-            <strong>ثبّت تطبيق «سين جيم» على جهازك</strong>
-            <span>اضغط على زر المشاركة <strong class="ios-share-glyph" aria-hidden="true">⬆️</strong> في Safari ثم اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</span>
+            <strong>ثبّت تطبيق «الميدان» على جهازك</strong>
+            <span>اضغط على زر المشاركة <strong class="ios-share-glyph" aria-hidden="true">⬆️</strong> في المتصفح ثم اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</span>
           </div>
         </div>
         <button type="button" id="btn-dismiss-ios-pwa" class="ios-pwa-dismiss-btn" aria-label="إغلاق التلميح" title="إغلاق">×</button>
@@ -163,23 +171,23 @@
         <div class="hub-hero-welcome">
           <div class="brand-badge">
             <span class="brand-dot"></span>
-            منصة المسابقات والسهرات الجماعية
+            منصة ألعاب الجمعات والتحدي
           </div>
           <h1 class="brand-title">
-            <span class="brand-highlight">سين</span> جيم
+            <span class="brand-highlight">الميدان</span>
           </h1>
           <p class="brand-subtitle">
             اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد
           </p>
         </div>
 
-        <!-- شبكة البطاقات السبع المنفصلة -->
+        <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
           <button type="button" id="btn-launch-seen-jeem" class="hub-game-card mode-seen-jeem">
             <span class="hub-card-badge">فرق</span>
             <span class="hub-card-icon" aria-hidden="true">🎯</span>
-            <strong class="hub-card-title">سين جيم</strong>
-            <span class="hub-card-desc">اللوحة الكلاسيكية وتحدي الفئات</span>
+            <strong class="hub-card-title">التحدي الثقافي</strong>
+            <span class="hub-card-desc">لوحة الفئات الكلاسيكية وتحدي المعلومات</span>
           </button>
 
           <button type="button" id="btn-launch-blitz-mode" class="hub-game-card mode-blitz">
@@ -228,7 +236,7 @@
             <span class="hub-card-badge">بالهواتف / محلي • جديد</span>
             <span class="hub-card-icon" aria-hidden="true">🎤</span>
             <strong class="hub-card-title">تحدي الجمهور</strong>
-            <span class="hub-card-desc">أشهر إجابات الجمهور بنظام الجرس والمواجهة والسرقة (Family Feud)</span>
+            <span class="hub-card-desc">أشهر إجابات الجمهور بنظام الجرس والمواجهة والسرقة</span>
           </button>
 
           <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament">
@@ -265,10 +273,16 @@
             </div>
           </button>
         </div>
+
+        <footer class="hub-site-footer" aria-label="معلومات المنصة">
+          <span>© 2026 الميدان — منصة ألعاب الجمعات والتحدي</span>
+          <span class="hub-footer-sep" aria-hidden="true">•</span>
+          <a href="/privacy" class="hub-footer-link">سياسة الخصوصية</a>
+        </footer>
       </section>
 
       <!-- =========================================================
-           2) شاشة إعداد لعبة «سين جيم» المنفصلة (تظهر عند اختيار بطاقة سين جيم فقط)
+           2) شاشة إعداد التحدي الثقافي المنفصلة
            ========================================================= -->
       <div id="seen-jeem-setup-view" class="seen-jeem-setup-view" hidden>
         <div class="sj-subpage-bar">
@@ -277,7 +291,7 @@
           </button>
           <div class="sj-subpage-title">
             <span>🎯</span>
-            <strong>إعداد جولة «سين جيم»</strong>
+            <strong>إعداد جولة «التحدي الثقافي»</strong>
           </div>
           <div class="sj-subpage-actions">
             <button type="button" id="btn-open-wireless-setup" class="btn btn-secondary btn-xs" title="ربط هواتف الفرق وجرس السرعة">
@@ -827,7 +841,7 @@
         <!-- أدوات التحكم المركزية للمقدّم -->
         <div class="scoreboard-center scoreboard-top-controls">
           <div class="mini-brand">
-            <span class="mini-brand-title"><span>سين</span> جيم</span>
+            <span class="mini-brand-title"><span>الميدان</span></span>
             <span id="board-remaining-pill" class="remaining-pill">متبقي 36 / 36</span>
             <span id="offline-status-badge-game" class="offline-status-badge offline-badge-compact" hidden aria-live="polite">
               📡 أوفلاين
@@ -1662,7 +1676,7 @@
         </div>
         <div class="bara-header-actions">
           <button type="button" id="btn-admin-sync-sheets" class="btn btn-primary btn-xs">
-            🔄 تحديث الأسئلة من الشيت الآن
+            🔄 تحديث الأسئلة الآن
           </button>
           <button type="button" id="btn-close-bank-manager" class="q-modal-close-btn" aria-label="إغلاق لوحة الإدارة" title="إغلاق (Esc)">
             ✕
@@ -1803,15 +1817,15 @@
             </button>
           </div>
           <p class="bank-export-note">
-            أنشئ فئاتك بسهولة بواجهة مرئية مع ضغط تلقائي للصور، حقل <code>answerImage</code>، جولات «أوجد الفروقات»، ورفع مقاطع صوتية (≤ 2MB) مع التصدير والاستيراد.
+            أنشئ فئاتك بسهولة بواجهة مرئية مع ضغط تلقائي للصور، وصور الإجابات، وجولات «أوجد الفروقات»، ورفع مقاطع صوتية مع إمكانية الحفظ والمشاركة.
           </p>
         </section>
 
-        <!-- القسم أ: استيراد دفعة أسئلة (JSON) -->
-        <section class="bank-section" aria-label="استيراد دفعة أسئلة بصيغة JSON">
+        <!-- القسم أ: استيراد دفعة أسئلة -->
+        <section class="bank-section" aria-label="استيراد دفعة أسئلة">
           <div class="bank-section-header">
-            <h3 class="bank-section-title">📥 أ) استيراد دفعة أسئلة (JSON)</h3>
-            <span class="bank-section-hint">يدعم مصفوفة فئات <code>[...]</code> أو فئة واحدة <code>{...}</code></span>
+            <h3 class="bank-section-title">📥 أ) استيراد دفعة أسئلة</h3>
+            <span class="bank-section-hint">الصق قائمة الفئات والأسئلة لإضافتها فوراً</span>
           </div>
 
           <textarea
@@ -1844,11 +1858,11 @@
 
           <div class="bank-export-row">
             <button type="button" id="btn-export-extra-js" class="btn btn-amber btn-sm">
-              ⬇️ تنزيل ملف extra-questions.js
+              ⬇️ تنزيل ملف الأسئلة الإضافية
             </button>
           </div>
           <p class="bank-export-note">
-            ملاحظة: بعد تنزيل الملف، استبدل الملف <code>src/data/extra-questions.js</code> داخل مجلد المشروع لحفظ جميع الفئات والأسئلة الإضافية بشكل دائم عند النشر على <strong>Netlify</strong> أو أي استضافة أخرى.
+            احفظ نسخة دائمة من جميع الفئات والأسئلة التي أضفتها لاستخدامها لاحقاً في أي وقت.
           </p>
         </section>
 
@@ -1870,60 +1884,60 @@
         <section id="bank-flagged-section" class="bank-section bank-flagged-section" aria-label="أسئلة للمراجعة">
           <div class="bank-section-header">
             <h3 class="bank-section-title">🚩 أسئلة للمراجعة (<span id="bank-flagged-count">0</span>)</h3>
-            <span class="bank-section-hint">تُحفظ محلياً للمراجعة في الشيت لاحقاً</span>
+            <span class="bank-section-hint">تُحفظ على جهازك لمراجعتها وتحديثها لاحقاً</span>
           </div>
 
           <div class="bank-flagged-actions">
             <button type="button" id="btn-send-pending-flags" class="btn btn-steal-win btn-xs" disabled>
-              📤 إرسال جميع البلاغات المعلّقة للشيت
+              📤 إرسال جميع البلاغات المعلّقة
             </button>
             <button type="button" id="btn-copy-flagged-report" class="btn btn-primary btn-xs" disabled>
               📋 نسخ التقرير
             </button>
             <button type="button" id="btn-export-flagged-json" class="btn btn-secondary btn-xs" disabled>
-              ⬇️ تصدير JSON
+              ⬇️ تصدير القائمة
             </button>
             <button type="button" id="btn-export-flagged-csv" class="btn btn-ghost btn-xs" disabled>
-              📄 تصدير CSV
+              📄 تصدير كجدول
             </button>
             <button type="button" id="btn-clear-all-flagged" class="btn btn-danger-outline btn-xs" disabled>
               🗑️ مسح الكل
             </button>
           </div>
 
-          <!-- إعدادات الإرسال التلقائي لبلاغات الأسئلة إلى Google Sheets (Pack 13) -->
+          <!-- إعدادات الإرسال التلقائي لبلاغات الأسئلة -->
           <div id="sheet-report-settings-box" class="sheet-report-settings-box">
             <div class="sheet-report-head">
-              <strong>🚩 إرسال البلاغات التلقائي إلى Google Sheets</strong>
-              <span class="bank-section-hint">انسخ كود <code>google-apps-script-reports.gs</code> في Apps Script ثم الصق رابط Web App هنا</span>
+              <strong>🚩 إرسال البلاغات التلقائي</strong>
+              <span class="bank-section-hint">أدخل رابط استقبال البلاغات الخاص بإدارة الأسئلة</span>
             </div>
             <div class="sheet-report-grid">
               <div>
-                <label for="sheet-report-webhook-input" class="input-label">رابط تطبيق Google Apps Script (Web App URL):</label>
+                <label for="sheet-report-webhook-input" class="input-label">رابط استقبال البلاغات:</label>
                 <input
                   type="url"
                   id="sheet-report-webhook-input"
                   class="text-input"
                   dir="ltr"
-                  placeholder="https://script.google.com/macros/s/.../exec"
+                  placeholder="https://..."
                   autocomplete="off"
                 />
               </div>
               <div>
-                <label for="sheet-report-secret-input" class="input-label">رمز الأمان السري (REPORT_SECRET — اختياري):</label>
+                <label for="sheet-report-secret-input" class="input-label">رمز الأمان السري (اختياري):</label>
                 <input
                   type="password"
                   id="sheet-report-secret-input"
                   class="text-input"
                   dir="ltr"
-                  placeholder="اختياري — يجب مطابقته في السكربت"
+                  placeholder="اختياري"
                   autocomplete="off"
                 />
               </div>
             </div>
             <div class="sheet-report-actions">
-              <button type="button" id="btn-save-sheet-report-cfg" class="btn btn-primary btn-xs">💾 حفظ إعدادات الشيت</button>
-              <button type="button" id="btn-test-sheet-report" class="btn btn-amber btn-xs">🧪 اختبار الإرسال للشيت</button>
+              <button type="button" id="btn-save-sheet-report-cfg" class="btn btn-primary btn-xs">💾 حفظ الإعدادات</button>
+              <button type="button" id="btn-test-sheet-report" class="btn btn-amber btn-xs">🧪 اختبار الإرسال</button>
             </div>
             <div id="sheet-report-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
           </div>
@@ -1933,7 +1947,7 @@
           </div>
         </section>
 
-        <!-- القسم هـ: النسخ الاحتياطي والاستعادة الكاملة (Full Backup & Restore - Phase 4 Pack 4) -->
+        <!-- القسم هـ: النسخ الاحتياطي والاستعادة الكاملة -->
         <section id="bank-backup-section" class="bank-section bank-backup-section" aria-label="النسخ الاحتياطي والاستعادة الكاملة">
           <div class="bank-section-header">
             <h3 class="bank-section-title">🛡️ هـ) النسخ الاحتياطي والاستعادة الكاملة</h3>
@@ -1942,7 +1956,7 @@
 
           <div class="backup-actions-row">
             <button type="button" id="btn-export-full-backup" class="btn btn-primary btn-sm">
-              ⬇️ تصدير نسخة احتياطية كاملة (JSON)
+              ⬇️ تصدير نسخة احتياطية كاملة
             </button>
             <label for="input-import-backup-file" class="btn btn-secondary btn-sm backup-file-label">
               ⬆️ اختيار ملف نسخة احتياطية
@@ -2583,7 +2597,7 @@
         <!-- تبويب التبديل بين إحصائيات «سين جيم» و«برا السالفة» و«المافيا» و«تحدي الكل» -->
         <div id="hof-view-tabs" class="hof-view-tabs" role="tablist" aria-label="اختر نوع الإحصائيات">
           <button type="button" class="hof-view-tab active" data-hof-view="seen-jeem" role="tab" aria-selected="true">
-            🏆 إحصائيات سين جيم
+            🏆 إحصائيات الميدان
           </button>
           <button type="button" class="hof-view-tab" data-hof-view="bara-salfa" role="tab" aria-selected="false">
             🕵️ إحصائيات برا السالفة
@@ -2702,10 +2716,10 @@
         <div class="bank-modal-title-group">
           <h2 id="wireless-modal-title" class="bank-modal-title">
             <span>📡</span>
-            الغرفة اللاسلكية (QR Code + جرس السرعة)
+            غرفة اللعب الجماعي بالهواتف
           </h2>
           <p id="wireless-room-subtitle" class="bank-sources-summary">
-            تحكّم باللعبة من هاتفك وامسح QR لجرس الفرق والرهان السري — يعمل التطبيق محلياً وأوفلاين بالكامل دون الحاجة إليها.
+            تحكّم باللعبة من هاتفك واربط هواتف الفرق لجرس السرعة والرهان السري — ويمكنك اللعب محلياً بدون إنترنت في أي وقت.
           </p>
         </div>
         <button type="button" id="btn-close-wireless-modal" class="q-modal-close-btn" aria-label="إغلاق نافذة الغرفة اللاسلكية">✕</button>
@@ -3223,8 +3237,8 @@
         <button type="button" id="btn-close-auth-login" class="q-modal-close-btn" aria-label="إغلاق نافذة تسجيل الدخول">✕</button>
       </div>
       <div class="auth-login-body">
-        <div class="auth-hero-avatar" aria-hidden="true">🎯</div>
-        <h3 class="auth-welcome-heading">أهلاً بك في سين جيم!</h3>
+        <div class="auth-hero-avatar" aria-hidden="true">🏟️</div>
+        <h3 class="auth-welcome-heading">أهلاً بك في الميدان!</h3>
         <p class="auth-welcome-desc">
           سجّل دخولك لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
         </p>
@@ -3358,6 +3372,7 @@
   <script src="src/utils/playerProfileManager.js"></script>
   <script src="src/utils/sheetReportSync.js"></script>
   <script src="src/utils/pwaManager.js"></script>
+  <script src="src/js/adInterstitialModal.js"></script>
   <script src="src/js/audio.js"></script>
   <script src="src/js/confetti.js"></script>
   <script src="src/js/displayView.js"></script>

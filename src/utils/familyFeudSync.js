@@ -157,7 +157,7 @@
     async ensureAuth(roleTag = "host") {
       const cfg = window.SeenJeemFirebaseConfig ? window.SeenJeemFirebaseConfig.getConfig() : null;
       if (!window.SeenJeemFirebaseConfig || !window.SeenJeemFirebaseConfig.isValidConfig(cfg)) {
-        throw new Error("خدمة Firebase غير مفعّلة حالياً — يمكنك اللعب بوضع الجهاز الواحد.");
+        throw new Error("خدمة الغرف الجماعية غير متوفرة حالياً — يمكنك اللعب بوضع الجهاز الواحد.");
       }
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("لا يوجد اتصال بالإنترنت حالياً لفتح غرفة «تحدي الجمهور».");
@@ -198,7 +198,7 @@
         (cred && cred.user && cred.user.uid) ||
         null;
       if (!uid) {
-        throw new Error("تعذّر التحقق من هوية الجلسة (auth.currentUser.uid غير متوفر).");
+        throw new Error("تعذّر إنشاء الجلسة حالياً، يرجى المحاولة مرة أخرى.");
       }
 
       this._uid = uid;
@@ -545,7 +545,10 @@
         this._lastPlayerProfile = { name: cleanName, team: cleanTeamIdx, teamIdx: cleanTeamIdx };
         return { ok: true, uid };
       } catch (err) {
-        return { ok: false, error: (err && err.message) || "تعذّر تسجيل الدخول في الغرفة." };
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        return { ok: false, error: msg };
       }
     }
 

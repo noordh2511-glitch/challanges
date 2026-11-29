@@ -64,7 +64,7 @@
       this.root = document.getElementById("mafia-player-root");
       if (!this.root) return;
 
-      document.title = "سين جيم | المافيا — هاتف اللاعب";
+      document.title = "الميدان | المافيا — هاتف اللاعب";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll(
@@ -243,7 +243,9 @@
             if (!this.kicked) this._render();
           },
           onError: (err) => {
-            this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة.";
+            this.errorMessage = window.AlMaidanFriendlyError
+              ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+              : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
             this._render();
           }
         });
@@ -255,7 +257,9 @@
           this._render();
         }
       } catch (err) {
-        this.errorMessage = (err && err.message) || "تعذّر الانضمام للغرفة.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الانضمام للغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._render();
       }
     }

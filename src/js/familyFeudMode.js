@@ -281,7 +281,10 @@
         this._toast(`🎤 غرفة تحدي الجمهور (${info.roomCode}) جاهزة!`, "success");
       } catch (err) {
         this.room.feedbackKind = "error";
-        this.room.feedback = `❌ ${(err && err.message) || "تعذّر إنشاء الغرفة حالياً."}`;
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        this.room.feedback = `❌ ${msg}`;
         this._render();
       }
     }
@@ -351,6 +354,10 @@
       if (!deck || deck.length === 0) {
         this._toast("لا توجد أسئلة متوفرة في بنك تحدي الجمهور!", "warning");
         return;
+      }
+
+      if (window.AdInterstitialModal) {
+        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الجمهور" });
       }
 
       this.deck = deck;
@@ -614,7 +621,7 @@
           </div>
         </div>
         <div class="bs-word-counter-bar">
-          <span>📋 بنك الأسئلة الاستطلاعية (${stats.source === "sheets" ? "Google Sheets" : "المدمج"}): متبقي <strong>${stats.remaining}</strong> من <strong>${stats.total}</strong> سؤال جديد</span>
+          <span>📋 بنك الأسئلة الاستطلاعية (${stats.source === "sheets" ? "المحدّث" : "المدمج"}): متبقي <strong>${stats.remaining}</strong> من <strong>${stats.total}</strong> سؤال جديد</span>
           <button type="button" id="ff-btn-reset-history" class="btn btn-ghost btn-xxs">🔄 تصفير السجل</button>
         </div>
       `;
@@ -625,7 +632,7 @@
         tabBodyHtml = `
           <section class="bs-section">
             <div class="bs-sec-head">
-              <h3>📡 غرفة «تحدي الجمهور» اللاسلكية (Firebase)</h3>
+              <h3>📡 غرفة اللعب الجماعي</h3>
               <span class="dual-status-pill ${this.room.active && this.room.connected ? "is-connected" : "is-single"}">
                 ${!this.room.active ? "⚪ لم تُفتح بعد" : this.room.connected ? `🟢 متصلة (${this.room.roomCode})` : "🟡 يعيد الاتصال..."}
               </span>

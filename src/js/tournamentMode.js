@@ -121,7 +121,7 @@
 
       // مسودة الإعداد عند إنشاء بطولة جديدة
       this.draft = {
-        name: "بطولة سين جيم الكبرى",
+        name: "بطولة الميدان الكبرى",
         type: "knockout", // "knockout" | "league"
         teamCount: 4,
         matchFormat: "classic-6", // "classic-6" | "classic-4" | "blitz"
@@ -302,7 +302,7 @@
 
       this.tournament = {
         id: `trn_${Date.now().toString(36)}`,
-        name: (this.draft.name || "").trim().slice(0, 48) || "بطولة سين جيم الكبرى",
+        name: (this.draft.name || "").trim().slice(0, 48) || "بطولة الميدان الكبرى",
         type: this.draft.type,
         matchFormat: this.draft.matchFormat,
         createdAt: Date.now(),
@@ -326,17 +326,28 @@
       const teamB = this._findTeam(m.teamBId);
       if (!teamA || !teamB) return;
 
-      this.close();
-      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.launchTournamentMatch === "function") {
-        window.SeenJeemHostBridge.launchTournamentMatch({
-          tournamentId: this.tournament.id,
-          tournamentName: this.tournament.name,
-          matchId: m.id,
-          slotLabel: m.slotLabel,
-          format: this.tournament.matchFormat,
-          teamA,
-          teamB
+      const launch = () => {
+        this.close();
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.launchTournamentMatch === "function") {
+          window.SeenJeemHostBridge.launchTournamentMatch({
+            tournamentId: this.tournament.id,
+            tournamentName: this.tournament.name,
+            matchId: m.id,
+            slotLabel: m.slotLabel,
+            format: this.tournament.matchFormat,
+            teamA,
+            teamB
+          });
+        }
+      };
+
+      if (window.AdInterstitialModal) {
+        window.AdInterstitialModal.showBeforeGame({
+          gameName: this.tournament.name || "نظام البطولة",
+          onContinue: launch
         });
+      } else {
+        launch();
       }
     }
 

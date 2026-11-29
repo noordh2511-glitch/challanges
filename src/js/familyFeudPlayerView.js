@@ -159,7 +159,9 @@
         this._render();
       } catch (err) {
         this.connecting = false;
-        this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._render();
       }
     }

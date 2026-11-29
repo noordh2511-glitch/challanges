@@ -43,7 +43,7 @@
       this.root = document.getElementById("remote-host-root");
       if (!this.root) return;
 
-      document.title = "سين جيم | ريموت المقدّم";
+      document.title = "الميدان | ريموت المقدّم";
       document.body.classList.add("remote-host-mode");
       this._hideHostShell();
 
@@ -107,12 +107,16 @@
             this._updateConnPill(isConn ? "online" : "reconnecting");
           },
           onError: (err) => {
-            this.errorMessage = (err && err.message) || "تعذّرت قراءة بيانات الغرفة — تحقّق من صلاحية الرابط أو أن الغرفة ما زالت مفتوحة.";
+            this.errorMessage = window.AlMaidanFriendlyError
+              ? window.AlMaidanFriendlyError(err, "تعذّرت قراءة بيانات الغرفة — تحقّق من صلاحية الرابط أو أن الغرفة ما زالت مفتوحة.")
+              : "تعذّرت قراءة بيانات الغرفة — تحقّق من صلاحية الرابط أو أن الغرفة ما زالت مفتوحة.";
             this._renderBody();
           }
         });
       } catch (err) {
-        this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة اللاسلكية.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._updateConnPill("offline");
         this._renderBody();
       }

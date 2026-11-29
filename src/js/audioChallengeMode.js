@@ -461,7 +461,10 @@
         this._render();
       } catch (err) {
         this.quickRoom.feedbackKind = "warning";
-        this.quickRoom.feedback = `⚠️ ${(err && err.message) || "تعذّر إنشاء غرفة الهواتف حالياً."}`;
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        this.quickRoom.feedback = `⚠️ ${msg}`;
         this._render();
       }
     }
@@ -805,7 +808,7 @@
       this._render();
     }
 
-    startSession({ offlineOnly = false } = {}) {
+    async startSession({ offlineOnly = false } = {}) {
       const pool = this.sourceTab === "local" ? this.localClips.slice() : this._getFilteredBankClips();
       if (pool.length === 0) {
         this._toast(
@@ -815,6 +818,10 @@
           "warning"
         );
         return;
+      }
+
+      if (window.AdInterstitialModal) {
+        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الصوت" });
       }
 
       if (offlineOnly && this.quickRoom.active) {

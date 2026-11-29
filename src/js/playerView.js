@@ -61,7 +61,7 @@
       this.root = document.getElementById("player-view-root");
       if (!this.root) return;
 
-      document.title = "سين جيم | جرس الفريق";
+      document.title = "الميدان | جرس الفريق";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll("body > .screen, body > .modal-overlay, #tv-display-root, #remote-host-root")
@@ -331,7 +331,9 @@
             if (!this.kicked) this._render();
           },
           onError: (err) => {
-            this.errorMessage = (err && err.message) || "تعذّر الانضمام للغرفة — تأكد من صحة الرمز.";
+            this.errorMessage = window.AlMaidanFriendlyError
+              ? window.AlMaidanFriendlyError(err, "تعذّر الانضمام للغرفة — تأكد من صحة الرمز.")
+              : "تعذّر الانضمام للغرفة — تأكد من صحة الرمز.";
             this._render();
           }
         });
@@ -340,7 +342,9 @@
         this.preApproved = await rt.isCurrentDevicePreApproved();
         if (!this.kicked) this._render();
       } catch (err) {
-        this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._render();
       }
     }
@@ -499,7 +503,7 @@
           <div class="pl-shell pl-join-shell">
             <header class="pl-join-hero">
               <div class="brand-badge"><span class="brand-dot"></span> جرس الفرق والرهان السري</div>
-              <h1 class="pl-brand-title"><span class="brand-highlight">سين</span> جيم</h1>
+              <h1 class="pl-brand-title"><span class="brand-highlight">الميدان</span></h1>
             </header>
             <section class="pl-card pl-kicked-card">
               <div class="pl-kicked-icon" aria-hidden="true">🚫</div>
@@ -532,7 +536,7 @@
           <div class="pl-shell pl-join-shell">
             <header class="pl-join-hero">
               <div class="brand-badge"><span class="brand-dot"></span> جرس الفرق والرهان السري</div>
-              <h1 class="pl-brand-title"><span class="brand-highlight">سين</span> جيم</h1>
+              <h1 class="pl-brand-title"><span class="brand-highlight">الميدان</span></h1>
             </header>
 
             <section class="pl-card">

@@ -331,7 +331,7 @@
         "منافس قوي",
         "خبير التحديات",
         "نجم المجالس",
-        "أسطورة سين جيم"
+        "أسطورة الميدان"
       ];
       const levelTitle = levelNames[Math.min(levelNames.length - 1, level - 1)];
 

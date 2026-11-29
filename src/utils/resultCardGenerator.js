@@ -169,7 +169,7 @@
       }
       if (document.fonts && typeof document.fonts.load === "function") {
         await Promise.allSettled([
-          document.fonts.load(`700 40px ${FONT_FAMILY}`, "سين جيم"),
+          document.fonts.load(`700 40px ${FONT_FAMILY}`, "الميدان"),
           document.fonts.load(`900 56px ${FONT_FAMILY}`, "الفائز 1234567890")
         ]);
       }
@@ -289,7 +289,7 @@
     ctx.fillStyle = "#060b19";
     ctx.font = `900 34px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("سين جيم", WIDTH - 167, headerY + 2);
+    ctx.fillText("الميدان", WIDTH - 167, headerY + 2);
 
     // اسم المجموعة والتاريخ في اليسار
     ctx.textAlign = "left";
@@ -476,7 +476,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("سين جيم  •  لعبة المسابقات الثقافية الجماعية", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("الميدان  •  منصة ألعاب الجمعات والتحدي", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -762,7 +762,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("سين جيم  •  لعبة «برا السالفة» الجماعية", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("الميدان  •  لعبة «برا السالفة» الجماعية", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -789,7 +789,7 @@
         }))
       },
       matchEvents: [],
-      profileName: `🏆 ${tData.name || "بطولة سين جيم"}`,
+      profileName: `🏆 ${tData.name || "بطولة الميدان"}`,
       theme,
       timestamp: tData.timestamp || Date.now()
     });
@@ -822,13 +822,13 @@
     }
   }
 
-  async function shareResultBlob(blob, title = "نتيجة مباراة سين جيم") {
+  async function shareResultBlob(blob, title = "نتيجة مباراة الميدان") {
     if (!blob || !canNativeShareFiles()) return { ok: false, reason: "unsupported" };
     try {
       const file = new File([blob], getDefaultFilename(), { type: "image/png" });
       await navigator.share({
         title,
-        text: "نتائج جولتنا في لعبة سين جيم 🎯🏆",
+        text: "نتائج جولتنا في منصة الميدان 🏟️🏆",
         files: [file]
       });
       return { ok: true };
@@ -1040,7 +1040,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("سين جيم  •  لعبة «المافيا» اللاسلكية (الراوي الآلي)", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("الميدان  •  لعبة «المافيا» الجماعية", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -1199,7 +1199,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("سين جيم  •  طور «تحدي الصوت» المستقل", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("الميدان  •  طور «تحدي الصوت»", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -1400,7 +1400,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("سين جيم  •  طور «تحدي الكل» الجماعي بالهواتف", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("الميدان  •  طور «تحدي الكل» الجماعي", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }

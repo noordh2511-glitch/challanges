@@ -285,7 +285,9 @@
         }
       } catch (err) {
         this.statusNotice = "";
-        this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة حالياً.";
+        this.errorMessage = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر الاتصال بالغرفة حالياً، يرجى المحاولة مرة أخرى.";
         this._render();
       }
     }

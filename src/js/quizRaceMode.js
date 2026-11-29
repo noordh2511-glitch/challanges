@@ -578,7 +578,10 @@
         this._toast(`🏁 غرفة تحدي الكل ${info.roomCode} جاهزة!`, "success");
       } catch (err) {
         this.room.feedbackKind = "error";
-        this.room.feedback = `❌ ${(err && err.message) || "تعذّر إنشاء الغرفة حالياً."}`;
+        const msg = window.AlMaidanFriendlyError
+          ? window.AlMaidanFriendlyError(err, "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.")
+          : "تعذّر إنشاء الغرفة حالياً، يرجى المحاولة مرة أخرى.";
+        this.room.feedback = `❌ ${msg}`;
         this._render();
       }
     }
@@ -644,6 +647,10 @@
       if (built.deck.length === 0) {
         this._toast("⚠️ لا توجد أسئلة كافية لبناء 4 خيارات من النطاق المختار — جرّب «منوّعات عشوائية».", "warning");
         return;
+      }
+
+      if (window.AdInterstitialModal) {
+        await window.AdInterstitialModal.showBeforeGame({ gameName: "تحدي الكل" });
       }
 
       this._clearAllTimers();
