@@ -18542,3 +18542,853 @@ body.quick-player-mode {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   طور «تحدي الجمهور» (Family Feud / مين الأطليسي)
+   ========================================================= */
+.hub-game-card.mode-family-feud {
+  --hub-accent: #f59e0b;
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+.family-feud-modal-card {
+  width: min(1140px, 96vw);
+  max-height: 94vh;
+}
+
+.ff-setup-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ff-entry-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ff-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ff-setting-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ff-label {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.ff-code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  font-weight: 900;
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+.ff-lobby-grid {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ff-lobby-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(6, 10, 26, 0.78);
+  border: 1.5px solid rgba(251, 191, 36, 0.42);
+}
+
+.ff-room-code-big {
+  font-size: 1.85rem;
+  font-weight: 900;
+  letter-spacing: 0.25em;
+  color: #fbbf24;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+}
+
+.ff-teams-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ff-roster-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ff-roster-box.is-team-0 { border-color: rgba(56, 189, 248, 0.45); }
+.ff-roster-box.is-team-1 { border-color: rgba(251, 146, 60, 0.45); }
+
+.ff-roster-box h4 {
+  margin: 0 0 4px;
+  font-size: 0.88rem;
+  color: #ffffff;
+}
+
+.ff-roster-empty {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.ff-roster-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.ff-inline-team-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ff-inline-team-btn.active {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.22);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.25);
+}
+
+.ff-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* لوحة استوديو المسابقات الرئيسية */
+.ff-studio-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at top center, rgba(56, 189, 248, 0.16), transparent 55%),
+    radial-gradient(ellipse at bottom center, rgba(245, 158, 11, 0.14), transparent 55%),
+    linear-gradient(160deg, #070d22 0%, #0f172a 52%, #090e20 100%);
+  border: 2px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 0 40px rgba(251, 191, 36, 0.12), inset 0 0 36px rgba(56, 189, 248, 0.08);
+  overflow: hidden;
+}
+
+.ff-studio-stage.is-steal-mode {
+  border-color: rgba(244, 63, 94, 0.72);
+  box-shadow: 0 0 45px rgba(244, 63, 94, 0.25);
+}
+
+.ff-studio-stage.is-shaking {
+  animation: ffBoardShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes ffBoardShake {
+  10%, 90% { transform: translate3d(-4px, 0, 0); }
+  20%, 80% { transform: translate3d(7px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-9px, 0, 0); }
+  40%, 60% { transform: translate3d(9px, 0, 0); }
+}
+
+.ff-scoreboard-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 210px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.ff-team-pillar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.ff-team-pillar.is-team-0.has-spotlight {
+  border-color: #38bdf8;
+  background: radial-gradient(circle at top, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.92) 75%);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.45), inset 0 0 20px rgba(56, 189, 248, 0.2);
+  transform: scale(1.03);
+}
+
+.ff-team-pillar.is-team-1.has-spotlight {
+  border-color: #fb923c;
+  background: radial-gradient(circle at top, rgba(251, 146, 60, 0.34), rgba(15, 23, 42, 0.92) 75%);
+  box-shadow: 0 0 28px rgba(251, 146, 60, 0.45), inset 0 0 20px rgba(251, 146, 60, 0.2);
+  transform: scale(1.03);
+}
+
+.ff-team-label {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.ff-team-score {
+  font-size: 2rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.ff-spot-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.ff-pot-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.28), rgba(15, 23, 42, 0.95));
+  border: 2px solid #fbbf24;
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
+}
+
+.ff-pot-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.ff-pot-value {
+  font-size: 2.35rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(251, 191, 36, 0.55);
+  line-height: 1.05;
+}
+
+.ff-double-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.ff-round-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+/* مرحلة المواجهة (Face-Off) */
+.ff-faceoff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 18px 14px;
+}
+
+.ff-phase-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.ff-question-banner {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.45;
+  max-width: 780px;
+}
+
+.ff-buzz-waiting-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 24px;
+  border-radius: 18px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1.5px dashed rgba(56, 189, 248, 0.55);
+}
+
+.ff-buzz-pulse-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(244, 63, 94, 0.24);
+  border: 2px solid #f43f5e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9rem;
+  animation: ffBuzzPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ffBuzzPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 18px rgba(244, 63, 94, 0); }
+}
+
+.ff-buzz-winner-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 28px;
+  border-radius: 20px;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.24), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 32px rgba(251, 191, 36, 0.35);
+}
+
+.ff-buzz-winner-icon { font-size: 2.2rem; }
+.ff-buzz-winner-eyebrow { font-size: 0.85rem; color: #fde68a; font-weight: 800; }
+.ff-buzz-winner-name { font-size: 1.9rem; font-weight: 900; color: #ffffff; }
+.ff-buzz-winner-team { font-size: 1rem; font-weight: 800; color: #e2e8f0; }
+
+.ff-faceoff-actions,
+.ff-manual-team-pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ff-local-hint {
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+/* شريط السؤال + علامات الأخطاء */
+.ff-question-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 15px;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ff-question-text {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.7vw, 1.38rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.ff-strikes-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ff-strikes-strip.is-compact {
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.ff-strike-slot {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.6);
+  color: rgba(148, 163, 184, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 900;
+  transition: all 0.22s ease;
+}
+
+.ff-strike-slot.is-hit {
+  border-color: #f43f5e;
+  background: rgba(225, 29, 72, 0.28);
+  color: #fb7185;
+  box-shadow: 0 0 16px rgba(244, 63, 94, 0.55);
+  transform: scale(1.08);
+}
+
+.ff-steal-banner {
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.3), rgba(245, 158, 11, 0.26));
+  border: 1.5px solid #fb7185;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.96rem;
+  text-align: center;
+}
+
+.ff-awarded-banner {
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1.5px solid #34d399;
+  color: #ecfdf5;
+  font-weight: 900;
+  text-align: center;
+}
+
+/* بطاقات الإجابات بحركة 3D Flip */
+.ff-answers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ff-answer-card {
+  position: relative;
+  height: 76px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  perspective: 1000px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ff-answer-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ff-answer-card.is-flipped .ff-answer-inner {
+  transform: rotateX(180deg);
+}
+
+.ff-answer-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  gap: 10px;
+}
+
+.ff-answer-front {
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.18), 0 6px 16px rgba(2, 6, 23, 0.45);
+  color: #e2e8f0;
+}
+
+.ff-answer-card:hover:not(.is-flipped) .ff-answer-front {
+  border-color: #fbbf24;
+  background: linear-gradient(145deg, #1d4ed8, #1e293b);
+}
+
+.ff-rank-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #0b1228;
+  font-size: 1.25rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.45);
+}
+
+.ff-front-dots {
+  letter-spacing: 0.25em;
+  opacity: 0.5;
+  font-weight: 900;
+}
+
+.ff-front-hint {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.ff-answer-back {
+  transform: rotateX(180deg);
+  background: linear-gradient(145deg, #065f46, #0f172a);
+  border: 2px solid #34d399;
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.25);
+  color: #ffffff;
+}
+
+.ff-back-rank {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.ff-back-text {
+  flex: 1;
+  text-align: right;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ff-back-pts {
+  min-width: 52px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: 1.28rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* طبقة علامة ❌ الحمراء الكبيرة وسط الشاشة */
+.ff-strike-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(2, 6, 23, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: ffStrikePop 0.25s ease-out;
+}
+
+.ff-strike-x-row {
+  font-size: clamp(5rem, 12vw, 8.5rem);
+  font-weight: 900;
+  color: #f43f5e;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 36px rgba(244, 63, 94, 0.9), 0 8px 24px rgba(0, 0, 0, 0.9);
+  padding: 18px 34px;
+  border-radius: 26px;
+  border: 5px solid #f43f5e;
+  background: rgba(15, 23, 42, 0.92);
+}
+
+@keyframes ffStrikePop {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.ff-host-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ff-strike-btn {
+  background: linear-gradient(135deg, #e11d48, #be123c);
+  color: #ffffff;
+  border: 1px solid rgba(251, 113, 133, 0.6);
+  font-weight: 900;
+}
+
+/* شاشة نهاية المباراة */
+.ff-gameover-stage {
+  align-items: center;
+  text-align: center;
+  padding: 28px 20px;
+}
+
+.ff-trophy-hero { font-size: 3.6rem; }
+.ff-winner-title { font-size: clamp(1.4rem, 2.5vw, 2.1rem); margin: 0; color: #ffffff; }
+
+.ff-final-scores-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: min(560px, 100%);
+}
+
+.ff-final-team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.ff-final-team-card.is-winner {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.2);
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.35);
+}
+
+.ff-final-team-card strong {
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+/* واجهة هاتف اللاعب (?mode=feud-player) */
+.fp-team-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.fp-team-opt.active.is-team-0 {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.24);
+  color: #ffffff;
+}
+
+.fp-team-opt.active.is-team-1 {
+  border-color: #fb923c;
+  background: rgba(251, 146, 60, 0.24);
+  color: #ffffff;
+}
+
+.fp-faceoff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.fp-question-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.45;
+}
+
+.fp-question-title.is-sm {
+  font-size: 1rem;
+  text-align: center;
+}
+
+.fp-big-buzz-btn {
+  width: min(240px, 72vw);
+  height: min(240px, 72vw);
+  border-radius: 50%;
+  border: 6px solid #fda4af;
+  background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48 55%, #881337 100%);
+  color: #ffffff;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 14px 40px rgba(225, 29, 72, 0.55), inset 0 6px 14px rgba(255, 255, 255, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  touch-action: manipulation;
+}
+
+.fp-big-buzz-btn:active {
+  transform: scale(0.93);
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.45);
+}
+
+.fp-buzz-emoji { font-size: 2.6rem; }
+.fp-big-buzz-btn strong { font-size: 2rem; font-weight: 900; letter-spacing: 0.08em; }
+.fp-big-buzz-btn span { font-size: 0.85rem; font-weight: 800; opacity: 0.95; }
+
+.fp-buzz-result {
+  width: 100%;
+  padding: 20px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.fp-buzz-result.is-win {
+  background: rgba(16, 185, 129, 0.22);
+  border: 2px solid #34d399;
+}
+
+.fp-buzz-result.is-locked {
+  background: rgba(15, 23, 42, 0.8);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+}
+
+.fp-buzz-res-ico { font-size: 2.4rem; }
+.fp-buzz-result strong { font-size: 1.35rem; color: #ffffff; }
+
+.fp-mini-scores {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fp-mini-team,
+.fp-mini-pot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.78rem;
+}
+
+.fp-mini-team.is-active {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
+.fp-mini-pot {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.fp-mini-team strong,
+.fp-mini-pot strong {
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.fp-answers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fp-ans-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(30, 58, 138, 0.45);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.fp-ans-row.is-revealed {
+  background: rgba(6, 95, 70, 0.55);
+  border-color: #34d399;
+}
+
+.fp-ans-rank {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #0b1228;
+  font-weight: 900;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fp-ans-text {
+  flex: 1;
+  font-weight: 800;
+  color: #ffffff;
+  font-size: 0.92rem;
+}
+
+.fp-ans-pts {
+  font-weight: 900;
+  color: #fde68a;
+  font-size: 0.98rem;
+}
+
+@media (max-width: 780px) {
+  .ff-entry-tabs,
+  .ff-settings-grid,
+  .ff-lobby-grid,
+  .ff-teams-roster-grid,
+  .ff-answers-grid,
+  .ff-scoreboard-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-question-strip {
+    flex-direction: column;
+    text-align: center;
+  }
+}

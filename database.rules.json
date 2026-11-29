@@ -340,6 +340,42 @@
           }
         }
       }
+    },
+    "feudRooms": {
+      ".read": false,
+      ".write": false,
+      "$roomCode": {
+        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
+        },
+        "publicState": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+        },
+        "buzzLock": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!root.child('feudRooms').child($roomCode).child('kicked').child(auth.uid).exists() && data.child('locked').val() !== true && newData.child('locked').val() === true && newData.child('uid').val() === auth.uid))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['locked', 'roundKey']) && newData.child('locked').isBoolean() && newData.child('roundKey').isString())"
+        },
+        "players": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!newData.exists() && (!data.exists() || $uid === auth.uid)) || (auth.uid === $uid && !root.child('feudRooms').child($roomCode).child('kicked').child($uid).exists()))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'name', 'teamIdx']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 28 && newData.child('teamIdx').isNumber() && (newData.child('teamIdx').val() === 0 || newData.child('teamIdx').val() === 1))"
+          }
+        },
+        "kicked": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null",
+            ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+          }
+        }
+      }
     }
   }
 }

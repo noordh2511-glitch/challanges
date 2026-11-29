@@ -1,0 +1,415 @@
+/**
+ * واجهة هاتف اللاعب لطور «تحدي الجمهور» (?mode=feud-player&room=XXXX)
+ * - انضمام فوري عبر رمز الغرفة (4 أحرف) + الاسم + اختيار الفريق (الفريق 1 أو الفريق 2)
+ * - في مرحلة المواجهة (Face-Off): يتحول الموبايل إلى زر جرس ضخم (BUZZ!) يعمل عبر Firebase runTransaction
+ * - في لوحة اللعب: عرض لحظي للنقاط ونقاط الجولة والـ Spotlight والإجابات المكشوفة فقط (بدون تسريب!)
+ * - تنظيف تلقائي لمستمعي Firebase عند مغادرة الصفحة أو الخروج من الغرفة
+ */
+(function () {
+  "use strict";
+
+  const NAME_KEY = "feud-player-name-v1";
+  const TEAM_KEY = "feud-player-team-v1";
+
+  function escapeHtml(str) {
+    if (typeof str !== "string") return "";
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  class FamilyFeudPlayerView {
+    constructor() {
+      this.root = null;
+      this.roomCode = "";
+      this.playerName = this._loadPref(NAME_KEY, "");
+      this.teamIdx = Number(this._loadPref(TEAM_KEY, "0")) === 1 ? 1 : 0;
+      this.joined = false;
+      this.connecting = false;
+      this.connected = false;
+      this.kicked = false;
+      this.errorMessage = "";
+      this.buzzPending = false;
+
+      this.publicState = null;
+      this.playersMap = {};
+      this.buzzLock = null;
+    }
+
+    _loadPref(k, fallback) {
+      try {
+        const v = localStorage.getItem(k);
+        return v !== null ? v : fallback;
+      } catch (_err) {
+        return fallback;
+      }
+    }
+
+    _savePref(k, v) {
+      try {
+        localStorage.setItem(k, String(v));
+      } catch (_err) {}
+    }
+
+    _safeVibrate(pattern) {
+      try {
+        if (navigator && typeof navigator.vibrate === "function") navigator.vibrate(pattern);
+      } catch (_err) {}
+    }
+
+    init() {
+      this.root = document.getElementById("feud-player-root");
+      if (!this.root) return;
+
+      document.body.classList.add("is-player-view");
+      const setupScreen = document.getElementById("setup-screen");
+      const gameScreen = document.getElementById("game-screen");
+      if (setupScreen) setupScreen.classList.remove("active");
+      if (gameScreen) gameScreen.classList.remove("active");
+      this.root.hidden = false;
+      this.root.setAttribute("aria-hidden", "false");
+
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      const urlName = (params.get("name") || "").trim().slice(0, 24);
+      const urlTeam = params.get("team");
+      if (urlRoom) this.roomCode = urlRoom;
+      if (urlName) {
+        this.playerName = urlName;
+        this._savePref(NAME_KEY, urlName);
+      }
+      if (urlTeam === "0" || urlTeam === "1") {
+        this.teamIdx = Number(urlTeam);
+        this._savePref(TEAM_KEY, this.teamIdx);
+      }
+
+      window.addEventListener("pagehide", () => {
+        if (window.SeenJeemFamilyFeudSync) window.SeenJeemFamilyFeudSync.disconnect();
+      });
+
+      this._render();
+
+      // إذا فُتح الرابط برمز غرفة واسم جاهزين ننضم تلقائياً، وإلا نعرض شاشة اختيار الاسم والفريق مع قراءة أسماء الفريقين
+      if (urlRoom.length === 4 && urlName) {
+        this._connectAndJoin(urlRoom, urlName, this.teamIdx);
+      }
+    }
+
+    async _connectAndJoin(roomCode, name, teamIdx) {
+      const sync = window.SeenJeemFamilyFeudSync;
+      if (!sync) return;
+      const cleanCode = String(roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const cleanName = String(name || "").trim().slice(0, 24);
+      if (cleanCode.length !== 4) {
+        this.errorMessage = "يرجى إدخال رمز الغرفة المكوّن من 4 أحرف إنجليزية.";
+        this._render();
+        return;
+      }
+      if (!cleanName) {
+        this.errorMessage = "يرجى كتابة اسمك أولاً.";
+        this._render();
+        return;
+      }
+
+      this.roomCode = cleanCode;
+      this.playerName = cleanName;
+      this.teamIdx = Number(teamIdx) === 1 ? 1 : 0;
+      this._savePref(NAME_KEY, cleanName);
+      this._savePref(TEAM_KEY, this.teamIdx);
+      this.connecting = true;
+      this.errorMessage = "";
+      this._render();
+
+      try {
+        await sync.joinRoom(cleanCode, {
+          onPublicState: (st) => {
+            this.publicState = st;
+            this._render();
+          },
+          onPlayers: (map) => {
+            this.playersMap = map || {};
+            this._render();
+          },
+          onBuzzLock: (lock) => {
+            this.buzzLock = lock;
+            this.buzzPending = false;
+            this._render();
+          },
+          onKicked: () => {
+            this.kicked = true;
+            sync.disconnect();
+            this._render();
+          },
+          onConnectionState: (isConn) => {
+            this.connected = isConn;
+            this._render();
+          }
+        });
+
+        const regRes = await sync.registerPlayer({ name: cleanName, teamIdx: this.teamIdx });
+        if (!regRes.ok) {
+          throw new Error(regRes.error || "تعذّر الانضمام للغرفة.");
+        }
+        this.joined = true;
+        this.connecting = false;
+        this._safeVibrate(35);
+        this._render();
+      } catch (err) {
+        this.connecting = false;
+        this.errorMessage = (err && err.message) || "تعذّر الاتصال بالغرفة.";
+        this._render();
+      }
+    }
+
+    async _handleBuzzTap() {
+      const sync = window.SeenJeemFamilyFeudSync;
+      if (!sync || this.buzzPending || !this.publicState || this.publicState.phase !== "faceoff") return;
+      if (this.buzzLock && this.buzzLock.locked === true) return;
+
+      this.buzzPending = true;
+      this._safeVibrate([40, 20, 60]);
+      this._render();
+
+      const res = await sync.triggerBuzz({
+        name: this.playerName,
+        teamIdx: this.teamIdx,
+        roundKey: this.publicState.roundKey || ""
+      });
+
+      this.buzzPending = false;
+      if (res && res.won) {
+        this._safeVibrate([80, 40, 120]);
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playBuzzerWin === "function") {
+          window.SeenJeemAudio.playBuzzerWin();
+        }
+      }
+      this._render();
+    }
+
+    _leaveRoom() {
+      if (window.SeenJeemFamilyFeudSync) {
+        window.SeenJeemFamilyFeudSync.disconnect();
+      }
+      this.joined = false;
+      this.publicState = null;
+      this.buzzLock = null;
+      this.playersMap = {};
+      this._render();
+    }
+
+    _render() {
+      if (!this.root) return;
+
+      if (this.kicked) {
+        this.root.innerHTML = `
+          <div class="pl-shell pl-join-shell">
+            <section class="pl-card pl-kicked-card">
+              <div class="pl-kicked-icon">🚫</div>
+              <h2 class="pl-kicked-title">تم إخراجك من الغرفة بواسطة المقدم</h2>
+              <p class="pl-sub-note">يمكنك العودة للرئيسية أو الانضمام لغرفة جديدة.</p>
+            </section>
+          </div>
+        `;
+        return;
+      }
+
+      const pub = this.publicState;
+      const teamNames = (pub && Array.isArray(pub.teamNames) && pub.teamNames.length >= 2)
+        ? pub.teamNames
+        : ["الفريق الأول", "الفريق الثاني"];
+
+      if (!this.joined) {
+        this.root.innerHTML = `
+          <div class="pl-shell pl-join-shell">
+            <header class="pl-join-hero">
+              <div class="brand-badge"><span class="brand-dot"></span> تحدي الجمهور</div>
+              <h1 class="pl-brand-title"><span class="brand-highlight">تحدي</span> الجمهور</h1>
+            </header>
+            <section class="pl-card">
+              <label for="fp-room-input" class="pl-label">🔑 رمز الغرفة (4 أحرف):</label>
+              <input type="text" id="fp-room-input" class="pl-room-input" maxlength="4" value="${escapeHtml(this.roomCode)}" placeholder="KMRV" autocomplete="off" autocapitalize="characters" />
+
+              <label for="fp-name-input" class="pl-label">👤 اسمك:</label>
+              <input type="text" id="fp-name-input" class="pl-room-input pl-label-input" maxlength="24" value="${escapeHtml(this.playerName)}" placeholder="اكتب اسمك..." autocomplete="off" />
+
+              <div class="pl-label">👥 اختر فريقك:</div>
+              <div class="fp-team-picker">
+                <button type="button" class="btn btn-secondary fp-team-opt${this.teamIdx === 0 ? " active is-team-0" : ""}" data-fp-team="0">
+                  🔵 ${escapeHtml(teamNames[0])}
+                </button>
+                <button type="button" class="btn btn-secondary fp-team-opt${this.teamIdx === 1 ? " active is-team-1" : ""}" data-fp-team="1">
+                  🟠 ${escapeHtml(teamNames[1])}
+                </button>
+              </div>
+
+              ${this.errorMessage ? `<p class="pl-error-note">⚠️ ${escapeHtml(this.errorMessage)}</p>` : ""}
+
+              <button type="button" id="fp-btn-join" class="btn btn-primary pl-touch-btn pl-full-btn" ${this.connecting ? "disabled" : ""}>
+                ${this.connecting ? "⏳ جاري الاتصال..." : "🔔 انضم إلى الغرفة الآن"}
+              </button>
+            </section>
+          </div>
+        `;
+
+        this.root.querySelectorAll("[data-fp-team]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            this.teamIdx = Number(btn.dataset.fpTeam) === 1 ? 1 : 0;
+            this._render();
+          });
+        });
+        const joinBtn = document.getElementById("fp-btn-join");
+        const roomInp = document.getElementById("fp-room-input");
+        const nameInp = document.getElementById("fp-name-input");
+        const doJoin = () => {
+          const code = (roomInp ? roomInp.value : this.roomCode).trim().toUpperCase();
+          const name = (nameInp ? nameInp.value : this.playerName).trim();
+          this._connectAndJoin(code, name, this.teamIdx);
+        };
+        if (joinBtn) joinBtn.addEventListener("click", doJoin);
+        if (nameInp) {
+          nameInp.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") doJoin();
+          });
+        }
+        return;
+      }
+
+      const sync = window.SeenJeemFamilyFeudSync;
+      const myUid = sync ? sync.getUid() : "";
+      const phase = (pub && pub.phase) || "setup";
+      const myTeamName = teamNames[this.teamIdx];
+      let mainBody = "";
+
+      if (phase === "setup") {
+        const roster = Object.values(this.playersMap || {}).filter((p) => p && p.name);
+        mainBody = `
+          <section class="pl-card bp-center-card">
+            <div class="bp-big-icon">🎤</div>
+            <h2 class="pl-section-title">أهلاً يا ${escapeHtml(this.playerName)}!</h2>
+            <p class="pl-sub-note">أنت في <strong>${this.teamIdx === 0 ? "🔵" : "🟠"} ${escapeHtml(myTeamName)}</strong> • الغرفة <strong>${escapeHtml(this.roomCode)}</strong></p>
+            <p class="pl-sub-note">بانتظار المقدم لبدء الجولة الأولى...</p>
+            <div class="bs-status-chips">
+              ${roster.map((p) => `<span class="bs-status-chip is-done">${Number(p.teamIdx) === 0 ? "🔵" : "🟠"} ${escapeHtml(p.name)}</span>`).join("")}
+            </div>
+          </section>
+        `;
+      } else if (phase === "faceoff") {
+        const lock = this.buzzLock;
+        const isLocked = Boolean(lock && lock.locked === true);
+        const iWon = Boolean(isLocked && lock.uid && lock.uid === myUid);
+        const winnerName = (lock && lock.name) || (pub.buzzWinner && pub.buzzWinner.name) || "";
+        const winnerTeamIdx = lock && lock.teamIdx !== null && lock.teamIdx !== undefined ? Number(lock.teamIdx) : 0;
+
+        mainBody = `
+          <section class="pl-card fp-faceoff-card">
+            <div class="ff-phase-tag">⚡ المواجهة — الجولة ${pub.roundNumber || 1} / ${pub.totalRounds || 5}${pub.multiplier > 1 ? " (x2!)" : ""}</div>
+            <h2 class="fp-question-title">${escapeHtml(pub.question || "")}</h2>
+            ${
+              !isLocked
+                ? `
+                  <button type="button" id="fp-big-buzz-btn" class="fp-big-buzz-btn${this.buzzPending ? " is-pending" : ""}" ${this.buzzPending ? "disabled" : ""}>
+                    <span class="fp-buzz-emoji">🔔</span>
+                    <strong>BUZZ!</strong>
+                    <span>اضغط بأقصى سرعة!</span>
+                  </button>
+                `
+                : iWon
+                  ? `
+                    <div class="fp-buzz-result is-win">
+                      <div class="fp-buzz-res-ico">🎉</div>
+                      <strong>أنت الأسرع!</strong>
+                      <span>قدّم إجابتك للمقدم الآن!</span>
+                    </div>
+                  `
+                  : `
+                    <div class="fp-buzz-result is-locked">
+                      <div class="fp-buzz-res-ico">🔒</div>
+                      <strong>تم قفل الجرس!</strong>
+                      <span>${winnerName ? `سبقك ${escapeHtml(winnerName)} (${escapeHtml(teamNames[winnerTeamIdx])})` : "الجرس مقفل حالياً"}</span>
+                    </div>
+                  `
+            }
+          </section>
+        `;
+      } else if (phase === "board" || phase === "steal" || phase === "round_end") {
+        const answers = Array.isArray(pub.answers) ? pub.answers : [];
+        const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
+        const spotTeam = phase === "steal" ? pub.stealTeamIdx : pub.activeTeamIdx;
+        mainBody = `
+          <section class="pl-card fp-board-mirror">
+            <div class="fp-mini-scores">
+              <div class="fp-mini-team is-team-0${spotTeam === 0 ? " is-active" : ""}"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${scores[0]}</strong></div>
+              <div class="fp-mini-pot"><span>النقاط</span><strong>${pub.roundPot || 0}</strong></div>
+              <div class="fp-mini-team is-team-1${spotTeam === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${scores[1]}</strong></div>
+            </div>
+            <h3 class="fp-question-title is-sm">${escapeHtml(pub.question || "")}</h3>
+            ${phase === "steal" ? `<div class="ff-steal-banner">⚡ فرصة السرقة لـ «${escapeHtml(teamNames[pub.stealTeamIdx] || "")}»!</div>` : ""}
+            <div class="ff-strikes-strip is-compact">
+              ${[0, 1, 2].map((i) => `<span class="ff-strike-slot${i < (pub.strikes || 0) ? " is-hit" : ""}">✕</span>`).join("")}
+            </div>
+            <div class="fp-answers-list">
+              ${answers
+                .map(
+                  (a) => `
+                <div class="fp-ans-row${a.revealed ? " is-revealed" : ""}">
+                  <span class="fp-ans-rank">${a.rank}</span>
+                  <span class="fp-ans-text">${a.revealed ? escapeHtml(a.text || "") : "••••••••••"}</span>
+                  <span class="fp-ans-pts">${a.revealed ? a.points * (pub.multiplier || 1) : "?"}</span>
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          </section>
+        `;
+      } else if (phase === "game_over") {
+        const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
+        const isDraw = scores[0] === scores[1];
+        const winIdx = scores[0] >= scores[1] ? 0 : 1;
+        mainBody = `
+          <section class="pl-card bp-center-card">
+            <div class="bp-big-icon">🏆</div>
+            <h2 class="pl-section-title">${isDraw ? "تعادل مثير!" : `الفائز: ${escapeHtml(teamNames[winIdx])}!`}</h2>
+            <div class="fp-mini-scores">
+              <div class="fp-mini-team is-team-0"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${scores[0]}</strong></div>
+              <div class="fp-mini-team is-team-1"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${scores[1]}</strong></div>
+            </div>
+          </section>
+        `;
+      }
+
+      this.root.innerHTML = `
+        <div class="pl-shell">
+          <header class="pl-topbar">
+            <div class="pl-topbar-team">
+              <span class="brand-dot"></span>
+              <strong class="pl-team-title">${this.teamIdx === 0 ? "🔵" : "🟠"} ${escapeHtml(this.playerName)}</strong>
+              <span class="pl-team-score">${escapeHtml(this.roomCode)}</span>
+            </div>
+            <div class="pl-topbar-right">
+              <span class="rh-conn-pill ${this.connected ? "is-online" : "is-reconnecting"}">
+                ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال"}
+              </span>
+              <button type="button" id="fp-btn-leave" class="btn btn-ghost btn-xxs">خروج</button>
+            </div>
+          </header>
+          <main class="pl-main">${mainBody}</main>
+        </div>
+      `;
+
+      const buzzBtn = document.getElementById("fp-big-buzz-btn");
+      if (buzzBtn) {
+        buzzBtn.addEventListener("click", () => this._handleBuzzTap());
+      }
+      const leaveBtn = document.getElementById("fp-btn-leave");
+      if (leaveBtn) {
+        leaveBtn.addEventListener("click", () => this._leaveRoom());
+      }
+    }
+  }
+
+  window.SeenJeemFamilyFeudPlayerView = new FamilyFeudPlayerView();
+})();

@@ -16374,6 +16374,12 @@
       }
       return;
     }
+    if (urlMode === "feud-player") {
+      if (window.SeenJeemFamilyFeudPlayerView && typeof window.SeenJeemFamilyFeudPlayerView.init === "function") {
+        window.SeenJeemFamilyFeudPlayerView.init();
+      }
+      return;
+    }
 
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
@@ -16462,6 +16468,11 @@
     if (btnLaunchQuizRace && window.SeenJeemQuizRace) {
       window.SeenJeemQuizRace.init();
       btnLaunchQuizRace.addEventListener("click", () => window.SeenJeemQuizRace.open());
+    }
+    const btnLaunchFamilyFeud = document.getElementById("btn-launch-family-feud");
+    if (btnLaunchFamilyFeud && window.SeenJeemFamilyFeud) {
+      window.SeenJeemFamilyFeud.init();
+      btnLaunchFamilyFeud.addEventListener("click", () => window.SeenJeemFamilyFeud.open());
     }
     const btnLaunchAudioChallenge = document.getElementById("btn-launch-audio-challenge");
     if (btnLaunchAudioChallenge && window.SeenJeemAudioChallengeMode) {

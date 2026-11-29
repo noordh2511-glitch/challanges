@@ -47,6 +47,8 @@
   <div id="mafia-player-root" class="player-view-root mafia-player-root" hidden aria-hidden="true"></div>
   <!-- واجهة هاتف اللاعب لطور «تحدي الكل» (?mode=quiz-race-player) -->
   <div id="quiz-race-player-root" class="player-view-root quiz-race-player-root" hidden aria-hidden="true"></div>
+  <!-- واجهة هاتف اللاعب لطور «تحدي الجمهور» (?mode=feud-player) -->
+  <div id="feud-player-root" class="player-view-root feud-player-root" hidden aria-hidden="true"></div>
 
   <!-- =========================================================
        الشاشة الأولى: بوابة الألعاب الرئيسية + شاشة إعداد «سين جيم» المنفصلة (Pack 16)
@@ -220,6 +222,13 @@
             <span class="hub-card-icon" aria-hidden="true">🏁</span>
             <strong class="hub-card-title">تحدي الكل</strong>
             <span class="hub-card-desc">سباق إجابات اختيار من متعدد للجميع بهواتفهم في وقت واحد</span>
+          </button>
+
+          <button type="button" id="btn-launch-family-feud" class="hub-game-card mode-family-feud">
+            <span class="hub-card-badge">بالهواتف / محلي • جديد</span>
+            <span class="hub-card-icon" aria-hidden="true">🎤</span>
+            <strong class="hub-card-title">تحدي الجمهور</strong>
+            <span class="hub-card-desc">أشهر إجابات الجمهور بنظام الجرس والمواجهة والسرقة (Family Feud)</span>
           </button>
 
           <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament">
@@ -3284,9 +3293,39 @@
     </button>
   </div>
 
+  <!-- =========================================================
+       نافذة طور «تحدي الجمهور» (Family Feud / مين الأطليسي)
+       ========================================================= -->
+  <div id="family-feud-modal" class="modal-overlay family-feud-overlay" role="dialog" aria-modal="true" aria-labelledby="family-feud-modal-title" aria-hidden="true">
+    <div class="modal-card family-feud-modal-card">
+      <div class="bank-modal-header">
+        <div class="bank-modal-title-group">
+          <h2 id="family-feud-modal-title" class="bank-modal-title">
+            <span>🎤</span>
+            طور «تحدي الجمهور» — أشهر إجابات الناس
+          </h2>
+          <p class="bank-sources-summary">
+            مواجهة جرس سريعة عبر الهواتف (أو بجهاز واحد)، لوحة إجابات ثلاثية الأبعاد، نظام الأخطاء والسرقة، وجولة أخيرة مضاعفة x2!
+          </p>
+        </div>
+        <div class="bara-header-actions">
+          <button type="button" id="btn-feud-full-display" class="btn btn-gold-outline btn-xs" title="وضع العرض الكامل للتلفزيون">
+            📺 وضع العرض الكامل
+          </button>
+          <button type="button" id="btn-close-family-feud" class="btn btn-secondary btn-xs" aria-label="العودة للقائمة الرئيسية">⬅️ القائمة الرئيسية</button>
+        </div>
+      </div>
+      <div id="family-feud-body" class="bank-modal-scroll-body family-feud-body"></div>
+    </div>
+    <button type="button" id="btn-feud-exit-full-display" class="btn btn-secondary btn-xs bara-exit-clean-btn" hidden>
+      ✕ خروج من العرض الكامل
+    </button>
+  </div>
+
   <!-- ربط ملفات البيانات والإعدادات والوحدات المستقلة والمنطق بالترتيب الصحيح -->
   <script src="src/data/questions.js"></script>
   <script src="src/data/extra-questions.js"></script>
+  <script src="src/data/familyFeudQuestions.js"></script>
   <script src="sheets-config.js"></script>
   <script src="firebaseConfig.js"></script>
   <script src="adminConfig.js"></script>
@@ -3308,6 +3347,7 @@
   <script src="src/utils/mafiaSync.js"></script>
   <script src="src/utils/quickGamesSync.js"></script>
   <script src="src/utils/quizRaceSync.js"></script>
+  <script src="src/utils/familyFeudSync.js"></script>
   <script src="src/utils/categoryThemes.js"></script>
   <script src="src/utils/categoryBrowser.js"></script>
   <script src="src/utils/backupManager.js"></script>
@@ -3330,6 +3370,8 @@
   <script src="src/js/quickGamePlayerView.js"></script>
   <script src="src/js/quizRaceMode.js"></script>
   <script src="src/js/quizRacePlayerView.js"></script>
+  <script src="src/js/familyFeudMode.js"></script>
+  <script src="src/js/familyFeudPlayerView.js"></script>
   <script src="src/js/audioChallengeMode.js"></script>
   <script src="src/js/tournamentMode.js"></script>
   <script src="src/js/customPackBuilder.js"></script>
