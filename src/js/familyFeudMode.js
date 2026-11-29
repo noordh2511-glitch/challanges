@@ -153,7 +153,11 @@
     _getTeamPlayers(teamIdx) {
       const map = this.room.playersMap || {};
       return Object.values(map)
-        .filter((p) => p && p.uid && p.name && Number(p.teamIdx) === teamIdx)
+        .filter((p) => {
+          if (!p || !p.uid || !p.name) return false;
+          const pTeam = p.teamIdx !== undefined ? Number(p.teamIdx) : Number(p.team);
+          return pTeam === teamIdx;
+        })
         .sort((a, b) => (Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0));
     }
 
@@ -184,6 +188,7 @@
 
       return {
         phase: this.phase,
+        buzzOpen: this.phase === "faceoff" && !(r && r.buzzWinner),
         teamNames: this.config.teamNames.slice(),
         scores: this.scores.slice(),
         totalRounds: this.config.totalRounds,
@@ -204,9 +209,30 @@
       };
     }
 
+    _buildHostPrivate() {
+      const r = this.round;
+      return {
+        roundKey: r ? r.roundKey : "",
+        questionId: r ? r.id : "",
+        allAnswers:
+          r && Array.isArray(r.answers)
+            ? r.answers.map((ans, idx) => ({
+                rank: idx + 1,
+                text: ans.text,
+                points: ans.points,
+                revealed: Boolean(ans.revealed)
+              }))
+            : [],
+        updatedAt: Date.now()
+      };
+    }
+
     _syncPublicState() {
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
         window.SeenJeemFamilyFeudSync.publishPublicState(this._buildPublicState());
+        if (typeof window.SeenJeemFamilyFeudSync.publishHostPrivate === "function") {
+          window.SeenJeemFamilyFeudSync.publishHostPrivate(this._buildHostPrivate());
+        }
       }
     }
 
@@ -230,12 +256,13 @@
       try {
         const info = await sync.createRoom({
           initialPublicState: this._buildPublicState(),
+          initialHostPrivate: this._buildHostPrivate(),
           onPlayers: (map) => {
             this.room.playersMap = map && typeof map === "object" ? map : {};
             if (this.phase === "setup") this._render();
           },
-          onBuzzLock: (lockData) => {
-            this._handleIncomingBuzz(lockData);
+          onBuzzerWinner: (winnerData) => {
+            this._handleIncomingBuzz(winnerData);
           },
           onConnectionState: (isConn) => {
             this.room.connected = isConn;
@@ -287,17 +314,19 @@
       }
     }
 
-    _handleIncomingBuzz(lockData) {
-      if (this.phase !== "faceoff" || !this.round || !lockData) return;
-      if (lockData.locked !== true || !lockData.uid || !lockData.name) return;
-      if (lockData.roundKey && lockData.roundKey !== this.round.roundKey) return;
-      if (Number(lockData.ts) && Number(lockData.ts) === this._lastHandledBuzzTs) return;
+    _handleIncomingBuzz(winnerData) {
+      if (this.phase !== "faceoff" || !this.round || !winnerData) return;
+      if (!winnerData.uid || !winnerData.name) return;
+      if (winnerData.roundKey && winnerData.roundKey !== this.round.roundKey) return;
+      if (Number(winnerData.ts) && Number(winnerData.ts) === this._lastHandledBuzzTs) return;
 
-      this._lastHandledBuzzTs = Number(lockData.ts) || Date.now();
-      const teamIdx = Number(lockData.teamIdx) === 1 ? 1 : 0;
+      this._lastHandledBuzzTs = Number(winnerData.ts) || Date.now();
+      const rawTeam = winnerData.teamIdx !== undefined ? winnerData.teamIdx : winnerData.team;
+      const teamIdx = Number(rawTeam) === 1 ? 1 : 0;
       this.round.buzzWinner = {
-        uid: lockData.uid,
-        name: String(lockData.name),
+        uid: winnerData.uid,
+        name: String(winnerData.name),
+        team: teamIdx,
         teamIdx,
         teamName: this.config.teamNames[teamIdx] || (teamIdx === 0 ? "الفريق الأول" : "الفريق الثاني"),
         ts: this._lastHandledBuzzTs
@@ -375,7 +404,7 @@
       }
 
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
-        await window.SeenJeemFamilyFeudSync.setBuzzLockState({ locked: false, roundKey });
+        await window.SeenJeemFamilyFeudSync.clearBuzzerWinner();
       }
 
       this._syncPublicState();
@@ -389,7 +418,7 @@
       this.round.buzzWinner = null;
       this._lastHandledBuzzTs = 0;
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
-        await window.SeenJeemFamilyFeudSync.setBuzzLockState({ locked: false, roundKey: nextKey });
+        await window.SeenJeemFamilyFeudSync.clearBuzzerWinner();
       }
       this._playSfx("playTileOpen");
       this._syncPublicState();
@@ -405,7 +434,7 @@
       this.phase = "board";
 
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
-        await window.SeenJeemFamilyFeudSync.setBuzzLockState({ locked: true, roundKey: this.round.roundKey });
+        await window.SeenJeemFamilyFeudSync.clearBuzzerWinner();
       }
 
       this._playSfx("playTileOpen");

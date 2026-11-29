@@ -1,9 +1,12 @@
 /**
  * محرك المزامنة اللاسلكية لطور «تحدي الجمهور» (Family Feud) عبر Firebase Realtime Database
  * المسار المعزول: /feudRooms/{roomCode}
- * - رمز غرفة من 4 أحرف إنجليزية واضحة (بدون O و I)
- * - نظام الجرس السريع في مرحلة المواجهة عبر runTransaction لمنع تضارب الضغطات المتزامنة
- * - تنظيف كامل لجميع مستمعي Firebase (off / unsubscribe) عند الخروج من الغرفة
+ * - متوافق حرفياً مع قواعد أمان Firebase:
+ *   1) استدعاء ensureAuth / signInAnonymously قبل أي قراءة أو كتابة والتأكد من وجود auth.currentUser.uid
+ *   2) إنشاء الغرفة على خطوتين: أولاً set على feudRooms/{roomCode}/meta، ثم set على publicState و hostPrivate
+ *   3) بيانات اللاعب في feudRooms/{roomCode}/players/{uid} تحتوي على { uid, name, team } (طول name من 1 إلى 28)
+ *   4) ضغطة الجرس في feudRooms/{roomCode}/buzzerWinner عبر runTransaction مع uid: auth.currentUser.uid
+ * - تنظيف كامل لجميع مستمعي Firebase عند الخروج من الغرفة
  * - حماية جلسة تسجيل الدخول بحساب Google (لا يستدعي signInAnonymously إلا إذا كان currentUser === null)
  */
 (function () {
@@ -35,6 +38,12 @@
         .replace(/[.#$\[\]\/\s]+/g, "_")
         .slice(0, 48) || "default"
     );
+  }
+
+  function normalizeTeamIdx(rawTeam, fallbackIdx = 0) {
+    if (rawTeam === 1 || rawTeam === "1" || rawTeam === "team2" || rawTeam === "B") return 1;
+    if (rawTeam === 0 || rawTeam === "0" || rawTeam === "team1" || rawTeam === "A") return 0;
+    return Number(fallbackIdx) === 1 ? 1 : 0;
   }
 
   function buildFeudPlayerUrl(roomCode) {
@@ -106,7 +115,8 @@
       this.roomCode = "";
       this.connected = false;
       this._lastPublicSig = "";
-      this._lastPlayerProfile = null; // { name, teamIdx }
+      this._lastHostPrivateSig = "";
+      this._lastPlayerProfile = null; // { name, team, teamIdx }
       this._kicked = false;
     }
 
@@ -119,7 +129,7 @@
     }
 
     getUid() {
-      return this._uid || "";
+      return (this._auth && this._auth.currentUser && this._auth.currentUser.uid) || this._uid || "";
     }
 
     getPlayerUrl(roomCode = this.roomCode) {
@@ -138,16 +148,23 @@
       return this._sdk;
     }
 
-    async _ensureInitialized(roleTag = "host") {
+    /**
+     * نفس آلية المصادقة المستخدمة في quickRooms و quizRaceRooms:
+     * - تشارك تطبيق المضيف لحماية جلسة تسجيل الدخول بحساب Google
+     * - تستدعي signInAnonymously فقط عند auth.currentUser === null
+     * - تتحقق صراحةً من وجود auth.currentUser.uid قبل السماح بأي قراءة أو كتابة
+     */
+    async ensureAuth(roleTag = "host") {
       const cfg = window.SeenJeemFirebaseConfig ? window.SeenJeemFirebaseConfig.getConfig() : null;
       if (!window.SeenJeemFirebaseConfig || !window.SeenJeemFirebaseConfig.isValidConfig(cfg)) {
         throw new Error("خدمة Firebase غير مفعّلة حالياً — يمكنك اللعب بوضع الجهاز الواحد.");
       }
-      if (!navigator.onLine) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("لا يوجد اتصال بالإنترنت حالياً لفتح غرفة «تحدي الجمهور».");
       }
 
       const sdk = await this._loadSdk();
+      this._sdk = sdk;
       const sig = `${roleTag}:${JSON.stringify(cfg)}`;
 
       if (!this._app || this._activeConfigSignature !== sig) {
@@ -170,14 +187,26 @@
       if (typeof this._auth.authStateReady === "function") {
         await this._auth.authStateReady();
       }
+      // نقطة حرجة: لا نستدعي signInAnonymously إلا عند auth.currentUser === null حمايةً لجلسة Google
+      let cred = null;
       if (this._auth.currentUser === null) {
-        const cred = await sdk.authMod.signInAnonymously(this._auth);
-        this._uid = cred && cred.user ? cred.user.uid : null;
-      } else {
-        this._uid = this._auth.currentUser.uid;
+        cred = await sdk.authMod.signInAnonymously(this._auth);
       }
 
-      return { sdk, db: this._db, uid: this._uid };
+      const uid =
+        (this._auth.currentUser && this._auth.currentUser.uid) ||
+        (cred && cred.user && cred.user.uid) ||
+        null;
+      if (!uid) {
+        throw new Error("تعذّر التحقق من هوية الجلسة (auth.currentUser.uid غير متوفر).");
+      }
+
+      this._uid = uid;
+      return { sdk, db: this._db, auth: this._auth, uid };
+    }
+
+    async _ensureInitialized(roleTag = "host") {
+      return this.ensureAuth(roleTag);
     }
 
     _clearListeners() {
@@ -198,7 +227,7 @@
           const metaRef = sdk.dbMod.ref(db, `feudRooms/${this.roomCode}/meta`);
           sdk.dbMod
             .onDisconnect(metaRef)
-            .update({ hostOnline: false, disconnectedAt: sdk.dbMod.serverTimestamp() })
+            .update({ hostOnline: false, disconnectedAt: Date.now() })
             .catch(() => {});
           sdk.dbMod
             .update(metaRef, { hostOnline: true, disconnectedAt: null })
@@ -229,16 +258,25 @@
 
     /**
      * إنشاء غرفة جديدة للمقدّم (رمز من 4 أحرف إنجليزية)
+     * - أولاً: كتابة feudRooms/{roomCode}/meta وانتظار اكتمالها
+     * - ثانياً: كتابة feudRooms/{roomCode}/publicState و hostPrivate (إن وُجدت)
      */
     async createRoom({
       initialPublicState = {},
+      initialHostPrivate = null,
       onPlayers = null,
+      onBuzzerWinner = null,
       onBuzzLock = null,
       onConnectionState = null
     } = {}) {
-      this.disconnect();
-      const { sdk, db, uid } = await this._ensureInitialized("host");
-      const { ref, set, get, onValue, serverTimestamp } = sdk.dbMod;
+      if (this.isActive()) {
+        await this.closeRoom();
+      } else {
+        this.disconnect();
+      }
+
+      const { sdk, db, uid } = await this.ensureAuth("host");
+      const { ref, set, get, onValue } = sdk.dbMod;
 
       let roomCode = generateRoomCode();
       for (let i = 0; i < 6; i++) {
@@ -251,43 +289,55 @@
         }
       }
 
-      const cleanState = stripUndefined(initialPublicState);
-      await set(ref(db, `feudRooms/${roomCode}`), {
-        meta: {
-          ownerUid: uid,
-          createdAt: serverTimestamp(),
-          lastActivityAt: serverTimestamp(),
-          hostOnline: true,
-          joinLocked: false
-        },
-        publicState: cleanState,
-        buzzLock: {
-          locked: true,
-          roundKey: "init",
-          uid: null,
-          name: "",
-          teamIdx: null,
-          ts: 0
-        }
+      const basePath = `feudRooms/${roomCode}`;
+
+      // الخطوة 1: كتابة meta فقط أولاً وانتظار اكتمالها لتفعيل ملكية الغرفة في قواعد الأمان
+      await set(ref(db, `${basePath}/meta`), {
+        ownerUid: uid,
+        createdAt: Date.now(),
+        joinLocked: false
       });
+
+      // الخطوة 2: بعد نجاح كتابة meta، كتابة publicState و hostPrivate (إن وُجدت)
+      const cleanState = stripUndefined(initialPublicState);
+      await set(ref(db, `${basePath}/publicState`), cleanState);
+
+      this._lastHostPrivateSig = "";
+      if (initialHostPrivate && typeof initialHostPrivate === "object") {
+        const cleanPrivate = stripUndefined(initialHostPrivate);
+        try {
+          await set(ref(db, `${basePath}/hostPrivate`), cleanPrivate);
+          this._lastHostPrivateSig = JSON.stringify(cleanPrivate);
+        } catch (_err) {}
+      }
 
       this._role = "master";
       this.roomCode = roomCode;
+      this.connected = true;
       this._lastPublicSig = JSON.stringify(cleanState);
       recordOwnedRoom(roomCode, uid);
 
       this._watchConnected(sdk, db, onConnectionState);
 
       this._unsubs.push(
-        onValue(ref(db, `feudRooms/${roomCode}/players`), (snap) => {
-          if (typeof onPlayers === "function") onPlayers(snap.val() || {});
-        })
+        onValue(
+          ref(db, `${basePath}/players`),
+          (snap) => {
+            if (typeof onPlayers === "function") onPlayers(snap.val() || {});
+          },
+          () => {}
+        )
       );
 
+      const buzzerCallback = typeof onBuzzerWinner === "function" ? onBuzzerWinner : onBuzzLock;
       this._unsubs.push(
-        onValue(ref(db, `feudRooms/${roomCode}/buzzLock`), (snap) => {
-          if (typeof onBuzzLock === "function") onBuzzLock(snap.val() || null);
-        })
+        onValue(
+          ref(db, `${basePath}/buzzerWinner`),
+          (snap) => {
+            if (typeof buzzerCallback === "function") buzzerCallback(snap.val() || null);
+          },
+          () => {}
+        )
       );
 
       this._cleanupStaleOwnedRooms(sdk, db, roomCode).catch(() => {});
@@ -300,43 +350,61 @@
     }
 
     async publishPublicState(rawState) {
-      if (this._role !== "master" || !this.roomCode || !this._sdk || !this._db) return;
+      if (this._role !== "master" || !this.roomCode) return;
       const clean = stripUndefined(rawState || {});
       const sig = JSON.stringify(clean);
       if (sig === this._lastPublicSig) return;
       this._lastPublicSig = sig;
-      const { ref, set } = this._sdk.dbMod;
       try {
-        await set(ref(this._db, `feudRooms/${this.roomCode}/publicState`), clean);
+        const { sdk, db } = await this.ensureAuth("host");
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `feudRooms/${this.roomCode}/publicState`), clean);
+      } catch (_err) {}
+    }
+
+    async publishHostPrivate(rawPrivate) {
+      if (this._role !== "master" || !this.roomCode) return;
+      const clean = stripUndefined(rawPrivate || {});
+      const sig = JSON.stringify(clean);
+      if (sig === this._lastHostPrivateSig) return;
+      this._lastHostPrivateSig = sig;
+      try {
+        const { sdk, db } = await this.ensureAuth("host");
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `feudRooms/${this.roomCode}/hostPrivate`), clean);
       } catch (_err) {}
     }
 
     /**
-     * فتح أو قفل الجرس في مرحلة المواجهة (Face-Off)
+     * تصفير الفائز بالجرس في feudRooms/{roomCode}/buzzerWinner لفتح جولة مواجهة جديدة
      */
-    async setBuzzLockState({ locked = false, roundKey = "" } = {}) {
-      if (this._role !== "master" || !this.roomCode || !this._sdk || !this._db) return;
-      const { ref, set } = this._sdk.dbMod;
+    async clearBuzzerWinner() {
+      if (this._role !== "master" || !this.roomCode) return;
       try {
-        await set(ref(this._db, `feudRooms/${this.roomCode}/buzzLock`), {
-          locked: Boolean(locked),
-          roundKey: String(roundKey || ""),
-          uid: null,
-          name: "",
-          teamIdx: null,
-          ts: 0
-        });
+        const { sdk, db } = await this.ensureAuth("host");
+        await sdk.dbMod.remove(sdk.dbMod.ref(db, `feudRooms/${this.roomCode}/buzzerWinner`));
       } catch (_err) {}
     }
 
+    /**
+     * واجهة متوافقة مع الاستدعاءات السابقة (تصفّر buzzerWinner عند فتح/إغلاق المواجهة)
+     */
+    async setBuzzLockState({ locked = false } = {}) {
+      if (this._role !== "master" || !this.roomCode) return;
+      if (!locked) {
+        await this.clearBuzzerWinner();
+      }
+    }
+
     async kickPlayer(targetUid) {
-      if (this._role !== "master" || !this.roomCode || !targetUid || !this._sdk || !this._db) {
+      if (this._role !== "master" || !this.roomCode || !targetUid) {
         return { ok: false };
       }
-      const { ref, set, remove } = this._sdk.dbMod;
       try {
-        await set(ref(this._db, `feudRooms/${this.roomCode}/kicked/${targetUid}`), true);
-        await remove(ref(this._db, `feudRooms/${this.roomCode}/players/${targetUid}`));
+        const { sdk, db } = await this.ensureAuth("host");
+        const { ref, set, remove } = sdk.dbMod;
+        try {
+          await set(ref(db, `feudRooms/${this.roomCode}/kicked/${targetUid}`), true);
+        } catch (_kickErr) {}
+        await remove(ref(db, `feudRooms/${this.roomCode}/players/${targetUid}`));
         return { ok: true };
       } catch (_err) {
         return { ok: false };
@@ -349,6 +417,9 @@
       this._clearListeners();
       if (canDelete) {
         try {
+          await this._sdk.dbMod.onDisconnect(this._sdk.dbMod.ref(this._db, `feudRooms/${code}/meta`)).cancel();
+        } catch (_err) {}
+        try {
           await this._sdk.dbMod.remove(this._sdk.dbMod.ref(this._db, `feudRooms/${code}`));
         } catch (_err) {}
         removeOwnedRoomLocal(code);
@@ -357,12 +428,16 @@
       this.roomCode = "";
       this.connected = false;
       this._lastPublicSig = "";
+      this._lastHostPrivateSig = "";
     }
 
     /**
      * انضمام لاعب لغرفة قائمة عبر رمز الغرفة (4 أحرف)
      */
-    async joinRoom(rawCode, { onPublicState, onPlayers, onBuzzLock, onKicked, onConnectionState } = {}) {
+    async joinRoom(
+      rawCode,
+      { onPublicState, onPlayers, onBuzzerWinner, onBuzzLock, onKicked, onConnectionState } = {}
+    ) {
       const cleanCode = String(rawCode || "")
         .trim()
         .toUpperCase()
@@ -372,12 +447,16 @@
       }
 
       this.disconnect();
-      const { sdk, db, uid } = await this._ensureInitialized("player");
+      const { sdk, db, uid } = await this.ensureAuth("player");
       const { ref, get, onValue } = sdk.dbMod;
 
       const metaSnap = await get(ref(db, `feudRooms/${cleanCode}/meta`));
       if (!metaSnap.exists()) {
         throw new Error(`الغرفة «${cleanCode}» غير موجودة أو تم إغلاقها.`);
+      }
+      const metaVal = metaSnap.val() || {};
+      if (metaVal.joinLocked === true) {
+        throw new Error("🔒 الانضمام لهذه الغرفة مقفل حالياً من قِبل المقدم.");
       }
 
       this._role = "player";
@@ -387,94 +466,123 @@
       this._watchConnected(sdk, db, onConnectionState);
 
       this._unsubs.push(
-        onValue(ref(db, `feudRooms/${cleanCode}/publicState`), (snap) => {
-          if (typeof onPublicState === "function") onPublicState(snap.val() || null);
-        })
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/publicState`),
+          (snap) => {
+            if (typeof onPublicState === "function") onPublicState(snap.val() || null);
+          },
+          () => {}
+        )
       );
 
       this._unsubs.push(
-        onValue(ref(db, `feudRooms/${cleanCode}/players`), (snap) => {
-          if (typeof onPlayers === "function") onPlayers(snap.val() || {});
-        })
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/players`),
+          (snap) => {
+            if (typeof onPlayers === "function") onPlayers(snap.val() || {});
+          },
+          () => {}
+        )
+      );
+
+      const buzzerCallback = typeof onBuzzerWinner === "function" ? onBuzzerWinner : onBuzzLock;
+      this._unsubs.push(
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/buzzerWinner`),
+          (snap) => {
+            if (typeof buzzerCallback === "function") buzzerCallback(snap.val() || null);
+          },
+          () => {}
+        )
       );
 
       this._unsubs.push(
-        onValue(ref(db, `feudRooms/${cleanCode}/buzzLock`), (snap) => {
-          if (typeof onBuzzLock === "function") onBuzzLock(snap.val() || null);
-        })
-      );
-
-      this._unsubs.push(
-        onValue(ref(db, `feudRooms/${cleanCode}/kicked/${uid}`), (snap) => {
-          if (snap.val() === true) {
-            this._kicked = true;
-            if (typeof onKicked === "function") onKicked();
-          }
-        })
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/kicked/${uid}`),
+          (snap) => {
+            if (snap.val() === true) {
+              this._kicked = true;
+              if (typeof onKicked === "function") onKicked();
+            }
+          },
+          () => {}
+        )
       );
 
       return { roomCode: cleanCode, uid };
     }
 
-    async registerPlayer({ name, teamIdx = 0 }) {
-      if (this._role !== "player" || !this.roomCode || !this._sdk || !this._db || !this._uid) {
+    /**
+     * تسجيل بيانات اللاعب في feudRooms/{roomCode}/players/{uid}
+     * تحتوي إلزامياً على { uid, name, team } حيث uid === auth.currentUser.uid وطول name بين 1 و 28 حرفاً
+     */
+    async registerPlayer({ name, team = null, teamIdx = 0 }) {
+      if (this._role !== "player" || !this.roomCode) {
         return { ok: false, error: "لم يتم الاتصال بالغرفة بعد." };
       }
-      const cleanName = String(name || "").trim().slice(0, 24);
-      if (!cleanName) return { ok: false, error: "يرجى كتابة اسمك أولاً." };
-      const cleanTeamIdx = Number(teamIdx) === 1 ? 1 : 0;
 
-      const { ref, set, onDisconnect, serverTimestamp } = this._sdk.dbMod;
-      const pRef = ref(this._db, `feudRooms/${this.roomCode}/players/${this._uid}`);
+      const cleanName = String(name || "").trim().slice(0, 28);
+      if (cleanName.length < 1 || cleanName.length > 28) {
+        return { ok: false, error: "يرجى كتابة اسمك أولاً (من 1 إلى 28 حرفاً)." };
+      }
+      const cleanTeamIdx = normalizeTeamIdx(team !== null && team !== undefined ? team : teamIdx, 0);
+
       try {
+        const { sdk, db, uid } = await this.ensureAuth("player");
+        const { ref, set, onDisconnect } = sdk.dbMod;
+        const pRef = ref(db, `feudRooms/${this.roomCode}/players/${uid}`);
         await set(pRef, {
-          uid: this._uid,
+          uid,
           name: cleanName,
+          team: cleanTeamIdx,
           teamIdx: cleanTeamIdx,
           online: true,
-          joinedAt: serverTimestamp()
+          joinedAt: Date.now()
         });
-        await onDisconnect(pRef).remove();
-        this._lastPlayerProfile = { name: cleanName, teamIdx: cleanTeamIdx };
-        return { ok: true };
+        try {
+          await onDisconnect(pRef).remove();
+        } catch (_odErr) {}
+        this._lastPlayerProfile = { name: cleanName, team: cleanTeamIdx, teamIdx: cleanTeamIdx };
+        return { ok: true, uid };
       } catch (err) {
         return { ok: false, error: (err && err.message) || "تعذّر تسجيل الدخول في الغرفة." };
       }
     }
 
     /**
-     * ضغط الجرس في مرحلة المواجهة باستخدام runTransaction لمنع تضارب الضغطات المتزامنة
+     * ضغط الجرس في مرحلة المواجهة داخل feudRooms/{roomCode}/buzzerWinner
+     * باستخدام runTransaction مع uid: auth.currentUser.uid لمنع تضارب الضغطات المتزامنة
      */
-    async triggerBuzz({ name, teamIdx = 0, roundKey = "" }) {
-      if (!this.roomCode || !this._sdk || !this._db || !this._uid) {
+    async triggerBuzz({ name, team = null, teamIdx = 0, roundKey = "" }) {
+      if (!this.roomCode) {
         return { ok: false, won: false, reason: "not-connected" };
       }
-      const { ref, runTransaction } = this._sdk.dbMod;
-      const buzzRef = ref(this._db, `feudRooms/${this.roomCode}/buzzLock`);
-      const cleanName = String(name || "لاعب").trim().slice(0, 24);
-      const cleanTeamIdx = Number(teamIdx) === 1 ? 1 : 0;
+
+      const cleanName = String(name || "لاعب").trim().slice(0, 28) || "لاعب";
+      const cleanTeamIdx = normalizeTeamIdx(team !== null && team !== undefined ? team : teamIdx, 0);
 
       try {
+        const { sdk, db, uid } = await this.ensureAuth("player");
+        const { ref, runTransaction } = sdk.dbMod;
+        const buzzRef = ref(db, `feudRooms/${this.roomCode}/buzzerWinner`);
+
         const txResult = await runTransaction(buzzRef, (current) => {
-          // إذا كان الجرس مقفلاً بالفعل أو سبقنا لاعب آخر، نلغي المعاملة فوراً
-          if (current && current.locked === true) {
-            return;
-          }
-          if (roundKey && current && current.roundKey && current.roundKey !== roundKey) {
+          // إذا سبقنا لاعب آخر وسجّل نفسه في buzzerWinner نلغي المعاملة فوراً
+          if (current && current.uid) {
             return;
           }
           return {
-            locked: true,
-            roundKey: roundKey || (current && current.roundKey) || "",
-            uid: this._uid,
+            uid,
             name: cleanName,
+            team: cleanTeamIdx,
             teamIdx: cleanTeamIdx,
+            roundKey: String(roundKey || ""),
             ts: Date.now()
           };
         });
 
         const val = txResult && txResult.snapshot ? txResult.snapshot.val() : null;
-        const won = Boolean(txResult && txResult.committed && val && val.uid === this._uid);
+        const won = Boolean(txResult && txResult.committed && val && val.uid === uid);
         return { ok: true, won, winner: val };
       } catch (err) {
         return { ok: false, won: false, reason: (err && err.message) || "tx-error" };
@@ -495,6 +603,7 @@
       this.roomCode = "";
       this.connected = false;
       this._lastPublicSig = "";
+      this._lastHostPrivateSig = "";
       this._lastPlayerProfile = null;
       this._kicked = false;
     }

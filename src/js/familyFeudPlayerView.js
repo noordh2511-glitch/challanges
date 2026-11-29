@@ -36,7 +36,7 @@
 
       this.publicState = null;
       this.playersMap = {};
-      this.buzzLock = null;
+      this.buzzerWinner = null;
     }
 
     _loadPref(k, fallback) {
@@ -74,7 +74,7 @@
 
       const params = new URLSearchParams(window.location.search);
       const urlRoom = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
-      const urlName = (params.get("name") || "").trim().slice(0, 24);
+      const urlName = (params.get("name") || "").trim().slice(0, 28);
       const urlTeam = params.get("team");
       if (urlRoom) this.roomCode = urlRoom;
       if (urlName) {
@@ -102,7 +102,7 @@
       const sync = window.SeenJeemFamilyFeudSync;
       if (!sync) return;
       const cleanCode = String(roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-      const cleanName = String(name || "").trim().slice(0, 24);
+      const cleanName = String(name || "").trim().slice(0, 28);
       if (cleanCode.length !== 4) {
         this.errorMessage = "يرجى إدخال رمز الغرفة المكوّن من 4 أحرف إنجليزية.";
         this._render();
@@ -133,8 +133,8 @@
             this.playersMap = map || {};
             this._render();
           },
-          onBuzzLock: (lock) => {
-            this.buzzLock = lock;
+          onBuzzerWinner: (winner) => {
+            this.buzzerWinner = winner;
             this.buzzPending = false;
             this._render();
           },
@@ -149,7 +149,7 @@
           }
         });
 
-        const regRes = await sync.registerPlayer({ name: cleanName, teamIdx: this.teamIdx });
+        const regRes = await sync.registerPlayer({ name: cleanName, team: this.teamIdx, teamIdx: this.teamIdx });
         if (!regRes.ok) {
           throw new Error(regRes.error || "تعذّر الانضمام للغرفة.");
         }
@@ -167,7 +167,8 @@
     async _handleBuzzTap() {
       const sync = window.SeenJeemFamilyFeudSync;
       if (!sync || this.buzzPending || !this.publicState || this.publicState.phase !== "faceoff") return;
-      if (this.buzzLock && this.buzzLock.locked === true) return;
+      if (this.publicState.buzzOpen === false) return;
+      if (this.buzzerWinner && this.buzzerWinner.uid) return;
 
       this.buzzPending = true;
       this._safeVibrate([40, 20, 60]);
@@ -175,6 +176,7 @@
 
       const res = await sync.triggerBuzz({
         name: this.playerName,
+        team: this.teamIdx,
         teamIdx: this.teamIdx,
         roundKey: this.publicState.roundKey || ""
       });
@@ -195,7 +197,7 @@
       }
       this.joined = false;
       this.publicState = null;
-      this.buzzLock = null;
+      this.buzzerWinner = null;
       this.playersMap = {};
       this._render();
     }
@@ -233,7 +235,7 @@
               <input type="text" id="fp-room-input" class="pl-room-input" maxlength="4" value="${escapeHtml(this.roomCode)}" placeholder="KMRV" autocomplete="off" autocapitalize="characters" />
 
               <label for="fp-name-input" class="pl-label">👤 اسمك:</label>
-              <input type="text" id="fp-name-input" class="pl-room-input pl-label-input" maxlength="24" value="${escapeHtml(this.playerName)}" placeholder="اكتب اسمك..." autocomplete="off" />
+              <input type="text" id="fp-name-input" class="pl-room-input pl-label-input" maxlength="28" value="${escapeHtml(this.playerName)}" placeholder="اكتب اسمك..." autocomplete="off" />
 
               <div class="pl-label">👥 اختر فريقك:</div>
               <div class="fp-team-picker">
@@ -292,16 +294,24 @@
             <p class="pl-sub-note">أنت في <strong>${this.teamIdx === 0 ? "🔵" : "🟠"} ${escapeHtml(myTeamName)}</strong> • الغرفة <strong>${escapeHtml(this.roomCode)}</strong></p>
             <p class="pl-sub-note">بانتظار المقدم لبدء الجولة الأولى...</p>
             <div class="bs-status-chips">
-              ${roster.map((p) => `<span class="bs-status-chip is-done">${Number(p.teamIdx) === 0 ? "🔵" : "🟠"} ${escapeHtml(p.name)}</span>`).join("")}
+              ${roster
+                .map((p) => {
+                  const pTeam = p.teamIdx !== undefined ? Number(p.teamIdx) : Number(p.team);
+                  return `<span class="bs-status-chip is-done">${pTeam === 0 ? "🔵" : "🟠"} ${escapeHtml(p.name)}</span>`;
+                })
+                .join("")}
             </div>
           </section>
         `;
       } else if (phase === "faceoff") {
-        const lock = this.buzzLock;
-        const isLocked = Boolean(lock && lock.locked === true);
-        const iWon = Boolean(isLocked && lock.uid && lock.uid === myUid);
-        const winnerName = (lock && lock.name) || (pub.buzzWinner && pub.buzzWinner.name) || "";
-        const winnerTeamIdx = lock && lock.teamIdx !== null && lock.teamIdx !== undefined ? Number(lock.teamIdx) : 0;
+        const winner = this.buzzerWinner;
+        const hasWinner = Boolean(winner && winner.uid);
+        const isLocked = hasWinner || pub.buzzOpen === false;
+        const iWon = Boolean(hasWinner && winner.uid === myUid);
+        const winnerName = (winner && winner.name) || (pub.buzzWinner && pub.buzzWinner.name) || "";
+        const rawWinnerTeam =
+          winner && (winner.teamIdx !== undefined ? winner.teamIdx : winner.team);
+        const winnerTeamIdx = rawWinnerTeam !== null && rawWinnerTeam !== undefined ? Number(rawWinnerTeam) : 0;
 
         mainBody = `
           <section class="pl-card fp-faceoff-card">

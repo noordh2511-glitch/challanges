@@ -354,17 +354,21 @@
           ".read": "auth != null",
           ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
         },
-        "buzzLock": {
+        "hostPrivate": {
+          ".read": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+        },
+        "buzzerWinner": {
           ".read": "auth != null",
-          ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!root.child('feudRooms').child($roomCode).child('kicked').child(auth.uid).exists() && data.child('locked').val() !== true && newData.child('locked').val() === true && newData.child('uid').val() === auth.uid))",
-          ".validate": "!newData.exists() || (newData.hasChildren(['locked', 'roundKey']) && newData.child('locked').isBoolean() && newData.child('roundKey').isString())"
+          ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!root.child('feudRooms').child($roomCode).child('kicked').child(auth.uid).exists() && !data.exists() && newData.child('uid').val() === auth.uid))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid']) && newData.child('uid').val() === auth.uid)"
         },
         "players": {
           ".read": "auth != null",
           ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
           "$uid": {
-            ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!newData.exists() && (!data.exists() || $uid === auth.uid)) || (auth.uid === $uid && !root.child('feudRooms').child($roomCode).child('kicked').child($uid).exists()))",
-            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'name', 'teamIdx']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 28 && newData.child('teamIdx').isNumber() && (newData.child('teamIdx').val() === 0 || newData.child('teamIdx').val() === 1))"
+            ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (!newData.exists() && (!data.exists() || $uid === auth.uid)) || (auth.uid === $uid && !root.child('feudRooms').child($roomCode).child('kicked').child($uid).exists() && (data.exists() || root.child('feudRooms').child($roomCode).child('meta/joinLocked').val() !== true)))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'name', 'team']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 28)"
           }
         },
         "kicked": {
