@@ -11,11 +11,23 @@
   const MAX_CACHE_ENTRIES = 180;
 
   function normalizeAssetUrl(rawPath) {
+    if (window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.normalizeUrl === "function") {
+      return window.AlMaidanSmartImage.normalizeUrl(rawPath);
+    }
     if (typeof rawPath !== "string") return "";
     let p = rawPath.trim();
     if (!p) return "";
-    if (/^(https?:|data:|blob:|file:)/i.test(p)) return p;
-    return p.replace(/^(\.\/|\/)+/, "");
+    if (/^(data:|blob:|file:)/i.test(p)) return p;
+    if (/^https?:\/\/(drive|docs)\.google\.com\//i.test(p)) {
+      const m = p.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/) || p.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (m && m[1]) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+      return p;
+    }
+    if (/^https?:\/\//i.test(p)) return p;
+    const stripped = p.replace(/^(\.\/|\/)+/, "");
+    if (!stripped) return "";
+    const isFile = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
+    return isFile ? stripped : `/${stripped}`;
   }
 
   function addRetryCacheBuster(url, attempt) {
@@ -79,6 +91,8 @@
 
       const promise = new Promise((resolve, reject) => {
         const img = new Image();
+        img.referrerPolicy = "no-referrer";
+        img.loading = "eager";
         img.decoding = "async";
 
         let settled = false;
@@ -104,6 +118,13 @@
           if (settled) return;
           settled = true;
           this._inFlight.delete(cleanUrl);
+          if (window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.logBrokenImage === "function") {
+            window.AlMaidanSmartImage.logBrokenImage(effectiveUrl, "ImagePreloader");
+          } else {
+            try {
+              console.warn("[SmartImage/Preloader] تعذّر تحميل الصورة:", effectiveUrl);
+            } catch (_e) {}
+          }
           reject(new Error(`failed-to-load:${cleanUrl}`));
         };
 

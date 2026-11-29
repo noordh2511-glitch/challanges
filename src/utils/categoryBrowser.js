@@ -713,7 +713,9 @@
     const img = document.createElement("img");
     img.className = imgClass;
     img.alt = alt || "";
-    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.setAttribute("referrerpolicy", "no-referrer");
+    img.loading = "eager";
     img.decoding = "async";
     img.setAttribute("aria-hidden", "true");
 

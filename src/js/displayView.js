@@ -285,7 +285,7 @@
                       <button type="button" id="btn-tv-retry-img" class="btn btn-primary btn-xs">🔄 إعادة المحاولة</button>
                     </div>
                   </div>
-                  <img id="tv-q-img" class="tv-media-img" alt="صورة السؤال" loading="eager" decoding="async" draggable="false" />
+                  <img id="tv-q-img" class="tv-media-img" alt="صورة السؤال" referrerpolicy="no-referrer" loading="eager" decoding="async" draggable="false" />
                 </div>
               </div>
 
@@ -321,11 +321,11 @@
               <div id="tv-answer-compare-wrap" class="tv-answer-compare-wrap" hidden>
                 <div class="tv-compare-img-col">
                   <span class="multi-img-label">🖼️ صورة السؤال</span>
-                  <img id="tv-compare-q-img" class="tv-answer-img" alt="صورة السؤال" loading="eager" decoding="async" />
+                  <img id="tv-compare-q-img" class="tv-answer-img" alt="صورة السؤال" referrerpolicy="no-referrer" loading="eager" decoding="async" />
                 </div>
                 <div class="tv-compare-img-col is-answer">
                   <span class="multi-img-label">✅ صورة الإجابة</span>
-                  <img id="tv-compare-a-img" class="tv-answer-img" alt="صورة الإجابة" loading="eager" decoding="async" />
+                  <img id="tv-compare-a-img" class="tv-answer-img" alt="صورة الإجابة" referrerpolicy="no-referrer" loading="eager" decoding="async" />
                 </div>
               </div>
 
@@ -341,7 +341,7 @@
                 <div id="tv-q-answer-text" class="tv-answer-text"></div>
                 <div id="tv-q-answer-exp" class="tv-answer-exp" hidden></div>
                 <div id="tv-q-answer-img-wrap" class="tv-answer-img-wrap" hidden>
-                  <img id="tv-q-answer-img" class="tv-answer-img" alt="صورة الإجابة" loading="eager" decoding="async" />
+                  <img id="tv-q-answer-img" class="tv-answer-img" alt="صورة الإجابة" referrerpolicy="no-referrer" loading="eager" decoding="async" />
                 </div>
               </div>
             </main>
@@ -1917,6 +1917,8 @@
         const img = document.createElement("img");
         img.className = "tv-multi-img-el";
         img.alt = "صورة السؤال";
+        img.referrerPolicy = "no-referrer";
+        img.setAttribute("referrerpolicy", "no-referrer");
         img.loading = "eager";
         img.decoding = "async";
 
@@ -1950,6 +1952,7 @@
           card.classList.add("has-img-error");
           img.hidden = true;
           errBox.hidden = false;
+          if (window.AlMaidanSmartImage) window.AlMaidanSmartImage.logBrokenImage(src, "TVMultiImage");
         };
 
         errBox.appendChild(errTxt);
@@ -2941,7 +2944,7 @@
                     <div class="tv-ac-answer-eyebrow">✅ الإجابة الصحيحة</div>
                     <h2 class="tv-ac-answer-text">${escapeHtml(ac.revealedAnswer)}</h2>
                     ${ac.revealedExplanation ? `<p class="tv-ac-answer-exp">${escapeHtml(ac.revealedExplanation)}</p>` : ""}
-                    ${ac.revealedAnswerImage ? `<img src="${escapeHtml(ac.revealedAnswerImage)}" class="tv-answer-img tv-ac-answer-img" alt="صورة الإجابة" />` : ""}
+                    ${ac.revealedAnswerImage ? `<img src="${escapeHtml(normalizeImgUrl(ac.revealedAnswerImage))}" class="tv-answer-img tv-ac-answer-img" alt="صورة الإجابة" referrerpolicy="no-referrer" loading="eager" decoding="async" />` : ""}
                   </div>
                 `
                 : ""

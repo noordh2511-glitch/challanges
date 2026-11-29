@@ -21128,3 +21128,116 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* =========================================================
+   نظام الصور الموحّد (SmartImage) + ضبط أبعاد الصور داخل Stage16x9
+   حاوية الصور: width 100%, max-height 340px, flex center, overflow hidden
+   الصورة نفسها: max-width 100%, max-height 100%, object-fit contain, border-radius 12px
+   ========================================================= */
+.smart-img-wrap {
+  width: 100%;
+  max-height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  border-radius: 12px;
+}
+
+.smart-img-el {
+  max-width: 100%;
+  max-height: 340px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
+
+.smart-img-placeholder {
+  width: 100%;
+  min-height: 150px;
+  padding: 18px 16px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px dashed rgba(6, 182, 212, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.smart-img-placeholder[hidden] {
+  display: none !important;
+}
+
+.smart-img-ph-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.smart-img-ph-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+/* ضبط أبعاد حاويات الصور داخل شاشة السؤال و Stage16x9 لمنع القص أو تغطية الخيارات */
+#modal-question-image-wrap,
+#modal-answer-image-wrap {
+  width: 100%;
+  max-height: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#modal-question-image-wrap[hidden],
+#modal-answer-image-wrap[hidden] {
+  display: none !important;
+}
+
+#visual-image-stage.visual-image-stage,
+#answer-image-stage.visual-image-stage {
+  width: 100%;
+  max-height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+#modal-question-image.modal-media-img,
+#modal-answer-image.modal-media-img,
+#answer-compare-q-img.modal-media-img,
+#answer-compare-a-img.modal-media-img {
+  max-width: 100% !important;
+  max-height: 340px !important;
+  width: auto;
+  height: auto;
+  object-fit: contain !important;
+  border-radius: 12px !important;
+}
+
+.multi-images-wrap .multi-img-card {
+  max-height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.multi-images-wrap .multi-img-el {
+  max-width: 100% !important;
+  max-height: 320px !important;
+  object-fit: contain !important;
+  border-radius: 12px !important;
+}

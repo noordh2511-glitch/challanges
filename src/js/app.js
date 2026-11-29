@@ -4818,9 +4818,11 @@
 
     dom.modalQuestionImage.onload = null;
     dom.modalQuestionImage.onerror = null;
-    // حماية منع التسريب + تحميل فوري للصورة النشطة
+    // حماية منع التسريب + تحميل فوري + no-referrer لتجاوز حظر الروابط الخارجية
     dom.modalQuestionImage.alt = "صورة السؤال";
     dom.modalQuestionImage.removeAttribute("title");
+    dom.modalQuestionImage.referrerPolicy = "no-referrer";
+    dom.modalQuestionImage.setAttribute("referrerpolicy", "no-referrer");
     dom.modalQuestionImage.loading = "eager";
     dom.modalQuestionImage.decoding = "async";
 
@@ -4868,6 +4870,7 @@
       })
       .catch(() => {
         if (reqId !== state.questionImageRequestId) return;
+        if (window.AlMaidanSmartImage) window.AlMaidanSmartImage.logBrokenImage(cleanSrc, "QuestionStage");
         dom.modalQuestionImage.removeAttribute("src");
         dom.visualImageStage.classList.remove("is-loading");
         dom.visualImageStage.classList.add("has-error");
@@ -4888,6 +4891,10 @@
 
     dom.modalAnswerImage.onload = null;
     dom.modalAnswerImage.onerror = null;
+    dom.modalAnswerImage.referrerPolicy = "no-referrer";
+    dom.modalAnswerImage.setAttribute("referrerpolicy", "no-referrer");
+    dom.modalAnswerImage.loading = "eager";
+    dom.modalAnswerImage.decoding = "async";
 
     if (!cleanSrc) {
       dom.modalAnswerImage.removeAttribute("src");
@@ -4934,6 +4941,7 @@
       })
       .catch(() => {
         if (reqId !== state.answerImageRequestId) return;
+        if (window.AlMaidanSmartImage) window.AlMaidanSmartImage.logBrokenImage(cleanSrc, "AnswerStage");
         dom.modalAnswerImage.removeAttribute("src");
         if (dom.answerImageStage) {
           dom.answerImageStage.classList.remove("is-loading", "is-zoomable");
@@ -5256,6 +5264,8 @@
     const img = document.createElement("img");
     img.className = "multi-img-el";
     img.alt = "صورة السؤال";
+    img.referrerPolicy = "no-referrer";
+    img.setAttribute("referrerpolicy", "no-referrer");
     img.loading = "eager";
     img.decoding = "async";
 

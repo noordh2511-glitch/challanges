@@ -241,6 +241,17 @@
     if (isStuckJsonArtifact(trimmed) || /[\r\n]/.test(trimmed)) {
       return { value: undefined, wasInvalid: true };
     }
+    // رفض النصوص العادية التي لا تحتوي على رابط أو مسار أو امتداد صورة
+    if (
+      !/^(https?:|data:|blob:|file:)/i.test(trimmed) &&
+      !trimmed.includes("/") &&
+      !/\.(webp|png|jpe?g|gif|svg|avif|bmp|ico)(\?|#|$)/i.test(trimmed)
+    ) {
+      return { value: undefined, wasInvalid: true };
+    }
+    if (typeof window !== "undefined" && window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.normalizeUrl === "function") {
+      return { value: window.AlMaidanSmartImage.normalizeUrl(trimmed), wasInvalid: false };
+    }
     return { value: normalizeGoogleDriveUrl(trimmed, "image"), wasInvalid: false };
   }
 
