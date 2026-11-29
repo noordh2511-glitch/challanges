@@ -875,6 +875,22 @@
       }
 
       let targetCat = catMap.get(qObj.categoryId);
+      if (!targetCat) {
+        const themes = typeof window !== "undefined" ? window.SeenJeemCategoryThemes : null;
+        const resolvedCountryId =
+          themes && typeof themes.resolveArabCountryId === "function"
+            ? themes.resolveArabCountryId(qObj.categoryId)
+            : null;
+        if (resolvedCountryId) {
+          qObj.categoryId = resolvedCountryId;
+          targetCat = catMap.get(resolvedCountryId);
+          if (!targetCat) {
+            targetCat = { id: resolvedCountryId, _shellOnly: true, questions: [] };
+            catMap.set(resolvedCountryId, targetCat);
+            orderedCats.push(targetCat);
+          }
+        }
+      }
       if (!targetCat && knownLocalSet.has(qObj.categoryId)) {
         targetCat = { id: qObj.categoryId, _shellOnly: true, questions: [] };
         catMap.set(qObj.categoryId, targetCat);

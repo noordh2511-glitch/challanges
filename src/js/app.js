@@ -56,6 +56,7 @@
   const CATEGORY_GROUPS = [
     { id: "all", label: "الكل", icon: "✨" },
     { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬" },
+    { id: "arab-countries", label: "الدول العربية", icon: "🌍" },
     { id: "jordan", label: "الأردن", icon: "🇯🇴" },
     { id: "islamic", label: "إسلاميات", icon: "🕌" },
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍" },
@@ -76,6 +77,7 @@
 
   const GROUP_FALLBACK_COLORS = {
     "movies-series": "#ec4899",
+    "arab-countries": "#10b981",
     jordan: "#ef4444",
     islamic: "#14b8a6",
     "culture-geo": "#06b6d4",
@@ -114,7 +116,6 @@
       "sh18-badia",
       "sh18-dialects",
       "sh18-leaders",
-      "jordan",
       "bank-jordan"
     ],
     islamic: [
@@ -213,7 +214,6 @@
   });
 
   const CATEGORY_ALIAS_MAP = {
-    "الأردن": "الأردن ومعالمه",
     "جغرافيا": "عواصم وجغرافيا",
     "علوم": "علوم وفضاء",
     "تاريخ": "تاريخ وحضارات",
@@ -240,7 +240,6 @@
       ["رياضة", "sports"],
       ["ألغاز وأمثال", "puzzles"],
       ["معلومات عامة", "culture-geo"],
-      ["الأردن", "jordan"],
       ["الأردن ومعالمه", "jordan"],
       ["ثقافة إسلامية", "islamic"],
       ["علوم", "science-tech"],
@@ -255,6 +254,16 @@
   function resolveCategoryGroup(category) {
     if (!category || typeof category !== "object") {
       return "culture-geo";
+    }
+
+    if (
+      category._isArabCountryShell ||
+      category.isArabCountrySubcategory ||
+      (window.SeenJeemCategoryThemes &&
+        typeof window.SeenJeemCategoryThemes.isArabCountryCategoryId === "function" &&
+        window.SeenJeemCategoryThemes.isArabCountryCategoryId(category.id))
+    ) {
+      return "arab-countries";
     }
 
     if (typeof category.group === "string") {
@@ -1606,6 +1615,8 @@
   state.activeSubGroupTab = "all"; // "all" | "egyptian-art" | "syrian-art" | "foreign-cinema"
   state.subSearchQuery = "";
   state.subQuickFilter = "all";
+  state.arabCountriesSort = "default"; // "default" | "ready" | "alpha"
+  state.arabHideComingSoon = false;
   state.quickFilter = "all"; // "all" | "new" | "media" | "custom" | "favorites"
   state.teamColors = TEAM_COLOR_PALETTE.slice(0, 6);
 
@@ -1995,6 +2006,15 @@
                 .join("")}</div>`
             : "";
 
+        const subMetaLeft =
+          group.id === "arab-countries"
+            ? `${group.subCount} دولة عربية`
+            : `${group.subCount} فئة فرعية`;
+        const subMetaRight =
+          group.id === "arab-countries" && group.comingSoonCount > 0
+            ? `🟢 ${group.readyCount} جاهزة • ${group.newQuestionsTotal} سؤال`
+            : `🟢 ${group.newQuestionsTotal} سؤال جديد`;
+
         card.innerHTML = `
           ${group.selectedCount > 0 ? `<span class="main-cat-sel-badge">✓ ${group.selectedCount} مختارة</span>` : ""}
           <div class="main-cat-body">
@@ -2002,8 +2022,8 @@
             <div class="main-cat-title">${escapeHtml(group.label)}</div>
             ${subGroupPreviewHtml}
             <div class="main-cat-meta">
-              <span>${group.subCount} فئة فرعية</span>
-              <span>🟢 ${group.newQuestionsTotal} سؤال جديد</span>
+              <span>${subMetaLeft}</span>
+              <span>${subMetaRight}</span>
             </div>
           </div>
         `;
@@ -2098,12 +2118,21 @@
       }
     }
 
+    const isInArabCountries = Boolean(isInSubScope && state.activeMainCategoryId === "arab-countries");
+    const arabControlsBar = document.getElementById("arab-countries-controls");
+    const btnToggleHideComingSoon = document.getElementById("btn-toggle-hide-coming-soon");
+
     if (subToolbar) {
       subToolbar.hidden = !isInSubScope;
       if (isInSubScope) {
         const rawSub = typeof state.subSearchQuery === "string" ? state.subSearchQuery : "";
-        if (subSearchInput && subSearchInput.value !== rawSub) {
-          subSearchInput.value = rawSub;
+        if (subSearchInput) {
+          subSearchInput.placeholder = isInArabCountries
+            ? "ابحث عن دولة عربية (مثل: الأردن، فلسطين، السعودية، مصر)..."
+            : "ابحث داخل هذه الفئة...";
+          if (subSearchInput.value !== rawSub) {
+            subSearchInput.value = rawSub;
+          }
         }
         if (btnClearSubSearch) {
           btnClearSubSearch.hidden = rawSub.trim().length === 0;
@@ -2118,6 +2147,24 @@
       }
     }
 
+    if (arabControlsBar) {
+      arabControlsBar.hidden = !isInArabCountries;
+      if (isInArabCountries) {
+        const currentSort = state.arabCountriesSort || "default";
+        arabControlsBar.querySelectorAll("[data-arab-sort]").forEach((chip) => {
+          const isAct = chip.dataset.arabSort === currentSort;
+          chip.classList.toggle("active", isAct);
+          chip.setAttribute("aria-pressed", String(isAct));
+        });
+        if (btnToggleHideComingSoon) {
+          const hideAct = Boolean(state.arabHideComingSoon);
+          btnToggleHideComingSoon.classList.toggle("active", hideAct);
+          btnToggleHideComingSoon.setAttribute("aria-pressed", String(hideAct));
+          btnToggleHideComingSoon.textContent = hideAct ? "👁️ إظهار كل الدول (22)" : "👁️ إخفاء «قريباً»";
+        }
+      }
+    }
+
     const filteredItems = browser
       ? browser.filterSubcategories(state.allCategories, {
           query: isInSubScope ? state.subSearchQuery : rawSearch,
@@ -2125,12 +2172,14 @@
           activeMainId: isInSubScope ? state.activeMainCategoryId : null,
           activeSubGroupId: isInSubScope && activeSubGroups.length > 0 ? state.activeSubGroupTab || "all" : "all",
           scopeToActiveMain: isInSubScope,
+          arabSort: isInArabCountries ? state.arabCountriesSort || "default" : "default",
+          hideComingSoon: isInArabCountries ? Boolean(state.arabHideComingSoon) : false,
           favoritesList: favList,
           customIdsSet,
           resolveGroupFn: resolveCategoryGroup,
           getNewCountFn: getCategoryNewCount
         })
-      : state.allCategories.map((c) => ({ category: c, mainMeta: { id: "general", label: "", icon: "🎯", color: "#06b6d4" }, subGroupMeta: null }));
+      : state.allCategories.map((c) => ({ category: c, mainMeta: { id: "general", label: "", icon: "🎯", color: "#06b6d4" }, subGroupMeta: null, isComingSoon: false }));
 
     if (filteredItems.length === 0) {
       const emptyBox = document.createElement("div");
@@ -2155,6 +2204,7 @@
           state.activeSubGroupTab = "all";
           state.subSearchQuery = "";
           state.subQuickFilter = "all";
+          state.arabHideComingSoon = false;
           if (subSearchInput) subSearchInput.value = "";
         } else {
           state.searchQuery = "";
@@ -2171,25 +2221,35 @@
       return;
     }
 
-    filteredItems.forEach(({ category: cat, mainMeta, subGroupMeta }) => {
-      const isSelected = state.selectedCategoryIds.includes(cat.id);
+    filteredItems.forEach(({ category: cat, mainMeta, subGroupMeta, isComingSoon: itemComingSoon }) => {
+      const isArabCountryCard = Boolean(
+        browser && typeof browser.isArabCountrySubcategory === "function" && browser.isArabCountrySubcategory(cat)
+      );
+      const isComingSoon = Boolean(
+        itemComingSoon ||
+          (browser && typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(cat))
+      );
+      const isSelected = !isComingSoon && state.selectedCategoryIds.includes(cat.id);
       const isFav = favSet.has(cat.id);
       const totalCount = Array.isArray(cat.questions) ? cat.questions.length : 0;
-      const newCount = getCategoryNewCount(cat);
-      const isCompleted = newCount === 0 && totalCount > 0;
-      const playedCount = Math.max(0, totalCount - newCount);
-      const hasPartialProgress = playedCount > 0 && newCount > 0;
+      const newCount = isComingSoon ? 0 : getCategoryNewCount(cat);
+      const isCompleted = !isComingSoon && newCount === 0 && totalCount > 0;
+      const playedCount = isComingSoon ? 0 : Math.max(0, totalCount - newCount);
+      const hasPartialProgress = !isComingSoon && playedCount > 0 && newCount > 0;
       const playedPercent = totalCount > 0 ? Math.min(100, Math.round((playedCount / totalCount) * 100)) : 0;
       const accentColor = getCategoryAccentColor(cat, (subGroupMeta && subGroupMeta.color) ? undefined : mainMeta ? mainMeta.id : undefined);
       const effectiveAccent = (cat && typeof cat.color === "string" && cat.color.trim()) ? cat.color.trim() : (subGroupMeta && subGroupMeta.color) || accentColor;
-      const contentBadges = browser ? browser.getCategoryContentBadges(cat) : [];
+      const contentBadges = !isComingSoon && browser ? browser.getCategoryContentBadges(cat) : [];
 
       const card = document.createElement("div");
       card.role = "button";
       card.tabIndex = 0;
-      card.className = `setup-cat-card${isSelected ? " selected" : ""}${isCompleted ? " is-completed-cat" : ""}`;
+      card.className = `setup-cat-card${isSelected ? " selected" : ""}${isCompleted ? " is-completed-cat" : ""}${isArabCountryCard ? " is-arab-country-card" : ""}${isComingSoon ? " is-coming-soon-cat" : ""}`;
       card.style.setProperty("--cat-color", effectiveAccent);
       card.setAttribute("aria-pressed", String(isSelected));
+      if (isComingSoon) {
+        card.setAttribute("aria-disabled", "true");
+      }
       card.dataset.categoryId = cat.id;
 
       const countClass = isCompleted ? "empty" : newCount < totalCount ? "low" : "";
@@ -2211,16 +2271,9 @@
           ? `<div class="setup-cat-desc">${escapeHtml(cat.description.trim())}</div>`
           : "";
 
-      card.innerHTML = `
-        <button type="button" class="setup-cat-fav-btn${isFav ? " is-fav" : ""}" data-fav-cat-id="${escapeHtml(cat.id)}" title="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}" aria-label="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}">
-          ${isFav ? "⭐" : "☆"}
-        </button>
-        <span class="setup-cat-check" aria-hidden="true">✓</span>
-        <div class="setup-cat-body">
-          <div class="setup-cat-icon">${escapeHtml(cat.icon || "🎯")}</div>
-          <div class="setup-cat-name">${escapeHtml(cat.name)}</div>
-          ${descHtml}
-          ${parentTagHtml}
+      const statusBodyHtml = isComingSoon
+        ? `<div class="setup-cat-coming-soon-msg">⏳ قريباً — جاري إضافة أسئلة هذه الدولة${totalCount > 0 ? ` (${totalCount}/6)` : ""}</div>`
+        : `
           <div class="setup-cat-badges-row">
             ${contentBadges.map((b) => `<span class="cat-content-badge">${b.icon} ${b.label}</span>`).join("")}
           </div>
@@ -2230,6 +2283,19 @@
               ? `<div class="setup-cat-progress-track" aria-hidden="true" title="تم لعب ${playedCount} من ${totalCount}"><div class="setup-cat-progress-fill" style="width: ${playedPercent}%"></div></div>`
               : ""
           }
+        `;
+
+      card.innerHTML = `
+        <button type="button" class="setup-cat-fav-btn${isFav ? " is-fav" : ""}" data-fav-cat-id="${escapeHtml(cat.id)}" title="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}" aria-label="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}">
+          ${isFav ? "⭐" : "☆"}
+        </button>
+        ${isComingSoon ? `<span class="setup-cat-soon-pill" aria-hidden="true">قريباً</span>` : `<span class="setup-cat-check" aria-hidden="true">✓</span>`}
+        <div class="setup-cat-body">
+          <div class="setup-cat-icon">${escapeHtml(cat.icon || "🎯")}</div>
+          <div class="setup-cat-name">${escapeHtml(cat.name)}</div>
+          ${descHtml}
+          ${parentTagHtml}
+          ${statusBodyHtml}
         </div>
       `;
 
@@ -2249,11 +2315,19 @@
         });
       }
 
-      card.addEventListener("click", () => toggleCategorySelection(cat.id));
+      const handleCardActivate = () => {
+        if (isComingSoon) {
+          showToast(`⏳ ${cat.icon || "🌍"} ${cat.name}: قريباً — جاري إضافة أسئلة هذه الدولة`, "info");
+          return;
+        }
+        toggleCategorySelection(cat.id);
+      };
+
+      card.addEventListener("click", handleCardActivate);
       card.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          toggleCategorySelection(cat.id);
+          handleCardActivate();
         }
       });
       dom.setupCategoriesGrid.appendChild(card);
@@ -2336,6 +2410,17 @@
   }
 
   function toggleCategorySelection(categoryId) {
+    const browser = window.SeenJeemCategoryBrowser;
+    const catObj = state.allCategories.find((c) => c.id === categoryId);
+    if (
+      catObj &&
+      browser &&
+      typeof browser.isComingSoonCategory === "function" &&
+      browser.isComingSoonCategory(catObj)
+    ) {
+      showToast(`⏳ ${catObj.icon || "🌍"} ${catObj.name}: قريباً — جاري إضافة أسئلة هذه الدولة`, "info");
+      return;
+    }
     const reqCount = getTargetCategoriesCount();
     const idx = state.selectedCategoryIds.indexOf(categoryId);
     if (idx !== -1) {
@@ -2776,8 +2861,19 @@
             typeof q.categoryId === "string" && q.categoryId.trim()
               ? q.categoryId.trim()
               : catId;
-          const targetCatId = idRedirect.get(rawCategoryId) ?? rawCategoryId;
-          const targetCat = byId.get(targetCatId);
+          let targetCatId = idRedirect.get(rawCategoryId) ?? rawCategoryId;
+          let targetCat = byId.get(targetCatId);
+          if (!targetCat) {
+            const themes = window.SeenJeemCategoryThemes;
+            const resolvedCountryId =
+              themes && typeof themes.resolveArabCountryId === "function"
+                ? themes.resolveArabCountryId(rawCategoryId)
+                : null;
+            if (resolvedCountryId && byId.has(resolvedCountryId)) {
+              targetCatId = resolvedCountryId;
+              targetCat = byId.get(resolvedCountryId);
+            }
+          }
           if (!targetCat) return;
 
           const normQuestion = normalizeArabicText(q.question);
@@ -2818,12 +2914,53 @@
       });
     });
 
+    // توحيد بيانات الفئات الـ 22 التابعة لمجموعة «الدول العربية» (العلم واللون والمجموعة) حتى لو جاءت من الشيت أو المحلي
+    const themes = window.SeenJeemCategoryThemes;
+    if (themes && typeof themes.getArabCountryMeta === "function") {
+      mergedCategories.forEach((cat) => {
+        if (!cat || !cat.id) return;
+        const meta = themes.isArabCountryCategoryId && themes.isArabCountryCategoryId(cat.id)
+          ? themes.getArabCountryMeta(cat.id)
+          : null;
+        if (!meta) return;
+        cat._isArabCountryShell = true;
+        cat.isArabCountrySubcategory = true;
+        cat.group = "arab-countries";
+        cat.mainCategory = "arab-countries";
+        if (!cat.icon || cat.icon === "🎯") cat.icon = meta.icon;
+        if (!cat.color) cat.color = meta.accent;
+        if (!cat.description) cat.description = meta.description;
+      });
+    }
+
     return { categories: mergedCategories, idRedirect, crossSourceDuplicates };
   }
 
+  function buildArabCountryCategoryShells() {
+    const themes = window.SeenJeemCategoryThemes;
+    const list =
+      themes && Array.isArray(themes.ARAB_COUNTRY_SUBCATEGORIES)
+        ? themes.ARAB_COUNTRY_SUBCATEGORIES
+        : [];
+    return list.map((c) => ({
+      id: c.id,
+      name: c.name,
+      icon: c.icon,
+      color: c.accent,
+      description: c.description || "",
+      group: "arab-countries",
+      mainCategory: "arab-countries",
+      _isArabCountryShell: true,
+      isArabCountrySubcategory: true,
+      questions: []
+    }));
+  }
+
   function rebuildMergedCategories() {
+    const arabCountryShells = buildArabCountryCategoryShells();
     const merged = mergeCategoriesWithSheetPriority(state.sheetsCategories, [
       state.baseCategories,
+      arabCountryShells,
       state.extraCategories,
       state.customCategories
     ]);
@@ -2912,11 +3049,19 @@
   }
 
   function getLocalKnownCategoryIds() {
-    return [
-      ...state.baseCategories.map((c) => c.id),
-      ...state.extraCategories.map((c) => c.id),
-      ...state.customCategories.map((c) => c.id)
-    ];
+    const themes = window.SeenJeemCategoryThemes;
+    const arabIds =
+      themes && Array.isArray(themes.ARAB_COUNTRY_SUBCATEGORIES)
+        ? themes.ARAB_COUNTRY_SUBCATEGORIES.map((c) => c.id)
+        : [];
+    return Array.from(
+      new Set([
+        ...state.baseCategories.map((c) => c.id),
+        ...arabIds,
+        ...state.extraCategories.map((c) => c.id),
+        ...state.customCategories.map((c) => c.id)
+      ])
+    );
   }
 
   async function syncFromGoogleSheets(isManual = false) {
@@ -14800,6 +14945,24 @@
           state.subQuickFilter = chip.dataset.subFilter || "all";
           renderSetupScreen();
         });
+      });
+    }
+
+    const arabControlsBar = document.getElementById("arab-countries-controls");
+    if (arabControlsBar) {
+      arabControlsBar.querySelectorAll("[data-arab-sort]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          state.arabCountriesSort = chip.dataset.arabSort || "default";
+          renderSetupScreen();
+        });
+      });
+    }
+
+    const btnToggleHideComingSoon = document.getElementById("btn-toggle-hide-coming-soon");
+    if (btnToggleHideComingSoon) {
+      btnToggleHideComingSoon.addEventListener("click", () => {
+        state.arabHideComingSoon = !state.arabHideComingSoon;
+        renderSetupScreen();
       });
     }
 

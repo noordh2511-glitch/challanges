@@ -14,6 +14,7 @@
   const MAIN_CATEGORY_CATALOG = Object.freeze([
     { id: "custom-packs", label: "فئاتي الخاصة", icon: "✨", color: "#f59e0b" },
     { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899" },
+    { id: "arab-countries", label: "الدول العربية", icon: "🌍", color: "#10b981" },
     { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444" },
     { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6" },
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
@@ -53,7 +54,6 @@
     "sh7-arab-geo",
     "sh18-dialects",
     "sh18-leaders",
-    "jordan",
     "bank-jordan"
   ]);
 
@@ -254,6 +254,8 @@
     return false;
   }
 
+  const MIN_PLAYABLE_QUESTIONS = 6;
+
   /**
    * التحقق من أن الفئة تحتوي على سؤال واحد صالح على الأقل (لمنع عرض بطاقات فارغة)
    */
@@ -266,6 +268,39 @@
         ((typeof q.question === "string" && q.question.trim().length > 0) ||
           (typeof q.answer === "string" && q.answer.trim().length > 0))
     );
+  }
+
+  function getValidQuestionsCount(cat) {
+    if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return 0;
+    let count = 0;
+    for (let i = 0; i < cat.questions.length; i++) {
+      const q = cat.questions[i];
+      if (
+        q &&
+        typeof q === "object" &&
+        ((typeof q.question === "string" && q.question.trim().length > 0) ||
+          (typeof q.answer === "string" && q.answer.trim().length > 0))
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  function isArabCountrySubcategory(cat) {
+    if (!cat || typeof cat !== "object") return false;
+    if (cat._isArabCountryShell || cat.isArabCountrySubcategory) return true;
+    const themes = window.SeenJeemCategoryThemes;
+    if (themes && typeof themes.isArabCountryCategoryId === "function" && themes.isArabCountryCategoryId(cat.id)) {
+      return true;
+    }
+    return false;
+  }
+
+  function isComingSoonCategory(cat, minQuestions = MIN_PLAYABLE_QUESTIONS) {
+    if (!cat || typeof cat !== "object") return false;
+    if (!isArabCountrySubcategory(cat)) return false;
+    return getValidQuestionsCount(cat) < minQuestions;
   }
 
   function resolveThemeEntry(rawNameOrId, fallbackIcon = "") {
@@ -340,6 +375,17 @@
       return resolveThemeEntry("custom-packs");
     }
 
+    // 1.5) مجموعة «الدول العربية» (جميع الدول العربية الـ 22 وفئاتها المرتبطة بها)
+    const rawGroupLower = typeof cat.group === "string" ? cat.group.trim().toLowerCase() : "";
+    const rawMainLower = typeof cat.mainCategory === "string" ? cat.mainCategory.trim().toLowerCase() : "";
+    if (
+      isArabCountrySubcategory(cat) ||
+      rawGroupLower === "arab-countries" ||
+      rawMainLower === "arab-countries"
+    ) {
+      return resolveThemeEntry("arab-countries");
+    }
+
     // 2) المجموعات الفرعية المجمّعة (مثل الفن المصري / الفن السوري / مسلسلات وأفلام أجنبية -> أفلام ومسلسلات)
     const subGroupMeta = resolveSubGroupInfo(cat);
     if (subGroupMeta && subGroupMeta.parentMainId) {
@@ -387,7 +433,9 @@
     const groupMap = new Map();
 
     (Array.isArray(allCategories) ? allCategories : []).forEach((cat) => {
-      if (!cat || !cat.id || !hasValidQuestions(cat)) return;
+      if (!cat || !cat.id) return;
+      const isArabCountry = isArabCountrySubcategory(cat);
+      if (!isArabCountry && !hasValidQuestions(cat)) return;
       const meta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
       if (!groupMap.has(meta.id)) {
         const definedSubGroups = Array.isArray(meta.subGroups) && meta.subGroups.length > 0
@@ -412,15 +460,29 @@
           ),
           subcategories: [],
           subCount: 0,
+          readyCount: 0,
+          comingSoonCount: 0,
           selectedCount: 0,
           newQuestionsTotal: 0
         });
       }
       const bucket = groupMap.get(meta.id);
-      const newCount = typeof getNewCountFn === "function" ? getNewCountFn(cat) : (cat.questions ? cat.questions.length : 0);
+      const comingSoon = isComingSoonCategory(cat);
+      const newCount = comingSoon
+        ? 0
+        : typeof getNewCountFn === "function"
+          ? getNewCountFn(cat)
+          : cat.questions
+            ? cat.questions.length
+            : 0;
       const isSelected = selectedSet.has(cat.id);
       bucket.subcategories.push(cat);
       bucket.subCount += 1;
+      if (comingSoon) {
+        bucket.comingSoonCount += 1;
+      } else {
+        bucket.readyCount += 1;
+      }
       if (isSelected) bucket.selectedCount += 1;
       bucket.newQuestionsTotal += newCount;
 
@@ -451,6 +513,16 @@
       });
   }
 
+  function getArabCountryOrder(cat) {
+    if (!cat || !cat.id) return 999;
+    const themes = window.SeenJeemCategoryThemes;
+    if (themes && typeof themes.getArabCountryMeta === "function") {
+      const meta = themes.getArabCountryMeta(cat.id);
+      if (meta && Number.isFinite(Number(meta.order))) return Number(meta.order);
+    }
+    return 999;
+  }
+
   /**
    * البحث الفوري + الفلاتر السريعة عبر الفئات الفرعية (يدعم النطاق الشامل أو التصفية داخل الفئة الرئيسية المفتوحة وتبويباتها)
    */
@@ -462,6 +534,8 @@
       activeMainId = null,
       activeSubGroupId = "all",
       scopeToActiveMain = false,
+      arabSort = "default", // "default" | "alpha" | "ready"
+      hideComingSoon = false,
       favoritesList = null,
       customIdsSet = null,
       resolveGroupFn = null,
@@ -476,10 +550,21 @@
     const normQNoAl = stripAlFn(normQ);
     const isGlobalSearchOrFilter = !scopeToActiveMain && (Boolean(normQ) || quickFilter !== "all");
     const cleanSubGroupFilter = typeof activeSubGroupId === "string" && activeSubGroupId.trim() ? activeSubGroupId.trim().toLowerCase() : "all";
+    const isInArabCountriesScope = Boolean(scopeToActiveMain && activeMainId === "arab-countries");
 
-    return (Array.isArray(allCategories) ? allCategories : [])
+    const mapped = (Array.isArray(allCategories) ? allCategories : [])
       .filter((cat) => {
-        if (!cat || !cat.id || !hasValidQuestions(cat)) return false;
+        if (!cat || !cat.id) return false;
+        const isArabCountry = isArabCountrySubcategory(cat);
+        const comingSoon = isComingSoonCategory(cat);
+
+        // استبعاد الفئات الفارغة العادية دائماً؛ أما الدول العربية قريباً فتظهر داخل «الدول العربية» أو عند البحث بالاسم
+        if (!isArabCountry && !hasValidQuestions(cat)) return false;
+        if (comingSoon) {
+          if (isInArabCountriesScope && hideComingSoon) return false;
+          if (!isInArabCountriesScope && (!normQ || quickFilter !== "all")) return false;
+        }
+
         const mainMeta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
         const subGroupMeta = resolveSubGroupInfo(cat);
 
@@ -494,10 +579,11 @@
         }
 
         if (quickFilter === "new") {
+          if (comingSoon) return false;
           const n = typeof getNewCountFn === "function" ? getNewCountFn(cat) : (cat.questions ? cat.questions.length : 0);
           if (n <= 0) return false;
         } else if (quickFilter === "media") {
-          if (!isMediaCategory(cat)) return false;
+          if (comingSoon || !isMediaCategory(cat)) return false;
         } else if (quickFilter === "custom") {
           if (!isCustomCategory(cat, customIdsSet)) return false;
         } else if (quickFilter === "favorites") {
@@ -508,7 +594,14 @@
           const aliasesStr = Array.isArray(mainMeta.aliases) ? mainMeta.aliases.join(" ") : "";
           const subGroupAliases = subGroupMeta && Array.isArray(subGroupMeta.aliases) ? subGroupMeta.aliases.join(" ") : "";
           const subGroupLabel = subGroupMeta && subGroupMeta.label ? subGroupMeta.label : "";
-          const hay = normFn(`${cat.name || ""} ${cat.description || ""} ${mainMeta.label || ""} ${aliasesStr} ${subGroupLabel} ${subGroupAliases}`);
+          const countryMeta =
+            isArabCountry && themes && typeof themes.getArabCountryMeta === "function"
+              ? themes.getArabCountryMeta(cat.id)
+              : null;
+          const countryAliases = countryMeta && Array.isArray(countryMeta.aliases) ? countryMeta.aliases.join(" ") : "";
+          const hay = normFn(
+            `${cat.id || ""} ${cat.name || ""} ${cat.description || ""} ${mainMeta.label || ""} ${aliasesStr} ${subGroupLabel} ${subGroupAliases} ${countryAliases}`
+          );
           if (!hay.includes(normQ) && (!normQNoAl || !hay.includes(normQNoAl))) return false;
         }
 
@@ -517,8 +610,41 @@
       .map((cat) => ({
         category: cat,
         mainMeta: resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet }),
-        subGroupMeta: resolveSubGroupInfo(cat)
+        subGroupMeta: resolveSubGroupInfo(cat),
+        isComingSoon: isComingSoonCategory(cat)
       }));
+
+    if (isInArabCountriesScope) {
+      const sortMode = arabSort === "alpha" || arabSort === "ready" ? arabSort : "default";
+      const newCountOf = (cat) =>
+        typeof getNewCountFn === "function" ? getNewCountFn(cat) : cat.questions ? cat.questions.length : 0;
+
+      mapped.sort((a, b) => {
+        const aIsJordan = a.category.id === "jordan";
+        const bIsJordan = b.category.id === "jordan";
+        // وضع الأردن دائماً في المقدمة داخل مجموعة «الدول العربية»
+        if (aIsJordan !== bIsJordan) return aIsJordan ? -1 : 1;
+
+        if (sortMode === "ready") {
+          if (a.isComingSoon !== b.isComingSoon) return a.isComingSoon ? 1 : -1;
+          if (!a.isComingSoon) {
+            const diffNew = newCountOf(b.category) - newCountOf(a.category);
+            if (diffNew !== 0) return diffNew;
+          }
+          return getArabCountryOrder(a.category) - getArabCountryOrder(b.category);
+        }
+
+        if (sortMode === "alpha") {
+          return String(a.category.name || "").localeCompare(String(b.category.name || ""), "ar");
+        }
+
+        const ordDiff = getArabCountryOrder(a.category) - getArabCountryOrder(b.category);
+        if (ordDiff !== 0) return ordDiff;
+        return String(a.category.name || "").localeCompare(String(b.category.name || ""), "ar");
+      });
+    }
+
+    return mapped;
   }
 
   /* =========================================================
@@ -659,7 +785,9 @@
     { resolveGroupFn = null, customIdsSet = null, getNewCountFn = null, hasMinQuestionsFn = null } = {}
   ) {
     const target = Math.max(1, Number(targetCount) || 6);
-    const all = Array.isArray(allCategories) ? allCategories.filter((c) => c && c.id) : [];
+    const all = Array.isArray(allCategories)
+      ? allCategories.filter((c) => c && c.id && !isComingSoonCategory(c) && hasValidQuestions(c))
+      : [];
     const existingSet = new Set(Array.isArray(currentSelectedIds) ? currentSelectedIds : []);
     const result = Array.isArray(currentSelectedIds) ? currentSelectedIds.slice(0, target) : [];
     if (result.length >= target) return { selectedIds: result, addedCount: 0, addedGroupsCount: 0 };
@@ -715,8 +843,12 @@
   window.SeenJeemCategoryBrowser = {
     FAVORITES_STORAGE_KEY,
     MAIN_CATEGORY_CATALOG,
+    MIN_PLAYABLE_QUESTIONS,
     normalizeArabicSearch,
     hasValidQuestions,
+    getValidQuestionsCount,
+    isArabCountrySubcategory,
+    isComingSoonCategory,
     loadFavorites,
     saveFavorites,
     isFavorite,

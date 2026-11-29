@@ -129,32 +129,302 @@
   ]);
 
   /* =========================================================
-     أ) بطاقات الدول العربية الـ 22 (كل دولة كبطاقة فئة رئيسية مستقلة)
+     أ) سجل الفئات الفرعية الـ 22 داخل مجموعة «الدول العربية» (الأردن أولاً)
      ========================================================= */
-  const ARAB_COUNTRIES = Object.freeze(
+  const ARAB_COUNTRY_SUBCATEGORIES = Object.freeze(
     [
-      { id: "country-egypt", label: "مصر", icon: "🇪🇬", accent: "#f59e0b", order: 21, aliases: ["مصر", "جمهورية مصر العربية", "ام الدنيا", "egypt"] },
-      { id: "country-saudi", label: "السعودية", icon: "🇸🇦", accent: "#10b981", order: 22, aliases: ["السعوديه", "سعوديه", "المملكة العربية السعودية", "المملكه العربيه السعوديه", "saudi", "ksa"] },
-      { id: "country-palestine", label: "فلسطين", icon: "🇵🇸", accent: "#22c55e", order: 23, aliases: ["فلسطين", "دولة فلسطين", "القدس وفلسطين", "palestine"] },
-      { id: "country-syria", label: "سوريا", icon: "🇸🇾", accent: "#e11d48", order: 24, aliases: ["سوريا", "سوريه", "سورية", "الجمهورية العربية السورية", "syria"] },
-      { id: "country-lebanon", label: "لبنان", icon: "🇱🇧", accent: "#dc2626", order: 25, aliases: ["لبنان", "الجمهورية اللبنانية", "lebanon"] },
-      { id: "country-uae", label: "الإمارات", icon: "🇦🇪", accent: "#14b8a6", order: 26, aliases: ["الامارات", "امارات", "الإمارات العربية المتحدة", "الامارات العربيه المتحده", "uae"] },
-      { id: "country-kuwait", label: "الكويت", icon: "🇰🇼", accent: "#06b6d4", order: 27, aliases: ["الكويت", "كويت", "دولة الكويت", "kuwait"] },
-      { id: "country-iraq", label: "العراق", icon: "🇮🇶", accent: "#b91c1c", order: 28, aliases: ["العراق", "عراق", "جمهورية العراق", "iraq"] },
-      { id: "country-morocco", label: "المغرب", icon: "🇲🇦", accent: "#ef4444", order: 29, aliases: ["المغرب", "مغرب", "المملكة المغربية", "morocco"] },
-      { id: "country-algeria", label: "الجزائر", icon: "🇩🇿", accent: "#16a34a", order: 30, aliases: ["الجزائر", "جزائر", "الجمهورية الجزائرية", "algeria"] },
-      { id: "country-tunisia", label: "تونس", icon: "🇹🇳", accent: "#f43f5e", order: 31, aliases: ["تونس", "الجمهورية التونسية", "tunisia"] },
-      { id: "country-qatar", label: "قطر", icon: "🇶🇦", accent: "#9f1239", order: 32, aliases: ["قطر", "دولة قطر", "qatar"] },
-      { id: "country-bahrain", label: "البحرين", icon: "🇧🇭", accent: "#e11d48", order: 33, aliases: ["البحرين", "بحرين", "مملكة البحرين", "bahrain"] },
-      { id: "country-oman", label: "عُمان", icon: "🇴🇲", accent: "#059669", order: 34, aliases: ["عمان", "عُمان", "سلطنة عمان", "سلطنة عُمان", "oman"] },
-      { id: "country-yemen", label: "اليمن", icon: "🇾🇪", accent: "#dc2626", order: 35, aliases: ["اليمن", "يمن", "الجمهورية اليمنية", "yemen"] },
-      { id: "country-sudan", label: "السودان", icon: "🇸🇩", accent: "#0d9488", order: 36, aliases: ["السودان", "سودان", "جمهورية السودان", "sudan"] },
-      { id: "country-libya", label: "ليبيا", icon: "🇱🇾", accent: "#10b981", order: 37, aliases: ["ليبيا", "دولة ليبيا", "libya"] },
-      { id: "country-mauritania", label: "موريتانيا", icon: "🇲🇷", accent: "#16a34a", order: 38, aliases: ["موريتانيا", "موريطانيا", "mauritania"] },
-      { id: "country-somalia", label: "الصومال", icon: "🇸🇴", accent: "#38bdf8", order: 39, aliases: ["الصومال", "صومال", "somalia"] },
-      { id: "country-djibouti", label: "جيبوتي", icon: "🇩🇯", accent: "#0ea5e9", order: 40, aliases: ["جيبوتي", "جمهورية جيبوتي", "djibouti"] },
-      { id: "country-comoros", label: "جزر القمر", icon: "🇰🇲", accent: "#22c55e", order: 41, aliases: ["جزر القمر", "القمر", "comoros"] }
-    ].map((c) => makeEntry({ ...c, isCountry: true }))
+      {
+        id: "jordan",
+        name: "الأردن",
+        icon: "🇯🇴",
+        accent: "#ef4444",
+        order: 1,
+        region: "levant",
+        description: "تاريخ ومعالم وثقافة المملكة الأردنية الهاشمية",
+        aliases: ["jordan", "jo", "country-jordan", "الأردن", "الاردن", "اردن", "المملكة الأردنية الهاشمية", "المملكه الاردنيه"]
+      },
+      {
+        id: "palestine",
+        name: "فلسطين",
+        icon: "🇵🇸",
+        accent: "#22c55e",
+        order: 2,
+        region: "levant",
+        description: "مدن ومعالم وتاريخ وتراث فلسطين",
+        aliases: ["palestine", "ps", "country-palestine", "فلسطين", "دولة فلسطين", "القدس وفلسطين"]
+      },
+      {
+        id: "saudi_arabia",
+        name: "السعودية",
+        icon: "🇸🇦",
+        accent: "#10b981",
+        order: 3,
+        region: "gulf",
+        description: "تاريخ ومعالم وثقافة المملكة العربية السعودية",
+        aliases: ["saudi_arabia", "saudi-arabia", "saudi", "ksa", "sa", "country-saudi", "السعودية", "السعوديه", "سعودية", "سعوديه", "المملكة العربية السعودية", "المملكه العربيه السعوديه"]
+      },
+      {
+        id: "egypt",
+        name: "مصر",
+        icon: "🇪🇬",
+        accent: "#f59e0b",
+        order: 4,
+        region: "nile",
+        description: "حضارة ومعالم وتاريخ وثقافة مصر",
+        aliases: ["egypt", "eg", "country-egypt", "مصر", "جمهورية مصر العربية", "ام الدنيا", "أم الدنيا"]
+      },
+      {
+        id: "syria",
+        name: "سوريا",
+        icon: "🇸🇾",
+        accent: "#e11d48",
+        order: 5,
+        region: "levant",
+        description: "مدن وحضارة وتاريخ وثقافة سوريا",
+        aliases: ["syria", "sy", "country-syria", "سوريا", "سوريه", "سورية", "الجمهورية العربية السورية"]
+      },
+      {
+        id: "lebanon",
+        name: "لبنان",
+        icon: "🇱🇧",
+        accent: "#dc2626",
+        order: 6,
+        region: "levant",
+        description: "معالم وتاريخ وثقافة وفنون لبنان",
+        aliases: ["lebanon", "lb", "country-lebanon", "لبنان", "الجمهورية اللبنانية"]
+      },
+      {
+        id: "iraq",
+        name: "العراق",
+        icon: "🇮🇶",
+        accent: "#b91c1c",
+        order: 7,
+        region: "levant",
+        description: "حضارة الرافدين ومدن وتاريخ العراق",
+        aliases: ["iraq", "iq", "country-iraq", "العراق", "عراق", "جمهورية العراق", "بلاد الرافدين"]
+      },
+      {
+        id: "uae",
+        name: "الإمارات",
+        icon: "🇦🇪",
+        accent: "#14b8a6",
+        order: 8,
+        region: "gulf",
+        description: "إمارات ومعالم وإنجازات دولة الإمارات العربية المتحدة",
+        aliases: ["uae", "ae", "emirates", "country-uae", "الإمارات", "الامارات", "امارات", "إمارات", "الإمارات العربية المتحدة", "الامارات العربيه المتحده"]
+      },
+      {
+        id: "kuwait",
+        name: "الكويت",
+        icon: "🇰🇼",
+        accent: "#06b6d4",
+        order: 9,
+        region: "gulf",
+        description: "تاريخ وتراث ومعالم وثقافة دولة الكويت",
+        aliases: ["kuwait", "kw", "country-kuwait", "الكويت", "كويت", "دولة الكويت"]
+      },
+      {
+        id: "qatar",
+        name: "قطر",
+        icon: "🇶🇦",
+        accent: "#9f1239",
+        order: 10,
+        region: "gulf",
+        description: "معالم وتاريخ وثقافة وإنجازات دولة قطر",
+        aliases: ["qatar", "qa", "country-qatar", "قطر", "دولة قطر"]
+      },
+      {
+        id: "bahrain",
+        name: "البحرين",
+        icon: "🇧🇭",
+        accent: "#e11d48",
+        order: 11,
+        region: "gulf",
+        description: "تاريخ وتراث ومعالم مملكة البحرين",
+        aliases: ["bahrain", "bh", "country-bahrain", "البحرين", "بحرين", "مملكة البحرين"]
+      },
+      {
+        id: "oman",
+        name: "عُمان",
+        icon: "🇴🇲",
+        accent: "#059669",
+        order: 12,
+        region: "gulf",
+        description: "تاريخ وتراث وطبيعة سلطنة عُمان",
+        aliases: ["oman", "om", "country-oman", "عمان", "عُمان", "سلطنة عمان", "سلطنة عُمان"]
+      },
+      {
+        id: "yemen",
+        name: "اليمن",
+        icon: "🇾🇪",
+        accent: "#dc2626",
+        order: 13,
+        region: "gulf",
+        description: "تاريخ وحضارة وتراث ومدن اليمن",
+        aliases: ["yemen", "ye", "country-yemen", "اليمن", "يمن", "الجمهورية اليمنية"]
+      },
+      {
+        id: "morocco",
+        name: "المغرب",
+        icon: "🇲🇦",
+        accent: "#ef4444",
+        order: 14,
+        region: "maghreb",
+        description: "مدن وتاريخ وتراث وثقافة المملكة المغربية",
+        aliases: ["morocco", "ma", "country-morocco", "المغرب", "مغرب", "المملكة المغربية"]
+      },
+      {
+        id: "algeria",
+        name: "الجزائر",
+        icon: "🇩🇿",
+        accent: "#16a34a",
+        order: 15,
+        region: "maghreb",
+        description: "تاريخ ومعالم وثقافة الجمهورية الجزائرية",
+        aliases: ["algeria", "dz", "country-algeria", "الجزائر", "جزائر", "الجمهورية الجزائرية"]
+      },
+      {
+        id: "tunisia",
+        name: "تونس",
+        icon: "🇹🇳",
+        accent: "#f43f5e",
+        order: 16,
+        region: "maghreb",
+        description: "تاريخ قرطاج ومدن وثقافة تونس",
+        aliases: ["tunisia", "tn", "country-tunisia", "تونس", "الجمهورية التونسية"]
+      },
+      {
+        id: "libya",
+        name: "ليبيا",
+        icon: "🇱🇾",
+        accent: "#10b981",
+        order: 17,
+        region: "maghreb",
+        description: "تاريخ وآثار ومدن وثقافة ليبيا",
+        aliases: ["libya", "ly", "country-libya", "ليبيا", "دولة ليبيا"]
+      },
+      {
+        id: "sudan",
+        name: "السودان",
+        icon: "🇸🇩",
+        accent: "#0d9488",
+        order: 18,
+        region: "nile",
+        description: "حضارة النوبة وتاريخ وثقافة السودان",
+        aliases: ["sudan", "sd", "country-sudan", "السودان", "سودان", "جمهورية السودان"]
+      },
+      {
+        id: "mauritania",
+        name: "موريتانيا",
+        icon: "🇲🇷",
+        accent: "#16a34a",
+        order: 19,
+        region: "maghreb",
+        description: "تاريخ شنقيط وتراث وثقافة موريتانيا",
+        aliases: ["mauritania", "mr", "country-mauritania", "موريتانيا", "موريطانيا", "الجمهورية الإسلامية الموريتانية"]
+      },
+      {
+        id: "somalia",
+        name: "الصومال",
+        icon: "🇸🇴",
+        accent: "#38bdf8",
+        order: 20,
+        region: "horn",
+        description: "جغرافيا وتاريخ وثقافة الصومال",
+        aliases: ["somalia", "so", "country-somalia", "الصومال", "صومال", "جمهورية الصومال"]
+      },
+      {
+        id: "djibouti",
+        name: "جيبوتي",
+        icon: "🇩🇯",
+        accent: "#0ea5e9",
+        order: 21,
+        region: "horn",
+        description: "جغرافيا ومعالم وثقافة جيبوتي",
+        aliases: ["djibouti", "dj", "country-djibouti", "جيبوتي", "جمهورية جيبوتي"]
+      },
+      {
+        id: "comoros",
+        name: "جزر القمر",
+        icon: "🇰🇲",
+        accent: "#22c55e",
+        order: 22,
+        region: "horn",
+        description: "جغرافيا وتراث وثقافة جزر القمر",
+        aliases: ["comoros", "km", "country-comoros", "جزر القمر", "القمر", "اتحاد جزر القمر"]
+      }
+    ].map((c) =>
+      Object.freeze({
+        ...c,
+        label: c.name,
+        color: c.accent,
+        group: "arab-countries",
+        mainCategory: "arab-countries",
+        isCountry: true,
+        isArabCountrySubcategory: true,
+        aliases: Object.freeze(c.aliases)
+      })
+    )
+  );
+
+  const ARAB_COUNTRY_BY_ID = new Map();
+  const ARAB_COUNTRY_BY_KEY = new Map();
+  ARAB_COUNTRY_SUBCATEGORIES.forEach((entry) => {
+    const idLower = entry.id.toLowerCase();
+    ARAB_COUNTRY_BY_ID.set(idLower, entry);
+    const keys = [entry.id, entry.name, ...entry.aliases];
+    keys.forEach((raw) => {
+      const lower = String(raw || "").trim().toLowerCase();
+      if (lower && !ARAB_COUNTRY_BY_ID.has(lower)) {
+        ARAB_COUNTRY_BY_ID.set(lower, entry);
+      }
+      const norm = normalizeArabic(raw);
+      if (norm && !ARAB_COUNTRY_BY_KEY.has(norm)) {
+        ARAB_COUNTRY_BY_KEY.set(norm, entry);
+      }
+      const noAl = stripLeadingAl(norm);
+      if (noAl && !ARAB_COUNTRY_BY_KEY.has(noAl)) {
+        ARAB_COUNTRY_BY_KEY.set(noAl, entry);
+      }
+    });
+  });
+
+  function getArabCountryMeta(rawIdOrName) {
+    const raw = typeof rawIdOrName === "string" ? rawIdOrName.trim() : "";
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+    if (ARAB_COUNTRY_BY_ID.has(lower)) return ARAB_COUNTRY_BY_ID.get(lower);
+    const norm = normalizeArabic(raw);
+    if (norm && ARAB_COUNTRY_BY_KEY.has(norm)) return ARAB_COUNTRY_BY_KEY.get(norm);
+    const noAl = stripLeadingAl(norm);
+    if (noAl && ARAB_COUNTRY_BY_KEY.has(noAl)) return ARAB_COUNTRY_BY_KEY.get(noAl);
+    return null;
+  }
+
+  function resolveArabCountryId(rawIdOrName) {
+    const hit = getArabCountryMeta(rawIdOrName);
+    return hit ? hit.id : null;
+  }
+
+  function isArabCountryCategoryId(rawId) {
+    const raw = typeof rawId === "string" ? rawId.trim().toLowerCase() : "";
+    if (!raw) return false;
+    return ARAB_COUNTRY_SUBCATEGORIES.some((c) => c.id === raw);
+  }
+
+  /* توافق خلفي مع السجل السابق */
+  const ARAB_COUNTRIES = Object.freeze(
+    ARAB_COUNTRY_SUBCATEGORIES.filter((c) => c.id !== "jordan").map((c) =>
+      makeEntry({
+        id: `country-${c.id === "saudi_arabia" ? "saudi" : c.id}`,
+        label: c.name,
+        icon: c.icon,
+        accent: c.accent,
+        order: 20 + c.order,
+        aliases: c.aliases,
+        isCountry: true
+      })
+    )
   );
 
   /* =========================================================
@@ -178,6 +448,25 @@
           "movies-series",
           "movies",
           "series"
+        ]
+      },
+      {
+        id: "arab-countries",
+        label: "الدول العربية",
+        icon: "🌍",
+        accent: "#10b981",
+        order: 10,
+        aliases: [
+          "الدول العربية",
+          "الدول العربيه",
+          "دول عربية",
+          "دول عربيه",
+          "الوطن العربي",
+          "العالم العربي",
+          "arab-countries",
+          "arab_countries",
+          "arab countries",
+          "countries"
         ]
       },
       { id: "arab-drama", label: "الدراما العربية", icon: "📺", accent: "#a855f7", order: 11, aliases: ["الدراما العربية", "دراما عربية", "مسلسلات عربية", "الدراما والمسلسلات العربية"] },
@@ -324,6 +613,7 @@
 
   window.SeenJeemCategoryThemes = {
     ARAB_COUNTRIES,
+    ARAB_COUNTRY_SUBCATEGORIES,
     MAIN_THEMES,
     ALL_THEMES,
     MOVIES_SERIES_SUBGROUPS,
@@ -332,6 +622,9 @@
     resolveTheme,
     resolveSubGroup,
     getSubGroupsForMain,
+    getArabCountryMeta,
+    resolveArabCountryId,
+    isArabCountryCategoryId,
     isArabCountry,
     getOrderIndex,
     buildGradient

@@ -17775,6 +17775,97 @@ body.quick-player-mode {
   margin-bottom: 0;
 }
 
+/* شريط فرز وتصفية مجموعة «الدول العربية» وبطاقات الدول قريباً */
+.arab-countries-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+}
+.arab-countries-controls[hidden] {
+  display: none !important;
+}
+.arab-sort-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.arab-controls-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted, #94a3b8);
+  margin-inline-end: 2px;
+}
+.arab-coming-toggle.active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.setup-cat-card.is-arab-country-card .setup-cat-icon {
+  font-size: 2.35rem;
+  line-height: 1.1;
+}
+
+.setup-cat-card.is-coming-soon-cat {
+  opacity: 0.82;
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.32);
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.72), rgba(30, 41, 59, 0.56));
+}
+.setup-cat-card.is-coming-soon-cat:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.setup-cat-soon-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  backdrop-filter: blur(4px);
+}
+.setup-cat-coming-soon-msg {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  text-align: center;
+  width: 100%;
+}
+
+[data-theme="high-contrast"] .setup-cat-card.is-coming-soon-cat {
+  background: #0a0a0a;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+[data-theme="high-contrast"] .setup-cat-coming-soon-msg {
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.18);
+  border-color: #facc15;
+}
+[data-theme="royal-gold"] .setup-cat-coming-soon-msg {
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
 /* 3) تحسين تحميل صور المشاهد (Shimmer + Safe Error Fallback) */
 .qr-img-stage {
   position: relative;

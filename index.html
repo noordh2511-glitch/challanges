@@ -494,6 +494,17 @@
                 <button type="button" class="quick-filter-chip" data-sub-filter="media" aria-pressed="false">🖼️ صور وصوت</button>
                 <button type="button" class="quick-filter-chip" data-sub-filter="favorites" aria-pressed="false">⭐ المفضلة</button>
               </div>
+              <div id="arab-countries-controls" class="arab-countries-controls" hidden aria-label="فرز وتصفية الدول العربية">
+                <div class="arab-sort-group" role="group" aria-label="ترتيب الدول العربية">
+                  <span class="arab-controls-label">ترتيب الدول:</span>
+                  <button type="button" class="quick-filter-chip arab-sort-chip active" data-arab-sort="default" aria-pressed="true">🇯🇴 الأردن أولاً</button>
+                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="ready" aria-pressed="false">✅ الجاهزة أولاً</button>
+                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="alpha" aria-pressed="false">🔤 أبجدي (أ - ي)</button>
+                </div>
+                <button type="button" id="btn-toggle-hide-coming-soon" class="quick-filter-chip arab-coming-toggle" aria-pressed="false">
+                  👁️ إخفاء «قريباً»
+                </button>
+              </div>
             </div>
 
             <div id="setup-categories-grid" class="setup-categories-grid" role="group" aria-label="قائمة الفئات المتوفرة"></div>
