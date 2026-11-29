@@ -389,15 +389,17 @@
         `;
       } else if (phase === "discussion") {
         controlsHtml = `
-          <div class="bp-vip-btn-row">
+          <div class="bp-vip-btn-row bp-vip-cols-3">
+            <button type="button" class="btn btn-secondary pl-touch-btn" data-vip-cmd="NEXT_PAIR">🎤 السؤال التالي</button>
             <button type="button" class="btn btn-secondary pl-touch-btn" data-vip-cmd="TOGGLE_TIMER">⏯️ المؤقت</button>
-            <button type="button" class="btn btn-amber pl-touch-btn" data-vip-cmd="GO_VOTING">🗳️ فتح التصويت</button>
+            <button type="button" class="btn btn-amber pl-touch-btn" data-vip-cmd="GO_VOTING">🗳️ التصويت</button>
           </div>
         `;
       } else if (phase === "voting") {
         controlsHtml = `<button type="button" class="btn btn-amber pl-touch-btn pl-full-btn" data-vip-cmd="CLOSE_VOTING">🔒 إغلاق التصويت وكشف النتائج</button>`;
       } else if (phase === "outsider_reveal") {
-        controlsHtml = `<button type="button" class="btn btn-amber pl-touch-btn pl-full-btn" data-vip-cmd="GO_GUESS">🎯 الانتقال لتخمين الكلمة</button>`;
+        const skipGuess = Boolean(pub && (pub.gameVariant === "undercover" || (pub.revealData && pub.revealData.surpriseType)));
+        controlsHtml = `<button type="button" class="btn btn-amber pl-touch-btn pl-full-btn" data-vip-cmd="GO_GUESS">${skipGuess ? "🏆 عرض النتائج والنقاط" : "🎯 الانتقال لتخمين الكلمة"}</button>`;
       } else if (phase === "round_results") {
         controlsHtml = `<button type="button" class="btn btn-primary pl-touch-btn pl-full-btn" data-vip-cmd="NEW_ROUND">🔄 جولة جديدة</button>`;
       } else {

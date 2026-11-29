@@ -99,10 +99,13 @@
 
       // إعدادات الجلسة
       this.playMode = "local"; // "local" | "wireless"
+      this.gameVariant = "classic"; // "classic" | "undercover"
       this.selectedCategoryId = "random"; // "random" | categoryId
-      this.outsiderCount = 1; // 1 | 2 (فقط عند >= 6 لاعبين)
-      this.outsidersKnowEachOther = true; // خيار فرعي عند تفعيل متسلّلين اثنين
-      this.discussionSeconds = 90; // 0 | 60 | 90 | 120 | 180
+      this.outsiderMode = "1"; // "1" | "2" | "random"
+      this.outsiderCount = 1; // القيمة الفعلية للجولة الأخيرة
+      this.outsidersKnowEachOther = true; // خيار فرعي عند تفعيل متسلّلين اثنين (في الوضع الكلاسيكي)
+      this.surpriseRoundEnabled = false; // جولة المفاجأة (10% الجميع برا السالفة أو لا أحد برا السالفة) — مغلق افتراضياً
+      this.discussionSeconds = 120; // 0 (بدون مؤقت) | 120 (دقيقتان) | 180 (3 دقائق) | 300 (5 دقائق)
       this.showQrOnTv = true;
       this.vipControlEnabled = true;
       this.cleanTvMode = false;
@@ -443,13 +446,13 @@
           }
           break;
         case "ADVANCE_TO_QUESTIONS":
-          if (this.phase === "role_reveal") this.enterQuestionsPhase();
+          if (this.phase === "role_reveal") this.enterDiscussionPhase();
           break;
         case "NEXT_PAIR":
-          if (this.phase === "questions") this.stepQuestionPair(1);
+          if (this.phase === "questions" || this.phase === "discussion") this.stepQuestionPair(1);
           break;
         case "PREV_PAIR":
-          if (this.phase === "questions") this.stepQuestionPair(-1);
+          if (this.phase === "questions" || this.phase === "discussion") this.stepQuestionPair(-1);
           break;
         case "SKIP_TO_DISCUSSION":
           if (this.phase === "questions") this.enterDiscussionPhase();
@@ -458,13 +461,16 @@
           if (this.phase === "discussion") this.toggleDiscussionTimer();
           break;
         case "GO_VOTING":
-          if (this.phase === "discussion") this.enterVotingPhase();
+          if (this.phase === "discussion" || this.phase === "questions") this.enterVotingPhase();
           break;
         case "CLOSE_VOTING":
           if (this.phase === "voting") this.enterOutsiderRevealPhase();
           break;
         case "GO_GUESS":
-          if (this.phase === "outsider_reveal") this.enterOutsiderGuessPhase();
+          if (this.phase === "outsider_reveal") {
+            if (this._shouldRunGuessPhase()) this.enterOutsiderGuessPhase();
+            else this.finalizeRoundResults();
+          }
           break;
         case "NEW_ROUND":
           if (this.phase === "round_results") this.startRound();
@@ -554,7 +560,9 @@
       const allowOutsiderReveal =
         this.phase === "outsider_reveal" || this.phase === "outsider_guess" || this.phase === "round_results";
       const allowChoices = this.phase === "outsider_guess" || this.phase === "round_results";
-      const allowSecretWord = this.phase === "round_results";
+      const allowSecretWord =
+        this.phase === "round_results" ||
+        (this.phase === "outsider_reveal" && r && (r.gameVariant === "undercover" || Boolean(r.surpriseType)));
 
       const currentPair =
         r && r.pairs && r.pairs[r.pairIndex] ? r.pairs[r.pairIndex] : null;
@@ -568,37 +576,47 @@
             ]
           : null;
 
+      const hideExactOutsiderCount = Boolean(
+        r && (r.outsiderMode === "random" || r.surpriseRoundEnabled) && !allowOutsiderReveal
+      );
+
       return {
         phase: this.phase,
         roundNumber: this.roundNumber,
+        gameVariant: r ? r.gameVariant : this.gameVariant,
         joinLocked: Boolean(this.wireless.joinLocked),
         vipUid: this.vipControlEnabled ? this.wireless.vipUid || null : null,
         selectedCategoryId: this.selectedCategoryId,
         availableCategories,
         categoryName: r ? r.category.name : "",
         categoryIcon: r ? r.category.icon : "🕵️",
-        outsiderCount: r ? r.outsiderIds.length : this.outsiderCount,
+        outsiderCount: hideExactOutsiderCount ? null : r ? r.outsiderIds.length : this.outsiderCount,
+        outsiderMode: r ? r.outsiderMode : this.outsiderMode,
+        surpriseRoundEnabled: Boolean(r ? r.surpriseRoundEnabled : this.surpriseRoundEnabled),
         playersRoster: roster,
         readyIds: r && this.phase === "role_reveal" ? (r.readyIds || []).slice() : [],
         votedIds: r && this.phase === "voting" ? Object.keys(r.votes || {}) : [],
-        currentPair: this.phase === "questions" ? currentPair : null,
+        currentPair: this.phase === "questions" || this.phase === "discussion" ? currentPair : null,
         pairIndex: r ? r.pairIndex : 0,
         totalPairs: r && r.pairs ? r.pairs.length : 0,
         questionCycle: r ? r.questionCycle : 1,
         timer: this.phase === "discussion" ? this._buildDiscussionTimerDescriptor() : null,
-        // بروتوكول منع التسريب الصارم: الخيارات في مرحلة التخمين فقط، والكلمة السرية في النتائج فقط
+        // بروتوكول منع التسريب الصارم: الخيارات في مرحلة التخمين فقط، والكلمة السرية بعد كشف الحقيقة
         guessChoices: allowChoices && r ? r.guessChoices.slice() : null,
         outsiderGuessedIds: this.phase === "outsider_guess" && r ? Object.keys(r.outsiderGuesses || {}) : [],
         revealData: allowOutsiderReveal && r
           ? {
+              gameVariant: r.gameVariant,
+              surpriseType: r.surpriseType || null,
               outsiderIds: r.outsiderIds.slice(),
               outsiderNames: r.outsiderIds.map((id) => this._findPlayerName(id)),
               voteBreakdown: r.voteBreakdown || [],
               topVotedIds: r.topVotedIds || [],
               secretWord: allowSecretWord ? r.secretWord : null,
-              outsiderGuesses: allowSecretWord ? { ...r.outsiderGuesses } : null,
-              roundScores: allowSecretWord ? r.roundScores || [] : null,
-              standings: allowSecretWord ? this._getStandingsList() : null
+              undercoverWord: allowSecretWord && r.gameVariant === "undercover" ? r.undercoverWord : null,
+              outsiderGuesses: this.phase === "round_results" ? { ...r.outsiderGuesses } : null,
+              roundScores: this.phase === "round_results" ? r.roundScores || [] : null,
+              standings: this.phase === "round_results" ? this._getStandingsList() : null
             }
           : null
       };
@@ -670,37 +688,97 @@
         if (this.scoresById[p.id] === undefined) this.scoresById[p.id] = 0;
       });
 
-      const effectiveOutsiders = this.players.length >= 6 && this.outsiderCount === 2 ? 2 : 1;
+      // تحديد جولة المفاجأة (احتمال 10%: 5% الجميع برا السالفة / 5% لا أحد برا السالفة)
+      let surpriseType = null;
+      if (this.surpriseRoundEnabled && Math.random() < 0.1) {
+        surpriseType = Math.random() < 0.5 ? "all_outsiders" : "no_outsiders";
+      }
+
+      // تحديد عدد اللي «برا السالفة» الفعلي لهذه الجولة
+      const canHaveTwo = this.players.length >= 4;
+      let effectiveOutsiders = 1;
+      if (surpriseType === "all_outsiders") {
+        effectiveOutsiders = this.players.length;
+      } else if (surpriseType === "no_outsiders") {
+        effectiveOutsiders = 0;
+      } else if (this.outsiderMode === "2" && canHaveTwo) {
+        effectiveOutsiders = 2;
+      } else if (this.outsiderMode === "random" && canHaveTwo) {
+        effectiveOutsiders = Math.random() < 0.5 ? 1 : 2;
+      } else {
+        effectiveOutsiders = 1;
+      }
       this.outsiderCount = effectiveOutsiders;
 
       let catId = this.selectedCategoryId;
-      if (catId === "random") {
-        const randCat = bank.pickRandomCategory();
-        if (!randCat) {
-          this._toast("لا توجد فئات صالحة في بنك الكلمات!", "warning");
-          return;
+      let drawn = null;
+
+      if (this.gameVariant === "undercover" && typeof bank.drawUndercoverPairAndChoices === "function") {
+        drawn = bank.drawUndercoverPairAndChoices(catId, { excludeWord: this.lastSecretWord });
+      } else {
+        if (catId === "random") {
+          const randCat = bank.pickRandomCategory();
+          if (!randCat) {
+            this._toast("لا توجد فئات صالحة في بنك الكلمات!", "warning");
+            return;
+          }
+          catId = randCat.id;
         }
-        catId = randCat.id;
+        drawn = bank.drawWordAndChoices(catId, { excludeWord: this.lastSecretWord });
       }
 
-      const drawn = bank.drawWordAndChoices(catId, { excludeWord: this.lastSecretWord });
       if (!drawn) {
         this._toast("تعذّر سحب كلمة من الفئة المختارة (تأكد من وجود 8 كلمات على الأقل).", "warning");
         return;
+      }
+      if (drawn.cycled) {
+        this._toast("🔄 انتهت كلمات هذه الفئة فتم تصفير سجلها تلقائياً لبدء دورة جديدة!", "info");
       }
 
       this.roundNumber += 1;
       this.lastSecretWord = drawn.secretWord;
       const shuffledIds = shuffle(this.players.map((p) => p.id));
       const outsiderIds = shuffledIds.slice(0, effectiveOutsiders);
+      const outsiderSet = new Set(outsiderIds);
       const pairs = generateQuestionPairs(this.players);
 
+      // تعيين الكلمة المعروضة لكل لاعب (خاصة في طور الكلمة المزدوجة أو جولة المفاجأة)
+      const playerWordsById = {};
+      const decoyChoicesPool = shuffle(
+        (drawn.guessChoices || []).filter((w) => w && w !== drawn.secretWord)
+      );
+      this.players.forEach((p, idx) => {
+        const isOut = outsiderSet.has(p.id);
+        if (this.gameVariant === "undercover") {
+          if (surpriseType === "all_outsiders") {
+            const altPool = [drawn.secretWord, drawn.undercoverWord, ...decoyChoicesPool].filter(Boolean);
+            playerWordsById[p.id] = altPool[idx % altPool.length] || drawn.undercoverWord || drawn.secretWord;
+          } else if (isOut) {
+            playerWordsById[p.id] = drawn.undercoverWord || decoyChoicesPool[0] || drawn.secretWord;
+          } else {
+            playerWordsById[p.id] = drawn.secretWord;
+          }
+        } else {
+          playerWordsById[p.id] = isOut ? null : drawn.secretWord;
+        }
+      });
+
       this.round = {
+        gameVariant: this.gameVariant,
+        outsiderMode: this.outsiderMode,
+        surpriseRoundEnabled: Boolean(this.surpriseRoundEnabled),
+        surpriseType,
         category: drawn.category,
         secretWord: drawn.secretWord,
+        undercoverWord: drawn.undercoverWord || null,
+        playerWordsById,
         guessChoices: drawn.guessChoices,
         outsiderIds,
-        outsidersKnowEachOther: effectiveOutsiders === 2 && Boolean(this.outsidersKnowEachOther),
+        outsidersKnowEachOther:
+          this.gameVariant === "classic" &&
+          !surpriseType &&
+          effectiveOutsiders === 2 &&
+          Boolean(this.outsidersKnowEachOther),
         pairs,
         pairIndex: 0,
         questionCycle: 1,
@@ -712,6 +790,7 @@
         voteIdx: 0,
         voterReadyToPick: false,
         votes: {}, // { voterId: targetId }
+        voteCounts: {},
         voteBreakdown: [],
         topVotedIds: [],
         // مرحلة تخمين اللي برا السالفة
@@ -735,17 +814,21 @@
         this.wireless.actionsMap = {};
         const rolesByUid = {};
         this.players.forEach((p) => {
-          const isOutsider = outsiderIds.includes(p.id);
+          const isOutsider = outsiderSet.has(p.id);
+          const isUndercover = this.gameVariant === "undercover";
           const partnerNames =
-            isOutsider && this.round.outsidersKnowEachOther
+            !isUndercover && isOutsider && this.round.outsidersKnowEachOther
               ? outsiderIds.filter((oid) => oid !== p.id).map((oid) => this._findPlayerName(oid))
               : [];
+          const assignedWord = playerWordsById[p.id];
           rolesByUid[p.id] = {
             roundNumber: this.roundNumber,
-            isOutsider,
+            // في طور الكلمة المزدوجة لا نخبر اللاعب أنه «برا السالفة» أثناء الكشف
+            isOutsider: isUndercover ? false : isOutsider,
+            isUndercoverMode: isUndercover,
             categoryName: drawn.category.name,
             categoryIcon: drawn.category.icon,
-            secretWord: isOutsider ? null : drawn.secretWord,
+            secretWord: assignedWord,
             partnerNames
           };
         });
@@ -754,6 +837,14 @@
 
       this._syncWirelessAndTV();
       this._render();
+    }
+
+    _shouldRunGuessPhase() {
+      const r = this.round;
+      if (!r) return false;
+      if (r.gameVariant !== "classic") return false;
+      if (r.surpriseType) return false;
+      return Array.isArray(r.outsiderIds) && r.outsiderIds.length > 0;
     }
 
     _setHoldReveal(active) {
@@ -776,7 +867,7 @@
       this.round.peekedCurrent = false;
       this._playSfx("playTileOpen");
       if (this.round.revealIdx >= this.players.length) {
-        this.enterQuestionsPhase();
+        this.enterDiscussionPhase();
       } else {
         this._syncWirelessAndTV();
         this._render();
@@ -784,12 +875,7 @@
     }
 
     enterQuestionsPhase() {
-      if (!this.round) return;
-      this.phase = "questions";
-      this.round.pairIndex = 0;
-      this._playSfx("playReveal");
-      this._syncWirelessAndTV();
-      this._render();
+      this.enterDiscussionPhase();
     }
 
     stepQuestionPair(delta) {
@@ -797,7 +883,8 @@
       const next = this.round.pairIndex + delta;
       if (next < 0) return;
       if (next >= this.round.pairs.length) {
-        this.enterDiscussionPhase();
+        // توليد دورة أسئلة جديدة متوازنة تلقائياً لضمان استمرار مشاركة الجميع
+        this.startSecondQuestionCycle();
         return;
       }
       this.round.pairIndex = next;
@@ -869,6 +956,7 @@
           this.timerStatus = "finished";
           this.timerEndAtMs = null;
           this._playSfx("playTimeUp");
+          this._toast("⏰ انتهى وقت النقاش! حان وقت التصويت السري.", "warning");
           this._syncWirelessAndTV({ skipWireless: false });
           this._render();
         } else {
@@ -990,6 +1078,22 @@
       }
     }
 
+    _isOutsiderCaughtByMajority(outsiderId) {
+      const r = this.round;
+      if (!r) return false;
+      const totalValidVotes = Object.keys(r.votes || {}).length;
+      if (totalValidVotes === 0) return false;
+      const votesForMe = Number(r.voteCounts && r.voteCounts[outsiderId]) || 0;
+      if (votesForMe <= 0) return false;
+      const strictMajority = votesForMe > totalValidVotes / 2;
+      const soleTopPlurality =
+        Array.isArray(r.topVotedIds) &&
+        r.topVotedIds.length === 1 &&
+        r.topVotedIds[0] === outsiderId &&
+        votesForMe >= 2;
+      return strictMajority || soleTopPlurality;
+    }
+
     finalizeRoundResults() {
       if (!this.round) return;
       const r = this.round;
@@ -998,24 +1102,56 @@
       r.roundScores = this.players.map((p) => {
         const isOutsider = outsiderSet.has(p.id);
         let delta = 0;
-        let reason = "";
-        if (isOutsider) {
-          const guessed = r.outsiderGuesses[p.id] || "";
-          if (guessed === r.secretWord) {
-            delta = 100;
-            reason = `خمّن الكلمة الصحيحة («${r.secretWord}»)`;
+        let correctVote = false;
+        let correctGuess = false;
+        let survivedVote = false;
+        const reasons = [];
+
+        if (r.surpriseType === "no_outsiders") {
+          reasons.push("جولة مفاجأة — لا أحد برا السالفة!");
+        } else if (r.surpriseType === "all_outsiders") {
+          const caught = this._isOutsiderCaughtByMajority(p.id);
+          if (!caught) {
+            delta += 100;
+            survivedVote = true;
+            reasons.push("نجا من أغلبية الأصوات في جولة المفاجأة (+100)");
           } else {
-            reason = guessed ? `اختار «${guessed}» (خطأ)` : "لم يخمن الكلمة";
+            reasons.push("حصل على أغلبية الأصوات في جولة المفاجأة");
+          }
+        } else if (isOutsider) {
+          const caught = this._isOutsiderCaughtByMajority(p.id);
+          if (!caught) {
+            delta += 100;
+            survivedVote = true;
+            reasons.push("لم يحصل على أغلبية الأصوات (+100)");
+          } else {
+            reasons.push("كشفته أغلبية الأصوات");
+          }
+
+          if (r.gameVariant === "classic") {
+            const guessed = r.outsiderGuesses[p.id] || "";
+            if (guessed === r.secretWord) {
+              delta += 100;
+              correctGuess = true;
+              reasons.push(`خمّن الكلمة الصحيحة «${r.secretWord}» (+100)`);
+            } else if (guessed) {
+              reasons.push(`خمّن «${guessed}» (خطأ)`);
+            }
+          } else if (r.undercoverWord) {
+            reasons.push(`كلمته المزدوجة: «${r.undercoverWord}»`);
           }
         } else {
           const votedId = r.votes[p.id] || "";
           if (votedId && outsiderSet.has(votedId)) {
-            delta = 100;
-            reason = `كشف «${this._findPlayerName(votedId)}»`;
+            delta += 100;
+            correctVote = true;
+            reasons.push(`صوّت بشكل صحيح على «${this._findPlayerName(votedId)}» (+100)`);
           } else {
-            reason = votedId ? `صوّت على «${this._findPlayerName(votedId)}»` : "لم يصوّت";
+            reasons.push(votedId ? `صوّت على «${this._findPlayerName(votedId)}» (خطأ)` : "لم يصوّت");
           }
         }
+
+        const reason = reasons.join(" • ");
         this.scoresById[p.id] = (Number(this.scoresById[p.id]) || 0) + delta;
         if (!this.sessionStatsById[p.id]) {
           this.sessionStatsById[p.id] = {
@@ -1031,15 +1167,18 @@
         st.name = p.name;
         if (isOutsider) {
           st.outsiderRounds += 1;
-          if (delta > 0) st.correctGuesses += 1;
+          if (correctGuess) st.correctGuesses += 1;
         } else {
           st.insiderRounds += 1;
-          if (delta > 0) st.correctVotes += 1;
+          if (correctVote) st.correctVotes += 1;
         }
         return {
           id: p.id,
           name: p.name,
           isOutsider,
+          survivedVote,
+          correctGuess,
+          correctVote,
           delta,
           totalScore: this.scoresById[p.id],
           reason
@@ -1127,26 +1266,52 @@
       const bank = window.SeenJeemBaraSalfaBank;
       const categories = bank ? bank.getAllCategories() : [];
       const activePlayers = this._getActivePlayersList();
-      const canHaveTwoOutsiders = activePlayers.length >= 6;
-      if (!canHaveTwoOutsiders && this.outsiderCount === 2) this.outsiderCount = 1;
+      const canHaveTwoOutsiders = activePlayers.length >= 4;
+      if (!canHaveTwoOutsiders && (this.outsiderMode === "2" || this.outsiderMode === "random")) {
+        this.outsiderMode = "1";
+      }
 
       const customCats = bank ? bank.loadCustomCategories() : [];
       const editingCat = this.editingCustomId ? customCats.find((c) => c.id === this.editingCustomId) : null;
+      const isUndercover = this.gameVariant === "undercover";
+
+      // عداد الكلمات / الأزواج المتبقية للفئة المختارة حالياً
+      let activeStats = { total: 0, played: 0, remaining: 0 };
+      let statsLabel = "إجمالي الكلمات المتبقية";
+      if (bank) {
+        if (isUndercover && typeof bank.getUndercoverStats === "function") {
+          activeStats = bank.getUndercoverStats(this.selectedCategoryId);
+          statsLabel =
+            this.selectedCategoryId === "random"
+              ? "أزواج الكلمة المزدوجة المتبقية"
+              : "أزواج هذه الفئة المتبقية";
+        } else if (this.selectedCategoryId === "random" && typeof bank.getTotalBankStats === "function") {
+          activeStats = bank.getTotalBankStats();
+          statsLabel = "إجمالي الكلمات غير الملعوبة";
+        } else {
+          activeStats = bank.getCategoryStats(this.selectedCategoryId);
+          statsLabel = "الكلمات المتبقية في الفئة المختارة";
+        }
+      }
+      const isCategoryDepleted = activeStats.total > 0 && activeStats.remaining === 0;
 
       const catsHtml = `
         <button type="button" class="bs-cat-chip${this.selectedCategoryId === "random" ? " active" : ""}" data-bs-cat="random">
           <span class="bs-cat-ico">🎲</span>
           <span class="bs-cat-name">فئة عشوائية</span>
-          <span class="bs-cat-meta">${categories.length} فئة متاحة</span>
+          <span class="bs-cat-meta">${isUndercover && bank ? `${bank.getUndercoverStats("random").remaining}/${bank.getUndercoverStats("random").total} زوج` : `${categories.length} فئة متاحة`}</span>
         </button>
         ${categories
           .map((c) => {
-            const st = bank.getCategoryStats(c.id);
+            const st = isUndercover && typeof bank.getUndercoverStats === "function"
+              ? bank.getUndercoverStats(c.id)
+              : bank.getCategoryStats(c.id);
+            const depleted = st.total > 0 && st.remaining === 0;
             return `
-              <button type="button" class="bs-cat-chip${this.selectedCategoryId === c.id ? " active" : ""}" data-bs-cat="${escapeHtml(c.id)}">
+              <button type="button" class="bs-cat-chip${this.selectedCategoryId === c.id ? " active" : ""}${depleted ? " is-depleted" : ""}" data-bs-cat="${escapeHtml(c.id)}">
                 <span class="bs-cat-ico">${escapeHtml(c.icon)}</span>
                 <span class="bs-cat-name">${escapeHtml(c.name)}</span>
-                <span class="bs-cat-meta">${st.remaining}/${st.total} جديد</span>
+                <span class="bs-cat-meta">${depleted ? "نفدت (0)" : `${st.remaining}/${st.total} متبقية`}</span>
               </button>
             `;
           })
@@ -1329,37 +1494,63 @@
 
           ${this.playMode === "local" ? localPlayersHtml : wirelessLobbyHtml}
 
-          <!-- إعدادات الجولة -->
+          <!-- إعدادات الجولة المتطورة -->
           <div class="bs-section bs-options-grid">
-            <div class="bs-opt-block">
-              <span class="bs-opt-label">🕵️ عدد اللي «برا السالفة»:</span>
-              <div class="bs-pills-row">
-                <button type="button" class="tactical-opt-btn${this.outsiderCount === 1 ? " active" : ""}" data-bs-outsiders="1">1 برا السالفة</button>
-                <button type="button" class="tactical-opt-btn${this.outsiderCount === 2 ? " active" : ""}" data-bs-outsiders="2" ${!canHaveTwoOutsiders ? "disabled title='يتطلب 6 لاعبين فأكثر'" : ""}>
-                  🕵️🕵️ وضع متسلّلين اثنين ${!canHaveTwoOutsiders ? "(6+ لاعبين)" : ""}
+            <!-- 1) طور اللعب: كلاسيكي أم الكلمة المزدوجة (Undercover) -->
+            <div class="bs-opt-block bs-opt-wide">
+              <span class="bs-opt-label">🎭 طور اللعب:</span>
+              <div class="bs-variant-grid">
+                <button type="button" class="bs-variant-card${this.gameVariant === "classic" ? " active" : ""}" data-bs-variant="classic">
+                  <strong>🕵️ الوضع الكلاسيكي</strong>
+                  <span>«برا السالفة» يرى عبارة «أنت برا السالفة!» فقط، وله فرصة تخمين الكلمة في النهاية.</span>
                 </button>
-              </div>
-              <div class="bs-two-imposter-meta">
-                <span class="bs-ideal-pill">✨ مثالي لـ 8+ لاعبين</span>
-                ${
-                  this.outsiderCount === 2 && canHaveTwoOutsiders
-                    ? `<button type="button" id="bs-btn-toggle-know-each-other" class="tactical-opt-btn${this.outsidersKnowEachOther ? " active" : ""}">
-                        🤝 هل يعرف المتسلّلان بعضهما؟ ${this.outsidersKnowEachOther ? "نعم ✅" : "لا (سري)"}
-                      </button>`
-                    : ""
-                }
+                <button type="button" class="bs-variant-card${this.gameVariant === "undercover" ? " active" : ""}" data-bs-variant="undercover">
+                  <strong>🎭 طور الكلمة المزدوجة (Undercover)</strong>
+                  <span>«برا السالفة» يحصل على كلمة قريبة جداً (مثل: منسف / مقلوبة) دون أن يعلم أنه المختلف!</span>
+                </button>
               </div>
             </div>
 
+            <!-- 2) عدد اللي برا السالفة + جولة المفاجأة -->
+            <div class="bs-opt-block">
+              <span class="bs-opt-label">🕵️ عدد اللي «برا السالفة»:</span>
+              <div class="bs-pills-row">
+                <button type="button" class="tactical-opt-btn${this.outsiderMode === "1" ? " active" : ""}" data-bs-outsiders="1">1 لاعب</button>
+                <button type="button" class="tactical-opt-btn${this.outsiderMode === "2" ? " active" : ""}" data-bs-outsiders="2" ${!canHaveTwoOutsiders ? "disabled title='يتطلب 4 لاعبين فأكثر'" : ""}>
+                  2 لاعبين ${!canHaveTwoOutsiders ? "(4+)" : ""}
+                </button>
+                <button type="button" class="tactical-opt-btn${this.outsiderMode === "random" ? " active" : ""}" data-bs-outsiders="random" ${!canHaveTwoOutsiders ? "disabled title='يتطلب 4 لاعبين فأكثر'" : ""}>
+                  🎲 عشوائي (1–2)
+                </button>
+              </div>
+              ${
+                this.gameVariant === "classic" && (this.outsiderMode === "2" || this.outsiderMode === "random") && canHaveTwoOutsiders
+                  ? `<div class="bs-two-imposter-meta">
+                      <button type="button" id="bs-btn-toggle-know-each-other" class="tactical-opt-btn${this.outsidersKnowEachOther ? " active" : ""}">
+                        🤝 عند وجود متسلّلين: يعرفان بعضهما؟ ${this.outsidersKnowEachOther ? "نعم ✅" : "لا (سري)"}
+                      </button>
+                    </div>`
+                  : ""
+              }
+
+              <!-- مفتاح تفعيل جولة المفاجأة (مغلق افتراضياً) -->
+              <div class="bs-surprise-toggle-row">
+                <button type="button" id="bs-btn-toggle-surprise" class="bs-surprise-toggle${this.surpriseRoundEnabled ? " active" : ""}" aria-pressed="${String(this.surpriseRoundEnabled)}">
+                  <span class="bs-surprise-title">🎲 جولة المفاجأة: <strong>${this.surpriseRoundEnabled ? "مفعّلة ✅" : "مغلقة"}</strong></span>
+                  <span class="bs-surprise-desc">احتمال 10% بكل جولة أن يكون «الجميع برا السالفة» أو «لا أحد برا السالفة»!</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 3) مؤقت النقاش الاختياري -->
             <div class="bs-opt-block">
               <span class="bs-opt-label">⏱️ مؤقت النقاش الاختياري:</span>
               <div class="bs-pills-row">
                 ${[
-                  { v: 0, l: "معطّل" },
-                  { v: 60, l: "60ث" },
-                  { v: 90, l: "90ث" },
-                  { v: 120, l: "120ث" },
-                  { v: 180, l: "180ث" }
+                  { v: 0, l: "بدون مؤقت" },
+                  { v: 120, l: "دقيقتان" },
+                  { v: 180, l: "3 دقائق" },
+                  { v: 300, l: "5 دقائق" }
                 ]
                   .map(
                     (o) =>
@@ -1367,19 +1558,23 @@
                   )
                   .join("")}
               </div>
+              <span class="bs-hint">يتضمن زر إيقاف مؤقت وتنبيهاً صوتياً فور انتهاء الوقت.</span>
             </div>
           </div>
 
-          <!-- اختيار الفئة + إدارة الفئات الخاصة وتصفير السجل -->
+          <!-- اختيار الفئة + عداد الكلمات المتبقية وزر إعادة تصفير الكلمات -->
           <div class="bs-section">
             <div class="bs-sec-head">
               <h3>🎯 اختر الفئة (12 فئة مدمجة + فئاتك الخاصة)</h3>
               <div class="bs-cat-tools">
                 <button type="button" id="bs-btn-toggle-custom" class="btn btn-gold-outline btn-xxs">✨ فئات خاصة</button>
-                <button type="button" id="bs-btn-reset-cat-hist" class="btn btn-ghost btn-xxs" title="تصفير سجل الفئة المختارة أو الكل">
-                  🔄 ${this.selectedCategoryId === "random" ? "تصفير سجل الكل" : "تصفير سجل الفئة"}
+                <button type="button" id="bs-btn-reset-cat-hist" class="btn ${isCategoryDepleted ? "btn-amber" : "btn-ghost"} btn-xxs" title="إعادة تصفير الكلمات الملعوبة في الفئة المختارة أو الكل">
+                  🔄 إعادة تصفير الكلمات
                 </button>
               </div>
+            </div>
+            <div class="bs-word-counter-bar${isCategoryDepleted ? " is-depleted" : ""}">
+              <span>📚 ${statsLabel}: <strong>${activeStats.remaining}</strong> من <strong>${activeStats.total}</strong>${isCategoryDepleted ? " — نفدت الكلمات، اضغط «إعادة تصفير الكلمات» أو ابدأ جولة لتصفيرها تلقائياً!" : ""}</span>
             </div>
             ${customPanelHtml}
             <div class="bs-categories-grid">${catsHtml}</div>
@@ -1480,11 +1675,18 @@
         btn.addEventListener("click", () => this.kickWirelessPlayer(btn.dataset.bsKick));
       });
 
+      this.bodyEl.querySelectorAll("[data-bs-variant]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.gameVariant = btn.dataset.bsVariant === "undercover" ? "undercover" : "classic";
+          this._render();
+        });
+      });
+
       this.bodyEl.querySelectorAll("[data-bs-outsiders]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const n = Number(btn.dataset.bsOutsiders);
-          if (n === 2 && this._getActivePlayersList().length < 6) return;
-          this.outsiderCount = n === 2 ? 2 : 1;
+          const val = String(btn.dataset.bsOutsiders || "1");
+          if ((val === "2" || val === "random") && this._getActivePlayersList().length < 4) return;
+          this.outsiderMode = val === "2" || val === "random" ? val : "1";
           this._render();
         });
       });
@@ -1493,6 +1695,14 @@
       if (knowBtn) {
         knowBtn.addEventListener("click", () => {
           this.outsidersKnowEachOther = !this.outsidersKnowEachOther;
+          this._render();
+        });
+      }
+
+      const surpriseBtn = document.getElementById("bs-btn-toggle-surprise");
+      if (surpriseBtn) {
+        surpriseBtn.addEventListener("click", () => {
+          this.surpriseRoundEnabled = !this.surpriseRoundEnabled;
           this._render();
         });
       }
@@ -1630,25 +1840,33 @@
 
       // الوضع المحلي (Hold-to-Reveal)
       const player = this.players[r.revealIdx];
+      const isUndercover = r.gameVariant === "undercover";
       const isOutsider = r.outsiderIds.includes(player.id);
+      const showClassicOutsiderWarning = !isUndercover && isOutsider;
+      const shownWord =
+        r.playerWordsById && Object.prototype.hasOwnProperty.call(r.playerWordsById, player.id)
+          ? r.playerWordsById[player.id]
+          : isOutsider
+            ? null
+            : r.secretWord;
       const partnerNames =
-        isOutsider && r.outsidersKnowEachOther
+        showClassicOutsiderWarning && r.outsidersKnowEachOther
           ? r.outsiderIds.filter((oid) => oid !== player.id).map((oid) => this._findPlayerName(oid))
           : [];
       return `
         <div class="bs-stage-card">
-          <div class="bs-stage-badge">🔐 كشف الأدوار السرية (${r.revealIdx + 1} / ${this.players.length}) • ${escapeHtml(r.category.icon)} ${escapeHtml(r.category.name)}</div>
+          <div class="bs-stage-badge">🔐 كشف الأدوار السرية (${r.revealIdx + 1} / ${this.players.length}) • ${escapeHtml(r.category.icon)} ${escapeHtml(r.category.name)}${isUndercover ? " • 🎭 الكلمة المزدوجة" : ""}</div>
           <h2 class="bs-stage-title">مرّر الجهاز إلى: <span class="brand-highlight">${escapeHtml(player.name)}</span></h2>
-          <p class="bs-stage-sub">تأكد أن لا أحد ينظر إلى الشاشة، ثم اضغط مع الاستمرار على الزر أدناه لمعرفة دورك.</p>
+          <p class="bs-stage-sub">تأكد أن لا أحد ينظر إلى الشاشة، ثم اضغط مع الاستمرار على الزر أدناه لمعرفة ${isUndercover ? "كلمتك" : "دورك"}.</p>
 
-          <div id="bs-local-secret-card" class="bs-secret-reveal-box${isOutsider ? " is-outsider" : " is-insider"}">
+          <div id="bs-local-secret-card" class="bs-secret-reveal-box${showClassicOutsiderWarning ? " is-outsider" : " is-insider"}">
             <div class="bs-secret-curtain">
-              <span>🔒 الدور مخفي — اضغط مطوّلاً بالأسفل للكشف</span>
+              <span>🔒 ${isUndercover ? "الكلمة مخفية" : "الدور مخفي"} — اضغط مطوّلاً بالأسفل للكشف</span>
             </div>
             <div class="bs-secret-content">
               <div class="bs-secret-cat">${escapeHtml(r.category.icon)} الفئة: ${escapeHtml(r.category.name)}</div>
               ${
-                isOutsider
+                showClassicOutsiderWarning
                   ? `<div class="bs-outsider-alert">🕵️ أنت برا السالفة!</div>
                      ${
                        partnerNames.length > 0
@@ -1656,19 +1874,19 @@
                          : ""
                      }
                      <p class="bs-outsider-tip">حاول تفهم الموضوع من أسئلة الآخرين بدون ما تنكشف!</p>`
-                  : `<div class="bs-insider-label">أنت داخل السالفة — الكلمة السرية هي:</div>
-                     <div class="bs-secret-word">${escapeHtml(r.secretWord)}</div>`
+                  : `<div class="bs-insider-label">${isUndercover ? "كلمتك السرية في هذه الجولة هي:" : "أنت داخل السالفة — الكلمة السرية هي:"}</div>
+                     <div class="bs-secret-word">${escapeHtml(shownWord || r.secretWord)}</div>`
               }
             </div>
           </div>
 
           <button type="button" id="bs-btn-hold-reveal" class="btn btn-amber btn-lg bs-hold-btn">
-            👁️ اضغط مطوّلاً لكشف دورك (Hold-to-Reveal)
+            👁️ اضغط مطوّلاً لكشف ${isUndercover ? "كلمتك" : "دورك"} (Hold-to-Reveal)
           </button>
 
           <div class="bs-stage-actions">
             <button type="button" id="bs-btn-next-reveal" class="btn btn-primary btn-lg" ${!r.peekedCurrent ? "disabled" : ""}>
-              ${r.revealIdx + 1 >= this.players.length ? "✅ أخفيت دوري — ابدأ جولة الأسئلة ←" : "✅ أخفيت دوري — اللاعب التالي ←"}
+              ${r.revealIdx + 1 >= this.players.length ? "✅ أخفيت دوري — ابدأ النقاش والأسئلة ←" : "✅ أخفيت دوري — اللاعب التالي ←"}
             </button>
           </div>
         </div>
@@ -1753,24 +1971,72 @@
     _renderDiscussionHtml() {
       const r = this.round;
       const isUnlimited = this.discussionSeconds === 0;
+      const pair = r.pairs && r.pairs[r.pairIndex] ? r.pairs[r.pairIndex] : null;
+      const isLastPair = r.pairs ? r.pairIndex + 1 >= r.pairs.length : true;
+      const outsiderBadgeText =
+        r.surpriseRoundEnabled
+          ? "🎲 جولة مفاجأة مفعّلة"
+          : r.outsiderMode === "random"
+            ? "🎲 1–2 برا السالفة"
+            : r.outsiderIds.length === 2
+              ? "🕵️🕵️ 2 برا السالفة"
+              : "🕵️ 1 برا السالفة";
+
       return `
         <div class="bs-stage-card">
-          <div class="bs-stage-badge">${escapeHtml(r.category.icon)} الفئة: ${escapeHtml(r.category.name)} • ${r.outsiderIds.length === 2 ? "2 برا السالفة" : "1 برا السالفة"}</div>
-          <h2 class="bs-stage-title">💬 جولة النقاش والاتهام</h2>
-          <p class="bs-stage-sub">تناقشوا بحرية واتفقوا على المشتبه به قبل فتح التصويت السري!</p>
+          <div class="bs-stage-badge">${escapeHtml(r.category.icon)} الفئة: ${escapeHtml(r.category.name)} • ${r.gameVariant === "undercover" ? "🎭 الكلمة المزدوجة" : "🕵️ كلاسيكي"} • ${outsiderBadgeText}</div>
+          <h2 class="bs-stage-title">💬 شاشة النقاش ومنظّم الأسئلة</h2>
+          <p class="bs-stage-sub">استخدم منظّم الأسئلة لضمان مشاركة الجميع بأسئلة ذكية قبل فتح التصويت السري!</p>
 
-          <div class="bs-disc-timer-box">
-            <div id="bs-disc-timer-num" class="bs-disc-timer-num${!isUnlimited && this.timerRemaining <= 10 ? " danger" : ""}">
-              ${isUnlimited ? "∞" : formatTime(this.timerRemaining)}
-            </div>
+          <div class="bs-discussion-split">
+            <!-- 1) منظّم الأسئلة المتوازن -->
             ${
-              !isUnlimited
-                ? `<div class="bs-timer-btns">
-                    <button type="button" id="bs-btn-disc-toggle" class="btn btn-secondary btn-xs">${this.timerRunning ? "⏸️ إيقاف مؤقت" : "▶️ استئناف"}</button>
-                    <button type="button" id="bs-btn-disc-reset" class="btn btn-ghost btn-xs">🔄 إعادة المؤقت</button>
+              pair
+                ? `<div class="bs-organizer-card">
+                    <div class="bs-organizer-head">
+                      <span>🎤 منظّم الأسئلة (دورة #${r.questionCycle})</span>
+                      <span class="bs-organizer-progress">السؤال ${r.pairIndex + 1} من ${r.pairs.length}</span>
+                    </div>
+                    <div class="bs-pair-hero">
+                      <div class="bs-pair-player is-asker">
+                        <span class="bs-pair-role">السائل</span>
+                        <strong>${escapeHtml(pair.askerName)}</strong>
+                      </div>
+                      <div class="bs-pair-arrow" aria-hidden="true">⬅️ يسأل ⬅️</div>
+                      <div class="bs-pair-player is-target">
+                        <span class="bs-pair-role">المُجاب</span>
+                        <strong>${escapeHtml(pair.targetName)}</strong>
+                      </div>
+                    </div>
+                    <div class="bs-organizer-actions">
+                      <button type="button" id="bs-btn-disc-prev-q" class="btn btn-secondary btn-xs" ${r.pairIndex === 0 ? "disabled" : ""}>→ السابق</button>
+                      <button type="button" id="bs-btn-disc-next-q" class="btn btn-primary btn-sm">
+                        ${isLastPair ? "🔄 دورة أسئلة جديدة ←" : "السؤال التالي ←"}
+                      </button>
+                      <button type="button" id="bs-btn-disc-extra-q" class="btn btn-gold-outline btn-xs">🔀 خلط أزواج جديدة</button>
+                    </div>
                   </div>`
-                : `<span class="bs-hint">نقاش مفتوح بدون مؤقت</span>`
+                : ""
             }
+
+            <!-- 2) مؤقت النقاش الاختياري -->
+            <div class="bs-disc-timer-box">
+              <div class="bs-organizer-head">
+                <span>⏱️ مؤقت النقاش</span>
+                <span class="bs-organizer-progress">${isUnlimited ? "مفتوح" : this.timerStatus === "finished" ? "⏰ انتهى الوقت" : this.timerRunning ? "جارٍ العد" : "متوقف مؤقتاً"}</span>
+              </div>
+              <div id="bs-disc-timer-num" class="bs-disc-timer-num${!isUnlimited && this.timerRemaining <= 10 ? " danger" : ""}">
+                ${isUnlimited ? "∞" : formatTime(this.timerRemaining)}
+              </div>
+              ${
+                !isUnlimited
+                  ? `<div class="bs-timer-btns">
+                      <button type="button" id="bs-btn-disc-toggle" class="btn btn-secondary btn-xs">${this.timerRunning ? "⏸️ إيقاف مؤقت" : "▶️ استئناف"}</button>
+                      <button type="button" id="bs-btn-disc-reset" class="btn btn-ghost btn-xs">🔄 إعادة المؤقت</button>
+                    </div>`
+                  : `<span class="bs-hint">نقاش مفتوح بدون مؤقت</span>`
+              }
+            </div>
           </div>
 
           <div class="bs-stage-actions">
@@ -1781,6 +2047,12 @@
     }
 
     _bindDiscussionEvents() {
+      const prevQ = document.getElementById("bs-btn-disc-prev-q");
+      if (prevQ) prevQ.addEventListener("click", () => this.stepQuestionPair(-1));
+      const nextQ = document.getElementById("bs-btn-disc-next-q");
+      if (nextQ) nextQ.addEventListener("click", () => this.stepQuestionPair(1));
+      const extraQ = document.getElementById("bs-btn-disc-extra-q");
+      if (extraQ) extraQ.addEventListener("click", () => this.startSecondQuestionCycle());
       const tgl = document.getElementById("bs-btn-disc-toggle");
       if (tgl) tgl.addEventListener("click", () => this.toggleDiscussionTimer());
       const rst = document.getElementById("bs-btn-disc-reset");
@@ -1873,28 +2145,55 @@
       const r = this.round;
       const outsiderNames = r.outsiderIds.map((id) => this._findPlayerName(id));
       const topNames = (r.topVotedIds || []).map((id) => `${this._findPlayerName(id)} (${r.voteCounts[id]} صوت)`);
-      const caughtOutsiderIds = r.outsiderIds.filter((oid) => (r.topVotedIds || []).includes(oid));
-      const anyOutsiderHitCount = r.outsiderIds.filter((oid) => Number(r.voteCounts && r.voteCounts[oid]) > 0).length;
+      const canRunGuess = this._shouldRunGuessPhase();
+
+      let revealEyebrow = outsiderNames.length > 1 ? "🕵️🕵️ اللي «برا السالفة» هم:" : "🕵️ اللي «برا السالفة» الحقيقي هو:";
+      let revealMain = outsiderNames.join("  و  ");
       let catchSummaryHtml = "";
-      if (r.outsiderIds.length === 2) {
-        if (caughtOutsiderIds.length === 2) {
-          catchSummaryHtml = `<div class="bs-catch-summary is-both">🎯 برافو! نجحت الأغلبية في كشف المتسلّلين الاثنين معاً!</div>`;
-        } else if (caughtOutsiderIds.length === 1) {
-          catchSummaryHtml = `<div class="bs-catch-summary is-one">🔎 تم كشف متسلّل واحد بالأغلبية (${escapeHtml(this._findPlayerName(caughtOutsiderIds[0]))}) بينما أفلت الآخر!</div>`;
-        } else if (anyOutsiderHitCount > 0) {
-          catchSummaryHtml = `<div class="bs-catch-summary is-partial">👀 بعض اللاعبين شكّوا في أحد المتسلّلين، لكن لم تكن الأغلبية ضدّهما!</div>`;
-        } else {
-          catchSummaryHtml = `<div class="bs-catch-summary is-none">😈 أفلت المتسلّلان الاثنان بالكامل دون أي تصويت عليهما!</div>`;
+
+      if (r.surpriseType === "all_outsiders") {
+        revealEyebrow = "🎉 مفاجأة الجولة!";
+        revealMain = "الجميع كانوا «برا السالفة»!";
+        catchSummaryHtml = `<div class="bs-catch-summary is-one">🤯 خدعة جولة المفاجأة! لم يكن هناك أحد يعرف الكلمة الأصلية!</div>`;
+      } else if (r.surpriseType === "no_outsiders") {
+        revealEyebrow = "🎉 مفاجأة الجولة!";
+        revealMain = "لا أحد «برا السالفة» — الجميع داخل السالفة!";
+        catchSummaryHtml = `<div class="bs-catch-summary is-both">😂 خدعة جولة المفاجأة! كنتم تتهمون بعضكم والجميع يملك نفس الكلمة!</div>`;
+      } else {
+        const caughtIds = r.outsiderIds.filter((oid) => this._isOutsiderCaughtByMajority(oid));
+        if (r.outsiderIds.length === 1) {
+          catchSummaryHtml =
+            caughtIds.length === 1
+              ? `<div class="bs-catch-summary is-both">🎯 أحسنتم! حصل «${escapeHtml(outsiderNames[0])}» على أغلبية الأصوات وتم كشفه!</div>`
+              : `<div class="bs-catch-summary is-none">😈 أفلت «${escapeHtml(outsiderNames[0])}» من أغلبية الأصوات وحصد +100 نقطة!</div>`;
+        } else if (r.outsiderIds.length === 2) {
+          if (caughtIds.length === 2) {
+            catchSummaryHtml = `<div class="bs-catch-summary is-both">🎯 برافو! نجحت الأغلبية في كشف المتسلّلين الاثنين معاً!</div>`;
+          } else if (caughtIds.length === 1) {
+            catchSummaryHtml = `<div class="bs-catch-summary is-one">🔎 تم كشف متسلّل واحد بالأغلبية (${escapeHtml(this._findPlayerName(caughtIds[0]))}) بينما أفلت الآخر (+100)!</div>`;
+          } else {
+            catchSummaryHtml = `<div class="bs-catch-summary is-none">😈 أفلت المتسلّلان الاثنان من أغلبية الأصوات (+100 لكل منهما)!</div>`;
+          }
         }
       }
+
+      const undercoverRevealBox =
+        r.gameVariant === "undercover" && !r.surpriseType
+          ? `<div class="bs-undercover-words-box">
+              <div class="bs-uc-word-pill is-main"><span>الكلمة الأصلية (الأغلبية)</span><strong>${escapeHtml(r.secretWord)}</strong></div>
+              <div class="bs-uc-word-pill is-decoy"><span>الكلمة المزدوجة (برا السالفة)</span><strong>${escapeHtml(r.undercoverWord || "")}</strong></div>
+            </div>`
+          : "";
+
       return `
         <div class="bs-stage-card">
           <div class="bs-stage-badge">🥁 نتائج التصويت وكشف الحقيقة</div>
           <div class="bs-outsider-reveal-banner">
-            <div class="bs-reveal-eyebrow">${outsiderNames.length > 1 ? "🕵️🕵️ اللي «برا السالفة» هم:" : "🕵️ اللي «برا السالفة» الحقيقي هو:"}</div>
-            <div class="bs-reveal-names">${escapeHtml(outsiderNames.join("  و  "))}</div>
+            <div class="bs-reveal-eyebrow">${revealEyebrow}</div>
+            <div class="bs-reveal-names">${escapeHtml(revealMain)}</div>
           </div>
 
+          ${undercoverRevealBox}
           ${catchSummaryHtml}
 
           ${
@@ -1906,7 +2205,8 @@
           <div class="bs-votes-table">
             ${(r.voteBreakdown || [])
               .map((v) => {
-                const isHit = v.targetId && r.outsiderIds.includes(v.targetId);
+                const voterIsOutsider = r.outsiderIds.includes(v.voterId);
+                const isHit = !r.surpriseType && !voterIsOutsider && v.targetId && r.outsiderIds.includes(v.targetId);
                 return `
                   <div class="bs-vote-row${isHit ? " is-hit" : ""}">
                     <strong>${escapeHtml(v.voterName)}</strong>
@@ -1920,7 +2220,11 @@
 
           <div class="bs-stage-actions">
             <button type="button" id="bs-btn-go-guess" class="btn btn-amber btn-lg">
-              🎲 الفرصة الأخيرة لتخمين الكلمة (8 خيارات) ←
+              ${
+                canRunGuess
+                  ? "🎲 الفرصة الأخيرة لتخمين الكلمة (8 خيارات) ←"
+                  : "🏆 عرض النتائج ولوحة النقاط ←"
+              }
             </button>
           </div>
         </div>
@@ -1929,7 +2233,12 @@
 
     _bindOutsiderRevealEvents() {
       const btn = document.getElementById("bs-btn-go-guess");
-      if (btn) btn.addEventListener("click", () => this.enterOutsiderGuessPhase());
+      if (btn) {
+        btn.addEventListener("click", () => {
+          if (this._shouldRunGuessPhase()) this.enterOutsiderGuessPhase();
+          else this.finalizeRoundResults();
+        });
+      }
     }
 
     _renderOutsiderGuessHtml() {
@@ -2009,13 +2318,26 @@
     _renderResultsHtml() {
       const r = this.round;
       const standings = this._getStandingsList();
+      const surpriseNote =
+        r.surpriseType === "all_outsiders"
+          ? `<div class="bs-catch-summary is-one">🎲 جولة مفاجأة: الجميع كانوا «برا السالفة»!</div>`
+          : r.surpriseType === "no_outsiders"
+            ? `<div class="bs-catch-summary is-both">🎲 جولة مفاجأة: لا أحد كان «برا السالفة»!</div>`
+            : "";
       return `
         <div class="bs-stage-card">
-          <div class="bs-stage-badge">🏆 نتائج الجولة #${this.roundNumber} • ${escapeHtml(r.category.icon)} ${escapeHtml(r.category.name)}</div>
+          <div class="bs-stage-badge">🏆 نتائج الجولة #${this.roundNumber} • ${escapeHtml(r.category.icon)} ${escapeHtml(r.category.name)}${r.gameVariant === "undercover" ? " • 🎭 الكلمة المزدوجة" : ""}</div>
+
+          ${surpriseNote}
 
           <div class="bs-secret-reveal-final">
-            <span>الكلمة السرية كانت:</span>
+            <span>${r.gameVariant === "undercover" ? "الكلمة الأصلية كانت:" : "الكلمة السرية كانت:"}</span>
             <strong>${escapeHtml(r.secretWord)}</strong>
+            ${
+              r.gameVariant === "undercover" && r.undercoverWord && !r.surpriseType
+                ? `<div class="bs-secret-undercover-sub">الكلمة المزدوجة لـ «برا السالفة»: <strong>${escapeHtml(r.undercoverWord)}</strong></div>`
+                : ""
+            }
           </div>
 
           <div class="bs-results-columns">

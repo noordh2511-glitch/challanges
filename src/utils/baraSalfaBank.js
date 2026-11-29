@@ -7,9 +7,87 @@
 (function () {
   "use strict";
 
-  const HISTORY_STORAGE_KEY = "bara-salfa-history-v1";
+  const HISTORY_STORAGE_KEY = "sj_out_of_loop_played";
+  const LEGACY_HISTORY_STORAGE_KEY = "bara-salfa-history-v1";
+  const UNDERCOVER_HISTORY_BUCKET = "__undercover_pairs__";
   const CUSTOM_STORAGE_KEY = "bara-salfa-custom-v1";
   const MIN_WORDS_PER_CATEGORY = 8;
+
+  /**
+   * 56 زوجاً من الكلمات العربية المتقاربة لطور «الكلمة المزدوجة» (Undercover Mode)
+   */
+  const UNDERCOVER_PAIRS = Object.freeze([
+    // أكلات شعبية ومطاعم
+    { id: "uc_01", categoryId: "bs_food", wordA: "منسف", wordB: "مقلوبة" },
+    { id: "uc_02", categoryId: "bs_food", wordA: "شاورما", wordB: "فلافل" },
+    { id: "uc_03", categoryId: "bs_food", wordA: "كبسة", wordB: "مندي" },
+    { id: "uc_04", categoryId: "bs_food", wordA: "بيتزا", wordB: "معكرونة" },
+    { id: "uc_05", categoryId: "bs_food", wordA: "حمص", wordB: "متبل" },
+    { id: "uc_06", categoryId: "bs_food", wordA: "ورق عنب", wordB: "ملفوف محشي" },
+    { id: "uc_07", categoryId: "bs_food", wordA: "برغر", wordB: "هوت دوغ" },
+    { id: "uc_08", categoryId: "bs_food", wordA: "مسخن", wordB: "شيش طاووق" },
+    { id: "uc_09", categoryId: "bs_food", wordA: "ملوخية", wordB: "بامية" },
+    { id: "uc_10", categoryId: "bs_food", wordA: "برياني", wordB: "أوزي" },
+    // مشروبات وحلويات
+    { id: "uc_11", categoryId: "bs_drinks", wordA: "شاي", wordB: "قهوة" },
+    { id: "uc_12", categoryId: "bs_drinks", wordA: "كنافة", wordB: "بقلاوة" },
+    { id: "uc_13", categoryId: "bs_drinks", wordA: "كابتشينو", wordB: "لاتيه" },
+    { id: "uc_14", categoryId: "bs_drinks", wordA: "قطايف", wordB: "عوامة" },
+    { id: "uc_15", categoryId: "bs_drinks", wordA: "بوظة", wordB: "ميلك شيك" },
+    { id: "uc_16", categoryId: "bs_drinks", wordA: "عصير برتقال", wordB: "عصير ليمون" },
+    { id: "uc_17", categoryId: "bs_drinks", wordA: "بسبوسة", wordB: "معمول" },
+    { id: "uc_18", categoryId: "bs_drinks", wordA: "سحلب", wordB: "هوت شوكليت" },
+    // حيوانات
+    { id: "uc_19", categoryId: "bs_animals", wordA: "أسد", wordB: "نمر" },
+    { id: "uc_20", categoryId: "bs_animals", wordA: "ذئب", wordB: "ثعلب" },
+    { id: "uc_21", categoryId: "bs_animals", wordA: "دولفين", wordB: "حوت" },
+    { id: "uc_22", categoryId: "bs_animals", wordA: "صقر", wordB: "نسر" },
+    { id: "uc_23", categoryId: "bs_animals", wordA: "حصان", wordB: "حمار وحشي" },
+    { id: "uc_24", categoryId: "bs_animals", wordA: "تمساح", wordB: "سلحفاة" },
+    { id: "uc_25", categoryId: "bs_animals", wordA: "دب", wordB: "باندا" },
+    // سيارات ومركبات
+    { id: "uc_26", categoryId: "bs_vehicles", wordA: "تويوتا", wordB: "هيونداي" },
+    { id: "uc_27", categoryId: "bs_vehicles", wordA: "مرسيدس", wordB: "بي إم دبليو" },
+    { id: "uc_28", categoryId: "bs_vehicles", wordA: "قطار", wordB: "مترو أنفاق" },
+    { id: "uc_29", categoryId: "bs_vehicles", wordA: "طائرة ركاب", wordB: "مروحية" },
+    { id: "uc_30", categoryId: "bs_vehicles", wordA: "دراجة هوائية", wordB: "دراجة نارية" },
+    { id: "uc_31", categoryId: "bs_vehicles", wordA: "سفينة", wordB: "غواصة" },
+    { id: "uc_32", categoryId: "bs_vehicles", wordA: "إسعاف", wordB: "سيارة إطفاء" },
+    // مهن ووظائف
+    { id: "uc_33", categoryId: "bs_jobs", wordA: "طبيب", wordB: "صيدلاني" },
+    { id: "uc_34", categoryId: "bs_jobs", wordA: "مهندس معماري", wordB: "مبرمج" },
+    { id: "uc_35", categoryId: "bs_jobs", wordA: "محامي", wordB: "قاضي" },
+    { id: "uc_36", categoryId: "bs_jobs", wordA: "مذيع", wordB: "صحفي" },
+    { id: "uc_37", categoryId: "bs_jobs", wordA: "نجار", wordB: "حداد" },
+    { id: "uc_38", categoryId: "bs_jobs", wordA: "شيف", wordB: "خباز" },
+    // دول ومدن
+    { id: "uc_39", categoryId: "bs_places_world", wordA: "البتراء", wordB: "الأهرامات" },
+    { id: "uc_40", categoryId: "bs_places_world", wordA: "دبي", wordB: "الدوحة" },
+    { id: "uc_41", categoryId: "bs_places_world", wordA: "باريس", wordB: "لندن" },
+    { id: "uc_42", categoryId: "bs_places_world", wordA: "مدريد", wordB: "برشلونة" },
+    { id: "uc_43", categoryId: "bs_places_world", wordA: "عمّان", wordB: "بيروت" },
+    // أغراض بيتية
+    { id: "uc_44", categoryId: "bs_home", wordA: "مكيف", wordB: "مروحة" },
+    { id: "uc_45", categoryId: "bs_home", wordA: "فرن غاز", wordB: "مايكروويف" },
+    { id: "uc_46", categoryId: "bs_home", wordA: "وسادة", wordB: "بطانية" },
+    { id: "uc_47", categoryId: "bs_home", wordA: "سجادة", wordB: "ستارة" },
+    // ملابس وإكسسوارات
+    { id: "uc_48", categoryId: "bs_clothes", wordA: "شماغ", wordB: "قبعة" },
+    { id: "uc_49", categoryId: "bs_clothes", wordA: "نظارة شمسية", wordB: "نظارة طبية" },
+    { id: "uc_50", categoryId: "bs_clothes", wordA: "ساعة يد", wordB: "سوار" },
+    // رياضة وألعاب
+    { id: "uc_51", categoryId: "bs_sports", wordA: "كرة قدم", wordB: "كرة سلة" },
+    { id: "uc_52", categoryId: "bs_sports", wordA: "تنس", wordB: "تنس طاولة" },
+    { id: "uc_53", categoryId: "bs_sports", wordA: "ملاكمة", wordB: "مصارعة" },
+    { id: "uc_54", categoryId: "bs_sports", wordA: "شطرنج", wordB: "داما" },
+    // أماكن ومرافق + تقنية
+    { id: "uc_55", categoryId: "bs_public_places", wordA: "مدرسة", wordB: "جامعة" },
+    { id: "uc_56", categoryId: "bs_public_places", wordA: "مطعم", wordB: "مقهى" },
+    { id: "uc_57", categoryId: "bs_tech", wordA: "واتساب", wordB: "تيليغرام" },
+    { id: "uc_58", categoryId: "bs_tech", wordA: "يوتيوب", wordB: "تيك توك" },
+    { id: "uc_59", categoryId: "bs_tech", wordA: "إنستغرام", wordB: "سناب شات" },
+    { id: "uc_60", categoryId: "bs_tech", wordA: "بلايستيشن", wordB: "إكس بوكس" }
+  ]);
 
   const BUILTIN_CATEGORIES = [
     {
@@ -307,11 +385,19 @@
   }
 
   /* =========================================================
-     سجل عدم التكرار (bara-salfa-history-v1)
+     سجل عدم التكرار (sj_out_of_loop_played مع ترحيل تلقائي من bara-salfa-history-v1)
      ========================================================= */
   function loadHistory() {
-    const raw = safeReadJSON(HISTORY_STORAGE_KEY, {});
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    let raw = safeReadJSON(HISTORY_STORAGE_KEY, null);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      const legacy = safeReadJSON(LEGACY_HISTORY_STORAGE_KEY, null);
+      if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+        raw = legacy;
+        safeWriteJSON(HISTORY_STORAGE_KEY, legacy);
+      } else {
+        return {};
+      }
+    }
     const out = {};
     Object.keys(raw).forEach((catId) => {
       if (Array.isArray(raw[catId])) {
@@ -322,7 +408,8 @@
   }
 
   function saveHistory(historyMap) {
-    safeWriteJSON(HISTORY_STORAGE_KEY, historyMap && typeof historyMap === "object" ? historyMap : {});
+    const clean = historyMap && typeof historyMap === "object" ? historyMap : {};
+    safeWriteJSON(HISTORY_STORAGE_KEY, clean);
   }
 
   function getPlayedWords(categoryId) {
@@ -342,6 +429,39 @@
     };
   }
 
+  function getTotalBankStats() {
+    const all = getAllCategories();
+    let total = 0;
+    let played = 0;
+    all.forEach((c) => {
+      const st = getCategoryStats(c.id);
+      total += st.total;
+      played += st.played;
+    });
+    return { total, played, remaining: Math.max(0, total - played) };
+  }
+
+  function getUndercoverPairsForCategory(categoryId) {
+    if (!categoryId || categoryId === "random") return UNDERCOVER_PAIRS.slice();
+    const matched = UNDERCOVER_PAIRS.filter((p) => p.categoryId === categoryId);
+    return matched.length > 0 ? matched : [];
+  }
+
+  function getUndercoverStats(categoryId = "random") {
+    const pool = getUndercoverPairsForCategory(categoryId);
+    if (pool.length === 0) {
+      // فئة خاصة أو فئة بدون أزواج مسبقة -> نعتمد على إحصاء الفئة نفسها
+      return getCategoryStats(categoryId);
+    }
+    const playedSet = new Set(getPlayedWords(UNDERCOVER_HISTORY_BUCKET));
+    const played = pool.filter((p) => playedSet.has(p.id)).length;
+    return {
+      total: pool.length,
+      played,
+      remaining: Math.max(0, pool.length - played)
+    };
+  }
+
   function markWordPlayed(categoryId, word) {
     if (!categoryId || !word) return;
     const hist = loadHistory();
@@ -355,8 +475,25 @@
 
   function resetCategoryHistory(categoryId) {
     const hist = loadHistory();
+    let changed = false;
     if (hist[categoryId]) {
       delete hist[categoryId];
+      changed = true;
+    }
+    if (Array.isArray(hist[UNDERCOVER_HISTORY_BUCKET])) {
+      const catPairIds = new Set(UNDERCOVER_PAIRS.filter((p) => p.categoryId === categoryId).map((p) => p.id));
+      if (catPairIds.size > 0) {
+        hist[UNDERCOVER_HISTORY_BUCKET] = hist[UNDERCOVER_HISTORY_BUCKET].filter((id) => !catPairIds.has(id));
+        changed = true;
+      }
+    }
+    if (changed) saveHistory(hist);
+  }
+
+  function resetUndercoverHistory() {
+    const hist = loadHistory();
+    if (hist[UNDERCOVER_HISTORY_BUCKET]) {
+      delete hist[UNDERCOVER_HISTORY_BUCKET];
       saveHistory(hist);
     }
   }
@@ -419,6 +556,82 @@
     };
   }
 
+  /**
+   * سحب زوج كلمات متقاربة لطور «الكلمة المزدوجة» (Undercover Mode) مع منع التكرار
+   * - يدعم الفئة المختارة أو العشوائية من بين 60 زوجاً عربياً متقارباً
+   * - يدعم الفئات الخاصة تلقائياً عبر اختيار كلمتين مختلفتين من نفس الفئة
+   */
+  function drawUndercoverPairAndChoices(categoryId = "random", { excludeWord = "" } = {}) {
+    const pool = getUndercoverPairsForCategory(categoryId);
+
+    if (pool.length > 0) {
+      let playedSet = new Set(getPlayedWords(UNDERCOVER_HISTORY_BUCKET));
+      let unplayed = pool.filter(
+        (p) => !playedSet.has(p.id) && p.wordA !== excludeWord && p.wordB !== excludeWord
+      );
+      let cycled = false;
+
+      if (unplayed.length === 0) {
+        if (categoryId && categoryId !== "random") {
+          resetCategoryHistory(categoryId);
+        } else {
+          resetUndercoverHistory();
+        }
+        unplayed = pool.filter((p) => p.wordA !== excludeWord && p.wordB !== excludeWord);
+        if (unplayed.length === 0) unplayed = pool.slice();
+        cycled = true;
+      }
+
+      const picked = unplayed[Math.floor(Math.random() * unplayed.length)];
+      markWordPlayed(UNDERCOVER_HISTORY_BUCKET, picked.id);
+
+      const flip = Math.random() < 0.5;
+      const secretWord = flip ? picked.wordA : picked.wordB;
+      const undercoverWord = flip ? picked.wordB : picked.wordA;
+
+      const catObj = getCategoryById(picked.categoryId) || {
+        id: picked.categoryId || "bs_undercover",
+        name: "الكلمة المزدوجة",
+        icon: "🎭",
+        color: "#a855f7",
+        builtin: true,
+        words: [secretWord, undercoverWord]
+      };
+
+      const distractorsPool = shuffleArray(
+        (catObj.words || []).filter((w) => w !== secretWord && w !== undercoverWord)
+      );
+      const guessChoices = shuffleArray([secretWord, undercoverWord, ...distractorsPool.slice(0, 6)]);
+
+      return {
+        category: {
+          id: catObj.id,
+          name: catObj.name,
+          icon: catObj.icon,
+          color: catObj.color,
+          builtin: Boolean(catObj.builtin)
+        },
+        pairId: picked.id,
+        secretWord,
+        undercoverWord,
+        guessChoices,
+        cycled
+      };
+    }
+
+    // fallback للفئات الخاصة (أو فئة بدون أزواج جاهزة)
+    const drawn = drawWordAndChoices(categoryId, { excludeWord });
+    if (!drawn) return null;
+    const cat = getCategoryById(drawn.category.id);
+    const altPool = shuffleArray(((cat && cat.words) || []).filter((w) => w !== drawn.secretWord));
+    const undercoverWord = altPool[0] || drawn.guessChoices.find((w) => w !== drawn.secretWord) || drawn.secretWord;
+    return {
+      ...drawn,
+      pairId: "",
+      undercoverWord
+    };
+  }
+
   function pickRandomCategory() {
     const all = getAllCategories().filter((c) => c.words.length >= MIN_WORDS_PER_CATEGORY);
     if (all.length === 0) return null;
@@ -474,6 +687,7 @@
     HISTORY_STORAGE_KEY,
     CUSTOM_STORAGE_KEY,
     MIN_WORDS_PER_CATEGORY,
+    UNDERCOVER_PAIRS,
     getAllCategories,
     getCategoryById,
     loadCustomCategories,
@@ -481,10 +695,14 @@
     deleteCustomCategory,
     getPlayedWords,
     getCategoryStats,
+    getTotalBankStats,
+    getUndercoverStats,
     markWordPlayed,
     resetCategoryHistory,
+    resetUndercoverHistory,
     resetAllHistory,
     drawWordAndChoices,
+    drawUndercoverPairAndChoices,
     pickRandomCategory,
     exportBackupData,
     importBackupData

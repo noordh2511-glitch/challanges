@@ -18319,3 +18319,226 @@ body.quick-player-mode {
   background: linear-gradient(135deg, rgba(24, 16, 5, 0.94), rgba(38, 25, 8, 0.88));
   border-color: rgba(251, 191, 36, 0.65);
 }
+
+/* =========================================================
+   تطويرات «برا السالفة»: الكلمة المزدوجة، جولة المفاجأة، ومنظّم الأسئلة والمؤقت
+   ========================================================= */
+.bs-opt-wide {
+  grid-column: 1 / -1;
+}
+
+.bs-variant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bs-variant-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.bs-variant-card strong {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.bs-variant-card span {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.bs-variant-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.bs-variant-card.active {
+  border-color: #a855f7;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(15, 23, 42, 0.9));
+  box-shadow: 0 8px 22px rgba(168, 85, 247, 0.22);
+}
+
+.bs-surprise-toggle-row {
+  margin-top: 8px;
+}
+
+.bs-surprise-toggle {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(251, 191, 36, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  color: #e2e8f0;
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.bs-surprise-toggle.active {
+  border-style: solid;
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.2);
+}
+
+.bs-surprise-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.bs-surprise-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.bs-word-counter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.bs-word-counter-bar.is-depleted {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+.bs-cat-chip.is-depleted {
+  border-color: rgba(245, 158, 11, 0.45);
+  opacity: 0.82;
+}
+
+/* شاشة النقاش ومنظّم الأسئلة الموحّدة */
+.bs-discussion-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.95fr);
+  gap: 14px;
+  width: 100%;
+  margin: 12px 0 6px;
+}
+
+.bs-organizer-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.bs-organizer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.bs-organizer-progress {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 0.75rem;
+}
+
+.bs-organizer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* كشف الكلمتين في طور الكلمة المزدوجة */
+.bs-undercover-words-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0;
+}
+
+.bs-uc-word-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.bs-uc-word-pill span {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.bs-uc-word-pill strong {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.bs-uc-word-pill.is-main {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.bs-uc-word-pill.is-decoy {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(192, 132, 252, 0.5);
+}
+
+.bs-secret-undercover-sub {
+  margin-top: 6px;
+  font-size: 0.92rem;
+  color: #e9d5ff;
+}
+
+.bs-secret-undercover-sub strong {
+  font-size: 1.15rem !important;
+  color: #f5d0fe !important;
+}
+
+@media (max-width: 720px) {
+  .bs-variant-grid,
+  .bs-discussion-split,
+  .bs-undercover-words-box {
+    grid-template-columns: 1fr;
+  }
+}

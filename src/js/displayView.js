@@ -2390,11 +2390,20 @@
       } else if (bs.phase === "discussion") {
         const isUnl = !bs.discussionTotalSeconds;
         const rem = Math.max(0, Number(bs.discussionRemainingSeconds) || 0);
+        const pairHtml = bs.currentPair
+          ? `
+            <div class="tv-bara-pair-hero">
+              <div class="tv-bara-pair-box is-asker"><span>السائل</span><strong>${escapeHtml(bs.currentPair.askerName)}</strong></div>
+              <div class="tv-bara-pair-arrow">⬅️ يسأل ⬅️</div>
+              <div class="tv-bara-pair-box is-target"><span>المُجاب</span><strong>${escapeHtml(bs.currentPair.targetName)}</strong></div>
+            </div>
+          `
+          : `<h1 class="tv-bara-title">مين اللي «برا السالفة» برأيكم؟</h1>`;
         html = `
           <div class="tv-bara-card">
-            <div class="tv-side-mode-tag">💬 وقت النقاش والاتهام</div>
+            <div class="tv-side-mode-tag">💬 النقاش ومنظّم الأسئلة • دورة #${bs.questionCycle || 1} (${(bs.pairIndex || 0) + 1} / ${bs.totalPairs || 1})</div>
             ${catBadge}
-            <h1 class="tv-bara-title">مين اللي «برا السالفة» برأيكم؟</h1>
+            ${pairHtml}
             <div class="tv-bara-giant-timer${!isUnl && rem <= 10 ? " danger" : ""}">${isUnl ? "∞" : formatTime(rem)}</div>
           </div>
         `;
@@ -2423,13 +2432,32 @@
       } else if (bs.phase === "outsider_reveal" && bs.revealData) {
         const rd = bs.revealData;
         const outSet = new Set(rd.outsiderIds || []);
+        const revealEyebrow =
+          rd.surpriseType === "all_outsiders"
+            ? "🎉 مفاجأة الجولة!"
+            : rd.surpriseType === "no_outsiders"
+              ? "🎉 مفاجأة الجولة!"
+              : (rd.outsiderNames || []).length > 1
+                ? "🕵️ اللي «برا السالفة» هم:"
+                : "🕵️ اللي «برا السالفة» هو:";
+        const revealMainText =
+          rd.surpriseType === "all_outsiders"
+            ? "الجميع كانوا برا السالفة!"
+            : rd.surpriseType === "no_outsiders"
+              ? "لا أحد برا السالفة — الجميع في السالفة!"
+              : (rd.outsiderNames || []).join("  و  ");
+        const undercoverWordsHtml =
+          rd.gameVariant === "undercover" && rd.secretWord && rd.undercoverWord
+            ? `<div class="tv-bara-word-reveal"><span>الكلمة الأصلية: <strong>${escapeHtml(rd.secretWord)}</strong> • الكلمة المزدوجة: <strong>${escapeHtml(rd.undercoverWord)}</strong></span></div>`
+            : "";
         html = `
           <div class="tv-bara-card">
             <div class="tv-side-mode-tag">🥁 كشف التصويت وهوية المخادع</div>
             <div class="tv-bara-outsider-hero">
-              <span>${(rd.outsiderNames || []).length > 1 ? "🕵️ اللي «برا السالفة» هم:" : "🕵️ اللي «برا السالفة» هو:"}</span>
-              <strong>${escapeHtml((rd.outsiderNames || []).join("  و  "))}</strong>
+              <span>${revealEyebrow}</span>
+              <strong>${escapeHtml(revealMainText)}</strong>
             </div>
+            ${undercoverWordsHtml}
             <div class="tv-bara-votes-grid">
               ${(rd.voteBreakdown || [])
                 .map(
