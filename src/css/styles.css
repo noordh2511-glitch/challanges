@@ -21241,3 +21241,356 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   object-fit: contain !important;
   border-radius: 12px !important;
 }
+
+
+/* =========================================================
+   تخطيط شاشات الأسئلة بدون تمرير نهائياً (Zero-Scroll 1280×720 Flex Auto-Fit)
+   ينطبق على: سين جيم، Family Feud، البرق السريع، تحدي الكل، والجولة النهائية
+   ========================================================= */
+
+/* 1) الحاوية الرئيسية لشاشة السؤال: ارتفاع 100% من مسرح 1280×720 بدون تمرير */
+.modal-overlay.open.is-zero-scroll-question-stage > .modal-card {
+  width: 1280px !important;
+  height: 720px !important;
+  max-height: 720px !important;
+  min-height: 720px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  padding: 12px !important;
+  gap: 8px !important;
+}
+
+/* 2) حجم الخط الديناميكي التلقائي لنص السؤال (Auto-Fit Text) */
+.autofit-q-lg {
+  font-size: 1.875rem !important; /* text-3xl */
+  line-height: 1.35 !important;
+}
+
+.autofit-q-md {
+  font-size: 1.5rem !important; /* text-2xl */
+  line-height: 1.34 !important;
+}
+
+.autofit-q-sm {
+  font-size: 1.22rem !important; /* text-xl leading-snug */
+  line-height: 1.3 !important;
+}
+
+.autofit-q-xs {
+  font-size: 1.04rem !important; /* نص طويل + صورة */
+  line-height: 1.28 !important;
+}
+
+/* 3) شاشة السؤال في «سين جيم» (#question-modal) — Zero-Scroll Flex */
+#question-modal.open.is-zero-scroll-question-stage > .question-modal-card {
+  padding: 10px 14px !important;
+  gap: 6px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage .q-modal-header {
+  flex-shrink: 0 !important;
+  height: 46px !important;
+  min-height: 44px !important;
+  max-height: 48px !important;
+  padding: 4px 10px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #timer-section.timer-section {
+  flex-shrink: 0 !important;
+  padding: 4px 10px !important;
+  margin: 0 !important;
+  gap: 4px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #timer-section .timer-display {
+  font-size: 1.35rem !important;
+  line-height: 1.1 !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage .q-modal-scroll-body {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 2px 4px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #question-body-box.question-body-box {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 6px 12px !important;
+  margin: 0 !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #modal-question-text.question-text {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  max-width: 100% !important;
+  text-align: center;
+}
+
+/* حاوية الصورة في وسط الشاشة تتقلص تلقائياً دون دفع النص أو الأزرار */
+#question-modal.open.is-zero-scroll-question-stage #modal-question-image-wrap,
+#question-modal.open.is-zero-scroll-question-stage #modal-multi-images-wrap {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #modal-question-image-wrap[hidden],
+#question-modal.open.is-zero-scroll-question-stage #modal-multi-images-wrap[hidden] {
+  display: none !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #visual-image-stage.visual-image-stage {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  height: 100% !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #modal-question-image.modal-media-img,
+#question-modal.open.is-zero-scroll-question-stage .multi-img-el {
+  max-height: 100% !important;
+  max-width: 100% !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage .multi-images-wrap .multi-img-card {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #question-tactical-bar,
+#question-modal.open.is-zero-scroll-question-stage #answer-section {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #answer-section .answer-card {
+  padding: 8px 14px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #modal-answer-image-wrap {
+  max-height: 185px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage #modal-answer-image.modal-media-img {
+  max-height: 170px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage .q-modal-sticky-footer {
+  flex-shrink: 0 !important;
+  min-height: 44px !important;
+  max-height: 50px !important;
+  padding: 4px 10px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+#question-modal.open.is-zero-scroll-question-stage .q-modal-sticky-footer .btn {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+/* 4) شاشة اللعب النشط في Family Feud (#family-feud-modal) — Zero-Scroll Flex */
+#family-feud-modal.open.is-zero-scroll-question-stage > .modal-card > .bank-modal-scroll-body {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 8px 14px !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-studio-stage {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+  padding: 6px 10px !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-scoreboard-bar,
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-question-strip,
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-host-controls,
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-live-room-strip {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-question-strip {
+  padding: 8px 14px !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-answers-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  align-content: center !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-answer-card {
+  min-height: 54px !important;
+  height: 58px !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-answer-face {
+  padding: 8px 12px !important;
+  font-size: 1rem !important;
+}
+
+#family-feud-modal.open.is-zero-scroll-question-stage .ff-host-controls {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  max-height: 48px !important;
+  padding: 2px 0 !important;
+  overflow-x: auto;
+}
+
+/* 5) شاشة اللعب النشط في «البرق السريع» (#blitz-modal) — Zero-Scroll Flex */
+#blitz-modal.open.is-zero-scroll-question-stage .side-mode-header {
+  flex-shrink: 0 !important;
+  height: 46px !important;
+  max-height: 48px !important;
+  padding: 4px 14px !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage .side-mode-header .final-eyebrow {
+  display: none !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage .side-mode-scroll-body {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 6px 12px !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage #blitz-play-view {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage .blitz-hud-bar {
+  flex-shrink: 0 !important;
+  max-height: 48px !important;
+  padding: 4px 12px !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage .blitz-question-stage {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+}
+
+#blitz-modal.open.is-zero-scroll-question-stage .blitz-judge-actions {
+  flex-shrink: 0 !important;
+  max-height: 52px !important;
+}
+
+/* 6) شاشة السؤال في «تحدي الكل» (#quiz-race-modal) — Zero-Scroll Flex + شبكة خيارات مضغوطة 2×2 */
+#quiz-race-modal.open.is-zero-scroll-question-stage > .modal-card > .bank-modal-scroll-body {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 14px !important;
+}
+
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-question-stage,
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-stage-shell {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-img-stage {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: 290px !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-img-stage img {
+  max-height: 100% !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+  border-radius: 12px !important;
+}
+
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-options-board {
+  flex-shrink: 0 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-option-card,
+#quiz-race-modal.open.is-zero-scroll-question-stage .qr-opt-box {
+  padding: 8px 12px !important;
+  min-height: 48px !important;
+  font-size: 1rem !important;
+}

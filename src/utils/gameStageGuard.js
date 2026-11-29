@@ -14,6 +14,8 @@
   var MOBILE_MAX_WIDTH = 950;
 
   var ACTIVE_GAME_MODAL_IDS = [
+    "question-modal",
+    "final-round-modal",
     "family-feud-modal",
     "bara-salfa-modal",
     "mafia-modal",
@@ -23,6 +25,95 @@
     "quiz-race-modal",
     "tournament-modal"
   ];
+
+  var AUTOFIT_CLASSES = ["autofit-q-lg", "autofit-q-md", "autofit-q-sm", "autofit-q-xs"];
+
+  function computeAutoFitClass(text, hasMedia) {
+    var len = String(text || "").trim().length;
+    var tier = 0; // 0 = lg (text-3xl), 1 = md (text-2xl), 2 = sm (text-xl), 3 = xs
+    if (len > 150) tier = 2;
+    else if (len >= 80) tier = 1;
+    else tier = 0;
+
+    if (hasMedia) {
+      tier = Math.min(3, tier + 1);
+    }
+    return AUTOFIT_CLASSES[tier];
+  }
+
+  function applyAutoFitText() {
+    var targets = [
+      {
+        selector: "#modal-question-text",
+        hasMedia: function () {
+          var qWrap = document.getElementById("modal-question-image-wrap");
+          var mWrap = document.getElementById("modal-multi-images-wrap");
+          var aWrap = document.getElementById("modal-answer-image-wrap");
+          return Boolean(
+            (qWrap && !qWrap.hidden) ||
+              (mWrap && !mWrap.hidden) ||
+              (aWrap && !aWrap.hidden)
+          );
+        },
+        hostSelector: "#question-modal"
+      },
+      {
+        selector: "#blitz-q-text",
+        hasMedia: function () { return false; },
+        hostSelector: "#blitz-modal"
+      },
+      {
+        selector: "#final-question-text",
+        hasMedia: function () { return false; },
+        hostSelector: "#final-round-modal"
+      },
+      {
+        selector: "#family-feud-modal .ff-question-text, #family-feud-modal .ff-question-banner",
+        hasMedia: function () { return false; },
+        hostSelector: "#family-feud-modal"
+      },
+      {
+        selector: "#quiz-race-modal .qr-question-text",
+        hasMedia: function () {
+          var imgStage = document.querySelector("#quiz-race-modal .qr-img-stage");
+          return Boolean(imgStage && !imgStage.hidden && imgStage.querySelector("img"));
+        },
+        hostSelector: "#quiz-race-modal"
+      }
+    ];
+
+    targets.forEach(function (item) {
+      var nodes = document.querySelectorAll(item.selector);
+      if (!nodes || nodes.length === 0) return;
+      var hasMedia = Boolean(item.hasMedia());
+      if (item.hostSelector) {
+        var hostEl = document.querySelector(item.hostSelector);
+        if (hostEl) hostEl.classList.toggle("has-question-media", hasMedia);
+      }
+      nodes.forEach(function (el) {
+        var nextClass = computeAutoFitClass(el.textContent || "", hasMedia);
+        AUTOFIT_CLASSES.forEach(function (cls) {
+          el.classList.toggle(cls, cls === nextClass);
+        });
+      });
+    });
+  }
+
+  function isZeroScrollQuestionActive(modalId, modalEl) {
+    if (!modalEl || !modalEl.classList.contains("open")) return false;
+    if (modalId === "question-modal" || modalId === "final-round-modal") return true;
+    if (modalId === "family-feud-modal") {
+      return Boolean(modalEl.querySelector(".ff-studio-stage"));
+    }
+    if (modalId === "blitz-modal") {
+      var playView = modalEl.querySelector("#blitz-play-view");
+      return Boolean(playView && !playView.hidden);
+    }
+    if (modalId === "quiz-race-modal") {
+      return Boolean(modalEl.querySelector(".qr-question-text, .qr-options-board"));
+    }
+    return false;
+  }
 
   // أوضاع التحكم عن بُعد بالهاتف التي يجب أن تبقى قابلة للاستخدام بالوضع العمودي والتمرير الحر
   var REMOTE_PORTRAIT_ALLOWED_MODES = new Set([
@@ -226,13 +317,19 @@
     document.body.classList.toggle("is-stage16x9-active", isActiveGame);
     document.body.classList.toggle("is-landscape-guard-blocked", portraitBlocked);
 
-    // تمييز نافذة الطور النشط ليُطبّق عليها حاوية Stage16x9
+    // تمييز نافذة الطور النشط ليُطبّق عليها حاوية Stage16x9 + تخطيط Zero-Scroll للأسئلة
     ACTIVE_GAME_MODAL_IDS.forEach(function (id) {
       var m = document.getElementById(id);
       if (m) {
-        m.classList.toggle("stage16x9-modal-host", isActiveGame && surface.surfaceId === id);
+        var isHost = Boolean(isActiveGame && m.classList.contains("open") && (surface.surfaceId === id || id === "question-modal" || id === "final-round-modal"));
+        m.classList.toggle("stage16x9-modal-host", isHost);
+        m.classList.toggle("is-zero-scroll-question-stage", Boolean(isHost && isZeroScrollQuestionActive(id, m)));
       }
     });
+
+    if (isActiveGame) {
+      applyAutoFitText();
+    }
 
     if (isActiveGame && surface.surfaceId === "game-screen") {
       ensureGameScreenStageWrapper();
@@ -298,6 +395,8 @@
         observer = new MutationObserver(scheduleSync);
         observer.observe(document.body, {
           subtree: true,
+          childList: true,
+          characterData: true,
           attributes: true,
           attributeFilter: ["class", "hidden", "aria-hidden"]
         });
@@ -324,6 +423,8 @@
     STAGE_HEIGHT: STAGE_HEIGHT,
     refresh: syncStageAndGuard,
     computeScale: computeStageScale,
+    computeAutoFitClass: computeAutoFitClass,
+    applyAutoFitText: applyAutoFitText,
     getState: function () {
       return {
         activeGame: lastState.activeGame,
