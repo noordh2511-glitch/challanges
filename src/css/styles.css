@@ -20142,3 +20142,636 @@ body.quick-player-mode {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+
+/* =========================================================
+   توسعة طور «تحدي الجمهور» الكامل (Family Feud Expansion — Dark Glass & Cyan)
+   الحزم الموضوعية + وضع المقدم بـ QR + Play/Pass + Fast Money + استطلاعات الجمهور
+   ========================================================= */
+.ff-packs-section {
+  margin-bottom: 14px;
+}
+
+.ff-packs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ff-pack-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  cursor: pointer;
+  text-align: right;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  touch-action: manipulation;
+}
+
+.ff-pack-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--pack-color, #06b6d4);
+}
+
+.ff-pack-card.active {
+  border-color: var(--pack-color, #06b6d4);
+  background: color-mix(in srgb, var(--pack-color, #06b6d4) 18%, rgba(15, 23, 42, 0.85));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pack-color, #06b6d4) 45%, transparent), 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.ff-pack-icon {
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+
+.ff-pack-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.ff-pack-count {
+  font-size: 0.76rem;
+  color: var(--text-muted, #94a3b8);
+  font-weight: 700;
+}
+
+.ff-hostmode-toggle-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-top: 10px;
+  border-radius: 16px;
+  background: rgba(6, 182, 212, 0.08);
+  border: 1.5px solid rgba(6, 182, 212, 0.28);
+}
+
+.ff-hostmode-toggle-card.is-enabled {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.ff-hostmode-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+}
+
+.ff-hostmode-text strong {
+  font-size: 0.92rem;
+  color: #f8fafc;
+}
+
+.ff-hostmode-text span {
+  font-size: 0.8rem;
+  color: var(--text-muted, #94a3b8);
+}
+
+.ff-dual-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ff-lobby-qr-box.is-host-qr {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: linear-gradient(160deg, rgba(30, 20, 8, 0.7), rgba(15, 23, 42, 0.82));
+}
+
+.ff-qr-role-tag {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #38bdf8;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.ff-qr-role-tag.is-host {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.ff-host-pin-badge {
+  font-size: 0.92rem;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+  letter-spacing: 0.5px;
+}
+
+.ff-live-room-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.ff-double-badge.is-triple {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(245, 158, 11, 0.3));
+  border-color: rgba(248, 113, 113, 0.68);
+  color: #fecaca;
+}
+
+.ff-kbd {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(6, 182, 212, 0.22);
+  border: 1px solid rgba(6, 182, 212, 0.55);
+  color: #e0f2fe;
+  font-family: monospace;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.ff-buzz-ms-pill {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.ff-counter-banner {
+  margin: 10px auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-weight: 700;
+}
+
+.ff-playpass-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+  margin: 12px auto;
+  border-radius: 16px;
+  background: rgba(6, 182, 212, 0.15);
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
+}
+
+.ff-playpass-hero.is-team-1 {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(251, 146, 60, 0.55);
+}
+
+.ff-playpass-hero strong {
+  font-size: 1.25rem;
+}
+
+.ff-playpass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ff-faceoff-board-grid {
+  margin-top: 14px;
+}
+
+.ff-display-only-footer {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px dashed rgba(6, 182, 212, 0.35);
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* ===== الجولة السريعة النهائية (Fast Money) ===== */
+.ff-fm-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(6, 182, 212, 0.35);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.ff-fm-team-heading {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  color: #f8fafc;
+}
+
+.ff-fm-timer-box,
+.ff-fm-total-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+}
+
+.ff-fm-total-box.is-won {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.38);
+}
+
+.ff-fm-timer-lbl {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ff-fm-timer-val,
+.ff-fm-total-box strong {
+  font-size: 1.9rem;
+  font-weight: 900;
+  color: #38bdf8;
+  line-height: 1.1;
+}
+
+.ff-fm-timer-val.is-urgent {
+  color: #fb7185;
+  animation: ffPulseUrgent 0.6s infinite alternate;
+}
+
+@keyframes ffPulseUrgent {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
+}
+
+.ff-fm-progress-wrap {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.ff-fm-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #10b981, #fbbf24);
+  transition: width 0.35s ease;
+}
+
+.ff-fm-board-cols-head {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.ff-fm-board-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ff-fm-board-row {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ff-fm-board-row.is-active-row .ff-fm-q-num {
+  background: #06b6d4;
+  color: #020617;
+  box-shadow: 0 0 14px rgba(6, 182, 212, 0.6);
+}
+
+.ff-fm-q-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-weight: 900;
+  color: #e2e8f0;
+}
+
+.ff-fm-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  min-height: 46px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+}
+
+.ff-fm-cell.is-shown {
+  border-color: rgba(6, 182, 212, 0.55);
+  background: rgba(6, 182, 212, 0.14);
+}
+
+.ff-fm-ans-text {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.ff-fm-ans-pts {
+  min-width: 34px;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.75);
+  color: #38bdf8;
+  font-size: 0.95rem;
+}
+
+.ff-fm-host-panel {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ff-fm-q-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+
+.ff-fm-q-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.2);
+  color: #67e8f9;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.ff-fm-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ff-fm-manual-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ff-fm-manual-entry .text-input {
+  flex: 1 1 180px;
+}
+
+.ff-fm-pts-inp {
+  max-width: 96px !important;
+  flex: 0 0 96px !important;
+}
+
+.ff-fm-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ff-duplicate-banner-big {
+  padding: 18px 26px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #dc2626, #f59e0b);
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 900;
+  box-shadow: 0 18px 44px rgba(220, 38, 38, 0.55);
+  text-align: center;
+}
+
+/* ===== شاشة تحكم المقدم عن بُعد (Remote Host Controller) ===== */
+.fh-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fh-buzz-banner {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.fh-answers-secret-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fh-secret-ans-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 0.95rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fh-secret-ans-btn.is-revealed {
+  opacity: 0.5;
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.fh-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(6, 182, 212, 0.24);
+  color: #67e8f9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fh-text {
+  flex: 1;
+  text-align: right;
+}
+
+.fh-pts {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.fh-q-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.fh-p1-secret-hint {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: 0.85rem;
+}
+
+.fh-fm-inputs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.fh-sfx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px !important;
+}
+
+.fh-sfx-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+/* ===== استطلاعات تصويت الجمهور + لوحة الأدمن ===== */
+.feud-surveys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feud-survey-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(6, 182, 212, 0.3);
+}
+
+.feud-survey-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.feud-survey-q {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.feud-survey-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feud-survey-form-row .text-input {
+  flex: 1 1 220px;
+}
+
+.admin-survey-agg-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.admin-survey-agg-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  color: #e0f2fe;
+}
+
+@media (max-width: 680px) {
+  .ff-dual-qr-grid {
+    grid-template-columns: 1fr;
+  }
+  .ff-packs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ff-fm-board-row,
+  .ff-fm-board-cols-head {
+    grid-template-columns: 1fr 40px 1fr;
+    gap: 6px;
+  }
+  .ff-fm-cell {
+    padding: 8px 10px;
+  }
+  .feud-survey-form-row .text-input,
+  .ff-fm-manual-entry .text-input,
+  .fh-fm-inputs .text-input {
+    font-size: 16px; /* منع التكبير التلقائي في iOS Safari */
+  }
+}

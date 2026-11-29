@@ -706,7 +706,14 @@
       this._loading = true;
       this._render();
       try {
-        this._data = await window.AlMaidanPlatform.loadAdminData();
+        const [adminData, surveysRes] = await Promise.all([
+          window.AlMaidanPlatform.loadAdminData(),
+          window.SeenJeemFamilyFeudSync && typeof window.SeenJeemFamilyFeudSync.listSurveys === "function"
+            ? window.SeenJeemFamilyFeudSync.listSurveys().catch(() => ({ list: [] }))
+            : Promise.resolve({ list: [] })
+        ]);
+        this._data = adminData || {};
+        this._data.feudSurveys = Array.isArray(surveysRes && surveysRes.list) ? surveysRes.list : [];
       } catch (err) {
         this._feedbackKind = "error";
         this._feedback = friendlyErr(err, "تعذّر تحميل بيانات لوحة التحكم حالياً.");
@@ -714,6 +721,46 @@
         this._loading = false;
         this._render();
       }
+    }
+
+    _aggregateSurveyResponses(responses) {
+      const norm = (s) =>
+        String(s || "")
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+          .replace(/[أإآ]/g, "ا")
+          .replace(/ة/g, "ه")
+          .replace(/ى/g, "ي")
+          .toLowerCase()
+          .trim()
+          .replace(/^ال(?=\S{3,})/, "")
+          .replace(/\s+/g, " ");
+
+      const buckets = new Map();
+      (Array.isArray(responses) ? responses : []).forEach((r) => {
+        const raw = String((r && r.answer) || "").trim();
+        if (!raw) return;
+        const key = norm(raw) || raw.toLowerCase();
+        if (!buckets.has(key)) {
+          buckets.set(key, { text: raw, count: 0 });
+        }
+        buckets.get(key).count += 1;
+      });
+
+      const sorted = Array.from(buckets.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6);
+
+      const total = sorted.reduce((s, item) => s + item.count, 0);
+      if (total <= 0) return [];
+      let running = 0;
+      return sorted.map((item, idx) => {
+        const pct =
+          idx === sorted.length - 1
+            ? Math.max(1, 100 - running)
+            : Math.max(1, Math.round((item.count / total) * 100));
+        running += pct;
+        return { text: item.text, count: item.count, points: pct };
+      });
     }
 
     _render() {
@@ -724,12 +771,14 @@
       const pays = this._data.paymentRequests || [];
       const sugs = this._data.categorySuggestions || [];
       const bugs = this._data.bugReports || [];
+      const surveys = this._data.feudSurveys || [];
 
       const pendingPays = pays.filter((r) => r.status === "pending");
       const approvedPays = pays.filter((r) => r.status === "approved");
       const totalApprovedSales = approvedPays.reduce((s, r) => s + (Number(r.amount) || 0), 0);
       const pendingSugsCount = sugs.filter((s) => s.status === "pending").length;
       const openBugsCount = bugs.filter((b) => b.status !== "resolved").length;
+      const activeSurveysCount = surveys.filter((sv) => sv.status === "active").length;
 
       let tabContent = "";
 
@@ -869,7 +918,7 @@
               : ""
           }
         `;
-      } else {
+      } else if (this._activeTab === "community") {
         tabContent = `
           <h4 class="admin-subhead">💡 اقتراحات الفئات (${sugs.length})</h4>
           ${
@@ -931,6 +980,92 @@
                 </div>`
           }
         `;
+      } else if (this._activeTab === "feudSurveys") {
+        const packs =
+          window.SeenJeemFamilyFeudBank && Array.isArray(window.SeenJeemFamilyFeudBank.FEUD_PACKS)
+            ? window.SeenJeemFamilyFeudBank.FEUD_PACKS.filter((pk) => pk.id !== "all")
+            : [
+                { id: "daily_life", label: "حياة يومية ومواقف أردنية وعربية" },
+                { id: "food_kitchen", label: "أكل ومطبخ" },
+                { id: "habits_awkward", label: "مواقف محرجة وعادات" },
+                { id: "sports_arts", label: "رياضة وفن" },
+                { id: "family_challenge", label: "تحدي العائلة" }
+              ];
+
+        tabContent = `
+          <form id="admin-feud-survey-form" class="platform-form" style="margin-bottom:16px;">
+            <h4 class="admin-subhead">➕ إضافة سؤال «استطلاع الأسبوع» الجديد (تحدي الجمهور)</h4>
+            <div class="admin-form-grid">
+              <div class="platform-field" style="grid-column:1 / -1;">
+                <label class="input-label">نص سؤال الاستطلاع:</label>
+                <input type="text" name="question" class="text-input" maxlength="180" required placeholder="مثال: أشهر أكلة يطلبها الأردنيون يوم الجمعة؟" />
+              </div>
+              <div class="platform-field">
+                <label class="input-label">الحزمة الموضوعية:</label>
+                <select name="pack" class="text-input">
+                  ${packs.map((pk) => `<option value="${escapeHtml(pk.id)}">${escapeHtml(pk.icon || "🗂️")} ${escapeHtml(pk.label)}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">🗳️ نشر سؤال الاستطلاع للجمهور</button>
+          </form>
+
+          <h4 class="admin-subhead">📊 استطلاعات الجمهور وإجاباتها المجمّعة (${surveys.length})</h4>
+          ${
+            surveys.length === 0
+              ? `<div class="platform-empty-box">لا توجد استطلاعات بعد. أضف سؤال استطلاع أعلاه ليشارك الزوار بإجاباتهم!</div>`
+              : `<div class="admin-records-list">
+                  ${surveys
+                    .map((sv) => {
+                      const agg = this._aggregateSurveyResponses(sv.responses);
+                      const packObj = packs.find((pk) => pk.id === sv.pack);
+                      const canPublish = agg.length >= 4 && sv.status !== "published";
+                      return `
+                        <div class="admin-record-card${sv.status === "published" ? " is-processed" : ""}" style="flex-direction:column;align-items:stretch;gap:10px;">
+                          <div class="admin-record-main">
+                            <strong>🗳️ ${escapeHtml(sv.question)}</strong>
+                            <span class="platform-muted-note">
+                              ${packObj ? `${escapeHtml(packObj.icon || "🗂️")} ${escapeHtml(packObj.label)} • ` : ""}
+                              عدد الإجابات: <strong>${sv.responseCount}</strong> •
+                              الحالة: <strong>${sv.status === "published" ? "✅ منشور في بنك تحدي الجمهور" : sv.status === "closed" ? "🔒 مغلق" : "🟢 نشط للتصويت"}</strong>
+                            </span>
+                            ${
+                              agg.length > 0
+                                ? `<div class="admin-survey-agg-list">
+                                     ${agg
+                                       .map(
+                                         (item, i) =>
+                                           `<span class="admin-survey-agg-chip">#${i + 1} ${escapeHtml(item.text)} <strong>(${item.count} صوت ≈ ${item.points}%)</strong></span>`
+                                       )
+                                       .join("")}
+                                   </div>`
+                                : `<span class="platform-muted-note">لم تصل إجابات من الزوار بعد.</span>`
+                            }
+                          </div>
+                          <div class="admin-record-actions" style="justify-content:flex-start;flex-wrap:wrap;">
+                            ${
+                              sv.status === "published"
+                                ? `<span class="flagged-sync-pill is-sent">✅ تم التحويل لسؤال رسمي</span>`
+                                : `<button type="button" class="btn btn-primary btn-xs" data-publish-survey="${escapeHtml(sv.id)}" ${canPublish ? "" : "disabled"} title="${canPublish ? "تحويل مباشر إلى بنك أسئلة تحدي الجمهور" : "يحتاج 4 إجابات مختلفة على الأقل"}">
+                                     ✨ تحويل إلى سؤال Family Feud رسمي (${agg.length}/4+)
+                                   </button>`
+                            }
+                            ${
+                              sv.status !== "published"
+                                ? `<button type="button" class="btn btn-secondary btn-xs" data-toggle-survey="${escapeHtml(sv.id)}" data-next-status="${sv.status === "active" ? "closed" : "active"}">
+                                     ${sv.status === "active" ? "🔒 إغلاق التصويت" : "🟢 إعادة الفتح"}
+                                   </button>`
+                                : ""
+                            }
+                            <button type="button" class="btn btn-danger-outline btn-xs" data-delete-survey="${escapeHtml(sv.id)}">🗑️ حذف</button>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+          }
+        `;
       }
 
       this._el.innerHTML = `
@@ -952,6 +1087,9 @@
             </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "community" ? " active" : ""}" data-admin-tab="community">
               💡 الاقتراحات والبلاغات ${pendingSugsCount + openBugsCount > 0 ? `(${pendingSugsCount + openBugsCount})` : ""}
+            </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "feudSurveys" ? " active" : ""}" data-admin-tab="feudSurveys">
+              🗳️ استطلاعات الجمهور ${activeSurveysCount > 0 ? `(${activeSurveysCount})` : ""}
             </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "monetization" ? " active" : ""}" data-admin-tab="monetization">
               ⚙️ كليك والإعلانات
@@ -1105,6 +1243,225 @@
           }
         });
       });
+
+      const surveyForm = this._el.querySelector("#admin-feud-survey-form");
+      if (surveyForm && window.SeenJeemFamilyFeudSync) {
+        surveyForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(surveyForm);
+          try {
+            await window.SeenJeemFamilyFeudSync.createSurvey({
+              question: fd.get("question"),
+              pack: fd.get("pack")
+            });
+            this._feedbackKind = "success";
+            this._feedback = "✅ تم نشر سؤال الاستطلاع الجديد للجمهور!";
+            showToast("🗳️ تم نشر سؤال الاستطلاع الجديد!", "success");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر نشر الاستطلاع.");
+            this._render();
+          }
+        });
+      }
+
+      this._el.querySelectorAll("[data-publish-survey]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const sv = surveys.find((x) => x.id === btn.dataset.publishSurvey);
+          if (!sv || !window.SeenJeemFamilyFeudSync) return;
+          const agg = this._aggregateSurveyResponses(sv.responses);
+          if (agg.length < 4) {
+            showToast("⚠️ يحتاج الاستطلاع إلى 4 إجابات مختلفة على الأقل قبل التحويل.", "warning");
+            return;
+          }
+          btn.disabled = true;
+          try {
+            await window.SeenJeemFamilyFeudSync.publishSurveyToFeudBank({
+              surveyId: sv.id,
+              question: sv.question,
+              pack: sv.pack,
+              answers: agg
+            });
+            this._feedbackKind = "success";
+            this._feedback = "✅ تم تحويل نتائج الاستطلاع إلى سؤال رسمي داخل بنك «تحدي الجمهور»!";
+            showToast("🎉 تم نشر السؤال رسمياً في بنك تحدي الجمهور!", "success");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تحويل الاستطلاع إلى سؤال رسمي.");
+            this._render();
+          }
+        });
+      });
+
+      this._el.querySelectorAll("[data-toggle-survey]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!window.SeenJeemFamilyFeudSync) return;
+          btn.disabled = true;
+          try {
+            await window.SeenJeemFamilyFeudSync.updateSurveyStatus(btn.dataset.toggleSurvey, btn.dataset.nextStatus);
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تحديث حالة الاستطلاع.");
+            this._render();
+          }
+        });
+      });
+
+      this._el.querySelectorAll("[data-delete-survey]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!window.SeenJeemFamilyFeudSync) return;
+          btn.disabled = true;
+          try {
+            await window.SeenJeemFamilyFeudSync.deleteSurvey(btn.dataset.deleteSurvey);
+            showToast("🗑️ تم حذف الاستطلاع.", "info");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر حذف الاستطلاع.");
+            this._render();
+          }
+        });
+      });
+    }
+  }
+
+  /* =========================================================
+     6) نافذة تصويت الجمهور «شارك في استطلاع الميدان» (Feud Surveys)
+     ========================================================= */
+  class FeudSurveyModalController {
+    constructor() {
+      this._el = null;
+      this._loading = false;
+      this._surveys = [];
+      this._error = "";
+      this._savedIds = new Set();
+    }
+
+    async open() {
+      this._el = ensureModalRoot("al-maidan-feud-survey-modal", "platform-modal-overlay");
+      this._el.classList.add("open");
+      this._el.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      await this.refresh();
+    }
+
+    close() {
+      if (this._el) {
+        this._el.classList.remove("open");
+        this._el.setAttribute("aria-hidden", "true");
+      }
+      if (!document.querySelector(".modal-overlay.open")) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    async refresh() {
+      this._loading = true;
+      this._error = "";
+      this._render();
+      try {
+        if (!window.SeenJeemFamilyFeudSync || typeof window.SeenJeemFamilyFeudSync.listSurveys !== "function") {
+          throw new Error("خدمة الاستطلاعات غير متاحة حالياً.");
+        }
+        const res = await window.SeenJeemFamilyFeudSync.listSurveys();
+        this._surveys = (res.list || []).filter((s) => s.status === "active");
+      } catch (err) {
+        this._error = friendlyErr(err, "تعذّر تحميل أسئلة استطلاع الأسبوع حالياً.");
+      } finally {
+        this._loading = false;
+        this._render();
+      }
+    }
+
+    _render() {
+      if (!this._el) return;
+      const packs =
+        window.SeenJeemFamilyFeudBank && Array.isArray(window.SeenJeemFamilyFeudBank.FEUD_PACKS)
+          ? window.SeenJeemFamilyFeudBank.FEUD_PACKS
+          : [];
+
+      const bodyHtml = this._loading
+        ? `<div class="platform-empty-box">⏳ جاري تحميل أسئلة استطلاع الأسبوع...</div>`
+        : this._error
+          ? `<div class="bank-feedback-box is-error">${escapeHtml(this._error)}</div>`
+          : this._surveys.length === 0
+            ? `<div class="platform-empty-box">
+                 🗳️ لا توجد أسئلة استطلاع مفتوحة هذا الأسبوع حالياً — ترقّب استطلاع الأسبوع القادم لتظهر إجاباتك في «تحدي الجمهور»!
+               </div>`
+            : `<div class="feud-surveys-list">
+                 ${this._surveys
+                   .map((sv) => {
+                     const pk = packs.find((p) => p.id === sv.pack);
+                     const voted = Boolean(sv.myAnswer) || this._savedIds.has(sv.id);
+                     return `
+                       <form class="feud-survey-card" data-survey-vote-form="${escapeHtml(sv.id)}">
+                         <div class="feud-survey-meta">
+                           <span class="ff-round-pill">${pk ? `${escapeHtml(pk.icon)} ${escapeHtml(pk.shortLabel || pk.label)}` : "🗳️ استطلاع الأسبوع"}</span>
+                           <span class="platform-muted-note">👥 ${sv.responseCount} مشاركة</span>
+                         </div>
+                         <h4 class="feud-survey-q">${escapeHtml(sv.question)}</h4>
+                         <div class="feud-survey-form-row">
+                           <input type="text" name="answer" class="text-input" maxlength="60" required placeholder="اكتب أول إجابة تخطر ببالك (كلمة أو كلمتين)..." value="${escapeHtml(sv.myAnswer || "")}" />
+                           <button type="submit" class="btn btn-primary btn-sm">${voted ? "✅ تحديث إجابتي" : "🗳️ أرسل إجابتي"}</button>
+                         </div>
+                         ${voted ? `<div class="platform-muted-note" style="color:#34d399;margin-top:6px;">✓ تم حفظ مشاركتك في هذا الاستطلاع!</div>` : ""}
+                       </form>
+                     `;
+                   })
+                   .join("")}
+               </div>`;
+
+      this._el.innerHTML = `
+        <div class="modal-card platform-modal-card">
+          <div class="bank-modal-header">
+            <div class="bank-modal-title-group">
+              <h2 class="bank-modal-title"><span>🗳️</span> شارك في استطلاع الميدان</h2>
+              <p class="bank-sources-summary">أجب على أسئلة استطلاع الأسبوع لتدخل إجابات الجمهور الحقيقية في طور «تحدي الجمهور»!</p>
+            </div>
+            <button type="button" id="btn-close-feud-survey" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
+          </div>
+          <div class="bank-modal-scroll-body platform-modal-body">
+            ${bodyHtml}
+          </div>
+        </div>
+      `;
+
+      const closeBtn = this._el.querySelector("#btn-close-feud-survey");
+      if (closeBtn) closeBtn.addEventListener("click", () => this.close());
+      this._el.onclick = (e) => {
+        if (e.target === this._el) this.close();
+      };
+
+      this._el.querySelectorAll("[data-survey-vote-form]").forEach((form) => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const surveyId = form.dataset.surveyVoteForm;
+          const answer = (new FormData(form).get("answer") || "").toString().trim();
+          const btn = form.querySelector("button[type='submit']");
+          if (!answer) return;
+          if (btn) btn.disabled = true;
+          try {
+            const prof =
+              window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.getState === "function"
+                ? window.SeenJeemCloudSync.getState().user
+                : null;
+            await window.SeenJeemFamilyFeudSync.submitSurveyResponse(
+              surveyId,
+              answer,
+              (prof && prof.displayName) || "زائر"
+            );
+            this._savedIds.add(surveyId);
+            showToast("🗳️ شكراً لمشاركتك! تم تسجيل إجابتك في استطلاع الميدان.", "success");
+            await this.refresh();
+          } catch (err) {
+            showToast(friendlyErr(err, "تعذّر حفظ إجابتك حالياً."), "error");
+            if (btn) btn.disabled = false;
+          }
+        });
+      });
     }
   }
 
@@ -1113,4 +1470,5 @@
   window.AlMaidanSuggestModal = new SuggestCategoryModalController();
   window.AlMaidanNotificationsUI = new NotificationsUIController();
   window.AlMaidanAdminDashboard = new AdminDashboardController();
+  window.AlMaidanFeudSurveyModal = new FeudSurveyModalController();
 })();

@@ -180,13 +180,16 @@
         name: this.playerName,
         team: this.teamIdx,
         teamIdx: this.teamIdx,
-        roundKey: this.publicState.roundKey || ""
+        roundKey: this.publicState.roundKey || "",
+        openedAt: Number(this.publicState.buzzOpenedAt) || 0
       });
 
       this.buzzPending = false;
       if (res && res.won) {
         this._safeVibrate([80, 40, 120]);
-        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playBuzzerWin === "function") {
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playFeudBuzzer === "function") {
+          window.SeenJeemAudio.playFeudBuzzer();
+        } else if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playBuzzerWin === "function") {
           window.SeenJeemAudio.playBuzzerWin();
         }
       }
@@ -305,19 +308,20 @@
             </div>
           </section>
         `;
-      } else if (phase === "faceoff") {
-        const winner = this.buzzerWinner;
+      } else if (phase === "faceoff" || phase === "play_or_pass") {
+        const winner = this.buzzerWinner || pub.buzzWinner;
         const hasWinner = Boolean(winner && winner.uid);
-        const isLocked = hasWinner || pub.buzzOpen === false;
+        const isLocked = hasWinner || pub.buzzOpen === false || phase === "play_or_pass";
         const iWon = Boolean(hasWinner && winner.uid === myUid);
         const winnerName = (winner && winner.name) || (pub.buzzWinner && pub.buzzWinner.name) || "";
         const rawWinnerTeam =
           winner && (winner.teamIdx !== undefined ? winner.teamIdx : winner.team);
         const winnerTeamIdx = rawWinnerTeam !== null && rawWinnerTeam !== undefined ? Number(rawWinnerTeam) : 0;
+        const msStr = winner && winner.reactionMs != null ? ` (${winner.reactionMs}ms)` : "";
 
         mainBody = `
           <section class="pl-card fp-faceoff-card">
-            <div class="ff-phase-tag">⚡ المواجهة — الجولة ${pub.roundNumber || 1} / ${pub.totalRounds || 5}${pub.multiplier > 1 ? " (x2!)" : ""}</div>
+            <div class="ff-phase-tag">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة"} — الجولة ${pub.roundNumber || 1} / ${pub.totalRounds || 4}${pub.multiplier > 1 ? ` (×${pub.multiplier}!)` : ""}</div>
             <h2 class="fp-question-title">${escapeHtml(pub.question || "")}</h2>
             ${
               !isLocked
@@ -332,7 +336,7 @@
                   ? `
                     <div class="fp-buzz-result is-win">
                       <div class="fp-buzz-res-ico">🎉</div>
-                      <strong>أنت الأسرع!</strong>
+                      <strong>أنت الأسرع!${escapeHtml(msStr)}</strong>
                       <span>قدّم إجابتك للمقدم الآن!</span>
                     </div>
                   `
@@ -340,10 +344,36 @@
                     <div class="fp-buzz-result is-locked">
                       <div class="fp-buzz-res-ico">🔒</div>
                       <strong>تم قفل الجرس!</strong>
-                      <span>${winnerName ? `سبقك ${escapeHtml(winnerName)} (${escapeHtml(teamNames[winnerTeamIdx])})` : "الجرس مقفل حالياً"}</span>
+                      <span>${winnerName ? `سبقك ${escapeHtml(winnerName)} (${escapeHtml(teamNames[winnerTeamIdx])})${escapeHtml(msStr)}` : "الجرس مقفل حالياً"}</span>
                     </div>
                   `
             }
+          </section>
+        `;
+      } else if (phase === "fast_money" && pub.fastMoney) {
+        const fm = pub.fastMoney;
+        mainBody = `
+          <section class="pl-card fp-board-mirror">
+            <div class="ff-phase-tag">⚡ الجولة السريعة (Fast Money) • ⏱️ ${fm.timeLeft || 0}ث</div>
+            <div class="fp-mini-scores">
+              <div class="fp-mini-team is-team-0"><span>الفريق</span><strong>${escapeHtml(fm.teamName || "")}</strong></div>
+              <div class="fp-mini-pot"><span>المجموع / ${fm.target || 200}</span><strong>${fm.visibleTotal || 0}</strong></div>
+            </div>
+            ${fm.duplicateFlash ? `<div class="ff-steal-banner">🔁 إجابة مكررة! غيّر الإجابة فوراً!</div>` : ""}
+            <div class="fp-answers-list">
+              ${(fm.questions || [])
+                .map((_q, idx) => {
+                  const a1 = (fm.p1Answers || [])[idx] || {};
+                  const a2 = (fm.p2Answers || [])[idx] || {};
+                  return `
+                    <div class="fp-ans-row${a1.revealed || a2.revealed ? " is-revealed" : ""}">
+                      <span class="fp-ans-rank">${idx + 1}</span>
+                      <span class="fp-ans-text">${a1.revealed ? `${escapeHtml(a1.text || "—")} (${a1.points})` : "••••"} | ${a2.revealed ? `${escapeHtml(a2.text || "—")} (${a2.points})` : "••••"}</span>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
           </section>
         `;
       } else if (phase === "board" || phase === "steal" || phase === "round_end") {

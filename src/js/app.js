@@ -16637,6 +16637,12 @@
       }
       return;
     }
+    if (urlMode === "feud-host") {
+      if (window.SeenJeemFamilyFeudHostView && typeof window.SeenJeemFamilyFeudHostView.init === "function") {
+        window.SeenJeemFamilyFeudHostView.init();
+      }
+      return;
+    }
 
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
@@ -16884,6 +16890,7 @@
     bindModalTrigger("btn-floating-bug-report", () => window.AlMaidanBugReportModal && window.AlMaidanBugReportModal.open());
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
+    bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
   }
 
   if (document.readyState === "loading") {

@@ -350,13 +350,37 @@
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
         },
+        "hostSecret": {
+          ".read": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+        },
+        "hostPinLookup": {
+          ".read": false,
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          "$pin": {
+            ".read": "auth != null"
+          }
+        },
         "publicState": {
           ".read": "auth != null",
           ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
         },
         "hostPrivate": {
           ".read": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
-          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+          ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid",
+          "$token": {
+            ".read": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (root.child('feudRooms').child($roomCode).child('hostSecret/token').exists() && root.child('feudRooms').child($roomCode).child('hostSecret/token').val() === $token))",
+            ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
+          }
+        },
+        "hostCommands": {
+          "$token": {
+            ".read": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (root.child('feudRooms').child($roomCode).child('hostSecret/token').exists() && root.child('feudRooms').child($roomCode).child('hostSecret/token').val() === $token))",
+            ".write": "auth != null && (root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid || (root.child('feudRooms').child($roomCode).child('hostSecret/token').exists() && root.child('feudRooms').child($roomCode).child('hostSecret/token').val() === $token))",
+            "$cmdId": {
+              ".validate": "!newData.exists() || (newData.hasChildren(['type', 'sentAt']) && newData.child('type').isString())"
+            }
+          }
         },
         "buzzerWinner": {
           ".read": "auth != null",
@@ -379,6 +403,27 @@
             ".write": "auth != null && root.child('feudRooms').child($roomCode).child('meta/ownerUid').val() === auth.uid"
           }
         }
+      }
+    },
+    "feudSurveys": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "$surveyId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        "responses": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || auth.uid === $uid)",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'answer', 'createdAt']) && newData.child('uid').val() === auth.uid && newData.child('answer').isString() && newData.child('answer').val().length >= 1 && newData.child('answer').val().length <= 60)"
+          }
+        }
+      }
+    },
+    "feudBank": {
+      "questions": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
       }
     },
     "appConfig": {

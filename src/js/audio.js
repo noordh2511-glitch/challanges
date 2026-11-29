@@ -332,6 +332,44 @@
       this.playTone({ freq: 260, freqEnd: 190, duration: 0.16, type: "sawtooth", volume: 0.095, delay: 0, category: "uiEffects" });
     }
 
+    /** رنين كشف إجابة صحيحة على لوحة «تحدي الجمهور» (Classic Family Feud Ding!) */
+    playFeudDing() {
+      this.playTone({ freq: 880, duration: 0.12, type: "sine", volume: 0.14, delay: 0, category: "celebrations" });
+      this.playTone({ freq: 1318.51, duration: 0.34, type: "triangle", volume: 0.15, delay: 0.06, category: "celebrations" });
+      this.playTone({ freq: 1760, duration: 0.22, type: "sine", volume: 0.075, delay: 0.08, category: "celebrations" });
+    }
+
+    /** صوت الخطأ الثقيل المميز (Buzz X) لطور «تحدي الجمهور» */
+    playFeudStrikeX() {
+      this.playTone({ freq: 155, freqEnd: 122, duration: 0.38, type: "sawtooth", volume: 0.16, delay: 0, category: "uiEffects" });
+      this.playTone({ freq: 118, freqEnd: 92, duration: 0.42, type: "square", volume: 0.11, delay: 0.02, category: "uiEffects" });
+    }
+
+    /** صوت تنبيه الإجابة المكررة (Eh-Eh!) في الجولة السريعة Fast Money */
+    playFeudDuplicate() {
+      this.playTone({ freq: 310, freqEnd: 245, duration: 0.13, type: "sawtooth", volume: 0.15, delay: 0, category: "uiEffects" });
+      this.playTone({ freq: 195, freqEnd: 155, duration: 0.13, type: "square", volume: 0.1, delay: 0, category: "uiEffects" });
+      this.playTone({ freq: 280, freqEnd: 215, duration: 0.18, type: "sawtooth", volume: 0.16, delay: 0.16, category: "uiEffects" });
+      this.playTone({ freq: 175, freqEnd: 135, duration: 0.18, type: "square", volume: 0.11, delay: 0.16, category: "uiEffects" });
+    }
+
+    /** صوت الجرس المميز في مواجهة «تحدي الجمهور» (Face-Off Buzzer) */
+    playFeudBuzzer() {
+      this.playTone({ freq: 587.33, duration: 0.09, type: "triangle", volume: 0.14, delay: 0, category: "uiEffects" });
+      this.playTone({ freq: 880, duration: 0.12, type: "square", volume: 0.11, delay: 0.05, category: "uiEffects" });
+      this.playTone({ freq: 1174.66, duration: 0.24, type: "sine", volume: 0.14, delay: 0.1, category: "uiEffects" });
+    }
+
+    /** تكتكة آخر 5 ثوانٍ في الجولة السريعة Fast Money */
+    playFastMoneyTick(secondsLeft = 5) {
+      const s = Math.max(1, Math.min(5, Math.floor(Number(secondsLeft) || 5)));
+      const freq = 760 + (6 - s) * 85;
+      this.playTone({ freq, duration: 0.065, type: "triangle", volume: 0.12, delay: 0, category: "timerTicks" });
+      if (s <= 2) {
+        this.playTone({ freq: freq + 120, duration: 0.05, type: "sine", volume: 0.09, delay: 0.45, category: "timerTicks" });
+      }
+    }
+
     /** نغمة تصاعدية نشيطة عند تفعيل وسيلة مساعدة / تبديل السؤال */
     playLifeline() {
       this.playTone({ freq: 523.25, duration: 0.11, type: "triangle", volume: 0.11, delay: 0, category: "uiEffects" });

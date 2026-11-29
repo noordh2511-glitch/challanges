@@ -60,6 +60,8 @@
   <div id="quiz-race-player-root" class="player-view-root quiz-race-player-root" hidden aria-hidden="true"></div>
   <!-- واجهة هاتف اللاعب لطور «تحدي الجمهور» (?mode=feud-player) -->
   <div id="feud-player-root" class="player-view-root feud-player-root" hidden aria-hidden="true"></div>
+  <!-- واجهة تحكم المقدم لطور «تحدي الجمهور» (?mode=feud-host) -->
+  <div id="feud-host-root" class="player-view-root feud-host-root" hidden aria-hidden="true"></div>
 
   <!-- =========================================================
        الشاشة الأولى: بوابة الألعاب الرئيسية + شاشة إعداد «سين جيم» المنفصلة (Pack 16)
@@ -300,6 +302,14 @@
             <div class="hub-quick-text">
               <strong>اقتراح فئة جديدة</strong>
               <span>اقترح فئة ونُشعرك فور إضافتها</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-open-feud-survey" class="hub-quick-card">
+            <span class="hub-quick-icon" aria-hidden="true">🗳️</span>
+            <div class="hub-quick-text">
+              <strong>شارك في استطلاع الميدان</strong>
+              <span>أجب على أسئلة الأسبوع لطور تحدي الجمهور</span>
             </div>
           </button>
 
@@ -3393,10 +3403,13 @@
             طور «تحدي الجمهور» — أشهر إجابات الناس
           </h2>
           <p class="bank-sources-summary">
-            مواجهة جرس سريعة عبر الهواتف (أو بجهاز واحد)، لوحة إجابات ثلاثية الأبعاد، نظام الأخطاء والسرقة، وجولة أخيرة مضاعفة x2!
+            مواجهة جرس بالميلي ثانية (هواتف أو A/L)، وضع المقدم المنفصل بـ QR، الأخطاء والسرقة، مضاعفات ×2 و×3، والجولة السريعة Fast Money!
           </p>
         </div>
         <div class="bara-header-actions">
+          <button type="button" id="btn-feud-mute-toggle" class="btn btn-secondary btn-xs" aria-pressed="false" title="كتم أو تفعيل المؤثرات الصوتية">
+            🔊 الصوت
+          </button>
           <button type="button" id="btn-feud-full-display" class="btn btn-gold-outline btn-xs" title="وضع العرض الكامل للتلفزيون">
             📺 وضع العرض الكامل
           </button>
@@ -3464,6 +3477,7 @@
   <script src="src/js/quizRacePlayerView.js"></script>
   <script src="src/js/familyFeudMode.js"></script>
   <script src="src/js/familyFeudPlayerView.js"></script>
+  <script src="src/js/familyFeudHostView.js"></script>
   <script src="src/js/audioChallengeMode.js"></script>
   <script src="src/js/tournamentMode.js"></script>
   <script src="src/js/customPackBuilder.js"></script>

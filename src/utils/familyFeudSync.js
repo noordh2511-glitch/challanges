@@ -1,34 +1,49 @@
 /**
  * محرك المزامنة اللاسلكية لطور «تحدي الجمهور» (Family Feud) عبر Firebase Realtime Database
- * المسار المعزول: /feudRooms/{roomCode}
- * - متوافق حرفياً مع قواعد أمان Firebase:
- *   1) استدعاء ensureAuth / signInAnonymously قبل أي قراءة أو كتابة والتأكد من وجود auth.currentUser.uid
- *   2) إنشاء الغرفة على خطوتين: أولاً set على feudRooms/{roomCode}/meta، ثم set على publicState و hostPrivate
- *   3) بيانات اللاعب في feudRooms/{roomCode}/players/{uid} تحتوي على { uid, name, team } (طول name من 1 إلى 28)
- *   4) ضغطة الجرس في feudRooms/{roomCode}/buzzerWinner عبر runTransaction مع uid: auth.currentUser.uid
- * - تنظيف كامل لجميع مستمعي Firebase عند الخروج من الغرفة
- * - حماية جلسة تسجيل الدخول بحساب Google (لا يستدعي signInAnonymously إلا إذا كان currentUser === null)
+ * - /feudRooms/{roomCode}:
+ *   1) meta: { ownerUid, createdAt, joinLocked, hostMode }
+ *   2) hostSecret: { token, pin } (محمي للمالك فقط) + hostPinLookup/{pin}: { token }
+ *   3) publicState: حالة اللوحة غير المسربة (تُعرض على التلفزيون وهواتف اللاعبين)
+ *   4) hostPrivate/{token}: الإجابات الكاملة وبيانات الجولة السريعة المكشوفة للمقدم فقط
+ *   5) hostCommands/{token}/{cmdId}: أوامر التحكم اللحظية من هاتف المقدم إلى الشاشة الرئيسية
+ *   6) buzzerWinner: ضغطة الجرس الذرية بدقة الميلي ثانية عبر runTransaction
+ *   7) players/{uid}: قائمة اللاعبين المنضمين وفرقهم
+ * - /feudSurveys/{surveyId}: استطلاعات تصويت الجمهور الحقيقي + إجابات الزوار (/responses/{uid})
+ * - /feudBank/questions/{qId}: الأسئلة الرسمية المحوّلة من استطلاعات الجمهور
  */
 (function () {
   "use strict";
 
   const FIREBASE_SDK_VER = "10.14.1";
-  const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // 4 أحرف إنجليزية واضحة بدون O و I
+  const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const OWNED_ROOMS_KEY = "feud-owned-rooms-v1";
   const STALE_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
-  function generateRoomCode() {
-    const bytes = new Uint8Array(4);
+  function randomFromAlphabet(alphabet, len) {
+    const bytes = new Uint8Array(len);
     if (window.crypto && window.crypto.getRandomValues) {
       window.crypto.getRandomValues(bytes);
     } else {
-      for (let i = 0; i < 4; i++) bytes[i] = Math.floor(Math.random() * 256);
+      for (let i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
     }
     let out = "";
-    for (let i = 0; i < 4; i++) {
-      out += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
+    for (let i = 0; i < len; i++) {
+      out += alphabet[bytes[i] % alphabet.length];
     }
     return out;
+  }
+
+  function generateRoomCode() {
+    return randomFromAlphabet(ROOM_ALPHABET, 4);
+  }
+
+  function generateHostToken() {
+    return randomFromAlphabet(TOKEN_ALPHABET, 22);
+  }
+
+  function generateHostPin() {
+    return randomFromAlphabet("0123456789", 4);
   }
 
   function sanitizeKey(raw) {
@@ -56,6 +71,20 @@
       return u.toString();
     } catch (_err) {
       return `?mode=feud-player&room=${roomCode || ""}`;
+    }
+  }
+
+  function buildFeudHostUrl(roomCode, hostToken) {
+    try {
+      const u = new URL(window.location.href);
+      u.search = "";
+      u.hash = "";
+      u.searchParams.set("mode", "feud-host");
+      if (roomCode) u.searchParams.set("room", roomCode);
+      if (hostToken) u.searchParams.set("token", hostToken);
+      return u.toString();
+    } catch (_err) {
+      return `?mode=feud-host&room=${roomCode || ""}&token=${hostToken || ""}`;
     }
   }
 
@@ -111,13 +140,16 @@
       this._uid = null;
       this._activeConfigSignature = "";
       this._unsubs = [];
-      this._role = null; // "master" | "player" | null
+      this._role = null; // "master" | "player" | "remote-host" | null
       this.roomCode = "";
+      this.hostToken = "";
+      this.hostPin = "";
       this.connected = false;
       this._lastPublicSig = "";
       this._lastHostPrivateSig = "";
-      this._lastPlayerProfile = null; // { name, team, teamIdx }
+      this._lastPlayerProfile = null;
       this._kicked = false;
+      this._handledCommandIds = new Set();
     }
 
     isConfigured() {
@@ -136,6 +168,10 @@
       return roomCode ? buildFeudPlayerUrl(roomCode) : "";
     }
 
+    getHostUrl(roomCode = this.roomCode, token = this.hostToken) {
+      return roomCode && token ? buildFeudHostUrl(roomCode, token) : "";
+    }
+
     async _loadSdk() {
       if (this._sdk) return this._sdk;
       const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
@@ -148,12 +184,6 @@
       return this._sdk;
     }
 
-    /**
-     * نفس آلية المصادقة المستخدمة في quickRooms و quizRaceRooms:
-     * - تشارك تطبيق المضيف لحماية جلسة تسجيل الدخول بحساب Google
-     * - تستدعي signInAnonymously فقط عند auth.currentUser === null
-     * - تتحقق صراحةً من وجود auth.currentUser.uid قبل السماح بأي قراءة أو كتابة
-     */
     async ensureAuth(roleTag = "host") {
       const cfg = window.SeenJeemFirebaseConfig ? window.SeenJeemFirebaseConfig.getConfig() : null;
       if (!window.SeenJeemFirebaseConfig || !window.SeenJeemFirebaseConfig.isValidConfig(cfg)) {
@@ -187,7 +217,6 @@
       if (typeof this._auth.authStateReady === "function") {
         await this._auth.authStateReady();
       }
-      // نقطة حرجة: لا نستدعي signInAnonymously إلا عند auth.currentUser === null حمايةً لجلسة Google
       let cred = null;
       if (this._auth.currentUser === null) {
         cred = await sdk.authMod.signInAnonymously(this._auth);
@@ -257,16 +286,16 @@
     }
 
     /**
-     * إنشاء غرفة جديدة للمقدّم (رمز من 4 أحرف إنجليزية)
-     * - أولاً: كتابة feudRooms/{roomCode}/meta وانتظار اكتمالها
-     * - ثانياً: كتابة feudRooms/{roomCode}/publicState و hostPrivate (إن وُجدت)
+     * إنشاء غرفة جديدة (الشاشة الرئيسية / المضيف) مع توليد Host Token + Host PIN
      */
     async createRoom({
+      hostMode = false,
       initialPublicState = {},
       initialHostPrivate = null,
       onPlayers = null,
       onBuzzerWinner = null,
       onBuzzLock = null,
+      onHostCommand = null,
       onConnectionState = null
     } = {}) {
       if (this.isActive()) {
@@ -276,7 +305,7 @@
       }
 
       const { sdk, db, uid } = await this.ensureAuth("host");
-      const { ref, set, get, onValue } = sdk.dbMod;
+      const { ref, set, get, onValue, remove } = sdk.dbMod;
 
       let roomCode = generateRoomCode();
       for (let i = 0; i < 6; i++) {
@@ -289,16 +318,25 @@
         }
       }
 
+      const hostToken = generateHostToken();
+      const hostPin = generateHostPin();
       const basePath = `feudRooms/${roomCode}`;
 
-      // الخطوة 1: كتابة meta فقط أولاً وانتظار اكتمالها لتفعيل ملكية الغرفة في قواعد الأمان
+      // الخطوة 1: إنشاء meta لتفعيل ملكية الغرفة
       await set(ref(db, `${basePath}/meta`), {
         ownerUid: uid,
         createdAt: Date.now(),
-        joinLocked: false
+        joinLocked: false,
+        hostMode: Boolean(hostMode)
       });
 
-      // الخطوة 2: بعد نجاح كتابة meta، كتابة publicState و hostPrivate (إن وُجدت)
+      // الخطوة 2: تخزين السر (token + pin) للتحكم الآمن من هاتف المقدم
+      try {
+        await set(ref(db, `${basePath}/hostSecret`), { token: hostToken, pin: hostPin });
+        await set(ref(db, `${basePath}/hostPinLookup/${hostPin}`), { token: hostToken });
+      } catch (_secErr) {}
+
+      // الخطوة 3: كتابة publicState و hostPrivate/{token}
       const cleanState = stripUndefined(initialPublicState);
       await set(ref(db, `${basePath}/publicState`), cleanState);
 
@@ -306,15 +344,23 @@
       if (initialHostPrivate && typeof initialHostPrivate === "object") {
         const cleanPrivate = stripUndefined(initialHostPrivate);
         try {
-          await set(ref(db, `${basePath}/hostPrivate`), cleanPrivate);
+          await set(ref(db, `${basePath}/hostPrivate/${hostToken}`), cleanPrivate);
           this._lastHostPrivateSig = JSON.stringify(cleanPrivate);
-        } catch (_err) {}
+        } catch (_err) {
+          // fallback لقواعد أقدم إن لم تُنشر بعد
+          try {
+            await set(ref(db, `${basePath}/hostPrivate`), cleanPrivate);
+          } catch (_err2) {}
+        }
       }
 
       this._role = "master";
       this.roomCode = roomCode;
+      this.hostToken = hostToken;
+      this.hostPin = hostPin;
       this.connected = true;
       this._lastPublicSig = JSON.stringify(cleanState);
+      this._handledCommandIds = new Set();
       recordOwnedRoom(roomCode, uid);
 
       this._watchConnected(sdk, db, onConnectionState);
@@ -340,11 +386,41 @@
         )
       );
 
+      // الاستماع لأوامر هاتف المقدم عبر hostCommands/{hostToken}
+      this._unsubs.push(
+        onValue(
+          ref(db, `${basePath}/hostCommands/${hostToken}`),
+          (snap) => {
+            const cmds = snap.val();
+            if (!cmds || typeof cmds !== "object") return;
+            const entries = Object.entries(cmds).sort(
+              (a, b) => (Number(a[1] && a[1].sentAt) || 0) - (Number(b[1] && b[1].sentAt) || 0)
+            );
+            entries.forEach(([cmdId, cmd]) => {
+              if (!cmd || typeof cmd !== "object" || this._handledCommandIds.has(cmdId)) return;
+              this._handledCommandIds.add(cmdId);
+              if (this._handledCommandIds.size > 200) {
+                const first = this._handledCommandIds.values().next().value;
+                this._handledCommandIds.delete(first);
+              }
+              remove(ref(db, `${basePath}/hostCommands/${hostToken}/${cmdId}`)).catch(() => {});
+              if (typeof onHostCommand === "function") {
+                onHostCommand(cmd, cmdId);
+              }
+            });
+          },
+          () => {}
+        )
+      );
+
       this._cleanupStaleOwnedRooms(sdk, db, roomCode).catch(() => {});
 
       return {
         roomCode,
+        hostToken,
+        hostPin,
         playerUrl: buildFeudPlayerUrl(roomCode),
+        hostUrl: buildFeudHostUrl(roomCode, hostToken),
         uid
       };
     }
@@ -369,13 +445,13 @@
       this._lastHostPrivateSig = sig;
       try {
         const { sdk, db } = await this.ensureAuth("host");
-        await sdk.dbMod.set(sdk.dbMod.ref(db, `feudRooms/${this.roomCode}/hostPrivate`), clean);
+        const path = this.hostToken
+          ? `feudRooms/${this.roomCode}/hostPrivate/${this.hostToken}`
+          : `feudRooms/${this.roomCode}/hostPrivate`;
+        await sdk.dbMod.set(sdk.dbMod.ref(db, path), clean);
       } catch (_err) {}
     }
 
-    /**
-     * تصفير الفائز بالجرس في feudRooms/{roomCode}/buzzerWinner لفتح جولة مواجهة جديدة
-     */
     async clearBuzzerWinner() {
       if (this._role !== "master" || !this.roomCode) return;
       try {
@@ -384,9 +460,6 @@
       } catch (_err) {}
     }
 
-    /**
-     * واجهة متوافقة مع الاستدعاءات السابقة (تصفّر buzzerWinner عند فتح/إغلاق المواجهة)
-     */
     async setBuzzLockState({ locked = false } = {}) {
       if (this._role !== "master" || !this.roomCode) return;
       if (!locked) {
@@ -426,14 +499,136 @@
       }
       this._role = null;
       this.roomCode = "";
+      this.hostToken = "";
+      this.hostPin = "";
       this.connected = false;
       this._lastPublicSig = "";
       this._lastHostPrivateSig = "";
+      this._handledCommandIds.clear();
     }
 
-    /**
-     * انضمام لاعب لغرفة قائمة عبر رمز الغرفة (4 أحرف)
-     */
+    /* =========================================================
+       اتصال هاتف المقدم (Host Controller عبر QR Token أو Host PIN)
+       ========================================================= */
+    async joinAsRemoteHost(
+      rawCode,
+      { token = "", pin = "", onPublicState, onHostPrivate, onPlayers, onBuzzerWinner, onConnectionState } = {}
+    ) {
+      const cleanCode = String(rawCode || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+      if (cleanCode.length !== 4) {
+        throw new Error("يرجى إدخال رمز الغرفة المكوّن من 4 أحرف إنجليزية.");
+      }
+
+      this.disconnect();
+      const { sdk, db, uid } = await this.ensureAuth("remote-host");
+      const { ref, get, onValue } = sdk.dbMod;
+
+      const metaSnap = await get(ref(db, `feudRooms/${cleanCode}/meta`));
+      if (!metaSnap.exists()) {
+        throw new Error(`الغرفة «${cleanCode}» غير موجودة أو تم إغلاقها.`);
+      }
+
+      let resolvedToken = String(token || "").trim();
+      const cleanPin = String(pin || "").trim().replace(/[^0-9]/g, "");
+      if (!resolvedToken && cleanPin.length === 4) {
+        const pinSnap = await get(ref(db, `feudRooms/${cleanCode}/hostPinLookup/${cleanPin}`));
+        if (pinSnap.exists() && pinSnap.val() && pinSnap.val().token) {
+          resolvedToken = String(pinSnap.val().token).trim();
+        }
+      }
+      if (!resolvedToken) {
+        throw new Error("رمز حماية المقدم (PIN أو رابط QR) غير صحيح.");
+      }
+
+      // التحقق الفعلي من صلاحية القراءة على hostPrivate/{token}
+      let initialPrivate = null;
+      try {
+        const privSnap = await get(ref(db, `feudRooms/${cleanCode}/hostPrivate/${resolvedToken}`));
+        initialPrivate = privSnap.exists() ? privSnap.val() : {};
+      } catch (_permErr) {
+        throw new Error("تعذّر التحقق من صلاحية المقدم — تأكد من رمز PIN أو أعد مسح QR الخاص بالمقدم.");
+      }
+
+      this._role = "remote-host";
+      this.roomCode = cleanCode;
+      this.hostToken = resolvedToken;
+
+      this._watchConnected(sdk, db, onConnectionState);
+
+      if (typeof onHostPrivate === "function" && initialPrivate) {
+        onHostPrivate(initialPrivate);
+      }
+
+      this._unsubs.push(
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/publicState`),
+          (snap) => {
+            if (typeof onPublicState === "function") onPublicState(snap.val() || null);
+          },
+          () => {}
+        )
+      );
+
+      this._unsubs.push(
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/hostPrivate/${resolvedToken}`),
+          (snap) => {
+            if (typeof onHostPrivate === "function") onHostPrivate(snap.val() || null);
+          },
+          () => {}
+        )
+      );
+
+      this._unsubs.push(
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/players`),
+          (snap) => {
+            if (typeof onPlayers === "function") onPlayers(snap.val() || {});
+          },
+          () => {}
+        )
+      );
+
+      this._unsubs.push(
+        onValue(
+          ref(db, `feudRooms/${cleanCode}/buzzerWinner`),
+          (snap) => {
+            if (typeof onBuzzerWinner === "function") onBuzzerWinner(snap.val() || null);
+          },
+          () => {}
+        )
+      );
+
+      return { roomCode: cleanCode, token: resolvedToken, uid };
+    }
+
+    async sendHostCommand(type, payload = {}) {
+      if (this._role !== "remote-host" || !this.roomCode || !this.hostToken) {
+        return { ok: false, error: "غير متصل بغرفة كمقدم." };
+      }
+      try {
+        const { sdk, db, uid } = await this.ensureAuth("remote-host");
+        const { ref, set } = sdk.dbMod;
+        const cmdId = `c_${Date.now().toString(36)}_${randomFromAlphabet(TOKEN_ALPHABET, 6)}`;
+        const cmdObj = stripUndefined({
+          type: String(type || ""),
+          payload: payload && typeof payload === "object" ? payload : {},
+          uid,
+          sentAt: Date.now()
+        });
+        await set(ref(db, `feudRooms/${this.roomCode}/hostCommands/${this.hostToken}/${cmdId}`), cmdObj);
+        return { ok: true, cmdId };
+      } catch (err) {
+        return { ok: false, error: (err && err.message) || "send-failed" };
+      }
+    }
+
+    /* =========================================================
+       انضمام لاعب للجرس (Player Buzzer)
+       ========================================================= */
     async joinRoom(
       rawCode,
       { onPublicState, onPlayers, onBuzzerWinner, onBuzzLock, onKicked, onConnectionState } = {}
@@ -512,10 +707,6 @@
       return { roomCode: cleanCode, uid };
     }
 
-    /**
-     * تسجيل بيانات اللاعب في feudRooms/{roomCode}/players/{uid}
-     * تحتوي إلزامياً على { uid, name, team } حيث uid === auth.currentUser.uid وطول name بين 1 و 28 حرفاً
-     */
     async registerPlayer({ name, team = null, teamIdx = 0 }) {
       if (this._role !== "player" || !this.roomCode) {
         return { ok: false, error: "لم يتم الاتصال بالغرفة بعد." };
@@ -553,16 +744,17 @@
     }
 
     /**
-     * ضغط الجرس في مرحلة المواجهة داخل feudRooms/{roomCode}/buzzerWinner
-     * باستخدام runTransaction مع uid: auth.currentUser.uid لمنع تضارب الضغطات المتزامنة
+     * ضغط الجرس بدقة الميلي ثانية داخل feudRooms/{roomCode}/buzzerWinner عبر runTransaction
      */
-    async triggerBuzz({ name, team = null, teamIdx = 0, roundKey = "" }) {
+    async triggerBuzz({ name, team = null, teamIdx = 0, roundKey = "", openedAt = 0 }) {
       if (!this.roomCode) {
         return { ok: false, won: false, reason: "not-connected" };
       }
 
       const cleanName = String(name || "لاعب").trim().slice(0, 28) || "لاعب";
       const cleanTeamIdx = normalizeTeamIdx(team !== null && team !== undefined ? team : teamIdx, 0);
+      const clientTs = Date.now();
+      const reactionMs = openedAt && clientTs >= openedAt ? clientTs - openedAt : null;
 
       try {
         const { sdk, db, uid } = await this.ensureAuth("player");
@@ -570,7 +762,6 @@
         const buzzRef = ref(db, `feudRooms/${this.roomCode}/buzzerWinner`);
 
         const txResult = await runTransaction(buzzRef, (current) => {
-          // إذا سبقنا لاعب آخر وسجّل نفسه في buzzerWinner نلغي المعاملة فوراً
           if (current && current.uid) {
             return;
           }
@@ -580,7 +771,8 @@
             team: cleanTeamIdx,
             teamIdx: cleanTeamIdx,
             roundKey: String(roundKey || ""),
-            ts: Date.now()
+            ts: clientTs,
+            reactionMs
           };
         });
 
@@ -590,6 +782,153 @@
       } catch (err) {
         return { ok: false, won: false, reason: (err && err.message) || "tx-error" };
       }
+    }
+
+    /* =========================================================
+       استطلاعات تصويت الجمهور (/feudSurveys و /feudBank/questions)
+       ========================================================= */
+    async listSurveys() {
+      const { sdk, db, uid } = await this.ensureAuth("host");
+      const { ref, get } = sdk.dbMod;
+      const snap = await get(ref(db, "feudSurveys"));
+      const raw = snap.exists() ? snap.val() : {};
+      const list = Object.entries(raw || {})
+        .filter(([, v]) => v && typeof v === "object" && v.question)
+        .map(([id, v]) => {
+          const responsesObj = v.responses && typeof v.responses === "object" ? v.responses : {};
+          const responses = Object.values(responsesObj).filter((r) => r && typeof r.answer === "string" && r.answer.trim());
+          const myResponse = uid && responsesObj[uid] ? responsesObj[uid] : null;
+          return {
+            id,
+            question: String(v.question || "").trim(),
+            pack: String(v.pack || "daily_life").trim(),
+            status: v.status || "active",
+            createdAt: Number(v.createdAt) || 0,
+            publishedQuestionId: v.publishedQuestionId || "",
+            responses,
+            responseCount: responses.length,
+            myAnswer: myResponse ? String(myResponse.answer || "") : ""
+          };
+        })
+        .sort((a, b) => b.createdAt - a.createdAt);
+      return { list, uid };
+    }
+
+    async submitSurveyResponse(surveyId, answerText, playerName = "") {
+      const cleanSurveyId = sanitizeKey(surveyId);
+      const cleanAnswer = String(answerText || "").trim().slice(0, 60);
+      if (!cleanAnswer) {
+        throw new Error("يرجى كتابة إجابة قصيرة أولاً.");
+      }
+      const { sdk, db, uid } = await this.ensureAuth("host");
+      const { ref, set } = sdk.dbMod;
+      await set(ref(db, `feudSurveys/${cleanSurveyId}/responses/${uid}`), {
+        uid,
+        answer: cleanAnswer,
+        playerName: String(playerName || "").trim().slice(0, 28) || "زائر",
+        createdAt: Date.now()
+      });
+      return { ok: true, uid };
+    }
+
+    async createSurvey({ question, pack = "daily_life" }) {
+      const cleanQ = String(question || "").trim().slice(0, 180);
+      if (cleanQ.length < 6) {
+        throw new Error("يرجى كتابة سؤال استطلاع واضح (6 أحرف على الأقل).");
+      }
+      const { sdk, db } = await this.ensureAuth("host");
+      const { ref, set } = sdk.dbMod;
+      const surveyId = `srv_${Date.now().toString(36)}_${randomFromAlphabet(TOKEN_ALPHABET, 4)}`;
+      await set(ref(db, `feudSurveys/${surveyId}`), {
+        id: surveyId,
+        question: cleanQ,
+        pack: String(pack || "daily_life").trim(),
+        status: "active",
+        createdAt: Date.now()
+      });
+      return { ok: true, surveyId };
+    }
+
+    async updateSurveyStatus(surveyId, status) {
+      const cleanId = sanitizeKey(surveyId);
+      const { sdk, db } = await this.ensureAuth("host");
+      const { ref, update } = sdk.dbMod;
+      await update(ref(db, `feudSurveys/${cleanId}`), { status: String(status || "active") });
+      return { ok: true };
+    }
+
+    async deleteSurvey(surveyId) {
+      const cleanId = sanitizeKey(surveyId);
+      const { sdk, db } = await this.ensureAuth("host");
+      const { ref, remove } = sdk.dbMod;
+      await remove(ref(db, `feudSurveys/${cleanId}`));
+      return { ok: true };
+    }
+
+    async publishSurveyToFeudBank({ surveyId, question, pack = "daily_life", answers = [] }) {
+      const cleanQ = String(question || "").trim();
+      const cleanAnswers = (Array.isArray(answers) ? answers : [])
+        .map((a) => ({ text: String(a.text || "").trim(), points: Math.max(1, Math.round(Number(a.points) || 0)) }))
+        .filter((a) => a.text && a.points > 0)
+        .sort((a, b) => b.points - a.points)
+        .slice(0, 6);
+
+      if (!cleanQ || cleanAnswers.length < 4) {
+        throw new Error("يجب توفر 4 إجابات صالحة على الأقل لتحويل الاستطلاع إلى سؤال رسمي.");
+      }
+
+      // توحيد مجموع النقاط إلى 100 بدقة
+      const sum = cleanAnswers.reduce((s, a) => s + a.points, 0);
+      if (sum !== 100 && sum > 0) {
+        let running = 0;
+        for (let i = 0; i < cleanAnswers.length; i++) {
+          if (i === cleanAnswers.length - 1) {
+            cleanAnswers[i].points = Math.max(1, 100 - running);
+          } else {
+            const scaled = Math.max(1, Math.round((cleanAnswers[i].points / sum) * 100));
+            cleanAnswers[i].points = scaled;
+            running += scaled;
+          }
+        }
+        cleanAnswers.sort((a, b) => b.points - a.points);
+      }
+
+      const { sdk, db } = await this.ensureAuth("host");
+      const { ref, set, update } = sdk.dbMod;
+      const qId = `feud-comm-${sanitizeKey(surveyId || Date.now().toString(36))}`;
+      const questionObj = {
+        id: qId,
+        pack: String(pack || "daily_life").trim(),
+        question: cleanQ,
+        answers: cleanAnswers,
+        source: "community",
+        surveyId: String(surveyId || ""),
+        publishedAt: Date.now()
+      };
+
+      await set(ref(db, `feudBank/questions/${qId}`), questionObj);
+      if (surveyId) {
+        await update(ref(db, `feudSurveys/${sanitizeKey(surveyId)}`), {
+          status: "published",
+          publishedQuestionId: qId,
+          publishedAt: Date.now()
+        });
+      }
+
+      if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.addCustomBankQuestion === "function") {
+        window.SeenJeemFamilyFeudBank.addCustomBankQuestion(questionObj);
+      }
+
+      return { ok: true, question: questionObj };
+    }
+
+    async fetchPublishedBankQuestions() {
+      const { sdk, db } = await this.ensureAuth("host");
+      const { ref, get } = sdk.dbMod;
+      const snap = await get(ref(db, "feudBank/questions"));
+      if (!snap.exists()) return [];
+      const raw = snap.val() || {};
+      return Object.values(raw).filter((q) => q && typeof q === "object" && q.id && q.question);
     }
 
     disconnect() {
@@ -604,17 +943,23 @@
       }
       this._role = null;
       this.roomCode = "";
+      this.hostToken = "";
+      this.hostPin = "";
       this.connected = false;
       this._lastPublicSig = "";
       this._lastHostPrivateSig = "";
       this._lastPlayerProfile = null;
       this._kicked = false;
+      this._handledCommandIds.clear();
     }
   }
 
   window.SeenJeemFamilyFeudSync = new FamilyFeudSyncEngine();
   window.SeenJeemFamilyFeudSyncUtils = {
     generateRoomCode,
-    buildFeudPlayerUrl
+    generateHostToken,
+    generateHostPin,
+    buildFeudPlayerUrl,
+    buildFeudHostUrl
   };
 })();

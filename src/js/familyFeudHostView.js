@@ -1,0 +1,432 @@
+/**
+ * شاشة التحكم السرية للمقدم عبر الهاتف (?mode=feud-host&room=XXXX&token=YYYY)
+ * - محمية بـ Host Token (من QR) أو Host PIN (4 أرقام)
+ * - تعرض السؤال وكافة الإجابات ونقاطها مكشوفة للمقدم فقط
+ * - ترسل أوامر لحظية عبر Firebase (/feudRooms/{roomCode}/hostCommands/{token}) للشاشة الرئيسية:
+ *   كشف الإجابات، خطأ (X)، تفعيل السرقة (Steal)، Play/Pass، إعادة الجرس، الجولة السريعة Fast Money، المؤثرات الصوتية
+ */
+(function () {
+  "use strict";
+
+  function escapeHtml(str) {
+    if (typeof str !== "string") return "";
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  class FamilyFeudHostView {
+    constructor() {
+      this.root = null;
+      this.roomCode = "";
+      this.token = "";
+      this.pin = "";
+      this.joined = false;
+      this.connecting = false;
+      this.connected = false;
+      this.errorMessage = "";
+      this.publicState = null;
+      this.hostPrivate = null;
+      this.playersMap = {};
+      this.buzzerWinner = null;
+    }
+
+    init() {
+      this.root = document.getElementById("feud-host-root");
+      if (!this.root) return;
+
+      document.body.classList.add("is-player-view");
+      const setupScreen = document.getElementById("setup-screen");
+      const gameScreen = document.getElementById("game-screen");
+      if (setupScreen) setupScreen.classList.remove("active");
+      if (gameScreen) gameScreen.classList.remove("active");
+      this.root.hidden = false;
+      this.root.setAttribute("aria-hidden", "false");
+
+      const params = new URLSearchParams(window.location.search);
+      this.roomCode = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      this.token = (params.get("token") || "").trim();
+      this.pin = (params.get("pin") || "").trim().replace(/[^0-9]/g, "").slice(0, 4);
+
+      window.addEventListener("pagehide", () => {
+        if (window.SeenJeemFamilyFeudSync) window.SeenJeemFamilyFeudSync.disconnect();
+      });
+
+      this._render();
+
+      if (this.roomCode.length === 4 && (this.token || this.pin.length === 4)) {
+        this._connect(this.roomCode, this.token, this.pin);
+      }
+    }
+
+    async _connect(roomCode, token, pin) {
+      const sync = window.SeenJeemFamilyFeudSync;
+      if (!sync) return;
+      this.connecting = true;
+      this.errorMessage = "";
+      this._render();
+
+      try {
+        const res = await sync.joinAsRemoteHost(roomCode, {
+          token,
+          pin,
+          onPublicState: (st) => {
+            this.publicState = st;
+            this._render();
+          },
+          onHostPrivate: (priv) => {
+            this.hostPrivate = priv;
+            this._render();
+          },
+          onPlayers: (map) => {
+            this.playersMap = map || {};
+            this._render();
+          },
+          onBuzzerWinner: (w) => {
+            this.buzzerWinner = w;
+            this._render();
+          },
+          onConnectionState: (isConn) => {
+            this.connected = isConn;
+            this._render();
+          }
+        });
+        this.roomCode = res.roomCode;
+        this.token = res.token;
+        this.joined = true;
+        this.connecting = false;
+        this._render();
+      } catch (err) {
+        this.connecting = false;
+        this.errorMessage = (err && err.message) || "تعذّر الاتصال بشاشة المقدم، تحقق من الرمز و PIN.";
+        this._render();
+      }
+    }
+
+    async _cmd(type, payload = {}) {
+      const sync = window.SeenJeemFamilyFeudSync;
+      if (!sync || !this.joined) return;
+      if (navigator && typeof navigator.vibrate === "function") {
+        try {
+          navigator.vibrate(25);
+        } catch (_e) {}
+      }
+      await sync.sendHostCommand(type, payload);
+    }
+
+    _render() {
+      if (!this.root) return;
+
+      if (!this.joined) {
+        this.root.innerHTML = `
+          <div class="pl-shell pl-join-shell">
+            <header class="pl-join-hero">
+              <div class="brand-badge"><span class="brand-dot"></span> تحكم المقدم السري</div>
+              <h1 class="pl-brand-title"><span class="brand-highlight">مقدم</span> تحدي الجمهور</h1>
+            </header>
+            <section class="pl-card">
+              <label for="fh-room-input" class="pl-label">🔑 رمز الغرفة (4 أحرف):</label>
+              <input type="text" id="fh-room-input" class="pl-room-input" maxlength="4" value="${escapeHtml(this.roomCode)}" placeholder="KMRV" autocomplete="off" autocapitalize="characters" />
+
+              <label for="fh-pin-input" class="pl-label">🛡️ رمز حماية المقدم (Host PIN):</label>
+              <input type="text" id="fh-pin-input" class="pl-room-input" maxlength="4" value="${escapeHtml(this.pin)}" placeholder="4 أرقام" inputmode="numeric" autocomplete="off" />
+
+              ${this.errorMessage ? `<p class="pl-error-note">⚠️ ${escapeHtml(this.errorMessage)}</p>` : ""}
+
+              <button type="button" id="fh-btn-connect" class="btn btn-primary pl-touch-btn pl-full-btn" ${this.connecting ? "disabled" : ""}>
+                ${this.connecting ? "⏳ جاري التحقق والاتصال..." : "🎛️ دخول لوحة المقدم الآن"}
+              </button>
+            </section>
+          </div>
+        `;
+        const btn = document.getElementById("fh-btn-connect");
+        if (btn) {
+          btn.addEventListener("click", () => {
+            const code = (document.getElementById("fh-room-input")?.value || "").trim().toUpperCase();
+            const pin = (document.getElementById("fh-pin-input")?.value || "").trim();
+            this._connect(code, "", pin);
+          });
+        }
+        return;
+      }
+
+      const pub = this.publicState || {};
+      const priv = this.hostPrivate || {};
+      const phase = pub.phase || "setup";
+      const teamNames = Array.isArray(pub.teamNames) && pub.teamNames.length >= 2 ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
+      const allAnswers = Array.isArray(priv.allAnswers) ? priv.allAnswers : [];
+      const mult = Number(pub.multiplier) || 1;
+      const rosterCount = Object.keys(this.playersMap || {}).length;
+
+      let bodyHtml = "";
+
+      if (phase === "setup") {
+        bodyHtml = `
+          <section class="pl-card bp-center-card">
+            <div class="bp-big-icon">🎛️</div>
+            <h2 class="pl-section-title">أنت متصل كمقدم للغرفة ${escapeHtml(this.roomCode)}</h2>
+            <p class="pl-sub-note">عدد اللاعبين المتصلين بالجرس: <strong>${rosterCount}</strong></p>
+            <button type="button" class="btn btn-primary pl-touch-btn pl-full-btn" data-fh-cmd="START_MATCH">
+              🚀 ابدأ المباراة على الشاشة الرئيسية
+            </button>
+          </section>
+        `;
+      } else if (phase === "faceoff" || phase === "play_or_pass") {
+        const bw = this.buzzerWinner || pub.buzzWinner;
+        const fo = pub.faceOff || {};
+        const activeFaceTeam = fo.awaitingCounter
+          ? fo.secondTeamIdx !== null
+            ? fo.secondTeamIdx
+            : 1
+          : bw
+            ? Number(bw.teamIdx ?? bw.team ?? 0)
+            : 0;
+
+        bodyHtml = `
+          <section class="pl-card">
+            <div class="ff-phase-tag">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</div>
+            <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
+
+            ${
+              phase === "play_or_pass"
+                ? `
+                  <div class="fh-btn-grid">
+                    <button type="button" class="btn btn-primary pl-touch-btn" data-fh-playpass="play">🎯 العب الجولة (Play)</button>
+                    <button type="button" class="btn btn-amber pl-touch-btn" data-fh-playpass="pass">🔄 مرّر للخصم (Pass)</button>
+                  </div>
+                `
+                : `
+                  <div class="fh-buzz-banner">
+                    ${
+                      bw && bw.name
+                        ? `🔔 أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(teamNames[Number(bw.teamIdx ?? bw.team ?? 0)])})${bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : ""}`
+                        : "🔔 الجرس مفتوح للاعبين الآن..."
+                    }
+                  </div>
+                  <div class="fh-btn-grid" style="margin-bottom:10px;">
+                    <button type="button" class="btn btn-danger btn-sm" data-fh-fo-miss="${activeFaceTeam}">❌ إجابة غير موجودة</button>
+                    <button type="button" class="btn btn-amber btn-sm" data-fh-cmd="REOPEN_BUZZ">🔄 إعادة فتح الجرس</button>
+                  </div>
+                  <div class="fh-btn-grid" style="margin-bottom:10px;">
+                    <button type="button" class="btn btn-secondary btn-xs" data-fh-begin-team="0">🔵 بدء مباشر: ${escapeHtml(teamNames[0])}</button>
+                    <button type="button" class="btn btn-secondary btn-xs" data-fh-begin-team="1">🟠 بدء مباشر: ${escapeHtml(teamNames[1])}</button>
+                  </div>
+                `
+            }
+
+            <div class="fh-answers-secret-list">
+              ${allAnswers
+                .map(
+                  (a) => `
+                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
+                  <span class="fh-rank">${a.rank}</span>
+                  <span class="fh-text">${escapeHtml(a.text)}</span>
+                  <span class="fh-pts">${a.points * mult}</span>
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+          </section>
+        `;
+      } else if (phase === "board" || phase === "steal" || phase === "round_end") {
+        const isAwarded = pub.awardedToTeam !== null && pub.awardedToTeam !== undefined;
+        bodyHtml = `
+          <section class="pl-card">
+            <div class="fp-mini-scores">
+              <div class="fp-mini-team is-team-0${pub.activeTeamIdx === 0 ? " is-active" : ""}"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${scores[0]}</strong></div>
+              <div class="fp-mini-pot"><span>النقاط (×${mult})</span><strong>${pub.roundPot || 0}</strong></div>
+              <div class="fp-mini-team is-team-1${pub.activeTeamIdx === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${scores[1]}</strong></div>
+            </div>
+            <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
+            ${phase === "steal" ? `<div class="ff-steal-banner">⚡ حالة السرقة: ${escapeHtml(teamNames[pub.stealTeamIdx] || "")}</div>` : ""}
+
+            <div class="fh-answers-secret-list">
+              ${allAnswers
+                .map(
+                  (a) => `
+                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
+                  <span class="fh-rank">${a.rank}</span>
+                  <span class="fh-text">${escapeHtml(a.text)}</span>
+                  <span class="fh-pts">${a.points * mult}</span>
+                </button>
+              `
+                )
+                .join("")}
+            </div>
+
+            <div class="fh-btn-grid" style="margin-top:12px;">
+              <button type="button" class="btn btn-danger pl-touch-btn" data-fh-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
+                ❌ خطأ (X) (${pub.strikes || 0}/3)
+              </button>
+              <button type="button" class="btn btn-amber pl-touch-btn" data-fh-cmd="ACTIVATE_STEAL" ${phase !== "board" ? "disabled" : ""}>
+                ⚡ تفعيل السرقة
+              </button>
+            </div>
+
+            <div class="fh-btn-grid" style="margin-top:8px;">
+              <button type="button" class="btn btn-primary btn-sm" data-fh-award="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
+              <button type="button" class="btn btn-amber btn-sm" data-fh-award="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+            </div>
+
+            <div class="fh-btn-grid" style="margin-top:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
+              <button type="button" class="btn btn-gold-outline btn-sm" data-fh-cmd="NEXT_ROUND">➡️ الجولة التالية</button>
+            </div>
+          </section>
+        `;
+      } else if (phase === "fast_money" && priv.fastMoneyPrivate) {
+        const fm = priv.fastMoneyPrivate;
+        const activeQ = fm.questions[fm.activeQIdx] || fm.questions[0];
+        const pIdx = fm.subPhase === "p2" ? 1 : 0;
+        const curAns = (pIdx === 0 ? fm.p1Answers : fm.p2Answers)[fm.activeQIdx] || { text: "", points: 0 };
+
+        bodyHtml = `
+          <section class="pl-card">
+            <div class="ff-phase-tag">⚡ الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"} • ⏱️ ${fm.timeLeft}ث</div>
+            ${
+              fm.subPhase !== "reveal"
+                ? `
+                  <div class="fh-q-tabs">
+                    ${fm.questions.map((_q, i) => `<button type="button" class="tactical-opt-btn${fm.activeQIdx === i ? " active" : ""}" data-fh-fm-q="${i}">س${i + 1}</button>`).join("")}
+                  </div>
+                  <h3 class="fp-question-title is-sm">${escapeHtml(activeQ.question)}</h3>
+                  ${
+                    fm.subPhase === "p2" && fm.p1Answers[fm.activeQIdx]?.text
+                      ? `<div class="fh-p1-secret-hint">👁️ إجابة اللاعب الأول (سري لك): <strong>${escapeHtml(fm.p1Answers[fm.activeQIdx].text)}</strong> (${fm.p1Answers[fm.activeQIdx].points})</div>`
+                      : ""
+                  }
+                  <div class="ff-fm-quick-chips" style="margin:10px 0;">
+                    ${activeQ.answers
+                      .map(
+                        (a) =>
+                          `<button type="button" class="quick-filter-chip" data-fh-fm-pick-text="${escapeHtml(a.text)}" data-fh-fm-pick-pts="${a.points}">${escapeHtml(a.text)} (${a.points})</button>`
+                      )
+                      .join("")}
+                  </div>
+                  <div class="fh-fm-inputs">
+                    <input type="text" id="fh-fm-text" class="text-input" placeholder="إجابة مخصصة..." value="${escapeHtml(curAns.text)}" />
+                    <input type="number" id="fh-fm-pts" class="text-input" style="max-width:84px;" min="0" max="100" value="${curAns.points}" />
+                    <button type="button" id="fh-fm-save" class="btn btn-primary btn-sm">✓ حفظ</button>
+                  </div>
+                  <div class="fh-btn-grid" style="margin-top:10px;">
+                    <button type="button" class="btn ${fm.timerRunning ? "btn-amber" : "btn-primary"} btn-sm" data-fh-cmd="${fm.timerRunning ? "FM_PAUSE_TIMER" : "FM_START_TIMER"}">
+                      ${fm.timerRunning ? "⏸️ إيقاف 25ث" : "▶️ بدء 25ث"}
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="FM_RESET_TIMER">🔄 إعادة 25ث</button>
+                  </div>
+                  <div class="fh-btn-grid" style="margin-top:8px;">
+                    ${
+                      fm.subPhase === "p2"
+                        ? `<button type="button" class="btn btn-danger pl-touch-btn" data-fh-cmd="FM_DUPLICATE">🔁 مكررة (Duplicate)</button>
+                           <button type="button" class="btn btn-gold-outline btn-sm" data-fh-cmd="FM_START_REVEAL">🎉 بدء الكشف</button>`
+                        : `<button type="button" class="btn btn-gold-outline pl-touch-btn pl-full-btn" data-fh-cmd="FM_SWITCH_P2">🙈 الانتقال للاعب الثاني</button>`
+                    }
+                  </div>
+                `
+                : `
+                  <div class="fh-btn-grid">
+                    <button type="button" class="btn btn-primary pl-touch-btn" data-fh-cmd="FM_REVEAL_NEXT" ${fm.revealStep >= 10 ? "disabled" : ""}>✨ كشف التالي (${fm.revealStep}/10)</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="FM_REVEAL_ALL">👁️ كشف الكل</button>
+                  </div>
+                  <button type="button" class="btn btn-gold-outline pl-full-btn" style="margin-top:10px;" data-fh-cmd="FINISH_GAME">🏆 إنهاء وعرض النتيجة</button>
+                `
+            }
+          </section>
+        `;
+      } else {
+        bodyHtml = `
+          <section class="pl-card bp-center-card">
+            <div class="bp-big-icon">🏆</div>
+            <h2 class="pl-section-title">انتهت المباراة!</h2>
+            <div class="fh-btn-grid">
+              <button type="button" class="btn btn-amber btn-sm" data-fh-cmd="START_FAST_MONEY">⚡ الجولة السريعة</button>
+              <button type="button" class="btn btn-primary btn-sm" data-fh-cmd="START_MATCH">🔄 مباراة جديدة</button>
+            </div>
+          </section>
+        `;
+      }
+
+      this.root.innerHTML = `
+        <div class="pl-shell">
+          <header class="pl-topbar">
+            <div class="pl-topbar-team">
+              <span class="brand-dot"></span>
+              <span>🎛️ مقدم • ${escapeHtml(this.roomCode)}</span>
+            </div>
+            <span class="pl-conn-pill ${this.connected ? "is-on" : "is-off"}">${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال"}</span>
+          </header>
+
+          ${bodyHtml}
+
+          <section class="pl-card fh-sfx-bar" aria-label="المؤثرات الصوتية">
+            <span class="fh-sfx-label">🔊 مؤثرات:</span>
+            <button type="button" class="btn btn-ghost btn-xxs" data-fh-sfx="buzzer">🔔 جرس</button>
+            <button type="button" class="btn btn-ghost btn-xxs" data-fh-sfx="ding">✨ صحيح</button>
+            <button type="button" class="btn btn-ghost btn-xxs" data-fh-sfx="strike">❌ خطأ X</button>
+            <button type="button" class="btn btn-ghost btn-xxs" data-fh-sfx="duplicate">🔁 مكررة</button>
+            <button type="button" class="btn btn-ghost btn-xxs" data-fh-sfx="applause">👏 تصفيق</button>
+          </section>
+        </div>
+      `;
+
+      this._bindControllerEvents();
+    }
+
+    _bindControllerEvents() {
+      this.root.querySelectorAll("[data-fh-cmd]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd(btn.dataset.fhCmd));
+      });
+      this.root.querySelectorAll("[data-fh-reveal]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("REVEAL_ANSWER", { idx: Number(btn.dataset.fhReveal) }));
+      });
+      this.root.querySelectorAll("[data-fh-playpass]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("PLAY_OR_PASS", { action: btn.dataset.fhPlaypass }));
+      });
+      this.root.querySelectorAll("[data-fh-fo-miss]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("FACEOFF_MISS", { teamIdx: Number(btn.dataset.fhFoMiss) }));
+      });
+      this.root.querySelectorAll("[data-fh-begin-team]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("BEGIN_BOARD_TEAM", { teamIdx: Number(btn.dataset.fhBeginTeam) }));
+      });
+      this.root.querySelectorAll("[data-fh-award]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("AWARD_POT", { teamIdx: Number(btn.dataset.fhAward) }));
+      });
+      this.root.querySelectorAll("[data-fh-sfx]").forEach((btn) => {
+        btn.addEventListener("click", () => this._cmd("PLAY_SFX", { sfx: btn.dataset.fhSfx }));
+      });
+
+      const fm = this.hostPrivate && this.hostPrivate.fastMoneyPrivate;
+      if (fm) {
+        const pIdx = fm.subPhase === "p2" ? 1 : 0;
+        this.root.querySelectorAll("[data-fh-fm-q]").forEach((btn) => {
+          btn.addEventListener("click", () => this._cmd("FM_SET_ACTIVE_Q", { qIdx: Number(btn.dataset.fhFmQ) }));
+        });
+        this.root.querySelectorAll("[data-fh-fm-pick-text]").forEach((btn) => {
+          btn.addEventListener("click", () =>
+            this._cmd("FM_SET_ANSWER", {
+              playerIdx: pIdx,
+              qIdx: fm.activeQIdx,
+              text: btn.dataset.fhFmPickText || "",
+              points: Number(btn.dataset.fhFmPickPts) || 0
+            })
+          );
+        });
+        const saveBtn = document.getElementById("fh-fm-save");
+        if (saveBtn) {
+          saveBtn.addEventListener("click", () => {
+            const txt = document.getElementById("fh-fm-text")?.value || "";
+            const pts = Number(document.getElementById("fh-fm-pts")?.value) || 0;
+            this._cmd("FM_SET_ANSWER", { playerIdx: pIdx, qIdx: fm.activeQIdx, text: txt, points: pts });
+          });
+        }
+      }
+    }
+  }
+
+  window.SeenJeemFamilyFeudHostView = new FamilyFeudHostView();
+})();
