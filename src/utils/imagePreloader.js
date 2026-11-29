@@ -95,7 +95,16 @@
         img.loading = "eager";
         img.decoding = "async";
 
+        const proxyUrl =
+          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.buildProxyUrl === "function"
+            ? window.AlMaidanSmartImage.buildProxyUrl(cleanUrl)
+            : /^https?:\/\//i.test(cleanUrl) && !/^https?:\/\/wsrv\.nl\//i.test(cleanUrl)
+              ? `https://wsrv.nl/?url=${encodeURIComponent(cleanUrl)}&output=webp`
+              : "";
+
         let settled = false;
+        let triedProxy = false;
+
         const finishOk = () => {
           if (settled) return;
           settled = true;
@@ -116,13 +125,19 @@
 
         const finishErr = () => {
           if (settled) return;
+          // عند الفشل الأول لرابط خارجي: نعيد المحاولة تلقائياً عبر بروكسي wsrv.nl قبل إظهار الخطأ
+          if (!triedProxy && proxyUrl) {
+            triedProxy = true;
+            img.src = addRetryCacheBuster(proxyUrl, retryAttempt);
+            return;
+          }
           settled = true;
           this._inFlight.delete(cleanUrl);
           if (window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.logBrokenImage === "function") {
-            window.AlMaidanSmartImage.logBrokenImage(effectiveUrl, "ImagePreloader");
+            window.AlMaidanSmartImage.logBrokenImage(cleanUrl, "ImagePreloader");
           } else {
             try {
-              console.warn("[SmartImage/Preloader] تعذّر تحميل الصورة:", effectiveUrl);
+              console.error("Broken image URL:", cleanUrl);
             } catch (_e) {}
           }
           reject(new Error(`failed-to-load:${cleanUrl}`));

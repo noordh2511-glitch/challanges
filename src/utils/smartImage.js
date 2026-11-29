@@ -70,6 +70,16 @@
     return url + sep + "_retry=" + attempt + "_" + Date.now();
   }
 
+  function isExternalHttpUrl(url) {
+    return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+  }
+
+  function buildProxyUrl(cleanedUrl) {
+    if (!isExternalHttpUrl(cleanedUrl)) return "";
+    if (/^https?:\/\/wsrv\.nl\//i.test(cleanedUrl)) return "";
+    return "https://wsrv.nl/?url=" + encodeURIComponent(cleanedUrl) + "&output=webp";
+  }
+
   function applyImageProps(imgEl, opts) {
     if (!imgEl) return imgEl;
     var o = opts && typeof opts === "object" ? opts : {};
@@ -84,19 +94,17 @@
 
   function logBrokenImage(url, context) {
     try {
-      console.warn(
-        "[SmartImage] تعذّر تحميل الصورة" + (context ? " (" + context + ")" : "") + ":",
-        url || "(empty)"
-      );
+      console.error("Broken image URL:", url || "(empty)", context ? "(" + context + ")" : "");
     } catch (_err) {}
   }
 
   /**
-   * إنشاء حاوية صورة ذكية كاملة (Placeholder + زر إعادة المحاولة + تسجيل في Console)
+   * إنشاء حاوية صورة ذكية كاملة (مع بروكسي wsrv.nl تلقائي عند أول فشل + Placeholder + زر إعادة المحاولة)
    */
   function createSmartImage(options) {
     var opts = options && typeof options === "object" ? options : {};
     var cleanSrc = normalizeUrl(opts.src || "");
+    var proxySrc = buildProxyUrl(cleanSrc);
     var wrap = document.createElement("div");
     wrap.className = "smart-img-wrap" + (opts.containerClassName ? " " + opts.containerClassName : "");
 
@@ -117,6 +125,7 @@
 
     var retryBtn = placeholder.querySelector(".smart-img-retry-btn");
     var attempt = 0;
+    var usedProxy = false;
 
     function loadNow(retryNum) {
       if (!cleanSrc) {
@@ -125,6 +134,7 @@
         logBrokenImage(opts.src || "", opts.context || "SmartImage");
         return;
       }
+      usedProxy = false;
       wrap.classList.add("is-loading");
       wrap.classList.remove("has-error");
       placeholder.hidden = true;
@@ -140,6 +150,12 @@
     };
 
     img.onerror = function () {
+      // المحاولة الأولى فشلت -> إعادة المحاولة تلقائياً عبر بروكسي wsrv.nl قبل عرض رسالة الخطأ
+      if (!usedProxy && proxySrc) {
+        usedProxy = true;
+        img.src = addRetryParam(proxySrc, attempt);
+        return;
+      }
       wrap.classList.remove("is-loading");
       wrap.classList.add("has-error");
       img.hidden = true;
@@ -166,6 +182,8 @@
   var api = {
     extractGoogleDriveId: extractGoogleDriveId,
     normalizeUrl: normalizeUrl,
+    isExternalHttpUrl: isExternalHttpUrl,
+    buildProxyUrl: buildProxyUrl,
     addRetryParam: addRetryParam,
     applyImageProps: applyImageProps,
     logBrokenImage: logBrokenImage,

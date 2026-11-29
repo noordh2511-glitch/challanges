@@ -707,7 +707,15 @@
    */
   function attachCoverImage(cardEl, sources, { alt = "", imgClass = "cat-card-cover-img", overlayClass = "cat-card-cover-overlay" } = {}) {
     if (!cardEl || !Array.isArray(sources) || sources.length === 0) return false;
-    const candidates = sources.filter((src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src));
+    const rawCandidates = sources.filter((src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src));
+    const candidates = [];
+    rawCandidates.forEach((src) => {
+      candidates.push(src);
+      if (window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.buildProxyUrl === "function") {
+        const px = window.AlMaidanSmartImage.buildProxyUrl(src);
+        if (px && !failedCoverUrls.has(px)) candidates.push(px);
+      }
+    });
     if (candidates.length === 0) return false;
 
     const img = document.createElement("img");

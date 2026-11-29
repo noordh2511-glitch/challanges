@@ -1930,11 +1930,20 @@
         errTxt.className = "multi-img-error-text";
         errTxt.textContent = "تعذّر تحميل الصورة حالياً";
 
+        const proxySrc =
+          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.buildProxyUrl === "function"
+            ? window.AlMaidanSmartImage.buildProxyUrl(src)
+            : /^https?:\/\//i.test(src) && !/^https?:\/\/wsrv\.nl\//i.test(src)
+              ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=webp`
+              : "";
+        let triedProxy = false;
+
         const retryBtn = document.createElement("button");
         retryBtn.type = "button";
         retryBtn.className = "btn btn-primary btn-xs";
         retryBtn.textContent = "🔄 إعادة المحاولة";
         retryBtn.addEventListener("click", () => {
+          triedProxy = false;
           errBox.hidden = true;
           img.hidden = false;
           card.classList.add("is-loading");
@@ -1948,11 +1957,17 @@
           img.hidden = false;
         };
         img.onerror = () => {
+          if (!triedProxy && proxySrc) {
+            triedProxy = true;
+            img.src = proxySrc;
+            return;
+          }
           card.classList.remove("is-loading");
           card.classList.add("has-img-error");
           img.hidden = true;
           errBox.hidden = false;
           if (window.AlMaidanSmartImage) window.AlMaidanSmartImage.logBrokenImage(src, "TVMultiImage");
+          else console.error("Broken image URL:", src);
         };
 
         errBox.appendChild(errTxt);
