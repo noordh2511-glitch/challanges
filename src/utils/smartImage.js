@@ -32,10 +32,30 @@
     }
   }
 
+  function resolveMappedVisualAsset(rawPath) {
+    try {
+      var map = typeof window !== "undefined" ? window.SEEN_JEEM_VISUAL_IMAGE_MAP : null;
+      if (!map || typeof map !== "object") return "";
+      if (typeof map[rawPath] === "string" && map[rawPath]) return map[rawPath];
+      var stripped = rawPath.replace(/^(\.\/|\/)+/, "");
+      if (stripped) {
+        if (typeof map["/" + stripped] === "string" && map["/" + stripped]) return map["/" + stripped];
+        if (typeof map[stripped] === "string" && map[stripped]) return map[stripped];
+      }
+    } catch (_err) {}
+    return "";
+  }
+
   function normalizeUrl(rawPath) {
     if (typeof rawPath !== "string") return "";
     var p = rawPath.trim();
     if (!p) return "";
+
+    // استبدال أي مسار صورة مفقود (/assets/sh16-...) بالصورة المحلية الموثّقة تلقائياً
+    var mapped = resolveMappedVisualAsset(p);
+    if (mapped) {
+      p = mapped;
+    }
 
     // رفض النصوص العربية العادية التي لا تمثّل رابطاً أو مسار ملف صورة
     if (!/^(https?:|data:|blob:|file:)/i.test(p) && !p.includes("/") && !IMAGE_EXT_RE.test(p)) {
