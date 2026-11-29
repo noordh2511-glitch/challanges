@@ -114,8 +114,16 @@
     const activeTournament = safeReadJSON(LOCAL_KEYS.TOURNAMENT, null);
     const sheetReportCfg = safeReadJSON(LOCAL_KEYS.SHEET_REPORT_CFG, { webhookUrl: "", secret: "" });
 
-    const theme = localStorage.getItem(LOCAL_KEYS.THEME) || "dark-glass";
-    const tvScale = Number(localStorage.getItem(LOCAL_KEYS.TV_SCALE)) || 100;
+    const readLocalSafe = (k, fallback = "") => {
+      try {
+        const v = localStorage.getItem(k);
+        return v !== null && v !== undefined ? v : fallback;
+      } catch (_e) {
+        return fallback;
+      }
+    };
+    const theme = readLocalSafe(LOCAL_KEYS.THEME, "dark-glass") || "dark-glass";
+    const tvScale = Number(readLocalSafe(LOCAL_KEYS.TV_SCALE, "100")) || 100;
     const activeProfileId =
       (historyStore && typeof historyStore.activeProfileId === "string" && historyStore.activeProfileId) ||
       "default";
@@ -613,7 +621,10 @@
         }
       });
 
-      const hasSignedInHint = localStorage.getItem(SIGNED_IN_HINT_KEY) === "1";
+      let hasSignedInHint = false;
+      try {
+        hasSignedInHint = localStorage.getItem(SIGNED_IN_HINT_KEY) === "1";
+      } catch (_err) {}
       if (!hasSignedInHint || !navigator.onLine) return;
 
       this._restoreSessionOnBoot().catch(() => {});
@@ -634,7 +645,9 @@
         await this.syncUserProfile();
         await this._checkRemoteAndAutoSync();
       } else {
-        localStorage.removeItem(SIGNED_IN_HINT_KEY);
+        try {
+          localStorage.removeItem(SIGNED_IN_HINT_KEY);
+        } catch (_err) {}
       }
     }
 
@@ -668,7 +681,9 @@
         provider.setCustomParameters({ prompt: "select_account" });
 
         if (useRedirect) {
-          localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+          try {
+            localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+          } catch (_err) {}
           await sdk.authMod.signInWithRedirect(auth, provider);
           return { ok: true, redirecting: true };
         }
@@ -678,7 +693,9 @@
         if (!this._user || this._user.isAnonymous) {
           throw new Error("تعذّر إتمام تسجيل الدخول بحساب Google.");
         }
-        localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+        try {
+          localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+        } catch (_err) {}
         this._emit();
         await this.syncUserProfile();
         const syncRes = await this.syncNow({ silent: false });

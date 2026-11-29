@@ -32,6 +32,15 @@
     TOURNAMENT: "seen-jeem-tournament-v1"
   });
 
+  function safeReadRaw(key, fallback = "") {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw !== null && raw !== undefined ? raw : fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
   function safeReadJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -104,8 +113,8 @@
               : { timerTicks: true, uiEffects: true, celebrations: true }
         }
       : {
-          muted: localStorage.getItem(KEYS.AUDIO_MUTED) === "true",
-          volume: Number(localStorage.getItem(KEYS.AUDIO_VOLUME)) || 0.8,
+          muted: safeReadRaw(KEYS.AUDIO_MUTED, "") === "true",
+          volume: Number(safeReadRaw(KEYS.AUDIO_VOLUME, "")) || 0.8,
           categories: safeReadJSON(KEYS.AUDIO_PREFS, {
             timerTicks: true,
             uiEffects: true,
@@ -115,13 +124,13 @@
 
     const wakeLockEnabled = window.SeenJeemWakeLock
       ? window.SeenJeemWakeLock.isEnabled()
-      : localStorage.getItem(KEYS.WAKELOCK) !== "false";
+      : safeReadRaw(KEYS.WAKELOCK, "true") !== "false";
 
-    const audioRoute = localStorage.getItem(KEYS.AUDIO_ROUTE) === "host" ? "host" : "display";
+    const audioRoute = safeReadRaw(KEYS.AUDIO_ROUTE, "display") === "host" ? "host" : "display";
     const validThemes = new Set(["dark-glass", "royal-gold", "high-contrast"]);
-    const rawTheme = localStorage.getItem(KEYS.THEME);
+    const rawTheme = safeReadRaw(KEYS.THEME, "dark-glass");
     const theme = validThemes.has(rawTheme) ? rawTheme : "dark-glass";
-    const rawTvScale = Number(localStorage.getItem(KEYS.TV_SCALE));
+    const rawTvScale = Number(safeReadRaw(KEYS.TV_SCALE, "100"));
     const tvScale =
       Number.isFinite(rawTvScale) && rawTvScale >= 90 && rawTvScale <= 130
         ? Math.round(rawTvScale / 5) * 5

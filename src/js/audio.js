@@ -111,6 +111,20 @@
     ensureContext() {
       if (this.muted || this.volume <= 0) return null;
       try {
+        // استخدام دالة الصوتيات الموحّدة المتوافقة مع iOS Safari (لا تُنشئ AudioContext قبل تفاعل المستخدم)
+        if (window.AlMaidanSafari && typeof window.AlMaidanSafari.getAudioContext === "function") {
+          const sharedCtx = window.AlMaidanSafari.getAudioContext();
+          if (!sharedCtx) return null;
+          if (this.ctx !== sharedCtx || !this.masterGain) {
+            this.ctx = sharedCtx;
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+            this.masterGain.connect(this.ctx.destination);
+          }
+          this._syncMasterGain();
+          return this.ctx;
+        }
+
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         if (!this.ctx) {

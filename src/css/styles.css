@@ -20775,3 +20775,356 @@ body.quick-player-mode {
     font-size: 16px; /* منع التكبير التلقائي في iOS Safari */
   }
 }
+
+
+/* =========================================================
+   التوافق الشامل مع iOS Safari + حارس الوضع الأفقي (LandscapeGuard)
+   + مسرح اللعب الثابت 16:9 (Stage16x9) + إصلاح التمرير على الهواتف
+   ========================================================= */
+
+/* 1) إصلاح التمرير العمودي العام في الصفحات غير المخصصة للعب والنوافذ المنبثقة */
+html {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+body:not(.is-stage16x9-active):not(.display-tv-mode) {
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto !important;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.is-stage16x9-active,
+body.is-landscape-guard-blocked {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden !important;
+  background: #050814;
+}
+
+.screen.setup-screen,
+.player-view-root,
+.remote-host-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* ضمان قابلية التمرير داخل جميع النوافذ المنبثقة العادية (تسجيل الدخول، كليك، الأدمن، البلاغات، الاقتراحات...) */
+.modal-overlay:not(.stage16x9-modal-host) {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+.modal-overlay:not(.stage16x9-modal-host) > .modal-card {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-overlay:not(.stage16x9-modal-host) .bank-modal-scroll-body,
+.modal-overlay:not(.stage16x9-modal-host) .platform-modal-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
+
+/* 2) حارس الوضع الأفقي (LandscapeGuard) — يغطي الشاشة بالكامل على الهواتف العمودية فقط */
+.landscape-guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(20px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 30%, rgba(6, 182, 212, 0.2), rgba(5, 8, 20, 0.97) 68%);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.landscape-guard-overlay[hidden] {
+  display: none !important;
+}
+
+.landscape-guard-card {
+  width: min(440px, 100%);
+  padding: 28px 22px;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid rgba(6, 182, 212, 0.48);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 36px rgba(6, 182, 212, 0.16);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.landscape-guard-phone-anim {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.lg-phone-frame {
+  width: 42px;
+  height: 68px;
+  border-radius: 10px;
+  border: 3px solid #38bdf8;
+  background: rgba(6, 182, 212, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+  animation: lgRotatePhone 2.2s ease-in-out infinite;
+}
+
+.lg-phone-screen {
+  width: 26px;
+  height: 46px;
+  border-radius: 4px;
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.55), rgba(16, 185, 129, 0.35));
+}
+
+.lg-rotate-arrow {
+  position: absolute;
+  top: -2px;
+  left: -4px;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #fbbf24;
+  text-shadow: 0 2px 10px rgba(251, 191, 36, 0.5);
+}
+
+@keyframes lgRotatePhone {
+  0%, 18% { transform: rotate(0deg); }
+  48%, 72% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.landscape-guard-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.16);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+}
+
+.landscape-guard-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.5;
+  color: #f8fafc;
+}
+
+.landscape-guard-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: #94a3b8;
+}
+
+.landscape-guard-exit-btn {
+  margin-top: 6px;
+}
+
+/* 3) مسرح اللعب الثابت 16:9 (Stage16x9 — 1280×720 مع تحجيم تلقائي متمركز) */
+#game-screen.game-screen.active,
+.modal-overlay.open.stage16x9-modal-host {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left) !important;
+  background: #050814 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+
+/* مسرح اللعب الداخلي ثابت الأبعاد 1280×720 */
+#game-screen.game-screen.active > .stage16x9-canvas,
+.modal-overlay.open.stage16x9-modal-host > .modal-card {
+  width: 1280px !important;
+  min-width: 1280px !important;
+  max-width: 1280px !important;
+  height: 720px !important;
+  min-height: 720px !important;
+  max-height: 720px !important;
+  flex: 0 0 auto !important;
+  transform: scale(var(--stage-scale, 1)) !important;
+  transform-origin: center center !important;
+  border-radius: 18px !important;
+  background: linear-gradient(160deg, rgba(11, 18, 40, 0.97), rgba(7, 12, 28, 0.99));
+  border: 1.5px solid rgba(6, 182, 212, 0.28);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  position: relative;
+}
+
+/* ضمان دقة اللمس والنقر داخل المسرح المحجّم */
+.stage16x9-canvas button,
+.stage16x9-modal-host button,
+.stage16x9-canvas [role="button"],
+.stage16x9-modal-host [role="button"] {
+  touch-action: manipulation;
+}
+
+/* تقليص شريط تفاصيل المباراة العلوي إلى سطر واحد مضغوط (44px–52px) داخل جميع نوافذ الأطوار */
+.modal-overlay.open.stage16x9-modal-host > .modal-card > .bank-modal-header {
+  height: 50px;
+  min-height: 44px;
+  max-height: 52px;
+  padding: 6px 16px !important;
+  gap: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(6, 182, 212, 0.22);
+}
+
+.modal-overlay.open.stage16x9-modal-host > .modal-card > .bank-modal-header .bank-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-overlay.open.stage16x9-modal-host > .modal-card > .bank-modal-header .bank-modal-title {
+  font-size: 1.02rem !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-overlay.open.stage16x9-modal-host > .modal-card > .bank-modal-header .bank-sources-summary {
+  display: none !important;
+}
+
+.modal-overlay.open.stage16x9-modal-host > .modal-card > .bank-modal-scroll-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 18px !important;
+}
+
+/* تقليص شريط تفاصيل المباراة داخل «سين جيم» (Stage16x9) لإظهار كامل لوحة الـ 6 فئات بوضوح */
+#game-screen.game-screen.active .scoreboard-bar {
+  padding: 6px 14px !important;
+  flex-shrink: 0;
+}
+
+#game-screen.game-screen.active .scoreboard-shell {
+  gap: 6px !important;
+}
+
+#game-screen.game-screen.active .scoreboard-top-controls {
+  min-height: 44px;
+  max-height: 50px;
+  padding: 4px 10px !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+}
+
+#game-screen.game-screen.active .dual-screen-status-bar {
+  display: none !important;
+}
+
+#game-screen.game-screen.active .teams-scoreboard-grid {
+  gap: 8px !important;
+}
+
+#game-screen.game-screen.active .team-card {
+  padding: 5px 12px !important;
+  min-height: 46px !important;
+}
+
+#game-screen.game-screen.active .board-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 14px 10px !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* تقليص شريط النقاط العلوي داخل Family Feud ليكون مضغوطاً وواضحاً داخل 1280×720 */
+.stage16x9-modal-host .ff-scoreboard-bar {
+  padding: 6px 12px;
+  gap: 10px;
+}
+
+.stage16x9-modal-host .ff-team-pillar {
+  padding: 6px 12px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.stage16x9-modal-host .ff-team-score {
+  font-size: 1.55rem;
+}
+
+.stage16x9-modal-host .ff-pot-center {
+  padding: 4px 14px;
+  min-height: 48px;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.stage16x9-modal-host .ff-pot-value {
+  font-size: 1.55rem;
+}
+
+/* نوافذ الأسئلة والفائز والجولة النهائية فوق مسرح سين جيم */
+body.is-stage16x9-active #question-modal.open > .modal-card,
+body.is-stage16x9-active #final-round-modal.open > .modal-card,
+body.is-stage16x9-active #winner-modal.open > .modal-card {
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
