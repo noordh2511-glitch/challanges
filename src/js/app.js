@@ -32,7 +32,7 @@
   const REQUIRED_CATEGORIES = 6;
   const MAIN_TIMER_SECONDS = 60;
   const DEFAULT_MEMORY_SECONDS = 10;
-  const DEFAULT_BLUR_LEVEL = 18;
+  const DEFAULT_BLUR_LEVEL = 10;
   const DEFAULT_ZOOM_LEVEL = 3.8;
   const CLOSING_REVEAL_DELAY_MS = 1350;
   const POINT_TIERS = [200, 400, 600];
@@ -5939,9 +5939,11 @@
       : "normal";
 
     const parsedBlur = Number(q.blurLevel);
-    const blurLevel =
-      Number.isFinite(parsedBlur) && parsedBlur > 0 ? parsedBlur : DEFAULT_BLUR_LEVEL;
-    const halfBlur = Math.max(1, Math.round(blurLevel / 2));
+    // معايرة شدة التغبيش لتبقى قابلة للتخمين (تخفيف قيم الشيت العالية 18-24px إلى نطاق متوازن 6-12px)
+    const rawBlur =
+      Number.isFinite(parsedBlur) && parsedBlur > 0 ? Math.round(parsedBlur * 0.55) : DEFAULT_BLUR_LEVEL;
+    const blurLevel = Math.max(6, Math.min(12, rawBlur));
+    const halfBlur = Math.max(2, Math.round(blurLevel * 0.45));
 
     const parsedZoom = Number(q.zoomLevel);
     const zoomLevel =

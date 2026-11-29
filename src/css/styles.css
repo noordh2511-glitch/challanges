@@ -3208,16 +3208,16 @@ button:disabled {
   max-width: none;
   max-height: none;
   object-fit: contain;
-  filter: blur(var(--blur-amount, 18px));
-  transform: scale(1.06);
+  filter: blur(var(--blur-amount, 10px));
+  transform: scale(1.03);
   transition: filter 650ms ease-out, transform 650ms ease-out;
   -webkit-touch-callout: none;
   pointer-events: none;
 }
 
 .visual-image-stage.visual-mode-blur.blur-reduced .modal-media-img {
-  filter: blur(var(--blur-half, 9px));
-  transform: scale(1.03);
+  filter: blur(var(--blur-half, 5px));
+  transform: scale(1.01);
 }
 
 .visual-image-stage.visual-mode-blur.visual-revealed .modal-media-img {
@@ -6689,13 +6689,13 @@ body.display-tv-mode {
   height: 100%;
   max-width: none;
   max-height: none;
-  filter: blur(var(--blur-amount, 18px));
-  transform: scale(1.06);
+  filter: blur(var(--blur-amount, 10px));
+  transform: scale(1.03);
 }
 
 .tv-visual-stage.visual-mode-blur.blur-reduced .tv-media-img {
-  filter: blur(var(--blur-half, 9px));
-  transform: scale(1.03);
+  filter: blur(var(--blur-half, 5px));
+  transform: scale(1.01);
 }
 
 .tv-visual-stage.visual-mode-blur.visual-revealed .tv-media-img {
