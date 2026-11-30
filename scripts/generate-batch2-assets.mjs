@@ -215,8 +215,8 @@ async function downloadAndConvertToPng800(imageInfo, sharp) {
       }
       buf = await sharp(raw)
         .rotate()
-        .resize(800, 800, { fit: "cover", position: "centre" })
-        .png({ compressionLevel: 9, palette: true, quality: 92, effort: 8 })
+        .resize(600, 600, { fit: "cover", position: "centre" })
+        .png({ palette: true, quality: 80, compressionLevel: 9 })
         .toBuffer();
       break;
     } catch (_err) {
