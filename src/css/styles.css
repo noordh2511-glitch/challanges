@@ -20782,7 +20782,7 @@ body.quick-player-mode {
    + مسرح اللعب الثابت 16:9 (Stage16x9) + إصلاح التمرير على الهواتف
    ========================================================= */
 
-/* 1) إصلاح التمرير العمودي العام في الصفحات غير المخصصة للعب والنوافذ المنبثقة */
+/* 1) إصلاح التمرير العمودي العام في الصفحات غير المخصصة للعب + قفل التمرير الكامل (game-lock) داخل شاشة اللعب */
 html {
   min-height: 100vh;
   min-height: 100dvh;
@@ -20790,7 +20790,19 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-body:not(.is-stage16x9-active):not(.display-tv-mode) {
+.game-lock,
+html.game-lock,
+body.game-lock {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+body:not(.game-lock):not(.is-stage16x9-active):not(.display-tv-mode) {
   min-height: 100vh;
   min-height: 100dvh;
   height: auto !important;
@@ -20801,9 +20813,6 @@ body:not(.is-stage16x9-active):not(.display-tv-mode) {
 
 body.is-stage16x9-active,
 body.is-landscape-guard-blocked {
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden !important;
   background: #050814;
 }
 
@@ -20955,27 +20964,26 @@ body.is-landscape-guard-blocked {
   margin-top: 6px;
 }
 
-/* 3) مسرح اللعب الثابت 16:9 (Stage16x9 — 1280×720 مع تحجيم تلقائي متمركز) */
+/* 3) مسرح اللعب الثابت 16:9 (Stage16x9 — 1280×720 مع تحجيم تلقائي متمركز وفق visualViewport) */
 #game-screen.game-screen.active,
 .modal-overlay.open.stage16x9-modal-host {
   position: fixed !important;
   inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
+  width: 100dvw !important;
+  width: var(--stage-vw, 100dvw) !important;
   height: 100dvh !important;
+  height: var(--stage-vh, 100dvh) !important;
   max-width: none !important;
   max-height: none !important;
   margin: 0 !important;
-  padding:
-    env(safe-area-inset-top)
-    env(safe-area-inset-right)
-    env(safe-area-inset-bottom)
-    env(safe-area-inset-left) !important;
+  padding: 0 !important;
   background: #050814 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: manipulation;
 }
 
 /* مسرح اللعب الداخلي ثابت الأبعاد 1280×720 */
@@ -21051,7 +21059,7 @@ body.is-landscape-guard-blocked {
   padding: 12px 18px !important;
 }
 
-/* تقليص شريط تفاصيل المباراة داخل «سين جيم» (Stage16x9) لإظهار كامل لوحة الـ 6 فئات بوضوح */
+/* تقليص شريط تفاصيل المباراة داخل «سين جيم» (Stage16x9) لإظهار كامل لوحة الـ 6 فئات بدون تمرير نهائياً */
 #game-screen.game-screen.active .scoreboard-bar {
   padding: 6px 14px !important;
   flex-shrink: 0;
@@ -21062,20 +21070,30 @@ body.is-landscape-guard-blocked {
 }
 
 #game-screen.game-screen.active .scoreboard-top-controls {
-  min-height: 44px;
-  max-height: 50px;
+  min-height: 42px;
+  max-height: 48px;
   padding: 4px 10px !important;
   gap: 8px !important;
   flex-wrap: nowrap !important;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 #game-screen.game-screen.active .dual-screen-status-bar {
   display: none !important;
 }
 
-#game-screen.game-screen.active .teams-scoreboard-grid {
+#game-screen.game-screen.active .scoreboard-teams-grid {
   gap: 8px !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+#game-screen.game-screen.active .scoreboard-teams-grid[data-team-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+#game-screen.game-screen.active .scoreboard-teams-grid[data-team-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
 }
 
 #game-screen.game-screen.active .team-card {
@@ -21083,16 +21101,60 @@ body.is-landscape-guard-blocked {
   min-height: 46px !important;
 }
 
-#game-screen.game-screen.active .board-main {
-  flex: 1 1 auto;
-  min-height: 0;
+#game-screen.game-screen.active .board-wrapper {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
   padding: 8px 14px 10px !important;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+}
+
+#game-screen.game-screen.active .game-board-grid {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  align-items: stretch !important;
+}
+
+#game-screen.game-screen.active .game-board-grid[data-cat-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+#game-screen.game-screen.active .board-cat-card {
+  padding: 10px 8px 9px !important;
+  gap: 8px !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+#game-screen.game-screen.active .board-cat-header {
+  min-height: 92px !important;
+  max-height: 108px !important;
+  padding: 6px 5px !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+#game-screen.game-screen.active .board-tiles-grid {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  gap: 7px !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
+}
+
+#game-screen.game-screen.active .q-point-btn {
+  min-height: 0 !important;
+  height: 100% !important;
+  font-size: 1.25rem !important;
 }
 
 /* تقليص شريط النقاط العلوي داخل Family Feud ليكون مضغوطاً وواضحاً داخل 1280×720 */
 .stage16x9-modal-host .ff-scoreboard-bar {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 210px) minmax(0, 1fr) !important;
   padding: 6px 12px;
   gap: 10px;
 }

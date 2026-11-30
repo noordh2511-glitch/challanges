@@ -1,10 +1,10 @@
 /**
- * حارس الوضع الأفقي (LandscapeGuard) + مسرح اللعب الثابت 16:9 (Stage16x9) — منصة الميدان
- * - يغطي جميع شاشات اللعب النشطة في كل الأطوار (سين جيم، Family Feud، برا السالفة، مافيا، تحدي الصوت، البرق السريع، من غير كلام، تحدي الكل، البطولة)
- * - يستثني تلقائياً الصفحات غير المخصصة للعب (الرئيسية، اختيار الفئات، تسجيل الدخول، الدفع عبر كليك، السياسات، لوحة الأدمن، وشاشات التحكم عن بُعد مثل الجرس والمقدم)
- * - يكشف الوضع العمودي على الهواتف عبر matchMedia('(orientation: portrait)') مع innerWidth <= 950 بدون استخدام screen.orientation.lock
- * - يضبط مسرح اللعب الداخلي على أبعاد منطقية 1280×720 مع تحجيم تلقائي transform: scale(Math.min(vw/1280, vh/720))
- * - يستجيب لحظياً لـ resize و orientationchange و visualViewport دون إعادة تحميل الصفحة أو فقدان حالة اللعبة
+ * حارس الوضع الأفقي الانتقائي (LandscapeGuard) + مسرح اللعب الثابت 16:9 (Stage16x9) + قفل التمرير (game-lock) — منصة الميدان
+ * - LandscapeGuard يدعم الخاصية enabled: boolean — إذا كان false يعرض المحتوى مباشرة دون إجبار التدوير
+ * - يُفعَّل LandscapeGuard فقط للألعاب ذات اللوحة العرضية (سين جيم، فاميلي فيود)، ويُوقَف للألعاب العمودية/الهاتفية (المافيا، برا السالفة، من غير كلام، تحدي الصوت، البرق، تحدي الكل، البطولة) ولشاشات القوائم
+ * - يفعّل كلاس game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب، ويزيله تلقائياً عند العودة للقوائم واختيار الفئات
+ * - يحسب معامل تحجيم Stage16x9 اعتماداً على window.visualViewport?.width و window.visualViewport?.height باستخدام Math.min(vw / baseWidth, vh / baseHeight)
+ * - يستمع لأحداث visualViewport.resize و orientationchange و resize دون إعادة تحميل الصفحة أو فقدان حالة اللعبة
  */
 (function () {
   "use strict";
@@ -13,20 +13,69 @@
   var STAGE_HEIGHT = 720;
   var MOBILE_MAX_WIDTH = 950;
 
-  var ACTIVE_GAME_MODAL_IDS = [
+  // الألعاب التي تعتمد على لوحة عرضية 16:9 (LandscapeGuard enabled = true)
+  var LANDSCAPE_BOARD_GAME_IDS = new Set([
+    "game-screen",
     "question-modal",
     "final-round-modal",
-    "family-feud-modal",
+    "family-feud-modal"
+  ]);
+
+  // الألعاب العمودية / الهاتفية (LandscapeGuard enabled = false)
+  var VERTICAL_GAME_MODAL_IDS = [
     "bara-salfa-modal",
     "mafia-modal",
     "audio-challenge-modal",
-    "blitz-modal",
     "charades-solo-modal",
+    "blitz-modal",
     "quiz-race-modal",
     "tournament-modal"
   ];
 
+  var ACTIVE_GAME_MODAL_IDS = [
+    "question-modal",
+    "final-round-modal",
+    "family-feud-modal"
+  ].concat(VERTICAL_GAME_MODAL_IDS);
+
   var AUTOFIT_CLASSES = ["autofit-q-lg", "autofit-q-md", "autofit-q-sm", "autofit-q-xs"];
+
+  // أوضاع التحكم عن بُعد بالهاتف التي تبقى قابلة للاستخدام بالوضع العمودي والتمرير الحر
+  var REMOTE_PORTRAIT_ALLOWED_MODES = new Set([
+    "player",
+    "host",
+    "bara-player",
+    "mafia-player",
+    "quiz-race-player",
+    "blitz-player",
+    "mgk-player",
+    "audio-player",
+    "feud-player",
+    "feud-host"
+  ]);
+
+  var guardOverlayEl = null;
+  var observer = null;
+  var initialized = false;
+  var manualEnabledOverride = null; // null = تحديد تلقائي حسب اللعبة، أو boolean صريح
+  var lastState = {
+    activeGame: false,
+    stage16x9Active: false,
+    landscapeGuardEnabled: false,
+    portraitBlocked: false,
+    scale: 1,
+    vw: STAGE_WIDTH,
+    vh: STAGE_HEIGHT,
+    activeSurfaceId: ""
+  };
+
+  function toggleClassSafe(el, className, force) {
+    if (!el || !el.classList) return;
+    var next = Boolean(force);
+    if (el.classList.contains(className) !== next) {
+      el.classList.toggle(className, next);
+    }
+  }
 
   function computeAutoFitClass(text, hasMedia) {
     var len = String(text || "").trim().length;
@@ -88,12 +137,12 @@
       var hasMedia = Boolean(item.hasMedia());
       if (item.hostSelector) {
         var hostEl = document.querySelector(item.hostSelector);
-        if (hostEl) hostEl.classList.toggle("has-question-media", hasMedia);
+        if (hostEl) toggleClassSafe(hostEl, "has-question-media", hasMedia);
       }
       nodes.forEach(function (el) {
         var nextClass = computeAutoFitClass(el.textContent || "", hasMedia);
         AUTOFIT_CLASSES.forEach(function (cls) {
-          el.classList.toggle(cls, cls === nextClass);
+          toggleClassSafe(el, cls, cls === nextClass);
         });
       });
     });
@@ -105,39 +154,8 @@
     if (modalId === "family-feud-modal") {
       return Boolean(modalEl.querySelector(".ff-studio-stage"));
     }
-    if (modalId === "blitz-modal") {
-      var playView = modalEl.querySelector("#blitz-play-view");
-      return Boolean(playView && !playView.hidden);
-    }
-    if (modalId === "quiz-race-modal") {
-      return Boolean(modalEl.querySelector(".qr-question-text, .qr-options-board"));
-    }
     return false;
   }
-
-  // أوضاع التحكم عن بُعد بالهاتف التي يجب أن تبقى قابلة للاستخدام بالوضع العمودي والتمرير الحر
-  var REMOTE_PORTRAIT_ALLOWED_MODES = new Set([
-    "player",
-    "host",
-    "bara-player",
-    "mafia-player",
-    "quiz-race-player",
-    "blitz-player",
-    "mgk-player",
-    "audio-player",
-    "feud-player",
-    "feud-host"
-  ]);
-
-  var guardOverlayEl = null;
-  var observer = null;
-  var initialized = false;
-  var lastState = {
-    activeGame: false,
-    portraitBlocked: false,
-    scale: 1,
-    activeSurfaceId: ""
-  };
 
   function getUrlMode() {
     try {
@@ -161,7 +179,11 @@
       "al-maidan-bug-report-modal",
       "al-maidan-suggest-modal",
       "al-maidan-feud-survey-modal",
-      "al-maidan-notifications-modal"
+      "al-maidan-notifications-modal",
+      "profile-modal",
+      "hall-of-fame-modal",
+      "bank-manager-modal",
+      "custom-pack-builder-modal"
     ];
     for (var i = 0; i < excludedModalIds.length; i++) {
       var el = document.getElementById(excludedModalIds[i]);
@@ -170,42 +192,83 @@
     return false;
   }
 
+  function isLandscapeBoardSurface(surfaceId, el) {
+    if (!surfaceId) return false;
+    if (el && typeof el.getAttribute === "function") {
+      var attr = el.getAttribute("data-landscape-guard");
+      if (attr === "true") return true;
+      if (attr === "false") return false;
+    }
+    return LANDSCAPE_BOARD_GAME_IDS.has(surfaceId);
+  }
+
   function detectActiveGameSurface() {
     if (isRemoteControllerMode()) {
-      return { active: false, surfaceId: "", type: "none" };
+      return { active: false, landscapeRequired: false, surfaceId: "", type: "none", el: null };
     }
     if (isNonGameOverlayOpen()) {
-      return { active: false, surfaceId: "", type: "excluded-modal" };
+      return { active: false, landscapeRequired: false, surfaceId: "", type: "excluded-modal", el: null };
     }
 
-    // 1) أي طور لعب مفتوح داخل نافذته (Family Feud, برا السالفة، مافيا، تحدي الصوت، البرق السريع، من غير كلام، تحدي الكل، البطولة)
+    // 1) أي طور لعب مفتوح داخل نافذته (الألعاب العرضية أولاً ثم العمودية/الهاتفية)
     for (var i = 0; i < ACTIVE_GAME_MODAL_IDS.length; i++) {
       var modalId = ACTIVE_GAME_MODAL_IDS[i];
       var modalEl = document.getElementById(modalId);
       if (modalEl && modalEl.classList.contains("open")) {
-        return { active: true, surfaceId: modalId, type: "modal", el: modalEl };
+        return {
+          active: true,
+          landscapeRequired: isLandscapeBoardSurface(modalId, modalEl),
+          surfaceId: modalId,
+          type: "modal",
+          el: modalEl
+        };
       }
     }
 
-    // 2) شاشة لوحة اللعب النشطة في «سين جيم» (التحدي الثقافي)
+    // 2) شاشة لوحة اللعب النشطة في «سين جيم» (التحدي الثقافي — لوحة عرضية 16:9)
     var gameScreen = document.getElementById("game-screen");
     if (gameScreen && gameScreen.classList.contains("active")) {
-      return { active: true, surfaceId: "game-screen", type: "screen", el: gameScreen };
+      return {
+        active: true,
+        landscapeRequired: isLandscapeBoardSurface("game-screen", gameScreen),
+        surfaceId: "game-screen",
+        type: "screen",
+        el: gameScreen
+      };
     }
 
-    return { active: false, surfaceId: "", type: "none" };
+    return { active: false, landscapeRequired: false, surfaceId: "", type: "none", el: null };
+  }
+
+  function resolveLandscapeGuardEnabled(surface) {
+    if (typeof manualEnabledOverride === "boolean") {
+      return manualEnabledOverride;
+    }
+    return Boolean(surface && surface.active && surface.landscapeRequired);
   }
 
   function getViewportMetrics() {
-    var vw = window.innerWidth || document.documentElement.clientWidth || STAGE_WIDTH;
-    var vh = window.innerHeight || document.documentElement.clientHeight || STAGE_HEIGHT;
+    var vv = null;
     try {
-      if (window.visualViewport) {
-        if (window.visualViewport.width > 0) vw = window.visualViewport.width;
-        if (window.visualViewport.height > 0) vh = window.visualViewport.height;
-      }
+      vv = window.visualViewport || null;
     } catch (_err) {}
-    return { vw: Math.max(240, vw), vh: Math.max(240, vh) };
+
+    var vw =
+      (vv && typeof vv.width === "number" && vv.width > 0 ? vv.width : 0) ||
+      window.innerWidth ||
+      document.documentElement.clientWidth ||
+      STAGE_WIDTH;
+
+    var vh =
+      (vv && typeof vv.height === "number" && vv.height > 0 ? vv.height : 0) ||
+      window.innerHeight ||
+      document.documentElement.clientHeight ||
+      STAGE_HEIGHT;
+
+    return {
+      vw: Math.max(1, vw),
+      vh: Math.max(1, vh)
+    };
   }
 
   function isMobilePortrait() {
@@ -214,7 +277,8 @@
       window.AlMaidanSafari && typeof window.AlMaidanSafari.isPortraitViewport === "function"
         ? window.AlMaidanSafari.isPortraitViewport()
         : metrics.vh > metrics.vw;
-    return Boolean(isPortrait && window.innerWidth <= MOBILE_MAX_WIDTH);
+    var effectiveWidth = Math.min(window.innerWidth || metrics.vw, metrics.vw);
+    return Boolean(isPortrait && effectiveWidth <= MOBILE_MAX_WIDTH);
   }
 
   function ensureGameScreenStageWrapper() {
@@ -265,6 +329,32 @@
     return el;
   }
 
+  /**
+   * مكوّن/دالة LandscapeGuard مع الخاصية enabled: boolean
+   * - إذا كان enabled === false: يعرض الـ children مباشرة دون إجبار المستخدم على تدوير الشاشة
+   * - إذا كان enabled === true: يتحقق من اتجاه الشاشة ويعرض تنبيه التدوير على الهواتف العمودية
+   */
+  function LandscapeGuard(props) {
+    var options = props && typeof props === "object" ? props : {};
+    var enabled = Boolean(options.enabled);
+    var children = options.children !== undefined ? options.children : null;
+
+    if (!enabled) {
+      return children;
+    }
+
+    if (isMobilePortrait()) {
+      var overlay = ensureGuardOverlay();
+      if (overlay) {
+        overlay.hidden = false;
+        toggleClassSafe(overlay, "is-visible", true);
+      }
+      return overlay;
+    }
+
+    return children;
+  }
+
   function exitActiveGameToHub() {
     try {
       var surface = detectActiveGameSurface();
@@ -294,59 +384,89 @@
     syncStageAndGuard();
   }
 
-  function computeStageScale() {
+  function computeStageScale(baseWidth, baseHeight) {
+    var bw = typeof baseWidth === "number" && baseWidth > 0 ? baseWidth : STAGE_WIDTH;
+    var bh = typeof baseHeight === "number" && baseHeight > 0 ? baseHeight : STAGE_HEIGHT;
     var metrics = getViewportMetrics();
-    // احتساب هوامش آمنة خفيفة على الهواتف الأفقية مع احترام safe-area
-    var padX = metrics.vw <= 950 ? 8 : 16;
-    var padY = metrics.vh <= 520 ? 6 : 14;
-    var availW = Math.max(200, metrics.vw - padX);
-    var availH = Math.max(200, metrics.vh - padY);
-    var s = Math.min(availW / STAGE_WIDTH, availH / STAGE_HEIGHT);
+    var s = Math.min(metrics.vw / bw, metrics.vh / bh);
     if (!Number.isFinite(s) || s <= 0) s = 1;
-    return Math.round(s * 10000) / 10000;
+    // تقريب للأسفل لأربعة منازل عشرية لضمان عدم تجاوز أبعاد الـ visualViewport بأي sub-pixel
+    return Math.floor(s * 10000) / 10000;
   }
 
   function syncStageAndGuard() {
     if (!document.body) return;
+
     var surface = detectActiveGameSurface();
     var isActiveGame = Boolean(surface.active);
-    var portraitBlocked = Boolean(isActiveGame && isMobilePortrait());
-    var scale = isActiveGame ? computeStageScale() : 1;
+    var landscapeGuardEnabled = resolveLandscapeGuardEnabled(surface);
+    var isStage16x9 = Boolean(isActiveGame && surface.landscapeRequired);
+    var portraitBlocked = Boolean(landscapeGuardEnabled && isMobilePortrait());
+    var metrics = getViewportMetrics();
+    var scale = isStage16x9 ? computeStageScale(STAGE_WIDTH, STAGE_HEIGHT) : 1;
 
-    document.documentElement.style.setProperty("--stage-scale", String(scale));
-    document.body.classList.toggle("is-stage16x9-active", isActiveGame);
-    document.body.classList.toggle("is-landscape-guard-blocked", portraitBlocked);
+    // تحديث أبعاد visualViewport ومعامل التحجيم لـ Stage16x9
+    var rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--stage-scale", String(scale));
+    rootStyle.setProperty("--stage-vw", metrics.vw + "px");
+    rootStyle.setProperty("--stage-vh", metrics.vh + "px");
 
-    // تمييز نافذة الطور النشط ليُطبّق عليها حاوية Stage16x9 + تخطيط Zero-Scroll للأسئلة
+    // تفعيل game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب (وإزالته في القوائم واختيار الفئات)
+    toggleClassSafe(document.documentElement, "game-lock", isActiveGame);
+    toggleClassSafe(document.body, "game-lock", isActiveGame);
+
+    toggleClassSafe(document.body, "is-stage16x9-active", isStage16x9);
+    toggleClassSafe(document.body, "is-landscape-guard-blocked", portraitBlocked);
+
+    // تفعيل حاوية Stage16x9 + تخطيط Zero-Scroll فقط لنوافذ الألعاب العرضية (سين جيم، فاميلي فيود)
     ACTIVE_GAME_MODAL_IDS.forEach(function (id) {
       var m = document.getElementById(id);
-      if (m) {
-        var isHost = Boolean(isActiveGame && m.classList.contains("open") && (surface.surfaceId === id || id === "question-modal" || id === "final-round-modal"));
-        m.classList.toggle("stage16x9-modal-host", isHost);
-        m.classList.toggle("is-zero-scroll-question-stage", Boolean(isHost && isZeroScrollQuestionActive(id, m)));
-      }
+      if (!m) return;
+      var isLandscapeModal = isLandscapeBoardSurface(id, m);
+      var isHost = Boolean(
+        isStage16x9 &&
+          isLandscapeModal &&
+          m.classList.contains("open") &&
+          (surface.surfaceId === id || id === "question-modal" || id === "final-round-modal")
+      );
+      toggleClassSafe(m, "stage16x9-modal-host", isHost);
+      toggleClassSafe(m, "is-zero-scroll-question-stage", Boolean(isHost && isZeroScrollQuestionActive(id, m)));
     });
 
     if (isActiveGame) {
       applyAutoFitText();
     }
 
-    if (isActiveGame && surface.surfaceId === "game-screen") {
+    if (isStage16x9 && surface.surfaceId === "game-screen") {
       ensureGameScreenStageWrapper();
     }
 
+    // تطبيق LandscapeGuard الانتقائي (عند enabled = false لا يظهر تنبيه التدوير إطلاقاً)
     var guardEl = ensureGuardOverlay();
     if (guardEl) {
-      guardEl.hidden = !portraitBlocked;
-      guardEl.classList.toggle("is-visible", portraitBlocked);
+      if (guardEl.hidden !== !portraitBlocked) {
+        guardEl.hidden = !portraitBlocked;
+      }
+      toggleClassSafe(guardEl, "is-visible", portraitBlocked);
     }
 
     lastState = {
       activeGame: isActiveGame,
+      stage16x9Active: isStage16x9,
+      landscapeGuardEnabled: landscapeGuardEnabled,
       portraitBlocked: portraitBlocked,
       scale: scale,
+      vw: metrics.vw,
+      vh: metrics.vh,
       activeSurfaceId: surface.surfaceId || ""
     };
+
+    // تفريغ أي طفرات داخلية ناتجة عن syncStageAndGuard لمنع تكرار MutationObserver
+    if (observer && typeof observer.takeRecords === "function") {
+      try {
+        observer.takeRecords();
+      } catch (_err) {}
+    }
   }
 
   function init() {
@@ -375,7 +495,7 @@
     window.addEventListener("resize", scheduleSync, { passive: true });
     window.addEventListener("orientationchange", function () {
       scheduleSync();
-      // إعادة القياس بعد استقرار أبعاد Safari iOS بعد التدوير
+      // إعادة القياس بعد استقرار أبعاد Safari iOS و Android Chrome بعد التدوير
       setTimeout(syncStageAndGuard, 120);
       setTimeout(syncStageAndGuard, 320);
     });
@@ -383,6 +503,7 @@
     try {
       if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
         window.visualViewport.addEventListener("resize", scheduleSync);
+        window.visualViewport.addEventListener("scroll", scheduleSync);
       }
     } catch (_err) {}
 
@@ -398,7 +519,7 @@
           childList: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ["class", "hidden", "aria-hidden"]
+          attributeFilter: ["class", "hidden", "aria-hidden", "data-landscape-guard"]
         });
       }
     } catch (_err) {}
@@ -410,26 +531,42 @@
     init();
   }
 
+  window.LandscapeGuard = LandscapeGuard;
+
   window.AlMaidanLandscapeGuard = {
+    render: LandscapeGuard,
     refresh: syncStageAndGuard,
+    setEnabled: function (enabled) {
+      manualEnabledOverride = typeof enabled === "boolean" ? enabled : null;
+      syncStageAndGuard();
+    },
+    isEnabled: function () {
+      return lastState.landscapeGuardEnabled;
+    },
     isPortraitBlocked: function () {
       return lastState.portraitBlocked;
     },
-    isMobilePortrait: isMobilePortrait
+    isMobilePortrait: isMobilePortrait,
+    isLandscapeBoardSurface: isLandscapeBoardSurface
   };
 
   window.AlMaidanStage16x9 = {
     STAGE_WIDTH: STAGE_WIDTH,
     STAGE_HEIGHT: STAGE_HEIGHT,
     refresh: syncStageAndGuard,
+    getViewportMetrics: getViewportMetrics,
     computeScale: computeStageScale,
     computeAutoFitClass: computeAutoFitClass,
     applyAutoFitText: applyAutoFitText,
     getState: function () {
       return {
         activeGame: lastState.activeGame,
+        stage16x9Active: lastState.stage16x9Active,
+        landscapeGuardEnabled: lastState.landscapeGuardEnabled,
         portraitBlocked: lastState.portraitBlocked,
         scale: lastState.scale,
+        vw: lastState.vw,
+        vh: lastState.vh,
         activeSurfaceId: lastState.activeSurfaceId
       };
     }

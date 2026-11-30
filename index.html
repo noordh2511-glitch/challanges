@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <script src="src/utils/safariCompat.js"></script>
   <title>الميدان | منصة ألعاب الجمعات والتحدي</title>
   <meta name="description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
@@ -919,7 +919,7 @@
   <!-- =========================================================
        الشاشة الثانية: لوحة اللعب الرئيسية (Game Board Screen)
        ========================================================= -->
-  <section id="game-screen" class="screen game-screen" aria-hidden="true">
+  <section id="game-screen" class="screen game-screen" data-landscape-guard="true" aria-hidden="true">
     <!-- الشريط العلوي للنقاط (Scoreboard — يدعم 2 إلى 4 فرق + التحكم التحكيمي السريع) -->
     <header class="scoreboard-bar">
       <div class="scoreboard-shell">
@@ -1060,7 +1060,7 @@
   <!-- =========================================================
        نافذة السؤال والمؤقت ووسائل المساعدة (Question Modal)
        ========================================================= -->
-  <div id="question-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-category-name" aria-hidden="true">
+  <div id="question-modal" class="modal-overlay" data-landscape-guard="true" role="dialog" aria-modal="true" aria-labelledby="modal-category-name" aria-hidden="true">
     <div class="modal-card question-modal-card">
       <!-- ترويسة السؤال الثابتة -->
       <div class="q-modal-header">
@@ -2146,7 +2146,7 @@
   <!-- =========================================================
        نافذة جولة الرهان النهائي وكسر التعادل (Final Wager Modal - Phase 4 Pack 5)
        ========================================================= -->
-  <div id="final-round-modal" class="modal-overlay final-round-overlay" role="dialog" aria-modal="true" aria-labelledby="final-round-title" aria-hidden="true">
+  <div id="final-round-modal" class="modal-overlay final-round-overlay" data-landscape-guard="true" role="dialog" aria-modal="true" aria-labelledby="final-round-title" aria-hidden="true">
     <div class="modal-card final-round-card">
       <div class="final-round-header">
         <div class="final-header-title-wrap">
@@ -2341,7 +2341,7 @@
   <!-- =========================================================
        نافذة طور «جولة البرق السريعة» (60-Second Blitz Mode - Phase 4 Pack 7)
        ========================================================= -->
-  <div id="blitz-modal" class="modal-overlay side-mode-overlay" role="dialog" aria-modal="true" aria-labelledby="blitz-modal-title" aria-hidden="true">
+  <div id="blitz-modal" class="modal-overlay side-mode-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="blitz-modal-title" aria-hidden="true">
     <div class="modal-card side-mode-card blitz-modal-card">
       <div class="side-mode-header">
         <div>
@@ -2485,7 +2485,7 @@
   <!-- =========================================================
        نافذة طور «من غير كلام» المستقل (Standalone Charades Mode - Phase 4 Pack 7)
        ========================================================= -->
-  <div id="charades-solo-modal" class="modal-overlay side-mode-overlay" role="dialog" aria-modal="true" aria-labelledby="charades-solo-title" aria-hidden="true">
+  <div id="charades-solo-modal" class="modal-overlay side-mode-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="charades-solo-title" aria-hidden="true">
     <div class="modal-card side-mode-card charades-solo-card">
       <div class="side-mode-header">
         <div>
@@ -3167,7 +3167,7 @@
   <!-- =========================================================
        نافذة لعبة «برا السالفة» (الوضع المحلي + اللعب عبر الهواتف + التلفزيون)
        ========================================================= -->
-  <div id="bara-salfa-modal" class="modal-overlay bara-salfa-overlay" role="dialog" aria-modal="true" aria-labelledby="bara-salfa-title" aria-hidden="true">
+  <div id="bara-salfa-modal" class="modal-overlay bara-salfa-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="bara-salfa-title" aria-hidden="true">
     <div class="modal-card bara-salfa-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
@@ -3199,7 +3199,7 @@
   <!-- =========================================================
        نافذة لعبة «المافيا» بالهواتف والتلفزيون (الراوي الآلي - Pack 14)
        ========================================================= -->
-  <div id="mafia-modal" class="modal-overlay mafia-overlay" role="dialog" aria-modal="true" aria-labelledby="mafia-modal-title" aria-hidden="true">
+  <div id="mafia-modal" class="modal-overlay mafia-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="mafia-modal-title" aria-hidden="true">
     <div class="modal-card mafia-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
@@ -3231,7 +3231,7 @@
   <!-- =========================================================
        نافذة طور «تحدي الصوت» المستقل (Standalone Audio Challenge Mode - Pack 15)
        ========================================================= -->
-  <div id="audio-challenge-modal" class="modal-overlay audio-challenge-overlay" role="dialog" aria-modal="true" aria-labelledby="ac-modal-title" aria-hidden="true">
+  <div id="audio-challenge-modal" class="modal-overlay audio-challenge-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="ac-modal-title" aria-hidden="true">
     <div class="modal-card audio-challenge-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
@@ -3263,7 +3263,7 @@
   <!-- =========================================================
        نافذة نظام البطولات والدوري (Tournament & League Mode - Pack 11)
        ========================================================= -->
-  <div id="tournament-modal" class="modal-overlay tournament-overlay" role="dialog" aria-modal="true" aria-labelledby="tournament-modal-title" aria-hidden="true">
+  <div id="tournament-modal" class="modal-overlay tournament-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="tournament-modal-title" aria-hidden="true">
     <div class="modal-card tournament-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
@@ -3366,7 +3366,7 @@
   <!-- =========================================================
        نافذة طور «🏁 تحدي الكل» — سباق الاختيار من متعدد بالهواتف (Pack 19)
        ========================================================= -->
-  <div id="quiz-race-modal" class="modal-overlay quiz-race-overlay" role="dialog" aria-modal="true" aria-labelledby="quiz-race-modal-title" aria-hidden="true">
+  <div id="quiz-race-modal" class="modal-overlay quiz-race-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="quiz-race-modal-title" aria-hidden="true">
     <div class="modal-card quiz-race-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
@@ -3395,7 +3395,7 @@
   <!-- =========================================================
        نافذة طور «تحدي الجمهور» (Family Feud / مين الأطليسي)
        ========================================================= -->
-  <div id="family-feud-modal" class="modal-overlay family-feud-overlay" role="dialog" aria-modal="true" aria-labelledby="family-feud-modal-title" aria-hidden="true">
+  <div id="family-feud-modal" class="modal-overlay family-feud-overlay" data-landscape-guard="true" role="dialog" aria-modal="true" aria-labelledby="family-feud-modal-title" aria-hidden="true">
     <div class="modal-card family-feud-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
