@@ -21656,3 +21656,510 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   min-height: 48px !important;
   font-size: 1rem !important;
 }
+
+
+/* =========================================================
+   صفحة «طريقة اللعب» التفاعلية الداخلية (HowToPlayPage)
+   تصميم Dark Glass UI متناسق مع هوية الميدان — دعم كامل للـ RTL والموبايل
+   ========================================================= */
+.header-how-to-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.how-to-play-view {
+  width: 100%;
+  padding-bottom: 48px;
+}
+
+.how-to-play-view[hidden] {
+  display: none !important;
+}
+
+.htp-shell {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.htp-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.htp-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.htp-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.36);
+}
+
+/* قسم «كيف تبدأ في ميدان؟» */
+.htp-intro-card {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.88), rgba(7, 12, 28, 0.94));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 24px;
+  padding: 24px 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.htp-intro-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.htp-main-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.3;
+}
+
+.htp-main-subtitle {
+  margin: 0 auto;
+  max-width: 680px;
+  color: #cbd5e1;
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+
+.htp-modes-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.htp-compare-box {
+  background: rgba(10, 17, 36, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.htp-compare-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  color: #f8fafc;
+}
+
+.htp-compare-box p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  line-height: 1.65;
+}
+
+.htp-intro-visual {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: rgba(5, 9, 22, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  padding: 10px;
+}
+
+/* شريط التبويبات الأفقي القابل للسحب */
+.htp-tabs-sticky {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  background: rgba(6, 11, 25, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.htp-tabs-scroller {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 2px;
+}
+
+.htp-tabs-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.htp-tab-pill {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.htp-tab-pill:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #f8fafc;
+}
+
+.htp-tab-pill.is-active {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  border-color: rgba(103, 232, 249, 0.8);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(6, 182, 212, 0.35);
+}
+
+.htp-tab-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* لوحة شرح اللعبة النشطة */
+.htp-game-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.htp-game-hero {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.88), rgba(9, 14, 34, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.htp-accent-cyan .htp-game-hero { border-color: rgba(6, 182, 212, 0.45); }
+.htp-accent-gold .htp-game-hero { border-color: rgba(245, 158, 11, 0.48); }
+.htp-accent-purple .htp-game-hero { border-color: rgba(168, 85, 247, 0.48); }
+.htp-accent-emerald .htp-game-hero { border-color: rgba(16, 185, 129, 0.48); }
+.htp-accent-pink .htp-game-hero { border-color: rgba(236, 72, 153, 0.48); }
+.htp-accent-indigo .htp-game-hero { border-color: rgba(99, 102, 241, 0.48); }
+
+.htp-game-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.htp-game-hero-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.htp-game-hero-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.htp-game-hero-sub {
+  margin: 2px 0 0;
+  font-size: 0.94rem;
+  color: #94a3b8;
+}
+
+.htp-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.htp-meta-pill {
+  background: rgba(6, 11, 25, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.htp-meta-icon {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.htp-meta-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.htp-meta-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.htp-meta-value {
+  font-size: 0.86rem;
+  color: #f8fafc;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* خطوات اللعب المرقّمة + البطاقات البصرية */
+.htp-section-heading {
+  margin: 0 0 12px;
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.htp-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.htp-step-card {
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 20px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+}
+
+.htp-visual-frame {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #060b19;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.htp-svg-mockup {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: "Cairo", system-ui, -apple-system, sans-serif;
+}
+
+.htp-guide-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.htp-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 4px;
+}
+
+.htp-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.htp-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.htp-step-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+
+.htp-step-desc {
+  margin: 0;
+  font-size: 0.91rem;
+  color: #cbd5e1;
+  line-height: 1.7;
+}
+
+/* قواعد النقاط + نصائح للفوز */
+.htp-rules-tips-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.htp-info-box {
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 20px;
+  padding: 18px;
+}
+
+.htp-rules-box {
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.htp-tips-box {
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.htp-info-box-title {
+  margin: 0 0 10px;
+  font-size: 1.06rem;
+  font-weight: 900;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.htp-bullet-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 0.91rem;
+  line-height: 1.65;
+}
+
+/* شريط زر ابدأ اللعب والتنقل السريع */
+.htp-game-cta-bar {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.14), rgba(37, 99, 235, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.htp-launch-game-btn {
+  min-width: min(340px, 100%);
+  font-size: 1.08rem;
+  font-weight: 900;
+  padding: 13px 26px;
+}
+
+.htp-quick-switch-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.htp-bottom-home-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .htp-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .htp-steps-grid,
+  .htp-rules-tips-grid,
+  .htp-modes-compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .htp-intro-card,
+  .htp-game-hero {
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+  .htp-meta-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .htp-meta-pill {
+    padding: 9px 10px;
+  }
+  .htp-quick-switch-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .htp-quick-switch-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .header-how-to-play-btn span:last-child {
+    display: none;
+  }
+}

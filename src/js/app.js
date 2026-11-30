@@ -3019,18 +3019,25 @@
   function showGameHub() {
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
+    const htp = document.getElementById("how-to-play-view");
     const dock = document.getElementById("setup-action-dock");
     if (hub) hub.hidden = false;
     if (sj) sj.hidden = true;
+    if (htp) htp.hidden = true;
     if (dock) dock.hidden = true;
+    if (window.AlMaidanHowToPlay && typeof window.AlMaidanHowToPlay.isOpen === "function" && window.AlMaidanHowToPlay.isOpen()) {
+      window.AlMaidanHowToPlay.close({ scrollTop: false });
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function showSeenJeemSetup() {
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
+    const htp = document.getElementById("how-to-play-view");
     if (hub) hub.hidden = true;
     if (sj) sj.hidden = false;
+    if (htp) htp.hidden = true;
     setSetupWizardStep(state.setupWizardStep || 1);
     renderSetupScreen();
     window.scrollTo({ top: 0, behavior: "smooth" });

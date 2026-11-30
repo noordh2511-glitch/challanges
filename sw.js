@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v4.37.0";
+const CACHE_VERSION = "seen-jeem-v4.38.0";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -18,7 +18,6 @@ const IMAGES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 يوماً
 const APP_SHELL_URLS = [
   "./",
   "./index.html",
-  "./how-to-play.html",
   "./privacy.html",
   "./terms.html",
   "./contact.html",
@@ -85,6 +84,7 @@ const APP_SHELL_URLS = [
   "./src/js/audioChallengeMode.js",
   "./src/js/tournamentMode.js",
   "./src/js/customPackBuilder.js",
+  "./src/js/howToPlayPage.js",
   "./src/js/app.js",
   "./apple-touch-icon.png",
   "./src/assets/icons/icon.svg",

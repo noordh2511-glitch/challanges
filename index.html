@@ -94,6 +94,15 @@
             </button>
             <button
               type="button"
+              id="btn-header-how-to-play"
+              class="btn btn-secondary btn-xs header-how-to-play-btn"
+              title="دليل طريقة لعب جميع ألعاب الميدان"
+            >
+              <span aria-hidden="true">📖</span>
+              <span>طريقة اللعب</span>
+            </button>
+            <button
+              type="button"
               id="btn-hub-cycle-theme"
               class="btn btn-icon-only btn-sm hero-sound-btn"
               title="تبديل مظهر التطبيق"
@@ -314,13 +323,13 @@
             </div>
           </button>
 
-          <a href="/how-to-play" class="hub-quick-card hub-quick-link-card">
+          <button type="button" id="btn-open-how-to-play" class="hub-quick-card">
             <span class="hub-quick-icon" aria-hidden="true">📖</span>
             <div class="hub-quick-text">
               <strong>طريقة اللعب</strong>
               <span>شرح وقوانين جميع ألعاب المنصة</span>
             </div>
-          </a>
+          </button>
 
           <button type="button" id="btn-open-bug-report" class="hub-quick-card">
             <span class="hub-quick-icon" aria-hidden="true">🐞</span>
@@ -333,7 +342,7 @@
 
         <footer class="hub-site-footer" aria-label="معلومات المنصة">
           <div class="hub-footer-links-row">
-            <a href="/how-to-play" class="hub-footer-link">📖 طريقة اللعب</a>
+            <button type="button" id="btn-footer-how-to-play" class="hub-footer-link hub-footer-btn">📖 طريقة اللعب</button>
             <span class="hub-footer-sep" aria-hidden="true">•</span>
             <button type="button" id="btn-footer-suggest-category" class="hub-footer-link hub-footer-btn">💡 اقتراح فئة</button>
             <span class="hub-footer-sep" aria-hidden="true">•</span>
@@ -348,6 +357,11 @@
           <div class="hub-footer-copy">© 2026 الميدان (meedanplay.app) — منصة ألعاب الجمعات والتحدي</div>
         </footer>
       </section>
+
+      <!-- =========================================================
+           1.5) صفحة «طريقة اللعب» التفاعلية الداخلية (HowToPlayPage)
+           ========================================================= -->
+      <section id="how-to-play-view" class="how-to-play-view" aria-label="دليل طريقة اللعب" hidden></section>
 
       <!-- زر عائم سريع للتبليغ عن مشكلة -->
       <button type="button" id="btn-floating-bug-report" class="floating-bug-btn" title="تبليغ عن مشكلة" aria-label="تبليغ عن مشكلة">
@@ -3484,6 +3498,7 @@
   <script src="src/js/audioChallengeMode.js"></script>
   <script src="src/js/tournamentMode.js"></script>
   <script src="src/js/customPackBuilder.js"></script>
+  <script src="src/js/howToPlayPage.js"></script>
   <script src="src/utils/gameStageGuard.js"></script>
   <script src="src/js/app.js"></script>
 </body>
