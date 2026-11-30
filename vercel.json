@@ -19,6 +19,12 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
       ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+      ]
     }
   ],
   "rewrites": [
@@ -27,7 +33,7 @@
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/contact", "destination": "/contact.html" },
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|privacy\\.html|terms\\.html|contact\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|privacy\\.html|terms\\.html|contact\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]
