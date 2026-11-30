@@ -32,30 +32,111 @@
     }
   }
 
-  function resolveMappedVisualAsset(rawPath) {
+  var VISUAL_IMAGE_TYPES = {
+    blur: true,
+    zoom: true,
+    memory: true,
+    "multi-image": true,
+    "spot-diff": true,
+    differences: true,
+    invert: true,
+    silhouette: true
+  };
+
+  function isVerifiedLocalAsset(rawPath) {
+    if (typeof rawPath !== "string") return false;
+    var p = rawPath.trim();
+    if (!p || /^(https?:|data:|blob:|file:)/i.test(p)) return false;
+    var key = "/" + p.replace(/^(\.\/|\/)+/, "");
     try {
-      var map = typeof window !== "undefined" ? window.SEEN_JEEM_VISUAL_IMAGE_MAP : null;
-      if (!map || typeof map !== "object") return "";
-      if (typeof map[rawPath] === "string" && map[rawPath]) return map[rawPath];
-      var stripped = rawPath.replace(/^(\.\/|\/)+/, "");
-      if (stripped) {
-        if (typeof map["/" + stripped] === "string" && map["/" + stripped]) return map["/" + stripped];
-        if (typeof map[stripped] === "string" && map[stripped]) return map[stripped];
+      var verifiedSet = typeof window !== "undefined" ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS : null;
+      if (verifiedSet && typeof verifiedSet.has === "function") {
+        return verifiedSet.has(key);
+      }
+      var verifiedList = typeof window !== "undefined" ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST : null;
+      if (Array.isArray(verifiedList)) {
+        return verifiedList.indexOf(key) !== -1;
       }
     } catch (_err) {}
-    return "";
+    // إذا لم تُحمَّل القائمة المرجعية بعد، نرفض مسارات /assets/ غير الموجودة ونسمح فقط بالمسارات المحلية الأساسية
+    return !/^\/assets\//i.test(key);
+  }
+
+  function isVerifiedImageUrl(rawPath) {
+    var clean = normalizeUrl(rawPath);
+    if (!clean) return false;
+    if (/^https?:\/\//i.test(clean)) return true;
+    if (/^(data:image\/|blob:)/i.test(clean)) return true;
+    return isVerifiedLocalAsset(clean);
+  }
+
+  function getQuestionRequiredImages(question) {
+    if (!question || typeof question !== "object") return [];
+    var vt = typeof question.visualType === "string" ? question.visualType.trim().toLowerCase() : "normal";
+    if (vt === "multi-image" || vt === "spot-diff") {
+      var list = Array.isArray(question.images)
+        ? question.images
+        : typeof question.images === "string"
+          ? question.images.split("|")
+          : [];
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var norm = normalizeUrl(typeof list[i] === "string" ? list[i] : "");
+        if (norm) out.push(norm);
+      }
+      return out;
+    }
+    var single = normalizeUrl(typeof question.questionImage === "string" ? question.questionImage : "");
+    return single ? [single] : [];
+  }
+
+  function isQuestionVisualAssetReady(question) {
+    if (!question || typeof question !== "object") return false;
+    var vt = typeof question.visualType === "string" ? question.visualType.trim().toLowerCase() : "normal";
+    if (vt === "audio") return true;
+
+    var isMulti = vt === "multi-image" || vt === "spot-diff";
+    var isVisualType = Boolean(VISUAL_IMAGE_TYPES[vt]);
+    var rawSingle = typeof question.questionImage === "string" ? question.questionImage.trim() : "";
+    var rawMulti = Array.isArray(question.images)
+      ? question.images.filter(function (x) { return typeof x === "string" && x.trim(); })
+      : typeof question.images === "string" && question.images.trim()
+        ? question.images.split("|").map(function (s) { return s.trim(); }).filter(Boolean)
+        : [];
+
+    // سؤال نصي عادي بدون أي صور -> صالح دائماً
+    if (!isVisualType && !rawSingle && rawMulti.length === 0) {
+      return true;
+    }
+
+    var reqImgs = getQuestionRequiredImages(question);
+    if (isMulti && reqImgs.length < 2) return false;
+    if (!isMulti && reqImgs.length < 1) return false;
+
+    for (var i = 0; i < reqImgs.length; i++) {
+      if (!isVerifiedImageUrl(reqImgs[i])) return false;
+    }
+    return true;
+  }
+
+  function getQuestionImageKeys(question) {
+    var imgs = getQuestionRequiredImages(question);
+    var keys = [];
+    var seen = {};
+    for (var i = 0; i < imgs.length; i++) {
+      var k = String(imgs[i] || "").trim().toLowerCase();
+      if (k && !seen[k]) {
+        seen[k] = true;
+        keys.push(k);
+      }
+    }
+    return keys;
   }
 
   function normalizeUrl(rawPath) {
     if (typeof rawPath !== "string") return "";
     var p = rawPath.trim();
     if (!p) return "";
-
-    // استبدال أي مسار صورة مفقود (/assets/sh16-...) بالصورة المحلية الموثّقة تلقائياً
-    var mapped = resolveMappedVisualAsset(p);
-    if (mapped) {
-      p = mapped;
-    }
 
     // رفض النصوص العربية العادية التي لا تمثّل رابطاً أو مسار ملف صورة
     if (!/^(https?:|data:|blob:|file:)/i.test(p) && !p.includes("/") && !IMAGE_EXT_RE.test(p)) {
@@ -203,6 +284,11 @@
     extractGoogleDriveId: extractGoogleDriveId,
     normalizeUrl: normalizeUrl,
     isExternalHttpUrl: isExternalHttpUrl,
+    isVerifiedLocalAsset: isVerifiedLocalAsset,
+    isVerifiedImageUrl: isVerifiedImageUrl,
+    getQuestionRequiredImages: getQuestionRequiredImages,
+    isQuestionVisualAssetReady: isQuestionVisualAssetReady,
+    getQuestionImageKeys: getQuestionImageKeys,
     buildProxyUrl: buildProxyUrl,
     addRetryParam: addRetryParam,
     applyImageProps: applyImageProps,

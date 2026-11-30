@@ -1311,8 +1311,37 @@
     }, 3000);
   }
 
+  function isQuestionVisualReady(q) {
+    if (!q || typeof q !== "object") return false;
+    if (
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.isQuestionVisualAssetReady === "function"
+    ) {
+      return window.AlMaidanSmartImage.isQuestionVisualAssetReady(q);
+    }
+    return true;
+  }
+
+  function getPlayableCategoryQuestions(category) {
+    if (!category || !Array.isArray(category.questions)) return [];
+    return category.questions.filter(isQuestionVisualReady);
+  }
+
+  function getQuestionImageKeysForBoard(q) {
+    if (
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.getQuestionImageKeys === "function"
+    ) {
+      return window.AlMaidanSmartImage.getQuestionImageKeys(q);
+    }
+    return [];
+  }
+
   function getCategoryNewCount(category) {
-    return historyStore.getCategoryNewCount(category);
+    if (!category) return 0;
+    const playable = getPlayableCategoryQuestions(category);
+    if (playable.length === 0) return 0;
+    return historyStore.getCategoryNewCount({ ...category, questions: playable });
   }
 
   function getTotalBankStats() {
@@ -2239,7 +2268,7 @@
       );
       const isSelected = !isComingSoon && state.selectedCategoryIds.includes(cat.id);
       const isFav = favSet.has(cat.id);
-      const totalCount = Array.isArray(cat.questions) ? cat.questions.length : 0;
+      const totalCount = getPlayableCategoryQuestions(cat).length;
       const newCount = isComingSoon ? 0 : getCategoryNewCount(cat);
       const isCompleted = !isComingSoon && newCount === 0 && totalCount > 0;
       const playedCount = isComingSoon ? 0 : Math.max(0, totalCount - newCount);
@@ -2279,8 +2308,12 @@
           ? `<div class="setup-cat-desc">${escapeHtml(cat.description.trim())}</div>`
           : "";
 
+      const comingSoonReason = isArabCountryCard
+        ? `⏳ قريباً — جاري إضافة أسئلة هذه الدولة${totalCount > 0 ? ` (${totalCount}/6)` : ""}`
+        : `⏳ قريباً — جاري تجهيز الصور الموثّقة لهذه الفئة${totalCount > 0 ? ` (${totalCount}/6)` : ""}`;
+
       const statusBodyHtml = isComingSoon
-        ? `<div class="setup-cat-coming-soon-msg">⏳ قريباً — جاري إضافة أسئلة هذه الدولة${totalCount > 0 ? ` (${totalCount}/6)` : ""}</div>`
+        ? `<div class="setup-cat-coming-soon-msg">${comingSoonReason}</div>`
         : `
           <div class="setup-cat-badges-row">
             ${contentBadges.map((b) => `<span class="cat-content-badge">${b.icon} ${b.label}</span>`).join("")}
@@ -2325,7 +2358,12 @@
 
       const handleCardActivate = () => {
         if (isComingSoon) {
-          showToast(`⏳ ${cat.icon || "🌍"} ${cat.name}: قريباً — جاري إضافة أسئلة هذه الدولة`, "info");
+          showToast(
+            isArabCountryCard
+              ? `⏳ ${cat.icon || "🌍"} ${cat.name}: قريباً — جاري إضافة أسئلة هذه الدولة`
+              : `⏳ ${cat.icon || "🖼️"} ${cat.name}: قريباً — جاري تجهيز الصور الموثّقة لهذه الفئة`,
+            "info"
+          );
           return;
         }
         toggleCategorySelection(cat.id);
@@ -2453,13 +2491,23 @@
     showToast("تم مسح جميع الفئات المختارة", "info");
   }
 
+  function isCategoryPlayableInSetup(cat) {
+    if (!cat || !cat.id) return false;
+    const browser = window.SeenJeemCategoryBrowser;
+    if (browser && typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(cat)) {
+      return false;
+    }
+    return getPlayableCategoryQuestions(cat).length > 0;
+  }
+
   function selectRandomCategories() {
     const activeGroup = state.activeCategoryGroup;
+    const eligibleAll = state.allCategories.filter(isCategoryPlayableInSetup);
     let picked = [];
     let scopedToGroup = false;
 
     if (activeGroup !== "all") {
-      const inGroup = state.allCategories.filter((c) => resolveCategoryGroup(c) === activeGroup);
+      const inGroup = eligibleAll.filter((c) => resolveCategoryGroup(c) === activeGroup);
       const inGroupUnplayed = shuffleArray(inGroup.filter((c) => getCategoryNewCount(c) > 0));
       picked = inGroupUnplayed.slice(0, REQUIRED_CATEGORIES);
       scopedToGroup = picked.length === REQUIRED_CATEGORIES;
@@ -2468,14 +2516,14 @@
     if (picked.length < REQUIRED_CATEGORIES) {
       const pickedIds = new Set(picked.map((c) => c.id));
       const restUnplayed = shuffleArray(
-        state.allCategories.filter((c) => !pickedIds.has(c.id) && getCategoryNewCount(c) > 0)
+        eligibleAll.filter((c) => !pickedIds.has(c.id) && getCategoryNewCount(c) > 0)
       );
       picked = [...picked, ...restUnplayed].slice(0, REQUIRED_CATEGORIES);
     }
 
     if (picked.length < REQUIRED_CATEGORIES) {
       const pickedIds = new Set(picked.map((c) => c.id));
-      const restPlayed = shuffleArray(state.allCategories.filter((c) => !pickedIds.has(c.id)));
+      const restPlayed = shuffleArray(eligibleAll.filter((c) => !pickedIds.has(c.id)));
       picked = [...picked, ...restPlayed].slice(0, REQUIRED_CATEGORIES);
     }
 
@@ -2492,17 +2540,19 @@
   }
 
   /**
-   * التحقق من امتلاك الفئة الحد الأدنى من الأسئلة المطلوبة لبناء عمود اللوحة (6 أسئلة: 2 لكل مستوى نقاط)
+   * التحقق من امتلاك الفئة الحد الأدنى من الأسئلة الصالحة وموثّقة الصور لبناء عمود اللوحة (6 أسئلة: 2 لكل مستوى نقاط)
    */
   function hasFullBoardQuestions(cat) {
-    if (!cat || !Array.isArray(cat.questions) || cat.questions.length < 6) return false;
+    if (!isCategoryPlayableInSetup(cat)) return false;
+    const playable = getPlayableCategoryQuestions(cat);
+    if (playable.length < 6) return false;
     return POINT_TIERS.every(
-      (tier) => cat.questions.filter((q) => Number(q.points) === tier).length >= 2
+      (tier) => playable.filter((q) => Number(q.points) === tier).length >= 2
     );
   }
 
   function hasMinimumBoardQuestions(cat) {
-    return Boolean(cat && Array.isArray(cat.questions) && cat.questions.length >= 6);
+    return isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6;
   }
 
   /**
@@ -2536,13 +2586,14 @@
   function selectBalancedCategories() {
     if (!Array.isArray(state.allCategories) || state.allCategories.length === 0) return;
 
-    const fullEligible = state.allCategories.filter(hasFullBoardQuestions);
+    const eligibleBase = state.allCategories.filter(isCategoryPlayableInSetup);
+    const fullEligible = eligibleBase.filter(hasFullBoardQuestions);
     const minEligible =
       fullEligible.length >= REQUIRED_CATEGORIES
         ? fullEligible
-        : state.allCategories.filter(hasMinimumBoardQuestions);
+        : eligibleBase.filter(hasMinimumBoardQuestions);
     const eligiblePool =
-      minEligible.length >= REQUIRED_CATEGORIES ? minEligible : state.allCategories.slice();
+      minEligible.length >= REQUIRED_CATEGORIES ? minEligible : eligibleBase.slice();
 
     const groupBuckets = new Map();
     eligiblePool.forEach((cat) => {
@@ -4149,14 +4200,38 @@
       .filter(Boolean);
 
     let totalRecycledCount = 0;
+    // منع تكرار نفس مسار الصورة بين سؤالين في نفس المباراة (حماية ضد الفئات ذات المسارات المكررة)
+    const usedBoardImageKeys = new Set();
+
+    const pickUniqueVisualTier = (tierPool, needed) => {
+      // طلب كل المرشحين مرتّبين بأولوية غير الملعوبة، ثم انتقاء أول `needed` أسئلة لا تتكرر صورها داخل اللوحة
+      const ranked = historyStore.selectQuestionsForTier(tierPool, tierPool.length);
+      const chosen = [];
+      let recycledInTier = 0;
+
+      for (let i = 0; i < ranked.picked.length && chosen.length < needed; i++) {
+        const entry = ranked.picked[i];
+        const imgKeys = getQuestionImageKeysForBoard(entry.question);
+        const hasDupImage = imgKeys.length > 0 && imgKeys.some((k) => usedBoardImageKeys.has(k));
+        if (hasDupImage) continue;
+
+        imgKeys.forEach((k) => usedBoardImageKeys.add(k));
+        chosen.push(entry);
+        if (entry.recycled) recycledInTier++;
+      }
+
+      return { picked: chosen, recycledCount: recycledInTier };
+    };
 
     state.boardCategories = selectedCats.map((cat) => {
       const rightColumn = [];
       const leftColumn = [];
+      // طبقة حماية: استبعاد أي سؤال بصري صورته غير موجودة أو غير موثّقة قبل بدء الجولة
+      const playableQuestions = getPlayableCategoryQuestions(cat);
 
       POINT_TIERS.forEach((tier) => {
-        const tierQuestions = cat.questions.filter((q) => Number(q.points) === tier);
-        const selection = historyStore.selectQuestionsForTier(tierQuestions, 2);
+        const tierQuestions = playableQuestions.filter((q) => Number(q.points) === tier);
+        const selection = pickUniqueVisualTier(tierQuestions, 2);
         totalRecycledCount += selection.recycledCount;
 
         for (let col = 0; col < 2; col++) {

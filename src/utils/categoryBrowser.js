@@ -262,31 +262,50 @@
 
   const MIN_PLAYABLE_QUESTIONS = 6;
 
+  function isQuestionPlayableWithVerifiedAssets(q) {
+    if (!q || typeof q !== "object") return false;
+    const hasText =
+      (typeof q.question === "string" && q.question.trim().length > 0) ||
+      (typeof q.answer === "string" && q.answer.trim().length > 0);
+    if (!hasText) return false;
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.isQuestionVisualAssetReady === "function"
+    ) {
+      return window.AlMaidanSmartImage.isQuestionVisualAssetReady(q);
+    }
+    return true;
+  }
+
+  function hasUnverifiedVisualQuestions(cat) {
+    if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return false;
+    for (let i = 0; i < cat.questions.length; i++) {
+      const q = cat.questions[i];
+      if (!q || typeof q !== "object") continue;
+      const hasText =
+        (typeof q.question === "string" && q.question.trim().length > 0) ||
+        (typeof q.answer === "string" && q.answer.trim().length > 0);
+      if (hasText && !isQuestionPlayableWithVerifiedAssets(q)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
-   * التحقق من أن الفئة تحتوي على سؤال واحد صالح على الأقل (لمنع عرض بطاقات فارغة)
+   * التحقق من أن الفئة تحتوي على سؤال واحد صالح وموثّق الصور على الأقل (لمنع عرض بطاقات فارغة أو معطوبة)
    */
   function hasValidQuestions(cat) {
     if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return false;
-    return cat.questions.some(
-      (q) =>
-        q &&
-        typeof q === "object" &&
-        ((typeof q.question === "string" && q.question.trim().length > 0) ||
-          (typeof q.answer === "string" && q.answer.trim().length > 0))
-    );
+    return cat.questions.some(isQuestionPlayableWithVerifiedAssets);
   }
 
   function getValidQuestionsCount(cat) {
     if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return 0;
     let count = 0;
     for (let i = 0; i < cat.questions.length; i++) {
-      const q = cat.questions[i];
-      if (
-        q &&
-        typeof q === "object" &&
-        ((typeof q.question === "string" && q.question.trim().length > 0) ||
-          (typeof q.answer === "string" && q.answer.trim().length > 0))
-      ) {
+      if (isQuestionPlayableWithVerifiedAssets(cat.questions[i])) {
         count += 1;
       }
     }
@@ -305,8 +324,15 @@
 
   function isComingSoonCategory(cat, minQuestions = MIN_PLAYABLE_QUESTIONS) {
     if (!cat || typeof cat !== "object") return false;
-    if (!isArabCountrySubcategory(cat)) return false;
-    return getValidQuestionsCount(cat) < minQuestions;
+    const validCount = getValidQuestionsCount(cat);
+    if (isArabCountrySubcategory(cat)) {
+      return validCount < minQuestions;
+    }
+    // أي فئة بصرية صورها غير موجودة أو غير موثّقة بعد تتحوّل تلقائياً إلى «قريباً»
+    if (hasUnverifiedVisualQuestions(cat)) {
+      return validCount < minQuestions;
+    }
+    return false;
   }
 
   function resolveThemeEntry(rawNameOrId, fallbackIcon = "") {
@@ -445,8 +471,8 @@
 
     (Array.isArray(allCategories) ? allCategories : []).forEach((cat) => {
       if (!cat || !cat.id) return;
-      const isArabCountry = isArabCountrySubcategory(cat);
-      if (!isArabCountry && !hasValidQuestions(cat)) return;
+      const comingSoonCheck = isComingSoonCategory(cat);
+      if (!comingSoonCheck && !hasValidQuestions(cat)) return;
       const meta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
       if (!groupMap.has(meta.id)) {
         const definedSubGroups = Array.isArray(meta.subGroups) && meta.subGroups.length > 0
@@ -569,11 +595,11 @@
         const isArabCountry = isArabCountrySubcategory(cat);
         const comingSoon = isComingSoonCategory(cat);
 
-        // استبعاد الفئات الفارغة العادية دائماً؛ أما الدول العربية قريباً فتظهر داخل «الدول العربية» أو عند البحث بالاسم
-        if (!isArabCountry && !hasValidQuestions(cat)) return false;
+        // استبعاد الفئات الفارغة العادية دائماً؛ أما فئات «قريباً» (الدول العربية أو الفئات البصرية قيد تجهيز الصور) فتظهر داخل مجموعتها أو عند البحث بالاسم
+        if (!comingSoon && !hasValidQuestions(cat)) return false;
         if (comingSoon) {
           if (isInArabCountriesScope && hideComingSoon) return false;
-          if (!isInArabCountriesScope && (!normQ || quickFilter !== "all")) return false;
+          if (!scopeToActiveMain && (!normQ || quickFilter !== "all")) return false;
         }
 
         const mainMeta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
@@ -652,6 +678,12 @@
         const ordDiff = getArabCountryOrder(a.category) - getArabCountryOrder(b.category);
         if (ordDiff !== 0) return ordDiff;
         return String(a.category.name || "").localeCompare(String(b.category.name || ""), "ar");
+      });
+    } else if (mapped.some((m) => m.isComingSoon)) {
+      // وضع الفئات الجاهزة للعب أولاً ثم الفئات المصنفة «قريباً»
+      mapped.sort((a, b) => {
+        if (a.isComingSoon !== b.isComingSoon) return a.isComingSoon ? 1 : -1;
+        return 0;
       });
     }
 

@@ -39,7 +39,7 @@
     "audioEnd"
   ];
 
-  const DEFAULT_BLUR_LEVEL = 18;
+  const DEFAULT_BLUR_LEVEL = 10;
   const MIN_BLUR_LEVEL = 2;
   const MAX_BLUR_LEVEL = 60;
 
@@ -571,6 +571,13 @@
     let audioStart;
     let audioEnd;
     let finalQuestionImage = qImgRes.value;
+    let finalImages = imgsRes.value;
+    // فرض قراءة الحقل الصحيح بدقة حسب النوع البصري (questionImage للمفردة، و images المفصولة بـ | للمتعددة)
+    if (visualType === "multi-image" || visualType === "spot-diff") {
+      finalQuestionImage = undefined;
+    } else if (visualType !== "audio") {
+      finalImages = undefined;
+    }
     if (visualType === "audio") {
       const rawAudioUrl = getCellRaw(rawRow, "audioUrl", "questionAudio");
       const aUrlRes = sanitizeAudioUrl(rawAudioUrl);
@@ -621,7 +628,7 @@
       answer: answerText,
       questionImage: finalQuestionImage,
       answerImage: aImgRes.value,
-      images: imgsRes.value,
+      images: finalImages,
       hint: hintRes.value,
       explanation: explanationRes.value,
       blurLevel,
