@@ -18186,6 +18186,20 @@ body.quick-player-mode {
   backdrop-filter: blur(4px);
 }
 
+.main-cat-card[data-main-cat-id="football"] > .cat-card-cover-img {
+  object-position: center 35%;
+}
+
+.main-cat-card[data-main-cat-id="football"] > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(2, 6, 23, 0.94) 0%,
+    rgba(2, 6, 23, 0.72) 45%,
+    rgba(2, 6, 23, 0.28) 78%,
+    rgba(2, 6, 23, 0.14) 100%
+  );
+}
+
 /* بطاقة الفئة الفرعية عند توفر صورة غطاء */
 .setup-cat-card.has-cover-image {
   min-height: 204px;

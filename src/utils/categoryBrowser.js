@@ -20,7 +20,9 @@
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
     { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6" },
     { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899" },
-    { id: "sports", label: "الرياضة", icon: "⚽", color: "#10b981" },
+    { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a" },
+    { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981" },
+    { id: "sports-life", label: "رياضات أخرى", icon: "🏅", color: "#10b981" },
     { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
     { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
     { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
@@ -57,13 +59,16 @@
     "bank-jordan"
   ]);
 
-  const SPORTS_CATEGORY_IDS = new Set([
+  const FOOTBALL_CATEGORY_IDS = new Set([
     "sh3-fb",
-    "sh6-sports",
     "sh17-wc",
     "sh17-ucl",
     "sh17-arab-fb",
-    "sh17-fb-rec",
+    "sh17-fb-rec"
+  ]);
+
+  const SPORTS_CATEGORY_IDS = new Set([
+    "sh6-sports",
     "sh17-combat",
     "sh17-f1",
     "sh17-fitness",
@@ -105,6 +110,7 @@
     }
 
     if (g === "sports-life" || normalizeArabicSearch(g) === "رياضه ولايف ستايل") {
+      if (FOOTBALL_CATEGORY_IDS.has(id) || id.startsWith("fb-")) return "football";
       if (SPORTS_CATEGORY_IDS.has(id)) return "sports";
       if (LIFESTYLE_CATEGORY_IDS.has(id)) return "lifestyle";
       if (SPORTS_KEYWORDS_RE.test(text)) return "sports";
@@ -384,6 +390,11 @@
       rawMainLower === "arab-countries"
     ) {
       return resolveThemeEntry("arab-countries");
+    }
+
+    // 1.6) مجموعة «كرة القدم» الصريحة من الشيت (group = "football") — جميع الفئات الـ 25
+    if (rawGroupLower === "football" || rawMainLower === "football") {
+      return resolveThemeEntry("football");
     }
 
     // 2) المجموعات الفرعية المجمّعة (مثل الفن المصري / الفن السوري / مسلسلات وأفلام أجنبية -> أفلام ومسلسلات)
@@ -695,6 +706,8 @@
     if (customImg) list.push(customImg);
     const localImg = buildLocalCoverPath("groups", group.id);
     if (localImg && !list.includes(localImg)) list.push(localImg);
+    const fallbackImg = normalizeCoverUrl(group.coverFallback || "");
+    if (fallbackImg && !list.includes(fallbackImg)) list.push(fallbackImg);
     return list;
   }
 

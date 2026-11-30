@@ -62,7 +62,8 @@
     { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍" },
     { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬" },
     { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬" },
-    { id: "sports", label: "الرياضة", icon: "⚽" },
+    { id: "football", label: "كرة القدم", icon: "⚽" },
+    { id: "sports", label: "رياضات أخرى", icon: "🏅" },
     { id: "lifestyle", label: "لايف ستايل", icon: "✨" },
     { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩" },
     { id: "visual", label: "تحديات بصرية وصور", icon: "👁️" },
@@ -83,6 +84,7 @@
     "culture-geo": "#06b6d4",
     "science-tech": "#8b5cf6",
     entertainment: "#ec4899",
+    football: "#16a34a",
     sports: "#10b981",
     lifestyle: "#f59e0b",
     puzzles: "#f59e0b",
@@ -170,13 +172,15 @@
       "sh7-gaming",
       "sh11-lyrics"
     ],
-    sports: [
+    football: [
       "sh3-fb",
-      "sh6-sports",
       "sh17-wc",
       "sh17-ucl",
       "sh17-arab-fb",
-      "sh17-fb-rec",
+      "sh17-fb-rec"
+    ],
+    sports: [
+      "sh6-sports",
       "sh17-combat",
       "sh17-f1",
       "sh17-fitness",
@@ -292,6 +296,10 @@
     const catId = typeof category.id === "string" ? category.id.trim() : "";
     const catName = typeof category.name === "string" ? category.name.trim() : "";
     const normName = normalizeArabicText(catName);
+
+    if (catId.startsWith("fb-")) {
+      return "football";
+    }
 
     if (
       catId.startsWith("mgk-") ||
