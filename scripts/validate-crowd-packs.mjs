@@ -2,14 +2,13 @@
 /**
  * scripts/validate-crowd-packs.mjs
  *
- * Validates ALL Crowd Challenge ("تحدي الجمهور") packs and questions:
+ * Validates ALL 14 unified Crowd Challenge ("تحدي الجمهور") packs and 420 questions:
  * - Legacy merged pack `sports_arts` is completely removed
- * - Total 14 thematic packs (+ 'all' = 15)
- * - Each of the 10 new `crowd-*` packs has exactly 30 questions (10 × 30 = 300)
- * - Total unique questions = 320 (300 new + 20 remaining original)
- * - Each of the 300 new questions has 6–8 answers sorted descending summing to EXACTLY 100
- * - Every answer in the 300 new questions has a non-empty `aliases` array
- * - Zero duplicate question IDs or duplicate question texts across ALL 320 questions
+ * - Total 14 thematic packs (+ 'all' = 15) — all modularized in src/data/crowd-packs/
+ * - Every single one of the 14 thematic packs has EXACTLY 30 questions (14 × 30 = 420)
+ * - Every single one of the 420 questions has 6–8 answers sorted descending summing to EXACTLY 100
+ * - Every answer across all 420 questions has a non-empty `aliases` array
+ * - Zero duplicate question IDs or duplicate question texts across ALL 420 questions
  * - Every pack cover photo exists on disk
  */
 
@@ -19,6 +18,10 @@ import vm from "node:vm";
 
 const ROOT = process.cwd();
 const PACK_FILES = [
+  "src/data/crowd-packs/daily_life.js",
+  "src/data/crowd-packs/food_kitchen.js",
+  "src/data/crowd-packs/habits_awkward.js",
+  "src/data/crowd-packs/family_challenge.js",
   "src/data/crowd-packs/crowd-work-uni.js",
   "src/data/crowd-packs/crowd-tech-social.js",
   "src/data/crowd-packs/crowd-cars-driving.js",
@@ -67,8 +70,15 @@ if (allQs.some((q) => q.pack === "sports_arts")) {
 if (packs.length !== 15) {
   errors.push(`Expected 15 total pack entries (14 thematic + 'all'), got ${packs.length}`);
 }
+if (allQs.length !== 420) {
+  errors.push(`Expected 420 total questions (14 × 30), got ${allQs.length}`);
+}
 
-const expectedNewIds = [
+const expectedPackIds = [
+  "daily_life",
+  "food_kitchen",
+  "habits_awkward",
+  "family_challenge",
   "crowd-work-uni",
   "crowd-tech-social",
   "crowd-cars-driving",
@@ -81,7 +91,7 @@ const expectedNewIds = [
   "crowd-entertainment"
 ];
 
-for (const pid of expectedNewIds) {
+for (const pid of expectedPackIds) {
   const meta = packs.find((p) => p.id === pid);
   if (!meta) {
     errors.push(`Missing pack in FEUD_PACKS: ${pid}`);
@@ -116,14 +126,13 @@ for (const pid of expectedNewIds) {
   console.log(`OK | ${pid.padEnd(26)} | ${qs.length} questions | cover=${meta.coverPhoto}`);
 }
 
-// Also verify cover photos on base packs
-for (const p of packs) {
-  if (!p.coverPhoto || !fs.existsSync(path.join(ROOT, p.coverPhoto))) {
-    errors.push(`Missing coverPhoto on disk for ${p.id}: ${p.coverPhoto}`);
-  }
+// Verify cover photo on 'all' pack as well
+const allMeta = packs.find((p) => p.id === "all");
+if (!allMeta || !allMeta.coverPhoto || !fs.existsSync(path.join(ROOT, allMeta.coverPhoto))) {
+  errors.push(`Missing coverPhoto on disk for 'all': ${allMeta?.coverPhoto}`);
 }
 
-// Check uniqueness across ALL 320 questions
+// Check uniqueness across ALL 420 questions
 const seenIds = new Set();
 const seenNormTexts = new Map();
 for (const q of allQs) {
@@ -137,9 +146,13 @@ for (const q of allQs) {
   }
 }
 
-// Verify legacy normalizePackId mapping doesn't return removed sports_arts
-const legacyMapped = bank.normalizePackId("sports_arts");
-if (legacyMapped === "sports_arts") {
+// Verify backward-compatible IDs & legacy sports_arts mapping
+for (const id of ["daily_life", "food_kitchen", "habits_awkward", "family_challenge"]) {
+  if (bank.normalizePackId(id) !== id) {
+    errors.push(`normalizePackId('${id}') returned '${bank.normalizePackId(id)}' instead of '${id}'`);
+  }
+}
+if (bank.normalizePackId("sports_arts") === "sports_arts") {
   errors.push("normalizePackId('sports_arts') still returns 'sports_arts'!");
 }
 
@@ -148,5 +161,5 @@ if (errors.length > 0) {
   errors.forEach((e) => console.error("  - " + e));
   process.exit(1);
 } else {
-  console.log(`\nALL CHECKS PASSED! 300 new questions (10 packs) + 20 existing (4 packs) = ${allQs.length} unique questions, 100% sum=100, 0 duplicates, sports_arts cleanly removed!`);
+  console.log(`\nALL CHECKS PASSED! 14 unified packs × 30 questions = ${allQs.length} unique questions, 100% sum=100, 100% aliases, 0 duplicates, all covers verified on disk!`);
 }

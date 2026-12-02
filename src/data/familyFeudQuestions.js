@@ -1,11 +1,12 @@
 /**
  * بنك أسئلة طور «تحدي الجمهور» (Family Feud — منصة الميدان)
- * - 14 حزمة موضوعية + خيار «شامل / عشوائي» (4 حزم أساسية + 10 حزم موسّعة في src/data/crowd-packs/):
- *   • الحزم الأساسية: daily_life, food_kitchen, habits_awkward, family_challenge (20 سؤالاً)
- *   • الحزم الموسّعة (300 سؤال = 10 حزم × 30 سؤالاً):
+ * - 14 حزمة موضوعية موحّدة (كل حزمة في ملف مستقل داخل src/data/crowd-packs/) + خيار «شامل / عشوائي»:
+ *   • الحزم الأربع الأساسية الموسّعة (4 × 30 = 120 سؤالاً):
+ *     daily_life, food_kitchen, habits_awkward, family_challenge
+ *   • الحزم العشر الجديدة (10 × 30 = 300 سؤال):
  *     crowd-work-uni, crowd-tech-social, crowd-cars-driving, crowd-travel-airport, crowd-shopping-money,
  *     crowd-weddings-events, crowd-nostalgia-childhood, crowd-hangouts-cafes, crowd-sports, crowd-entertainment
- * - إجمالي 320 سؤالاً جاهزاً (مع فصل «رياضة وفن» السابقة إلى «كرة قدم ورياضة» و«دراما وسينما وطرب»)
+ * - إجمالي 420 سؤالاً فريداً جاهزاً (14 حزمة × 30 سؤالاً، 6–8 إجابات، مجموع كل سؤال = 100 نقطة، مرادفات ذكية)
  * - 10 أسئلة جاهزة للجولة السريعة النهائية (Fast Money)
  * - دعم جلب الأسئلة الإضافية من Google Sheets (FeudQuestions) ومن Firebase (/feudBank/questions)
  */
@@ -29,309 +30,28 @@
       icon: "🎲",
       color: "#06b6d4",
       coverPhoto: "src/assets/brand/default-card-cover.webp",
-      description: "مزيج متنوع من جميع الحزم الموضوعية"
-    }),
-    Object.freeze({
-      id: "daily_life",
-      label: "حياة يومية ومواقف أردنية وعربية",
-      shortLabel: "حياة يومية",
-      icon: "🏠",
-      color: "#38bdf8",
-      coverPhoto: "images/groups/lifestyle.webp",
-      description: "تفاصيل يومنا، الشوارع، السفر، والمواقف الأردنية والعربية"
-    }),
-    Object.freeze({
-      id: "food_kitchen",
-      label: "أكل ومطبخ",
-      shortLabel: "أكل ومطبخ",
-      icon: "🍽️",
-      color: "#f59e0b",
-      coverPhoto: "images/categories/sh2-food.webp",
-      description: "أشهى الأكلات الشعبية، السهرات، الفطور، والمطبخ العربي"
-    }),
-    Object.freeze({
-      id: "habits_awkward",
-      label: "مواقف محرجة وعادات",
-      shortLabel: "عادات ومواقف",
-      icon: "😅",
-      color: "#ec4899",
-      coverPhoto: "images/groups/entertainment.webp",
-      description: "أشهر الأعذار، العادات اليومية، والمواقف المحرجة للجميع"
-    }),
-    Object.freeze({
-      id: "family_challenge",
-      label: "تحدي العائلة",
-      shortLabel: "تحدي العائلة",
-      icon: "👨‍👩‍👧‍👦",
-      color: "#a855f7",
-      coverPhoto: "images/groups/culture-geo.webp",
-      description: "جمعات العيلة، جمل الأمهات، الطلعات، والمناسبات العائلية"
+      description: "مزيج متنوع من جميع الحزم الموضوعية (420 سؤالاً)"
     })
   ];
 
+  const _seenPackIds = new Set(BASE_FEUD_PACKS.map((p) => p.id));
   const FEUD_PACKS = Object.freeze([
     ...BASE_FEUD_PACKS,
-    ...EXTERNAL_CROWD_PACKS.map((entry) => Object.freeze({ ...entry.pack }))
+    ...EXTERNAL_CROWD_PACKS.filter((entry) => {
+      if (_seenPackIds.has(entry.pack.id)) return false;
+      _seenPackIds.add(entry.pack.id);
+      return true;
+    }).map((entry) => Object.freeze({ ...entry.pack }))
   ]);
 
   const VALID_PACK_IDS = new Set(FEUD_PACKS.filter((p) => p.id !== "all").map((p) => p.id));
 
-  /** @type {Array<{ id: string, pack: string, question: string, answers: Array<{ text: string, points: number }> }>} */
-  const BUILTIN_FEUD_QUESTIONS = Object.freeze([
-    /* ===== 1) daily_life — حياة يومية ومواقف أردنية وعربية (5 أسئلة) ===== */
-    {
-      id: "feud-dl-01",
-      pack: "daily_life",
-      question: "شيء تبحث عنه فوراً في جيبك أو حقيبتك قبل الخروج من البيت؟",
-      answers: [
-        { text: "الموبايل / التلفون", points: 36 },
-        { text: "المفاتيح", points: 24 },
-        { text: "المحفظة / الفلوس", points: 18 },
-        { text: "النظارة الشمسية", points: 10 },
-        { text: "السماعات / الشاحن", points: 7 },
-        { text: "الهوية / رخصة القيادة", points: 5 }
-      ]
-    },
-    {
-      id: "feud-dl-02",
-      pack: "daily_life",
-      question: "أكثر شيء يزعج السائقين في شوارع الأردن والوطن العربي؟",
-      answers: [
-        { text: "استخدام الموبايل أثناء القيادة", points: 30 },
-        { text: "عدم استخدام الغماز (الإشارة)", points: 24 },
-        { text: "الزمور المستمر في الأزمة", points: 18 },
-        { text: "الوقوف المزدوج وإغلاق الطريق", points: 14 },
-        { text: "الضوء العالي بالليل", points: 9 },
-        { text: "القيادة البطيئة على المسرب السريع", points: 5 }
-      ]
-    },
-    {
-      id: "feud-dl-03",
-      pack: "daily_life",
-      question: "أول شيء تفعله عندما ينقطع الإنترنت في البيت فجأة؟",
-      answers: [
-        { text: "تطفي الراوتر وتشغّله", points: 42 },
-        { text: "تشغّل بيانات الهاتف (4G/5G)", points: 24 },
-        { text: "تسأل أهلك: النت فاصل عندكم؟", points: 16 },
-        { text: "تتصل بشركة الاتصالات", points: 11 },
-        { text: "تقعد مع العيلة أو تنام", points: 7 }
-      ]
-    },
-    {
-      id: "feud-dl-04",
-      pack: "daily_life",
-      question: "شيء لا ينساه المسافر أبداً في حقيبة السفر؟",
-      answers: [
-        { text: "جواز السفر والأوراق", points: 34 },
-        { text: "الملابس والأحذية", points: 26 },
-        { text: "شاحن وباور بانك", points: 18 },
-        { text: "أدوية وعطر وفرشاة أسنان", points: 12 },
-        { text: "سماعات ووسادة رقبة", points: 10 }
-      ]
-    },
-    {
-      id: "feud-dl-05",
-      pack: "daily_life",
-      question: "أول شيء تشتريه لو ربحت مليون دينار غداً؟",
-      answers: [
-        { text: "بيت / فيلا", points: 38 },
-        { text: "سيارة فخمة", points: 25 },
-        { text: "سفر حول العالم", points: 16 },
-        { text: "مشروع / استثمار", points: 12 },
-        { text: "سداد الديون ومساعدة الأهل", points: 9 }
-      ]
-    },
-
-    /* ===== 2) food_kitchen — أكل ومطبخ (5 أسئلة) ===== */
-    {
-      id: "feud-fk-01",
-      pack: "food_kitchen",
-      question: "شيء لا تخلو منه سفرة الغداء يوم الجمعة في البيوت الأردنية والعربية؟",
-      answers: [
-        { text: "منسف", points: 40 },
-        { text: "مقلوبة", points: 22 },
-        { text: "مشاوي", points: 14 },
-        { text: "ورق عنب / محاشي", points: 11 },
-        { text: "لبن وسلطة", points: 8 },
-        { text: "كبسة / مندي", points: 5 }
-      ]
-    },
-    {
-      id: "feud-fk-02",
-      pack: "food_kitchen",
-      question: "أشهر أكلة سريعة يطلبها الشباب في سهرات آخر الليل؟",
-      answers: [
-        { text: "شاورما", points: 38 },
-        { text: "برغر", points: 23 },
-        { text: "بيتزا", points: 17 },
-        { text: "فلافل وحمص", points: 10 },
-        { text: "بروستد / دجاج مقلي", points: 7 },
-        { text: "سناكات / بطاطا مقلية", points: 5 }
-      ]
-    },
-    {
-      id: "feud-fk-03",
-      pack: "food_kitchen",
-      question: "أشهر فطور صباحي يوم الجمعة أو السبت؟",
-      answers: [
-        { text: "حمص وفول وفلافل", points: 44 },
-        { text: "بيض ومقالي", points: 20 },
-        { text: "لبنة وزيت وزعتر", points: 16 },
-        { text: "مناقيش ومعجنات", points: 12 },
-        { text: "جبنة وشاي ساخن", points: 8 }
-      ]
-    },
-    {
-      id: "feud-fk-04",
-      pack: "food_kitchen",
-      question: "أشهر مشروب يطلبه الناس في الكافيهات والمقاهي؟",
-      answers: [
-        { text: "قهوة تركية", points: 32 },
-        { text: "آيس لاتيه / قهوة باردة", points: 26 },
-        { text: "شاي بالنعنع", points: 18 },
-        { text: "كابتشينو / أمريكانو", points: 14 },
-        { text: "عصير ليمون ونعنع", points: 10 }
-      ]
-    },
-    {
-      id: "feud-fk-05",
-      pack: "food_kitchen",
-      question: "طبق أو مشروب لا يغيب عن سفرة رمضان؟",
-      answers: [
-        { text: "التمر والماء", points: 34 },
-        { text: "القطايف", points: 24 },
-        { text: "السمبوسك / الكبة", points: 17 },
-        { text: "شوربة العدس", points: 14 },
-        { text: "قمر الدين / تمر هندي", points: 11 }
-      ]
-    },
-
-    /* ===== 3) habits_awkward — مواقف محرجة وعادات (5 أسئلة) ===== */
-    {
-      id: "feud-ha-01",
-      pack: "habits_awkward",
-      question: "عذر مشهور يقوله الشخص عندما يتأخر عن الموعد أو الدوام؟",
-      answers: [
-        { text: "أزمة السير / الشوارع مسكّرة", points: 36 },
-        { text: "ما رن المنبّه / راحت عليّ نومة", points: 24 },
-        { text: "السيارة تعطّلت / البنزين خلص", points: 15 },
-        { text: "كان عندي ظرف طارئ بالبيت", points: 12 },
-        { text: "أنا على الطريق (وهو لسا بالبيت)", points: 8 },
-        { text: "المواصلات تأخرت", points: 5 }
-      ]
-    },
-    {
-      id: "feud-ha-02",
-      pack: "habits_awkward",
-      question: "موقف محرج يحصل معك في الأماكن العامة أو المول؟",
-      answers: [
-        { text: "تتعرقل أو تقع قدام الناس", points: 34 },
-        { text: "تسلّم على شخص وتكتشف أنه ما بعرفك", points: 24 },
-        { text: "تنسى المحفظة أو البطاقة ترفض عند الكاشير", points: 18 },
-        { text: "تخبط بباب زجاج شفاف", points: 13 },
-        { text: "تنسى اسم شخص قديم قابلك بحماس", points: 11 }
-      ]
-    },
-    {
-      id: "feud-ha-03",
-      pack: "habits_awkward",
-      question: "تطبيق تفتحه على هاتفك أول ما تصحى من النوم؟",
-      answers: [
-        { text: "واتساب", points: 39 },
-        { text: "إنستغرام", points: 24 },
-        { text: "تيك توك", points: 17 },
-        { text: "فيسبوك", points: 12 },
-        { text: "سناب شات", points: 8 }
-      ]
-    },
-    {
-      id: "feud-ha-04",
-      pack: "habits_awkward",
-      question: "شيء يفعله الشخص عندما لا يستطيع النوم ليلاً؟",
-      answers: [
-        { text: "يتصفح الموبايل", points: 42 },
-        { text: "يتقلّب في السرير ويفكّر", points: 23 },
-        { text: "يقوم يأكل أو يشرب ماء", points: 16 },
-        { text: "يشاهد فيلم أو يوتيوب", points: 12 },
-        { text: "يقرأ أذكار أو كتاب", points: 7 }
-      ]
-    },
-    {
-      id: "feud-ha-05",
-      pack: "habits_awkward",
-      question: "شيء يشتريه الشخص من السوبرماركت رغم أنه لم يكن في القائمة؟",
-      answers: [
-        { text: "شيبس ومكسرات", points: 34 },
-        { text: "شوكولاتة وبسكويت", points: 27 },
-        { text: "مشروبات غازية / عصائر", points: 17 },
-        { text: "بوظة / آيس كريم", points: 13 },
-        { text: "علكة عند الكاشير", points: 9 }
-      ]
-    },
-
-    /* ===== 4) family_challenge — تحدي العائلة (5 أسئلة) ===== */
-    {
-      id: "feud-fc-01",
-      pack: "family_challenge",
-      question: "جملة مشهورة تقولها الأم العربية لأولادها كل يوم؟",
-      answers: [
-        { text: "اترك التلفون من إيدك!", points: 34 },
-        { text: "رتّب غرفتك / ضب أغراضك", points: 23 },
-        { text: "البس جاكيت الجو برد", points: 16 },
-        { text: "قوم ادرس / عليك امتحان", points: 14 },
-        { text: "الأكل جاهز تعالوا كلوا", points: 8 },
-        { text: "طفي الضو وراك!", points: 5 }
-      ]
-    },
-    {
-      id: "feud-fc-02",
-      pack: "family_challenge",
-      question: "أشهر هدية يأخذها الشخص عند زيارة صديق أو قريب؟",
-      answers: [
-        { text: "حلويات / كنافة أو بقلاوة", points: 42 },
-        { text: "شوكولاتة", points: 24 },
-        { text: "قهوة أو شاي فاخر", points: 14 },
-        { text: "باقة ورد", points: 12 },
-        { text: "عطر أو فواكه", points: 8 }
-      ]
-    },
-    {
-      id: "feud-fc-03",
-      pack: "family_challenge",
-      question: "مكان تذهب إليه العائلة الأردنية في عطلة نهاية الأسبوع؟",
-      answers: [
-        { text: "المول / السوق", points: 31 },
-        { text: "الحدائق أو الغابات (الشواء)", points: 26 },
-        { text: "بيت الجد / الأهل", points: 21 },
-        { text: "العقبة أو البحر الميت", points: 13 },
-        { text: "مطعم أو كافيه", points: 9 }
-      ]
-    },
-    {
-      id: "feud-fc-04",
-      pack: "family_challenge",
-      question: "أكثر شيء يضيع داخل البيت ولا تجده إلا عندما لا تحتاجه؟",
-      answers: [
-        { text: "ريموت التلفزيون", points: 36 },
-        { text: "المفاتيح", points: 25 },
-        { text: "الشاحن", points: 18 },
-        { text: "فردة الجرابات", points: 12 },
-        { text: "النظارة", points: 9 }
-      ]
-    },
-    {
-      id: "feud-fc-05",
-      pack: "family_challenge",
-      question: "شيء لا يمكن الاستغناء عنه في رحلة شواء عائلية (باربكيو)؟",
-      answers: [
-        { text: "الفحم والمنقل", points: 36 },
-        { text: "اللحمة والدجاج", points: 28 },
-        { text: "إبريق الشاي على الحطب", points: 16 },
-        { text: "الخبز والمقبلات", points: 12 },
-        { text: "الكراسي والفرشة", points: 8 }
-      ]
-    }
-  ]);
+  /**
+   * جميع الحزم الموضوعية الـ 14 (420 سؤالاً) محمّلة من ملفات مستقلة في src/data/crowd-packs/
+   * عبر window.SEEN_JEEM_CROWD_PACKS، ويُترك BUILTIN_FEUD_QUESTIONS فارغاً للتوافق مع الواجهة البرمجية.
+   * @type {Array<{ id: string, pack: string, question: string, answers: Array<{ text: string, points: number, aliases?: string[] }> }>}
+   */
+  const BUILTIN_FEUD_QUESTIONS = Object.freeze([]);
 
   /**
    * 10 أسئلة جاهزة للجولة السريعة النهائية (Fast Money — هدف 200 نقطة)
