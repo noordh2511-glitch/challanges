@@ -1346,17 +1346,23 @@
 
       const packsHtml = `
         <div class="ff-packs-section">
-          <div class="ff-label">🗂️ اختر حزمة الأسئلة (5 حزم موضوعية أو شامل):</div>
+          <div class="ff-label">🗂️ اختر حزمة الأسئلة (${Math.max(1, packs.length - 1)} حزم موضوعية أو شامل):</div>
           <div class="ff-packs-grid">
             ${packs
               .map(
                 (p) => `
               <button
                 type="button"
-                class="ff-pack-card${this.config.packId === p.id ? " active" : ""}"
+                class="ff-pack-card${p.coverPhoto ? " has-pack-cover" : ""}${this.config.packId === p.id ? " active" : ""}"
                 data-ff-pack="${escapeHtml(p.id)}"
                 style="--pack-color:${escapeHtml(p.color || "#06b6d4")}"
               >
+                ${
+                  p.coverPhoto
+                    ? `<img src="${escapeHtml(p.coverPhoto)}" alt="" class="ff-pack-cover-img" loading="lazy" decoding="async" aria-hidden="true" onerror="this.onerror=null;this.src='src/assets/brand/default-card-cover.webp'" />
+                       <div class="ff-pack-cover-overlay" aria-hidden="true"></div>`
+                    : ""
+                }
                 <span class="ff-pack-icon">${escapeHtml(p.icon)}</span>
                 <strong class="ff-pack-title">${escapeHtml(p.label)}</strong>
                 <span class="ff-pack-count">${p.count} سؤال</span>

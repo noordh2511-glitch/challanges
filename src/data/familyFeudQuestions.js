@@ -1,12 +1,11 @@
 /**
  * بنك أسئلة طور «تحدي الجمهور» (Family Feud — منصة الميدان)
- * - 5 حزم موضوعية + خيار «شامل / عشوائي»:
- *   1) daily_life — حياة يومية ومواقف أردنية وعربية
- *   2) food_kitchen — أكل ومطبخ
- *   3) habits_awkward — مواقف محرجة وعادات
- *   4) sports_arts — رياضة وفن
- *   5) family_challenge — تحدي العائلة
- * - 25 سؤالاً أساسياً جاهزاً (5 أسئلة لكل حزمة، كل سؤال بـ 5–6 إجابات مجموعها 100 نقطة بدقة)
+ * - 14 حزمة موضوعية + خيار «شامل / عشوائي» (4 حزم أساسية + 10 حزم موسّعة في src/data/crowd-packs/):
+ *   • الحزم الأساسية: daily_life, food_kitchen, habits_awkward, family_challenge (20 سؤالاً)
+ *   • الحزم الموسّعة (300 سؤال = 10 حزم × 30 سؤالاً):
+ *     crowd-work-uni, crowd-tech-social, crowd-cars-driving, crowd-travel-airport, crowd-shopping-money,
+ *     crowd-weddings-events, crowd-nostalgia-childhood, crowd-hangouts-cafes, crowd-sports, crowd-entertainment
+ * - إجمالي 320 سؤالاً جاهزاً (مع فصل «رياضة وفن» السابقة إلى «كرة قدم ورياضة» و«دراما وسينما وطرب»)
  * - 10 أسئلة جاهزة للجولة السريعة النهائية (Fast Money)
  * - دعم جلب الأسئلة الإضافية من Google Sheets (FeudQuestions) ومن Firebase (/feudBank/questions)
  */
@@ -18,14 +17,19 @@
   const SHEETS_CACHE_KEY = "sj_feud_sheets_cache_v1";
   const FIREBASE_BANK_CACHE_KEY = "sj_feud_fb_bank_cache_v1";
 
-  const FEUD_PACKS = Object.freeze([
+  const EXTERNAL_CROWD_PACKS = Array.isArray(window.SEEN_JEEM_CROWD_PACKS)
+    ? window.SEEN_JEEM_CROWD_PACKS.filter((entry) => entry && entry.pack && entry.pack.id && Array.isArray(entry.questions))
+    : [];
+
+  const BASE_FEUD_PACKS = [
     Object.freeze({
       id: "all",
       label: "شامل / عشوائي",
       shortLabel: "شامل",
       icon: "🎲",
       color: "#06b6d4",
-      description: "مزيج متنوع من جميع الحزم الخمس"
+      coverPhoto: "src/assets/brand/default-card-cover.webp",
+      description: "مزيج متنوع من جميع الحزم الموضوعية"
     }),
     Object.freeze({
       id: "daily_life",
@@ -33,6 +37,7 @@
       shortLabel: "حياة يومية",
       icon: "🏠",
       color: "#38bdf8",
+      coverPhoto: "images/groups/lifestyle.webp",
       description: "تفاصيل يومنا، الشوارع، السفر، والمواقف الأردنية والعربية"
     }),
     Object.freeze({
@@ -41,6 +46,7 @@
       shortLabel: "أكل ومطبخ",
       icon: "🍽️",
       color: "#f59e0b",
+      coverPhoto: "images/categories/sh2-food.webp",
       description: "أشهى الأكلات الشعبية، السهرات، الفطور، والمطبخ العربي"
     }),
     Object.freeze({
@@ -49,15 +55,8 @@
       shortLabel: "عادات ومواقف",
       icon: "😅",
       color: "#ec4899",
+      coverPhoto: "images/groups/entertainment.webp",
       description: "أشهر الأعذار، العادات اليومية، والمواقف المحرجة للجميع"
-    }),
-    Object.freeze({
-      id: "sports_arts",
-      label: "رياضة وفن",
-      shortLabel: "رياضة وفن",
-      icon: "⚽",
-      color: "#10b981",
-      description: "كرة القدم، المسلسلات، الأفلام، الأغاني، وألعاب الجمعات"
     }),
     Object.freeze({
       id: "family_challenge",
@@ -65,8 +64,14 @@
       shortLabel: "تحدي العائلة",
       icon: "👨‍👩‍👧‍👦",
       color: "#a855f7",
+      coverPhoto: "images/groups/culture-geo.webp",
       description: "جمعات العيلة، جمل الأمهات، الطلعات، والمناسبات العائلية"
     })
+  ];
+
+  const FEUD_PACKS = Object.freeze([
+    ...BASE_FEUD_PACKS,
+    ...EXTERNAL_CROWD_PACKS.map((entry) => Object.freeze({ ...entry.pack }))
   ]);
 
   const VALID_PACK_IDS = new Set(FEUD_PACKS.filter((p) => p.id !== "all").map((p) => p.id));
@@ -264,71 +269,7 @@
       ]
     },
 
-    /* ===== 4) sports_arts — رياضة وفن (5 أسئلة) ===== */
-    {
-      id: "feud-sa-01",
-      pack: "sports_arts",
-      question: "أكثر سبب يجعل الناس تتشاجر أو تتحمّس أثناء متابعة مباراة كرة قدم؟",
-      answers: [
-        { text: "قرارات الحكم / ركلة جزاء", points: 36 },
-        { text: "تضييع فرصة هدف سهل", points: 23 },
-        { text: "التعصب لنادي معين", points: 18 },
-        { text: "تبديلات المدرب", points: 12 },
-        { text: "الوقوف أمام الشاشة", points: 6 },
-        { text: "التعليق المستفز من الفريق الخصم", points: 5 }
-      ]
-    },
-    {
-      id: "feud-sa-02",
-      pack: "sports_arts",
-      question: "أشهر مسلسل عربي شاهده الجميع في رمضان أو العائلة؟",
-      answers: [
-        { text: "باب الحارة", points: 34 },
-        { text: "ضيعة ضايعة / مرايا", points: 22 },
-        { text: "الهيبة", points: 17 },
-        { text: "الكبير أوي / جعفر العمدة", points: 14 },
-        { text: "طاش ما طاش", points: 8 },
-        { text: "عمر / الزير سالم", points: 5 }
-      ]
-    },
-    {
-      id: "feud-sa-03",
-      pack: "sports_arts",
-      question: "أشهر لعبة ورق أو طاولة تُلعب في السهرات والجمعات؟",
-      answers: [
-        { text: "طرنيب", points: 35 },
-        { text: "الشدة / التركس", points: 24 },
-        { text: "أونو (UNO)", points: 17 },
-        { text: "بلوت", points: 14 },
-        { text: "طاولة زهر / لودو", points: 10 }
-      ]
-    },
-    {
-      id: "feud-sa-04",
-      pack: "sports_arts",
-      question: "لاعب كرة قدم عالمي يعرفه حتى من لا يتابع الرياضة؟",
-      answers: [
-        { text: "ليونيل ميسي", points: 35 },
-        { text: "كريستيانو رونالدو", points: 33 },
-        { text: "محمد صلاح", points: 15 },
-        { text: "نيمار", points: 9 },
-        { text: "كيليان مبابي / بيليه", points: 8 }
-      ]
-    },
-    {
-      id: "feud-sa-05",
-      pack: "sports_arts",
-      question: "نوع أفلام يفضّله الجمهور أكثر في السينما؟",
-      answers: [
-        { text: "أكشن وإثارة", points: 34 },
-        { text: "كوميديا", points: 26 },
-        { text: "رعب وتشويق", points: 17 },
-        { text: "خيال علمي ومغامرة", points: 13 },
-        { text: "دراما ورومانسي", points: 10 }
-      ]
-    },
-
-    /* ===== 5) family_challenge — تحدي العائلة (5 أسئلة) ===== */
+    /* ===== 4) family_challenge — تحدي العائلة (5 أسئلة) ===== */
     {
       id: "feud-fc-01",
       pack: "family_challenge",
@@ -533,16 +474,59 @@
   }
 
   function normalizePackId(rawPack) {
-    const clean = String(rawPack || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[\s-]+/g, "_");
-    if (VALID_PACK_IDS.has(clean)) return clean;
-    if (/أكل|مطبخ|طعام|food|kitchen/i.test(String(rawPack || ""))) return "food_kitchen";
-    if (/محرج|عادات|habit|awkward/i.test(String(rawPack || ""))) return "habits_awkward";
-    if (/رياض|فن|مسلسل|كرة|sport|art/i.test(String(rawPack || ""))) return "sports_arts";
-    if (/عائل|عيل|أسرة|family/i.test(String(rawPack || ""))) return "family_challenge";
+    const trimmedLower = String(rawPack || "").trim().toLowerCase();
+    if (VALID_PACK_IDS.has(trimmedLower)) return trimmedLower;
+    const hyphenated = trimmedLower.replace(/[\s_]+/g, "-");
+    if (VALID_PACK_IDS.has(hyphenated)) return hyphenated;
+    const underscored = trimmedLower.replace(/[\s-]+/g, "_");
+    if (VALID_PACK_IDS.has(underscored)) return underscored;
+    const str = String(rawPack || "");
+    if (/شغل|عمل|جامع|موظف|work|uni/i.test(str)) return "crowd-work-uni";
+    if (/تكنولوج|سوشيال|واتساب|موبايل|tech|social/i.test(str)) return "crowd-tech-social";
+    if (/سيار|سواق|شارع|قياد|car|driv/i.test(str)) return "crowd-cars-driving";
+    if (/سفر|مطار|طيار|فندق|سياح|travel|airport/i.test(str)) return "crowd-travel-airport";
+    if (/سوق|مصار|راتب|فلوس|مول|shop|money/i.test(str)) return "crowd-shopping-money";
+    if (/عرس|أعراس|اعراس|عيد|مناسب|عزوم|wedding|event|eid/i.test(str)) return "crowd-weddings-events";
+    if (/زمان|طفول|حار|ذكري|تسعين|nostalgia|childhood/i.test(str)) return "crowd-nostalgia-childhood";
+    if (/طلع|كافي|قهو|سهر|شل[ةه]|رحل|hangout|cafe/i.test(str)) return "crowd-hangouts-cafes";
+    if (/مسلسل|فيلم|سينما|طرب|أغان|اغان|دراما|فن|entertainment|drama|cinema|music|art/i.test(str) && !/sports_arts/i.test(str)) {
+      return "crowd-entertainment";
+    }
+    if (/رياض|كرة|ملعب|جيم|sport|football|soccer/i.test(str)) return "crowd-sports";
+    if (/أكل|مطبخ|طعام|food|kitchen/i.test(str)) return "food_kitchen";
+    if (/محرج|عادات|habit|awkward/i.test(str)) return "habits_awkward";
+    if (/عائل|عيل|أسرة|family/i.test(str)) return "family_challenge";
     return "daily_life";
+  }
+
+  function normalizeArabicForMatch(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, " ")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function matchAnswer(question, rawInput) {
+    if (!question || !Array.isArray(question.answers)) return -1;
+    const qNorm = normalizeArabicForMatch(rawInput);
+    if (!qNorm) return -1;
+    for (let i = 0; i < question.answers.length; i++) {
+      const ans = question.answers[i];
+      const candidates = [ans.text, ...(Array.isArray(ans.aliases) ? ans.aliases : [])];
+      for (let j = 0; j < candidates.length; j++) {
+        const cNorm = normalizeArabicForMatch(candidates[j]);
+        if (!cNorm) continue;
+        if (cNorm === qNorm || (qNorm.length >= 3 && (cNorm.includes(qNorm) || qNorm.includes(cNorm)))) {
+          return i;
+        }
+      }
+    }
+    return -1;
   }
 
   function isValidFeudQuestion(q) {
@@ -717,13 +701,18 @@
           pack: normalizePackId(q.pack),
           source: q.source || "builtin",
           question: q.question,
-          answers: q.answers.map((a) => ({ text: a.text, points: Number(a.points) || 0 }))
+          answers: q.answers.map((a) => ({
+            text: a.text,
+            points: Number(a.points) || 0,
+            aliases: Array.isArray(a.aliases) ? a.aliases.slice() : []
+          }))
         });
       });
     };
-    // الأولوية: أسئلة تصويت الجمهور المنشورة + أسئلة Google Sheets + البنك المدمج
+    // الأولوية: أسئلة تصويت الجمهور المنشورة + أسئلة Google Sheets + الحزم الموسّعة + البنك المدمج
     pushList(dynamicFirebaseQuestions);
     pushList(dynamicSheetQuestions);
+    EXTERNAL_CROWD_PACKS.forEach((entry) => pushList(entry.questions));
     pushList(BUILTIN_FEUD_QUESTIONS);
     return Array.from(byId.values());
   }
@@ -862,6 +851,7 @@
     BUILTIN_FEUD_QUESTIONS,
     FAST_MONEY_QUESTIONS,
     normalizePackId,
+    matchAnswer,
     parseFeudCsv,
     syncFromGoogleSheets,
     syncFromFirebaseBank,

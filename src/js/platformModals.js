@@ -1485,8 +1485,9 @@
                 { id: "daily_life", label: "حياة يومية ومواقف أردنية وعربية" },
                 { id: "food_kitchen", label: "أكل ومطبخ" },
                 { id: "habits_awkward", label: "مواقف محرجة وعادات" },
-                { id: "sports_arts", label: "رياضة وفن" },
-                { id: "family_challenge", label: "تحدي العائلة" }
+                { id: "family_challenge", label: "تحدي العائلة" },
+                { id: "crowd-sports", label: "كرة قدم ورياضة" },
+                { id: "crowd-entertainment", label: "دراما وسينما وطرب" }
               ];
 
         tabContent = `

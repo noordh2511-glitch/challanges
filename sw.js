@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v4.51.0";
+const CACHE_VERSION = "seen-jeem-v4.53.0";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -28,6 +28,16 @@ const APP_SHELL_URLS = [
   "./src/css/styles.css",
   "./src/data/questions.js",
   "./src/data/extra-questions.js",
+  "./src/data/crowd-packs/crowd-work-uni.js",
+  "./src/data/crowd-packs/crowd-tech-social.js",
+  "./src/data/crowd-packs/crowd-cars-driving.js",
+  "./src/data/crowd-packs/crowd-travel-airport.js",
+  "./src/data/crowd-packs/crowd-shopping-money.js",
+  "./src/data/crowd-packs/crowd-weddings-events.js",
+  "./src/data/crowd-packs/crowd-nostalgia-childhood.js",
+  "./src/data/crowd-packs/crowd-hangouts-cafes.js",
+  "./src/data/crowd-packs/crowd-sports.js",
+  "./src/data/crowd-packs/crowd-entertainment.js",
   "./src/data/familyFeudQuestions.js",
   "./src/data/verifiedAssetsManifest.js",
   "./src/utils/historyStore.js",
