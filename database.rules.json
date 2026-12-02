@@ -501,6 +501,23 @@
           ".write": "auth != null && (auth.token.email === 'noor.dh2511@gmail.com' || (auth.uid === $uid && data.exists() && newData.child('read').val() === true))"
         }
       }
+    },
+    "publicCommunityCategories": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+    },
+    "admin": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "pendingSubmissions": {
+        ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        "$submissionId": {
+          ".read": "auth != null && ((auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous') || (auth.token.firebase.sign_in_provider != 'anonymous' && data.child('submittedBy/uid').val() === auth.uid))",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (auth.token.email === 'noor.dh2511@gmail.com' || (!data.exists() && newData.child('submittedBy/uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['submittedBy', 'gameMode', 'actionType', 'categoryName', 'questions', 'status', 'createdAt']) && newData.child('categoryName').isString() && newData.child('categoryName').val().length >= 1 && newData.child('categoryName').val().length <= 100 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected'))"
+        }
+      }
     }
   }
 }

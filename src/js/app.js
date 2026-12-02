@@ -3037,14 +3037,82 @@
     }));
   }
 
+  function getAiStudioJeopardyAndBlitzData() {
+    const studio = window.AlMaidanAICategoryStudio;
+    if (!studio || !studio.manager) return { newCategories: [], expansions: [] };
+    const allEntries = [
+      ...studio.manager.getPublicCategories("jeopardy"),
+      ...studio.manager.getPublicCategories("blitz"),
+      ...studio.manager.getPrivateCategories("jeopardy"),
+      ...studio.manager.getPrivateCategories("blitz")
+    ];
+    const newCategories = [];
+    const expansions = [];
+    allEntries.forEach((entry) => {
+      if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
+      const isPrivate = entry.visibility === "private";
+      const cleanQs = entry.questions.map((q, idx) => ({
+        id: q.id || `${entry.id}_q_${idx + 1}`,
+        points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200,
+        visualType: "normal",
+        question: String(q.question || "").trim(),
+        answer: String(q.answer || "").trim(),
+        hint: String(q.hint || "").trim(),
+        explanation: String(q.explanation || "").trim()
+      })).filter((q) => q.question && q.answer);
+
+      if (cleanQs.length === 0) return;
+
+      if (entry.actionType === "expand" && entry.targetCategoryId) {
+        expansions.push({ targetCategoryId: entry.targetCategoryId, questions: cleanQs });
+      } else {
+        const badgePrefix = isPrivate ? "✨ فئتي الخاصة" : "🌍 فئة مجتمعية";
+        newCategories.push({
+          id: entry.id,
+          name: entry.categoryName || "فئة ذكية خاصة",
+          icon: entry.icon || (entry.gameMode === "blitz" ? "⚡" : "✨"),
+          color: entry.color || "#06b6d4",
+          description: entry.description ? `${badgePrefix} • ${entry.description}` : badgePrefix,
+          group: isPrivate ? "custom-packs" : "general",
+          source: isPrivate ? "custom-pack" : "community-ai",
+          _isCustomPack: isPrivate,
+          isUserCustom: isPrivate,
+          isCommunityPublic: !isPrivate,
+          questions: cleanQs
+        });
+      }
+    });
+    return { newCategories, expansions };
+  }
+
   function rebuildMergedCategories() {
     const arabCountryShells = buildArabCountryCategoryShells();
+    const aiData = getAiStudioJeopardyAndBlitzData();
     const merged = mergeCategoriesWithSheetPriority(state.sheetsCategories, [
       state.baseCategories,
       arabCountryShells,
       state.extraCategories,
-      state.customCategories
+      state.customCategories,
+      aiData.newCategories
     ]);
+
+    // دمج أسئلة «توسيع فئة موجودة» (خاصة باللاعب أو معتمدة للجميع) داخل الفئة المستهدفة بدون تكرار
+    if (aiData.expansions.length > 0) {
+      const catById = new Map(merged.categories.map((c) => [c.id, c]));
+      aiData.expansions.forEach((exp) => {
+        const mappedId = merged.idRedirect.get(exp.targetCategoryId) || exp.targetCategoryId;
+        const target = catById.get(mappedId);
+        if (!target || !Array.isArray(target.questions)) return;
+        const existingQTexts = new Set(target.questions.map((q) => String(q.question || "").trim().toLowerCase()));
+        exp.questions.forEach((q) => {
+          const key = q.question.toLowerCase();
+          if (!existingQTexts.has(key)) {
+            existingQTexts.add(key);
+            target.questions.push(q);
+          }
+        });
+      });
+    }
 
     state.allCategories = merged.categories;
     state.categoryIdRedirect = merged.idRedirect;

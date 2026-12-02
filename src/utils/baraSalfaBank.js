@@ -377,7 +377,45 @@
   function getAllCategories() {
     const builtins = BUILTIN_CATEGORIES.map((c) => ({ ...c, words: c.words.slice() }));
     const customs = loadCustomCategories();
-    return [...builtins, ...customs];
+    const list = [...builtins, ...customs];
+    const byId = new Map(list.map((c) => [c.id, c]));
+
+    const studio = window.AlMaidanAICategoryStudio;
+    if (studio && studio.manager) {
+      const aiEntries = [
+        ...studio.manager.getPublicCategories("bara_salfa"),
+        ...studio.manager.getPrivateCategories("bara_salfa")
+      ];
+      aiEntries.forEach((entry) => {
+        if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
+        const words = normalizeWordList(
+          entry.questions.map((q) => (typeof q === "string" ? q : (q && (q.word || q.text || q.answer)) || ""))
+        );
+        if (words.length === 0) return;
+
+        if (entry.actionType === "expand" && entry.targetCategoryId && byId.has(entry.targetCategoryId)) {
+          const target = byId.get(entry.targetCategoryId);
+          target.words = normalizeWordList([...target.words, ...words]);
+        } else if (words.length >= MIN_WORDS_PER_CATEGORY && !byId.has(entry.id)) {
+          const isPrivate = entry.visibility === "private";
+          const tag = isPrivate ? " (فئتي الخاصة)" : " (مجتمعية)";
+          const created = {
+            id: entry.id,
+            name: `${entry.categoryName || "فئة خاصة"}${tag}`,
+            icon: entry.icon || "✨",
+            color: entry.color || "#a855f7",
+            builtin: false,
+            isUserCustom: isPrivate,
+            isCommunityPublic: !isPrivate,
+            words
+          };
+          list.push(created);
+          byId.set(created.id, created);
+        }
+      });
+    }
+
+    return list;
   }
 
   function getCategoryById(categoryId) {

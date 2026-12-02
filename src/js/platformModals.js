@@ -683,6 +683,8 @@
       };
       this._catSearch = "";
       this._catOnlyOverridden = false;
+      this._reviewingSub = null;
+      this._rejectReason = "";
       this._feedback = "";
       this._feedbackKind = "info";
     }
@@ -716,18 +718,20 @@
       this._render();
       try {
         const p = window.AlMaidanPlatform;
-        const [adminData, surveysRes, liveMonitor, flaggedQuestions] = await Promise.all([
+        const [adminData, surveysRes, liveMonitor, flaggedQuestions, playerSubmissions] = await Promise.all([
           p.loadAdminData(),
           window.SeenJeemFamilyFeudSync && typeof window.SeenJeemFamilyFeudSync.listSurveys === "function"
             ? window.SeenJeemFamilyFeudSync.listSurveys().catch(() => ({ list: [] }))
             : Promise.resolve({ list: [] }),
           typeof p.loadLiveMonitorData === "function" ? p.loadLiveMonitorData().catch(() => null) : Promise.resolve(null),
-          typeof p.loadFlaggedQuestions === "function" ? p.loadFlaggedQuestions().catch(() => []) : Promise.resolve([])
+          typeof p.loadFlaggedQuestions === "function" ? p.loadFlaggedQuestions().catch(() => []) : Promise.resolve([]),
+          typeof p.fetchAdminPendingSubmissions === "function" ? p.fetchAdminPendingSubmissions().catch(() => []) : Promise.resolve([])
         ]);
         this._data = adminData || {};
         this._data.feudSurveys = Array.isArray(surveysRes && surveysRes.list) ? surveysRes.list : [];
         this._data.liveMonitor = liveMonitor;
         this._data.flaggedQuestions = Array.isArray(flaggedQuestions) ? flaggedQuestions : [];
+        this._data.playerSubmissions = Array.isArray(playerSubmissions) ? playerSubmissions : [];
       } catch (err) {
         this._feedbackKind = "error";
         this._feedback = friendlyErr(err, "تعذّر تحميل بيانات لوحة التحكم حالياً.");
@@ -890,6 +894,7 @@
       const sugs = this._data.categorySuggestions || [];
       const bugs = this._data.bugReports || [];
       const surveys = this._data.feudSurveys || [];
+      const playerSubs = this._data.playerSubmissions || [];
       const flaggedList = this._getMergedFlaggedQueue();
       const liveMon = this._data.liveMonitor;
 
@@ -900,6 +905,7 @@
       const openBugsCount = bugs.filter((b) => b.status !== "resolved").length;
       const openFlaggedCount = flaggedList.filter((f) => f.status !== "reviewed").length;
       const activeSurveysCount = surveys.filter((sv) => sv.status === "active").length;
+      const pendingPlayerSubsCount = playerSubs.filter((s) => s.status === "pending").length;
 
       let tabContent = "";
 
@@ -988,6 +994,176 @@
                 </div>`
           }
         `;
+      } else if (this._activeTab === "playerSubmissions") {
+        const studio = window.AlMaidanAICategoryStudio;
+        const gmMeta = (id) =>
+          studio && typeof studio.getGameModeMeta === "function"
+            ? studio.getGameModeMeta(id)
+            : { icon: "🎮", shortLabel: id || "لعبة", unitLabel: "سؤال" };
+
+        if (this._reviewingSub) {
+          const sub = this._reviewingSub;
+          const gm = gmMeta(sub.gameMode);
+          const qs = Array.isArray(sub.questions) ? sub.questions : [];
+          const submitter = sub.submittedBy || {};
+
+          const questionsReviewHtml =
+            qs.length === 0
+              ? `<div class="platform-empty-box">لا توجد أسئلة متبقية في هذا الطلب.</div>`
+              : qs
+                  .map((q, idx) => {
+                    if (sub.gameMode === "bara_salfa") {
+                      return `
+                        <div class="admin-sub-q-card">
+                          <div class="admin-sub-q-head">
+                            <strong>كلمة #${idx + 1}</strong>
+                            <button type="button" class="btn btn-danger-outline btn-xs" data-admin-sub-del-q="${idx}">🗑️ حذف</button>
+                          </div>
+                          <input type="text" class="text-input" data-admin-sub-field="word" data-q-idx="${idx}" value="${escapeHtml(q.word || "")}" />
+                        </div>
+                      `;
+                    }
+                    if (sub.gameMode === "feud") {
+                      const ans = Array.isArray(q.answers) ? q.answers : [];
+                      const sum = ans.reduce((s, a) => s + (Number(a.points) || 0), 0);
+                      return `
+                        <div class="admin-sub-q-card">
+                          <div class="admin-sub-q-head">
+                            <strong>سؤال #${idx + 1} <span class="admin-pill-badge${sum === 100 ? " is-live" : ""}">المجموع: ${sum}/100</span></strong>
+                            <button type="button" class="btn btn-danger-outline btn-xs" data-admin-sub-del-q="${idx}">🗑️ حذف السؤال</button>
+                          </div>
+                          <input type="text" class="text-input" data-admin-sub-field="question" data-q-idx="${idx}" value="${escapeHtml(q.question || "")}" style="margin-bottom:8px;" />
+                          <div class="admin-sub-feud-answers">
+                            ${ans
+                              .map(
+                                (a, aIdx) => `
+                              <div class="admin-sub-feud-ans-row">
+                                <input type="text" class="text-input" data-admin-sub-ans-text="${idx}:${aIdx}" value="${escapeHtml(a.text || "")}" />
+                                <input type="number" class="text-input" style="max-width:74px;" min="1" max="100" data-admin-sub-ans-pts="${idx}:${aIdx}" value="${Number(a.points) || 0}" />
+                              </div>
+                            `
+                              )
+                              .join("")}
+                          </div>
+                        </div>
+                      `;
+                    }
+                    return `
+                      <div class="admin-sub-q-card">
+                        <div class="admin-sub-q-head">
+                          <strong>سؤال #${idx + 1}</strong>
+                          <div style="display:flex;gap:6px;align-items:center;">
+                            ${
+                              sub.gameMode === "jeopardy"
+                                ? `<select class="text-input" style="width:auto;padding:4px 8px;" data-admin-sub-field="points" data-q-idx="${idx}">
+                                     <option value="200"${Number(q.points) === 200 ? " selected" : ""}>200</option>
+                                     <option value="400"${Number(q.points) === 400 ? " selected" : ""}>400</option>
+                                     <option value="600"${Number(q.points) === 600 ? " selected" : ""}>600</option>
+                                   </select>`
+                                : ""
+                            }
+                            <button type="button" class="btn btn-danger-outline btn-xs" data-admin-sub-del-q="${idx}">🗑️ حذف السؤال</button>
+                          </div>
+                        </div>
+                        <label class="input-label">السؤال:</label>
+                        <input type="text" class="text-input" data-admin-sub-field="question" data-q-idx="${idx}" value="${escapeHtml(q.question || "")}" style="margin-bottom:6px;" />
+                        <label class="input-label">الإجابة:</label>
+                        <input type="text" class="text-input" data-admin-sub-field="answer" data-q-idx="${idx}" value="${escapeHtml(q.answer || "")}" style="margin-bottom:6px;" />
+                        <label class="input-label">تلميح (اختياري):</label>
+                        <input type="text" class="text-input" data-admin-sub-field="hint" data-q-idx="${idx}" value="${escapeHtml(q.hint || "")}" />
+                      </div>
+                    `;
+                  })
+                  .join("");
+
+          tabContent = `
+            <div class="admin-sub-review-head">
+              <button type="button" id="btn-admin-sub-back" class="btn btn-secondary btn-xs">⬅️ العودة لقائمة الطلبات</button>
+              <span class="admin-pill-badge">${escapeHtml(gm.icon)} ${escapeHtml(gm.shortLabel)} • ${sub.actionType === "expand" ? "توسيع فئة" : "فئة جديدة"}</span>
+              <span class="platform-muted-note">مُرسلة من: <strong>${escapeHtml(submitter.name || "لاعب")}</strong> (${escapeHtml(submitter.email || submitter.uid || "")})</span>
+            </div>
+
+            <div class="platform-field" style="margin:12px 0;">
+              <label class="input-label">🏷️ اسم الفئة (قابل للتعديل قبل النشر):</label>
+              <input type="text" id="admin-sub-catname" class="text-input" maxlength="80" value="${escapeHtml(sub.categoryName || "")}" />
+              ${sub.targetCategoryId ? `<small class="platform-muted-note">الفئة المستهدفة للتوسيع: <code>${escapeHtml(sub.targetCategoryId)}</code></small>` : ""}
+            </div>
+
+            <h4 class="admin-subhead">📝 مراجعة وتعديل العناصر (${qs.length} ${escapeHtml(gm.unitLabel)})</h4>
+            <div class="admin-sub-q-list">${questionsReviewHtml}</div>
+
+            <div class="admin-sub-moderation-bar">
+              <button type="button" id="btn-admin-sub-approve" class="btn btn-primary btn-sm" ${qs.length === 0 ? "disabled" : ""}>
+                ✅ موافقة ونشر للجميع (${qs.length} ${escapeHtml(gm.unitLabel)})
+              </button>
+              <div class="admin-sub-reject-box">
+                <input type="text" id="admin-sub-reject-reason" class="text-input" maxlength="200" placeholder="سبب الرفض المختصر (اختياري)..." value="${escapeHtml(this._rejectReason)}" />
+                <button type="button" id="btn-admin-sub-reject" class="btn btn-danger-outline btn-sm">❌ رفض</button>
+              </div>
+            </div>
+          `;
+        } else {
+          const approvedCount = playerSubs.filter((s) => s.status === "approved").length;
+          const rejectedCount = playerSubs.filter((s) => s.status === "rejected").length;
+          tabContent = `
+            <div class="admin-kpi-row">
+              <div class="admin-kpi-card">
+                <span>طلبات معلّقة للمراجعة</span>
+                <strong style="color:#fb7185;">${pendingPlayerSubsCount}</strong>
+              </div>
+              <div class="admin-kpi-card">
+                <span>معتمدة ومنشورة للجميع</span>
+                <strong style="color:#34d399;">${approvedCount}</strong>
+              </div>
+              <div class="admin-kpi-card">
+                <span>مرفوضة</span>
+                <strong>${rejectedCount}</strong>
+              </div>
+            </div>
+            ${
+              playerSubs.length === 0
+                ? `<div class="platform-empty-box">لا توجد طلبات فئات مرسلة من اللاعبين حتى الآن.</div>`
+                : `<div class="admin-records-list">
+                    ${playerSubs
+                      .map((sub) => {
+                        const gm = gmMeta(sub.gameMode);
+                        const qCount = Array.isArray(sub.questions) ? sub.questions.length : 0;
+                        const statusAr =
+                          sub.status === "approved"
+                            ? "✅ منشورة للجميع"
+                            : sub.status === "rejected"
+                              ? "❌ مرفوضة"
+                              : "⏳ بانتظار المراجعة";
+                        const submitter = sub.submittedBy || {};
+                        return `
+                          <div class="admin-record-card">
+                            <div class="admin-record-main">
+                              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                <strong>${escapeHtml(sub.icon || gm.icon)} ${escapeHtml(sub.categoryName || "بدون اسم")}</strong>
+                                <span class="admin-pill-badge">${escapeHtml(gm.icon)} ${escapeHtml(gm.shortLabel)}</span>
+                                <span class="admin-pill-badge${sub.status === "pending" ? " is-pending-red" : sub.status === "approved" ? " is-live" : ""}">${statusAr}</span>
+                              </div>
+                              <span class="platform-muted-note">
+                                👤 ${escapeHtml(submitter.name || "لاعب")} (${escapeHtml(submitter.email || "")}) •
+                                ${sub.actionType === "expand" ? `توسيع (${escapeHtml(sub.targetCategoryId || "")})` : "فئة جديدة"} •
+                                <strong>${qCount} ${escapeHtml(gm.unitLabel)}</strong> •
+                                ${escapeHtml(formatDateTimeAr(sub.createdAt))}
+                              </span>
+                              ${sub.rejectReason ? `<span class="platform-muted-note" style="color:#fda4af;">سبب الرفض: ${escapeHtml(sub.rejectReason)}</span>` : ""}
+                            </div>
+                            <div class="admin-record-actions">
+                              <button type="button" class="btn btn-primary btn-xs" data-admin-sub-open="${escapeHtml(sub.id)}">
+                                ${sub.status === "pending" ? "👁️ معاينة ومراجعة" : "👁️ عرض التفاصيل"}
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>`
+            }
+          `;
+        }
       } else if (this._activeTab === "flaggedQueue") {
         const disabledEntries = Object.values(disabledMap || {}).filter((x) => x && x.questionId);
         const reasonMetaFn = (rid) =>
@@ -1583,6 +1759,9 @@
             <button type="button" class="admin-dash-tab${this._activeTab === "liveMonitor" ? " active" : ""}" data-admin-tab="liveMonitor">
               📡 المراقب الحي ${liveMon && liveMon.activeRooms > 0 ? `(${liveMon.activeRooms})` : ""}
             </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "playerSubmissions" ? " active" : ""}" data-admin-tab="playerSubmissions">
+              📥 طلبات فئات اللاعبين ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
+            </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "flaggedQueue" ? " active" : ""}" data-admin-tab="flaggedQueue">
               🚩 بلاغات الأسئلة ${openFlaggedCount > 0 ? `(${openFlaggedCount})` : ""}
             </button>
@@ -1627,9 +1806,106 @@
       this._el.querySelectorAll("[data-admin-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           this._activeTab = btn.dataset.adminTab || "liveMonitor";
+          this._reviewingSub = null;
           this._feedback = "";
           this._render();
         });
+      });
+
+      // أحداث تبويب «📥 طلبات فئات اللاعبين» (فتح المعاينة / تعديل / حذف سؤال / موافقة / رفض)
+      this._el.querySelectorAll("[data-admin-sub-open]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const found = (this._data.playerSubmissions || []).find((s) => s.id === btn.dataset.adminSubOpen);
+          if (!found) return;
+          this._reviewingSub = JSON.parse(JSON.stringify(found));
+          this._rejectReason = found.rejectReason || "";
+          this._feedback = "";
+          this._render();
+        });
+      });
+
+      this._el.querySelector("#btn-admin-sub-back")?.addEventListener("click", () => {
+        this._reviewingSub = null;
+        this._feedback = "";
+        this._render();
+      });
+
+      const syncReviewDraftFromDom = () => {
+        if (!this._reviewingSub) return;
+        const nameInp = this._el.querySelector("#admin-sub-catname");
+        if (nameInp) this._reviewingSub.categoryName = nameInp.value.trim();
+        const qs = Array.isArray(this._reviewingSub.questions) ? this._reviewingSub.questions : [];
+        this._el.querySelectorAll("[data-admin-sub-field]").forEach((inp) => {
+          const idx = Number(inp.dataset.qIdx);
+          const field = inp.dataset.adminSubField;
+          if (!qs[idx]) return;
+          qs[idx][field] = field === "points" ? Number(inp.value) || 200 : inp.value.trim();
+        });
+        this._el.querySelectorAll("[data-admin-sub-ans-text]").forEach((inp) => {
+          const [qIdx, aIdx] = String(inp.dataset.adminSubAnsText || "").split(":").map(Number);
+          if (qs[qIdx] && Array.isArray(qs[qIdx].answers) && qs[qIdx].answers[aIdx]) {
+            qs[qIdx].answers[aIdx].text = inp.value.trim();
+          }
+        });
+        this._el.querySelectorAll("[data-admin-sub-ans-pts]").forEach((inp) => {
+          const [qIdx, aIdx] = String(inp.dataset.adminSubAnsPts || "").split(":").map(Number);
+          if (qs[qIdx] && Array.isArray(qs[qIdx].answers) && qs[qIdx].answers[aIdx]) {
+            qs[qIdx].answers[aIdx].points = Math.max(1, Math.round(Number(inp.value) || 1));
+          }
+        });
+      };
+
+      this._el.querySelectorAll("[data-admin-sub-del-q]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          syncReviewDraftFromDom();
+          const idx = Number(btn.dataset.adminSubDelQ);
+          if (this._reviewingSub && Array.isArray(this._reviewingSub.questions) && idx >= 0) {
+            this._reviewingSub.questions.splice(idx, 1);
+            this._render();
+          }
+        });
+      });
+
+      this._el.querySelector("#btn-admin-sub-approve")?.addEventListener("click", async (e) => {
+        if (!this._reviewingSub) return;
+        syncReviewDraftFromDom();
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const res = await p.approvePendingSubmission(this._reviewingSub.id, this._reviewingSub);
+          this._reviewingSub = null;
+          this._feedbackKind = "success";
+          this._feedback = `✅ تمت الموافقة على الفئة «${res.publicRecord.categoryName}» ونشرها فوراً لجميع لاعبي المنصة!`;
+          showToast("✅ تم نشر الفئة للجميع بنجاح!", "success");
+          await this.refreshData();
+        } catch (err) {
+          btn.disabled = false;
+          this._feedbackKind = "error";
+          this._feedback = friendlyErr(err, "تعذّر اعتماد الفئة ونشرها.");
+          this._render();
+        }
+      });
+
+      this._el.querySelector("#btn-admin-sub-reject")?.addEventListener("click", async (e) => {
+        if (!this._reviewingSub) return;
+        const reasonInp = this._el.querySelector("#admin-sub-reject-reason");
+        const reason = reasonInp ? reasonInp.value.trim() : "";
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          await p.rejectPendingSubmission(this._reviewingSub.id, reason);
+          this._reviewingSub = null;
+          this._rejectReason = "";
+          this._feedbackKind = "info";
+          this._feedback = "❌ تم رفض الطلب وإشعار اللاعب.";
+          showToast("تم رفض الطلب.", "info");
+          await this.refreshData();
+        } catch (err) {
+          btn.disabled = false;
+          this._feedbackKind = "error";
+          this._feedback = friendlyErr(err, "تعذّر رفض الطلب.");
+          this._render();
+        }
       });
 
       const cleanupBtn = this._el.querySelector("#btn-admin-cleanup-rooms");

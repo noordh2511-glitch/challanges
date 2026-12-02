@@ -1365,6 +1365,13 @@
                 }
                 <span class="ff-pack-icon">${escapeHtml(p.icon)}</span>
                 <strong class="ff-pack-title">${escapeHtml(p.label)}</strong>
+                ${
+                  p.isUserCustom
+                    ? `<span class="ff-pack-badge-pill">✨ فئتي الخاصة</span>`
+                    : p.isCommunityPublic
+                      ? `<span class="ff-pack-badge-pill is-community">🌍 مجتمعية</span>`
+                      : ""
+                }
                 <span class="ff-pack-count">${p.count} سؤال</span>
               </button>
             `

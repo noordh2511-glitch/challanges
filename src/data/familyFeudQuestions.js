@@ -410,6 +410,54 @@
     return true;
   }
 
+  function getDynamicAiFeudData() {
+    const studio = window.AlMaidanAICategoryStudio;
+    if (!studio || !studio.manager) return { extraPacks: [], extraQuestions: [] };
+    const entries = [
+      ...studio.manager.getPrivateCategories("feud"),
+      ...studio.manager.getPublicCategories("feud")
+    ];
+    const extraPacks = [];
+    const extraQuestions = [];
+    const seenPackIds = new Set(FEUD_PACKS.map((p) => p.id));
+
+    entries.forEach((entry) => {
+      if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
+      const isPrivate = entry.visibility === "private";
+      let targetPackId = entry.id;
+      if (entry.actionType === "expand" && entry.targetCategoryId) {
+        targetPackId = normalizePackId(entry.targetCategoryId);
+      } else if (!seenPackIds.has(entry.id)) {
+        seenPackIds.add(entry.id);
+        extraPacks.push({
+          id: entry.id,
+          label: entry.categoryName || "حزمة خاصة",
+          shortLabel: entry.categoryName || "حزمة خاصة",
+          icon: entry.icon || "✨",
+          color: entry.color || "#f59e0b",
+          coverPhoto: "src/assets/brand/default-card-cover.webp",
+          description: entry.description || (isPrivate ? "فئتي الخاصة" : "فئة مجتمعية معتمدة"),
+          isUserCustom: isPrivate,
+          isCommunityPublic: !isPrivate
+        });
+      }
+
+      entry.questions.forEach((q, idx) => {
+        if (!isValidFeudQuestion({ ...q, id: q.id || `${entry.id}_q${idx + 1}` })) return;
+        extraQuestions.push({
+          id: q.id || `${entry.id}_q_${idx + 1}`,
+          pack: targetPackId,
+          _preservePackId: entry.actionType !== "expand",
+          source: isPrivate ? "user-private" : "community-public",
+          question: q.question,
+          answers: q.answers
+        });
+      });
+    });
+
+    return { extraPacks, extraQuestions };
+  }
+
   function getAllQuestions() {
     const byId = new Map();
     const pushList = (list) => {
@@ -418,7 +466,7 @@
         if (byId.has(q.id)) return;
         byId.set(q.id, {
           id: q.id,
-          pack: normalizePackId(q.pack),
+          pack: q._preservePackId ? q.pack : normalizePackId(q.pack),
           source: q.source || "builtin",
           question: q.question,
           answers: q.answers.map((a) => ({
@@ -429,7 +477,9 @@
         });
       });
     };
-    // الأولوية: أسئلة تصويت الجمهور المنشورة + أسئلة Google Sheets + الحزم الموسّعة + البنك المدمج
+    const aiFeud = getDynamicAiFeudData();
+    // الأولوية: فئات اللاعب الخاصة والمجتمعية + تصويت الجمهور + Sheets + الحزم الـ 14
+    pushList(aiFeud.extraQuestions);
     pushList(dynamicFirebaseQuestions);
     pushList(dynamicSheetQuestions);
     EXTERNAL_CROWD_PACKS.forEach((entry) => pushList(entry.questions));
@@ -440,6 +490,8 @@
   function getQuestionsByPack(packId = "all") {
     const all = getAllQuestions();
     if (!packId || packId === "all") return all;
+    const direct = all.filter((q) => q.pack === packId);
+    if (direct.length > 0) return direct;
     const norm = normalizePackId(packId);
     const filtered = all.filter((q) => q.pack === norm);
     return filtered.length > 0 ? filtered : all;
@@ -447,7 +499,9 @@
 
   function getPackList() {
     const all = getAllQuestions();
-    return FEUD_PACKS.map((p) => ({
+    const aiFeud = getDynamicAiFeudData();
+    const combinedPacks = [...FEUD_PACKS, ...aiFeud.extraPacks];
+    return combinedPacks.map((p) => ({
       ...p,
       count: p.id === "all" ? all.length : all.filter((q) => q.pack === p.id).length
     }));

@@ -99,6 +99,8 @@
       this.disabledQuestions = {};
       this.unlockedGames = this._loadLocalCredits();
       this.notifications = [];
+      this.pendingSubmissionsCount = 0;
+      this.publicCommunityCategories = [];
       this._seenNotifIds = new Set();
       this._notifInitialLoaded = false;
 
@@ -107,7 +109,9 @@
         siteSettings: new Set(),
         disabledQuestions: new Set(),
         credits: new Set(),
-        notifications: new Set()
+        notifications: new Set(),
+        pendingSubmissions: new Set(),
+        publicCommunityCategories: new Set()
       };
 
       this._loadCachedConfig();
@@ -392,6 +396,37 @@
             () => {}
           );
 
+          // 2.7) مراقبة publicCommunityCategories (فئات اللاعبين المعتمدة والمنشورة للجميع)
+          onValue(
+            ref(db, "publicCommunityCategories"),
+            (snap) => {
+              const raw = snap.val();
+              const flat = [];
+              if (raw && typeof raw === "object") {
+                Object.keys(raw).forEach((modeKey) => {
+                  const bucket = raw[modeKey];
+                  if (!bucket || typeof bucket !== "object") return;
+                  Object.keys(bucket).forEach((catId) => {
+                    const entry = bucket[catId];
+                    if (entry && typeof entry === "object" && Array.isArray(entry.questions)) {
+                      flat.push({ id: catId, gameMode: entry.gameMode || modeKey, ...entry });
+                    }
+                  });
+                });
+              }
+              this.publicCommunityCategories = flat;
+              if (
+                window.AlMaidanAICategoryStudio &&
+                window.AlMaidanAICategoryStudio.manager &&
+                typeof window.AlMaidanAICategoryStudio.manager.setPublicCommunityCategories === "function"
+              ) {
+                window.AlMaidanAICategoryStudio.manager.setPublicCommunityCategories(flat);
+              }
+              this._emit("publicCommunityCategories", flat);
+            },
+            () => {}
+          );
+
           // 3) إعادة ربط مستمعي المستخدم عند تبديل الحساب (زائر <-> Google)
           if (sdk.authMod && typeof sdk.authMod.onAuthStateChanged === "function") {
             sdk.authMod.onAuthStateChanged(auth, (user) => {
@@ -464,6 +499,94 @@
           () => {}
         )
       );
+
+      // فئات اللاعب الخاصة المحفوظة في حسابه (users/{uid}/customCategories)
+      const curUser = this.getCurrentUser();
+      if (curUser && !curUser.isAnonymous) {
+        this._unsubs.push(
+          onValue(
+            ref(db, `users/${uid}/customCategories`),
+            (snap) => {
+              const raw = snap.val() || {};
+              const list = Object.keys(raw)
+                .map((k) => ({ id: k, ...(raw[k] || {}) }))
+                .filter((x) => x && x.id && Array.isArray(x.questions));
+              if (
+                window.AlMaidanAICategoryStudio &&
+                window.AlMaidanAICategoryStudio.manager &&
+                typeof window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories === "function"
+              ) {
+                window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories(list);
+              }
+            },
+            () => {}
+          )
+        );
+      } else if (
+        window.AlMaidanAICategoryStudio &&
+        window.AlMaidanAICategoryStudio.manager &&
+        typeof window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories === "function"
+      ) {
+        window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories([]);
+      }
+
+      // مراقبة فورية لعدد طلبات فئات اللاعبين المعلّقة للأدمن فقط لتحديث الشارة الحمراء
+      if (this.isAdmin()) {
+        this._unsubs.push(
+          onValue(
+            ref(db, "admin/pendingSubmissions"),
+            (snap) => {
+              const raw = snap.val() || {};
+              let pendingCount = 0;
+              Object.keys(raw).forEach((k) => {
+                if (raw[k] && raw[k].status === "pending") pendingCount += 1;
+              });
+              this.pendingSubmissionsCount = pendingCount;
+              this._updateAdminPendingBadgeDom(pendingCount);
+              this._emit("pendingSubmissions", pendingCount);
+            },
+            () => {}
+          )
+        );
+      } else {
+        this.pendingSubmissionsCount = 0;
+        this._updateAdminPendingBadgeDom(0);
+      }
+    }
+
+    _updateAdminPendingBadgeDom(count) {
+      try {
+        const badge = document.getElementById("admin-pending-badge");
+        if (!badge) return;
+        const n = Math.max(0, Math.floor(Number(count) || 0));
+        badge.textContent = n > 99 ? "99+" : String(n);
+        badge.hidden = n === 0;
+      } catch (_err) {}
+    }
+
+    getCurrentUser() {
+      const u = (this._auth && this._auth.currentUser) || null;
+      if (u && u.uid) {
+        return {
+          uid: u.uid,
+          email: u.email || "",
+          displayName: u.displayName || "",
+          isAnonymous: Boolean(u.isAnonymous)
+        };
+      }
+      const cloud = window.SeenJeemCloudSync;
+      if (cloud && typeof cloud.getUser === "function") {
+        const cu = cloud.getUser();
+        if (cu && cu.uid) {
+          return {
+            uid: cu.uid,
+            email: cu.email || "",
+            displayName: cu.displayName || "",
+            isAnonymous: Boolean(cu.isAnonymous)
+          };
+        }
+      }
+      return null;
     }
 
     /**
@@ -1135,6 +1258,202 @@
       }
 
       return { ok: true, deletedCount, checkedCount, byType };
+    }
+
+    /* =========================================================
+       فئات اللاعبين بالذكاء الاصطناعي + طابور المراجعة والنشر العام
+       ========================================================= */
+    getPublicCommunityCategories() {
+      return Array.isArray(this.publicCommunityCategories) ? this.publicCommunityCategories.slice() : [];
+    }
+
+    async saveUserCustomCategory(entry) {
+      const { sdk, db, auth } = await this.ensureReady({ requireAuth: true });
+      const user = auth && auth.currentUser;
+      if (!user || user.isAnonymous || !user.uid) {
+        throw new Error("يرجى تسجيل الدخول بحساب جوجل لحفظ الفئة سحابياً.");
+      }
+      const safeId = sanitizeKey(entry.id || `aicat_${Date.now().toString(36)}`);
+      const payload = {
+        id: safeId,
+        gameMode: String(entry.gameMode || "jeopardy"),
+        actionType: entry.actionType === "expand" ? "expand" : "new",
+        categoryName: String(entry.categoryName || "فئة خاصة").trim().slice(0, 80),
+        targetCategoryId: String(entry.targetCategoryId || "").trim().slice(0, 80),
+        icon: String(entry.icon || "✨").trim().slice(0, 8),
+        color: String(entry.color || "#06b6d4").trim().slice(0, 16),
+        description: String(entry.description || "").trim().slice(0, 220),
+        questions: Array.isArray(entry.questions) ? entry.questions : [],
+        submissionStatus: entry.submissionStatus || "private",
+        createdAt: Number(entry.createdAt) || Date.now(),
+        updatedAt: Date.now()
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, `users/${user.uid}/customCategories/${safeId}`), payload);
+      return { ok: true, id: safeId, entry: payload };
+    }
+
+    async deleteUserCustomCategory(categoryId) {
+      const { sdk, db, auth } = await this.ensureReady({ requireAuth: true });
+      const user = auth && auth.currentUser;
+      if (!user || user.isAnonymous || !user.uid) return { ok: false };
+      const safeId = sanitizeKey(categoryId);
+      if (!safeId) return { ok: false };
+      await sdk.dbMod.remove(sdk.dbMod.ref(db, `users/${user.uid}/customCategories/${safeId}`));
+      return { ok: true };
+    }
+
+    async submitCategoryForPublicReview(entry) {
+      const { sdk, db, auth } = await this.ensureReady({ requireAuth: true });
+      const user = auth && auth.currentUser;
+      if (!user || user.isAnonymous || !user.uid) {
+        return { ok: false, requiresLogin: true, error: "يرجى تسجيل الدخول بحساب جوجل لاقتراح الفئة للنشر العام." };
+      }
+      const submissionId = `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const payload = {
+        id: submissionId,
+        sourceCustomId: sanitizeKey(entry.id || ""),
+        submittedBy: {
+          uid: user.uid,
+          name: String(user.displayName || user.email || "لاعب الميدان").trim().slice(0, 80),
+          email: String(user.email || "").trim().slice(0, 120)
+        },
+        gameMode: String(entry.gameMode || "jeopardy"),
+        actionType: entry.actionType === "expand" ? "expand" : "new",
+        categoryName: String(entry.categoryName || "فئة مقترحة").trim().slice(0, 80),
+        targetCategoryId: String(entry.targetCategoryId || "").trim().slice(0, 80),
+        icon: String(entry.icon || "✨").trim().slice(0, 8),
+        color: String(entry.color || "#06b6d4").trim().slice(0, 16),
+        description: String(entry.description || "").trim().slice(0, 220),
+        questions: Array.isArray(entry.questions) ? entry.questions : [],
+        status: "pending",
+        createdAt: Date.now()
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/pendingSubmissions/${submissionId}`), payload);
+      return { ok: true, submissionId, payload };
+    }
+
+    async fetchAdminPendingSubmissions() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, "admin/pendingSubmissions"));
+      const raw = snap.exists() ? snap.val() : {};
+      const list = Object.keys(raw || {})
+        .map((k) => ({ id: k, ...(raw[k] || {}) }))
+        .filter((x) => x && x.id)
+        .sort((a, b) => {
+          const ap = a.status === "pending" ? 0 : 1;
+          const bp = b.status === "pending" ? 0 : 1;
+          if (ap !== bp) return ap - bp;
+          return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+        });
+      const pendingCount = list.filter((x) => x.status === "pending").length;
+      this.pendingSubmissionsCount = pendingCount;
+      this._updateAdminPendingBadgeDom(pendingCount);
+      return list;
+    }
+
+    async approvePendingSubmission(submissionId, editedSubmission) {
+      this._assertAdmin();
+      if (!submissionId) throw new Error("معرّف الطلب غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const { ref, get, set, update } = sdk.dbMod;
+
+      const subRef = ref(db, `admin/pendingSubmissions/${submissionId}`);
+      const snap = await get(subRef);
+      if (!snap.exists()) throw new Error("الطلب غير موجود.");
+      const orig = snap.val() || {};
+      const merged = { ...orig, ...(editedSubmission || {}) };
+
+      const questions = Array.isArray(merged.questions) ? merged.questions : [];
+      if (questions.length === 0) {
+        throw new Error("لا يمكن الموافقة على فئة فارغة بدون أسئلة.");
+      }
+
+      const gameMode = String(merged.gameMode || "jeopardy").trim();
+      const publicId = sanitizeKey(`pub_${gameMode}_${submissionId}`);
+      const now = Date.now();
+
+      const publicRecord = {
+        id: publicId,
+        submissionId,
+        gameMode,
+        actionType: merged.actionType === "expand" ? "expand" : "new",
+        categoryName: String(merged.categoryName || "فئة مجتمعية").trim().slice(0, 80),
+        targetCategoryId: String(merged.targetCategoryId || "").trim().slice(0, 80),
+        icon: String(merged.icon || "✨").trim().slice(0, 8),
+        color: String(merged.color || "#06b6d4").trim().slice(0, 16),
+        description: String(merged.description || "").trim().slice(0, 220),
+        submittedByName: String((merged.submittedBy && merged.submittedBy.name) || "مجتمع الميدان").trim().slice(0, 60),
+        questions,
+        approvedAt: now,
+        createdAt: Number(merged.createdAt) || now
+      };
+
+      // 1) نشر الفئة/الأسئلة على المسار العام ليراها جميع اللاعبين فوراً
+      await set(ref(db, `publicCommunityCategories/${gameMode}/${publicId}`), publicRecord);
+
+      // 2) تحديث حالة الطلب إلى approved مع حفظ النسخة النهائية المعدّلة
+      await update(subRef, {
+        categoryName: publicRecord.categoryName,
+        questions,
+        status: "approved",
+        publicId,
+        reviewedAt: now
+      });
+
+      // 3) إشعار صاحب الطلب بالموافقة
+      const submitterUid = merged.submittedBy && merged.submittedBy.uid;
+      if (submitterUid) {
+        try {
+          const notifId = `notif_pub_${now.toString(36)}`;
+          await set(ref(db, `userNotifications/${submitterUid}/${notifId}`), {
+            id: notifId,
+            type: "category_approved",
+            message: `🎉 تمت الموافقة على فئتك «${publicRecord.categoryName}» (${questions.length} عنصر) ونشرها لجميع لاعبي الميدان!`,
+            read: false,
+            createdAt: now
+          });
+        } catch (_err) {}
+      }
+
+      return { ok: true, publicId, publicRecord };
+    }
+
+    async rejectPendingSubmission(submissionId, reason = "") {
+      this._assertAdmin();
+      if (!submissionId) throw new Error("معرّف الطلب غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const { ref, get, set, update } = sdk.dbMod;
+
+      const subRef = ref(db, `admin/pendingSubmissions/${submissionId}`);
+      const snap = await get(subRef);
+      if (!snap.exists()) throw new Error("الطلب غير موجود.");
+      const orig = snap.val() || {};
+      const cleanReason = String(reason || "").trim().slice(0, 240);
+      const now = Date.now();
+
+      await update(subRef, {
+        status: "rejected",
+        rejectReason: cleanReason,
+        reviewedAt: now
+      });
+
+      const submitterUid = orig.submittedBy && orig.submittedBy.uid;
+      if (submitterUid) {
+        try {
+          const notifId = `notif_rej_${now.toString(36)}`;
+          const suffix = cleanReason ? ` السبب: ${cleanReason}` : "";
+          await set(ref(db, `userNotifications/${submitterUid}/${notifId}`), {
+            id: notifId,
+            type: "category_rejected",
+            message: `نعتذر، لم يتم نشر فئتك «${orig.categoryName || ""}» للعامة (تبقى محفوظة في حسابك الخاص).${suffix}`,
+            read: false,
+            createdAt: now
+          });
+        } catch (_err) {}
+      }
+
+      return { ok: true };
     }
   }
 
