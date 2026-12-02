@@ -662,6 +662,12 @@
       this.lastRevealData = null;
       this.finalSummary = null;
       this._recordedRaceId = "";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("game_start", {
+          game_name: "تحدي الكل",
+          players_count: lobbyPlayers.length
+        });
+      }
 
       this._playerStats = {};
       lobbyPlayers.forEach((p, idx) => {
@@ -934,6 +940,9 @@
     enterGameOver() {
       this._clearAllTimers();
       this.phase = "game_over";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "تحدي الكل" });
+      }
 
       const standings = this._getSortedStandings();
       this.finalSummary = {

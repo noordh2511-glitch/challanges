@@ -692,6 +692,12 @@
       }
 
       this.players = activePlayers;
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("game_start", {
+          game_name: "برا السالفة",
+          players_count: this.players.length
+        });
+      }
       this.players.forEach((p) => {
         if (this.scoresById[p.id] === undefined) this.scoresById[p.id] = 0;
       });
@@ -1218,6 +1224,9 @@
       }
 
       this.phase = "round_results";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "برا السالفة" });
+      }
       this._playSfx("playVictory");
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.triggerConfetti === "function") {
         window.SeenJeemHostBridge.triggerConfetti("victory", "default");

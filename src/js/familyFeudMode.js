@@ -689,6 +689,12 @@
       this.deck = deck;
       this.scores = [0, 0];
       this.roundIndex = 0;
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("game_start", {
+          game_name: "تحدي الجمهور",
+          players_count: Array.isArray(this.teamNames) ? this.teamNames.length : 2
+        });
+      }
       await this._loadRound(0);
     }
 
@@ -1292,6 +1298,9 @@
     _finishMatch() {
       this._stopFastMoneyTimer();
       this.phase = "game_over";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "تحدي الجمهور" });
+      }
       this._clearStrikeTimer();
       this._playSfx("playVictory");
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.triggerConfetti === "function") {

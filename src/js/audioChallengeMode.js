@@ -833,6 +833,12 @@
       const count = this.roundsOption > 0 ? Math.min(this.roundsOption, shuffled.length) : shuffled.length;
       this.sessionClips = shuffled.slice(0, count);
       this.sessionTeams = this._getActiveTeamsList();
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("game_start", {
+          game_name: "تحدي الصوت",
+          players_count: this.sessionTeams.length
+        });
+      }
       this.currentIndex = 0;
       this.roundHistory = [];
       this.undoStack = [];
@@ -964,6 +970,9 @@
       this.stopPlayback();
       this._lockRoundBuzzer();
       this.phase = "summary";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "تحدي الصوت" });
+      }
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playVictory === "function") {
         window.SeenJeemAudio.playVictory();
       }

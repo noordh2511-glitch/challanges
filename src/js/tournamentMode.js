@@ -327,6 +327,12 @@
       if (!teamA || !teamB) return;
 
       const launch = () => {
+        if (typeof window.trackEvent === "function") {
+          window.trackEvent("game_start", {
+            game_name: "نظام البطولة",
+            players_count: Array.isArray(this.tournament.teams) ? this.tournament.teams.length : 2
+          });
+        }
         this.close();
         if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.launchTournamentMatch === "function") {
           window.SeenJeemHostBridge.launchTournamentMatch({

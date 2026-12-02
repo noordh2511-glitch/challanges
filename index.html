@@ -17,6 +17,15 @@
   <meta name="twitter:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
   <meta name="theme-color" content="#0b1228" />
   <link rel="canonical" href="https://meedanplay.app/" />
+  <!-- Google Analytics 4 (GA4) — استبدل G-XXXXXXXXXX بمعرّف القياس الفعلي الخاص بك -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-XXXXXXXXXX', { anonymize_ip: true });
+  </script>
+  <!-- Google AdSense — معرّف الناشر الفعلي للمنصة -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8453095755766051" crossorigin="anonymous"></script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -41,6 +50,42 @@
     <div class="studio-orb studio-orb-3"></div>
     <div class="studio-grid"></div>
   </div>
+
+  <!-- شاشة الانترو الافتتاحية (Overlay فوق المحتوى المحمّل — لا تحجب المحتوى عن محركات البحث أو AdSense) -->
+  <div id="almaidan-intro-splash" class="intro-splash" role="presentation" aria-hidden="true" hidden>
+    <div class="intro-splash-backdrop" aria-hidden="true">
+      <span class="intro-glow intro-glow-cyan"></span>
+      <span class="intro-glow intro-glow-gold"></span>
+    </div>
+    <div class="intro-splash-card">
+      <div class="intro-logo-ring" aria-hidden="true">
+        <img src="src/assets/icons/icon.svg" alt="" class="intro-logo-img" width="76" height="76" />
+      </div>
+      <div class="intro-brand-name">الميدان</div>
+      <div class="intro-brand-tagline">منصة ألعاب الجمعات والتحدي</div>
+      <div class="intro-progress-bar" aria-hidden="true">
+        <span class="intro-progress-fill"></span>
+      </div>
+    </div>
+    <button type="button" id="btn-skip-intro-splash" class="intro-skip-btn" aria-label="تخطي شاشة الترحيب">
+      تخطي ✕
+    </button>
+  </div>
+  <script>
+    (function(){
+      try {
+        var el = document.getElementById("almaidan-intro-splash");
+        if (!el) return;
+        var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
+        var isCompanion = /[?&]mode=/.test(window.location.search || "");
+        var seen = window.sessionStorage && window.sessionStorage.getItem("almaidan_intro_seen_v1") === "1";
+        if (!isBot && !isCompanion && !seen) {
+          el.hidden = false;
+          el.classList.add("is-active");
+        }
+      } catch (_e) {}
+    })();
+  </script>
 
   <!-- إشعارات سريعة -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -217,63 +262,81 @@
 
         <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
-          <button type="button" id="btn-launch-seen-jeem" class="hub-game-card mode-seen-jeem">
+          <button type="button" id="btn-launch-seen-jeem" class="hub-game-card mode-seen-jeem has-game-cover">
+            <img src="images/games/seen-jeem.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">فرق</span>
             <span class="hub-card-icon" aria-hidden="true">🎯</span>
             <strong class="hub-card-title">التحدي الثقافي</strong>
             <span class="hub-card-desc">لوحة الفئات الكلاسيكية وتحدي المعلومات</span>
           </button>
 
-          <button type="button" id="btn-launch-blitz-mode" class="hub-game-card mode-blitz">
+          <button type="button" id="btn-launch-blitz-mode" class="hub-game-card mode-blitz has-game-cover">
+            <img src="images/games/blitz.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">فرق • سرعة</span>
             <span class="hub-card-icon" aria-hidden="true">⚡</span>
             <strong class="hub-card-title">جولة البرق</strong>
             <span class="hub-card-desc">تحدي السرعة والإجابات المتتالية</span>
           </button>
 
-          <button type="button" id="btn-launch-charades-mode" class="hub-game-card mode-charades">
+          <button type="button" id="btn-launch-charades-mode" class="hub-game-card mode-charades has-game-cover">
+            <img src="images/games/charades.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">فرق • تمثيل</span>
             <span class="hub-card-icon" aria-hidden="true">🎭</span>
             <strong class="hub-card-title">من غير كلام</strong>
             <span class="hub-card-desc">التمثيل الصامت وتخمين الكلمات</span>
           </button>
 
-          <button type="button" id="btn-launch-audio-challenge" class="hub-game-card mode-audio-challenge">
+          <button type="button" id="btn-launch-audio-challenge" class="hub-game-card mode-audio-challenge has-game-cover">
+            <img src="images/games/audio-challenge.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">فرق • صوت</span>
             <span class="hub-card-icon" aria-hidden="true">🎵</span>
             <strong class="hub-card-title">تحدي الصوت</strong>
             <span class="hub-card-desc">خمّن المقطع الصوتي وتحدّى الفرق</span>
           </button>
 
-          <button type="button" id="btn-launch-bara-salfa" class="hub-game-card mode-bara-salfa">
+          <button type="button" id="btn-launch-bara-salfa" class="hub-game-card mode-bara-salfa has-game-cover">
+            <img src="images/games/bara-salfa.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بالهواتف / محلي</span>
             <span class="hub-card-icon" aria-hidden="true">🕵️</span>
             <strong class="hub-card-title">برا السالفة</strong>
             <span class="hub-card-desc">اكشف المتسلّل بينكم بالهواتف أو بجهاز واحد</span>
           </button>
 
-          <button type="button" id="btn-launch-mafia" class="hub-game-card mode-mafia">
+          <button type="button" id="btn-launch-mafia" class="hub-game-card mode-mafia has-game-cover">
+            <img src="images/games/mafia.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بالهواتف</span>
             <span class="hub-card-icon" aria-hidden="true">🕶️</span>
             <strong class="hub-card-title">المافيا</strong>
             <span class="hub-card-desc">لعبة الغموض والليل والنهار بالهواتف</span>
           </button>
 
-          <button type="button" id="btn-launch-quiz-race" class="hub-game-card mode-quiz-race">
+          <button type="button" id="btn-launch-quiz-race" class="hub-game-card mode-quiz-race has-game-cover">
+            <img src="images/games/quiz-race.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بالهواتف • سباق</span>
             <span class="hub-card-icon" aria-hidden="true">🏁</span>
             <strong class="hub-card-title">تحدي الكل</strong>
             <span class="hub-card-desc">سباق إجابات اختيار من متعدد للجميع بهواتفهم في وقت واحد</span>
           </button>
 
-          <button type="button" id="btn-launch-family-feud" class="hub-game-card mode-family-feud">
+          <button type="button" id="btn-launch-family-feud" class="hub-game-card mode-family-feud has-game-cover">
+            <img src="images/games/family-feud.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بالهواتف / محلي • جديد</span>
             <span class="hub-card-icon" aria-hidden="true">🎤</span>
             <strong class="hub-card-title">تحدي الجمهور</strong>
             <span class="hub-card-desc">أشهر إجابات الجمهور بنظام الجرس والمواجهة والسرقة</span>
           </button>
 
-          <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament">
+          <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament has-game-cover">
+            <img src="images/games/tournament.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بطولة فرق</span>
             <span class="hub-card-icon" aria-hidden="true">🏆</span>
             <strong class="hub-card-title">نظام البطولة</strong>
@@ -339,6 +402,21 @@
             </div>
           </button>
         </div>
+
+        <!-- مساحة إعلانية متجاوبة آمنة أسفل القائمة الرئيسية (متوافقة مع سياسات Google AdSense) -->
+        <aside class="ad-slot-section" data-ad-placement="hub_bottom" data-ad-state="unconfigured" aria-label="مساحة إعلانية">
+          <span class="ad-slot-caption">إعلان</span>
+          <div class="ad-slot-frame">
+            <ins
+              class="adsbygoogle"
+              style="display:block"
+              data-ad-client="ca-pub-8453095755766051"
+              data-ad-slot="XXXXXXXXXX"
+              data-ad-format="auto"
+              data-full-width-responsive="true"
+            ></ins>
+          </div>
+        </aside>
 
         <footer class="hub-site-footer" aria-label="معلومات المنصة">
           <div class="hub-footer-links-row">
@@ -534,6 +612,21 @@
 
             <div id="setup-categories-grid" class="setup-categories-grid" role="group" aria-label="قائمة الفئات المتوفرة"></div>
           </section>
+
+          <!-- مساحة إعلانية متجاوبة آمنة أسفل شاشة اختيار الفئات -->
+          <aside class="ad-slot-section ad-slot-setup" data-ad-placement="setup_categories_bottom" data-ad-state="unconfigured" aria-label="مساحة إعلانية">
+            <span class="ad-slot-caption">إعلان</span>
+            <div class="ad-slot-frame">
+              <ins
+                class="adsbygoogle"
+                style="display:block"
+                data-ad-client="ca-pub-8453095755766051"
+                data-ad-slot="XXXXXXXXXX"
+                data-ad-format="auto"
+                data-full-width-responsive="true"
+              ></ins>
+            </div>
+          </aside>
         </div>
 
         <!-- الخطوة 2: إعداد الفرق (2-6 فرق + ألوان) + ملف المجموعة + القواعد -->
@@ -1756,6 +1849,21 @@
           العودة لاستكمال الجولة
         </button>
       </div>
+
+      <!-- مساحة إعلانية متجاوبة آمنة بين الجولات (أسفل بطاقة النتائج) -->
+      <aside class="ad-slot-section ad-slot-between-rounds" data-ad-placement="round_complete_bottom" data-ad-state="unconfigured" aria-label="مساحة إعلانية">
+        <span class="ad-slot-caption">إعلان</span>
+        <div class="ad-slot-frame">
+          <ins
+            class="adsbygoogle"
+            style="display:block"
+            data-ad-client="ca-pub-8453095755766051"
+            data-ad-slot="XXXXXXXXXX"
+            data-ad-format="auto"
+            data-full-width-responsive="true"
+          ></ins>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -3439,6 +3547,8 @@
   </div>
 
   <!-- ربط ملفات البيانات والإعدادات والوحدات المستقلة والمنطق بالترتيب الصحيح -->
+  <script src="src/utils/introSplash.js"></script>
+  <script src="src/utils/analytics.js"></script>
   <script src="src/data/questions.js"></script>
   <script src="src/data/extra-questions.js"></script>
   <script src="src/data/familyFeudQuestions.js"></script>

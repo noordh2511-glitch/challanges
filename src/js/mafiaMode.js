@@ -940,6 +940,12 @@
       this._secretRoles = roleMap;
       this.roundNumber = 0;
       this.phase = "role_reveal";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("game_start", {
+          game_name: "المافيا",
+          players_count: this.players.length
+        });
+      }
 
       const initialIntel = {};
       this.players.forEach((p) => {
@@ -1260,6 +1266,9 @@
     _enterGameOver(winObj, closingEventText = "") {
       this._stopTimer();
       this.phase = "game_over";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "المافيا" });
+      }
 
       const winnerSet = new Set(winObj.winnerUids || []);
       const revealedRoster = this.players.map((p) => {

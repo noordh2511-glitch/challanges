@@ -2079,6 +2079,9 @@
       });
 
       updateSetupControls();
+      if (window.AlMaidanAnalytics && typeof window.AlMaidanAnalytics.refreshAdSlots === "function") {
+        window.AlMaidanAnalytics.refreshAdSlots();
+      }
       return;
     }
 
@@ -2255,6 +2258,9 @@
       emptyBox.appendChild(resetBtn);
       dom.setupCategoriesGrid.appendChild(emptyBox);
       updateSetupControls();
+      if (window.AlMaidanAnalytics && typeof window.AlMaidanAnalytics.refreshAdSlots === "function") {
+        window.AlMaidanAnalytics.refreshAdSlots();
+      }
       return;
     }
 
@@ -2477,6 +2483,12 @@
         return;
       }
       state.selectedCategoryIds.push(categoryId);
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("category_select", {
+          category_id: categoryId,
+          category_name: catObj && catObj.name ? catObj.name : categoryId
+        });
+      }
       if (state.selectedCategoryIds.length === reqCount) {
         showToast(`✅ اكتمل اختيار ${reqCount} فئات! اضغط «التالي: إعداد الفرق» للمتابعة.`, "success");
       }
@@ -4333,6 +4345,12 @@
     state.lastRenderedScores = state.teams.map(() => 0);
     state.answeredThisRound = 0;
     state.matchEvents = [];
+    if (typeof window.trackEvent === "function") {
+      window.trackEvent("game_start", {
+        game_name: "التحدي الثقافي",
+        players_count: state.teams.length
+      });
+    }
     state.refereeAdjustments = [];
     state.finalRound = null;
     state.dualScreen.closingPreviewQuestion = null;
@@ -9078,7 +9096,17 @@
     recordClassicMatchToArchive();
     if (window.SeenJeemCloudSync) window.SeenJeemCloudSync.scheduleAutoSync();
 
+    if (typeof window.trackEvent === "function") {
+      window.trackEvent("round_complete", {
+        game_name: "التحدي الثقافي",
+        ended_manually: Boolean(endedManually)
+      });
+    }
+
     openModal(dom.winnerModal);
+    if (window.AlMaidanAnalytics && typeof window.AlMaidanAnalytics.refreshAdSlots === "function") {
+      window.AlMaidanAnalytics.refreshAdSlots(dom.winnerModal);
+    }
     broadcastLiveDisplayState();
 
     if (confettiTheme) {
@@ -12267,6 +12295,12 @@
     state.blitz.answerRevealed = false;
     state.blitzLastFeedback = null;
     state.blitzQuick.qrDrawerVisible = false;
+    if (typeof window.trackEvent === "function") {
+      window.trackEvent("game_start", {
+        game_name: "جولة البرق",
+        players_count: teamNames.length
+      });
+    }
     renderBlitzQuickUI();
     renderBlitzView();
     syncBlitzQuickRoom();
@@ -12552,6 +12586,9 @@
     s.currentTurnNumber += 1;
     if (s.currentTurnNumber >= s.totalTurns) {
       s.phase = "finished";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "جولة البرق" });
+      }
       recordBlitzToArchive();
       if (
         state.activeTournamentMatch &&
@@ -12768,6 +12805,12 @@
     });
     state.csoloLastFeedback = null;
     state.csoloQuick.qrDrawerVisible = false;
+    if (typeof window.trackEvent === "function") {
+      window.trackEvent("game_start", {
+        game_name: "من غير كلام",
+        players_count: teamNames.length
+      });
+    }
     renderCsoloQuickUI();
     renderCsoloView();
     syncCsoloQuickRoom();
@@ -13115,6 +13158,9 @@
     s.currentTurnNumber += 1;
     if (s.currentTurnNumber >= s.totalTurns) {
       s.phase = "finished";
+      if (typeof window.trackEvent === "function") {
+        window.trackEvent("round_complete", { game_name: "من غير كلام" });
+      }
       recordCsoloToArchive();
       renderCsoloView();
       syncCsoloQuickRoom();

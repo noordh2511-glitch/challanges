@@ -22177,3 +22177,373 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
     display: none;
   }
 }
+
+/* =========================================================
+   شاشة الانترو الافتتاحية (Intro / Splash Screen) — Dark Glass UI
+   ========================================================= */
+.intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, rgba(14, 30, 64, 0.96), rgba(5, 10, 24, 0.99));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.42s ease;
+  user-select: none;
+}
+
+.intro-splash[hidden] {
+  display: none !important;
+}
+
+.intro-splash.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.intro-splash.is-fading-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none !important;
+}
+
+.intro-splash-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.intro-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(85px);
+  opacity: 0.42;
+}
+
+.intro-glow-cyan {
+  width: 340px;
+  height: 340px;
+  top: 12%;
+  right: 18%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.72), transparent 70%);
+  animation: introOrbFloat 2.4s ease-in-out infinite alternate;
+}
+
+.intro-glow-gold {
+  width: 300px;
+  height: 300px;
+  bottom: 14%;
+  left: 18%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.56), transparent 70%);
+  animation: introOrbFloat 2.4s ease-in-out 0.3s infinite alternate-reverse;
+}
+
+.intro-splash-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 36px 40px 32px;
+  max-width: 380px;
+  width: 100%;
+  border-radius: 28px;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0.52));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.55),
+    0 0 42px rgba(34, 211, 238, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  animation: introCardRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-logo-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, rgba(34, 211, 238, 0.18), rgba(251, 191, 36, 0.14));
+  border: 1.5px solid rgba(56, 189, 248, 0.48);
+  box-shadow: 0 0 32px rgba(34, 211, 238, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  animation: introLogoPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.intro-logo-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  display: block;
+  object-fit: contain;
+}
+
+.intro-brand-name {
+  font-size: clamp(2rem, 6vw, 2.65rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  background: linear-gradient(135deg, #ffffff 15%, #38bdf8 60%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 36px rgba(56, 189, 248, 0.25);
+  animation: introTextFade 0.6s ease 0.18s both;
+}
+
+.intro-brand-tagline {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  animation: introTextFade 0.6s ease 0.3s both;
+}
+
+.intro-progress-bar {
+  width: 170px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.intro-progress-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22d3ee, #fbbf24);
+  transform-origin: right center;
+  animation: introProgressSweep 2.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.intro-skip-btn {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top, 18px));
+  left: 20px;
+  z-index: 3;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.intro-skip-btn:hover {
+  background: rgba(34, 211, 238, 0.2);
+  border-color: rgba(34, 211, 238, 0.6);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+@keyframes introCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes introLogoPop {
+  from {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes introTextFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes introProgressSweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes introOrbFloat {
+  from {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  to {
+    transform: translate3d(14px, -16px, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-splash,
+  .intro-splash-card,
+  .intro-logo-ring,
+  .intro-brand-name,
+  .intro-brand-tagline,
+  .intro-glow,
+  .intro-progress-fill {
+    animation: none !important;
+    transition-duration: 0.15s !important;
+  }
+}
+
+/* =========================================================
+   صور الغطاء الخلفية لبطاقات الألعاب الرئيسية (Game Hub Cards)
+   ========================================================= */
+.hub-game-card.has-game-cover {
+  overflow: hidden;
+  isolation: isolate;
+  justify-content: flex-end;
+  min-height: 196px;
+  background-color: #0b1228;
+}
+
+.hub-card-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hub-card-bg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(2, 6, 23, 0.95) 0%,
+    rgba(2, 6, 23, 0.78) 44%,
+    rgba(2, 6, 23, 0.36) 76%,
+    rgba(2, 6, 23, 0.18) 100%
+  );
+}
+
+.hub-game-card.has-game-cover:hover .hub-card-bg-img {
+  transform: scale(1.06);
+}
+
+.hub-game-card.has-game-cover > .hub-card-badge,
+.hub-game-card.has-game-cover > .hub-card-icon,
+.hub-game-card.has-game-cover > .hub-card-title,
+.hub-game-card.has-game-cover > .hub-card-desc {
+  position: relative;
+  z-index: 2;
+}
+
+.hub-game-card.has-game-cover > .hub-card-badge {
+  position: absolute;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+}
+
+.hub-game-card.has-game-cover > .hub-card-icon {
+  font-size: 1.95rem;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85));
+}
+
+.hub-game-card.has-game-cover > .hub-card-title {
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+}
+
+.hub-game-card.has-game-cover > .hub-card-desc {
+  color: #e2e8f0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* =========================================================
+   حاويات إعلانات Google AdSense الآمنة والمتجاوبة (AdSlot)
+   ========================================================= */
+.ad-slot-section {
+  width: 100%;
+  margin: 22px auto 12px;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.ad-slot-section[data-ad-state="unconfigured"],
+.ad-slot-section[hidden] {
+  display: none !important;
+}
+
+.ad-slot-caption {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(148, 163, 184, 0.85);
+}
+
+.ad-slot-frame {
+  width: 100%;
+  min-height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.ad-slot-frame ins.adsbygoogle {
+  width: 100%;
+  min-height: 90px;
+}
+
+.ad-slot-frame ins.adsbygoogle[data-ad-status="unfilled"] {
+  display: none !important;
+  min-height: 0;
+}
+
+.ad-slot-setup {
+  margin-top: 20px;
+  margin-bottom: 108px;
+}
+
+.ad-slot-between-rounds {
+  margin-top: 20px;
+  margin-bottom: 4px;
+}
