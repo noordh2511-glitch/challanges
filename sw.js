@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v4.49.0";
+const CACHE_VERSION = "seen-jeem-v4.50.0";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -89,9 +89,13 @@ const APP_SHELL_URLS = [
   "./src/js/howToPlayPage.js",
   "./src/js/app.js",
   "./apple-touch-icon.png",
+  "./src/assets/icons/favicon-64.png",
   "./src/assets/icons/icon.svg",
   "./src/assets/icons/icon-192.png",
-  "./src/assets/icons/icon-512.png"
+  "./src/assets/icons/icon-512.png",
+  "./src/assets/brand/logo-comprehensive.webp",
+  "./src/assets/brand/main-cover-bg.webp",
+  "./src/assets/brand/default-card-cover.webp"
 ];
 
 self.addEventListener("install", (event) => {

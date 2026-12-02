@@ -12,9 +12,11 @@
   <meta property="og:url" content="https://meedanplay.app" />
   <meta property="og:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
   <meta property="og:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
+  <meta property="og:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="الميدان | منصة ألعاب الجمعات والتحدي" />
   <meta name="twitter:description" content="الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور." />
+  <meta name="twitter:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.webp" />
   <meta name="theme-color" content="#0b1228" />
   <link rel="canonical" href="https://meedanplay.app/" />
   <!-- Google Tag Manager & Google Analytics 4 (GA4) -->
@@ -35,7 +37,8 @@
   <meta name="apple-mobile-web-app-title" content="الميدان" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-  <link rel="icon" type="image/svg+xml" href="src/assets/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
+  <link rel="shortcut icon" href="src/assets/icons/favicon-64.png" />
 
   <!-- الخط العربي: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -61,7 +64,7 @@
     </div>
     <div class="intro-splash-card">
       <div class="intro-logo-ring" aria-hidden="true">
-        <img src="src/assets/icons/icon.svg" alt="" class="intro-logo-img" width="76" height="76" />
+        <img src="src/assets/brand/logo-comprehensive.webp" alt="" class="intro-logo-img" width="96" height="96" />
       </div>
       <div class="intro-brand-name">الميدان</div>
       <div class="intro-brand-tagline">منصة ألعاب الجمعات والتحدي</div>
@@ -121,7 +124,7 @@
         <div class="hero-top-row hub-top-row">
           <div class="hero-badges-group">
             <div class="hub-brand-lockup" id="btn-hub-logo-home" role="button" tabindex="0" title="العودة للقائمة الرئيسية">
-              <span class="hub-logo-icon" aria-hidden="true">🏟️</span>
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار الميدان" class="hub-logo-brand-img" width="36" height="36" />
               <span class="hub-logo-name"><span class="brand-highlight">الميدان</span></span>
             </div>
             <span id="offline-status-badge" class="offline-status-badge" hidden aria-live="polite">
@@ -249,17 +252,35 @@
            1) بوابة الألعاب بالبطاقات المنفصلة (Clean Game Hub)
            ========================================================= -->
       <section id="game-hub-view" class="game-hub-view" aria-label="بوابة الألعاب الرئيسية">
-        <div class="hub-hero-welcome">
-          <div class="brand-badge">
-            <span class="brand-dot"></span>
-            منصة ألعاب الجمعات والتحدي
+        <div class="hub-hero-welcome has-hero-cover">
+          <img
+            src="src/assets/brand/main-cover-bg.webp"
+            alt=""
+            class="hub-hero-cover-img"
+            loading="eager"
+            decoding="async"
+            aria-hidden="true"
+          />
+          <div class="hub-hero-cover-overlay" aria-hidden="true"></div>
+          <div class="hub-hero-cover-content">
+            <img
+              src="src/assets/brand/logo-comprehensive.webp"
+              alt="شعار منصة الميدان"
+              class="hub-hero-emblem"
+              width="82"
+              height="82"
+            />
+            <div class="brand-badge">
+              <span class="brand-dot"></span>
+              منصة ألعاب الجمعات والتحدي
+            </div>
+            <h1 class="brand-title">
+              <span class="brand-highlight">الميدان</span>
+            </h1>
+            <p class="brand-subtitle">
+              اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد
+            </p>
           </div>
-          <h1 class="brand-title">
-            <span class="brand-highlight">الميدان</span>
-          </h1>
-          <p class="brand-subtitle">
-            اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد
-          </p>
         </div>
 
         <!-- شبكة البطاقات المنفصلة -->

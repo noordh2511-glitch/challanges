@@ -706,6 +706,20 @@
       : `/${cleanPrefix}images/${folder}/${cleanId}.webp`;
   }
 
+  function getDefaultCardCoverSources() {
+    const isFile = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
+    const pathname = typeof window !== "undefined" && window.location ? window.location.pathname || "/" : "/";
+    const pathParts = pathname.split("/").filter(Boolean);
+    const isSubpath = !isFile && pathParts.length > (pathname.endsWith(".html") ? 1 : 0);
+    const base = isFile || isSubpath ? "src/assets/brand/" : "/src/assets/brand/";
+    return [`${base}default-card-cover.webp`, `${base}main-cover-bg.webp`];
+  }
+
+  function isDefaultCoverSrc(src) {
+    if (typeof src !== "string") return false;
+    return /\/?src\/assets\/brand\/(default-card-cover|main-cover-bg)\.(webp|png)$/i.test(src.trim());
+  }
+
   function normalizeCoverUrl(rawUrl) {
     if (typeof rawUrl !== "string") return "";
     const trimmed = rawUrl.trim();
@@ -722,24 +736,32 @@
   }
 
   function getCategoryCoverSources(category) {
-    if (!category || typeof category !== "object") return [];
     const list = [];
-    const customImg = normalizeCoverUrl(category.image || category.coverImage || "");
-    if (customImg) list.push(customImg);
-    const localImg = buildLocalCoverPath("categories", category.id);
-    if (localImg && !list.includes(localImg)) list.push(localImg);
+    if (category && typeof category === "object") {
+      const customImg = normalizeCoverUrl(category.image || category.coverImage || "");
+      if (customImg) list.push(customImg);
+      const localImg = buildLocalCoverPath("categories", category.id);
+      if (localImg && !list.includes(localImg)) list.push(localImg);
+    }
+    getDefaultCardCoverSources().forEach((defSrc) => {
+      if (defSrc && !list.includes(defSrc)) list.push(defSrc);
+    });
     return list;
   }
 
   function getGroupCoverSources(group) {
-    if (!group || typeof group !== "object") return [];
     const list = [];
-    const customImg = normalizeCoverUrl(group.image || group.coverImage || "");
-    if (customImg) list.push(customImg);
-    const localImg = buildLocalCoverPath("groups", group.id);
-    if (localImg && !list.includes(localImg)) list.push(localImg);
-    const fallbackImg = normalizeCoverUrl(group.coverFallback || "");
-    if (fallbackImg && !list.includes(fallbackImg)) list.push(fallbackImg);
+    if (group && typeof group === "object") {
+      const customImg = normalizeCoverUrl(group.image || group.coverImage || "");
+      if (customImg) list.push(customImg);
+      const localImg = buildLocalCoverPath("groups", group.id);
+      if (localImg && !list.includes(localImg)) list.push(localImg);
+      const fallbackImg = normalizeCoverUrl(group.coverFallback || "");
+      if (fallbackImg && !list.includes(fallbackImg)) list.push(fallbackImg);
+    }
+    getDefaultCardCoverSources().forEach((defSrc) => {
+      if (defSrc && !list.includes(defSrc)) list.push(defSrc);
+    });
     return list;
   }
 
@@ -748,11 +770,15 @@
   }
 
   /**
-   * إرفاق صورة غطاء كاملة (object-cover) مع تدرج لوني داكن من الأسفل ومعالج onError يعود للإيموجي واللون دون صورة مكسورة
+   * إرفاق صورة غطاء كاملة (object-cover) مع تدرج لوني داكن من الأسفل وغلاف احتياطي افتراضي مضمون (main-cover-bg)
    */
   function attachCoverImage(cardEl, sources, { alt = "", imgClass = "cat-card-cover-img", overlayClass = "cat-card-cover-overlay" } = {}) {
-    if (!cardEl || !Array.isArray(sources) || sources.length === 0) return false;
-    const rawCandidates = sources.filter((src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src));
+    if (!cardEl) return false;
+    const mergedSources = Array.isArray(sources) ? sources.slice() : [];
+    getDefaultCardCoverSources().forEach((defSrc) => {
+      if (defSrc && !mergedSources.includes(defSrc)) mergedSources.push(defSrc);
+    });
+    const rawCandidates = mergedSources.filter((src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src));
     const candidates = [];
     rawCandidates.forEach((src) => {
       candidates.push(src);
@@ -783,8 +809,10 @@
 
     const markLoaded = () => {
       if (img.naturalWidth > 0) {
-        loadedCoverUrls.add(candidates[idx]);
+        const activeSrc = candidates[idx] || "";
+        loadedCoverUrls.add(activeSrc);
         cardEl.classList.add("has-cover-image");
+        cardEl.classList.toggle("is-default-cover", isDefaultCoverSrc(activeSrc));
       } else {
         handleError();
       }
@@ -801,7 +829,7 @@
       }
       img.onload = null;
       img.onerror = null;
-      cardEl.classList.remove("has-cover-image");
+      cardEl.classList.remove("has-cover-image", "is-default-cover");
       if (img.parentNode) img.parentNode.removeChild(img);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     };
@@ -811,12 +839,45 @@
 
     if (loadedCoverUrls.has(candidates[0])) {
       cardEl.classList.add("has-cover-image");
+      cardEl.classList.toggle("is-default-cover", isDefaultCoverSrc(candidates[0]));
     }
     img.src = candidates[0];
     if (img.complete && img.naturalWidth > 0) {
       markLoaded();
     }
     return true;
+  }
+
+  /**
+   * ربط الغلاف الاحتياطي التلقائي لبطاقات الألعاب الرئيسية في الواجهة عند تعذّر تحميل أي صورة
+   */
+  function wireHubGameCardFallbacks() {
+    if (typeof document === "undefined") return;
+    const defaults = getDefaultCardCoverSources();
+    const fallbackUrl = defaults[0] || "src/assets/brand/default-card-cover.webp";
+    document.querySelectorAll(".hub-game-card .hub-card-bg-img").forEach((imgEl) => {
+      if (imgEl.dataset.fallbackWired === "1") return;
+      imgEl.dataset.fallbackWired = "1";
+      const applyFallback = () => {
+        if (imgEl.dataset.fallbackApplied === "1") return;
+        imgEl.dataset.fallbackApplied = "1";
+        imgEl.src = fallbackUrl;
+        const card = imgEl.closest(".hub-game-card");
+        if (card) card.classList.add("is-default-cover");
+      };
+      imgEl.addEventListener("error", applyFallback);
+      if (imgEl.complete && imgEl.naturalWidth === 0) {
+        applyFallback();
+      }
+    });
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", wireHubGameCardFallbacks, { once: true });
+    } else {
+      wireHubGameCardFallbacks();
+    }
   }
 
   function shuffle(arr) {
