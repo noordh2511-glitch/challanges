@@ -424,6 +424,7 @@
     entries.forEach((entry) => {
       if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
       const isPrivate = entry.visibility === "private";
+      if (!isPrivate && entry.isActive === false) return;
       let targetPackId = entry.id;
       if (entry.actionType === "expand" && entry.targetCategoryId) {
         targetPackId = normalizePackId(entry.targetCategoryId);
@@ -435,7 +436,7 @@
           shortLabel: entry.categoryName || "حزمة خاصة",
           icon: entry.icon || "✨",
           color: entry.color || "#f59e0b",
-          coverPhoto: "src/assets/brand/default-card-cover.webp",
+          coverPhoto: entry.coverPhoto || "src/assets/brand/default-card-cover.webp",
           description: entry.description || (isPrivate ? "فئتي الخاصة" : "فئة مجتمعية معتمدة"),
           isUserCustom: isPrivate,
           isCommunityPublic: !isPrivate

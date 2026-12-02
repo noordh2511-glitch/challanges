@@ -388,6 +388,8 @@
       ];
       aiEntries.forEach((entry) => {
         if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
+        const isPrivate = entry.visibility === "private";
+        if (!isPrivate && entry.isActive === false) return;
         const words = normalizeWordList(
           entry.questions.map((q) => (typeof q === "string" ? q : (q && (q.word || q.text || q.answer)) || ""))
         );

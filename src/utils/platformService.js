@@ -1370,7 +1370,7 @@
       }
 
       const gameMode = String(merged.gameMode || "jeopardy").trim();
-      const publicId = sanitizeKey(`pub_${gameMode}_${submissionId}`);
+      const publicId = sanitizeKey(merged.publicId || `pub_${gameMode}_${submissionId}`);
       const now = Date.now();
 
       const publicRecord = {
@@ -1378,6 +1378,9 @@
         submissionId,
         gameMode,
         actionType: merged.actionType === "expand" ? "expand" : "new",
+        groupId: String(merged.groupId || "general-misc").trim().slice(0, 60),
+        coverPhoto: String(merged.coverPhoto || "src/assets/brand/default-card-cover.webp").trim(),
+        isActive: merged.isActive !== false,
         categoryName: String(merged.categoryName || "فئة مجتمعية").trim().slice(0, 80),
         targetCategoryId: String(merged.targetCategoryId || "").trim().slice(0, 80),
         icon: String(merged.icon || "✨").trim().slice(0, 8),
@@ -1386,6 +1389,7 @@
         submittedByName: String((merged.submittedBy && merged.submittedBy.name) || "مجتمع الميدان").trim().slice(0, 60),
         questions,
         approvedAt: now,
+        updatedAt: now,
         createdAt: Number(merged.createdAt) || now
       };
 
@@ -1394,6 +1398,13 @@
 
       // 2) تحديث حالة الطلب إلى approved مع حفظ النسخة النهائية المعدّلة
       await update(subRef, {
+        gameMode,
+        actionType: publicRecord.actionType,
+        groupId: publicRecord.groupId,
+        coverPhoto: publicRecord.coverPhoto,
+        targetCategoryId: publicRecord.targetCategoryId,
+        icon: publicRecord.icon,
+        description: publicRecord.description,
         categoryName: publicRecord.categoryName,
         questions,
         status: "approved",
@@ -1453,6 +1464,135 @@
         } catch (_err) {}
       }
 
+      return { ok: true };
+    }
+
+    async savePendingSubmissionDraft(submissionId, edited) {
+      this._assertAdmin();
+      if (!submissionId) throw new Error("معرّف الطلب غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const patch = {
+        gameMode: String(edited.gameMode || "jeopardy").trim(),
+        actionType: edited.actionType === "expand" ? "expand" : "new",
+        groupId: String(edited.groupId || "general-misc").trim().slice(0, 60),
+        coverPhoto: String(edited.coverPhoto || "").trim(),
+        categoryName: String(edited.categoryName || "فئة مقترحة").trim().slice(0, 80),
+        targetCategoryId: String(edited.targetCategoryId || "").trim().slice(0, 80),
+        icon: String(edited.icon || "✨").trim().slice(0, 8),
+        color: String(edited.color || "#06b6d4").trim().slice(0, 16),
+        description: String(edited.description || "").trim().slice(0, 220),
+        questions: Array.isArray(edited.questions) ? edited.questions : [],
+        updatedAt: Date.now()
+      };
+      await sdk.dbMod.update(sdk.dbMod.ref(db, `admin/pendingSubmissions/${submissionId}`), patch);
+      return { ok: true, patch };
+    }
+
+    async restoreRejectedSubmission(submissionId) {
+      this._assertAdmin();
+      if (!submissionId) throw new Error("معرّف الطلب غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.update(sdk.dbMod.ref(db, `admin/pendingSubmissions/${submissionId}`), {
+        status: "pending",
+        rejectReason: "",
+        restoredAt: Date.now()
+      });
+      return { ok: true };
+    }
+
+    async deleteSubmissionPermanently(submissionId) {
+      this._assertAdmin();
+      if (!submissionId) throw new Error("معرّف الطلب غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.remove(sdk.dbMod.ref(db, `admin/pendingSubmissions/${submissionId}`));
+      return { ok: true };
+    }
+
+    async fetchAllPublicCommunityCategories() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, "publicCommunityCategories"));
+      const raw = snap.exists() ? snap.val() : {};
+      const list = [];
+      if (raw && typeof raw === "object") {
+        Object.keys(raw).forEach((modeKey) => {
+          const bucket = raw[modeKey];
+          if (!bucket || typeof bucket !== "object") return;
+          Object.keys(bucket).forEach((catId) => {
+            const entry = bucket[catId];
+            if (entry && typeof entry === "object") {
+              list.push({
+                id: catId,
+                gameMode: entry.gameMode || modeKey,
+                _origGameMode: modeKey,
+                isActive: entry.isActive !== false,
+                groupId: entry.groupId || "general-misc",
+                coverPhoto: entry.coverPhoto || "src/assets/brand/default-card-cover.webp",
+                ...entry
+              });
+            }
+          });
+        });
+      }
+      return list.sort((a, b) => (Number(b.approvedAt || b.updatedAt || b.createdAt) || 0) - (Number(a.approvedAt || a.updatedAt || a.createdAt) || 0));
+    }
+
+    async updatePublicCommunityCategory(origGameMode, publicId, edited) {
+      this._assertAdmin();
+      if (!publicId) throw new Error("معرّف الفئة المنشورة غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const { ref, set, remove } = sdk.dbMod;
+      const oldMode = String(origGameMode || edited.gameMode || "jeopardy").trim();
+      const newMode = String(edited.gameMode || oldMode).trim();
+      const safeId = sanitizeKey(publicId);
+      const questions = Array.isArray(edited.questions) ? edited.questions : [];
+      if (questions.length === 0) throw new Error("يجب أن تحتوي الفئة على سؤال واحد على الأقل.");
+
+      const record = {
+        id: safeId,
+        submissionId: edited.submissionId || "",
+        gameMode: newMode,
+        actionType: edited.actionType === "expand" ? "expand" : "new",
+        groupId: String(edited.groupId || "general-misc").trim().slice(0, 60),
+        coverPhoto: String(edited.coverPhoto || "src/assets/brand/default-card-cover.webp").trim(),
+        isActive: edited.isActive !== false,
+        categoryName: String(edited.categoryName || "فئة مجتمعية").trim().slice(0, 80),
+        targetCategoryId: String(edited.targetCategoryId || "").trim().slice(0, 80),
+        icon: String(edited.icon || "✨").trim().slice(0, 8),
+        color: String(edited.color || "#06b6d4").trim().slice(0, 16),
+        description: String(edited.description || "").trim().slice(0, 220),
+        submittedByName: String(edited.submittedByName || "مجتمع الميدان").trim().slice(0, 60),
+        questions,
+        approvedAt: Number(edited.approvedAt) || Date.now(),
+        createdAt: Number(edited.createdAt) || Date.now(),
+        updatedAt: Date.now()
+      };
+
+      await set(ref(db, `publicCommunityCategories/${newMode}/${safeId}`), record);
+      if (oldMode && oldMode !== newMode) {
+        try {
+          await remove(ref(db, `publicCommunityCategories/${oldMode}/${safeId}`));
+        } catch (_err) {}
+      }
+      return { ok: true, record };
+    }
+
+    async togglePublicCommunityCategoryActive(gameMode, publicId, isActive) {
+      this._assertAdmin();
+      if (!gameMode || !publicId) throw new Error("بيانات الفئة غير صالحة.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.update(sdk.dbMod.ref(db, `publicCommunityCategories/${gameMode}/${sanitizeKey(publicId)}`), {
+        isActive: Boolean(isActive),
+        updatedAt: Date.now()
+      });
+      return { ok: true, isActive: Boolean(isActive) };
+    }
+
+    async deletePublicCommunityCategory(gameMode, publicId) {
+      this._assertAdmin();
+      if (!gameMode || !publicId) throw new Error("بيانات الفئة غير صالحة.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.remove(sdk.dbMod.ref(db, `publicCommunityCategories/${gameMode}/${sanitizeKey(publicId)}`));
       return { ok: true };
     }
   }

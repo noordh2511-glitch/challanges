@@ -1750,6 +1750,9 @@
               <p class="bank-sources-summary">إدارة معلومات الموقع، كليك، طلبات التفعيل، الاقتراحات، والبلاغات</p>
             </div>
             <div class="bara-header-actions">
+              <button type="button" id="btn-open-community-admin-fullpage" class="btn btn-ai-glow btn-xs" style="position:relative;">
+                🎛️ إدارة فئات اللاعبين ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
+              </button>
               <button type="button" id="btn-admin-dash-refresh" class="btn btn-secondary btn-xs" ${this._loading ? "disabled" : ""}>🔄 تحديث</button>
               <button type="button" id="btn-close-admin-dash" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
             </div>
@@ -1797,6 +1800,14 @@
 
       const closeBtn = this._el.querySelector("#btn-close-admin-dash");
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
+      const openFullPageBtn = this._el.querySelector("#btn-open-community-admin-fullpage");
+      if (openFullPageBtn) {
+        openFullPageBtn.addEventListener("click", () => {
+          if (window.AlMaidanCommunityAdminPage && typeof window.AlMaidanCommunityAdminPage.open === "function") {
+            window.AlMaidanCommunityAdminPage.open({ tab: "pending", returnToAdminDash: true });
+          }
+        });
+      }
       const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
       if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
       this._el.onclick = (e) => {

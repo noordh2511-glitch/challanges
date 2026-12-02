@@ -764,7 +764,7 @@
   function getCategoryCoverSources(category) {
     const list = [];
     if (category && typeof category === "object") {
-      const customImg = normalizeCoverUrl(category.image || category.coverImage || "");
+      const customImg = normalizeCoverUrl(category.coverPhoto || category.coverImage || category.image || "");
       if (customImg) list.push(customImg);
       const localImg = buildLocalCoverPath("categories", category.id);
       if (localImg && !list.includes(localImg)) list.push(localImg);

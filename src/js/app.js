@@ -3051,6 +3051,7 @@
     allEntries.forEach((entry) => {
       if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
       const isPrivate = entry.visibility === "private";
+      if (!isPrivate && entry.isActive === false) return;
       const cleanQs = entry.questions.map((q, idx) => ({
         id: q.id || `${entry.id}_q_${idx + 1}`,
         points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200,
@@ -3067,13 +3068,19 @@
         expansions.push({ targetCategoryId: entry.targetCategoryId, questions: cleanQs });
       } else {
         const badgePrefix = isPrivate ? "✨ فئتي الخاصة" : "🌍 فئة مجتمعية";
+        const resolvedGroup = isPrivate ? "custom-packs" : (entry.groupId || "general-misc");
+        const resolvedCover = entry.coverPhoto || "src/assets/brand/default-card-cover.webp";
         newCategories.push({
           id: entry.id,
           name: entry.categoryName || "فئة ذكية خاصة",
           icon: entry.icon || (entry.gameMode === "blitz" ? "⚡" : "✨"),
           color: entry.color || "#06b6d4",
           description: entry.description ? `${badgePrefix} • ${entry.description}` : badgePrefix,
-          group: isPrivate ? "custom-packs" : "general",
+          group: resolvedGroup,
+          mainCategory: resolvedGroup,
+          coverPhoto: resolvedCover,
+          coverImage: resolvedCover,
+          image: resolvedCover,
           source: isPrivate ? "custom-pack" : "community-ai",
           _isCustomPack: isPrivate,
           isUserCustom: isPrivate,
