@@ -46,12 +46,19 @@
     } catch (_err) {}
 
     try {
-      if (
-        window.AlMaidanPlatform &&
-        typeof window.AlMaidanPlatform.getUnlockedGames === "function" &&
-        window.AlMaidanPlatform.getUnlockedGames() > 0
-      ) {
-        return true;
+      if (window.AlMaidanPlatform) {
+        if (
+          typeof window.AlMaidanPlatform.getSiteSettings === "function" &&
+          window.AlMaidanPlatform.getSiteSettings().adsEnabled === false
+        ) {
+          return true;
+        }
+        if (
+          typeof window.AlMaidanPlatform.getUnlockedGames === "function" &&
+          window.AlMaidanPlatform.getUnlockedGames() > 0
+        ) {
+          return true;
+        }
       }
     } catch (_err) {}
 

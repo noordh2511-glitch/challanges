@@ -37,6 +37,25 @@
     pack5Count: 5
   });
 
+  const DEFAULT_SITE_SETTINGS = Object.freeze({
+    maintenanceMode: false,
+    maintenanceMessage: "المنصة تحت الصيانة المؤقتة لتحسين التجربة وإضافة فئات جديدة — سنعود خلال دقائق!",
+    introEnabled: true,
+    adsEnabled: true,
+    dataVersion: 1,
+    dataVersionUpdatedAt: 0,
+    categoryOverrides: {}
+  });
+
+  const ROOM_COLLECTIONS = Object.freeze([
+    { path: "rooms", label: "التحدي الثقافي", icon: "🎯" },
+    { path: "baraRooms", label: "برا السالفة", icon: "🕵️" },
+    { path: "mafiaRooms", label: "المافيا", icon: "🕶️" },
+    { path: "quickRooms", label: "البرق / من غير كلام / الصوت", icon: "⚡" },
+    { path: "quizRaceRooms", label: "تحدي الكل", icon: "🏁" },
+    { path: "feudRooms", label: "تحدي الجمهور", icon: "🎤" }
+  ]);
+
   function sanitizeKey(raw) {
     return (
       String(raw || "")
@@ -76,6 +95,8 @@
 
       this.siteInfo = { ...DEFAULT_SITE_INFO, email: getDefaultAdminEmail(), reportEmail: getDefaultAdminEmail() };
       this.monetization = { ...DEFAULT_MONETIZATION };
+      this.siteSettings = { ...DEFAULT_SITE_SETTINGS, categoryOverrides: {} };
+      this.disabledQuestions = {};
       this.unlockedGames = this._loadLocalCredits();
       this.notifications = [];
       this._seenNotifIds = new Set();
@@ -83,6 +104,8 @@
 
       this._listeners = {
         config: new Set(),
+        siteSettings: new Set(),
+        disabledQuestions: new Set(),
         credits: new Set(),
         notifications: new Set()
       };
@@ -101,6 +124,12 @@
         if (parsed && parsed.monetization) {
           this.monetization = { ...this.monetization, ...parsed.monetization };
         }
+        if (parsed && parsed.siteSettings && typeof parsed.siteSettings === "object") {
+          this.siteSettings = this._normalizeSiteSettings(parsed.siteSettings);
+        }
+        if (parsed && parsed.disabledQuestions && typeof parsed.disabledQuestions === "object") {
+          this.disabledQuestions = { ...parsed.disabledQuestions };
+        }
       } catch (_err) {}
     }
 
@@ -111,10 +140,36 @@
           JSON.stringify({
             siteInfo: this.siteInfo,
             monetization: this.monetization,
+            siteSettings: this.siteSettings,
+            disabledQuestions: this.disabledQuestions,
             updatedAt: Date.now()
           })
         );
       } catch (_err) {}
+    }
+
+    _normalizeSiteSettings(raw) {
+      const src = raw && typeof raw === "object" ? raw : {};
+      const rawOverrides = src.categoryOverrides && typeof src.categoryOverrides === "object" ? src.categoryOverrides : {};
+      const cleanOverrides = {};
+      Object.keys(rawOverrides).forEach((k) => {
+        const v = String(rawOverrides[k] || "").trim().toLowerCase();
+        if (v === "hidden" || v === "coming_soon" || v === "active") {
+          cleanOverrides[k] = v;
+        }
+      });
+      return {
+        maintenanceMode: Boolean(src.maintenanceMode),
+        maintenanceMessage:
+          typeof src.maintenanceMessage === "string" && src.maintenanceMessage.trim()
+            ? src.maintenanceMessage.trim().slice(0, 400)
+            : DEFAULT_SITE_SETTINGS.maintenanceMessage,
+        introEnabled: src.introEnabled !== false,
+        adsEnabled: src.adsEnabled !== false,
+        dataVersion: Math.max(1, Math.floor(Number(src.dataVersion) || 1)),
+        dataVersionUpdatedAt: Number(src.dataVersionUpdatedAt) || 0,
+        categoryOverrides: cleanOverrides
+      };
     }
 
     _loadLocalCredits() {
@@ -159,6 +214,31 @@
 
     getMonetization() {
       return { ...this.monetization };
+    }
+
+    getSiteSettings() {
+      return {
+        ...this.siteSettings,
+        categoryOverrides: { ...(this.siteSettings.categoryOverrides || {}) }
+      };
+    }
+
+    getCategoryOverride(categoryId) {
+      const id = String(categoryId || "").trim();
+      if (!id) return null;
+      const map = this.siteSettings && this.siteSettings.categoryOverrides ? this.siteSettings.categoryOverrides : {};
+      return map[id] || map[sanitizeKey(id)] || null;
+    }
+
+    getDisabledQuestionsMap() {
+      return { ...(this.disabledQuestions || {}) };
+    }
+
+    isQuestionDisabled(questionId) {
+      const raw = String(questionId || "").trim();
+      if (!raw) return false;
+      const map = this.disabledQuestions || {};
+      return Boolean(map[raw] || map[sanitizeKey(raw)]);
     }
 
     getUnlockedGames() {
@@ -282,6 +362,32 @@
                 this._saveCachedConfig();
                 this._emit("config", { siteInfo: this.siteInfo, monetization: this.monetization });
               }
+            },
+            () => {}
+          );
+
+          // 2.5) مراقبة config/siteSettings (مفاتيح التحكم، الصيانة، الفئات، ونسخة البيانات)
+          onValue(
+            ref(db, "config/siteSettings"),
+            (snap) => {
+              const val = snap.val();
+              if (val && typeof val === "object") {
+                this.siteSettings = this._normalizeSiteSettings(val);
+                this._saveCachedConfig();
+                this._emit("siteSettings", this.getSiteSettings());
+              }
+            },
+            () => {}
+          );
+
+          // 2.6) مراقبة config/disabledQuestions (الأسئلة المخفية مؤقتاً من الإدارة)
+          onValue(
+            ref(db, "config/disabledQuestions"),
+            (snap) => {
+              const val = snap.val();
+              this.disabledQuestions = val && typeof val === "object" ? { ...val } : {};
+              this._saveCachedConfig();
+              this._emit("disabledQuestions", this.getDisabledQuestionsMap());
             },
             () => {}
           );
@@ -716,12 +822,328 @@
       });
       return { ok: true };
     }
+
+    /**
+     * حفظ بلاغ سؤال من اللاعبين في Firebase RTDB ليظهر في صندوق مراجعة الإدارة
+     */
+    async submitFlaggedQuestionReport(record) {
+      if (!record || !record.questionId) return { ok: false };
+      try {
+        const { sdk, db, uid } = await this.ensureReady({ requireAuth: true });
+        const reportId = sanitizeKey(record.reportId || makeId("qrep"));
+        const payload = {
+          id: reportId,
+          uid: uid || "anon",
+          questionId: String(record.questionId || "").trim().slice(0, 100),
+          categoryId: String(record.categoryId || "").trim().slice(0, 80),
+          categoryName: String(record.categoryName || "").trim().slice(0, 100),
+          points: Number(record.points) || 200,
+          questionText: String(record.questionText || "").trim().slice(0, 500),
+          answerText: String(record.answerText || "").trim().slice(0, 260),
+          reason: String(record.reason || "other").trim().slice(0, 48),
+          note: String(record.note || "").trim().slice(0, 300),
+          status: "open",
+          createdAt: Number(record.flaggedAt || record.reportedAt) || Date.now()
+        };
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `flaggedQuestions/${reportId}`), payload);
+        return { ok: true, id: reportId };
+      } catch (_err) {
+        return { ok: false };
+      }
+    }
+
+    /**
+     * تسجيل اختيار فئة في إحصائيات الشعبية (لأكثر 5 فئات اختياراً في لوحة المراقبة)
+     */
+    async recordCategorySelectionStat(categoryId, categoryName = "") {
+      const cleanId = String(categoryId || "").trim();
+      if (!cleanId) return;
+      try {
+        const { sdk, db } = await this.ensureReady({ requireAuth: true });
+        const key = sanitizeKey(cleanId);
+        const statRef = sdk.dbMod.ref(db, `analyticsStats/categorySelections/${key}`);
+        await sdk.dbMod.runTransaction(statRef, (cur) => {
+          const prev = cur && typeof cur === "object" ? cur : {};
+          return {
+            id: cleanId,
+            name: String(categoryName || prev.name || cleanId).slice(0, 100),
+            count: Math.max(0, Math.floor(Number(prev.count) || 0)) + 1,
+            lastSelectedAt: Date.now()
+          };
+        });
+      } catch (_err) {}
+    }
+
+    /* =========================================================
+       عمليات لوحة الإدارة المطوّرة (مراقب الغرف، البلاغات، مفاتيح التحكم، Force Sync)
+       ========================================================= */
+    async saveSiteSettings(nextPatch = {}) {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const merged = this._normalizeSiteSettings({
+        ...this.siteSettings,
+        ...nextPatch,
+        categoryOverrides:
+          nextPatch.categoryOverrides !== undefined
+            ? nextPatch.categoryOverrides
+            : this.siteSettings.categoryOverrides
+      });
+      await sdk.dbMod.set(sdk.dbMod.ref(db, "config/siteSettings"), {
+        ...merged,
+        updatedAt: Date.now()
+      });
+      this.siteSettings = merged;
+      this._saveCachedConfig();
+      this._emit("siteSettings", this.getSiteSettings());
+      return { ok: true, siteSettings: merged };
+    }
+
+    async setCategoryOverride(categoryId, status = "active") {
+      this._assertAdmin();
+      const cleanId = String(categoryId || "").trim();
+      if (!cleanId) throw new Error("معرّف الفئة غير صالح.");
+      const overrides = { ...(this.siteSettings.categoryOverrides || {}) };
+      if (status === "hidden" || status === "coming_soon") {
+        overrides[cleanId] = status;
+      } else {
+        delete overrides[cleanId];
+        delete overrides[sanitizeKey(cleanId)];
+      }
+      return this.saveSiteSettings({ categoryOverrides: overrides });
+    }
+
+    async bumpDataVersion() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const nextVer = Math.max(1, Math.floor(Number(this.siteSettings.dataVersion) || 1)) + 1;
+      const now = Date.now();
+      const merged = {
+        ...this.siteSettings,
+        dataVersion: nextVer,
+        dataVersionUpdatedAt: now
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, "config/siteSettings"), {
+        ...merged,
+        updatedAt: now
+      });
+      this.siteSettings = merged;
+      this._saveCachedConfig();
+      this._emit("siteSettings", this.getSiteSettings());
+      return { ok: true, dataVersion: nextVer, updatedAt: now };
+    }
+
+    async loadFlaggedQuestions() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      try {
+        const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, "flaggedQuestions"));
+        const raw = snap.exists() ? snap.val() : {};
+        return Object.keys(raw || {})
+          .map((k) => ({ id: k, ...(raw[k] || {}) }))
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    async markFlaggedQuestionReviewed(reportId) {
+      this._assertAdmin();
+      const cleanId = sanitizeKey(reportId);
+      if (!cleanId) throw new Error("معرّف البلاغ غير صالح.");
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.update(sdk.dbMod.ref(db, `flaggedQuestions/${cleanId}`), {
+        status: "reviewed",
+        reviewedAt: Date.now()
+      });
+      return { ok: true };
+    }
+
+    async toggleDisableQuestion({ questionId, categoryId = "", categoryName = "", reason = "", disable = true }) {
+      this._assertAdmin();
+      const cleanQ = String(questionId || "").trim();
+      if (!cleanQ) throw new Error("معرّف السؤال غير صالح.");
+      const key = sanitizeKey(cleanQ);
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const targetRef = sdk.dbMod.ref(db, `config/disabledQuestions/${key}`);
+      if (disable) {
+        const entry = {
+          questionId: cleanQ,
+          categoryId: String(categoryId || "").trim().slice(0, 80),
+          categoryName: String(categoryName || "").trim().slice(0, 100),
+          reason: String(reason || "admin_disabled").trim().slice(0, 120),
+          disabledAt: Date.now()
+        };
+        await sdk.dbMod.set(targetRef, entry);
+        this.disabledQuestions[key] = entry;
+      } else {
+        await sdk.dbMod.remove(targetRef);
+        delete this.disabledQuestions[key];
+        delete this.disabledQuestions[cleanQ];
+      }
+      this._saveCachedConfig();
+      this._emit("disabledQuestions", this.getDisabledQuestionsMap());
+      return { ok: true, disabled: Boolean(disable) };
+    }
+
+    _extractRoomTimestamp(roomVal) {
+      if (!roomVal || typeof roomVal !== "object") return 0;
+      const meta = roomVal.meta && typeof roomVal.meta === "object" ? roomVal.meta : {};
+      const pub = roomVal.publicState && typeof roomVal.publicState === "object" ? roomVal.publicState : {};
+      const candidates = [
+        meta.updatedAt,
+        meta.lastActivityAt,
+        meta.createdAt,
+        pub.updatedAt,
+        pub.ts,
+        roomVal.updatedAt,
+        roomVal.createdAt
+      ]
+        .map((v) => Number(v))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      return candidates.length > 0 ? Math.max(...candidates) : 0;
+    }
+
+    _countRoomPlayers(roomVal) {
+      if (!roomVal || typeof roomVal !== "object") return 0;
+      const players = roomVal.players && typeof roomVal.players === "object" ? roomVal.players : {};
+      return Object.keys(players).length;
+    }
+
+    async loadLiveMonitorData() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const { ref, get } = sdk.dbMod;
+      const now = Date.now();
+      const staleCutoff = now - 24 * 60 * 60 * 1000;
+
+      const safeGet = async (p) => {
+        try {
+          const snap = await get(ref(db, p));
+          return { ok: true, val: snap.exists() ? snap.val() : {} };
+        } catch (err) {
+          return { ok: false, val: {}, error: err && err.message ? err.message : "denied" };
+        }
+      };
+
+      const roomPromises = ROOM_COLLECTIONS.map((col) => safeGet(col.path));
+      const statsPromise = safeGet("analyticsStats/categorySelections");
+      const results = await Promise.all([...roomPromises, statsPromise]);
+      const statsRes = results.pop();
+
+      let activeRooms = 0;
+      let staleRooms = 0;
+      let totalRooms = 0;
+      let connectedPlayers = 0;
+      let rulesRestricted = false;
+      const breakdown = [];
+
+      ROOM_COLLECTIONS.forEach((col, idx) => {
+        const res = results[idx];
+        if (!res.ok) rulesRestricted = true;
+        const map = res.val && typeof res.val === "object" ? res.val : {};
+        const codes = Object.keys(map);
+        let colActive = 0;
+        let colStale = 0;
+        let colPlayers = 0;
+
+        codes.forEach((code) => {
+          const roomObj = map[code];
+          const ts = this._extractRoomTimestamp(roomObj);
+          const pCount = this._countRoomPlayers(roomObj);
+          if (ts > 0 && ts >= staleCutoff) {
+            colActive += 1;
+            colPlayers += pCount;
+          } else {
+            colStale += 1;
+          }
+        });
+
+        activeRooms += colActive;
+        staleRooms += colStale;
+        totalRooms += codes.length;
+        connectedPlayers += colPlayers;
+
+        breakdown.push({
+          path: col.path,
+          label: col.label,
+          icon: col.icon,
+          active: colActive,
+          stale: colStale,
+          total: codes.length,
+          players: colPlayers
+        });
+      });
+
+      const statsMap = statsRes.val && typeof statsRes.val === "object" ? statsRes.val : {};
+      const topCategories = Object.keys(statsMap)
+        .map((k) => {
+          const entry = statsMap[k] || {};
+          return {
+            id: entry.id || k,
+            name: entry.name || entry.id || k,
+            count: Math.max(0, Math.floor(Number(entry.count) || 0)),
+            lastSelectedAt: Number(entry.lastSelectedAt) || 0
+          };
+        })
+        .filter((x) => x.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5);
+
+      return {
+        activeRooms,
+        staleRooms,
+        totalRooms,
+        connectedPlayers,
+        breakdown,
+        topCategories,
+        rulesRestricted,
+        fetchedAt: now
+      };
+    }
+
+    async cleanupStaleRooms(maxAgeMs = 24 * 60 * 60 * 1000) {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const { ref, get, remove } = sdk.dbMod;
+      const cutoff = Date.now() - Math.max(60 * 1000, Number(maxAgeMs) || 24 * 60 * 60 * 1000);
+
+      let deletedCount = 0;
+      let checkedCount = 0;
+      const byType = {};
+
+      for (const col of ROOM_COLLECTIONS) {
+        let map = {};
+        try {
+          const snap = await get(ref(db, col.path));
+          map = snap.exists() ? snap.val() : {};
+        } catch (_err) {
+          continue;
+        }
+        const codes = Object.keys(map || {});
+        byType[col.path] = 0;
+        for (const code of codes) {
+          checkedCount += 1;
+          const ts = this._extractRoomTimestamp(map[code]);
+          if (ts === 0 || ts < cutoff) {
+            try {
+              await remove(ref(db, `${col.path}/${code}`));
+              deletedCount += 1;
+              byType[col.path] += 1;
+            } catch (_rmErr) {}
+          }
+        }
+      }
+
+      return { ok: true, deletedCount, checkedCount, byType };
+    }
   }
 
   window.AlMaidanPlatform = new AlMaidanPlatformService();
   window.AlMaidanPlatformUtils = {
     DEFAULT_SITE_INFO,
     DEFAULT_MONETIZATION,
+    DEFAULT_SITE_SETTINGS,
+    ROOM_COLLECTIONS,
     MAX_SCREENSHOT_BYTES,
     formatJod
   };

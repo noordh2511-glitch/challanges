@@ -48,12 +48,32 @@
     } catch (_err) {}
   }
 
+  function isIntroDisabledByAdmin() {
+    try {
+      if (
+        window.AlMaidanPlatform &&
+        typeof window.AlMaidanPlatform.getSiteSettings === "function" &&
+        window.AlMaidanPlatform.getSiteSettings().introEnabled === false
+      ) {
+        return true;
+      }
+      const raw = window.localStorage && window.localStorage.getItem("al_maidan_config_cache_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.siteSettings && parsed.siteSettings.introEnabled === false) {
+          return true;
+        }
+      }
+    } catch (_err) {}
+    return false;
+  }
+
   function initIntroSplash() {
     const splashEl = document.getElementById("almaidan-intro-splash");
     if (!splashEl) return;
 
-    // تخطٍ فوري إذا تم عرض الانترو في هذه الجلسة أو عند فتح شاشات الهواتف/التلفزيون أو لبوتات الفهرسة
-    if (hasSeenIntroInSession() || isCompanionModeUrl() || isBotOrAutomated()) {
+    // تخطٍ فوري إذا تم تعطيل الانترو من لوحة الإدارة أو عُرض في هذه الجلسة أو في شاشات الهواتف/التلفزيون أو لبوتات الفهرسة
+    if (isIntroDisabledByAdmin() || hasSeenIntroInSession() || isCompanionModeUrl() || isBotOrAutomated()) {
       splashEl.style.pointerEvents = "none";
       splashEl.remove();
       return;

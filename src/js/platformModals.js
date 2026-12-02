@@ -671,19 +671,28 @@
   class AdminDashboardController {
     constructor() {
       this._el = null;
-      this._activeTab = "payments"; // siteInfo | monetization | payments | community
+      this._activeTab = "liveMonitor"; // liveMonitor | flaggedQueue | controls | visualHealth | payments | community | feudSurveys | monetization | siteInfo
       this._loading = false;
-      this._data = { paymentRequests: [], categorySuggestions: [], bugReports: [] };
+      this._data = {
+        paymentRequests: [],
+        categorySuggestions: [],
+        bugReports: [],
+        flaggedQuestions: [],
+        liveMonitor: null,
+        feudSurveys: []
+      };
+      this._catSearch = "";
+      this._catOnlyOverridden = false;
       this._feedback = "";
       this._feedbackKind = "info";
     }
 
-    async open(initialTab = "payments") {
+    async open(initialTab = "liveMonitor") {
       if (!window.AlMaidanPlatform || !window.AlMaidanPlatform.isAdmin()) {
         showToast("🔒 لوحة التحكم متاحة لإدارة المنصة فقط.", "warning");
         return;
       }
-      this._activeTab = initialTab;
+      this._activeTab = initialTab || "liveMonitor";
       this._feedback = "";
       this._el = ensureModalRoot("al-maidan-admin-dashboard-modal", "admin-dash-overlay");
       this._el.classList.add("open");
@@ -706,14 +715,19 @@
       this._loading = true;
       this._render();
       try {
-        const [adminData, surveysRes] = await Promise.all([
-          window.AlMaidanPlatform.loadAdminData(),
+        const p = window.AlMaidanPlatform;
+        const [adminData, surveysRes, liveMonitor, flaggedQuestions] = await Promise.all([
+          p.loadAdminData(),
           window.SeenJeemFamilyFeudSync && typeof window.SeenJeemFamilyFeudSync.listSurveys === "function"
             ? window.SeenJeemFamilyFeudSync.listSurveys().catch(() => ({ list: [] }))
-            : Promise.resolve({ list: [] })
+            : Promise.resolve({ list: [] }),
+          typeof p.loadLiveMonitorData === "function" ? p.loadLiveMonitorData().catch(() => null) : Promise.resolve(null),
+          typeof p.loadFlaggedQuestions === "function" ? p.loadFlaggedQuestions().catch(() => []) : Promise.resolve([])
         ]);
         this._data = adminData || {};
         this._data.feudSurveys = Array.isArray(surveysRes && surveysRes.list) ? surveysRes.list : [];
+        this._data.liveMonitor = liveMonitor;
+        this._data.flaggedQuestions = Array.isArray(flaggedQuestions) ? flaggedQuestions : [];
       } catch (err) {
         this._feedbackKind = "error";
         this._feedback = friendlyErr(err, "تعذّر تحميل بيانات لوحة التحكم حالياً.");
@@ -721,6 +735,108 @@
         this._loading = false;
         this._render();
       }
+    }
+
+    _getMergedFlaggedQueue() {
+      const remote = Array.isArray(this._data.flaggedQuestions) ? this._data.flaggedQuestions : [];
+      const merged = remote.map((r) => ({ ...r, _source: "firebase" }));
+      const seenKeys = new Set(merged.map((r) => String(r.id || r.questionId || "")));
+      if (window.SeenJeemFlaggedStore && typeof window.SeenJeemFlaggedStore.getAll === "function") {
+        window.SeenJeemFlaggedStore.getAll().forEach((localItem) => {
+          const key = String(localItem.reportId || localItem.questionId || "");
+          if (key && !seenKeys.has(key) && !seenKeys.has(localItem.questionId)) {
+            seenKeys.add(key);
+            merged.push({
+              id: localItem.reportId || localItem.questionId,
+              questionId: localItem.questionId,
+              categoryId: localItem.categoryId || "",
+              categoryName: localItem.categoryName || "",
+              points: localItem.points || 200,
+              questionText: localItem.questionText || "",
+              answerText: localItem.answerText || "",
+              reason: localItem.reason || "other",
+              note: localItem.note || "",
+              status: "open",
+              createdAt: localItem.flaggedAt || localItem.reportedAt || Date.now(),
+              _source: "local"
+            });
+          }
+        });
+      }
+      return merged.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    }
+
+    _computeVisualAssetsHealth() {
+      const verifiedSet = window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS instanceof Set
+        ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS
+        : new Set(Array.isArray(window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST) ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST : []);
+      const allCats =
+        window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
+          ? window.SeenJeemHostBridge.getAllCategories()
+          : [];
+      const smartImg = window.AlMaidanSmartImage;
+      const VISUAL_TYPES = new Set(["blur", "zoom", "memory", "multi-image", "spot-diff", "differences", "invert", "silhouette"]);
+
+      const rows = [];
+      let totalVerifiedFilesCount = verifiedSet.size;
+      let totalMissingFiles = 0;
+
+      allCats.forEach((cat) => {
+        if (!cat || !cat.id) return;
+        const idLower = String(cat.id).toLowerCase();
+        const isShVisual = idLower.startsWith("sh16-") || idLower.startsWith("sh5-flags-");
+        const qs = Array.isArray(cat.questions) ? cat.questions : [];
+        const visualQs = qs.filter((q) => {
+          if (!q || typeof q !== "object") return false;
+          const vt = String(q.visualType || "normal").trim().toLowerCase();
+          return VISUAL_TYPES.has(vt) || Boolean(q.questionImage) || (Array.isArray(q.images) && q.images.length > 0);
+        });
+        if (!isShVisual && visualQs.length === 0) return;
+
+        let verifiedImgs = 0;
+        let expectedImgs = 0;
+        const missingPaths = [];
+
+        visualQs.forEach((q) => {
+          const req =
+            smartImg && typeof smartImg.getQuestionRequiredImages === "function"
+              ? smartImg.getQuestionRequiredImages(q)
+              : [];
+          req.forEach((rawPath) => {
+            expectedImgs += 1;
+            const norm = "/" + String(rawPath || "").trim().replace(/^(\.\/|\/)+/, "");
+            const ok = /^https?:\/\//i.test(rawPath) || verifiedSet.has(norm);
+            if (ok) {
+              verifiedImgs += 1;
+            } else {
+              missingPaths.push(norm);
+            }
+          });
+        });
+
+        const pct = expectedImgs > 0 ? Math.round((verifiedImgs / expectedImgs) * 100) : 0;
+        totalMissingFiles += missingPaths.length;
+        rows.push({
+          id: cat.id,
+          name: cat.name || cat.id,
+          questionsCount: visualQs.length,
+          verifiedImgs,
+          expectedImgs,
+          pct,
+          missingPaths
+        });
+      });
+
+      rows.sort((a, b) => {
+        const aSh16 = a.id.startsWith("sh16-") ? 0 : 1;
+        const bSh16 = b.id.startsWith("sh16-") ? 0 : 1;
+        if (aSh16 !== bSh16) return aSh16 - bSh16;
+        if (a.pct !== b.pct) return a.pct - b.pct;
+        return a.id.localeCompare(b.id);
+      });
+
+      const readyCount = rows.filter((r) => r.expectedImgs > 0 && r.missingPaths.length === 0).length;
+      return { rows, totalVerifiedFilesCount, readyCount, totalMissingFiles };
     }
 
     _aggregateSurveyResponses(responses) {
@@ -768,21 +884,402 @@
       const p = window.AlMaidanPlatform;
       const site = p.getSiteInfo();
       const mon = p.getMonetization();
+      const settings = typeof p.getSiteSettings === "function" ? p.getSiteSettings() : {};
+      const disabledMap = typeof p.getDisabledQuestionsMap === "function" ? p.getDisabledQuestionsMap() : {};
       const pays = this._data.paymentRequests || [];
       const sugs = this._data.categorySuggestions || [];
       const bugs = this._data.bugReports || [];
       const surveys = this._data.feudSurveys || [];
+      const flaggedList = this._getMergedFlaggedQueue();
+      const liveMon = this._data.liveMonitor;
 
       const pendingPays = pays.filter((r) => r.status === "pending");
       const approvedPays = pays.filter((r) => r.status === "approved");
       const totalApprovedSales = approvedPays.reduce((s, r) => s + (Number(r.amount) || 0), 0);
       const pendingSugsCount = sugs.filter((s) => s.status === "pending").length;
       const openBugsCount = bugs.filter((b) => b.status !== "resolved").length;
+      const openFlaggedCount = flaggedList.filter((f) => f.status !== "reviewed").length;
       const activeSurveysCount = surveys.filter((sv) => sv.status === "active").length;
 
       let tabContent = "";
 
-      if (this._activeTab === "siteInfo") {
+      if (this._activeTab === "liveMonitor") {
+        const lm = liveMon || {
+          activeRooms: 0,
+          staleRooms: 0,
+          totalRooms: 0,
+          connectedPlayers: 0,
+          breakdown: [],
+          topCategories: [],
+          rulesRestricted: false
+        };
+        tabContent = `
+          ${
+            lm.rulesRestricted
+              ? `<div class="bank-feedback-box is-warning" style="margin-bottom:12px;">⚠️ بعض مسارات الغرف تحتاج تحديث قواعد Firebase Realtime Database (<code>database.rules.json</code>) ليتمكن الأدمن من قراءتها وتنظيفها.</div>`
+              : ""
+          }
+          <div class="admin-kpi-row">
+            <div class="admin-kpi-card">
+              <span>الغرف النشطة الآن (آخر 24 س)</span>
+              <strong style="color:#34d399;">${lm.activeRooms}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>اللاعبون المتصلون حالياً</span>
+              <strong style="color:#38bdf8;">${lm.connectedPlayers}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>غرف خاملة (+24 ساعة)</span>
+              <strong style="color:#fbbf24;">${lm.staleRooms}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>إجمالي الغرف في القاعدة</span>
+              <strong>${lm.totalRooms}</strong>
+            </div>
+          </div>
+
+          <div class="admin-action-banner">
+            <div>
+              <strong>🧹 تنظيف الغرف الخاملة والمنتهية</strong>
+              <p class="platform-muted-note" style="margin:4px 0 0;">يحذف تلقائياً جميع الغرف القديمة التي مرّ عليها أكثر من 24 ساعة عبر كافة الألعاب في Firebase RTDB.</p>
+            </div>
+            <button type="button" id="btn-admin-cleanup-rooms" class="btn btn-amber btn-sm">
+              🧹 تنظيف الغرف الخاملة (${lm.staleRooms})
+            </button>
+          </div>
+
+          <h4 class="admin-subhead" style="margin-top:16px;">🎮 توزيع الغرف حسب اللعبة</h4>
+          <div class="admin-monitor-grid">
+            ${(lm.breakdown || [])
+              .map(
+                (b) => `
+              <div class="admin-monitor-tile">
+                <div class="admin-monitor-tile-head">
+                  <span>${escapeHtml(b.icon || "🎮")} ${escapeHtml(b.label)}</span>
+                  <span class="admin-pill-badge${b.active > 0 ? " is-live" : ""}">${b.active} نشطة</span>
+                </div>
+                <div class="platform-muted-note">
+                  👥 متصلون: <strong>${b.players}</strong> • خاملة (+24س): <strong>${b.stale}</strong>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+
+          <h4 class="admin-subhead" style="margin-top:18px;">🔥 أكثر 5 فئات يتم اختيارها</h4>
+          ${
+            !lm.topCategories || lm.topCategories.length === 0
+              ? `<div class="platform-empty-box">لم تُسجّل إحصائيات اختيار فئات بعد — ستبدأ بالظهور تلقائياً فور اختيار اللاعبين للفئات.</div>`
+              : `<div class="admin-records-list">
+                  ${lm.topCategories
+                    .map(
+                      (c, idx) => `
+                    <div class="admin-record-card">
+                      <div class="admin-record-main">
+                        <strong>#${idx + 1} ${escapeHtml(c.name)}</strong>
+                        <span class="platform-muted-note">المعرّف: <code>${escapeHtml(c.id)}</code></span>
+                      </div>
+                      <span class="admin-pill-badge is-live">${c.count} اختيار</span>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>`
+          }
+        `;
+      } else if (this._activeTab === "flaggedQueue") {
+        const disabledEntries = Object.values(disabledMap || {}).filter((x) => x && x.questionId);
+        const reasonMetaFn = (rid) =>
+          window.SeenJeemFlaggedStore && typeof window.SeenJeemFlaggedStore.getReasonMeta === "function"
+            ? window.SeenJeemFlaggedStore.getReasonMeta(rid)
+            : { icon: "🚩", label: rid || "ملاحظة" };
+
+        tabContent = `
+          <div class="admin-kpi-row">
+            <div class="admin-kpi-card">
+              <span>بلاغات مفتوحة</span>
+              <strong style="color:#fb7185;">${openFlaggedCount}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>إجمالي البلاغات</span>
+              <strong>${flaggedList.length}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>أسئلة مخفية مؤقتاً</span>
+              <strong style="color:#fbbf24;">${disabledEntries.length}</strong>
+            </div>
+          </div>
+
+          <h4 class="admin-subhead">🚩 صندوق بلاغات الأسئلة (${flaggedList.length})</h4>
+          ${
+            flaggedList.length === 0
+              ? `<div class="platform-empty-box">لا توجد بلاغات أسئلة مسجّلة حالياً — كل الأسئلة سليمة!</div>`
+              : `<div class="admin-records-list">
+                  ${flaggedList
+                    .map((item) => {
+                      const rm = reasonMetaFn(item.reason);
+                      const isDisabled = typeof p.isQuestionDisabled === "function" && p.isQuestionDisabled(item.questionId);
+                      const isReviewed = item.status === "reviewed";
+                      return `
+                        <div class="admin-record-card${isReviewed ? " is-processed" : ""}" style="flex-direction:column;align-items:stretch;gap:8px;">
+                          <div class="admin-record-main">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                              <strong>${escapeHtml(rm.icon)} ${escapeHtml(rm.label)} — ${escapeHtml(item.categoryName || item.categoryId || "فئة")}</strong>
+                              <span class="platform-muted-note">
+                                <code>${escapeHtml(item.questionId || "")}</code> • ${Number(item.points) || 200} نقطة • ${escapeHtml(formatDateTimeAr(item.createdAt))}
+                              </span>
+                            </div>
+                            ${item.questionText ? `<div class="admin-q-preview"><strong>السؤال:</strong> ${escapeHtml(item.questionText)}</div>` : ""}
+                            ${item.answerText ? `<div class="platform-muted-note"><strong>الإجابة:</strong> ${escapeHtml(item.answerText)}</div>` : ""}
+                            ${item.note ? `<div class="platform-muted-note" style="color:#fde68a;">📝 ملاحظة اللاعب: ${escapeHtml(item.note)}</div>` : ""}
+                          </div>
+                          <div class="admin-record-actions" style="justify-content:flex-start;">
+                            ${
+                              isReviewed
+                                ? `<span class="flagged-sync-pill is-sent">✓ تمت المراجعة</span>`
+                                : `<button type="button" class="btn btn-primary btn-xs" data-review-qflag="${escapeHtml(item.id)}" data-qflag-source="${escapeHtml(item._source || "firebase")}" data-qflag-qid="${escapeHtml(item.questionId || "")}">
+                                     ✓ تمت المراجعة / إغلاق البلاغ
+                                   </button>`
+                            }
+                            <button
+                              type="button"
+                              class="btn ${isDisabled ? "btn-secondary" : "btn-danger-outline"} btn-xs"
+                              data-toggle-disable-q="${escapeHtml(item.questionId || "")}"
+                              data-disable-next="${isDisabled ? "0" : "1"}"
+                              data-disable-cat="${escapeHtml(item.categoryId || "")}"
+                              data-disable-catname="${escapeHtml(item.categoryName || "")}"
+                              data-disable-reason="${escapeHtml(rm.label || "")}"
+                            >
+                              ${isDisabled ? "↩️ إعادة تفعيل السؤال" : "🚫 إخفاء السؤال مؤقتاً"}
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+          }
+
+          ${
+            disabledEntries.length > 0
+              ? `
+                <h4 class="admin-subhead" style="margin-top:18px;">🚫 الأسئلة المخفية مؤقتاً من اللوحة (${disabledEntries.length})</h4>
+                <div class="admin-records-list">
+                  ${disabledEntries
+                    .map(
+                      (dq) => `
+                    <div class="admin-record-card">
+                      <div class="admin-record-main">
+                        <strong><code>${escapeHtml(dq.questionId)}</code> ${dq.categoryName ? `— ${escapeHtml(dq.categoryName)}` : ""}</strong>
+                        <span class="platform-muted-note">${escapeHtml(dq.reason || "")} • ${escapeHtml(formatDateTimeAr(dq.disabledAt))}</span>
+                      </div>
+                      <div class="admin-record-actions">
+                        <button type="button" class="btn btn-secondary btn-xs" data-toggle-disable-q="${escapeHtml(dq.questionId)}" data-disable-next="0">
+                          ↩️ إعادة التفعيل
+                        </button>
+                      </div>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+              `
+              : ""
+          }
+        `;
+      } else if (this._activeTab === "controls") {
+        const allCats =
+          window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
+            ? window.SeenJeemHostBridge.getAllCategories()
+            : [];
+        const overrides = settings.categoryOverrides || {};
+        const normSearch = (s) =>
+          String(s || "")
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+            .replace(/[أإآ]/g, "ا")
+            .replace(/ة/g, "ه")
+            .replace(/ى/g, "ي")
+            .toLowerCase()
+            .trim();
+        const qNorm = normSearch(this._catSearch);
+        const filteredCats = allCats
+          .filter((c) => {
+            if (!c || !c.id) return false;
+            const ov = overrides[c.id] || "active";
+            if (this._catOnlyOverridden && ov === "active") return false;
+            if (qNorm) {
+              const hay = normSearch(`${c.id} ${c.name || ""}`);
+              if (!hay.includes(qNorm)) return false;
+            }
+            return true;
+          })
+          .slice(0, 60);
+
+        const overriddenCount = Object.keys(overrides).filter((k) => overrides[k] === "hidden" || overrides[k] === "coming_soon").length;
+
+        tabContent = `
+          <div class="admin-action-banner is-sync-banner" style="margin-bottom:16px;">
+            <div>
+              <strong>🔄 فرض تحديث البيانات والكاش للجميع (Force Sync)</strong>
+              <p class="platform-muted-note" style="margin:4px 0 0;">
+                النسخة الحالية: <strong>v${Number(settings.dataVersion) || 1}</strong>
+                ${settings.dataVersionUpdatedAt ? ` • آخر فرض تحديث: ${escapeHtml(formatDateTimeAr(settings.dataVersionUpdatedAt))}` : ""}
+              </p>
+            </div>
+            <button type="button" id="btn-admin-force-sync" class="btn btn-primary btn-sm">
+              🚀 فرض تحديث البيانات والكاش الآن
+            </button>
+          </div>
+
+          <form id="admin-site-settings-form" class="platform-form">
+            <h4 class="admin-subhead">🎛️ مفاتيح التحكم الفورية (<code>config/siteSettings</code>)</h4>
+            <div class="admin-toggles-grid">
+              <label class="admin-toggle-row">
+                <div>
+                  <strong>🛠️ وضع الصيانة (Maintenance Mode)</strong>
+                  <span class="platform-muted-note">يُظهر شاشة صيانة للزوار ويُبقي لوحة الإدارة مفتوحة لك فقط</span>
+                </div>
+                <input type="checkbox" name="maintenanceMode" class="admin-switch-input" ${settings.maintenanceMode ? "checked" : ""} />
+              </label>
+
+              <label class="admin-toggle-row">
+                <div>
+                  <strong>✨ شاشة الانترو الافتتاحية (Intro Screen)</strong>
+                  <span class="platform-muted-note">تفعيل أو إيقاف ظهور شاشة الترحيب عند دخول الموقع</span>
+                </div>
+                <input type="checkbox" name="introEnabled" class="admin-switch-input" ${settings.introEnabled !== false ? "checked" : ""} />
+              </label>
+
+              <label class="admin-toggle-row">
+                <div>
+                  <strong>📢 الإعلانات (Google AdSense Slots)</strong>
+                  <span class="platform-muted-note">إيقاف أو تشغيل عرض الوحدات الإعلانية في الموقع فوراً</span>
+                </div>
+                <input type="checkbox" name="adsEnabled" class="admin-switch-input" ${settings.adsEnabled !== false ? "checked" : ""} />
+              </label>
+            </div>
+
+            <div class="platform-field">
+              <label class="input-label">رسالة وضع الصيانة المخصصة للزوار:</label>
+              <textarea name="maintenanceMessage" class="text-input" rows="2" maxlength="400">${escapeHtml(settings.maintenanceMessage || "")}</textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm">💾 حفظ مفاتيح التحكم فوراً</button>
+          </form>
+
+          <hr style="border:0;border-top:1px solid rgba(148,163,184,0.16);margin:18px 0;" />
+
+          <h4 class="admin-subhead">📂 التحكم الفوري بحالة الفئات (${allCats.length} فئة • ${overriddenCount} معدّلة)</h4>
+          <div class="admin-cat-ctrl-bar">
+            <input type="search" id="admin-cat-ctrl-search" class="text-input" placeholder="ابحث باسم الفئة أو معرّفها (مثال: fb-real-madrid أو كرة القدم)..." value="${escapeHtml(this._catSearch)}" />
+            <button type="button" id="btn-admin-cat-only-ov" class="btn ${this._catOnlyOverridden ? "btn-primary" : "btn-secondary"} btn-xs">
+              ${this._catOnlyOverridden ? "✓ المعدّلة فقط" : "عرض المعدّلة فقط"} (${overriddenCount})
+            </button>
+          </div>
+          <div class="admin-records-list" style="margin-top:10px;max-height:320px;overflow-y:auto;">
+            ${
+              filteredCats.length === 0
+                ? `<div class="platform-empty-box">لا توجد فئات مطابقة للبحث.</div>`
+                : filteredCats
+                    .map((c) => {
+                      const ov = overrides[c.id] || "active";
+                      return `
+                        <div class="admin-record-card">
+                          <div class="admin-record-main">
+                            <strong>${escapeHtml(c.icon || "🎯")} ${escapeHtml(c.name || c.id)}</strong>
+                            <span class="platform-muted-note"><code>${escapeHtml(c.id)}</code> • ${(c.questions || []).length} سؤال</span>
+                          </div>
+                          <div class="admin-record-actions">
+                            <select class="text-input admin-cat-status-select" data-cat-override-id="${escapeHtml(c.id)}" aria-label="حالة الفئة">
+                              <option value="active"${ov === "active" ? " selected" : ""}>✅ مفعّلة</option>
+                              <option value="coming_soon"${ov === "coming_soon" ? " selected" : ""}>⏳ قريباً</option>
+                              <option value="hidden"${ov === "hidden" ? " selected" : ""}>🙈 مخفية</option>
+                            </select>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")
+            }
+          </div>
+        `;
+      } else if (this._activeTab === "visualHealth") {
+        const vh = this._computeVisualAssetsHealth();
+        tabContent = `
+          <div class="admin-kpi-row">
+            <div class="admin-kpi-card">
+              <span>إجمالي الصور الموثّقة (Manifest)</span>
+              <strong style="color:#34d399;">${vh.totalVerifiedFilesCount}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>الفئات البصرية المفحوصة</span>
+              <strong style="color:#38bdf8;">${vh.rows.length}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>فئات مكتملة 100%</span>
+              <strong style="color:#34d399;">${vh.readyCount} / ${vh.rows.length}</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>ملفات صور ناقصة</span>
+              <strong style="color:${vh.totalMissingFiles > 0 ? "#fbbf24" : "#34d399"};">${vh.totalMissingFiles}</strong>
+            </div>
+          </div>
+
+          <h4 class="admin-subhead">🖼️ جدول صحة الأصول والصور البصرية (<code>verifiedAssetsManifest.js</code>)</h4>
+          ${
+            vh.rows.length === 0
+              ? `<div class="platform-empty-box">جاري تحميل بيانات الفئات البصرية — اضغط «🔄 تحديث» بعد اكتمال مزامنة الشيت.</div>`
+              : `<div class="admin-health-table-wrap">
+                  <table class="admin-health-table">
+                    <thead>
+                      <tr>
+                        <th>الفئة</th>
+                        <th>الأسئلة</th>
+                        <th>الموثّقة</th>
+                        <th>الجاهزية</th>
+                        <th>النواقص</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${vh.rows
+                        .map(
+                          (r) => `
+                        <tr>
+                          <td>
+                            <strong>${escapeHtml(r.name)}</strong>
+                            <div class="platform-muted-note"><code>${escapeHtml(r.id)}</code></div>
+                          </td>
+                          <td>${r.questionsCount}</td>
+                          <td>${r.verifiedImgs} / ${r.expectedImgs}</td>
+                          <td>
+                            <div class="admin-health-pct">
+                              <span style="color:${r.pct === 100 ? "#34d399" : r.pct >= 80 ? "#fbbf24" : "#fb7185"};font-weight:800;">${r.pct}%</span>
+                              <div class="admin-health-bar"><span style="width:${r.pct}%;background:${r.pct === 100 ? "#10b981" : r.pct >= 80 ? "#f59e0b" : "#f43f5e"};"></span></div>
+                            </div>
+                          </td>
+                          <td>
+                            ${
+                              r.missingPaths.length === 0
+                                ? `<span class="flagged-sync-pill is-sent">✅ مكتملة</span>`
+                                : `<details class="admin-missing-details">
+                                     <summary>⚠️ ${r.missingPaths.length} ناقصة</summary>
+                                     <ul class="admin-missing-list">
+                                       ${r.missingPaths.slice(0, 30).map((mp) => `<li><code>${escapeHtml(mp)}</code></li>`).join("")}
+                                     </ul>
+                                   </details>`
+                            }
+                          </td>
+                        </tr>
+                      `
+                        )
+                        .join("")}
+                    </tbody>
+                  </table>
+                </div>`
+          }
+        `;
+      } else if (this._activeTab === "siteInfo") {
         tabContent = `
           <form id="admin-siteinfo-form" class="platform-form">
             <div class="admin-form-grid">
@@ -1082,6 +1579,18 @@
           </div>
 
           <div class="admin-dash-tabs" role="tablist">
+            <button type="button" class="admin-dash-tab${this._activeTab === "liveMonitor" ? " active" : ""}" data-admin-tab="liveMonitor">
+              📡 المراقب الحي ${liveMon && liveMon.activeRooms > 0 ? `(${liveMon.activeRooms})` : ""}
+            </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "flaggedQueue" ? " active" : ""}" data-admin-tab="flaggedQueue">
+              🚩 بلاغات الأسئلة ${openFlaggedCount > 0 ? `(${openFlaggedCount})` : ""}
+            </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "controls" ? " active" : ""}" data-admin-tab="controls">
+              🎛️ التحكم والفئات
+            </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "visualHealth" ? " active" : ""}" data-admin-tab="visualHealth">
+              🖼️ صحة الصور
+            </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "payments" ? " active" : ""}" data-admin-tab="payments">
               💳 طلبات كليك ${pendingPays.length > 0 ? `(${pendingPays.length})` : ""}
             </button>
@@ -1095,7 +1604,7 @@
               ⚙️ كليك والإعلانات
             </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "siteInfo" ? " active" : ""}" data-admin-tab="siteInfo">
-              🌐 معلومات الموقع والاتصال
+              🌐 معلومات الموقع
             </button>
           </div>
 
@@ -1116,9 +1625,154 @@
 
       this._el.querySelectorAll("[data-admin-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          this._activeTab = btn.dataset.adminTab || "payments";
+          this._activeTab = btn.dataset.adminTab || "liveMonitor";
           this._feedback = "";
           this._render();
+        });
+      });
+
+      const cleanupBtn = this._el.querySelector("#btn-admin-cleanup-rooms");
+      if (cleanupBtn) {
+        cleanupBtn.addEventListener("click", async () => {
+          cleanupBtn.disabled = true;
+          try {
+            const res = await p.cleanupStaleRooms(24 * 60 * 60 * 1000);
+            this._feedbackKind = "success";
+            this._feedback = `🧹 تم فحص ${res.checkedCount} غرفة وحذف ${res.deletedCount} غرفة خاملة (+24 ساعة).`;
+            showToast(`🧹 تم تنظيف ${res.deletedCount} غرفة خاملة!`, "success");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تنظيف الغرف الخاملة.");
+            this._render();
+          }
+        });
+      }
+
+      this._el.querySelectorAll("[data-review-qflag]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const repId = btn.dataset.reviewQflag;
+          const src = btn.dataset.qflagSource;
+          const qid = btn.dataset.qflagQid;
+          btn.disabled = true;
+          try {
+            if (src === "firebase" && repId) {
+              await p.markFlaggedQuestionReviewed(repId);
+            }
+            if (qid && window.SeenJeemFlaggedStore && typeof window.SeenJeemFlaggedStore.unflagQuestion === "function") {
+              window.SeenJeemFlaggedStore.unflagQuestion(qid);
+            }
+            showToast("✓ تمت مراجعة البلاغ وإغلاقه.", "success");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تحديث حالة البلاغ.");
+            this._render();
+          }
+        });
+      });
+
+      this._el.querySelectorAll("[data-toggle-disable-q]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const qid = btn.dataset.toggleDisableQ;
+          const disable = btn.dataset.disableNext === "1";
+          btn.disabled = true;
+          try {
+            await p.toggleDisableQuestion({
+              questionId: qid,
+              categoryId: btn.dataset.disableCat || "",
+              categoryName: btn.dataset.disableCatname || "",
+              reason: btn.dataset.disableReason || "",
+              disable
+            });
+            showToast(disable ? "🚫 تم إخفاء السؤال مؤقتاً من اللوحة!" : "↩️ تمت إعادة تفعيل السؤال!", "success");
+            this._render();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تحديث حالة السؤال.");
+            this._render();
+          }
+        });
+      });
+
+      const forceSyncBtn = this._el.querySelector("#btn-admin-force-sync");
+      if (forceSyncBtn) {
+        forceSyncBtn.addEventListener("click", async () => {
+          forceSyncBtn.disabled = true;
+          try {
+            const res = await p.bumpDataVersion();
+            this._feedbackKind = "success";
+            this._feedback = `🚀 تم رفع نسخة البيانات إلى v${res.dataVersion} — سيقوم التطبيق لدى جميع اللاعبين بتفريغ الكاش وسحب أحدث نسخة من Google Sheets تلقائياً!`;
+            showToast(`🚀 تم فرض تحديث البيانات (v${res.dataVersion})!`, "success");
+            this._render();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر فرض تحديث البيانات.");
+            this._render();
+          }
+        });
+      }
+
+      const settingsForm = this._el.querySelector("#admin-site-settings-form");
+      if (settingsForm) {
+        settingsForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(settingsForm);
+          try {
+            await p.saveSiteSettings({
+              maintenanceMode: settingsForm.querySelector('input[name="maintenanceMode"]')?.checked === true,
+              introEnabled: settingsForm.querySelector('input[name="introEnabled"]')?.checked === true,
+              adsEnabled: settingsForm.querySelector('input[name="adsEnabled"]')?.checked === true,
+              maintenanceMessage: String(fd.get("maintenanceMessage") || "").trim()
+            });
+            this._feedbackKind = "success";
+            this._feedback = "✅ تم حفظ وتفعيل مفاتيح التحكم الفورية (config/siteSettings) بنجاح!";
+            showToast("✅ تم حفظ مفاتيح التحكم الفورية!", "success");
+            this._render();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر حفظ مفاتيح التحكم.");
+            this._render();
+          }
+        });
+      }
+
+      const catSearchInput = this._el.querySelector("#admin-cat-ctrl-search");
+      if (catSearchInput) {
+        catSearchInput.addEventListener("input", () => {
+          this._catSearch = catSearchInput.value || "";
+          const pos = catSearchInput.selectionStart;
+          this._render();
+          const nextEl = this._el.querySelector("#admin-cat-ctrl-search");
+          if (nextEl) {
+            nextEl.focus();
+            try { nextEl.setSelectionRange(pos, pos); } catch (_e) {}
+          }
+        });
+      }
+
+      const onlyOvBtn = this._el.querySelector("#btn-admin-cat-only-ov");
+      if (onlyOvBtn) {
+        onlyOvBtn.addEventListener("click", () => {
+          this._catOnlyOverridden = !this._catOnlyOverridden;
+          this._render();
+        });
+      }
+
+      this._el.querySelectorAll("[data-cat-override-id]").forEach((sel) => {
+        sel.addEventListener("change", async () => {
+          const catId = sel.dataset.catOverrideId;
+          const status = sel.value || "active";
+          sel.disabled = true;
+          try {
+            await p.setCategoryOverride(catId, status);
+            showToast(`✅ تم تحديث حالة الفئة (${catId}) فوراً!`, "success");
+            this._render();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر تحديث حالة الفئة.");
+            this._render();
+          }
         });
       });
 

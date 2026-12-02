@@ -1324,7 +1324,14 @@
 
   function getPlayableCategoryQuestions(category) {
     if (!category || !Array.isArray(category.questions)) return [];
-    return category.questions.filter(isQuestionVisualReady);
+    const platform = window.AlMaidanPlatform;
+    return category.questions.filter((q) => {
+      if (!isQuestionVisualReady(q)) return false;
+      if (platform && typeof platform.isQuestionDisabled === "function" && q && q.id && platform.isQuestionDisabled(q.id)) {
+        return false;
+      }
+      return true;
+    });
   }
 
   function getQuestionImageKeysForBoard(q) {
@@ -2489,6 +2496,9 @@
           category_name: catObj && catObj.name ? catObj.name : categoryId
         });
       }
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.recordCategorySelectionStat === "function") {
+        window.AlMaidanPlatform.recordCategorySelectionStat(categoryId, catObj && catObj.name ? catObj.name : categoryId);
+      }
       if (state.selectedCategoryIds.length === reqCount) {
         showToast(`✅ اكتمل اختيار ${reqCount} فئات! اضغط «التالي: إعداد الفرق» للمتابعة.`, "success");
       }
@@ -3084,6 +3094,95 @@
       if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
         closeBankManagerModal();
       }
+    }
+    if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.getSiteSettings === "function") {
+      applyRemoteSiteSettings(window.AlMaidanPlatform.getSiteSettings());
+    }
+  }
+
+  function applyRemoteSiteSettings(settings) {
+    if (!settings || typeof settings !== "object") return;
+    const isAdmin = isAdminAllowed();
+
+    // 1) وضع الصيانة (Maintenance Mode) — للزوار فقط، وللأدمن شريط تنبيه خفيف لا يحجبه
+    let maintEl = document.getElementById("almaidan-maintenance-overlay");
+    let adminBanner = document.getElementById("almaidan-admin-maint-banner");
+    if (settings.maintenanceMode) {
+      if (isAdmin) {
+        if (maintEl) maintEl.remove();
+        if (!adminBanner) {
+          adminBanner = document.createElement("div");
+          adminBanner.id = "almaidan-admin-maint-banner";
+          adminBanner.className = "almaidan-admin-maint-banner";
+          adminBanner.textContent = "🛠️ وضع الصيانة مفعّل للزوار حالياً";
+          document.body.appendChild(adminBanner);
+        }
+      } else {
+        if (adminBanner) adminBanner.remove();
+        if (!maintEl) {
+          maintEl = document.createElement("div");
+          maintEl.id = "almaidan-maintenance-overlay";
+          maintEl.className = "almaidan-maintenance-overlay";
+          maintEl.setAttribute("role", "alertdialog");
+          maintEl.innerHTML = `
+            <div class="almaidan-maintenance-card">
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="الميدان" width="84" height="84" style="border-radius:50%;object-fit:cover;border:2px solid rgba(251,191,36,0.6);" />
+              <h2>🛠️ المنصة في وضع الصيانة المؤقتة</h2>
+              <p id="almaidan-maint-msg-text"></p>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.location.reload()">🔄 إعادة التحقق</button>
+            </div>
+          `;
+          document.body.appendChild(maintEl);
+        }
+        const msgEl = maintEl.querySelector("#almaidan-maint-msg-text");
+        if (msgEl) {
+          msgEl.textContent =
+            settings.maintenanceMessage ||
+            "المنصة تحت الصيانة المؤقتة لتحسين التجربة — سنعود خلال دقائق!";
+        }
+      }
+    } else {
+      if (maintEl) maintEl.remove();
+      if (adminBanner) adminBanner.remove();
+    }
+
+    // 2) تحديث ظهور مساحات الإعلانات فوراً
+    if (window.AlMaidanAnalytics && typeof window.AlMaidanAnalytics.refreshAdSlots === "function") {
+      window.AlMaidanAnalytics.refreshAdSlots();
+    }
+
+    // 3) فرض تحديث البيانات والكاش (Force Sync via dataVersion)
+    const remoteVer = Math.max(1, Math.floor(Number(settings.dataVersion) || 1));
+    const VERSION_KEY = "al_maidan_data_version_v1";
+    let localVer = 1;
+    try {
+      const stored = Number(localStorage.getItem(VERSION_KEY));
+      if (Number.isFinite(stored) && stored >= 1) {
+        localVer = Math.floor(stored);
+      } else {
+        localStorage.setItem(VERSION_KEY, String(remoteVer));
+        localVer = remoteVer;
+      }
+    } catch (_e) {}
+
+    if (remoteVer > localVer) {
+      try {
+        localStorage.setItem(VERSION_KEY, String(remoteVer));
+      } catch (_e) {}
+      if (sanitizer && typeof sanitizer.clearCachedSheetsBank === "function") {
+        sanitizer.clearCachedSheetsBank();
+      }
+      if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+        window.SeenJeemCategoryBrowser.clearCoverCache();
+      }
+      if (typeof syncFromGoogleSheets === "function" && !state.sheetsLoading) {
+        syncFromGoogleSheets(false);
+      }
+    }
+
+    // 4) إعادة رسم الفئات لتطبيق إخفاء/قريباً الفوري
+    if (dom.setupScreen && dom.setupScreen.classList.contains("active") && Array.isArray(state.allCategories) && state.allCategories.length > 0) {
+      renderSetupScreen();
     }
   }
 
@@ -9799,6 +9898,9 @@
     if (saved) {
       renderQuestionFlagUI();
       closeFlagDrawer();
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.submitFlaggedQuestionReport === "function") {
+        window.AlMaidanPlatform.submitFlaggedQuestionReport(saved);
+      }
       const reasonMeta = flaggedStore.getReasonMeta(saved.reason);
       const reportSync = window.SeenJeemSheetReportSync;
       if (reportSync && reportSync.isConfigured() && navigator.onLine) {
@@ -17020,6 +17122,13 @@
 
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
+      window.AlMaidanPlatform.on("siteSettings", (st) => applyRemoteSiteSettings(st));
+      window.AlMaidanPlatform.on("disabledQuestions", () => {
+        if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+          renderSetupScreen();
+        }
+      });
+      applyRemoteSiteSettings(window.AlMaidanPlatform.getSiteSettings());
       window.AlMaidanPlatform.startRealtimeSync();
     }
     if (window.AlMaidanNotificationsUI) {

@@ -3,8 +3,9 @@
     ".read": false,
     ".write": false,
     "rooms": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null && data.child('ownerUid').val() === auth.uid",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid && newData.child('hostToken').isString() && newData.child('hostToken').val().length >= 16) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -87,10 +88,10 @@
       }
     },
     "baraRooms": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -153,10 +154,10 @@
       }
     },
     "mafiaRooms": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -234,10 +235,10 @@
       }
     },
     "quickRooms": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -295,10 +296,10 @@
       }
     },
     "quizRaceRooms": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -342,10 +343,10 @@
       }
     },
     "feudRooms": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+        ".write": "auth != null && ((data.child('meta/ownerUid').val() === auth.uid && !newData.exists()) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))"
@@ -429,6 +430,29 @@
     "appConfig": {
       ".read": true,
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+    },
+    "config": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+    },
+    "flaggedQuestions": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "$reportId": {
+        ".write": "auth != null && ((auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous') || (!data.exists() && newData.child('questionId').isString() && newData.child('questionId').val().length >= 1))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['questionId', 'reason', 'createdAt']) && newData.child('questionId').isString())"
+      }
+    },
+    "analyticsStats": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "categorySelections": {
+        ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        "$catKey": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'count']) && newData.child('count').isNumber() && newData.child('count').val() >= 0)"
+        }
+      }
     },
     "userCredits": {
       ".read": false,

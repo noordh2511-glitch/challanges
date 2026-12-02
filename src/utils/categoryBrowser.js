@@ -264,6 +264,15 @@
 
   function isQuestionPlayableWithVerifiedAssets(q) {
     if (!q || typeof q !== "object") return false;
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanPlatform &&
+      typeof window.AlMaidanPlatform.isQuestionDisabled === "function" &&
+      q.id &&
+      window.AlMaidanPlatform.isQuestionDisabled(q.id)
+    ) {
+      return false;
+    }
     const hasText =
       (typeof q.question === "string" && q.question.trim().length > 0) ||
       (typeof q.answer === "string" && q.answer.trim().length > 0);
@@ -322,8 +331,23 @@
     return false;
   }
 
+  function getAdminCategoryOverride(cat) {
+    if (!cat || !cat.id || typeof window === "undefined") return null;
+    const p = window.AlMaidanPlatform;
+    if (p && typeof p.getCategoryOverride === "function") {
+      return p.getCategoryOverride(cat.id);
+    }
+    return null;
+  }
+
+  function isCategoryHiddenByAdmin(cat) {
+    return getAdminCategoryOverride(cat) === "hidden";
+  }
+
   function isComingSoonCategory(cat, minQuestions = MIN_PLAYABLE_QUESTIONS) {
     if (!cat || typeof cat !== "object") return false;
+    const override = getAdminCategoryOverride(cat);
+    if (override === "coming_soon") return true;
     const validCount = getValidQuestionsCount(cat);
     if (isArabCountrySubcategory(cat)) {
       return validCount < minQuestions;
@@ -471,6 +495,7 @@
 
     (Array.isArray(allCategories) ? allCategories : []).forEach((cat) => {
       if (!cat || !cat.id) return;
+      if (isCategoryHiddenByAdmin(cat)) return;
       const comingSoonCheck = isComingSoonCategory(cat);
       if (!comingSoonCheck && !hasValidQuestions(cat)) return;
       const meta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
@@ -592,6 +617,7 @@
     const mapped = (Array.isArray(allCategories) ? allCategories : [])
       .filter((cat) => {
         if (!cat || !cat.id) return false;
+        if (isCategoryHiddenByAdmin(cat)) return false;
         const isArabCountry = isArabCountrySubcategory(cat);
         const comingSoon = isComingSoonCategory(cat);
 

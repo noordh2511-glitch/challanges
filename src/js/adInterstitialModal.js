@@ -311,6 +311,16 @@
         return true;
       }
 
+      // 0) احترام مفتاح التحكم الفوري بإيقاف الإعلانات من لوحة الإدارة (config/siteSettings/adsEnabled)
+      if (
+        window.AlMaidanPlatform &&
+        typeof window.AlMaidanPlatform.getSiteSettings === "function" &&
+        window.AlMaidanPlatform.getSiteSettings().adsEnabled === false
+      ) {
+        if (typeof onContinue === "function") onContinue();
+        return true;
+      }
+
       // 1) التحقق أولاً من وجود رصيد ألعاب مدفوعة (unlockedGames > 0)
       if (window.AlMaidanPlatform && window.AlMaidanPlatform.getUnlockedGames() > 0) {
         const res = await window.AlMaidanPlatform.consumeOneUnlockedGame();

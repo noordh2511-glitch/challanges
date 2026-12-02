@@ -1010,6 +1010,15 @@
     }
   }
 
+  function clearCachedSheetsBank() {
+    try {
+      localStorage.removeItem(CACHE_STORAGE_KEY);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   window.SeenJeemSheetSanitizer = {
     APPROVED_VISUAL_TYPES,
     VALID_POINTS,
@@ -1022,6 +1031,7 @@
     sanitizeCategoriesTree,
     sanitizeSheetsCsvToCategories,
     loadCachedSheetsBank,
-    saveCachedSheetsBank
+    saveCachedSheetsBank,
+    clearCachedSheetsBank
   };
 })();

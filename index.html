@@ -84,7 +84,17 @@
         var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
         var isCompanion = /[?&]mode=/.test(window.location.search || "");
         var seen = window.sessionStorage && window.sessionStorage.getItem("almaidan_intro_seen_v1") === "1";
-        if (!isBot && !isCompanion && !seen) {
+        var disabledByAdmin = false;
+        try {
+          var cfgRaw = window.localStorage && window.localStorage.getItem("al_maidan_config_cache_v1");
+          if (cfgRaw) {
+            var cfgParsed = JSON.parse(cfgRaw);
+            if (cfgParsed && cfgParsed.siteSettings && cfgParsed.siteSettings.introEnabled === false) {
+              disabledByAdmin = true;
+            }
+          }
+        } catch (_ce) {}
+        if (!isBot && !isCompanion && !seen && !disabledByAdmin) {
           el.hidden = false;
           el.classList.add("is-active");
         }
