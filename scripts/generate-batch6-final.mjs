@@ -128,18 +128,44 @@ async function fetchWithRetry(url, opts = {}, maxRetries = 2) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. TheSportsDB Resolver (strict soccer + name + country check, v1 public key 123)
+// 1. TheSportsDB + Verified Wikipedia Club Crest Resolver
 // ---------------------------------------------------------------------------
-async function resolveSportsDbBadge(spec) {
-  for (const q of spec.queries) {
-    await sleep(2200);
-    const url = `https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(q)}`;
+async function resolveWikiClubCrest(spec) {
+  if (spec.wikiLogo) {
+    await sleep(1200);
+    const lang = spec.wikiLogo.lang || "en";
+    const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1&titles=${encodeURIComponent(spec.wikiLogo.title)}&prop=pageimages&pithumbsize=800`;
     const res = await fetchWithRetry(url);
-    if (!res.ok) continue;
-    const json = await res.json();
-    const teams = Array.isArray(json?.teams) ? json.teams : [];
+    if (res.ok) {
+      const json = await res.json();
+      const page = Object.values(json?.query?.pages || {})[0];
+      const src = page?.thumbnail?.source;
+      if (src && /^https?:\/\//i.test(src) && Number(page?.thumbnail?.width || 0) >= 300) {
+        return { teamName: page.title || spec.wikiLogo.title, country: spec.country || "Official", badgeUrl: src };
+      }
+    }
+  }
+  if (spec.wikiFile) {
+    await sleep(1200);
+    const lang = spec.wikiFile.lang || "en";
+    const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(spec.wikiFile.file)}&prop=imageinfo&iiprop=url|size&iiurlwidth=800`;
+    const res = await fetchWithRetry(url);
+    if (res.ok) {
+      const json = await res.json();
+      const page = Object.values(json?.query?.pages || {})[0];
+      const info = page?.imageinfo?.[0];
+      const src = info?.thumburl || info?.url;
+      if (src && /^https?:\/\//i.test(src)) {
+        return { teamName: spec.queries?.[0] || spec.wikiFile.file, country: spec.country || "Official", badgeUrl: src };
+      }
+    }
+  }
+  return null;
+}
 
-    const candidates = teams
+async function resolveSportsDbBadge(spec) {
+  const filterCandidates = (teams) =>
+    teams
       .filter((t) => {
         if (!t || (t.strSport || "").toLowerCase() !== "soccer") return false;
         const badge = t.strBadge || t.strTeamBadge;
@@ -160,6 +186,33 @@ async function resolveSportsDbBadge(spec) {
         return bExact - aExact;
       });
 
+  if (spec.countryLookup) {
+    await sleep(2200);
+    const url = `https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?s=Soccer&c=${encodeURIComponent(spec.countryLookup)}`;
+    const res = await fetchWithRetry(url);
+    if (res.ok) {
+      const txt = await res.text();
+      if (txt.trim().startsWith("{")) {
+        const json = JSON.parse(txt);
+        const hits = filterCandidates(Array.isArray(json?.teams) ? json.teams : []);
+        if (hits[0]) {
+          const t = hits[0];
+          return { teamName: t.strTeam, country: t.strCountry, badgeUrl: t.strBadge || t.strTeamBadge };
+        }
+      }
+    }
+  }
+
+  for (const q of spec.queries || []) {
+    await sleep(2200);
+    const url = `https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(q)}`;
+    const res = await fetchWithRetry(url);
+    if (!res.ok) continue;
+    const txt = await res.text();
+    if (!txt.trim().startsWith("{")) continue;
+    const json = JSON.parse(txt);
+    const candidates = filterCandidates(Array.isArray(json?.teams) ? json.teams : []);
+
     if (candidates[0]) {
       const t = candidates[0];
       return {
@@ -169,6 +222,9 @@ async function resolveSportsDbBadge(spec) {
       };
     }
   }
+
+  const wikiHit = await resolveWikiClubCrest(spec);
+  if (wikiHit) return wikiHit;
   return null;
 }
 

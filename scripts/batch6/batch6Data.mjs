@@ -21,18 +21,18 @@ export const BLUR_CLUB_50 = {
   "08.png": { queries: ["Bayern Munich"], match: /^(FC )?Bayern Munich$/i },
   "09.png": { queries: ["AC Milan"], match: /^AC Milan$/i },
   "10.png": { queries: ["Juventus"], match: /^Juventus( FC)?$/i },
-  "11.png": { queries: ["Paris Saint-Germain", "Paris SG"], match: /^Paris (SG|Saint-Germain)$/i },
+  "11.png": { queries: ["Paris Saint-Germain", "Paris SG"], match: /^Paris (SG|Saint-Germain)$/i, country: "France", wikiLogo: { lang: "en", title: "Paris Saint-Germain F.C." } },
   "12.png": { queries: ["Al Ahly", "Al-Ahly Cairo"], match: /^Al[- ]?Ahly( SC| Cairo)?$/i, country: "Egypt" },
-  "13.png": { queries: ["Al-Hilal", "Al Hilal"], match: /^Al[- ]?Hilal/i, country: "Saudi Arabia" },
+  "13.png": { queries: ["Al-Hilal", "Al Hilal"], match: /^Al[- ]?Hilal/i, country: "Saudi Arabia", wikiLogo: { lang: "en", title: "Al Hilal SFC" } },
   "14.png": { queries: ["Al-Nassr", "Al Nassr"], match: /^Al[- ]?Nassr/i, country: "Saudi Arabia" },
-  "15.png": { queries: ["Al-Faisaly Amman", "Al-Faisaly", "Al Faisaly"], match: /^Al[- ]?Faisaly/i, country: "Jordan" },
+  "15.png": { queries: ["Al-Faisaly Amman", "Al-Faisaly", "Al Faisaly"], match: /^Al[- ]?Faisaly/i, country: "Jordan", countryLookup: "Jordan" },
   "16.png": { queries: ["Al-Wehdat", "Al Wehdat"], match: /^Al[- ]?Wehdat/i },
   "17.png": { queries: ["Borussia Dortmund"], match: /^Borussia Dortmund$/i },
   "18.png": { queries: ["Inter", "Inter Milan"], match: /^(Inter|Inter Milan|Internazionale)$/i },
   "19.png": { queries: ["Atletico Madrid", "Atlético Madrid"], match: /^Atl[eé]tico Madrid$/i },
   "20.png": { queries: ["Tottenham", "Tottenham Hotspur"], match: /^Tottenham( Hotspur)?$/i },
   "21.png": { queries: ["Zamalek"], match: /^Zamalek/i },
-  "22.png": { queries: ["Al-Ittihad", "Al Ittihad"], match: /^Al[- ]?Ittihad/i, country: "Saudi Arabia" },
+  "22.png": { queries: ["Al-Ittihad", "Al Ittihad"], match: /^Al[- ]?Ittihad/i, country: "Saudi Arabia", wikiFile: { lang: "en", file: "File:Al-Ittihad Club (Jeddah) logo.svg" } },
   "23.png": { queries: ["Al-Ahli", "Al Ahli Jeddah", "Al-Ahli Saudi"], match: /^Al[- ]?Ahli/i, country: "Saudi Arabia" },
   "24.png": { queries: ["Roma", "AS Roma"], match: /^(AS )?Roma$/i },
   "25.png": { queries: ["Napoli"], match: /^(SSC )?Napoli$/i },
@@ -297,7 +297,7 @@ export const LINK_CART_50 = {
   "42b.png": { tmdb: { type: "tv", query: "The Amazing World of Gumball", year: 2011, useBackdrop: true } },
 
   // 43: يوغي موتو + يوغي يو
-  "43a.png": { jikanChar: "Yugi Mutou", match: /Yugi|Mutou/i },
+  "43a.png": { jikanChar: "Yuugi Mutou", match: /Yuugi|Yugi|Mutou/i },
   "43b.png": { jikanAnime: "Yu-Gi-Oh! Duel Monsters", year: 2000 },
 
   // 44: عامر + أبطال الكرة (Inazuma Eleven)
@@ -305,15 +305,15 @@ export const LINK_CART_50 = {
   "44b.png": { jikanAnime: "Inazuma Eleven", year: 2008 },
 
   // 45: باكوغان + دان كوسو
-  "45a.png": { jikanChar: "Danma Kuusou", match: /Kuusou|Dan/i },
+  "45a.png": { jikanChar: "Danma Kuso", match: /Kuso|Danma|Dan/i },
   "45b.png": { jikanAnime: "Bakugan Battle Brawlers", year: 2007 },
 
   // 46: ليدي أوسكار + ليدي أوسكار (Versailles no Bara)
-  "46a.png": { jikanChar: "Oscar Francois de Jarjayes", match: /Oscar/i },
+  "46a.png": { jikanChar: "Oscar François de Jarjayes", match: /Oscar/i },
   "46b.png": { jikanAnime: "Versailles no Bara", year: 1979 },
 
   // 47: ساسوكي + مغامرات ساسوكي (Manga Sarutobi Sasuke)
-  "47a.png": { jikanAnime: "Manga Sarutobi Sasuke", year: 1979, useLeadChar: true, charMatch: /Sasuke/i },
+  "47a.png": { tmdb: { type: "tv", query: "Manga Sarutobi Sasuke", year: 1979 } },
   "47b.png": { jikanAnime: "Manga Sarutobi Sasuke", year: 1979 },
 
   // 48: مازنجر زد + كوجي كابوتو
@@ -321,8 +321,8 @@ export const LINK_CART_50 = {
   "48b.png": { jikanAnime: "Mazinger Z", year: 1972 },
 
   // 49: جودي أبوت + صاحب الظل الطويل (Watashi no Ashinaga Ojisan)
-  "49a.png": { jikanAnime: "Watashi no Ashinaga Ojisan", year: 1990, useLeadChar: true, charMatch: /Judy|Abbott/i },
-  "49b.png": { jikanAnime: "Watashi no Ashinaga Ojisan", year: 1990 },
+  "49a.png": { jikanChar: "Judy Abbott", match: /Judy|Abbott/i },
+  "49b.png": { tmdb: { type: "tv", query: "My Daddy Long Legs", year: 1990 } },
 
   // 50: ماوكلي + فتى الأدغال ماوكلي (Jungle Book Shounen Mowgli)
   "50a.png": { jikanAnime: "Jungle Book: Shounen Mowgli", year: 1989, useLeadChar: true, charMatch: /Mowgli/i },
