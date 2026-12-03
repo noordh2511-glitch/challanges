@@ -1,5 +1,5 @@
 /**
- * المكوّن والمنسّق الموحّد للصور (SmartImage — منصة الميدان)
+ * المكوّن والمنسّق الموحّد للصور (SmartImage — منصة تعليلة)
  * - يضبط تلقائياً referrerPolicy="no-referrer" و loading="eager" على جميع عناصر <img> لتجاوز حظر الروابط الخارجية
  * - ينظّف الروابط ويزيل المسافات الزائدة ويحوّل روابط Google Drive (file/d/ID, open?id=ID, uc?id=ID, thumbnail?id=ID)
  *   تلقائياً إلى رابط العرض المباشر: https://lh3.googleusercontent.com/d/ID

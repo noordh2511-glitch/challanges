@@ -20,40 +20,40 @@
 
   const THEME_PALETTES = {
     "dark-glass": {
-      bgTop: "#091128",
-      bgMid: "#0c1530",
-      bgBot: "#050916",
-      orb1: "rgba(6, 182, 212, 0.24)",
-      orb2: "rgba(245, 158, 11, 0.2)",
-      cardBg: "rgba(17, 26, 54, 0.86)",
-      cardBorder: "rgba(148, 163, 184, 0.24)",
-      heroBg: "rgba(20, 32, 68, 0.92)",
-      heroBorder: "rgba(245, 158, 11, 0.5)",
-      accent1: "#22d3ee",
-      accent2: "#f59e0b",
-      textPrimary: "#f8fafc",
-      textSecondary: "#cbd5e1",
-      textMuted: "#94a3b8",
-      pillBg: "rgba(6, 182, 212, 0.16)",
-      pillBorder: "rgba(6, 182, 212, 0.45)"
+      bgTop: "#16192C",
+      bgMid: "#111322",
+      bgBot: "#0B0D18",
+      orb1: "rgba(245, 158, 11, 0.24)",
+      orb2: "rgba(217, 119, 6, 0.2)",
+      cardBg: "rgba(26, 29, 50, 0.92)",
+      cardBorder: "rgba(252, 211, 77, 0.22)",
+      heroBg: "rgba(26, 29, 50, 0.96)",
+      heroBorder: "rgba(252, 211, 77, 0.62)",
+      accent1: "#FCD34D",
+      accent2: "#D97706",
+      textPrimary: "#F8FAFC",
+      textSecondary: "#CBD5E1",
+      textMuted: "#94A3B8",
+      pillBg: "rgba(245, 158, 11, 0.16)",
+      pillBorder: "rgba(252, 211, 77, 0.45)"
     },
     "royal-gold": {
-      bgTop: "#0b1024",
-      bgMid: "#15162f",
-      bgBot: "#090a18",
-      orb1: "rgba(245, 158, 11, 0.26)",
-      orb2: "rgba(217, 119, 6, 0.2)",
-      cardBg: "rgba(26, 24, 52, 0.9)",
-      cardBorder: "rgba(251, 191, 36, 0.3)",
-      heroBg: "rgba(38, 30, 56, 0.94)",
-      heroBorder: "rgba(251, 191, 36, 0.72)",
-      accent1: "#fcd34d",
-      accent2: "#f59e0b",
-      textPrimary: "#fefce8",
-      textSecondary: "#fde68a",
-      textMuted: "#d6c598",
+      bgTop: "#16192C",
+      bgMid: "#111322",
+      bgBot: "#0B0D18",
+      orb1: "rgba(245, 158, 11, 0.28)",
+      orb2: "rgba(217, 119, 6, 0.22)",
+      cardBg: "rgba(26, 29, 50, 0.94)",
+      cardBorder: "rgba(252, 211, 77, 0.3)",
+      heroBg: "rgba(32, 35, 60, 0.96)",
+      heroBorder: "rgba(252, 211, 77, 0.72)",
+      accent1: "#FCD34D",
+      accent2: "#F59E0B",
+      textPrimary: "#F8FAFC",
+      textSecondary: "#CBD5E1",
+      textMuted: "#94A3B8",
       pillBg: "rgba(245, 158, 11, 0.18)",
-      pillBorder: "rgba(251, 191, 36, 0.55)"
+      pillBorder: "rgba(252, 211, 77, 0.55)"
     },
     "high-contrast": {
       bgTop: "#000000",
@@ -162,6 +162,86 @@
     ctx.restore();
   }
 
+  let _brandLogoPromise = null;
+  function loadBrandLogoImage() {
+    if (_brandLogoPromise) return _brandLogoPromise;
+    _brandLogoPromise = new Promise((resolve) => {
+      const candidates = [
+        "src/assets/brand/logo-comprehensive.png",
+        "src/assets/brand/logo-comprehensive.webp"
+      ];
+      let idx = 0;
+      function tryNext() {
+        if (idx >= candidates.length) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        let settled = false;
+        const done = (res) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        };
+        const timer = setTimeout(() => {
+          idx += 1;
+          tryNext();
+        }, 2500);
+        img.onload = () => done(img);
+        img.onerror = () => {
+          clearTimeout(timer);
+          if (settled) return;
+          idx += 1;
+          tryNext();
+        };
+        img.src = candidates[idx];
+      }
+      tryNext();
+    });
+    return _brandLogoPromise;
+  }
+
+  function drawBrandLogoCircle(ctx, img, cx, cy, radius) {
+    ctx.save();
+    // هالة ذهبية خلف الشعار
+    const aura = ctx.createRadialGradient(cx, cy, radius * 0.4, cx, cy, radius * 1.45);
+    aura.addColorStop(0, "rgba(245, 158, 11, 0.42)");
+    aura.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = "#111322";
+    ctx.fill();
+
+    if (img && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, cx - radius, cy - radius, radius * 2, radius * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = `900 ${Math.round(radius * 0.85)}px ${FONT_FAMILY}`;
+      ctx.textAlign = "center";
+      ctx.fillText("🌙", cx, cy + 2);
+    }
+
+    ctx.strokeStyle = "#FCD34D";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   async function ensureArabicFontReady() {
     try {
       if (document.fonts && document.fonts.ready) {
@@ -169,7 +249,7 @@
       }
       if (document.fonts && typeof document.fonts.load === "function") {
         await Promise.allSettled([
-          document.fonts.load(`700 40px ${FONT_FAMILY}`, "الميدان"),
+          document.fonts.load(`700 40px ${FONT_FAMILY}`, "تعليلة"),
           document.fonts.load(`900 56px ${FONT_FAMILY}`, "الفائز 1234567890")
         ]);
       }
@@ -239,6 +319,7 @@
     timestamp = Date.now()
   }) {
     await ensureArabicFontReady();
+    const logoImg = await loadBrandLogoImage();
 
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
     const canvas = document.createElement("canvas");
@@ -276,20 +357,22 @@
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // 2) الترويسة: شعار «سين جيم» + اسم المجموعة + التاريخ
+    // 2) الترويسة: شعار واسم «تعليلة» + اسم المجموعة + التاريخ
     const headerY = 104;
-    // شارة الشعار في اليمين (RTL)
-    drawRoundedRect(ctx, WIDTH - 266, headerY - 34, 198, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 266, headerY - 34, WIDTH - 68, headerY + 34);
-    brandGrad.addColorStop(0, palette.accent1);
-    brandGrad.addColorStop(1, palette.accent2);
+    // الشعار الدائري الذهبي في أقصى اليمين (RTL)
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    // شارة اسم «تعليلة» بجانب الشعار
+    drawRoundedRect(ctx, WIDTH - 352, headerY - 34, 196, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 352, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
     ctx.fillStyle = brandGrad;
     ctx.fill();
 
-    ctx.fillStyle = "#060b19";
+    ctx.fillStyle = "#111322";
     ctx.font = `900 34px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("الميدان", WIDTH - 167, headerY + 2);
+    ctx.fillText("تعليلة", WIDTH - 254, headerY + 2);
 
     // اسم المجموعة والتاريخ في اليسار
     ctx.textAlign = "left";
@@ -476,7 +559,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("الميدان  •  منصة ألعاب الجمعات والتحدي", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  منصة ألعاب الجمعات والتحدي  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -501,6 +584,7 @@
    */
   async function generateBaraSalfaResultCard(sessionData = {}, theme = "dark-glass") {
     await ensureArabicFontReady();
+    const logoImg = await loadBrandLogoImage();
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
@@ -538,17 +622,18 @@
 
     // 1) الترويسة
     const headerY = 104;
-    drawRoundedRect(ctx, WIDTH - 320, headerY - 34, 252, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 320, headerY - 34, WIDTH - 68, headerY + 34);
-    brandGrad.addColorStop(0, "#c084fc");
-    brandGrad.addColorStop(1, palette.accent1);
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    drawRoundedRect(ctx, WIDTH - 404, headerY - 34, 248, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 404, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
     ctx.fillStyle = brandGrad;
     ctx.fill();
 
-    ctx.fillStyle = "#060b19";
+    ctx.fillStyle = "#111322";
     ctx.font = `900 32px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("برا السالفة", WIDTH - 194, headerY + 2);
+    ctx.fillText("برا السالفة", WIDTH - 280, headerY + 2);
 
     const roundsCount = Math.max(1, Number(sessionData.roundsCount) || 1);
     ctx.textAlign = "left";
@@ -762,7 +847,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("الميدان  •  لعبة «برا السالفة» الجماعية", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  لعبة «برا السالفة» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -789,7 +874,7 @@
         }))
       },
       matchEvents: [],
-      profileName: `🏆 ${tData.name || "بطولة الميدان"}`,
+      profileName: `🏆 ${tData.name || "بطولة تعليلة"}`,
       theme,
       timestamp: tData.timestamp || Date.now()
     });
@@ -822,13 +907,13 @@
     }
   }
 
-  async function shareResultBlob(blob, title = "نتيجة مباراة الميدان") {
+  async function shareResultBlob(blob, title = "نتيجة مباراة تعليلة") {
     if (!blob || !canNativeShareFiles()) return { ok: false, reason: "unsupported" };
     try {
       const file = new File([blob], getDefaultFilename(), { type: "image/png" });
       await navigator.share({
         title,
-        text: "نتائج جولتنا في منصة الميدان 🏟️🏆",
+        text: "نتائج جولتنا في منصة تعليلة 🌙🏆",
         files: [file]
       });
       return { ok: true };
@@ -864,6 +949,7 @@
    */
   async function generateMafiaResultCard(sessionData = {}, theme = "dark-glass") {
     await ensureArabicFontReady();
+    const logoImg = await loadBrandLogoImage();
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
@@ -898,17 +984,18 @@
 
     // 1) الترويسة
     const headerY = 104;
-    drawRoundedRect(ctx, WIDTH - 320, headerY - 34, 252, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 320, headerY - 34, WIDTH - 68, headerY + 34);
-    brandGrad.addColorStop(0, factionAccent);
-    brandGrad.addColorStop(1, palette.accent2);
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    drawRoundedRect(ctx, WIDTH - 404, headerY - 34, 248, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 404, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
     ctx.fillStyle = brandGrad;
     ctx.fill();
 
-    ctx.fillStyle = "#060b19";
+    ctx.fillStyle = "#111322";
     ctx.font = `900 32px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("🎭 المافيا", WIDTH - 194, headerY + 2);
+    ctx.fillText("🎭 المافيا", WIDTH - 280, headerY + 2);
 
     const nights = Math.max(1, Number(sessionData.nightsPlayed) || 1);
     ctx.textAlign = "left";
@@ -1040,7 +1127,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("الميدان  •  لعبة «المافيا» الجماعية", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  لعبة «المافيا» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -1050,6 +1137,7 @@
    */
   async function generateAudioChallengeResultCard(sessionData = {}, theme = "dark-glass") {
     await ensureArabicFontReady();
+    const logoImg = await loadBrandLogoImage();
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
@@ -1080,17 +1168,18 @@
 
     // 1) الترويسة
     const headerY = 104;
-    drawRoundedRect(ctx, WIDTH - 350, headerY - 34, 282, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 350, headerY - 34, WIDTH - 68, headerY + 34);
-    brandGrad.addColorStop(0, "#38bdf8");
-    brandGrad.addColorStop(1, "#a855f7");
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    drawRoundedRect(ctx, WIDTH - 434, headerY - 34, 278, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 434, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
     ctx.fillStyle = brandGrad;
     ctx.fill();
 
-    ctx.fillStyle = "#060b19";
+    ctx.fillStyle = "#111322";
     ctx.font = `900 30px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("🎵 تحدي الصوت", WIDTH - 209, headerY + 2);
+    ctx.fillText("🎵 تحدي الصوت", WIDTH - 295, headerY + 2);
 
     const totalRounds = Math.max(1, Number(sessionData.totalRounds) || 1);
     ctx.textAlign = "left";
@@ -1199,7 +1288,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("الميدان  •  طور «تحدي الصوت»", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  طور «تحدي الصوت»  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }
@@ -1209,6 +1298,7 @@
    */
   async function generateQuizRaceResultCard(sessionData = {}, theme = "dark-glass") {
     await ensureArabicFontReady();
+    const logoImg = await loadBrandLogoImage();
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
@@ -1245,17 +1335,18 @@
 
     // 1) الترويسة
     const headerY = 104;
-    drawRoundedRect(ctx, WIDTH - 350, headerY - 34, 282, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 350, headerY - 34, WIDTH - 68, headerY + 34);
-    brandGrad.addColorStop(0, "#f59e0b");
-    brandGrad.addColorStop(1, "#ec4899");
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    drawRoundedRect(ctx, WIDTH - 434, headerY - 34, 278, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 434, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
     ctx.fillStyle = brandGrad;
     ctx.fill();
 
-    ctx.fillStyle = "#060b19";
+    ctx.fillStyle = "#111322";
     ctx.font = `900 32px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
-    ctx.fillText("🏁 تحدي الكل", WIDTH - 209, headerY + 2);
+    ctx.fillText("🏁 تحدي الكل", WIDTH - 295, headerY + 2);
 
     const qCount = Math.max(1, Number(sessionData.questionCount) || 1);
     ctx.textAlign = "left";
@@ -1400,7 +1491,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("الميدان  •  طور «تحدي الكل» الجماعي", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  طور «تحدي الكل» الجماعي  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
 
     return canvas;
   }

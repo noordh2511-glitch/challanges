@@ -59,7 +59,7 @@
       this.root = document.getElementById("tv-display-root");
       if (!this.root) return;
 
-      document.title = "الميدان | شاشة العرض التلفزيوني";
+      document.title = "تعليلة | شاشة العرض التلفزيوني";
       document.body.classList.add("display-tv-mode");
 
       // إخفاء شاشات المقدّم والنوافذ الإدارية تماماً في وضع العرض
@@ -164,7 +164,8 @@
               <span class="tv-live-dot"></span>
               <span id="tv-standby-conn-label">شاشة العرض التلفزيوني جاهزة</span>
             </div>
-            <h1 class="tv-brand-title"><span class="brand-highlight">الميدان</span></h1>
+            <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" class="tv-standby-logo" width="92" height="92" />
+            <h1 class="tv-brand-title"><span class="brand-highlight">تعليلة</span></h1>
             <p id="tv-standby-subtitle" class="tv-standby-subtitle">
               في انتظار بدء الجولة من جهاز المقدّم...
             </p>
@@ -177,7 +178,7 @@
         <section id="tv-screen-board" class="tv-screen tv-board-screen" hidden>
           <header class="tv-scoreboard-bar tv-scoreboard-adaptive">
             <div class="tv-scoreboard-center tv-scoreboard-top-brand">
-              <div class="tv-center-brand"><span>الميدان</span></div>
+              <div class="tv-center-brand"><img src="src/assets/brand/logo-comprehensive.webp" alt="" class="tv-center-logo" width="28" height="28" aria-hidden="true" /><span>تعليلة</span></div>
               <div id="tv-remaining-pill" class="tv-remaining-pill">متبقي 36 / 36</div>
             </div>
             <div id="tv-scoreboard-teams-grid" class="tv-scoreboard-teams-grid" data-team-count="2"></div>
@@ -2663,7 +2664,7 @@
         <div class="tv-trn-shell">
           <div class="tv-trn-header">
             <span class="tv-side-mode-tag">🏆 ${tv.type === "knockout" ? "بطولة خروج المغلوب" : "دوري النقاط"}</span>
-            <h1 class="tv-trn-title">${escapeHtml(tv.name || "بطولة الميدان")}</h1>
+            <h1 class="tv-trn-title">${escapeHtml(tv.name || "بطولة تعليلة")}</h1>
           </div>
           ${championBanner}
           ${nextBanner}

@@ -1,9 +1,9 @@
 /**
- * البنر الدعائي المتحرك والتفاعلي في الصفحة الرئيسية (Hero Carousel — منصة الميدان)
+ * البنر الدعائي المتحرك والتفاعلي في الصفحة الرئيسية (Hero Carousel — منصة تعليلة)
  * - 6 شرائح تفاعلية (5 شرائح أساسية + شريحة سادسة إعلانية ديناميكية من config/heroPromoSlide):
  *   1) الهوية والبدء السريع («⚡ جولة سريعة»)
  *   2) «🔥 الفئات الأكثر لعباً الآن» (Trending حي من Firebase مع قائمة افتراضية ذكية)
- *   3) «🆕 جديد الميدان» (تحدي الجمهور — 14 فئة و420 سؤالاً جديداً!)
+ *   3) «🆕 جديد تعليلة» (تحدي الجمهور — 14 فئة و420 سؤالاً جديداً!)
  *   4) «🤖 اصنع فئتك بالذكاء الاصطناعي» (يفتح «فئاتي الخاصة» مباشرة)
  *   5) «📺 العب على التلفزيون أو عن بُعد» (QR Code + Buzzer -> «📖 كيف تلعب؟»)
  *   6) الشريحة الإعلانية من لوحة الإدارة (تظهر فقط عند isActive: true)
@@ -100,12 +100,12 @@
           accent: "is-brand",
           html: `
             <div class="hc-slide-inner hc-slide-brand">
-              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة الميدان" class="hub-hero-emblem" width="76" height="76" />
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة تعليلة" class="hub-hero-emblem" width="76" height="76" />
               <div class="brand-badge">
                 <span class="brand-dot"></span>
                 منصة ألعاب الجمعات والتحدي
               </div>
-              <h1 class="brand-title"><span class="brand-highlight">الميدان</span></h1>
+              <h1 class="brand-title"><span class="brand-highlight">تعليلة</span></h1>
               <p class="brand-subtitle">اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-primary btn-sm hc-cta-btn" data-hc-action="quick_round">
@@ -122,7 +122,7 @@
           html: `
             <div class="hc-slide-inner">
               <span class="hc-pill is-fire">🔥 الفئات الأكثر لعباً الآن</span>
-              <h2 class="hc-title">جرّب أكثر التحديات اشتعالاً في الميدان</h2>
+              <h2 class="hc-title">جرّب أكثر التحديات اشتعالاً في تعليلة</h2>
               <p class="hc-subtitle">اضغط على أي فئة رائجة للدخول والبدء فوراً مع عائلتك وأصحابك</p>
               <div class="hc-trending-chips">
                 ${trending
@@ -145,7 +145,7 @@
           accent: "is-new",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-cyan">🆕 جديد الميدان</span>
+              <span class="hc-pill is-cyan">🆕 جديد تعليلة</span>
               <h2 class="hc-title">تحدي الجمهور — 14 فئة و420 سؤالاً جديداً!</h2>
               <p class="hc-subtitle">سألنا 100 شخص في الشغل، الكافيهات، الأعراس، الطفولة، الكرة والدراما — خمّن إجابات الجمهور الآن!</p>
               <div class="hc-cta-row">

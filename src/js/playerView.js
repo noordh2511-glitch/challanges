@@ -61,7 +61,7 @@
       this.root = document.getElementById("player-view-root");
       if (!this.root) return;
 
-      document.title = "الميدان | جرس الفريق";
+      document.title = "تعليلة | جرس الفريق";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll("body > .screen, body > .modal-overlay, #tv-display-root, #remote-host-root")
@@ -502,8 +502,9 @@
         this.root.innerHTML = `
           <div class="pl-shell pl-join-shell">
             <header class="pl-join-hero">
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" class="pl-brand-logo" width="60" height="60" />
               <div class="brand-badge"><span class="brand-dot"></span> جرس الفرق والرهان السري</div>
-              <h1 class="pl-brand-title"><span class="brand-highlight">الميدان</span></h1>
+              <h1 class="pl-brand-title"><span class="brand-highlight">تعليلة</span></h1>
             </header>
             <section class="pl-card pl-kicked-card">
               <div class="pl-kicked-icon" aria-hidden="true">🚫</div>
@@ -535,8 +536,9 @@
         this.root.innerHTML = `
           <div class="pl-shell pl-join-shell">
             <header class="pl-join-hero">
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" class="pl-brand-logo" width="60" height="60" />
               <div class="brand-badge"><span class="brand-dot"></span> جرس الفرق والرهان السري</div>
-              <h1 class="pl-brand-title"><span class="brand-highlight">الميدان</span></h1>
+              <h1 class="pl-brand-title"><span class="brand-highlight">تعليلة</span></h1>
             </header>
 
             <section class="pl-card">

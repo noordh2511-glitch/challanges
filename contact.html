@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>اتصل بنا | الميدان</title>
-  <meta name="description" content="تواصل مع فريق منصة الميدان لأي استفسار، اقتراح، أو دعم فني." />
+  <title>اتصل بنا | تعليلة</title>
+  <meta name="description" content="تواصل مع فريق منصة تعليلة لأي استفسار، اقتراح، أو دعم فني." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_AR" />
+  <meta property="og:site_name" content="تعليلة" />
   <meta property="og:url" content="https://meedanplay.app/contact" />
-  <meta property="og:title" content="اتصل بنا | الميدان" />
-  <meta property="og:description" content="قنوات التواصل الرسمية مع فريق منصة الميدان." />
-  <meta name="theme-color" content="#0b1228" />
+  <meta property="og:title" content="اتصل بنا | تعليلة" />
+  <meta property="og:description" content="قنوات التواصل الرسمية مع فريق منصة تعليلة." />
+  <meta property="og:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.jpg" />
+  <meta name="theme-color" content="#111322" />
   <link rel="canonical" href="https://meedanplay.app/contact" />
   <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
@@ -19,21 +21,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #060b19;
-      --card: rgba(15, 23, 42, 0.9);
-      --border: rgba(148, 163, 184, 0.22);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --accent: #38bdf8;
-      --gold: #fbbf24;
+      --bg: #111322;
+      --card: rgba(26, 29, 50, 0.92);
+      --border: rgba(252, 211, 77, 0.18);
+      --text: #F8FAFC;
+      --muted: #CBD5E1;
+      --accent: #FCD34D;
+      --gold: #F59E0B;
+      --gold-deep: #D97706;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       font-family: "Cairo", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(6, 182, 212, 0.18), transparent 45%),
-                  radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.14), transparent 45%),
+      background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.18), transparent 48%),
+                  radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.14), transparent 48%),
                   var(--bg);
       color: var(--text);
       line-height: 1.8;
@@ -54,8 +57,16 @@
       gap: 10px;
       font-size: 1.35rem;
       font-weight: 900;
-      color: var(--text);
+      color: var(--accent);
       text-decoration: none;
+    }
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(252, 211, 77, 0.55);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
     }
     .back-btn {
       display: inline-flex;
@@ -63,21 +74,22 @@
       gap: 8px;
       padding: 9px 18px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #e0f2fe;
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      color: #111322;
       text-decoration: none;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 0.92rem;
     }
+    .back-btn:hover { filter: brightness(1.08); }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 22px;
       padding: 28px 24px;
-      box-shadow: 0 22px 55px rgba(2, 6, 23, 0.55);
+      box-shadow: 0 22px 55px rgba(4, 6, 18, 0.62);
     }
-    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); font-weight: 900; color: #fff; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); font-weight: 900; color: var(--text); }
     .intro { margin: 0 0 24px; color: var(--muted); font-size: 1rem; }
     .contact-grid {
       display: grid;
@@ -86,8 +98,8 @@
       margin-bottom: 22px;
     }
     .contact-item {
-      background: rgba(30, 41, 59, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(17, 19, 34, 0.72);
+      border: 1px solid rgba(252, 211, 77, 0.2);
       border-radius: 16px;
       padding: 16px 18px;
       display: flex;
@@ -96,13 +108,13 @@
     }
     .contact-label {
       font-size: 0.85rem;
-      color: var(--gold);
+      color: var(--accent);
       font-weight: 800;
     }
     .contact-value {
       font-size: 1rem;
       font-weight: 700;
-      color: #fff;
+      color: var(--text);
       word-break: break-word;
       text-decoration: none;
     }
@@ -119,14 +131,14 @@
       gap: 8px;
       padding: 9px 16px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #e0f2fe;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(252, 211, 77, 0.35);
+      color: #FCD34D;
       text-decoration: none;
       font-weight: 700;
       font-size: 0.9rem;
     }
-    .social-pill:hover { background: rgba(56, 189, 248, 0.26); }
+    .social-pill:hover { background: rgba(245, 158, 11, 0.26); }
     .footer {
       margin-top: 28px;
       padding-top: 18px;
@@ -138,21 +150,21 @@
       color: #94a3b8;
       font-size: 0.88rem;
     }
-    .footer a { color: #7dd3fc; text-decoration: none; font-weight: 700; }
+    .footer a { color: #FCD34D; text-decoration: none; font-weight: 700; }
     .footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header class="topbar">
-      <a href="/" class="brand"><span>🏟️</span><span>الميدان</span></a>
+      <a href="/" class="brand"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="36" height="36" /><span>تعليلة</span></a>
       <a href="/" class="back-btn">⬅️ العودة إلى الألعاب</a>
     </header>
 
     <main class="card">
       <h1>اتصل بنا</h1>
       <p id="contact-intro-text" class="intro">
-        نسعد بتواصلك معنا لأي استفسار، ملاحظة، أو اقتراح لتطوير منصة «الميدان» وإضافة ألعاب وفئات جديدة.
+        نسعد بتواصلك معنا لأي استفسار، ملاحظة، أو اقتراح لتطوير منصة «تعليلة» وإضافة ألعاب وفئات جديدة.
       </p>
 
       <div id="contact-cards" class="contact-grid">
@@ -172,7 +184,7 @@
       </div>
 
       <div class="footer">
-        <span>© 2026 الميدان</span>
+        <span>© 2026 تعليلة</span>
         <a href="/">الرئيسية</a>
         <a href="/how-to-play">طريقة اللعب</a>
         <a href="/privacy">سياسة الخصوصية</a>
@@ -189,7 +201,7 @@
         if (!info || typeof info !== "object") return;
         const introEl = document.getElementById("contact-intro-text");
         if (introEl && info.contactNote && String(info.contactNote).trim()) {
-          introEl.textContent = String(info.contactNote).trim();
+          introEl.textContent = String(info.contactNote).trim().replace(/الميدان/g, "تعليلة");
         }
         const email = String(info.email || "").trim();
         const emailLink = document.getElementById("contact-email-link");

@@ -146,14 +146,14 @@
       return new Promise((resolve) => {
         const overlay = this._ensureOverlay();
         this._clearTimer();
-        const safeLabel = escapeHtml(String(gameName || "الميدان"));
+        const safeLabel = escapeHtml(String(gameName || "تعليلة"));
         const priceLabel = this._getSingleGamePriceLabel();
 
         const renderChoiceView = () => {
           overlay.innerHTML = `
             <div class="ad-interstitial-card">
               <div class="ad-interstitial-top">
-                <span class="ad-interstitial-badge">🏟️ الميدان</span>
+                <span class="ad-interstitial-badge">🌙 تعليلة</span>
                 <span class="ad-countdown-pill">اختر طريقة البدء</span>
               </div>
 
@@ -217,7 +217,7 @@
           overlay.innerHTML = `
             <div class="ad-interstitial-card">
               <div class="ad-interstitial-top">
-                <span class="ad-interstitial-badge">إعلان • الميدان</span>
+                <span class="ad-interstitial-badge">إعلان • تعليلة</span>
                 <span id="ad-countdown-pill" class="ad-countdown-pill">سيبدأ اللعب خلال <strong>${secondsLeft}</strong> ثوانٍ</span>
               </div>
 
@@ -229,7 +229,7 @@
               <div class="ad-slot" id="ad-interstitial-slot" data-ad-slot="interstitial" aria-label="مساحة إعلانية">
                 <div class="ad-slot-placeholder">
                   <span class="ad-slot-icon" aria-hidden="true">🏟️</span>
-                  <strong class="ad-slot-brand">منصة الميدان للألعاب الجماعية</strong>
+                  <strong class="ad-slot-brand">منصة تعليلة للألعاب الجماعية</strong>
                   <span class="ad-slot-note">تحدّى أصدقاءك في التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور</span>
                 </div>
               </div>
@@ -305,7 +305,7 @@
     /**
      * يعرض الإعلان الفاصل قبل بدء أي لعبة أو طور جديد، أو يخصم رصيداً مدفوعاً تلقائياً
      */
-    async showBeforeGame({ gameName = "الميدان", onContinue = null } = {}) {
+    async showBeforeGame({ gameName = "تعليلة", onContinue = null } = {}) {
       if (this._isOpen) {
         if (typeof onContinue === "function") onContinue();
         return true;

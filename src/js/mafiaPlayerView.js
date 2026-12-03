@@ -64,7 +64,7 @@
       this.root = document.getElementById("mafia-player-root");
       if (!this.root) return;
 
-      document.title = "الميدان | المافيا — هاتف اللاعب";
+      document.title = "تعليلة | المافيا — هاتف اللاعب";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll(

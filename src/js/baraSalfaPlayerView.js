@@ -61,7 +61,7 @@
       this.root = document.getElementById("bara-player-root");
       if (!this.root) return;
 
-      document.title = "الميدان | برا السالفة — هاتف اللاعب";
+      document.title = "تعليلة | برا السالفة — هاتف اللاعب";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll("body > .screen, body > .modal-overlay, #tv-display-root, #remote-host-root, #player-view-root")

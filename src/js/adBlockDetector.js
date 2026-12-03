@@ -1,5 +1,5 @@
 /**
- * مكوّن اكتشاف وحظر مانع الإعلانات (AdBlockDetector) لمنصة «الميدان»
+ * مكوّن اكتشاف وحظر مانع الإعلانات (AdBlockDetector) لمنصة «تعليلة»
  * - يفحص عبر طريقتين:
  *   1) محاولة fetch لـ adsbygoogle.js مع mode: 'no-cors' (فقط عند navigator.onLine === true)
  *   2) فحص عنصر طُعم (Bait element) بكلاسات adsbox ad-banner
@@ -123,7 +123,7 @@
           <div class="adblock-blocking-icon" aria-hidden="true">🛡️</div>
           <h2 id="adblock-block-title" class="adblock-blocking-title">يرجى تعطيل مانع الإعلانات للمتابعة</h2>
           <p class="adblock-blocking-desc">
-            يبدو أنك تستخدم أداة لمنع الإعلانات في متصفحك. منصة <strong>«الميدان»</strong> مجانية للجميع وتعتمد على الإعلانات للاستمرار في تقديم ألعاب الجمعات والتحديثات المستمرة.
+            يبدو أنك تستخدم أداة لمنع الإعلانات في متصفحك. منصة <strong>«تعليلة»</strong> مجانية للجميع وتعتمد على الإعلانات للاستمرار في تقديم ألعاب الجمعات والتحديثات المستمرة.
           </p>
           <p class="adblock-blocking-hint">
             قم بتعطيل مانع الإعلانات لهذا الموقع ثم اضغط على الزر أدناه لمتابعة اللعب فوراً.

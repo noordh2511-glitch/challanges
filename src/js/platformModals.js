@@ -1,5 +1,5 @@
 /**
- * نوافذ المنصة التجارية والتفاعلية لمنصة «الميدان» (meedanplay.app):
+ * نوافذ المنصة التجارية والتفاعلية لمنصة «تعليلة» (meedanplay.app):
  * 1) AlMaidanPaymentModal: بوابة الدفع عبر كليك (CliQ) مع قراءة الأسعار وبيانات التحويل من appConfig/monetization
  * 2) AlMaidanBugReportModal: التبليغ عن مشكلة مع إرفاق صورة (≤ 5MB) -> FormSubmit + bugReports/
  * 3) AlMaidanSuggestModal: اقتراح فئة جديدة -> categorySuggestions/
@@ -118,7 +118,7 @@
       const activePkg = pkgs[this._selectedPkg] || pkgs.single;
       const cliqAlias = String(cfg.cliqAlias || "MEEDANPLAY");
       const cliqBank = String(cfg.cliqBank || "البنك العربي");
-      const cliqHolder = String(cfg.cliqHolderName || "منصة الميدان");
+      const cliqHolder = String(cfg.cliqHolderName || "منصة تعليلة");
       const currentCredits = window.AlMaidanPlatform ? window.AlMaidanPlatform.getUnlockedGames() : 0;
 
       this._el.innerHTML = `
@@ -320,7 +320,7 @@
           <div class="bank-modal-header">
             <div class="bank-modal-title-group">
               <h2 class="bank-modal-title"><span>🐞</span> التبليغ عن مشكلة</h2>
-              <p class="bank-sources-summary">ساعدنا في تحسين «الميدان» بإرسال تفاصيل المشكلة مع لقطة شاشة اختيارية</p>
+              <p class="bank-sources-summary">ساعدنا في تحسين «تعليلة» بإرسال تفاصيل المشكلة مع لقطة شاشة اختيارية</p>
             </div>
             <button type="button" id="btn-close-bug-modal" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
           </div>
@@ -332,7 +332,7 @@
                   <div class="platform-success-box">
                     <div class="platform-success-ico">✅</div>
                     <h3>شكراً لك! تم استلام البلاغ بنجاح</h3>
-                    <p>سيقوم فريق «الميدان» بمراجعة المشكلة ومعالجتها في أقرب وقت ممكن.</p>
+                    <p>سيقوم فريق «تعليلة» بمراجعة المشكلة ومعالجتها في أقرب وقت ممكن.</p>
                     <button type="button" id="btn-bug-done-close" class="btn btn-primary btn-lg">إغلاق</button>
                   </div>
                 `
@@ -479,7 +479,7 @@
           <div class="bank-modal-header">
             <div class="bank-modal-title-group">
               <h2 class="bank-modal-title"><span>💡</span> اقتراح فئة جديدة</h2>
-              <p class="bank-sources-summary">اقترح فئة أسئلة تود رؤيتها في «الميدان» وسنُشعرك فور إضافتها!</p>
+              <p class="bank-sources-summary">اقترح فئة أسئلة تود رؤيتها في «تعليلة» وسنُشعرك فور إضافتها!</p>
             </div>
             <button type="button" id="btn-close-suggest-modal" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
           </div>
@@ -1370,7 +1370,7 @@
                   </div>
                   <div class="platform-field" style="grid-column:1 / -1;">
                     <label class="input-label">✨ العنوان الرئيسي للإعلان:</label>
-                    <input type="text" name="title" class="text-input" maxlength="120" placeholder="مثال: بطولة الميدان الرمضانية — شارك الآن!" value="${escapeHtml(promo.title || "")}" />
+                    <input type="text" name="title" class="text-input" maxlength="120" placeholder="مثال: بطولة تعليلة الرمضانية — شارك الآن!" value="${escapeHtml(promo.title || "")}" />
                   </div>
                   <div class="platform-field" style="grid-column:1 / -1;">
                     <label class="input-label">📄 الوصف المختصر:</label>
@@ -1397,7 +1397,7 @@
                   <div class="platform-field" style="grid-column:1 / -1;">
                     <label class="input-label">🖼️ صورة الخلفية الاختيارية (رابط أو رفع من جهازك):</label>
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                      <input type="text" id="admin-promo-bg-input" name="bgImage" class="text-input" dir="ltr" style="flex:1 1 240px;" placeholder="https://... أو اتركها فارغة لاستخدام غلاف الميدان" value="${escapeHtml(promo.bgImage || "")}" />
+                      <input type="text" id="admin-promo-bg-input" name="bgImage" class="text-input" dir="ltr" style="flex:1 1 240px;" placeholder="https://... أو اتركها فارغة لاستخدام غلاف تعليلة" value="${escapeHtml(promo.bgImage || "")}" />
                       <label for="admin-promo-bg-file" class="btn btn-secondary btn-xs cpb-file-label">📤 رفع صورة خلفية</label>
                       <input type="file" id="admin-promo-bg-file" accept="image/*" hidden />
                     </div>
@@ -1811,7 +1811,7 @@
         <div class="modal-card platform-modal-card admin-dash-card">
           <div class="bank-modal-header">
             <div class="bank-modal-title-group">
-              <h2 class="bank-modal-title"><span>🛡️</span> لوحة تحكم إدارة «الميدان»</h2>
+              <h2 class="bank-modal-title"><span>🛡️</span> لوحة تحكم إدارة «تعليلة»</h2>
               <p class="bank-sources-summary">إدارة معلومات الموقع، كليك، طلبات التفعيل، الاقتراحات، والبلاغات</p>
             </div>
             <div class="bara-header-actions">
@@ -2440,7 +2440,7 @@
   }
 
   /* =========================================================
-     6) نافذة تصويت الجمهور «شارك في استطلاع الميدان» (Feud Surveys)
+     6) نافذة تصويت الجمهور «شارك في استطلاع تعليلة» (Feud Surveys)
      ========================================================= */
   class FeudSurveyModalController {
     constructor() {
@@ -2529,7 +2529,7 @@
         <div class="modal-card platform-modal-card">
           <div class="bank-modal-header">
             <div class="bank-modal-title-group">
-              <h2 class="bank-modal-title"><span>🗳️</span> شارك في استطلاع الميدان</h2>
+              <h2 class="bank-modal-title"><span>🗳️</span> شارك في استطلاع تعليلة</h2>
               <p class="bank-sources-summary">أجب على أسئلة استطلاع الأسبوع لتدخل إجابات الجمهور الحقيقية في طور «تحدي الجمهور»!</p>
             </div>
             <button type="button" id="btn-close-feud-survey" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
@@ -2565,7 +2565,7 @@
               (prof && prof.displayName) || "زائر"
             );
             this._savedIds.add(surveyId);
-            showToast("🗳️ شكراً لمشاركتك! تم تسجيل إجابتك في استطلاع الميدان.", "success");
+            showToast("🗳️ شكراً لمشاركتك! تم تسجيل إجابتك في استطلاع تعليلة.", "success");
             await this.refresh();
           } catch (err) {
             showToast(friendlyErr(err, "تعذّر حفظ إجابتك حالياً."), "error");

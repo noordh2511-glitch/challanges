@@ -1,8 +1,8 @@
 /**
- * صفحة «طريقة اللعب» المفصّلة مع رسوم وصور توضيحية (HowToPlayPage) — منصة الميدان
+ * صفحة «طريقة اللعب» المفصّلة مع رسوم وصور توضيحية (HowToPlayPage) — منصة تعليلة
  * - عرض داخلي بالكامل داخل التطبيق (SPA) بدون أي Redirect خارجي أو روابط .html
  * - تمرير عمودي طبيعي ومريح (بدون game-lock أو LandscapeGuard)
- * - قسم «كيف تبدأ في ميدان؟» مع رسم توضيحي لخطوات QR
+ * - قسم «كيف تبدأ في تعليلة؟» مع رسم توضيحي لخطوات QR
  * - 6 تبويبات أفقية قابلة للسحب: سين جيم، فاميلي فيود، المافيا، برا السالفة، من غير كلام، تحدي الصوت
  * - كل خطوة تحتوي على Visual Mockup (SVG) قابل للاستبدال تلقائياً بصورة حقيقية من public/guides/
  */
@@ -29,12 +29,12 @@
   }
 
   /* =========================================================
-     رسوم SVG توضيحية تفاعلية (Visual Mockups) تحاكي شاشات «الميدان»
+     رسوم SVG توضيحية تفاعلية (Visual Mockups) تحاكي شاشات «تعليلة»
      ========================================================= */
   var MOCKUPS = {
     "intro-qr-flow": function () {
       return (
-        '<svg viewBox="0 0 680 210" class="htp-svg-mockup htp-svg-intro" role="img" aria-label="خطوات اللعب في الميدان: إنشاء الغرفة ثم رمز QR ثم انضمام الهواتف">' +
+        '<svg viewBox="0 0 680 210" class="htp-svg-mockup htp-svg-intro" role="img" aria-label="خطوات اللعب في تعليلة: إنشاء الغرفة ثم رمز QR ثم انضمام الهواتف">' +
         '  <defs>' +
         '    <linearGradient id="htpCyan" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>' +
         '    <linearGradient id="htpGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient>' +
@@ -879,7 +879,7 @@
           num: 1,
           guideKey: "audio-challenge-step-1",
           title: "اختيار المقاطع الصوتية والفرق",
-          desc: "اختر مصدر المقاطع الصوتية (من بنك الميدان، فئاتك الخاصة، أو ملفات جهازك) وحدّد أسماء الفرق، مع إمكانية تفعيل جرس الهواتف عبر QR."
+          desc: "اختر مصدر المقاطع الصوتية (من بنك تعليلة، فئاتك الخاصة، أو ملفات جهازك) وحدّد أسماء الفرق، مع إمكانية تفعيل جرس الهواتف عبر QR."
         },
         {
           num: 2,
@@ -1059,11 +1059,11 @@
       '    <button type="button" id="btn-htp-back-home" class="btn btn-secondary btn-sm htp-back-btn">' +
       "      <span>⬅️</span><span>العودة للرئيسية</span>" +
       "    </button>" +
-      '    <div class="htp-page-badge">📖 دليل الميدان التفاعلي</div>' +
+      '    <div class="htp-page-badge">📖 دليل تعليلة التفاعلي</div>' +
       "  </div>" +
-      '  <section class="htp-intro-card" aria-label="كيف تبدأ في ميدان">' +
+      '  <section class="htp-intro-card" aria-label="كيف تبدأ في تعليلة">' +
       '    <div class="htp-intro-header">' +
-      '      <h1 class="htp-main-title">كيف تبدأ في <span class="brand-highlight">الميدان</span>؟</h1>' +
+      '      <h1 class="htp-main-title">كيف تبدأ في <span class="brand-highlight">تعليلة</span>؟</h1>' +
       '      <p class="htp-main-subtitle">كل ما تحتاجه لتشغيل ألعاب الجمعات في ثوانٍ — على شاشة واحدة أو بهواتف جميع اللاعبين عبر رمز QR.</p>' +
       "    </div>" +
       '    <div class="htp-modes-compare">' +

@@ -1,5 +1,5 @@
 /**
- * واجهة «الملف الشخصي للاعب» المحدّثة — منصة «الميدان»
+ * واجهة «الملف الشخصي للاعب» المحدّثة — منصة «تعليلة»
  * الهيكل:
  *  - بطاقة هوية علوية (Top Identity Hero Card) + محرر سريع مدمج للاسم والأفاتار واللون + شريط المستوى والـ XP
  *  - 4 بطاقات أرقام بارزة (KPI Mini-Cards): إجمالي الجولات، الانتصارات، رصيد النقاط/الألماس، اللعبة الأكثر لعباً
@@ -56,7 +56,7 @@
       bara_salfa: "🕵️ برا السالفة",
       blitz: "⚡ البرق السريع"
     };
-    return map[modeId] || "🎯 الميدان";
+    return map[modeId] || "🎯 تعليلة";
   }
 
   class PlayerProfileModalController {
@@ -391,7 +391,7 @@
 
       return `
         <div class="pf-section-card">
-          <h4 class="pf-section-heading">🎯 أدائك في ألعاب الميدان</h4>
+          <h4 class="pf-section-heading">🎯 أدائك في ألعاب تعليلة</h4>
           <div class="pf-games-grid">
             <div class="pf-game-mini">
               <div class="pf-game-mini-head"><span>🎯</span><strong>التحدي الثقافي</strong></div>
@@ -498,7 +498,7 @@
           <div class="pf-section-head-row pf-wrap-row">
             <div>
               <h4 class="pf-section-heading">✨ فئاتي ومساهماتي بالذكاء الاصطناعي</h4>
-              <p class="pf-section-sub">تابع فئاتك الخاصة وحالة الفئات التي اقترحتها للنشر العام لجميع لاعبي الميدان.</p>
+              <p class="pf-section-sub">تابع فئاتك الخاصة وحالة الفئات التي اقترحتها للنشر العام لجميع لاعبي تعليلة.</p>
             </div>
             <button type="button" id="pf-btn-open-ai-studio" class="btn btn-primary btn-xs">➕ إنشاء أو توسيع فئة جديدة</button>
           </div>
@@ -509,7 +509,7 @@
             <div class="pf-empty-state">
               <div class="pf-empty-ico" aria-hidden="true">🤖</div>
               <h5>لم تُنشئ أي فئة خاصة بعد</h5>
-              <p>استخدم مولّد الذكاء الاصطناعي لصناعة فئة مخصصة أو توسيع فئة موجودة واقتراحها لمجتمع الميدان!</p>
+              <p>استخدم مولّد الذكاء الاصطناعي لصناعة فئة مخصصة أو توسيع فئة موجودة واقتراحها لمجتمع تعليلة!</p>
               <button type="button" class="btn btn-primary btn-xs" data-pf-open-ai-empty="1">✨ اصنع فئتك الأولى الآن</button>
             </div>
           `

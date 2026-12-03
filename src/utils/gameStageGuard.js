@@ -1,5 +1,5 @@
 /**
- * حارس الوضع الأفقي الانتقائي (LandscapeGuard) + مسرح اللعب الثابت 16:9 (Stage16x9) + قفل التمرير (game-lock) — منصة الميدان
+ * حارس الوضع الأفقي الانتقائي (LandscapeGuard) + مسرح اللعب الثابت 16:9 (Stage16x9) + قفل التمرير (game-lock) — منصة تعليلة
  * - LandscapeGuard يدعم الخاصية enabled: boolean — إذا كان false يعرض المحتوى مباشرة دون إجبار التدوير
  * - يُفعَّل LandscapeGuard فقط للألعاب ذات اللوحة العرضية (سين جيم، فاميلي فيود)، ويُوقَف للألعاب العمودية/الهاتفية (المافيا، برا السالفة، من غير كلام، تحدي الصوت، البرق، تحدي الكل، البطولة) ولشاشات القوائم
  * - يفعّل كلاس game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب، ويزيله تلقائياً عند العودة للقوائم واختيار الفئات
@@ -312,7 +312,7 @@
       '    <div class="lg-phone-frame"><span class="lg-phone-screen"></span></div>' +
       '    <span class="lg-rotate-arrow">↻</span>' +
       "  </div>" +
-      '  <div class="landscape-guard-badge">منصة الميدان • عرض 16:9</div>' +
+      '  <div class="landscape-guard-badge">منصة تعليلة • عرض 16:9</div>' +
       '  <h2 class="landscape-guard-title">يرجى تدوير الهاتف إلى الوضع الأفقي (Landscape) لبدء اللعب</h2>' +
       '  <p class="landscape-guard-desc">صُمّمت لوحات اللعب بنسبة 16:9 لتظهر جميع الأسئلة والإجابات والفرق بوضوح كامل. سيختفي هذا التنبيه تلقائياً فور تدوير الهاتف دون فقدان تقدمك.</p>' +
       '  <button type="button" id="btn-landscape-guard-exit" class="btn btn-secondary btn-sm landscape-guard-exit-btn">⬅️ العودة إلى القائمة الرئيسية</button>' +

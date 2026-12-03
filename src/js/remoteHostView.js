@@ -43,7 +43,7 @@
       this.root = document.getElementById("remote-host-root");
       if (!this.root) return;
 
-      document.title = "الميدان | ريموت المقدّم";
+      document.title = "تعليلة | ريموت المقدّم";
       document.body.classList.add("remote-host-mode");
       this._hideHostShell();
 

@@ -43,7 +43,7 @@
   const RANK_TIERS = Object.freeze([
     { level: 1, minXp: 0, nextXp: 100, title: "لاعب جديد", icon: "🌱" },
     { level: 2, minXp: 100, nextXp: 300, title: "متسابق نشيط", icon: "⚡" },
-    { level: 3, minXp: 300, nextXp: 700, title: "محترف ميدان", icon: "🔥" },
+    { level: 3, minXp: 300, nextXp: 700, title: "محترف تعليلة", icon: "🔥" },
     { level: 4, minXp: 700, nextXp: 1200, title: "أسطورة التحدي", icon: "👑" }
   ]);
 
@@ -654,7 +654,7 @@
           id: "first-step",
           icon: "🎯",
           name: "أول خطوة",
-          desc: "لعب أول جولة في منصة الميدان",
+          desc: "لعب أول جولة في منصة تعليلة",
           unlocked: totalSessions >= 1,
           progressText: `${Math.min(1, totalSessions)} / 1`
         },
@@ -670,7 +670,7 @@
           id: "challenge-addict",
           icon: "🔥",
           name: "مدمن تحديات",
-          desc: "إكمال 10 جولات عبر ألعاب الميدان",
+          desc: "إكمال 10 جولات عبر ألعاب تعليلة",
           unlocked: totalSessions >= 10,
           progressText: `${Math.min(10, totalSessions)} / 10`
         },

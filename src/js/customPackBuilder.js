@@ -1186,7 +1186,7 @@
           let msg = `✅ تم حفظ «${d.categoryName}» (${d.questions.length} ${gm.unitLabel}) في حسابك الخاص وهي جاهزة للعب فوراً في ${gm.shortLabel}!`;
           if (st.submitForPublic) {
             if (saveRes.submissionResult && saveRes.submissionResult.ok) {
-              msg += " كما تم إرسالها لإدارة الميدان لمراجعتها ونشرها للجميع 🌍.";
+              msg += " كما تم إرسالها لإدارة تعليلة لمراجعتها ونشرها للجميع 🌍.";
             } else if (saveRes.submissionResult && saveRes.submissionResult.requiresLogin) {
               msg += " (ملاحظة: لاقتراحها للنشر العام، سجّل الدخول بحساب جوجل ثم اضغط «🌍 اقتراح للعامة» بجانب الفئة).";
             }

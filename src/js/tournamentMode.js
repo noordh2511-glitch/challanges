@@ -121,7 +121,7 @@
 
       // مسودة الإعداد عند إنشاء بطولة جديدة
       this.draft = {
-        name: "بطولة الميدان الكبرى",
+        name: "بطولة تعليلة الكبرى",
         type: "knockout", // "knockout" | "league"
         teamCount: 4,
         matchFormat: "classic-6", // "classic-6" | "classic-4" | "blitz"
@@ -302,7 +302,7 @@
 
       this.tournament = {
         id: `trn_${Date.now().toString(36)}`,
-        name: (this.draft.name || "").trim().slice(0, 48) || "بطولة الميدان الكبرى",
+        name: (this.draft.name || "").trim().slice(0, 48) || "بطولة تعليلة الكبرى",
         type: this.draft.type,
         matchFormat: this.draft.matchFormat,
         createdAt: Date.now(),

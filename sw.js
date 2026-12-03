@@ -1,11 +1,11 @@
 /**
- * Service Worker لتطبيق «سين جيم» (Real PWA + Offline App Shell)
+ * Service Worker لتطبيق «تعليلة» (Real PWA + Offline App Shell)
  * - يخزّن كامل هيكل التطبيق (App Shell) للعمل 100% دون إنترنت
  * - NetworkFirst لبيانات Google Sheets مع استعادة فورية من الكاش عند انقطاع الشبكة
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v4.60.0";
+const CACHE_VERSION = "seen-jeem-v5.0.0";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -112,7 +112,9 @@ const APP_SHELL_URLS = [
   "./src/assets/icons/icon-192.png",
   "./src/assets/icons/icon-512.png",
   "./src/assets/brand/logo-comprehensive.webp",
+  "./src/assets/brand/logo-comprehensive.png",
   "./src/assets/brand/main-cover-bg.webp",
+  "./src/assets/brand/main-cover-bg.jpg",
   "./src/assets/brand/default-card-cover.webp"
 ];
 

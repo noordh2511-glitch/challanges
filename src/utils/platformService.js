@@ -1,5 +1,5 @@
 /**
- * خدمة المنصة الموحّدة لمنصة «الميدان» (meedanplay.app)
+ * خدمة المنصة الموحّدة لمنصة «تعليلة» (meedanplay.app)
  * - إدارة إعدادات الموقع والاتصال (appConfig/siteInfo) والربح/كليك (appConfig/monetization)
  * - إدارة رصيد الألعاب الخالية من الإعلانات (userCredits/{uid}/unlockedGames)
  * - طلبات الدفع عبر كليك (paymentRequests/{id})
@@ -24,13 +24,13 @@
     twitter: "",
     tiktok: "",
     facebook: "",
-    contactNote: "نسعد بتواصلك معنا لأي استفسار، ملاحظة، أو اقتراح لتطوير منصة «الميدان»."
+    contactNote: "نسعد بتواصلك معنا لأي استفسار، ملاحظة، أو اقتراح لتطوير منصة «تعليلة»."
   });
 
   const DEFAULT_MONETIZATION = Object.freeze({
     cliqAlias: "MEEDANPLAY",
     cliqBank: "البنك العربي",
-    cliqHolderName: "منصة الميدان",
+    cliqHolderName: "منصة تعليلة",
     adsenseClient: "ca-pub-8453095755766051",
     singleGamePrice: 0.5,
     pack5Price: 2.0,
@@ -850,7 +850,7 @@
       let emailDispatched = false;
       try {
         const fd = new FormData();
-        fd.append("_subject", `[الميدان] بلاغ مشكلة — ${cleanGame}`);
+        fd.append("_subject", `[تعليلة] بلاغ مشكلة — ${cleanGame}`);
         fd.append("_captcha", "false");
         fd.append("_template", "table");
         fd.append("اللعبة", cleanGame);
@@ -1485,7 +1485,7 @@
         sourceCustomId: sanitizeKey(entry.id || ""),
         submittedBy: {
           uid: user.uid,
-          name: String(user.displayName || user.email || "لاعب الميدان").trim().slice(0, 80),
+          name: String(user.displayName || user.email || "لاعب تعليلة").trim().slice(0, 80),
           email: String(user.email || "").trim().slice(0, 120)
         },
         gameMode: String(entry.gameMode || "jeopardy"),
@@ -1651,7 +1651,7 @@
         icon: String(merged.icon || "✨").trim().slice(0, 8),
         color: String(merged.color || "#06b6d4").trim().slice(0, 16),
         description: String(merged.description || "").trim().slice(0, 220),
-        submittedByName: String((merged.submittedBy && merged.submittedBy.name) || "مجتمع الميدان").trim().slice(0, 60),
+        submittedByName: String((merged.submittedBy && merged.submittedBy.name) || "مجتمع تعليلة").trim().slice(0, 60),
         questions,
         approvedAt: now,
         updatedAt: now,
@@ -1685,7 +1685,7 @@
           await set(ref(db, `userNotifications/${submitterUid}/${notifId}`), {
             id: notifId,
             type: "category_approved",
-            message: `🎉 تمت الموافقة على فئتك «${publicRecord.categoryName}» (${questions.length} عنصر) ونشرها لجميع لاعبي الميدان!`,
+            message: `🎉 تمت الموافقة على فئتك «${publicRecord.categoryName}» (${questions.length} عنصر) ونشرها لجميع لاعبي تعليلة!`,
             read: false,
             createdAt: now
           });
@@ -1826,7 +1826,7 @@
         icon: String(edited.icon || "✨").trim().slice(0, 8),
         color: String(edited.color || "#06b6d4").trim().slice(0, 16),
         description: String(edited.description || "").trim().slice(0, 220),
-        submittedByName: String(edited.submittedByName || "مجتمع الميدان").trim().slice(0, 60),
+        submittedByName: String(edited.submittedByName || "مجتمع تعليلة").trim().slice(0, 60),
         questions,
         approvedAt: Number(edited.approvedAt) || Date.now(),
         createdAt: Number(edited.createdAt) || Date.now(),
@@ -2023,7 +2023,7 @@
         icon: String(entry.icon || "✨").trim().slice(0, 8),
         color: String(entry.color || "#06b6d4").trim().slice(0, 16),
         description: String(entry.description || "").trim().slice(0, 220),
-        submittedByName: "إدارة الميدان",
+        submittedByName: "إدارة تعليلة",
         questions: entry.questions,
         approvedAt: now,
         createdAt: now,

@@ -1,16 +1,16 @@
 {
   "id": "./",
-  "name": "الميدان",
-  "short_name": "الميدان",
-  "description": "الميدان: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور.",
+  "name": "تعليلة",
+  "short_name": "تعليلة",
+  "description": "تعليلة: منصة ألعاب جماعية أونلاين تشمل التحدي الثقافي، برا السالفة، مافيا، وتحدي الجمهور.",
   "dir": "rtl",
   "lang": "ar",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0b1228",
-  "background_color": "#060b19",
+  "theme_color": "#111322",
+  "background_color": "#111322",
   "categories": ["games", "entertainment", "education"],
   "icons": [
     {

@@ -1,5 +1,5 @@
 /**
- * مركز «📚 إدارة الأسئلة» الكامل بملء الشاشة (Full-Page Questions & Categories Admin Studio — منصة الميدان)
+ * مركز «📚 إدارة الأسئلة» الكامل بملء الشاشة (Full-Page Questions & Categories Admin Studio — منصة تعليلة)
  * - يدمج إدارة جميع الفئات الرسمية (Live Overrides على Firebase) + طلبات فئات اللاعبين + الفئات المنشورة + الاستيراد المباشر بالذكاء الاصطناعي.
  * - محمي بصلاحيات الأدمن فقط (isAdmin + _assertAdmin + database.rules.json).
  * - 4 تبويبات رئيسية مع بحث وفلتر حسب اللعبة والمجموعة الرئيسية:
@@ -32,7 +32,7 @@
   ]);
 
   const BUILTIN_COVER_GALLERY = Object.freeze([
-    { label: "غلاف الميدان الشامل", url: DEFAULT_COVER },
+    { label: "غلاف تعليلة الشامل", url: DEFAULT_COVER },
     ...PLATFORM_GROUPS.map((g) => ({ label: g.label, url: g.cover }))
   ]);
 

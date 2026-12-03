@@ -3290,7 +3290,7 @@
           maintEl.setAttribute("role", "alertdialog");
           maintEl.innerHTML = `
             <div class="almaidan-maintenance-card">
-              <img src="src/assets/brand/logo-comprehensive.webp" alt="الميدان" width="84" height="84" style="border-radius:50%;object-fit:cover;border:2px solid rgba(251,191,36,0.6);" />
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="تعليلة" width="84" height="84" style="border-radius:50%;object-fit:cover;border:2px solid rgba(252,211,77,0.65);" />
               <h2>🛠️ المنصة في وضع الصيانة المؤقتة</h2>
               <p id="almaidan-maint-msg-text"></p>
               <button type="button" class="btn btn-secondary btn-sm" onclick="window.location.reload()">🔄 إعادة التحقق</button>
@@ -9236,7 +9236,7 @@
     });
 
     const lines = [
-      "🎯 نتائج مباراة «الميدان»",
+      "🎯 نتائج مباراة «تعليلة»",
       winnerLine,
       ...teamLines,
       `📊 إجمالي الأسئلة المحسومة: ${an.totalQuestions} • دقة الإجابة: ${an.overallAccuracy}%`
@@ -9886,7 +9886,7 @@
 
     const textEl = document.createElement("span");
     textEl.className = "toast-text";
-    textEl.textContent = "يتوفر تحديث جديد لتطبيق «الميدان»";
+    textEl.textContent = "يتوفر تحديث جديد لتطبيق «تعليلة»";
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -15615,7 +15615,7 @@
         if (!pwaManager) return;
         const res = await pwaManager.promptInstall();
         if (res.ok) {
-          showToast("📲 تم تثبيت تطبيق «الميدان» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
+          showToast("📲 تم تثبيت تطبيق «تعليلة» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
         }
       });
     }
@@ -16417,7 +16417,7 @@
           if (btnAuthGateRedirect) btnAuthGateRedirect.hidden = true;
           setAuthGateFeedback("", "");
           renderCloudSyncUI();
-          showToast("✨ أهلاً بك في الميدان! تم تسجيل الدخول بنجاح", "success");
+          showToast("✨ أهلاً بك في تعليلة! تم تسجيل الدخول بنجاح", "success");
         } else {
           if (btnAuthGateRedirect) btnAuthGateRedirect.hidden = !res.suggestRedirect;
           setAuthGateFeedback("warning", `⚠️ ${res.error || "تعذّر تسجيل الدخول حالياً."}`);

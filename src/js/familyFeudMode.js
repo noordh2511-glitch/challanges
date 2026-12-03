@@ -1,5 +1,5 @@
 /**
- * محرك وواجهة طور «تحدي الجمهور» الكامل (Family Feud — منصة الميدان)
+ * محرك وواجهة طور «تحدي الجمهور» الكامل (Family Feud — منصة تعليلة)
  * - 5 حزم موضوعية + شامل/عشوائي، مع دعم Google Sheets واستطلاعات الجمهور (Firebase)
  * - مواجهة الجرس (Face-Off Buzzer): عبر هواتف اللاعبين (Firebase runTransaction بالميلي ثانية) أو لوحة المفاتيح (A / L)
  * - نافذة اختيار «العب الجولة (Play)» أو «مرّر للخصم (Pass)» للفائز بالمواجهة
@@ -1461,7 +1461,7 @@
         <div class="bs-word-counter-bar">
           <span>📋 بنك الأسئلة (${escapeHtml(stats.sourceLabel)}): متبقي <strong>${stats.remaining}</strong> من <strong>${stats.total}</strong> • جولة سريعة: <strong>${stats.fastMoneyTotal}</strong></span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="ff-btn-open-survey" class="btn btn-amber btn-xxs">🗳️ شارك في استطلاع الميدان</button>
+            <button type="button" id="ff-btn-open-survey" class="btn btn-amber btn-xxs">🗳️ شارك في استطلاع تعليلة</button>
             <button type="button" id="ff-btn-reset-history" class="btn btn-ghost btn-xxs">🔄 تصفير السجل</button>
           </div>
         </div>

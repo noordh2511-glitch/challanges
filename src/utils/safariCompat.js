@@ -1,5 +1,5 @@
 /**
- * طبقة التوافق الشامل مع iOS Safari + معالج الأخطاء العام (Global ErrorBoundary) — منصة الميدان
+ * طبقة التوافق الشامل مع iOS Safari + معالج الأخطاء العام (Global ErrorBoundary) — منصة تعليلة
  * 1) generateId(): بديل آمن بالكامل لـ crypto.randomUUID() يعمل على جميع إصدارات Safari
  * 2) safeStorage: تغليف كامل لـ localStorage و sessionStorage داخل try/catch مع ذاكرة بديلة لوضع التصفح الخاص
  * 3) Unified AudioContext: تفعيل (window.AudioContext || window.webkitAudioContext) حصراً بعد أول تفاعل للمستخدم وداخل try/catch

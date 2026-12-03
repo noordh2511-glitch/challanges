@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>شروط الاستخدام | الميدان</title>
-  <meta name="description" content="شروط وأحكام استخدام منصة الميدان للألعاب الجماعية والتحدي (meedanplay.app)." />
+  <title>شروط الاستخدام | تعليلة</title>
+  <meta name="description" content="شروط وأحكام استخدام منصة تعليلة للألعاب الجماعية والتحدي (meedanplay.app)." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_AR" />
+  <meta property="og:site_name" content="تعليلة" />
   <meta property="og:url" content="https://meedanplay.app/terms" />
-  <meta property="og:title" content="شروط الاستخدام | الميدان" />
-  <meta property="og:description" content="الشروط والأحكام المنظّمة لاستخدام منصة الميدان." />
-  <meta name="theme-color" content="#0b1228" />
+  <meta property="og:title" content="شروط الاستخدام | تعليلة" />
+  <meta property="og:description" content="الشروط والأحكام المنظّمة لاستخدام منصة تعليلة." />
+  <meta property="og:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.jpg" />
+  <meta name="theme-color" content="#111322" />
   <link rel="canonical" href="https://meedanplay.app/terms" />
   <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
@@ -19,21 +21,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #060b19;
-      --card: rgba(15, 23, 42, 0.88);
-      --border: rgba(148, 163, 184, 0.22);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --accent: #38bdf8;
-      --gold: #fbbf24;
+      --bg: #111322;
+      --card: rgba(26, 29, 50, 0.92);
+      --border: rgba(252, 211, 77, 0.18);
+      --text: #F8FAFC;
+      --muted: #CBD5E1;
+      --accent: #FCD34D;
+      --gold: #F59E0B;
+      --gold-deep: #D97706;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       font-family: "Cairo", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(6, 182, 212, 0.18), transparent 45%),
-                  radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.14), transparent 45%),
+      background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.18), transparent 48%),
+                  radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.14), transparent 48%),
                   var(--bg);
       color: var(--text);
       line-height: 1.85;
@@ -54,8 +57,16 @@
       gap: 10px;
       font-size: 1.35rem;
       font-weight: 900;
-      color: var(--text);
+      color: var(--accent);
       text-decoration: none;
+    }
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(252, 211, 77, 0.55);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
     }
     .back-btn {
       display: inline-flex;
@@ -63,22 +74,23 @@
       gap: 8px;
       padding: 9px 18px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #e0f2fe;
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      color: #111322;
       text-decoration: none;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 0.92rem;
     }
+    .back-btn:hover { filter: brightness(1.08); }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 22px;
       padding: 28px 24px;
-      box-shadow: 0 22px 55px rgba(2, 6, 23, 0.55);
+      box-shadow: 0 22px 55px rgba(4, 6, 18, 0.62);
     }
-    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); font-weight: 900; color: #fff; }
-    .updated { margin: 0 0 24px; color: var(--gold); font-size: 0.9rem; font-weight: 700; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); font-weight: 900; color: var(--text); }
+    .updated { margin: 0 0 24px; color: var(--accent); font-size: 0.9rem; font-weight: 700; }
     h2 { margin: 26px 0 8px; font-size: 1.18rem; font-weight: 800; color: var(--accent); }
     p, li { color: var(--muted); font-size: 0.98rem; margin: 0 0 10px; }
     ul { padding-right: 20px; margin: 0 0 12px; }
@@ -93,14 +105,14 @@
       color: #94a3b8;
       font-size: 0.88rem;
     }
-    .footer a { color: #7dd3fc; text-decoration: none; font-weight: 700; }
+    .footer a { color: #FCD34D; text-decoration: none; font-weight: 700; }
     .footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header class="topbar">
-      <a href="/" class="brand"><span>🏟️</span><span>الميدان</span></a>
+      <a href="/" class="brand"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="36" height="36" /><span>تعليلة</span></a>
       <a href="/" class="back-btn">⬅️ العودة إلى الألعاب</a>
     </header>
 
@@ -109,12 +121,12 @@
       <p class="updated">آخر تحديث: 2026 • meedanplay.app</p>
 
       <p>
-        باستخدامك لمنصة <strong>«الميدان» (meedanplay.app)</strong> فإنك توافق على الالتزام بشروط الاستخدام التالية. يرجى قراءتها بعناية قبل اللعب.
+        باستخدامك لمنصة <strong>«تعليلة» (meedanplay.app)</strong> فإنك توافق على الالتزام بشروط الاستخدام التالية. يرجى قراءتها بعناية قبل اللعب.
       </p>
 
       <h2>1. الاستخدام المسموح للمنصة</h2>
       <ul>
-        <li>تُقدَّم منصة «الميدان» للاستخدام الترفيهي والثقافي الشخصي والجماعي بين الأصدقاء والعائلات.</li>
+        <li>تُقدَّم منصة «تعليلة» للاستخدام الترفيهي والثقافي الشخصي والجماعي بين الأصدقاء والعائلات.</li>
         <li>يُمنع استخدام أسماء لاعبين أو فرق أو محتوى مخصّص مسيء أو مخالف للآداب العامة داخل الغرف الجماعية.</li>
         <li>يُحظر محاولة تعطيل المنصة، أو التلاعب بالغرف الجماعية، أو استغلال الخدمات بصورة غير مشروعة.</li>
       </ul>
@@ -128,7 +140,7 @@
 
       <h2>3. الملكية الفكرية والمحتوى</h2>
       <p>
-        جميع التصاميم والألعاب وتنظيم الأسئلة والهوية البصرية لمنصة «الميدان» محمية بحقوق الملكية الفكرية ولا يجوز نسخها أو إعادة نشرها تجارياً دون إذن مسبق.
+        جميع التصاميم والألعاب وتنظيم الأسئلة والهوية البصرية لمنصة «تعليلة» محمية بحقوق الملكية الفكرية ولا يجوز نسخها أو إعادة نشرها تجارياً دون إذن مسبق.
       </p>
 
       <h2>4. إخلاء المسؤولية والتحديثات</h2>
@@ -137,7 +149,7 @@
       </p>
 
       <div class="footer">
-        <span>© 2026 الميدان</span>
+        <span>© 2026 تعليلة</span>
         <a href="/">الرئيسية</a>
         <a href="/how-to-play">طريقة اللعب</a>
         <a href="/privacy">سياسة الخصوصية</a>

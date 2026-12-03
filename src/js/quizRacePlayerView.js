@@ -57,7 +57,7 @@
       this.root = document.getElementById("quiz-race-player-root");
       if (!this.root) return;
 
-      document.title = "الميدان | تحدي الكل — هاتف اللاعب";
+      document.title = "تعليلة | تحدي الكل — هاتف اللاعب";
       document.body.classList.add("player-mobile-mode");
       document
         .querySelectorAll(
