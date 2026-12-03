@@ -102,6 +102,92 @@
     })();
   </script>
 
+  <!-- بوابة تسجيل الدخول الإجبارية + حالة التحقق من الجلسة (Mandatory Auth Gate) -->
+  <div id="auth-gate-screen" class="auth-gate-screen" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title" data-state="loading" hidden>
+    <div class="auth-gate-bg" aria-hidden="true"></div>
+    <div class="auth-gate-backdrop" aria-hidden="true"></div>
+    <div class="auth-gate-shell">
+      <!-- حالة التحقق المبدئية (تمنع وميض شاشة الدخول للاعب المسجّل مسبقاً) -->
+      <div id="auth-gate-loading" class="auth-gate-loading" aria-live="polite">
+        <div class="auth-gate-logo-ring auth-gate-logo-ring-sm">
+          <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار الميدان" width="74" height="74" />
+        </div>
+        <div class="auth-gate-spinner" aria-hidden="true"></div>
+        <p class="auth-gate-loading-text">جاري التحقق من جلسة حسابك...</p>
+      </div>
+
+      <!-- بطاقة تسجيل الدخول الإجبارية -->
+      <div id="auth-gate-card" class="auth-gate-card" hidden>
+        <div class="auth-gate-brand-header">
+          <div class="auth-gate-logo-ring">
+            <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار الميدان" width="84" height="84" />
+          </div>
+          <span class="auth-gate-pill">🏟️ منصة ألعاب الجمعات والتحدي</span>
+          <h1 id="auth-gate-title" class="auth-gate-title">أهلاً بك في <span class="brand-highlight">الميدان</span></h1>
+          <p class="auth-gate-subtitle">
+            سجّل دخولك للانطلاق في التحديات وحفظ مستواك وإحصائياتك وأوسمتك وفئاتك الخاصة تلقائياً من أي جهاز.
+          </p>
+        </div>
+
+        <div class="auth-gate-highlights" aria-hidden="true">
+          <span>🎯 9+ ألعاب جماعية</span>
+          <span>🤖 فئات بالذكاء الاصطناعي</span>
+          <span>☁️ حفظ سحابي تلقائي</span>
+        </div>
+
+        <label class="auth-remember-row" for="auth-gate-remember-me">
+          <input type="checkbox" id="auth-gate-remember-me" class="auth-remember-checkbox" checked />
+          <span class="auth-remember-check" aria-hidden="true"></span>
+          <span class="auth-remember-text">
+            <strong>حفظ معلومات التسجيل للدخول التلقائي في المرات القادمة</strong>
+            <small>عند إلغاء التفعيل تنتهي الجلسة تلقائياً فور إغلاق المتصفح</small>
+          </span>
+        </label>
+
+        <button type="button" id="btn-auth-gate-google" class="btn auth-gate-google-btn">
+          <svg class="auth-google-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5.04c1.64 0 3.12.56 4.28 1.66l3.2-3.2C17.52 1.68 14.98.6 12 .6 7.31.6 3.26 3.29 1.29 7.21l3.73 2.9C5.9 7.22 8.7 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"/>
+            <path fill="#FBBC05" d="M5.02 14.89A6.96 6.96 0 0 1 4.65 12c0-1 .17-1.97.37-2.89l-3.73-2.9A11.4 11.4 0 0 0 .6 12c0 1.84.44 3.58 1.21 5.12l3.21-2.23z"/>
+            <path fill="#34A853" d="M12 23.4c3.06 0 5.63-1.01 7.51-2.74l-3.71-2.88c-1.03.69-2.34 1.11-3.8 1.11-3.3 0-6.1-2.18-6.98-5.07l-3.73 2.9C3.26 20.71 7.31 23.4 12 23.4z"/>
+          </svg>
+          <span>تسجيل الدخول بحساب Google</span>
+        </button>
+
+        <button type="button" id="btn-auth-gate-redirect" class="btn btn-secondary btn-sm auth-gate-redirect-btn" hidden>
+          ↪️ المتابعة بتسجيل الدخول المباشر
+        </button>
+
+        <div id="auth-gate-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
+
+        <p class="auth-gate-footnote">
+          🔒 دخول آمن عبر حساب Google • نحفظ فقط اسمك وبريدك وإحصائيات اللعب
+        </p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      try {
+        var gate = document.getElementById("auth-gate-screen");
+        if (!gate) return;
+        var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
+        var isCompanion = /[?&]mode=/.test(window.location.search || "");
+        if (!isBot && !isCompanion) {
+          gate.hidden = false;
+          gate.setAttribute("data-state", "loading");
+          document.documentElement.classList.add("auth-gate-locked");
+          // ضبط حالة مربع «تذكّرني» من التفضيل المحفوظ
+          var cb = document.getElementById("auth-gate-remember-me");
+          if (cb) {
+            var rem = window.localStorage && window.localStorage.getItem("almaidan_auth_remember_me_v1");
+            cb.checked = rem === null ? true : (rem !== "0" && rem !== "false");
+          }
+        }
+      } catch (_e) {}
+    })();
+  </script>
+
   <!-- إشعارات سريعة -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <!-- طبقة قصاصات احتفالية خفيفة لنجاح السرقة -->
@@ -3483,6 +3569,13 @@
         <p class="auth-welcome-desc">
           سجّل دخولك لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
         </p>
+        <label class="auth-remember-row auth-remember-row-compact" for="auth-modal-remember-me">
+          <input type="checkbox" id="auth-modal-remember-me" class="auth-remember-checkbox" checked />
+          <span class="auth-remember-check" aria-hidden="true"></span>
+          <span class="auth-remember-text">
+            <strong>حفظ معلومات التسجيل للدخول التلقائي في المرات القادمة</strong>
+          </span>
+        </label>
         <button type="button" id="btn-auth-google-signin" class="btn btn-primary btn-lg auth-google-btn">
           <span>🔐</span>
           <span>المتابعة بحساب Google</span>
@@ -3491,9 +3584,6 @@
           ↪️ تسجيل الدخول المباشر
         </button>
         <div id="auth-login-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
-        <button type="button" id="btn-auth-continue-guest" class="btn btn-ghost btn-sm">
-          المتابعة كزائر (الحفظ على هذا الجهاز فقط)
-        </button>
       </div>
     </div>
   </div>
@@ -3660,6 +3750,7 @@
   <script src="src/js/customPackBuilder.js"></script>
   <script src="src/js/howToPlayPage.js"></script>
   <script src="src/js/heroCarousel.js"></script>
+  <script src="src/js/playerProfileModal.js"></script>
   <script src="src/utils/gameStageGuard.js"></script>
   <script src="src/js/app.js"></script>
 </body>

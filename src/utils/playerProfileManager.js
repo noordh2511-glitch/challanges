@@ -1,15 +1,15 @@
 /**
- * مدير بروفايل اللاعبين الموحّد (Player Profile Manager — Pack 16)
- * - يدعم اللاعب الزائر محلياً واللاعب المسجّل بحساب Google عبر /users/{uid}/profile
+ * مدير بروفايل اللاعبين الموحّد (Player Profile Manager — Pack 16 / v2)
+ * - يدعم الحساب المسجّل بحساب Google عبر /users/{uid}/profile مع الحفاظ الكامل على البيانات المحلية
  * - بيانات قابلة للتعديل: الاسم المعروض، اللقب، الصورة الرمزية (صورة Google أو 16 أفاتاراً)،
- *   لون الإطار المفضّل، وتفضيلات الثيم والصوت.
- * - لوحة إحصائيات شاملة وأوسمة (Badges) تُفتح تلقائياً عبر جميع الألعاب.
- * - تعبئة تلقائية للاسم والأفاتار عند دخول غرف اللعب بالهواتف.
+ *   لون الإطار المفضّل، وتفضيلات الثيم والصوت والاهتزاز (Haptics).
+ * - حساب تلقائي للمستوى واللقب (Rank & XP)، آخر 10 جولات، والأوسمة التحفيزية الـ 6 عبر جميع الألعاب.
  */
 (function () {
   "use strict";
 
   const PROFILE_STORAGE_KEY = "seen-jeem-profile-v1";
+  const HAPTICS_STORAGE_KEY = "almaidan_haptics_enabled_v1";
 
   const AVATAR_PRESETS = Object.freeze([
     "🎯", "🦁", "🦊", "🐺",
@@ -40,6 +40,13 @@
     "عاشق التحدي"
   ]);
 
+  const RANK_TIERS = Object.freeze([
+    { level: 1, minXp: 0, nextXp: 100, title: "لاعب جديد", icon: "🌱" },
+    { level: 2, minXp: 100, nextXp: 300, title: "متسابق نشيط", icon: "⚡" },
+    { level: 3, minXp: 300, nextXp: 700, title: "محترف ميدان", icon: "🔥" },
+    { level: 4, minXp: 700, nextXp: 1200, title: "أسطورة التحدي", icon: "👑" }
+  ]);
+
   function normalizeArabicKey(str) {
     if (typeof str !== "string") return "";
     return str
@@ -49,6 +56,49 @@
       .replace(/[أإآ]/g, "ا")
       .toLowerCase();
   }
+
+  function loadHapticsEnabled() {
+    try {
+      const raw = localStorage.getItem(HAPTICS_STORAGE_KEY);
+      if (raw === null || raw === undefined) return true;
+      return raw !== "0" && raw !== "false";
+    } catch (_err) {
+      return true;
+    }
+  }
+
+  function saveHapticsEnabled(enabled) {
+    try {
+      localStorage.setItem(HAPTICS_STORAGE_KEY, enabled ? "1" : "0");
+    } catch (_err) {}
+  }
+
+  // أداة موحّدة للاهتزاز (Haptics) محترمة لإعدادات اللاعب
+  const HapticsHelper = {
+    isEnabled() {
+      return loadHapticsEnabled();
+    },
+    setEnabled(val) {
+      const next = Boolean(val);
+      saveHapticsEnabled(next);
+      if (window.SeenJeemProfile && typeof window.SeenJeemProfile.updateProfile === "function") {
+        window.SeenJeemProfile.updateProfile({ hapticsEnabled: next });
+      }
+      if (next) this.vibrate(25);
+      return next;
+    },
+    vibrate(pattern = 25) {
+      if (!loadHapticsEnabled()) return false;
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate(pattern);
+          return true;
+        }
+      } catch (_err) {}
+      return false;
+    }
+  };
+  window.AlMaidanHaptics = HapticsHelper;
 
   function createDefaultProfile() {
     return {
@@ -60,6 +110,7 @@
       accentColor: "#22d3ee",
       preferredTheme: "dark-glass",
       soundEnabled: true,
+      hapticsEnabled: loadHapticsEnabled(),
       updatedAt: 0
     };
   }
@@ -96,6 +147,8 @@
       : fallback.preferredTheme;
     const soundEnabled =
       src.soundEnabled !== undefined ? Boolean(src.soundEnabled) : fallback.soundEnabled;
+    const hapticsEnabled =
+      src.hapticsEnabled !== undefined ? Boolean(src.hapticsEnabled) : fallback.hapticsEnabled !== false;
     const updatedAt = Number.isFinite(Number(src.updatedAt)) ? Number(src.updatedAt) : Date.now();
 
     return {
@@ -107,7 +160,62 @@
       accentColor,
       preferredTheme,
       soundEnabled,
+      hapticsEnabled,
       updatedAt
+    };
+  }
+
+  function computeRankFromXp(xp) {
+    const safeXp = Math.max(0, Math.floor(Number(xp) || 0));
+    if (safeXp < 100) {
+      return {
+        level: 1,
+        levelTitle: RANK_TIERS[0].title,
+        levelIcon: RANK_TIERS[0].icon,
+        nextRankTitle: RANK_TIERS[1].title,
+        xp: safeXp,
+        nextRankXp: 100,
+        remainingXp: 100 - safeXp,
+        progressPct: Math.min(100, Math.round((safeXp / 100) * 100))
+      };
+    }
+    if (safeXp < 300) {
+      return {
+        level: 2,
+        levelTitle: RANK_TIERS[1].title,
+        levelIcon: RANK_TIERS[1].icon,
+        nextRankTitle: RANK_TIERS[2].title,
+        xp: safeXp,
+        nextRankXp: 300,
+        remainingXp: 300 - safeXp,
+        progressPct: Math.min(100, Math.round(((safeXp - 100) / 200) * 100))
+      };
+    }
+    if (safeXp < 700) {
+      return {
+        level: 3,
+        levelTitle: RANK_TIERS[2].title,
+        levelIcon: RANK_TIERS[2].icon,
+        nextRankTitle: RANK_TIERS[3].title,
+        xp: safeXp,
+        nextRankXp: 700,
+        remainingXp: 700 - safeXp,
+        progressPct: Math.min(100, Math.round(((safeXp - 300) / 400) * 100))
+      };
+    }
+    const extraLevels = Math.floor((safeXp - 700) / 400);
+    const level = 4 + extraLevels;
+    const tierBase = 700 + extraLevels * 400;
+    const tierNext = tierBase + 400;
+    return {
+      level,
+      levelTitle: RANK_TIERS[3].title,
+      levelIcon: RANK_TIERS[3].icon,
+      nextRankTitle: `أسطورة المستوى ${level + 1}`,
+      xp: safeXp,
+      nextRankXp: tierNext,
+      remainingXp: tierNext - safeXp,
+      progressPct: Math.min(100, Math.round(((safeXp - tierBase) / 400) * 100))
     };
   }
 
@@ -152,7 +260,7 @@
     }
 
     /**
-     * تحديث بيانات البروفايل محلياً وجدولة حفظها في حساب اللاعب إن كان مسجّلاً
+     * تحديث بيانات البروفايل محلياً وجدولة حفظها في حساب اللاعب
      */
     updateProfile(patch = {}, { syncRemote = true } = {}) {
       const next = sanitizeProfile(
@@ -164,6 +272,7 @@
         this._profile
       );
       this._profile = next;
+      saveHapticsEnabled(next.hapticsEnabled !== false);
       this._saveLocal();
       this._emit();
 
@@ -199,7 +308,6 @@
           local
         );
       } else {
-        // أول تسجيل دخول بحساب Google: نعبّئ الاسم وصورة Google افتراضياً إذا كان البروفايل لا يزال افتراضياً
         const isStillDefault = !local.updatedAt || local.displayName === "لاعب جديد";
         this._profile = sanitizeProfile(
           {
@@ -213,13 +321,14 @@
         );
       }
 
+      saveHapticsEnabled(this._profile.hapticsEnabled !== false);
       this._saveLocal();
       this._emit();
       return this.getProfile();
     }
 
     /**
-     * هوية التعبئة التلقائية للغرف والألعاب (تُستخدم في ?mode=bara-player و ?mode=mafia-player و ?mode=player)
+     * هوية التعبئة التلقائية للغرف والألعاب
      */
     getRoomIdentity() {
       const p = this._profile;
@@ -235,7 +344,7 @@
     }
 
     /**
-     * حساب إحصائيات اللاعب الموحّدة ومستواه والأوسمة عبر جميع الألعاب
+     * حساب إحصائيات اللاعب الموحّدة، مستواه، آخر 10 جولات، والأوسمة عبر جميع الألعاب
      */
     computePlayerStats() {
       const profileId =
@@ -245,19 +354,52 @@
       const archive = window.SeenJeemArchiveStore;
       const myKey = normalizeArabicKey(this._profile.displayName);
 
-      // 1) إحصائيات سين جيم
-      const sjMatches = archive && typeof archive.getForProfile === "function" ? archive.getForProfile(profileId, "all") : [];
-      const sjHof = archive && typeof archive.computeHallOfFame === "function" ? archive.computeHallOfFame(profileId) : null;
-      const sjTotal = sjMatches.length;
-      let sjWins = 0;
-      let sjTopScore = (sjHof && sjHof.records && sjHof.records.highestScore && sjHof.records.highestScore.score) || 0;
-      sjMatches.forEach((m) => {
-        if (!m.isDraw && Array.isArray(m.winnerNames)) {
-          if (myKey && m.winnerNames.some((w) => normalizeArabicKey(w) === myKey)) sjWins += 1;
-        }
-      });
+      // 1) مباريات الأرشيف العام (classic / blitz / charades / feud)
+      const allArchiveMatches =
+        archive && typeof archive.getForProfile === "function" ? archive.getForProfile(profileId, "all") : [];
+
+      const classicMatches = allArchiveMatches.filter((m) => m.mode === "classic");
+      const blitzMatches = allArchiveMatches.filter((m) => m.mode === "blitz");
+      const feudMatches = allArchiveMatches.filter((m) => m.mode === "feud");
+      const charadesMatches = allArchiveMatches.filter((m) => m.mode === "charades");
+
+      const evalMatchList = (list) => {
+        let wins = 0;
+        let topScore = 0;
+        let pointsSum = 0;
+        list.forEach((m) => {
+          const teams = Array.isArray(m.teams) ? m.teams : [];
+          let bestInMatch = 0;
+          teams.forEach((t) => {
+            const sc = Math.max(0, Number(t.score) || 0);
+            if (sc > bestInMatch) bestInMatch = sc;
+          });
+          if (bestInMatch > topScore) topScore = bestInMatch;
+
+          const myTeam = myKey ? teams.find((t) => normalizeArabicKey(t.name) === myKey) : null;
+          pointsSum += myTeam ? Math.max(0, Number(myTeam.score) || 0) : bestInMatch;
+
+          if (!m.isDraw && Array.isArray(m.winnerNames) && m.winnerNames.length > 0) {
+            if (myKey && m.winnerNames.some((w) => normalizeArabicKey(w) === myKey)) {
+              wins += 1;
+            } else if (!myTeam && teams.length === 1 && bestInMatch > 0) {
+              wins += 1;
+            }
+          }
+        });
+        return { matches: list.length, wins, topScore, pointsSum };
+      };
+
+      const sjClassic = evalMatchList(classicMatches);
+      const blitzStats = evalMatchList(blitzMatches);
+      const feudStats = evalMatchList(feudMatches);
+      const charadesStats = evalMatchList(charadesMatches);
 
       // 2) إحصائيات برا السالفة
+      const baraRoundsRaw =
+        archive && typeof archive.getAllBaraSalfaRounds === "function"
+          ? archive.getAllBaraSalfaRounds().filter((r) => (r.profileId || "default") === profileId)
+          : [];
       const baraHof =
         archive && typeof archive.computeBaraSalfaHallOfFame === "function"
           ? archive.computeBaraSalfaHallOfFame(profileId)
@@ -276,24 +418,43 @@
           : 0;
       const baraCorrectVotes = myBaraRow ? myBaraRow.correctVotes : 0;
       const baraCorrectGuesses = myBaraRow ? myBaraRow.correctGuesses : 0;
+      const baraWins = baraCorrectVotes + baraCorrectGuesses;
+      const baraPoints = myBaraRow ? Math.max(0, Number(myBaraRow.totalPoints) || 0) : baraRounds * 100;
 
       // 3) إحصائيات المافيا
+      const mafiaSessionsRaw =
+        archive && typeof archive.getAllMafiaSessions === "function"
+          ? archive.getAllMafiaSessions().filter((s) => (s.profileId || "default") === profileId)
+          : [];
       const mafiaHof =
         archive && typeof archive.computeMafiaHallOfFame === "function"
           ? archive.computeMafiaHallOfFame(profileId)
           : { totalSessions: 0, summary: {}, leaderboard: [] };
       const myMafiaRow = (mafiaHof.leaderboard || []).find((r) => r.key === myKey) || null;
       const mafiaSessions = myMafiaRow ? myMafiaRow.sessions : mafiaHof.totalSessions;
-      const mafiaWins = myMafiaRow
-        ? myMafiaRow.totalWins
-        : (mafiaHof.summary ? (mafiaHof.summary.mafiaWins || 0) + (mafiaHof.summary.citizenWins || 0) : 0);
-      const mafiaWinRate = myMafiaRow
-        ? myMafiaRow.winRate
-        : mafiaSessions > 0
-          ? Math.round((mafiaWins / mafiaSessions) * 100)
-          : 0;
+      const mafiaWins = myMafiaRow ? myMafiaRow.totalWins : 0;
+      const mafiaWinRate = myMafiaRow ? myMafiaRow.winRate : 0;
 
-      // 4) إحصائيات تحدي الصوت
+      // 4) إحصائيات تحدي الكل
+      const qrSessionsRaw =
+        archive && typeof archive.getAllQuizRaceSessions === "function"
+          ? archive.getAllQuizRaceSessions().filter((s) => (s.profileId || "default") === profileId)
+          : [];
+      const qrHof =
+        archive && typeof archive.computeQuizRaceHallOfFame === "function"
+          ? archive.computeQuizRaceHallOfFame(profileId)
+          : { totalRaces: 0, leaderboard: [] };
+      const myQrRow = (qrHof.leaderboard || []).find((r) => r.key === myKey) || null;
+      const qrRaces = myQrRow ? myQrRow.races : qrHof.totalRaces;
+      const qrWins = myQrRow ? myQrRow.wins : 0;
+      const qrTopScore = myQrRow
+        ? myQrRow.bestScore
+        : qrHof.records && qrHof.records.highestScore
+          ? qrHof.records.highestScore.score
+          : 0;
+      const qrPoints = myQrRow ? Math.max(0, Number(myQrRow.totalScore) || 0) : 0;
+
+      // 5) إحصائيات تحدي الصوت
       let audioClipsPlayed = 0;
       try {
         const rawAudioHist = localStorage.getItem("audio-challenge-history-v1");
@@ -302,105 +463,271 @@
           if (Array.isArray(arr)) audioClipsPlayed = arr.length;
         }
       } catch (_err) {}
+      const audioRounds = audioClipsPlayed > 0 ? Math.ceil(audioClipsPlayed / 5) : 0;
 
-      // 5) إحصائيات تحدي الكل
-      const qrHof =
-        archive && typeof archive.computeQuizRaceHallOfFame === "function"
-          ? archive.computeQuizRaceHallOfFame(profileId)
-          : { totalRaces: 0, leaderboard: [] };
-      const myQrRow = (qrHof.leaderboard || []).find((r) => r.key === myKey) || null;
-      const qrRaces = myQrRow ? myQrRow.races : qrHof.totalRaces;
-      const qrWins = myQrRow ? myQrRow.wins : 0;
-      const qrTopScore = myQrRow ? myQrRow.bestScore : (qrHof.records && qrHof.records.highestScore ? qrHof.records.highestScore.score : 0);
+      // 6) مساهمات اللاعب المعتمدة (لوسام «صانع محتوى»)
+      const platform = window.AlMaidanPlatform;
+      const mySubmissions = platform && typeof platform.getMySubmissions === "function" ? platform.getMySubmissions() : [];
+      const approvedBySub = mySubmissions.filter((s) => s && s.status === "approved").length;
+      const notifApproved =
+        platform && typeof platform.getNotifications === "function"
+          ? platform.getNotifications().filter((n) => n && n.type === "category_approved").length
+          : 0;
+      const approvedSubmissionsCount = Math.max(approvedBySub, notifApproved);
 
-      const totalSessions =
-        sjTotal +
-        baraHof.totalRounds +
-        mafiaHof.totalSessions +
-        qrHof.totalRaces +
-        (audioClipsPlayed > 0 ? Math.ceil(audioClipsPlayed / 5) : 0);
-      const totalWins = sjWins + (myMafiaRow ? myMafiaRow.totalWins : 0) + baraCorrectVotes + qrWins;
-
-      // حساب المستوى (يتصاعد كل 3 جلسات)
-      const level = Math.max(1, Math.floor(totalSessions / 3) + 1);
-      const progressIntoLevel = totalSessions % 3;
-      const progressPct = Math.round((progressIntoLevel / 3) * 100);
-      const levelNames = [
-        "مبتدئ السهرات",
-        "لاعب نشيط",
-        "منافس قوي",
-        "خبير التحديات",
-        "نجم المجالس",
-        "أسطورة الميدان"
+      // 7) المجاميع الكبرى + اللعبة الأكثر لعباً + عدد الألعاب المختلفة
+      const gameCounts = [
+        { id: "classic", name: "التحدي الثقافي", icon: "🎯", count: sjClassic.matches },
+        { id: "feud", name: "تحدي الجمهور", icon: "👥", count: feudStats.matches },
+        { id: "bara", name: "مين برا السالفة", icon: "🕵️", count: baraHof.totalRounds },
+        { id: "blitz", name: "جولة البرق", icon: "⚡", count: blitzStats.matches },
+        { id: "mafia", name: "المافيا", icon: "🕶️", count: mafiaHof.totalSessions },
+        { id: "quiz_race", name: "تحدي الكل", icon: "🏁", count: qrHof.totalRaces },
+        { id: "charades", name: "من غير كلام", icon: "🎭", count: charadesStats.matches },
+        { id: "audio", name: "تحدي الصوت", icon: "🎵", count: audioRounds }
       ];
-      const levelTitle = levelNames[Math.min(levelNames.length - 1, level - 1)];
 
-      // الأوسمة (Badges)
+      const totalSessions = gameCounts.reduce((acc, g) => acc + g.count, 0);
+      const distinctGamesPlayed = gameCounts.filter((g) => g.count > 0).length;
+      const sortedMostPlayed = gameCounts.slice().sort((a, b) => b.count - a.count);
+      const mostPlayedGame =
+        sortedMostPlayed[0] && sortedMostPlayed[0].count > 0
+          ? sortedMostPlayed[0]
+          : { id: "", name: "لم تبدأ بعد", icon: "🎮", count: 0 };
+
+      const totalWins =
+        sjClassic.wins +
+        blitzStats.wins +
+        feudStats.wins +
+        charadesStats.wins +
+        baraWins +
+        mafiaWins +
+        qrWins;
+
+      const totalPoints =
+        sjClassic.pointsSum +
+        blitzStats.pointsSum +
+        feudStats.pointsSum +
+        charadesStats.pointsSum +
+        baraPoints +
+        qrPoints +
+        audioClipsPlayed * 50;
+
+      const diamonds = platform && typeof platform.getUnlockedGames === "function" ? platform.getUnlockedGames() : 0;
+
+      // حساب المستوى واللقب التلقائي (Rank & XP)
+      const xp = totalSessions * 25 + totalWins * 40 + Math.floor(totalPoints / 200);
+      const rank = computeRankFromXp(xp);
+
+      // بناء قائمة آخر 10 جولات موحّدة عبر جميع الألعاب
+      const recentFeed = [];
+
+      allArchiveMatches.forEach((m) => {
+        const modeMeta =
+          m.mode === "feud"
+            ? { id: "feud", name: "تحدي الجمهور", icon: "👥" }
+            : m.mode === "blitz"
+              ? { id: "blitz", name: "جولة البرق", icon: "⚡" }
+              : m.mode === "charades"
+                ? { id: "charades", name: "من غير كلام", icon: "🎭" }
+                : { id: "classic", name: "التحدي الثقافي", icon: "🎯" };
+        const teams = Array.isArray(m.teams) ? m.teams : [];
+        const sortedTeams = teams.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+        const topTeam = sortedTeams[0];
+        const scoreText =
+          sortedTeams.length >= 2
+            ? `${sortedTeams[0].score} - ${sortedTeams[1].score}`
+            : `${topTeam ? topTeam.score : 0} نقطة`;
+
+        let resultType = "done";
+        let resultLabel = "مكتملة";
+        if (m.isDraw) {
+          resultType = "draw";
+          resultLabel = "تعادل";
+        } else if (myKey && Array.isArray(m.winnerNames) && m.winnerNames.some((w) => normalizeArabicKey(w) === myKey)) {
+          resultType = "win";
+          resultLabel = "فوز";
+        } else if (myKey && teams.some((t) => normalizeArabicKey(t.name) === myKey)) {
+          resultType = "loss";
+          resultLabel = "خسارة";
+        } else if (topTeam && topTeam.name) {
+          resultType = "win";
+          resultLabel = `فوز ${topTeam.name.slice(0, 14)}`;
+        }
+
+        recentFeed.push({
+          id: m.matchId,
+          gameId: modeMeta.id,
+          gameName: modeMeta.name,
+          gameIcon: modeMeta.icon,
+          playedAt: Number(m.playedAt) || 0,
+          scoreText,
+          subtitle: sortedTeams.map((t) => t.name).slice(0, 2).join(" × "),
+          resultType,
+          resultLabel
+        });
+      });
+
+      baraRoundsRaw.forEach((r) => {
+        const players = Array.isArray(r.players) ? r.players : [];
+        const me = myKey ? players.find((p) => normalizeArabicKey(p.name) === myKey) : null;
+        let resultType = "done";
+        let resultLabel = "مكتملة";
+        let scoreText = `${players.length} لاعبين`;
+        if (me) {
+          scoreText = `${me.points || 0} نقطة`;
+          if (me.correctVote || me.correctGuess) {
+            resultType = "win";
+            resultLabel = "فوز";
+          } else {
+            resultType = "loss";
+            resultLabel = "خسارة";
+          }
+        }
+        recentFeed.push({
+          id: r.roundId,
+          gameId: "bara",
+          gameName: "مين برا السالفة",
+          gameIcon: "🕵️",
+          playedAt: Number(r.playedAt) || 0,
+          scoreText,
+          subtitle: r.categoryName || "جولة جماعية",
+          resultType,
+          resultLabel
+        });
+      });
+
+      mafiaSessionsRaw.forEach((s) => {
+        const players = Array.isArray(s.players) ? s.players : [];
+        const me = myKey ? players.find((p) => normalizeArabicKey(p.name) === myKey) : null;
+        let resultType = "done";
+        let resultLabel = s.winnerFaction === "mafia" ? "فوز المافيا" : "فوز المواطنين";
+        if (me) {
+          resultType = me.won ? "win" : "loss";
+          resultLabel = me.won ? "فوز" : "خسارة";
+        }
+        recentFeed.push({
+          id: s.sessionId,
+          gameId: "mafia",
+          gameName: "المافيا",
+          gameIcon: "🕶️",
+          playedAt: Number(s.playedAt) || 0,
+          scoreText: `${players.length} لاعبين`,
+          subtitle: s.winnerFaction === "mafia" ? "انتصار المافيا" : "انتصار المواطنين",
+          resultType,
+          resultLabel
+        });
+      });
+
+      qrSessionsRaw.forEach((s) => {
+        const players = Array.isArray(s.players) ? s.players : [];
+        const me = myKey ? players.find((p) => normalizeArabicKey(p.name) === myKey) : null;
+        const top = players.slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+        let resultType = "done";
+        let resultLabel = "مكتملة";
+        let scoreText = top ? `${top.score} نقطة` : `${players.length} لاعبين`;
+        if (me) {
+          scoreText = `${me.score || 0} نقطة`;
+          resultType = me.won ? "win" : "loss";
+          resultLabel = me.won ? "فوز" : "خسارة";
+        }
+        recentFeed.push({
+          id: s.raceId,
+          gameId: "quiz_race",
+          gameName: "تحدي الكل",
+          gameIcon: "🏁",
+          playedAt: Number(s.playedAt) || 0,
+          scoreText,
+          subtitle: `${players.length} متسابقين`,
+          resultType,
+          resultLabel
+        });
+      });
+
+      const recentRounds = recentFeed
+        .sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0))
+        .slice(0, 10);
+
+      // الأوسمة التحفيزية الـ 6 المطلوبة (تُفتح تلقائياً)
       const badges = [
         {
-          id: "strong-start",
+          id: "first-step",
           icon: "🎯",
-          name: "بداية قوية",
-          desc: "أكمل أول جلسة لعب",
-          unlocked: totalSessions >= 1
+          name: "أول خطوة",
+          desc: "لعب أول جولة في منصة الميدان",
+          unlocked: totalSessions >= 1,
+          progressText: `${Math.min(1, totalSessions)} / 1`
         },
         {
-          id: "hawk-eye",
-          icon: "🔍",
-          name: "عين الصقر",
-          desc: "اكشف المتسلّل في برا السالفة أو المافيا",
-          unlocked:
-            baraCorrectVotes >= 1 ||
-            baraDetectRate >= 50 ||
-            (mafiaHof.summary && (mafiaHof.summary.detectiveHits || 0) >= 1)
-        },
-        {
-          id: "master-disguise",
-          icon: "🎭",
-          name: "سيد التمويه",
-          desc: "خمّن الكلمة كمتسلّل أو فُز كأحد أفراد المافيا",
-          unlocked:
-            baraCorrectGuesses >= 1 ||
-            (myMafiaRow && myMafiaRow.mafiaWins >= 1) ||
-            (mafiaHof.summary && (mafiaHof.summary.mafiaWins || 0) >= 1)
-        },
-        {
-          id: "night-champion",
+          id: "round-champion",
           icon: "🏆",
-          name: "بطل السهرات",
-          desc: "حقّق 3 انتصارات أو أكثر",
-          unlocked: totalWins >= 3 || sjTotal >= 3
+          name: "بطل الجولة",
+          desc: "تحقيق أول فوز في أي لعبة",
+          unlocked: totalWins >= 1,
+          progressText: `${Math.min(1, totalWins)} / 1`
         },
         {
-          id: "golden-ear",
-          icon: "🎵",
-          name: "أذن موسيقية",
-          desc: "خض تحدي 5 مقاطع صوتية",
-          unlocked: audioClipsPlayed >= 5
+          id: "challenge-addict",
+          icon: "🔥",
+          name: "مدمن تحديات",
+          desc: "إكمال 10 جولات عبر ألعاب الميدان",
+          unlocked: totalSessions >= 10,
+          progressText: `${Math.min(10, totalSessions)} / 10`
         },
         {
-          id: "veteran",
-          icon: "⭐",
-          name: "لاعب مخضرم",
-          desc: "أكمل 10 جلسات لعب",
-          unlocked: totalSessions >= 10
+          id: "content-creator",
+          icon: "✨",
+          name: "صانع محتوى",
+          desc: "قبول ونشر أول فئة مقترحة للجميع",
+          unlocked: approvedSubmissionsCount >= 1,
+          progressText: `${Math.min(1, approvedSubmissionsCount)} / 1`
+        },
+        {
+          id: "feud-expert",
+          icon: "👥",
+          name: "خبير تحدي الجمهور",
+          desc: "لعب 5 جولات في تحدي الجمهور",
+          unlocked: feudStats.matches >= 5,
+          progressText: `${Math.min(5, feudStats.matches)} / 5`
+        },
+        {
+          id: "multi-talented",
+          icon: "🌟",
+          name: "متعدد المواهب",
+          desc: "تجربة 3 ألعاب مختلفة على الأقل",
+          unlocked: distinctGamesPlayed >= 3,
+          progressText: `${Math.min(3, distinctGamesPlayed)} / 3`
         }
       ];
 
       return {
         totalSessions,
         totalWins,
-        level,
-        levelTitle,
-        progressPct,
-        nextLevelRemaining: 3 - progressIntoLevel,
+        totalPoints,
+        diamonds,
+        mostPlayedGame,
+        distinctGamesPlayed,
+        approvedSubmissionsCount,
+        level: rank.level,
+        levelTitle: rank.levelTitle,
+        levelIcon: rank.levelIcon,
+        nextRankTitle: rank.nextRankTitle,
+        xp: rank.xp,
+        nextRankXp: rank.nextRankXp,
+        remainingXp: rank.remainingXp,
+        progressPct: rank.progressPct,
+        nextLevelRemaining: rank.remainingXp,
         games: {
-          seenJeem: { matches: sjTotal, wins: sjWins, topScore: sjTopScore },
-          baraSalfa: { rounds: baraRounds, detectRate: baraDetectRate, guessRate: baraGuessRate },
-          mafia: { sessions: mafiaSessions, winRate: mafiaWinRate },
-          audioChallenge: { clipsPlayed: audioClipsPlayed },
-          quizRace: { races: qrRaces, wins: qrWins, topScore: qrTopScore }
+          seenJeem: { matches: sjClassic.matches, wins: sjClassic.wins, topScore: sjClassic.topScore },
+          feud: { matches: feudStats.matches, wins: feudStats.wins, topScore: feudStats.topScore },
+          baraSalfa: { rounds: baraRounds, detectRate: baraDetectRate, guessRate: baraGuessRate, wins: baraWins },
+          blitz: { matches: blitzStats.matches, wins: blitzStats.wins, topScore: blitzStats.topScore },
+          mafia: { sessions: mafiaSessions, wins: mafiaWins, winRate: mafiaWinRate },
+          quizRace: { races: qrRaces, wins: qrWins, topScore: qrTopScore },
+          charades: { matches: charadesStats.matches, wins: charadesStats.wins },
+          audioChallenge: { clipsPlayed: audioClipsPlayed, rounds: audioRounds }
         },
+        recentRounds,
         badges
       };
     }
@@ -409,10 +736,13 @@
   window.SeenJeemProfile = new PlayerProfileManager();
   window.SeenJeemProfileUtils = {
     PROFILE_STORAGE_KEY,
+    HAPTICS_STORAGE_KEY,
     AVATAR_PRESETS,
     COLOR_PRESETS,
     TITLE_PRESETS,
+    RANK_TIERS,
     createDefaultProfile,
-    sanitizeProfile
+    sanitizeProfile,
+    computeRankFromXp
   };
 })();

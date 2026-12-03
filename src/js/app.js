@@ -10111,6 +10111,73 @@
     dom.sheetReportFeedback.textContent = text || "";
   }
 
+  function setAuthGateFeedback(type, text) {
+    const box = document.getElementById("auth-gate-feedback");
+    if (!box) return;
+    box.hidden = !text;
+    box.className = `bank-feedback-box ${type ? `is-${type}` : ""}`;
+    box.textContent = text || "";
+  }
+
+  function isMandatoryAuthGateApplicable() {
+    try {
+      const isBot =
+        navigator.webdriver ||
+        /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
+      const isCompanion = /[?&]mode=/.test(window.location.search || "");
+      return !isBot && !isCompanion;
+    } catch (_err) {
+      return true;
+    }
+  }
+
+  function updateAuthGateUI(cloudState = null) {
+    const gate = document.getElementById("auth-gate-screen");
+    if (!gate) return;
+    if (!isMandatoryAuthGateApplicable()) {
+      gate.hidden = true;
+      gate.setAttribute("data-state", "bypassed");
+      document.documentElement.classList.remove("auth-gate-locked");
+      return;
+    }
+
+    const cs = window.SeenJeemCloudSync;
+    const st = cloudState || (cs ? cs.getState() : { signedIn: false, authChecked: false, rememberMe: true });
+    const loadingEl = document.getElementById("auth-gate-loading");
+    const cardEl = document.getElementById("auth-gate-card");
+    const rememberCb = document.getElementById("auth-gate-remember-me");
+
+    if (rememberCb && typeof st.rememberMe === "boolean" && document.activeElement !== rememberCb) {
+      rememberCb.checked = st.rememberMe;
+    }
+
+    if (!st.authChecked) {
+      gate.hidden = false;
+      gate.setAttribute("data-state", "loading");
+      if (loadingEl) loadingEl.hidden = false;
+      if (cardEl) cardEl.hidden = true;
+      document.documentElement.classList.add("auth-gate-locked");
+      return;
+    }
+
+    if (st.signedIn) {
+      gate.setAttribute("data-state", "signed-in");
+      gate.hidden = true;
+      document.documentElement.classList.remove("auth-gate-locked");
+      setAuthGateFeedback("", "");
+      closeAuthLoginModal();
+      return;
+    }
+
+    // اللاعب غير مسجّل دخوله بعد اكتمال الفحص -> إظهار بوابة الدخول الإجبارية
+    gate.hidden = false;
+    gate.setAttribute("data-state", "signed-out");
+    if (loadingEl) loadingEl.hidden = true;
+    if (cardEl) cardEl.hidden = false;
+    document.documentElement.classList.add("auth-gate-locked");
+    closeProfileModal();
+  }
+
   function setAuthLoginFeedback(type, text) {
     const box = document.getElementById("auth-login-feedback");
     if (!box) return;
@@ -10120,6 +10187,10 @@
   }
 
   function openAuthLoginModal() {
+    if (isMandatoryAuthGateApplicable()) {
+      updateAuthGateUI();
+      return;
+    }
     const modal = document.getElementById("auth-login-modal");
     if (!modal) return;
     setAuthLoginFeedback("", "");
@@ -10134,10 +10205,35 @@
     closeModal(modal);
   }
 
-  function openProfileModal() {
+  function openProfileModal(initialTab = null) {
     const modal = document.getElementById("profile-modal");
     if (!modal) return;
-    renderProfileModal();
+    if (window.AlMaidanProfileModal && typeof window.AlMaidanProfileModal.configure === "function") {
+      window.AlMaidanProfileModal.configure({
+        showToast: (msg, type) => showToast(msg, type),
+        closeModal: () => closeProfileModal(),
+        applyTheme: (theme, persist) => applyTheme(theme, persist),
+        getActiveTheme: () => state.theme || "dark-glass",
+        setSoundEnabled: (wantOn) => {
+          if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
+            window.SeenJeemAudio.setMuted(!wantOn, true);
+          }
+          syncSoundButtonsUI();
+        },
+        isAdminAllowed: () => isAdminAllowed(),
+        onProfileUpdated: () => renderCloudSyncUI(),
+        onFavoritesChanged: () => {
+          if (typeof renderSetupScreen === "function") renderSetupScreen();
+        },
+        onSignedOut: () => {
+          renderCloudSyncUI();
+          updateAuthGateUI();
+        }
+      });
+      window.AlMaidanProfileModal.open(initialTab);
+    } else {
+      renderProfileModal();
+    }
     openModal(modal);
   }
 
@@ -10148,366 +10244,8 @@
   }
 
   function renderProfileModal() {
-    const body = document.getElementById("profile-modal-body");
-    if (!body) return;
-    const pm = window.SeenJeemProfile;
-    const pmUtils = window.SeenJeemProfileUtils || {};
-    const cs = window.SeenJeemCloudSync;
-    const profile = pm
-      ? pm.getProfile()
-      : {
-          displayName: "لاعب جديد",
-          title: "اللاعب الذكي",
-          avatarType: "emoji",
-          avatarEmoji: "🎯",
-          avatarPhotoUrl: "",
-          accentColor: "#22d3ee",
-          preferredTheme: "dark-glass",
-          soundEnabled: true
-        };
-    const cloudSt = cs ? cs.getState() : { signedIn: false, status: "signed-out", user: null, lastSyncedAt: null };
-    const stats = pm
-      ? pm.computePlayerStats()
-      : {
-          totalSessions: 0,
-          totalWins: 0,
-          level: 1,
-          levelTitle: "مبتدئ السهرات",
-          progressPct: 0,
-          nextLevelRemaining: 3,
-          games: {
-            seenJeem: { matches: 0, wins: 0, topScore: 0 },
-            baraSalfa: { rounds: 0, detectRate: 0, guessRate: 0 },
-            mafia: { sessions: 0, winRate: 0 },
-            audioChallenge: { clipsPlayed: 0 }
-          },
-          badges: []
-        };
-
-    const g = stats.games || {};
-    const sjStats = g.seenJeem || { matches: 0, wins: 0, topScore: 0 };
-    const bsStats = g.baraSalfa || { rounds: 0, detectRate: 0, guessRate: 0 };
-    const mfStats = g.mafia || { sessions: 0, winRate: 0 };
-    const acStats = g.audioChallenge || { clipsPlayed: 0 };
-
-    const accent = profile.accentColor || "#22d3ee";
-    const googlePhoto =
-      (cloudSt.signedIn && cloudSt.user && cloudSt.user.photoURL) || profile.avatarPhotoUrl || "";
-    const showPhoto = Boolean(profile.avatarType === "google" && googlePhoto);
-    const currentEmoji = profile.avatarEmoji || "🎯";
-    const progressPct = Math.min(100, Math.max(0, Number(stats.progressPct) || 0));
-    const currentSoundOn = window.SeenJeemAudio ? !window.SeenJeemAudio.isMuted() : profile.soundEnabled !== false;
-    const activeTheme = state.theme || profile.preferredTheme || "dark-glass";
-
-    const avatars = Array.isArray(pmUtils.AVATAR_PRESETS) ? pmUtils.AVATAR_PRESETS : ["🎯", "🦁", "🦊", "🐺", "🦅", "🐉", "👑", "🎭"];
-    const colorHexes = Array.isArray(pmUtils.COLOR_PRESETS) ? pmUtils.COLOR_PRESETS : ["#22d3ee", "#fbbf24", "#34d399", "#e879f9", "#fb7185", "#60a5fa", "#f97316", "#a78bfa"];
-    const presetTitles = Array.isArray(pmUtils.TITLE_PRESETS) ? pmUtils.TITLE_PRESETS : ["اللاعب الذكي", "المحقق", "ملك السهرة", "قناص النقاط"];
-
-    body.innerHTML = `
-      <div class="profile-hero-card" style="--profile-accent: ${escapeHtml(accent)};">
-        <div class="profile-hero-avatar">
-          ${showPhoto ? `<img src="${escapeHtml(googlePhoto)}" alt="الصورة الشخصية" loading="lazy" decoding="async" />` : `<span>${escapeHtml(currentEmoji)}</span>`}
-        </div>
-        <div class="profile-hero-info">
-          <div class="profile-hero-top">
-            <h3 class="profile-hero-name">${escapeHtml(profile.displayName)}</h3>
-            <span class="profile-title-badge">${escapeHtml(profile.title || "اللاعب الذكي")}</span>
-            <span class="profile-level-pill">⭐ المستوى ${Number(stats.level) || 1} • ${escapeHtml(stats.levelTitle || "مبتدئ السهرات")}</span>
-          </div>
-          <div class="profile-xp-wrap">
-            <div class="profile-xp-bar"><div class="profile-xp-fill" style="width:${progressPct}%;"></div></div>
-            <span class="profile-xp-text">${progressPct}% نحو المستوى ${(Number(stats.level) || 1) + 1} (متبقي ${Number(stats.nextLevelRemaining) || 3} جلسات • إجمالي ${Number(stats.totalSessions) || 0} جلسة)</span>
-          </div>
-          <div class="profile-account-line">
-            ${
-              cloudSt.signedIn && cloudSt.user
-                ? `<span class="profile-status-online">🟢 مسجّل الدخول (${escapeHtml(cloudSt.user.email || cloudSt.user.displayName || "Google")})</span>
-                   <span class="profile-last-save">${cloudSt.lastSyncedAt ? `آخر حفظ: ${escapeHtml(formatTimestampArabic(cloudSt.lastSyncedAt))}` : "الحفظ التلقائي مفعّل"}</span>`
-                : `<span class="profile-status-guest">👤 وضع الزائر (محفوظ على هذا الجهاز)</span>
-                   <button type="button" id="btn-profile-open-signin" class="btn btn-primary btn-xxs">🔐 تسجيل الدخول بحساب Google</button>`
-            }
-          </div>
-        </div>
-      </div>
-
-      <section class="profile-section">
-        <h4 class="profile-section-title">📊 إحصائياتي في جميع الألعاب</h4>
-        <div class="profile-stats-grid">
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(stats.totalSessions) || 0}</div><div class="profile-stat-lbl">إجمالي الجلسات</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(sjStats.matches) || 0}</div><div class="profile-stat-lbl">🎯 التحدي والبرق</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(bsStats.rounds) || 0}</div><div class="profile-stat-lbl">🕵️ برا السالفة</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(mfStats.sessions) || 0}</div><div class="profile-stat-lbl">🕶️ المافيا</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(acStats.clipsPlayed) || 0}</div><div class="profile-stat-lbl">🎵 مقاطع تحدي الصوت</div></div>
-          <div class="profile-stat-card"><div class="profile-stat-val">${Number(sjStats.topScore) || 0}</div><div class="profile-stat-lbl">🔥 أعلى نقاط</div></div>
-        </div>
-      </section>
-
-      <section class="profile-section">
-        <h4 class="profile-section-title">🏅 الأوسمة والإنجازات (${(stats.badges || []).filter((b) => b.unlocked).length} / ${(stats.badges || []).length})</h4>
-        <div class="profile-badges-grid">
-          ${(stats.badges || [])
-            .map(
-              (b) => `
-            <div class="profile-badge-card ${b.unlocked ? "is-unlocked" : "is-locked"}">
-              <div class="profile-badge-ico">${escapeHtml(b.icon)}</div>
-              <div class="profile-badge-meta">
-                <strong>${escapeHtml(b.name)}</strong>
-                <span>${escapeHtml(b.desc)}</span>
-              </div>
-              <span class="profile-badge-state">${b.unlocked ? "✅" : "🔒"}</span>
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </section>
-
-      <section class="profile-section">
-        <h4 class="profile-section-title">🎨 تخصيص الملف الشخصي (يُستخدم تلقائياً عند الانضمام للغرف)</h4>
-        <div class="profile-edit-grid">
-          <div class="profile-field">
-            <label for="profile-input-name" class="input-label">الاسم المعروض:</label>
-            <input type="text" id="profile-input-name" class="text-input" maxlength="26" value="${escapeHtml(profile.displayName)}" placeholder="اكتب اسمك..." autocomplete="off" />
-          </div>
-          <div class="profile-field">
-            <label for="profile-input-title" class="input-label">اللقب:</label>
-            <input type="text" id="profile-input-title" class="text-input" maxlength="26" value="${escapeHtml(profile.title || "")}" placeholder="مثال: قناص النقاط" autocomplete="off" />
-            <div class="profile-title-chips">
-              ${presetTitles
-                .map(
-                  (t) => `<button type="button" class="profile-chip-btn${profile.title === t ? " active" : ""}" data-profile-title="${escapeHtml(t)}">${escapeHtml(t)}</button>`
-                )
-                .join("")}
-            </div>
-          </div>
-        </div>
-
-        <div class="profile-field" style="margin-top:0.75rem;">
-          <label class="input-label">الصورة الرمزية:</label>
-          <div class="profile-avatars-grid">
-            ${
-              googlePhoto
-                ? `<button type="button" class="profile-avatar-btn${showPhoto ? " active" : ""}" id="btn-profile-use-gphoto" title="استخدام صورة حساب Google">
-                    <img src="${escapeHtml(googlePhoto)}" alt="Google" />
-                  </button>`
-                : ""
-            }
-            ${avatars
-              .map(
-                (ico) => `<button type="button" class="profile-avatar-btn${!showPhoto && currentEmoji === ico ? " active" : ""}" data-profile-avatar="${escapeHtml(ico)}">${escapeHtml(ico)}</button>`
-              )
-              .join("")}
-          </div>
-        </div>
-
-        <div class="profile-field" style="margin-top:0.75rem;">
-          <label class="input-label">اللون المميّز:</label>
-          <div class="profile-colors-row">
-            ${colorHexes
-              .map(
-                (hex) => `<button type="button" class="profile-color-dot${accent.toLowerCase() === hex.toLowerCase() ? " active" : ""}" data-profile-color="${escapeHtml(hex)}" style="background:${escapeHtml(hex)};" title="${escapeHtml(hex)}" aria-label="لون ${escapeHtml(hex)}"></button>`
-              )
-              .join("")}
-          </div>
-        </div>
-
-        <div class="profile-prefs-row">
-          <div class="profile-pref-group">
-            <span class="input-label">الثيم المفضّل:</span>
-            <div class="profile-title-chips">
-              <button type="button" class="profile-chip-btn${activeTheme === "dark-glass" ? " active" : ""}" data-profile-theme="dark-glass">🌌 زجاجي داكن</button>
-              <button type="button" class="profile-chip-btn${activeTheme === "royal-gold" ? " active" : ""}" data-profile-theme="royal-gold">👑 ملكي ذهبي</button>
-              <button type="button" class="profile-chip-btn${activeTheme === "high-contrast" ? " active" : ""}" data-profile-theme="high-contrast">🔆 تباين عالٍ</button>
-            </div>
-          </div>
-          <div class="profile-pref-group">
-            <span class="input-label">المؤثرات الصوتية:</span>
-            <button type="button" id="btn-profile-toggle-sound" class="btn btn-secondary btn-xs">
-              ${currentSoundOn ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
-            </button>
-          </div>
-        </div>
-
-        <div class="profile-save-bar">
-          <button type="button" id="btn-profile-save" class="btn btn-primary btn-sm">💾 حفظ تغييرات الملف الشخصي</button>
-          ${
-            cloudSt.signedIn
-              ? `<button type="button" id="btn-profile-sync-now" class="btn btn-secondary btn-sm">🔄 حفظ وتحديث بياناتي الآن</button>
-                 <button type="button" id="btn-profile-signout" class="btn btn-danger-outline btn-sm">🚪 تسجيل الخروج</button>`
-              : ""
-          }
-        </div>
-        <div id="profile-modal-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
-      </section>
-
-      <section class="profile-section profile-credits-section">
-        <h4 class="profile-section-title">💎 رصيد اللعب بدون إعلانات</h4>
-        <div class="profile-credits-bar">
-          <div>
-            <strong>${window.AlMaidanPlatform ? window.AlMaidanPlatform.getUnlockedGames() : 0}</strong>
-            <span>لعبة بدون إعلانات متوفرة في حسابك</span>
-          </div>
-          <button type="button" id="btn-profile-buy-cliq" class="btn btn-amber btn-xs">💎 شحن رصيد عبر كليك</button>
-        </div>
-      </section>
-
-      ${
-        isAdminAllowed()
-          ? `
-        <section class="profile-section profile-admin-hub-section">
-          <h4 class="profile-section-title">🛡️ لوحة تحكم الأدمن الشاملة (للمالك فقط)</h4>
-          <p class="platform-muted-note" style="margin:0 0 10px;">إدارة معلومات الموقع، إعدادات كليك، طلبات الدفع، اقتراحات الفئات، وسجل البلاغات مباشرة.</p>
-          <div class="profile-admin-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-open-admin-dash="payments">💳 طلبات الدفع عبر كليك</button>
-            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="community">💡 الاقتراحات والبلاغات</button>
-            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="monetization">⚙️ إعدادات كليك والإعلانات</button>
-            <button type="button" class="btn btn-secondary btn-xs" data-open-admin-dash="siteInfo">🌐 معلومات الموقع والاتصال</button>
-          </div>
-        </section>
-      `
-          : ""
-      }
-    `;
-
-    // ربط الأحداث داخل نافذة الملف الشخصي
-    const btnBuyCliq = body.querySelector("#btn-profile-buy-cliq");
-    if (btnBuyCliq) {
-      btnBuyCliq.addEventListener("click", () => {
-        closeProfileModal();
-        if (window.AlMaidanPaymentModal) window.AlMaidanPaymentModal.open();
-      });
-    }
-    body.querySelectorAll("[data-open-admin-dash]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!isAdminAllowed()) return;
-        const tab = btn.dataset.openAdminDash || "payments";
-        closeProfileModal();
-        if (window.AlMaidanAdminDashboard) window.AlMaidanAdminDashboard.open(tab);
-      });
-    });
-    let draftAvatar = currentEmoji;
-    let draftAvatarType = showPhoto ? "google" : "emoji";
-    let draftColor = accent;
-    let draftTheme = activeTheme;
-
-    const btnOpenSignin = body.querySelector("#btn-profile-open-signin");
-    if (btnOpenSignin) {
-      btnOpenSignin.addEventListener("click", () => {
-        closeProfileModal();
-        openAuthLoginModal();
-      });
-    }
-
-    body.querySelectorAll("[data-profile-title]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const inp = body.querySelector("#profile-input-title");
-        if (inp) inp.value = btn.dataset.profileTitle || "";
-        body.querySelectorAll("[data-profile-title]").forEach((b) => b.classList.toggle("active", b === btn));
-      });
-    });
-
-    const btnUseGphoto = body.querySelector("#btn-profile-use-gphoto");
-    if (btnUseGphoto) {
-      btnUseGphoto.addEventListener("click", () => {
-        draftAvatarType = "google";
-        body.querySelectorAll(".profile-avatar-btn").forEach((b) => b.classList.toggle("active", b === btnUseGphoto));
-      });
-    }
-
-    body.querySelectorAll("[data-profile-avatar]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        draftAvatarType = "emoji";
-        draftAvatar = btn.dataset.profileAvatar || "🎯";
-        body.querySelectorAll(".profile-avatar-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      });
-    });
-
-    body.querySelectorAll("[data-profile-color]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        draftColor = btn.dataset.profileColor || "#22d3ee";
-        body.querySelectorAll("[data-profile-color]").forEach((b) => b.classList.toggle("active", b === btn));
-        const hero = body.querySelector(".profile-hero-card");
-        if (hero) hero.style.setProperty("--profile-accent", draftColor);
-      });
-    });
-
-    body.querySelectorAll("[data-profile-theme]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        draftTheme = btn.dataset.profileTheme || "dark-glass";
-        applyTheme(draftTheme, true);
-        body.querySelectorAll("[data-profile-theme]").forEach((b) => b.classList.toggle("active", b === btn));
-      });
-    });
-
-    const btnSound = body.querySelector("#btn-profile-toggle-sound");
-    if (btnSound) {
-      btnSound.addEventListener("click", () => {
-        toggleSoundMuted();
-        const isOn = window.SeenJeemAudio ? !window.SeenJeemAudio.isMuted() : true;
-        btnSound.textContent = isOn ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم";
-        if (pm) pm.updateProfile({ soundEnabled: isOn });
-      });
-    }
-
-    const btnSave = body.querySelector("#btn-profile-save");
-    if (btnSave) {
-      btnSave.addEventListener("click", async () => {
-        const nameInp = body.querySelector("#profile-input-name");
-        const titleInp = body.querySelector("#profile-input-title");
-        const nextName = nameInp && nameInp.value.trim() ? nameInp.value.trim() : "لاعب جديد";
-        const nextTitle = titleInp && titleInp.value.trim() ? titleInp.value.trim() : "اللاعب الذكي";
-        const isSoundOn = window.SeenJeemAudio ? !window.SeenJeemAudio.isMuted() : true;
-        if (pm) {
-          pm.updateProfile({
-            displayName: nextName,
-            title: nextTitle,
-            avatarType: draftAvatarType,
-            avatarEmoji: draftAvatar,
-            avatarPhotoUrl: googlePhoto,
-            accentColor: draftColor,
-            preferredTheme: draftTheme,
-            soundEnabled: isSoundOn
-          });
-        }
-        if (cs && cs.isSignedIn() && typeof cs.saveUserProfile === "function") {
-          await cs.saveUserProfile(pm ? pm.getProfile() : null);
-        }
-        renderCloudSyncUI();
-        renderProfileModal();
-        showToast("✅ تم حفظ ملفك الشخصي بنجاح!", "success");
-      });
-    }
-
-    const btnSyncNow = body.querySelector("#btn-profile-sync-now");
-    if (btnSyncNow) {
-      btnSyncNow.addEventListener("click", async () => {
-        const fb = body.querySelector("#profile-modal-feedback");
-        if (fb) {
-          fb.hidden = false;
-          fb.className = "bank-feedback-box is-info";
-          fb.textContent = "🔄 جاري حفظ وتحديث بياناتك الآن...";
-        }
-        if (cs) {
-          if (typeof cs.syncUserProfile === "function") await cs.syncUserProfile();
-          const res = await cs.syncNow({ silent: false });
-          if (fb) {
-            fb.className = `bank-feedback-box ${res.ok ? "is-success" : "is-warning"}`;
-            fb.textContent = res.ok ? "✅ تم حفظ وتحديث جميع بياناتك وإحصائياتك بنجاح!" : `⚠️ ${res.error || "تعذّر التحديث حالياً."}`;
-          }
-          if (res.ok) showToast("✅ تم حفظ وتحديث بياناتك بنجاح!", "success");
-        }
-      });
-    }
-
-    const btnSignout = body.querySelector("#btn-profile-signout");
-    if (btnSignout) {
-      btnSignout.addEventListener("click", async () => {
-        if (!cs) return;
-        await cs.signOut();
-        renderCloudSyncUI();
-        renderProfileModal();
-        showToast("🚪 تم تسجيل الخروج بنجاح — جميع بياناتك محفوظة على هذا الجهاز.", "info");
-      });
+    if (window.AlMaidanProfileModal && typeof window.AlMaidanProfileModal.render === "function") {
+      window.AlMaidanProfileModal.render();
     }
   }
 
@@ -10593,6 +10331,7 @@
     }
 
     applyAdminVisibility();
+    updateAuthGateUI(st);
 
     const profileModal = document.getElementById("profile-modal");
     if (profileModal && profileModal.classList.contains("open")) {
@@ -16653,18 +16392,60 @@
       });
     }
 
-    // أحداث نافذة تسجيل الدخول الودية
+    // أحداث بوابة تسجيل الدخول الإجبارية (#auth-gate-screen)
+    const authGateRemember = document.getElementById("auth-gate-remember-me");
+    const btnAuthGateGoogle = document.getElementById("btn-auth-gate-google");
+    const btnAuthGateRedirect = document.getElementById("btn-auth-gate-redirect");
+
+    if (authGateRemember) {
+      authGateRemember.addEventListener("change", () => {
+        if (window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.setRememberMe === "function") {
+          window.SeenJeemCloudSync.setRememberMe(Boolean(authGateRemember.checked));
+        }
+      });
+    }
+    if (btnAuthGateGoogle) {
+      btnAuthGateGoogle.addEventListener("click", async () => {
+        const cs = window.SeenJeemCloudSync;
+        if (!cs) return;
+        const rememberMe = authGateRemember ? Boolean(authGateRemember.checked) : true;
+        btnAuthGateGoogle.disabled = true;
+        setAuthGateFeedback("info", "⏳ جاري فتح نافذة تسجيل الدخول بحساب Google...");
+        const res = await cs.signInWithGoogle({ useRedirect: false, rememberMe });
+        btnAuthGateGoogle.disabled = false;
+        if (res.ok) {
+          if (btnAuthGateRedirect) btnAuthGateRedirect.hidden = true;
+          setAuthGateFeedback("", "");
+          renderCloudSyncUI();
+          showToast("✨ أهلاً بك في الميدان! تم تسجيل الدخول بنجاح", "success");
+        } else {
+          if (btnAuthGateRedirect) btnAuthGateRedirect.hidden = !res.suggestRedirect;
+          setAuthGateFeedback("warning", `⚠️ ${res.error || "تعذّر تسجيل الدخول حالياً."}`);
+        }
+      });
+    }
+    if (btnAuthGateRedirect) {
+      btnAuthGateRedirect.addEventListener("click", () => {
+        if (window.SeenJeemCloudSync) {
+          const rememberMe = authGateRemember ? Boolean(authGateRemember.checked) : true;
+          window.SeenJeemCloudSync.signInWithGoogle({ useRedirect: true, rememberMe });
+        }
+      });
+    }
+
+    // أحداث نافذة تسجيل الدخول الاحتياطية
     const authLoginModal = document.getElementById("auth-login-modal");
     const btnCloseAuthLogin = document.getElementById("btn-close-auth-login");
-    const btnAuthContinueGuest = document.getElementById("btn-auth-continue-guest");
+    const authModalRemember = document.getElementById("auth-modal-remember-me");
     const btnAuthGoogleSignin = document.getElementById("btn-auth-google-signin");
     const btnAuthGoogleRedirect = document.getElementById("btn-auth-google-redirect");
 
     if (btnCloseAuthLogin) btnCloseAuthLogin.addEventListener("click", closeAuthLoginModal);
-    if (btnAuthContinueGuest) {
-      btnAuthContinueGuest.addEventListener("click", () => {
-        closeAuthLoginModal();
-        showToast("👤 تتابع اللعب كزائر — يمكنك فتح «ملفي الشخصي» في أي وقت", "info");
+    if (authModalRemember) {
+      authModalRemember.addEventListener("change", () => {
+        if (window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.setRememberMe === "function") {
+          window.SeenJeemCloudSync.setRememberMe(Boolean(authModalRemember.checked));
+        }
       });
     }
     if (authLoginModal) {
@@ -16676,8 +16457,9 @@
       btnAuthGoogleSignin.addEventListener("click", async () => {
         const cs = window.SeenJeemCloudSync;
         if (!cs) return;
+        const rememberMe = authModalRemember ? Boolean(authModalRemember.checked) : cs.getRememberMe();
         setAuthLoginFeedback("info", "⏳ جاري فتح نافذة تسجيل الدخول بحساب Google...");
-        const res = await cs.signInWithGoogle({ useRedirect: false });
+        const res = await cs.signInWithGoogle({ useRedirect: false, rememberMe });
         if (res.ok) {
           if (btnAuthGoogleRedirect) btnAuthGoogleRedirect.hidden = true;
           closeAuthLoginModal();
@@ -16692,7 +16474,8 @@
     if (btnAuthGoogleRedirect) {
       btnAuthGoogleRedirect.addEventListener("click", () => {
         if (window.SeenJeemCloudSync) {
-          window.SeenJeemCloudSync.signInWithGoogle({ useRedirect: true });
+          const rememberMe = authModalRemember ? Boolean(authModalRemember.checked) : window.SeenJeemCloudSync.getRememberMe();
+          window.SeenJeemCloudSync.signInWithGoogle({ useRedirect: true, rememberMe });
         }
       });
     }

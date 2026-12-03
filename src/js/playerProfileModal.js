@@ -1,0 +1,965 @@
+/**
+ * واجهة «الملف الشخصي للاعب» المحدّثة — منصة «الميدان»
+ * الهيكل:
+ *  - بطاقة هوية علوية (Top Identity Hero Card) + محرر سريع مدمج للاسم والأفاتار واللون + شريط المستوى والـ XP
+ *  - 4 بطاقات أرقام بارزة (KPI Mini-Cards): إجمالي الجولات، الانتصارات، رصيد النقاط/الألماس، اللعبة الأكثر لعباً
+ *  - 4 تبويبات منظّمة (Clean Pill Tabs):
+ *    1) 📊 الإحصائيات وسجل الجولات (أداء كل لعبة + آخر 10 جولات)
+ *    2) ✨ فئاتي ومساهماتي (الفئات الخاصة + حالة طلبات النشر العام الحية من Firebase)
+ *    3) 🏆 الإنجازات والأوسمة (6 أوسمة تحفيزية تُفتح تلقائياً)
+ *    4) ⚙️ إعدادات الحساب (الصوت، الاهتزاز، المظهر، المفضلة، حالة تذكّرني، تسجيل الخروج)
+ */
+(function () {
+  "use strict";
+
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatDateArabic(ts) {
+    const n = Number(ts);
+    if (!Number.isFinite(n) || n <= 0) return "حديثاً";
+    try {
+      return new Intl.DateTimeFormat("ar-JO", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(n));
+    } catch (_err) {
+      return new Date(n).toLocaleDateString("ar");
+    }
+  }
+
+  function formatNumberCompact(num) {
+    const n = Math.max(0, Math.floor(Number(num) || 0));
+    try {
+      return n.toLocaleString("en-US");
+    } catch (_err) {
+      return String(n);
+    }
+  }
+
+  function getGameModeLabel(modeId) {
+    if (window.AlMaidanAICategoryStudio && typeof window.AlMaidanAICategoryStudio.getGameModeMeta === "function") {
+      const m = window.AlMaidanAICategoryStudio.getGameModeMeta(modeId);
+      if (m) return `${m.icon || "🎯"} ${m.shortLabel || m.label}`;
+    }
+    const map = {
+      jeopardy: "🎯 سين جيم",
+      feud: "👥 تحدي الجمهور",
+      bara_salfa: "🕵️ برا السالفة",
+      blitz: "⚡ البرق السريع"
+    };
+    return map[modeId] || "🎯 الميدان";
+  }
+
+  class PlayerProfileModalController {
+    constructor() {
+      this._activeTab = "stats"; // "stats" | "contributions" | "badges" | "settings"
+      this._editingIdentity = false;
+      this._platformBound = false;
+      this._hooks = {};
+    }
+
+    configure(hooks = {}) {
+      this._hooks = { ...this._hooks, ...hooks };
+      if (!this._platformBound && window.AlMaidanPlatform && typeof window.AlMaidanPlatform.on === "function") {
+        this._platformBound = true;
+        window.AlMaidanPlatform.on("mySubmissions", () => {
+          const modal = document.getElementById("profile-modal");
+          if (modal && modal.classList.contains("open") && (this._activeTab === "contributions" || this._activeTab === "badges")) {
+            this.render();
+          }
+        });
+      }
+    }
+
+    open(initialTab = null) {
+      if (initialTab && ["stats", "contributions", "badges", "settings"].includes(initialTab)) {
+        this._activeTab = initialTab;
+      }
+      this._editingIdentity = false;
+      this.render();
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.refreshMySubmissions === "function") {
+        window.AlMaidanPlatform.refreshMySubmissions().catch(() => {});
+      }
+    }
+
+    _toast(msg, type = "info") {
+      if (typeof this._hooks.showToast === "function") {
+        this._hooks.showToast(msg, type);
+      } else if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.showToast === "function") {
+        window.SeenJeemHostBridge.showToast(msg, type);
+      }
+    }
+
+    _close() {
+      if (typeof this._hooks.closeModal === "function") {
+        this._hooks.closeModal();
+      }
+    }
+
+    _collectUserCategoriesAndSubmissions() {
+      const studio = window.AlMaidanAICategoryStudio && window.AlMaidanAICategoryStudio.manager;
+      const privateCats = studio && typeof studio.getPrivateCategories === "function" ? studio.getPrivateCategories() : [];
+      const platform = window.AlMaidanPlatform;
+      const subs = platform && typeof platform.getMySubmissions === "function" ? platform.getMySubmissions() : [];
+
+      const subByCustomId = new Map();
+      const subById = new Map();
+      subs.forEach((s) => {
+        if (!s || !s.id) return;
+        subById.set(s.id, s);
+        if (s.sourceCustomId) subByCustomId.set(s.sourceCustomId, s);
+      });
+
+      const merged = [];
+      const usedSubIds = new Set();
+
+      privateCats.forEach((cat) => {
+        const linkedSub =
+          (cat.submissionId && subById.get(cat.submissionId)) ||
+          subByCustomId.get(cat.id) ||
+          null;
+        if (linkedSub) usedSubIds.add(linkedSub.id);
+        const status = linkedSub
+          ? String(linkedSub.status || "pending")
+          : cat.submissionStatus === "pending" || cat.submissionStatus === "approved" || cat.submissionStatus === "rejected"
+            ? cat.submissionStatus
+            : "private";
+        merged.push({
+          id: cat.id,
+          categoryName: cat.categoryName || "فئة خاصة",
+          icon: cat.icon || "✨",
+          gameMode: cat.gameMode || "jeopardy",
+          actionType: cat.actionType === "expand" ? "expand" : "new",
+          questionsCount: Array.isArray(cat.questions) ? cat.questions.length : 0,
+          status,
+          rejectReason: (linkedSub && linkedSub.rejectReason) || "",
+          createdAt: Number(cat.createdAt || (linkedSub && linkedSub.createdAt)) || 0,
+          syncedCloud: Boolean(cat.syncedCloud)
+        });
+      });
+
+      // إضافة أي طلبات نُشرت أو رُفضت حتى لو حُذفت الفئة المحلية لاحقاً
+      subs.forEach((s) => {
+        if (!s || !s.id || usedSubIds.has(s.id)) return;
+        merged.push({
+          id: s.id,
+          categoryName: s.categoryName || "فئة مقترحة",
+          icon: s.icon || "✨",
+          gameMode: s.gameMode || "jeopardy",
+          actionType: s.actionType === "expand" ? "expand" : "new",
+          questionsCount: Number(s.questionsCount) || 0,
+          status: String(s.status || "pending"),
+          rejectReason: String(s.rejectReason || ""),
+          createdAt: Number(s.createdAt) || 0,
+          syncedCloud: true
+        });
+      });
+
+      return merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    _resolveFavoritesList() {
+      const browser = window.SeenJeemCategoryBrowser;
+      const favIds = browser && typeof browser.loadFavorites === "function" ? browser.loadFavorites() : [];
+      const allCats =
+        window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
+          ? window.SeenJeemHostBridge.getAllCategories()
+          : [];
+      const byId = new Map(allCats.map((c) => [c.id, c]));
+      return favIds.map((id) => {
+        const found = byId.get(id);
+        return {
+          id,
+          name: (found && found.name) || id,
+          icon: (found && found.icon) || "⭐"
+        };
+      });
+    }
+
+    render() {
+      const body = document.getElementById("profile-modal-body");
+      if (!body) return;
+
+      const pm = window.SeenJeemProfile;
+      const pmUtils = window.SeenJeemProfileUtils || {};
+      const cs = window.SeenJeemCloudSync;
+      const profile = pm ? pm.getProfile() : (pmUtils.createDefaultProfile ? pmUtils.createDefaultProfile() : {});
+      const cloudSt = cs ? cs.getState() : { signedIn: false, status: "signed-out", user: null, rememberMe: true, lastSyncedAt: null };
+      const stats = pm ? pm.computePlayerStats() : {
+        totalSessions: 0,
+        totalWins: 0,
+        totalPoints: 0,
+        diamonds: 0,
+        mostPlayedGame: { name: "لم تبدأ بعد", icon: "🎮", count: 0 },
+        level: 1,
+        levelTitle: "لاعب جديد",
+        levelIcon: "🌱",
+        nextRankTitle: "متسابق نشيط",
+        xp: 0,
+        nextRankXp: 100,
+        remainingXp: 100,
+        progressPct: 0,
+        games: {},
+        recentRounds: [],
+        badges: []
+      };
+
+      const accent = profile.accentColor || "#22d3ee";
+      const googlePhoto = (cloudSt.signedIn && cloudSt.user && cloudSt.user.photoURL) || profile.avatarPhotoUrl || "";
+      const showPhoto = Boolean(profile.avatarType === "google" && googlePhoto);
+      const currentEmoji = profile.avatarEmoji || "🎯";
+      const progressPct = Math.min(100, Math.max(0, Number(stats.progressPct) || 0));
+
+      const avatars = Array.isArray(pmUtils.AVATAR_PRESETS) ? pmUtils.AVATAR_PRESETS : ["🎯", "🦁", "🦊", "🐺", "🦅", "🐉", "👑", "🎭"];
+      const colorHexes = Array.isArray(pmUtils.COLOR_PRESETS) ? pmUtils.COLOR_PRESETS : ["#22d3ee", "#fbbf24", "#34d399", "#e879f9", "#fb7185", "#60a5fa", "#f97316", "#a78bfa"];
+      const contributions = this._collectUserCategoriesAndSubmissions();
+      const unlockedBadgesCount = (stats.badges || []).filter((b) => b.unlocked).length;
+      const totalBadgesCount = (stats.badges || []).length;
+
+      const heroHtml = `
+        <section class="pf-hero-card" style="--pf-accent: ${escapeHtml(accent)};">
+          <div class="pf-hero-main">
+            <div class="pf-avatar-ring" title="صورتك الشخصية">
+              ${
+                showPhoto
+                  ? `<img src="${escapeHtml(googlePhoto)}" alt="${escapeHtml(profile.displayName)}" loading="lazy" decoding="async" />`
+                  : `<span class="pf-avatar-emoji">${escapeHtml(currentEmoji)}</span>`
+              }
+              <span class="pf-level-chip" title="المستوى الحالي">${escapeHtml(stats.levelIcon || "🌱")} ${Number(stats.level) || 1}</span>
+            </div>
+
+            <div class="pf-hero-meta">
+              <div class="pf-name-row">
+                <h3 class="pf-player-name">${escapeHtml(profile.displayName || "لاعب جديد")}</h3>
+                <button type="button" id="pf-btn-toggle-edit" class="btn btn-secondary btn-xxs pf-edit-pill">
+                  ${this._editingIdentity ? "✕ إغلاق التعديل" : "✏️ تعديل الهوية"}
+                </button>
+              </div>
+              <div class="pf-rank-row">
+                <span class="pf-rank-badge">${escapeHtml(stats.levelIcon || "🌱")} ${escapeHtml(stats.levelTitle || "لاعب جديد")}</span>
+                <span class="pf-sync-pill">${cloudSt.signedIn ? "🟢 محفوظ سحابياً" : "⚪ محلي"}</span>
+              </div>
+              <div class="pf-xp-box">
+                <div class="pf-xp-bar" role="progressbar" aria-valuenow="${progressPct}" aria-valuemin="0" aria-valuemax="100">
+                  <div class="pf-xp-fill" style="width: ${progressPct}%;"></div>
+                </div>
+                <div class="pf-xp-caption">
+                  <span>${formatNumberCompact(stats.xp)} XP</span>
+                  <span>متبقي ${formatNumberCompact(stats.remainingXp)} XP نحو «${escapeHtml(stats.nextRankTitle || "المستوى التالي")}»</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${
+            this._editingIdentity
+              ? `
+            <div class="pf-inline-editor">
+              <div class="pf-editor-row">
+                <label for="pf-edit-name" class="input-label">الاسم المستعار:</label>
+                <input type="text" id="pf-edit-name" class="text-input" maxlength="26" value="${escapeHtml(profile.displayName || "")}" placeholder="اكتب اسمك المستعار..." autocomplete="off" />
+              </div>
+
+              <div class="pf-editor-row">
+                <span class="input-label">اختر صورتك الرمزية:</span>
+                <div class="pf-avatars-grid">
+                  ${
+                    googlePhoto
+                      ? `<button type="button" id="pf-pick-gphoto" class="pf-avatar-opt${showPhoto ? " active" : ""}" title="استخدام صورة حساب Google">
+                          <img src="${escapeHtml(googlePhoto)}" alt="Google" />
+                        </button>`
+                      : ""
+                  }
+                  ${avatars
+                    .map(
+                      (ico) =>
+                        `<button type="button" class="pf-avatar-opt${!showPhoto && currentEmoji === ico ? " active" : ""}" data-pf-avatar="${escapeHtml(ico)}">${escapeHtml(ico)}</button>`
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="pf-editor-row">
+                <span class="input-label">لون إطار الهوية:</span>
+                <div class="profile-colors-row">
+                  ${colorHexes
+                    .map(
+                      (hex) =>
+                        `<button type="button" class="profile-color-dot${accent.toLowerCase() === hex.toLowerCase() ? " active" : ""}" data-pf-color="${escapeHtml(hex)}" style="background:${escapeHtml(hex)};" aria-label="لون ${escapeHtml(hex)}"></button>`
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="pf-editor-actions">
+                <button type="button" id="pf-btn-save-identity" class="btn btn-primary btn-xs">💾 حفظ في حسابي</button>
+                <button type="button" id="pf-btn-cancel-identity" class="btn btn-ghost btn-xs">إلغاء</button>
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          <div class="pf-kpi-grid">
+            <div class="pf-kpi-card">
+              <span class="pf-kpi-ico" aria-hidden="true">🎮</span>
+              <div class="pf-kpi-val">${formatNumberCompact(stats.totalSessions)}</div>
+              <div class="pf-kpi-lbl">إجمالي الجولات</div>
+            </div>
+            <div class="pf-kpi-card">
+              <span class="pf-kpi-ico" aria-hidden="true">🏆</span>
+              <div class="pf-kpi-val">${formatNumberCompact(stats.totalWins)}</div>
+              <div class="pf-kpi-lbl">عدد الانتصارات</div>
+            </div>
+            <div class="pf-kpi-card">
+              <span class="pf-kpi-ico" aria-hidden="true">💎</span>
+              <div class="pf-kpi-val">${formatNumberCompact(stats.totalPoints)}${stats.diamonds > 0 ? ` <small class="pf-kpi-sub">• ${stats.diamonds}💎</small>` : ""}</div>
+              <div class="pf-kpi-lbl">النقاط${stats.diamonds > 0 ? " / الألماس" : " المكتسبة"}</div>
+            </div>
+            <div class="pf-kpi-card">
+              <span class="pf-kpi-ico" aria-hidden="true">${escapeHtml((stats.mostPlayedGame && stats.mostPlayedGame.icon) || "🔥")}</span>
+              <div class="pf-kpi-val pf-kpi-val-text">${escapeHtml((stats.mostPlayedGame && stats.mostPlayedGame.name) || "لم تبدأ بعد")}</div>
+              <div class="pf-kpi-lbl">اللعبة الأكثر لعباً</div>
+            </div>
+          </div>
+        </section>
+      `;
+
+      const tabsNavHtml = `
+        <nav class="pf-tabs-bar" role="tablist" aria-label="أقسام الملف الشخصي">
+          <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "stats" ? " active" : ""}" aria-selected="${this._activeTab === "stats"}" data-pf-tab="stats">
+            <span>📊</span>
+            <span>الإحصائيات والسجل</span>
+          </button>
+          <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "contributions" ? " active" : ""}" aria-selected="${this._activeTab === "contributions"}" data-pf-tab="contributions">
+            <span>✨</span>
+            <span>فئاتي ومساهماتي</span>
+            ${contributions.length > 0 ? `<span class="pf-tab-count">${contributions.length}</span>` : ""}
+          </button>
+          <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "badges" ? " active" : ""}" aria-selected="${this._activeTab === "badges"}" data-pf-tab="badges">
+            <span>🏆</span>
+            <span>الإنجازات والأوسمة</span>
+            <span class="pf-tab-count">${unlockedBadgesCount}/${totalBadgesCount}</span>
+          </button>
+          <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "settings" ? " active" : ""}" aria-selected="${this._activeTab === "settings"}" data-pf-tab="settings">
+            <span>⚙️</span>
+            <span>إعدادات الحساب</span>
+          </button>
+        </nav>
+      `;
+
+      let tabPanelHtml = "";
+      if (this._activeTab === "stats") {
+        tabPanelHtml = this._renderStatsTab(stats);
+      } else if (this._activeTab === "contributions") {
+        tabPanelHtml = this._renderContributionsTab(contributions);
+      } else if (this._activeTab === "badges") {
+        tabPanelHtml = this._renderBadgesTab(stats.badges || []);
+      } else {
+        tabPanelHtml = this._renderSettingsTab(profile, cloudSt);
+      }
+
+      body.innerHTML = `
+        <div class="pf-shell">
+          ${heroHtml}
+          ${tabsNavHtml}
+          <div class="pf-tab-panel" role="tabpanel">
+            ${tabPanelHtml}
+          </div>
+        </div>
+      `;
+
+      this._bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent);
+    }
+
+    _renderStatsTab(stats) {
+      const g = stats.games || {};
+      const sj = g.seenJeem || { matches: 0, wins: 0, topScore: 0 };
+      const feud = g.feud || { matches: 0, wins: 0, topScore: 0 };
+      const bara = g.baraSalfa || { rounds: 0, detectRate: 0, guessRate: 0, wins: 0 };
+      const blitz = g.blitz || { matches: 0, wins: 0, topScore: 0 };
+      const recent = Array.isArray(stats.recentRounds) ? stats.recentRounds : [];
+
+      return `
+        <div class="pf-section-card">
+          <h4 class="pf-section-heading">🎯 أدائك في ألعاب الميدان</h4>
+          <div class="pf-games-grid">
+            <div class="pf-game-mini">
+              <div class="pf-game-mini-head"><span>🎯</span><strong>التحدي الثقافي</strong></div>
+              <div class="pf-game-mini-nums">
+                <span><strong>${sj.matches}</strong> جولة</span>
+                <span><strong>${sj.wins}</strong> فوز</span>
+                <span>أعلى: <strong>${formatNumberCompact(sj.topScore)}</strong></span>
+              </div>
+            </div>
+            <div class="pf-game-mini">
+              <div class="pf-game-mini-head"><span>👥</span><strong>تحدي الجمهور</strong></div>
+              <div class="pf-game-mini-nums">
+                <span><strong>${feud.matches}</strong> جولة</span>
+                <span><strong>${feud.wins}</strong> فوز</span>
+                <span>أعلى: <strong>${formatNumberCompact(feud.topScore)}</strong></span>
+              </div>
+            </div>
+            <div class="pf-game-mini">
+              <div class="pf-game-mini-head"><span>🕵️</span><strong>مين برا السالفة</strong></div>
+              <div class="pf-game-mini-nums">
+                <span><strong>${bara.rounds}</strong> جولة</span>
+                <span>كشف: <strong>${bara.detectRate}%</strong></span>
+                <span>تمويه: <strong>${bara.guessRate}%</strong></span>
+              </div>
+            </div>
+            <div class="pf-game-mini">
+              <div class="pf-game-mini-head"><span>⚡</span><strong>جولة البرق</strong></div>
+              <div class="pf-game-mini-nums">
+                <span><strong>${blitz.matches}</strong> جولة</span>
+                <span><strong>${blitz.wins}</strong> فوز</span>
+                <span>أعلى: <strong>${formatNumberCompact(blitz.topScore)}</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pf-section-card">
+          <div class="pf-section-head-row">
+            <h4 class="pf-section-heading">🕒 آخر 10 جولات</h4>
+            ${recent.length > 0 ? `<span class="pf-muted-pill">${recent.length} جولة مسجّلة</span>` : ""}
+          </div>
+          ${
+            recent.length === 0
+              ? `
+            <div class="pf-empty-state">
+              <div class="pf-empty-ico" aria-hidden="true">🏟️</div>
+              <h5>لم تلعب أي جولة بعد</h5>
+              <p>ابدأ أول جولة تحدٍ الآن لتظهر نتائجك وسجلك وترتفع في المستوى والأوسمة!</p>
+              <button type="button" id="pf-btn-start-first-round" class="btn btn-primary btn-xs">⚡ ابدأ جولة سريعة الآن</button>
+            </div>
+          `
+              : `
+            <div class="pf-rounds-list">
+              ${recent
+                .map((r) => {
+                  const badgeCls =
+                    r.resultType === "win"
+                      ? "is-win"
+                      : r.resultType === "loss"
+                        ? "is-loss"
+                        : r.resultType === "draw"
+                          ? "is-draw"
+                          : "is-done";
+                  const badgeIco =
+                    r.resultType === "win" ? "🏆" : r.resultType === "loss" ? "📉" : r.resultType === "draw" ? "🤝" : "✓";
+                  return `
+                    <div class="pf-round-row">
+                      <div class="pf-round-icon" aria-hidden="true">${escapeHtml(r.gameIcon || "🎮")}</div>
+                      <div class="pf-round-main">
+                        <div class="pf-round-title">${escapeHtml(r.gameName)}</div>
+                        <div class="pf-round-sub">${escapeHtml(r.subtitle || "")}${r.subtitle ? " • " : ""}${escapeHtml(formatDateArabic(r.playedAt))}</div>
+                      </div>
+                      <div class="pf-round-right">
+                        <span class="pf-round-score">${escapeHtml(r.scoreText || "")}</span>
+                        <span class="pf-result-badge ${badgeCls}">${badgeIco} ${escapeHtml(r.resultLabel || "مكتملة")}</span>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+          }
+        </div>
+      `;
+    }
+
+    _renderContributionsTab(items) {
+      const renderStatusBadge = (item) => {
+        if (item.status === "approved") {
+          return `<span class="pf-status-badge is-approved">✅ منشورة للجميع</span>`;
+        }
+        if (item.status === "rejected") {
+          return `<span class="pf-status-badge is-rejected">❌ مرفوضة</span>`;
+        }
+        if (item.status === "pending") {
+          return `<span class="pf-status-badge is-pending">⏳ قيد المراجعة</span>`;
+        }
+        return `<span class="pf-status-badge is-private">🔒 خاصة بحسابك</span>`;
+      };
+
+      return `
+        <div class="pf-section-card">
+          <div class="pf-section-head-row pf-wrap-row">
+            <div>
+              <h4 class="pf-section-heading">✨ فئاتي ومساهماتي بالذكاء الاصطناعي</h4>
+              <p class="pf-section-sub">تابع فئاتك الخاصة وحالة الفئات التي اقترحتها للنشر العام لجميع لاعبي الميدان.</p>
+            </div>
+            <button type="button" id="pf-btn-open-ai-studio" class="btn btn-primary btn-xs">➕ إنشاء أو توسيع فئة جديدة</button>
+          </div>
+
+          ${
+            items.length === 0
+              ? `
+            <div class="pf-empty-state">
+              <div class="pf-empty-ico" aria-hidden="true">🤖</div>
+              <h5>لم تُنشئ أي فئة خاصة بعد</h5>
+              <p>استخدم مولّد الذكاء الاصطناعي لصناعة فئة مخصصة أو توسيع فئة موجودة واقتراحها لمجتمع الميدان!</p>
+              <button type="button" class="btn btn-primary btn-xs" data-pf-open-ai-empty="1">✨ اصنع فئتك الأولى الآن</button>
+            </div>
+          `
+              : `
+            <div class="pf-contrib-list">
+              ${items
+                .map(
+                  (item) => `
+                <article class="pf-contrib-card">
+                  <div class="pf-contrib-top">
+                    <div class="pf-contrib-title-wrap">
+                      <span class="pf-contrib-ico" aria-hidden="true">${escapeHtml(item.icon || "✨")}</span>
+                      <div>
+                        <strong class="pf-contrib-name">${escapeHtml(item.categoryName)}</strong>
+                        <div class="pf-contrib-meta">
+                          <span>${escapeHtml(getGameModeLabel(item.gameMode))}</span>
+                          <span>•</span>
+                          <span>${item.actionType === "expand" ? "توسيع فئة" : "فئة جديدة"}</span>
+                          <span>•</span>
+                          <span>${Number(item.questionsCount) || 0} عنصر</span>
+                        </div>
+                      </div>
+                    </div>
+                    ${renderStatusBadge(item)}
+                  </div>
+                  ${
+                    item.status === "rejected" && item.rejectReason
+                      ? `<div class="pf-reject-reason">💬 سبب الرفض: ${escapeHtml(item.rejectReason)}</div>`
+                      : ""
+                  }
+                </article>
+              `
+                )
+                .join("")}
+            </div>
+          `
+          }
+        </div>
+      `;
+    }
+
+    _renderBadgesTab(badges) {
+      const unlocked = badges.filter((b) => b.unlocked).length;
+      return `
+        <div class="pf-section-card">
+          <div class="pf-section-head-row">
+            <h4 class="pf-section-heading">🏆 الأوسمة والإنجازات</h4>
+            <span class="pf-muted-pill">مفتوح ${unlocked} من ${badges.length}</span>
+          </div>
+          <div class="pf-badges-grid">
+            ${badges
+              .map(
+                (b) => `
+              <div class="pf-badge-card ${b.unlocked ? "is-unlocked" : "is-locked"}">
+                <div class="pf-badge-glow" aria-hidden="true"></div>
+                <div class="pf-badge-ico">${escapeHtml(b.icon)}</div>
+                <div class="pf-badge-body">
+                  <div class="pf-badge-head">
+                    <strong>${escapeHtml(b.name)}</strong>
+                    <span class="pf-badge-pill">${b.unlocked ? "✅ مفتوح" : `🔒 ${escapeHtml(b.progressText || "")}`}</span>
+                  </div>
+                  <p>${escapeHtml(b.desc)}</p>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    _renderSettingsTab(profile, cloudSt) {
+      const isSoundOn = window.SeenJeemAudio ? !window.SeenJeemAudio.isMuted() : profile.soundEnabled !== false;
+      const isHapticsOn = window.AlMaidanHaptics ? window.AlMaidanHaptics.isEnabled() : profile.hapticsEnabled !== false;
+      const activeTheme =
+        (typeof this._hooks.getActiveTheme === "function" ? this._hooks.getActiveTheme() : null) ||
+        profile.preferredTheme ||
+        "dark-glass";
+      const favorites = this._resolveFavoritesList();
+      const rememberMe = Boolean(cloudSt.rememberMe !== false);
+      const isAdmin =
+        typeof this._hooks.isAdminAllowed === "function"
+          ? this._hooks.isAdminAllowed()
+          : Boolean(window.AlMaidanPlatform && window.AlMaidanPlatform.isAdmin());
+      const diamonds = window.AlMaidanPlatform ? window.AlMaidanPlatform.getUnlockedGames() : 0;
+
+      return `
+        <div class="pf-section-card">
+          <h4 class="pf-section-heading">🎛️ التفضيلات السريعة</h4>
+          <div class="pf-toggle-list">
+            <div class="pf-toggle-row">
+              <div>
+                <strong>🔊 المؤثرات الصوتية</strong>
+                <small>تشغيل أو كتم أصوات الأزرار والمؤقت والاحتفال</small>
+              </div>
+              <label class="pf-switch" aria-label="تفعيل المؤثرات الصوتية">
+                <input type="checkbox" id="pf-toggle-sound" ${isSoundOn ? "checked" : ""} />
+                <span class="pf-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pf-toggle-row">
+              <div>
+                <strong>📳 الاهتزاز التفاعلي (Haptics)</strong>
+                <small>اهتزاز خفيف على الهواتف عند ضغط الجرس والإجابة</small>
+              </div>
+              <label class="pf-switch" aria-label="تفعيل الاهتزاز">
+                <input type="checkbox" id="pf-toggle-haptics" ${isHapticsOn ? "checked" : ""} />
+                <span class="pf-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pf-toggle-row pf-toggle-row-col">
+              <div>
+                <strong>🎨 مظهر المنصة المفضّل</strong>
+                <small>يتزامن فوراً مع الواجهة ويُحفظ في حسابك</small>
+              </div>
+              <div class="pf-theme-pills">
+                <button type="button" class="profile-chip-btn${activeTheme === "dark-glass" ? " active" : ""}" data-pf-theme="dark-glass">🌌 زجاجي داكن</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "royal-gold" ? " active" : ""}" data-pf-theme="royal-gold">👑 ملكي ذهبي</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "high-contrast" ? " active" : ""}" data-pf-theme="high-contrast">🔆 تباين عالٍ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pf-section-card">
+          <div class="pf-section-head-row">
+            <h4 class="pf-section-heading">⭐ الفئات المفضلة</h4>
+            <span class="pf-muted-pill">${favorites.length} فئة</span>
+          </div>
+          ${
+            favorites.length === 0
+              ? `<p class="pf-section-sub" style="margin:0;">لا توجد فئات مفضلة بعد — اضغط أيقونة النجمة ⭐ بجانب أي فئة لإضافتها هنا.</p>`
+              : `
+            <div class="pf-fav-chips">
+              ${favorites
+                .map(
+                  (f) => `
+                <span class="pf-fav-chip">
+                  <span>${escapeHtml(f.icon)} ${escapeHtml(f.name)}</span>
+                  <button type="button" class="pf-fav-remove" data-pf-remove-fav="${escapeHtml(f.id)}" title="إزالة من المفضلة" aria-label="إزالة ${escapeHtml(f.name)}">✕</button>
+                </span>
+              `
+                )
+                .join("")}
+            </div>
+          `
+          }
+        </div>
+
+        <div class="pf-section-card">
+          <h4 class="pf-section-heading">🔐 الحساب والجلسة</h4>
+          <div class="pf-account-details">
+            <div class="pf-detail-line">
+              <span>📧 البريد الإلكتروني</span>
+              <strong>${escapeHtml((cloudSt.user && cloudSt.user.email) || "غير مرتبط")}</strong>
+            </div>
+            <div class="pf-detail-line">
+              <span>☁️ حالة المزامنة</span>
+              <strong>${cloudSt.lastSyncedAt ? `محفوظ (${escapeHtml(formatDateArabic(cloudSt.lastSyncedAt))})` : "مفعّل تلقائياً"}</strong>
+            </div>
+            <div class="pf-detail-line">
+              <span>💎 رصيد اللعب بدون إعلانات</span>
+              <span class="pf-detail-inline">
+                <strong>${diamonds} لعبة</strong>
+                <button type="button" id="pf-btn-buy-cliq" class="btn btn-amber btn-xxs">شحن كليك</button>
+              </span>
+            </div>
+          </div>
+
+          <div class="pf-toggle-row" style="margin-top:0.75rem;">
+            <div>
+              <strong>🔑 تذكّرني (الدخول التلقائي)</strong>
+              <small>${rememberMe ? "مفعّل — تبقى مسجّلاً تلقائياً بعد إغلاق المتصفح" : "موقف — تنتهي الجلسة فور إغلاق المتصفح"}</small>
+            </div>
+            <label class="pf-switch" aria-label="تفعيل تذكّرني">
+              <input type="checkbox" id="pf-toggle-remember" ${rememberMe ? "checked" : ""} />
+              <span class="pf-switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="pf-account-actions">
+            <button type="button" id="pf-btn-sync-now" class="btn btn-secondary btn-sm">🔄 مزامنة بياناتي الآن</button>
+            <button type="button" id="pf-btn-signout" class="btn btn-danger-outline btn-sm">🚪 تسجيل الخروج</button>
+          </div>
+          <div id="pf-settings-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
+        </div>
+
+        ${
+          isAdmin
+            ? `
+          <div class="pf-section-card pf-admin-card">
+            <h4 class="pf-section-heading">🛡️ اختصارات الأدمن</h4>
+            <div class="profile-admin-btns">
+              <button type="button" class="btn btn-primary btn-xs" data-pf-admin-dash="payments">💳 طلبات الدفع</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="controls">🎛️ التحكم والإعلانات</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="community">💡 الاقتراحات والبلاغات</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="siteInfo">🌐 معلومات الموقع</button>
+            </div>
+          </div>
+        `
+            : ""
+        }
+      `;
+    }
+
+    _bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent) {
+      const pm = window.SeenJeemProfile;
+      const cs = window.SeenJeemCloudSync;
+
+      // 1) تبديل التبويبات
+      body.querySelectorAll("[data-pf-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextTab = btn.dataset.pfTab;
+          if (!nextTab || nextTab === this._activeTab) return;
+          this._activeTab = nextTab;
+          if (nextTab === "contributions" && window.AlMaidanPlatform && typeof window.AlMaidanPlatform.refreshMySubmissions === "function") {
+            window.AlMaidanPlatform.refreshMySubmissions().catch(() => {});
+          }
+          this.render();
+        });
+      });
+
+      // 2) فتح/إغلاق محرر الهوية السريع
+      const btnToggleEdit = body.querySelector("#pf-btn-toggle-edit");
+      if (btnToggleEdit) {
+        btnToggleEdit.addEventListener("click", () => {
+          this._editingIdentity = !this._editingIdentity;
+          this.render();
+        });
+      }
+
+      if (this._editingIdentity) {
+        let draftAvatarType = showPhoto ? "google" : "emoji";
+        let draftAvatar = currentEmoji;
+        let draftColor = accent;
+
+        const btnGPhoto = body.querySelector("#pf-pick-gphoto");
+        if (btnGPhoto) {
+          btnGPhoto.addEventListener("click", () => {
+            draftAvatarType = "google";
+            body.querySelectorAll(".pf-avatar-opt").forEach((b) => b.classList.toggle("active", b === btnGPhoto));
+          });
+        }
+        body.querySelectorAll("[data-pf-avatar]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            draftAvatarType = "emoji";
+            draftAvatar = btn.dataset.pfAvatar || "🎯";
+            body.querySelectorAll(".pf-avatar-opt").forEach((b) => b.classList.toggle("active", b === btn));
+          });
+        });
+        body.querySelectorAll("[data-pf-color]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            draftColor = btn.dataset.pfColor || "#22d3ee";
+            body.querySelectorAll("[data-pf-color]").forEach((b) => b.classList.toggle("active", b === btn));
+            const hero = body.querySelector(".pf-hero-card");
+            if (hero) hero.style.setProperty("--pf-accent", draftColor);
+          });
+        });
+
+        const btnCancel = body.querySelector("#pf-btn-cancel-identity");
+        if (btnCancel) {
+          btnCancel.addEventListener("click", () => {
+            this._editingIdentity = false;
+            this.render();
+          });
+        }
+
+        const btnSaveId = body.querySelector("#pf-btn-save-identity");
+        if (btnSaveId) {
+          btnSaveId.addEventListener("click", async () => {
+            const nameInp = body.querySelector("#pf-edit-name");
+            const nextName = nameInp && nameInp.value.trim() ? nameInp.value.trim() : profile.displayName || "لاعب جديد";
+            if (pm) {
+              pm.updateProfile({
+                displayName: nextName,
+                avatarType: draftAvatarType,
+                avatarEmoji: draftAvatar,
+                avatarPhotoUrl: googlePhoto,
+                accentColor: draftColor
+              });
+            }
+            if (cs && cs.isSignedIn() && typeof cs.saveUserProfile === "function") {
+              await cs.saveUserProfile(pm ? pm.getProfile() : null);
+            }
+            this._editingIdentity = false;
+            if (typeof this._hooks.onProfileUpdated === "function") this._hooks.onProfileUpdated();
+            this.render();
+            this._toast("✅ تم حفظ تعديلات هويتك في حسابك!", "success");
+          });
+        }
+      }
+
+      // 3) أحداث تبويب الإحصائيات
+      const btnStartFirst = body.querySelector("#pf-btn-start-first-round");
+      if (btnStartFirst) {
+        btnStartFirst.addEventListener("click", () => {
+          this._close();
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.launchQuickRound === "function") {
+            window.SeenJeemHostBridge.launchQuickRound();
+          }
+        });
+      }
+
+      // 4) أحداث تبويب فئاتي ومساهماتي
+      const openAIStudio = () => {
+        this._close();
+        if (window.SeenJeemCustomPackBuilder) {
+          if (typeof window.SeenJeemCustomPackBuilder.openAIView === "function") {
+            window.SeenJeemCustomPackBuilder.openAIView();
+          } else if (typeof window.SeenJeemCustomPackBuilder.open === "function") {
+            window.SeenJeemCustomPackBuilder.open();
+          }
+        }
+      };
+      const btnOpenAI = body.querySelector("#pf-btn-open-ai-studio");
+      if (btnOpenAI) btnOpenAI.addEventListener("click", openAIStudio);
+      const btnOpenAIEmpty = body.querySelector("[data-pf-open-ai-empty]");
+      if (btnOpenAIEmpty) btnOpenAIEmpty.addEventListener("click", openAIStudio);
+
+      // 5) أحداث تبويب إعدادات الحساب
+      const toggleSound = body.querySelector("#pf-toggle-sound");
+      if (toggleSound) {
+        toggleSound.addEventListener("change", () => {
+          const wantOn = Boolean(toggleSound.checked);
+          if (typeof this._hooks.setSoundEnabled === "function") {
+            this._hooks.setSoundEnabled(wantOn);
+          } else if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
+            window.SeenJeemAudio.setMuted(!wantOn, true);
+          }
+          if (pm) pm.updateProfile({ soundEnabled: wantOn });
+          this._toast(wantOn ? "🔊 تم تفعيل المؤثرات الصوتية" : "🔇 تم كتم المؤثرات الصوتية", "info");
+        });
+      }
+
+      const toggleHaptics = body.querySelector("#pf-toggle-haptics");
+      if (toggleHaptics) {
+        toggleHaptics.addEventListener("change", () => {
+          const wantOn = Boolean(toggleHaptics.checked);
+          if (window.AlMaidanHaptics) {
+            window.AlMaidanHaptics.setEnabled(wantOn);
+          } else if (pm) {
+            pm.updateProfile({ hapticsEnabled: wantOn });
+          }
+          this._toast(wantOn ? "📳 تم تفعيل الاهتزاز التفاعلي" : "🔕 تم إيقاف الاهتزاز", "info");
+        });
+      }
+
+      body.querySelectorAll("[data-pf-theme]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const theme = btn.dataset.pfTheme || "dark-glass";
+          if (typeof this._hooks.applyTheme === "function") {
+            this._hooks.applyTheme(theme, true);
+          }
+          if (pm) pm.updateProfile({ preferredTheme: theme });
+          body.querySelectorAll("[data-pf-theme]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      body.querySelectorAll("[data-pf-remove-fav]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const catId = btn.dataset.pfRemoveFav;
+          if (!catId) return;
+          if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.toggleFavorite === "function") {
+            window.SeenJeemCategoryBrowser.toggleFavorite(catId);
+          } else {
+            try {
+              const raw = JSON.parse(localStorage.getItem("seen-jeem-favorites-v1") || "[]");
+              const next = Array.isArray(raw) ? raw.filter((x) => x !== catId) : [];
+              localStorage.setItem("seen-jeem-favorites-v1", JSON.stringify(next));
+            } catch (_e) {}
+          }
+          if (cs && typeof cs.scheduleAutoSync === "function") cs.scheduleAutoSync();
+          if (typeof this._hooks.onFavoritesChanged === "function") this._hooks.onFavoritesChanged();
+          this.render();
+          this._toast("⭐ تم إزالة الفئة من المفضلة", "info");
+        });
+      });
+
+      const toggleRemember = body.querySelector("#pf-toggle-remember");
+      if (toggleRemember) {
+        toggleRemember.addEventListener("change", async () => {
+          const wantRemember = Boolean(toggleRemember.checked);
+          if (cs && typeof cs.applyAuthPersistence === "function") {
+            await cs.applyAuthPersistence(wantRemember);
+          }
+          this.render();
+          this._toast(
+            wantRemember
+              ? "🔑 تم تفعيل الدخول التلقائي للمرات القادمة"
+              : "⏱️ ستنتهي جلستك تلقائياً عند إغلاق المتصفح",
+            "info"
+          );
+        });
+      }
+
+      const btnBuyCliq = body.querySelector("#pf-btn-buy-cliq");
+      if (btnBuyCliq) {
+        btnBuyCliq.addEventListener("click", () => {
+          this._close();
+          if (window.AlMaidanPaymentModal) window.AlMaidanPaymentModal.open();
+        });
+      }
+
+      const btnSyncNow = body.querySelector("#pf-btn-sync-now");
+      if (btnSyncNow) {
+        btnSyncNow.addEventListener("click", async () => {
+          const fb = body.querySelector("#pf-settings-feedback");
+          if (fb) {
+            fb.hidden = false;
+            fb.className = "bank-feedback-box is-info";
+            fb.textContent = "🔄 جاري مزامنة وحفظ بياناتك الآن...";
+          }
+          if (cs) {
+            if (typeof cs.syncUserProfile === "function") await cs.syncUserProfile();
+            const res = await cs.syncNow({ silent: false });
+            if (fb) {
+              fb.className = `bank-feedback-box ${res.ok ? "is-success" : "is-warning"}`;
+              fb.textContent = res.ok ? "✅ تم حفظ ومزامنة جميع بياناتك بنجاح!" : `⚠️ ${res.error || "تعذّر التحديث حالياً."}`;
+            }
+            if (res.ok) this._toast("✅ تم حفظ وتحديث بياناتك بنجاح!", "success");
+          }
+        });
+      }
+
+      const btnSignout = body.querySelector("#pf-btn-signout");
+      if (btnSignout) {
+        btnSignout.addEventListener("click", async () => {
+          if (!cs) return;
+          btnSignout.disabled = true;
+          await cs.signOut();
+          this._close();
+          if (typeof this._hooks.onSignedOut === "function") {
+            this._hooks.onSignedOut();
+          }
+          this._toast("🚪 تم تسجيل الخروج بنجاح", "info");
+        });
+      }
+
+      body.querySelectorAll("[data-pf-admin-dash]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.pfAdminDash || "payments";
+          this._close();
+          if (window.AlMaidanAdminDashboard) window.AlMaidanAdminDashboard.open(tab);
+        });
+      });
+    }
+  }
+
+  window.AlMaidanProfileModal = new PlayerProfileModalController();
+})();

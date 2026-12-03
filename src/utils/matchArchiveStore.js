@@ -15,7 +15,7 @@
   const MAX_BARA_ROUNDS_PER_PROFILE = 200;
   const MAX_MAFIA_SESSIONS_PER_PROFILE = 200;
   const MAX_QUIZ_RACE_PER_PROFILE = 200;
-  const VALID_MODES = new Set(["classic", "blitz", "charades"]);
+  const VALID_MODES = new Set(["classic", "blitz", "charades", "feud"]);
   const DEFAULT_TEAM_COLORS = ["#22d3ee", "#fbbf24", "#34d399", "#e879f9"];
 
   function normalizeTeamKey(name) {

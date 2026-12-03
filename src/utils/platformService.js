@@ -101,6 +101,7 @@
       this.notifications = [];
       this.pendingSubmissionsCount = 0;
       this.publicCommunityCategories = [];
+      this.mySubmissions = [];
       this.adminCategoryOverrides = {};
       this.adminQuestionOverrides = {};
       this.heroPromoSlide = {
@@ -125,6 +126,7 @@
         notifications: new Set(),
         pendingSubmissions: new Set(),
         publicCommunityCategories: new Set(),
+        mySubmissions: new Set(),
         liveOverrides: new Set(),
         heroPromo: new Set(),
         trending: new Set()
@@ -377,7 +379,7 @@
     async startRealtimeSync() {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       try {
-        const { sdk, db, auth } = await this.ensureReady({ requireAuth: true });
+        const { sdk, db, auth } = await this.ensureReady({ requireAuth: false });
         const { ref, onValue } = sdk.dbMod;
 
         if (!this._initialized) {
@@ -565,11 +567,21 @@
             () => {}
           );
 
-          // 3) إعادة ربط مستمعي المستخدم عند تبديل الحساب (زائر <-> Google)
+          // 3) إعادة ربط مستمعي المستخدم عند تبديل الحساب أو تسجيل الخروج
           if (sdk.authMod && typeof sdk.authMod.onAuthStateChanged === "function") {
             sdk.authMod.onAuthStateChanged(auth, (user) => {
               if (user && user.uid) {
                 this._bindUserStreams(sdk, db, user.uid);
+              } else {
+                this._clearUserListeners();
+                this._boundUid = null;
+                this._uid = null;
+                this.notifications = [];
+                this.mySubmissions = [];
+                this.pendingSubmissionsCount = 0;
+                this._updateAdminPendingBadgeDom(0);
+                this._emit("notifications", []);
+                this._emit("mySubmissions", []);
               }
             });
           }
@@ -638,7 +650,7 @@
         )
       );
 
-      // فئات اللاعب الخاصة المحفوظة في حسابه (users/{uid}/customCategories)
+      // فئات اللاعب الخاصة المحفوظة في حسابه (users/{uid}/customCategories) وطلبات النشر (users/{uid}/mySubmissions)
       const curUser = this.getCurrentUser();
       if (curUser && !curUser.isAnonymous) {
         this._unsubs.push(
@@ -660,12 +672,33 @@
             () => {}
           )
         );
-      } else if (
-        window.AlMaidanAICategoryStudio &&
-        window.AlMaidanAICategoryStudio.manager &&
-        typeof window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories === "function"
-      ) {
-        window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories([]);
+
+        this._unsubs.push(
+          onValue(
+            ref(db, `users/${uid}/mySubmissions`),
+            (snap) => {
+              const raw = snap.val() || {};
+              const entries = Object.keys(raw)
+                .map((k) => ({ id: k, ...(raw[k] || {}) }))
+                .filter((x) => x && x.id)
+                .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+              this.mySubmissions = entries;
+              this._emit("mySubmissions", entries);
+              this.refreshMySubmissions().catch(() => {});
+            },
+            () => {}
+          )
+        );
+      } else {
+        this.mySubmissions = [];
+        this._emit("mySubmissions", []);
+        if (
+          window.AlMaidanAICategoryStudio &&
+          window.AlMaidanAICategoryStudio.manager &&
+          typeof window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories === "function"
+        ) {
+          window.AlMaidanAICategoryStudio.manager.setCloudPrivateCategories([]);
+        }
       }
 
       // مراقبة فورية لعدد طلبات فئات اللاعبين المعلّقة للأدمن فقط لتحديث الشارة الحمراء
@@ -1467,7 +1500,101 @@
         createdAt: Date.now()
       };
       await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/pendingSubmissions/${submissionId}`), payload);
+      // حفظ مرجع الطلب في حساب اللاعب لمتابعة حالته (قيد المراجعة / منشورة / مرفوضة) من الملف الشخصي
+      try {
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `users/${user.uid}/mySubmissions/${submissionId}`), {
+          id: submissionId,
+          sourceCustomId: payload.sourceCustomId,
+          gameMode: payload.gameMode,
+          actionType: payload.actionType,
+          categoryName: payload.categoryName,
+          icon: payload.icon,
+          questionsCount: payload.questions.length,
+          status: "pending",
+          rejectReason: "",
+          createdAt: payload.createdAt
+        });
+        if (payload.sourceCustomId) {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `users/${user.uid}/customCategories/${payload.sourceCustomId}`), {
+            submissionId,
+            submissionStatus: "pending"
+          });
+        }
+      } catch (_trackErr) {}
       return { ok: true, submissionId, payload };
+    }
+
+    getMySubmissions() {
+      return Array.isArray(this.mySubmissions) ? this.mySubmissions.slice() : [];
+    }
+
+    async refreshMySubmissions() {
+      const curUser = this.getCurrentUser();
+      if (!curUser || curUser.isAnonymous || !curUser.uid) {
+        this.mySubmissions = [];
+        this._emit("mySubmissions", []);
+        return [];
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return this.getMySubmissions();
+      }
+      try {
+        const { sdk, db } = await this.ensureReady({ requireAuth: false });
+        const { ref, get, update } = sdk.dbMod;
+        const mySnap = await get(ref(db, `users/${curUser.uid}/mySubmissions`));
+        const raw = mySnap.exists() ? mySnap.val() : {};
+        const list = Object.keys(raw || {})
+          .map((k) => ({ id: k, ...(raw[k] || {}) }))
+          .filter((x) => x && x.id);
+
+        // جلب الحالة الحية لكل طلب من admin/pendingSubmissions/{id} (مسموح لصاحب الطلب بالقراءة في قواعد Firebase)
+        const hydrated = await Promise.all(
+          list.map(async (item) => {
+            try {
+              const sSnap = await get(ref(db, `admin/pendingSubmissions/${item.id}`));
+              if (sSnap && sSnap.exists()) {
+                const live = sSnap.val() || {};
+                const nextStatus = String(live.status || item.status || "pending");
+                const nextReason = String(live.rejectReason || "");
+                const nextPublicId = String(live.publicId || item.publicId || "");
+                const nextReviewedAt = Number(live.reviewedAt) || Number(item.reviewedAt) || 0;
+                if (
+                  nextStatus !== item.status ||
+                  nextReason !== (item.rejectReason || "") ||
+                  nextPublicId !== (item.publicId || "")
+                ) {
+                  update(ref(db, `users/${curUser.uid}/mySubmissions/${item.id}`), {
+                    status: nextStatus,
+                    rejectReason: nextReason,
+                    publicId: nextPublicId,
+                    reviewedAt: nextReviewedAt
+                  }).catch(() => {});
+                }
+                return {
+                  ...item,
+                  categoryName: live.categoryName || item.categoryName,
+                  gameMode: live.gameMode || item.gameMode,
+                  actionType: live.actionType || item.actionType,
+                  icon: live.icon || item.icon,
+                  questionsCount: Array.isArray(live.questions) ? live.questions.length : item.questionsCount || 0,
+                  status: nextStatus,
+                  rejectReason: nextReason,
+                  publicId: nextPublicId,
+                  reviewedAt: nextReviewedAt
+                };
+              }
+            } catch (_subErr) {}
+            return item;
+          })
+        );
+
+        hydrated.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        this.mySubmissions = hydrated;
+        this._emit("mySubmissions", hydrated);
+        return hydrated;
+      } catch (_err) {
+        return this.getMySubmissions();
+      }
     }
 
     async fetchAdminPendingSubmissions() {

@@ -11,6 +11,7 @@
 
   const FIREBASE_SDK_VER = "10.14.1";
   const SIGNED_IN_HINT_KEY = "seen_jeem_cloud_signed_in_hint_v1";
+  const REMEMBER_ME_KEY = "almaidan_auth_remember_me_v1";
   const LAST_SYNC_META_KEY = "seen_jeem_cloud_meta_v1";
   const DEBOUNCE_MS = 5000;
   const MAX_ARCHIVE_PER_PROFILE = 50;
@@ -490,6 +491,54 @@
       this._pendingOffline = false;
       this._listeners = new Set();
       this._booted = false;
+      this._authChecked = false;
+      this._rememberMe = this._loadRememberMe();
+    }
+
+    _loadRememberMe() {
+      try {
+        const raw = localStorage.getItem(REMEMBER_ME_KEY);
+        if (raw === null || raw === undefined) return true; // مفعّل افتراضياً
+        return raw !== "0" && raw !== "false";
+      } catch (_err) {
+        return true;
+      }
+    }
+
+    getRememberMe() {
+      return Boolean(this._rememberMe);
+    }
+
+    setRememberMe(enabled) {
+      this._rememberMe = Boolean(enabled);
+      try {
+        localStorage.setItem(REMEMBER_ME_KEY, this._rememberMe ? "1" : "0");
+      } catch (_err) {}
+      this._emit();
+      return this._rememberMe;
+    }
+
+    isAuthChecked() {
+      return Boolean(this._authChecked);
+    }
+
+    async applyAuthPersistence(rememberMe = this.getRememberMe()) {
+      const remember = Boolean(rememberMe);
+      this.setRememberMe(remember);
+      try {
+        const { sdk, auth } = await this._ensureFirebase();
+        if (sdk.authMod && typeof sdk.authMod.setPersistence === "function") {
+          const persistence = remember
+            ? sdk.authMod.browserLocalPersistence
+            : sdk.authMod.browserSessionPersistence;
+          if (persistence) {
+            await sdk.authMod.setPersistence(auth, persistence);
+          }
+        }
+        return { ok: true, remember };
+      } catch (err) {
+        return { ok: false, error: (err && err.message) || "" };
+      }
     }
 
     _loadLastSyncedAt() {
@@ -519,6 +568,8 @@
     getState() {
       return {
         signedIn: Boolean(this._user && !this._user.isAnonymous),
+        authChecked: Boolean(this._authChecked),
+        rememberMe: Boolean(this._rememberMe),
         user: this._user && !this._user.isAnonymous
           ? {
               uid: this._user.uid,
@@ -567,13 +618,15 @@
           const nextUser = fbUser && !fbUser.isAnonymous ? fbUser : null;
           const prevUid = this._user ? this._user.uid : "";
           const nextUid = nextUser ? nextUser.uid : "";
+          const wasChecked = this._authChecked;
           this._user = nextUser;
+          this._authChecked = true;
           if (!nextUser) {
             this._status = "signed-out";
           } else if (this._status === "signed-out") {
             this._status = "synced";
           }
-          if (prevUid !== nextUid) {
+          if (prevUid !== nextUid || !wasChecked) {
             this._emit();
           }
         });
@@ -609,7 +662,7 @@
     }
 
     /**
-     * تهيئة خفيفة عند الإقلاع: لا تُحمّل Firebase إطلاقاً إلا إذا كان المقدّم مسجّل الدخول مسبقاً ومتصلاً بالإنترنت!
+     * تهيئة التحقق من جلسة المصادقة عند الإقلاع (يمنع وميض شاشة الدخول للاعب المسجّل مسبقاً)
      */
     init() {
       if (this._booted) return;
@@ -618,36 +671,57 @@
       window.addEventListener("online", () => {
         if (this.isSignedIn() && this._pendingOffline) {
           this.syncNow({ silent: true }).catch(() => {});
+        } else if (!this.isSignedIn()) {
+          this._restoreSessionOnBoot().catch(() => {});
         }
       });
 
-      let hasSignedInHint = false;
-      try {
-        hasSignedInHint = localStorage.getItem(SIGNED_IN_HINT_KEY) === "1";
-      } catch (_err) {}
-      if (!hasSignedInHint || !navigator.onLine) return;
+      if (!navigator.onLine) {
+        this._authChecked = true;
+        this._emit();
+        return;
+      }
 
-      this._restoreSessionOnBoot().catch(() => {});
+      this._restoreSessionOnBoot().catch(() => {
+        this._authChecked = true;
+        this._emit();
+      });
     }
 
     async _restoreSessionOnBoot() {
-      const { sdk, auth } = await this._ensureFirebase();
       try {
-        await sdk.authMod.getRedirectResult(auth);
-      } catch (_err) {}
-      if (typeof auth.authStateReady === "function") {
-        await auth.authStateReady();
-      }
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
-        this._user = auth.currentUser;
-        this._status = "synced";
-        this._emit();
-        await this.syncUserProfile();
-        await this._checkRemoteAndAutoSync();
-      } else {
+        const { sdk, auth } = await this._ensureFirebase();
         try {
-          localStorage.removeItem(SIGNED_IN_HINT_KEY);
+          const redir = await sdk.authMod.getRedirectResult(auth);
+          if (redir && redir.user && !redir.user.isAnonymous) {
+            this._user = redir.user;
+          }
         } catch (_err) {}
+        if (typeof auth.authStateReady === "function") {
+          await auth.authStateReady();
+        }
+        if (auth.currentUser && !auth.currentUser.isAnonymous) {
+          this._user = auth.currentUser;
+          this._status = "synced";
+          this._authChecked = true;
+          try {
+            localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+          } catch (_err) {}
+          this._emit();
+          await this.syncUserProfile();
+          await this._checkRemoteAndAutoSync();
+        } else {
+          this._user = null;
+          this._status = "signed-out";
+          this._authChecked = true;
+          try {
+            localStorage.removeItem(SIGNED_IN_HINT_KEY);
+          } catch (_err) {}
+          this._emit();
+        }
+      } catch (_err) {
+        this._authChecked = true;
+        this._emit();
       }
     }
 
@@ -663,9 +737,12 @@
       } catch (_err) {}
     }
 
-    async signInWithGoogle({ useRedirect = false } = {}) {
+    async signInWithGoogle({ useRedirect = false, rememberMe } = {}) {
+      const shouldRemember = rememberMe !== undefined ? Boolean(rememberMe) : this.getRememberMe();
+      this.setRememberMe(shouldRemember);
+
       if (!navigator.onLine) {
-        this._lastError = "لا يوجد اتصال بالإنترنت حالياً — يعمل التطبيق محلياً وأوفلاين.";
+        this._lastError = "لا يوجد اتصال بالإنترنت حالياً — يرجى الاتصال بالإنترنت لتسجيل الدخول.";
         this._status = "pending-offline";
         this._emit();
         return { ok: false, error: this._lastError };
@@ -677,12 +754,21 @@
 
       try {
         const { sdk, auth } = await this._ensureFirebase();
+        // تطبيق استمرارية الجلسة حسب خيار «تذكّرني / حفظ تسجيل الدخول»
+        if (sdk.authMod && typeof sdk.authMod.setPersistence === "function") {
+          const persistence = shouldRemember
+            ? sdk.authMod.browserLocalPersistence
+            : sdk.authMod.browserSessionPersistence;
+          if (persistence) {
+            await sdk.authMod.setPersistence(auth, persistence);
+          }
+        }
         const provider = new sdk.authMod.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
 
         if (useRedirect) {
           try {
-            localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+            if (shouldRemember) localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
           } catch (_err) {}
           await sdk.authMod.signInWithRedirect(auth, provider);
           return { ok: true, redirecting: true };
@@ -693,8 +779,13 @@
         if (!this._user || this._user.isAnonymous) {
           throw new Error("تعذّر إتمام تسجيل الدخول بحساب Google.");
         }
+        this._authChecked = true;
         try {
-          localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+          if (shouldRemember) {
+            localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+          } else {
+            localStorage.removeItem(SIGNED_IN_HINT_KEY);
+          }
         } catch (_err) {}
         this._emit();
         await this.syncUserProfile();

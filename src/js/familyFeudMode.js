@@ -689,6 +689,7 @@
       this.deck = deck;
       this.scores = [0, 0];
       this.roundIndex = 0;
+      this._matchRecorded = false;
       if (typeof window.trackEvent === "function") {
         window.trackEvent("game_start", {
           game_name: "تحدي الجمهور",
@@ -1298,6 +1299,34 @@
     _finishMatch() {
       this._stopFastMoneyTimer();
       this.phase = "game_over";
+      if (!this._matchRecorded && window.SeenJeemArchiveStore && typeof window.SeenJeemArchiveStore.recordCompletedMatch === "function") {
+        try {
+          this._matchRecorded = true;
+          const profileId =
+            window.SeenJeemHistoryStore && typeof window.SeenJeemHistoryStore.getActiveProfile === "function"
+              ? window.SeenJeemHistoryStore.getActiveProfile().id
+              : "default";
+          const t0 = String((this.config && this.config.teamNames && this.config.teamNames[0]) || "الفريق الأول");
+          const t1 = String((this.config && this.config.teamNames && this.config.teamNames[1]) || "الفريق الثاني");
+          const s0 = Math.max(0, Math.round(Number(this.scores && this.scores[0]) || 0));
+          const s1 = Math.max(0, Math.round(Number(this.scores && this.scores[1]) || 0));
+          window.SeenJeemArchiveStore.recordCompletedMatch({
+            matchId: window.SeenJeemArchiveStore.generateMatchId("feud"),
+            profileId,
+            mode: "feud",
+            playedAt: Date.now(),
+            teams: [
+              { name: t0, score: s0, color: "#22d3ee" },
+              { name: t1, score: s1, color: "#fbbf24" }
+            ],
+            topCategory: String((this.config && this.config.packId) || "تحدي الجمهور"),
+            totalQuestions: Math.max(1, Number(this.roundIndex || 0) + 1)
+          });
+          if (window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.scheduleAutoSync === "function") {
+            window.SeenJeemCloudSync.scheduleAutoSync();
+          }
+        } catch (_recErr) {}
+      }
       if (typeof window.trackEvent === "function") {
         window.trackEvent("round_complete", { game_name: "تحدي الجمهور" });
       }
