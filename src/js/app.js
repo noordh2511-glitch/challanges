@@ -17077,6 +17077,31 @@
       getAllCategories: () => (Array.isArray(state.allCategories) ? state.allCategories : []),
       getRawOfficialCategories: () =>
         Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : Array.isArray(state.allCategories) ? state.allCategories : [],
+      launchQuickRound: () => {
+        const eligible = (state.allCategories || []).filter(
+          (cat) => cat && Array.isArray(cat.questions) && cat.questions.length >= 6 && cat.group !== "charades"
+        );
+        if (eligible.length >= 4) {
+          const sorted = [...eligible].sort((a, b) => {
+            const unplayed = (c) => (c.questions || []).filter((q) => q && !historyStore.isPlayed(q.id)).length;
+            return unplayed(b) - unplayed(a);
+          });
+          state.selectedCategoryIds = sorted.slice(0, 4).map((c) => c.id);
+          startNewGame({ requiredCategories: 4 });
+        } else {
+          document.getElementById("btn-launch-seen-jeem")?.click();
+        }
+      },
+      openCategoryQuick: (categoryId) => {
+        document.getElementById("btn-launch-seen-jeem")?.click();
+        if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
+          if (!state.selectedCategoryIds.includes(categoryId)) {
+            state.selectedCategoryIds = [categoryId, ...state.selectedCategoryIds].slice(0, 6);
+          }
+          renderSetupScreen();
+          showToast("✨ تم تحديد الفئة الرائجة — اختر باقي الفئات واضغط «ابدأ اللعبة»!", "success");
+        }
+      },
       openBaraResultCard: (sessionData) => openResultCardModal({ cardType: "bara-salfa", sessionData }),
       openMafiaResultCard: (sessionData) => openResultCardModal({ cardType: "mafia", sessionData }),
       openQuizRaceResultCard: (sessionData) => openResultCardModal({ cardType: "quiz-race", sessionData }),

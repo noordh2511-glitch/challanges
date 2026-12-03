@@ -433,7 +433,11 @@
     },
     "config": {
       ".read": true,
-      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "heroPromoSlide": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+      }
     },
     "flaggedQuestions": {
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
@@ -446,7 +450,7 @@
     "analyticsStats": {
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       "categorySelections": {
-        ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        ".read": true,
         "$catKey": {
           ".read": "auth != null",
           ".write": "auth != null",

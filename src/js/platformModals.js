@@ -1346,6 +1346,71 @@
 
           <hr style="border:0;border-top:1px solid rgba(148,163,184,0.16);margin:18px 0;" />
 
+          ${(() => {
+            const promo = typeof p.getHeroPromoSlide === "function" ? p.getHeroPromoSlide() : {};
+            return `
+              <form id="admin-hero-promo-form" class="platform-form">
+                <h4 class="admin-subhead">📢 إعلان البنر الرئيسي (الشريحة 6 الديناميكية — <code>config/heroPromoSlide</code>)</h4>
+                <label class="admin-toggle-row" style="margin-bottom:10px;">
+                  <div>
+                    <strong>⚡ تفعيل الشريحة الإعلانية في البنر المتحرك</strong>
+                    <span class="platform-muted-note">لا تظهر هذه الشريحة للاعبين إلا عندما يكون هذا المفتاح مفعّلاً</span>
+                  </div>
+                  <input type="checkbox" name="isActive" class="admin-switch-input" ${promo.isActive ? "checked" : ""} />
+                </label>
+
+                <div class="admin-form-grid">
+                  <div class="platform-field">
+                    <label class="input-label">🏷️ الشارة (Badge):</label>
+                    <input type="text" name="badge" class="text-input" maxlength="50" placeholder="مثال: 🔥 تحدي الأسبوع" value="${escapeHtml(promo.badge || "📢 تحدي الأسبوع")}" />
+                  </div>
+                  <div class="platform-field">
+                    <label class="input-label">📝 نص زر الإجراء (CTA):</label>
+                    <input type="text" name="ctaText" class="text-input" maxlength="40" placeholder="مثال: العب الآن" value="${escapeHtml(promo.ctaText || "اكتشف الآن")}" />
+                  </div>
+                  <div class="platform-field" style="grid-column:1 / -1;">
+                    <label class="input-label">✨ العنوان الرئيسي للإعلان:</label>
+                    <input type="text" name="title" class="text-input" maxlength="120" placeholder="مثال: بطولة الميدان الرمضانية — شارك الآن!" value="${escapeHtml(promo.title || "")}" />
+                  </div>
+                  <div class="platform-field" style="grid-column:1 / -1;">
+                    <label class="input-label">📄 الوصف المختصر:</label>
+                    <textarea name="subtitle" class="text-input" rows="2" maxlength="220" placeholder="تفاصيل مختصرة عن الإعلان أو الفعالية...">${escapeHtml(promo.subtitle || "")}</textarea>
+                  </div>
+                  <div class="platform-field">
+                    <label class="input-label">🎯 الوجهة عند الضغط:</label>
+                    <select name="ctaAction" class="text-input">
+                      <option value="family_feud"${promo.ctaAction === "family_feud" ? " selected" : ""}>👥 فتح طور تحدي الجمهور</option>
+                      <option value="seen_jeem"${promo.ctaAction === "seen_jeem" ? " selected" : ""}>🎯 فتح سين جيم</option>
+                      <option value="quick_round"${promo.ctaAction === "quick_round" ? " selected" : ""}>⚡ بدء جولة سريعة</option>
+                      <option value="bara_salfa"${promo.ctaAction === "bara_salfa" ? " selected" : ""}>🕵️ فتح مين برا السالفة</option>
+                      <option value="mafia"${promo.ctaAction === "mafia" ? " selected" : ""}>🎭 فتح لعبة المافيا</option>
+                      <option value="blitz"${promo.ctaAction === "blitz" ? " selected" : ""}>⚡ فتح البرق السريع</option>
+                      <option value="custom_categories_ai"${promo.ctaAction === "custom_categories_ai" ? " selected" : ""}>🤖 فتح نافذة فئاتي الخاصة (AI)</option>
+                      <option value="how_to_play"${promo.ctaAction === "how_to_play" ? " selected" : ""}>📖 فتح دليل طريقة اللعب</option>
+                      <option value="url"${promo.ctaAction === "url" ? " selected" : ""}>🔗 فتح رابط خارجي</option>
+                    </select>
+                  </div>
+                  <div class="platform-field">
+                    <label class="input-label">🔗 رابط خارجي (عند اختيار «رابط خارجي»):</label>
+                    <input type="url" name="ctaUrl" class="text-input" dir="ltr" maxlength="320" placeholder="https://..." value="${escapeHtml(promo.ctaUrl || "")}" />
+                  </div>
+                  <div class="platform-field" style="grid-column:1 / -1;">
+                    <label class="input-label">🖼️ صورة الخلفية الاختيارية (رابط أو رفع من جهازك):</label>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <input type="text" id="admin-promo-bg-input" name="bgImage" class="text-input" dir="ltr" style="flex:1 1 240px;" placeholder="https://... أو اتركها فارغة لاستخدام غلاف الميدان" value="${escapeHtml(promo.bgImage || "")}" />
+                      <label for="admin-promo-bg-file" class="btn btn-secondary btn-xs cpb-file-label">📤 رفع صورة خلفية</label>
+                      <input type="file" id="admin-promo-bg-file" accept="image/*" hidden />
+                    </div>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-ai-glow btn-sm" style="margin-top:8px;">💾 حفظ الإعلان ونشره للجميع</button>
+              </form>
+            `;
+          })()}
+
+          <hr style="border:0;border-top:1px solid rgba(148,163,184,0.16);margin:18px 0;" />
+
           <h4 class="admin-subhead">📂 التحكم الفوري بحالة الفئات (${allCats.length} فئة • ${overriddenCount} معدّلة)</h4>
           <div class="admin-cat-ctrl-bar">
             <input type="search" id="admin-cat-ctrl-search" class="text-input" placeholder="ابحث باسم الفئة أو معرّفها (مثال: fb-real-madrid أو كرة القدم)..." value="${escapeHtml(this._catSearch)}" />
@@ -1949,6 +2014,81 @@
       });
 
       const cleanupBtn = this._el.querySelector("#btn-admin-cleanup-rooms");
+      const promoBgFile = this._el.querySelector("#admin-promo-bg-file");
+      if (promoBgFile) {
+        promoBgFile.addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const reader = new FileReader();
+            const rawUrl = await new Promise((res, rej) => {
+              reader.onload = () => res(String(reader.result || ""));
+              reader.onerror = () => rej(new Error("تعذّر قراءة الصورة."));
+              reader.readAsDataURL(file);
+            });
+            const img = new Image();
+            await new Promise((res, rej) => {
+              img.onload = res;
+              img.onerror = () => rej(new Error("صورة غير صالحة."));
+              img.src = rawUrl;
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = 900;
+            canvas.height = 380;
+            const ctx = canvas.getContext("2d");
+            const sR = img.naturalWidth / img.naturalHeight;
+            const dR = 900 / 380;
+            let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+            if (sR > dR) {
+              sw = Math.round(img.naturalHeight * dR);
+              sx = Math.round((img.naturalWidth - sw) / 2);
+            } else {
+              sh = Math.round(img.naturalWidth / dR);
+              sy = Math.round((img.naturalHeight - sh) / 2);
+            }
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 900, 380);
+            const webp = canvas.toDataURL("image/webp", 0.72);
+            const bgInp = this._el.querySelector("#admin-promo-bg-input");
+            if (bgInp) bgInp.value = webp;
+            showToast("✅ تم تجهيز وضغط صورة خلفية الإعلان!", "success");
+          } catch (err) {
+            showToast(`❌ ${(err && err.message) || "تعذّر معالجة الصورة"}`, "error");
+          }
+          e.target.value = "";
+        });
+      }
+
+      const heroPromoForm = this._el.querySelector("#admin-hero-promo-form");
+      if (heroPromoForm) {
+        heroPromoForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(heroPromoForm);
+          const btn = heroPromoForm.querySelector("button[type='submit']");
+          if (btn) btn.disabled = true;
+          try {
+            await p.saveHeroPromoSlide({
+              isActive: heroPromoForm.querySelector("input[name='isActive']").checked,
+              badge: String(fd.get("badge") || "").trim(),
+              title: String(fd.get("title") || "").trim(),
+              subtitle: String(fd.get("subtitle") || "").trim(),
+              ctaText: String(fd.get("ctaText") || "").trim(),
+              ctaAction: String(fd.get("ctaAction") || "family_feud").trim(),
+              ctaUrl: String(fd.get("ctaUrl") || "").trim(),
+              bgImage: String(fd.get("bgImage") || "").trim()
+            });
+            this._feedbackKind = "success";
+            this._feedback = "📢 تم حفظ إعلان البنر الرئيسي وتحديثه فوراً لجميع اللاعبين!";
+            showToast("📢 تم حفظ إعلان البنر الرئيسي!", "success");
+            this._render();
+          } catch (err) {
+            if (btn) btn.disabled = false;
+            this._feedbackKind = "error";
+            this._feedback = friendlyErr(err, "تعذّر حفظ إعلان البنر.");
+            this._render();
+          }
+        });
+      }
+
       if (cleanupBtn) {
         cleanupBtn.addEventListener("click", async () => {
           cleanupBtn.disabled = true;

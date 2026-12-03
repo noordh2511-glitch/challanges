@@ -103,6 +103,17 @@
       this.publicCommunityCategories = [];
       this.adminCategoryOverrides = {};
       this.adminQuestionOverrides = {};
+      this.heroPromoSlide = {
+        isActive: false,
+        badge: "📢 تحدي الأسبوع",
+        title: "",
+        subtitle: "",
+        ctaText: "اكتشف الآن",
+        ctaAction: "family_feud",
+        ctaUrl: "",
+        bgImage: ""
+      };
+      this.trendingCategories = [];
       this._seenNotifIds = new Set();
       this._notifInitialLoaded = false;
 
@@ -114,7 +125,9 @@
         notifications: new Set(),
         pendingSubmissions: new Set(),
         publicCommunityCategories: new Set(),
-        liveOverrides: new Set()
+        liveOverrides: new Set(),
+        heroPromo: new Set(),
+        trending: new Set()
       };
 
       this._loadCachedConfig();
@@ -191,6 +204,9 @@
         if (parsed && typeof parsed.questionOverrides === "object" && parsed.questionOverrides) {
           this.adminQuestionOverrides = parsed.questionOverrides;
         }
+        if (parsed && typeof parsed.heroPromoSlide === "object" && parsed.heroPromoSlide) {
+          this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
+        }
       } catch (_err) {}
     }
 
@@ -200,7 +216,8 @@
           "almaidan_live_overrides_cache_v1",
           JSON.stringify({
             categoryOverrides: this.adminCategoryOverrides || {},
-            questionOverrides: this.adminQuestionOverrides || {}
+            questionOverrides: this.adminQuestionOverrides || {},
+            heroPromoSlide: this.heroPromoSlide || {}
           })
         );
       } catch (_err) {}
@@ -492,6 +509,57 @@
                 try {
                   window.SeenJeemHostBridge.refreshCustomPacks();
                 } catch (_err) {}
+              }
+            },
+            () => {}
+          );
+
+          // 2.10) مراقبة config/heroPromoSlide (الشريحة الإعلانية الديناميكية في البنر الرئيسي)
+          onValue(
+            ref(db, "config/heroPromoSlide"),
+            (snap) => {
+              const val = snap.val();
+              if (val && typeof val === "object") {
+                this.heroPromoSlide = {
+                  isActive: Boolean(val.isActive),
+                  badge: String(val.badge || "📢 تحدي الأسبوع").trim(),
+                  title: String(val.title || "").trim(),
+                  subtitle: String(val.subtitle || "").trim(),
+                  ctaText: String(val.ctaText || "اكتشف الآن").trim(),
+                  ctaAction: String(val.ctaAction || "family_feud").trim(),
+                  ctaUrl: String(val.ctaUrl || "").trim(),
+                  bgImage: String(val.bgImage || "").trim(),
+                  updatedAt: Number(val.updatedAt) || 0
+                };
+              } else {
+                this.heroPromoSlide = { ...this.heroPromoSlide, isActive: false };
+              }
+              this._saveCachedLiveOverrides();
+              this._emit("heroPromo", this.getHeroPromoSlide());
+            },
+            () => {}
+          );
+
+          // 2.11) مراقبة analyticsStats/categorySelections (أعلى الفئات لعباً لشريحة Trending)
+          onValue(
+            ref(db, "analyticsStats/categorySelections"),
+            (snap) => {
+              const statsMap = snap.val();
+              if (statsMap && typeof statsMap === "object") {
+                const top = Object.keys(statsMap)
+                  .map((k) => {
+                    const entry = statsMap[k] || {};
+                    return {
+                      id: String(entry.id || k).trim(),
+                      name: String(entry.name || entry.id || k).trim(),
+                      count: Math.max(0, Math.floor(Number(entry.count) || 0))
+                    };
+                  })
+                  .filter((x) => x.id && x.count > 0)
+                  .sort((a, b) => b.count - a.count)
+                  .slice(0, 6);
+                this.trendingCategories = top;
+                this._emit("trending", top);
               }
             },
             () => {}
@@ -1841,6 +1909,38 @@
         } catch (_err) {}
       }
       return { ok: true, mode: "published", publicId, record };
+    }
+
+    /* =========================================================
+       الشريحة الإعلانية للبنر الرئيسي (config/heroPromoSlide) والفئات الرائجة
+       ========================================================= */
+    getHeroPromoSlide() {
+      return { ...(this.heroPromoSlide || {}) };
+    }
+
+    getTrendingCategories() {
+      return Array.isArray(this.trendingCategories) ? this.trendingCategories.slice() : [];
+    }
+
+    async saveHeroPromoSlide(data) {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const payload = {
+        isActive: Boolean(data && data.isActive),
+        badge: String((data && data.badge) || "📢 تحدي الأسبوع").trim().slice(0, 50),
+        title: String((data && data.title) || "").trim().slice(0, 120),
+        subtitle: String((data && data.subtitle) || "").trim().slice(0, 220),
+        ctaText: String((data && data.ctaText) || "اكتشف الآن").trim().slice(0, 40),
+        ctaAction: String((data && data.ctaAction) || "family_feud").trim().slice(0, 40),
+        ctaUrl: String((data && data.ctaUrl) || "").trim().slice(0, 320),
+        bgImage: String((data && data.bgImage) || "").trim(),
+        updatedAt: Date.now()
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, "config/heroPromoSlide"), payload);
+      this.heroPromoSlide = payload;
+      this._saveCachedLiveOverrides();
+      this._emit("heroPromo", this.getHeroPromoSlide());
+      return { ok: true, payload };
     }
   }
 
