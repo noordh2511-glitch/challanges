@@ -3092,6 +3092,90 @@
     return { newCategories, expansions };
   }
 
+  function sanitizeAdminOverrideKey(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[.#$\[\]/]/g, "_")
+      .slice(0, 120);
+  }
+
+  function applyLiveAdminOverridesToCategories(categories) {
+    const platform = window.AlMaidanPlatform;
+    const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
+    const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
+    if (!hasCatOv && !hasQOv) return categories;
+
+    const out = [];
+    (categories || []).forEach((cat) => {
+      if (!cat || !cat.id) return;
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(cat.id) : null;
+      if (cOv && cOv.isActive === false) return;
+
+      let nextCat = cat;
+      if (cOv && typeof cOv === "object") {
+        nextCat = { ...cat };
+        if (typeof cOv.name === "string" && cOv.name.trim()) nextCat.name = cOv.name.trim();
+        if (typeof cOv.description === "string" && cOv.description.trim()) nextCat.description = cOv.description.trim();
+        if (typeof cOv.icon === "string" && cOv.icon.trim()) nextCat.icon = cOv.icon.trim();
+        if (typeof cOv.groupId === "string" && cOv.groupId.trim()) {
+          nextCat.group = cOv.groupId.trim();
+          nextCat.mainCategory = cOv.groupId.trim();
+          nextCat._adminGroupOverride = cOv.groupId.trim();
+        }
+        if (typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) {
+          nextCat.coverPhoto = cOv.coverPhoto.trim();
+          nextCat.coverImage = cOv.coverPhoto.trim();
+          nextCat.image = cOv.coverPhoto.trim();
+        }
+      }
+
+      const qOv = hasQOv ? platform.getAdminQuestionOverride(cat.id) : null;
+      if (qOv && typeof qOv === "object") {
+        const deletedMap = qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+        const editedMap = qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+        const addedList = Array.isArray(qOv.added) ? qOv.added : [];
+
+        const baseQs = Array.isArray(nextCat.questions) ? nextCat.questions : [];
+        const mergedQs = [];
+        const seenQIds = new Set();
+
+        baseQs.forEach((q) => {
+          if (!q || !q.id) return;
+          const sk = sanitizeAdminOverrideKey(q.id);
+          if (deletedMap[q.id] || deletedMap[sk]) return;
+          const ed = editedMap[q.id] || editedMap[sk];
+          const finalQ = ed && typeof ed === "object" ? { ...q, ...ed, id: q.id } : q;
+          mergedQs.push(finalQ);
+          seenQIds.add(finalQ.id);
+        });
+
+        addedList.forEach((aq, idx) => {
+          if (!aq || typeof aq !== "object") return;
+          const qText = String(aq.question || "").trim();
+          const aText = String(aq.answer || "").trim();
+          if (!qText || !aText) return;
+          const qid = aq.id || `ov_${cat.id}_${idx + 1}`;
+          if (seenQIds.has(qid) || deletedMap[qid] || deletedMap[sanitizeAdminOverrideKey(qid)]) return;
+          seenQIds.add(qid);
+          mergedQs.push({
+            id: qid,
+            points: [200, 400, 600].includes(Number(aq.points)) ? Number(aq.points) : 200,
+            visualType: aq.visualType || "normal",
+            question: qText,
+            answer: aText,
+            hint: String(aq.hint || "").trim(),
+            explanation: String(aq.explanation || "").trim()
+          });
+        });
+
+        nextCat = { ...nextCat, questions: mergedQs };
+      }
+
+      out.push(nextCat);
+    });
+    return out;
+  }
+
   function rebuildMergedCategories() {
     const arabCountryShells = buildArabCountryCategoryShells();
     const aiData = getAiStudioJeopardyAndBlitzData();
@@ -3121,7 +3205,12 @@
       });
     }
 
-    state.allCategories = merged.categories;
+    // حفظ نسخة الفئات الرسمية قبل إخفاء المعطّل لاستخدامها في صفحة «إدارة الأسئلة»
+    state.rawOfficialCategories = merged.categories
+      .filter((c) => c && !c.isUserCustom && !c.isCommunityPublic && c.source !== "custom-pack" && c.source !== "community-ai")
+      .map((c) => ({ ...c, questions: Array.isArray(c.questions) ? c.questions.slice() : [] }));
+
+    state.allCategories = applyLiveAdminOverridesToCategories(merged.categories);
     state.categoryIdRedirect = merged.idRedirect;
     state.mergeDuplicates = merged.crossSourceDuplicates;
 
@@ -16986,6 +17075,8 @@
         buzzer: state.wireless && state.wireless.buzzer ? { ...state.wireless.buzzer } : null
       }),
       getAllCategories: () => (Array.isArray(state.allCategories) ? state.allCategories : []),
+      getRawOfficialCategories: () =>
+        Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : Array.isArray(state.allCategories) ? state.allCategories : [],
       openBaraResultCard: (sessionData) => openResultCardModal({ cardType: "bara-salfa", sessionData }),
       openMafiaResultCard: (sessionData) => openResultCardModal({ cardType: "mafia", sessionData }),
       openQuizRaceResultCard: (sessionData) => openResultCardModal({ cardType: "quiz-race", sessionData }),

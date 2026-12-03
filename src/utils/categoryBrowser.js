@@ -431,6 +431,11 @@
       return resolveThemeEntry("custom-packs");
     }
 
+    // 1.1) نقل الفئة الفرعية يدوياً من لوحة إدارة الأسئلة (Live Admin groupId override)
+    if (typeof cat._adminGroupOverride === "string" && cat._adminGroupOverride.trim()) {
+      return resolveThemeEntry(cat._adminGroupOverride.trim(), cat.mainIcon || "");
+    }
+
     // 1.5) مجموعة «الدول العربية» (جميع الدول العربية الـ 22 وفئاتها المرتبطة بها)
     const rawGroupLower = typeof cat.group === "string" ? cat.group.trim().toLowerCase() : "";
     const rawMainLower = typeof cat.mainCategory === "string" ? cat.mainCategory.trim().toLowerCase() : "";

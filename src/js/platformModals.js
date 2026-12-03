@@ -1751,10 +1751,30 @@
             </div>
             <div class="bara-header-actions">
               <button type="button" id="btn-open-community-admin-fullpage" class="btn btn-ai-glow btn-xs" style="position:relative;">
-                🎛️ إدارة فئات اللاعبين ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
+                📚 إدارة الأسئلة ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
               </button>
               <button type="button" id="btn-admin-dash-refresh" class="btn btn-secondary btn-xs" ${this._loading ? "disabled" : ""}>🔄 تحديث</button>
               <button type="button" id="btn-close-admin-dash" class="q-modal-close-btn" aria-label="إغلاق">✕</button>
+            </div>
+          </div>
+
+          <div class="admin-qstudio-launch-card" id="admin-qstudio-card">
+            <div class="admin-qstudio-launch-main">
+              <div class="admin-qstudio-launch-title">
+                <span>📚</span>
+                <strong>إدارة الأسئلة والفئات (مركز التحكم الكامل)</strong>
+                ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount} طلب معلّق</span>` : ""}
+              </div>
+              <p class="platform-muted-note" style="margin:4px 0 0;">
+                صفحة كاملة بملء الشاشة للتحكم بجميع الفئات الرسمية وفئات اللاعبين، نقل المجموعات، تغيير الأغلفة، تعديل/حذف/إضافة الأسئلة، والاستيراد المباشر بالذكاء الاصطناعي.
+              </p>
+            </div>
+            <div class="admin-qstudio-launch-actions">
+              <button type="button" class="btn btn-ai-glow btn-sm" data-open-qstudio-tab="official">📚 فتح إدارة الأسئلة</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-open-qstudio-tab="pending">
+                📥 طلبات اللاعبين ${pendingPlayerSubsCount > 0 ? `(${pendingPlayerSubsCount})` : ""}
+              </button>
+              <button type="button" class="btn btn-gold-outline btn-xs" data-open-qstudio-tab="aiImport">🤖 إضافة بـ AI</button>
             </div>
           </div>
 
@@ -1803,11 +1823,20 @@
       const openFullPageBtn = this._el.querySelector("#btn-open-community-admin-fullpage");
       if (openFullPageBtn) {
         openFullPageBtn.addEventListener("click", () => {
-          if (window.AlMaidanCommunityAdminPage && typeof window.AlMaidanCommunityAdminPage.open === "function") {
-            window.AlMaidanCommunityAdminPage.open({ tab: "pending", returnToAdminDash: true });
+          const studioPage = window.AlMaidanQuestionsStudio || window.AlMaidanCommunityAdminPage;
+          if (studioPage && typeof studioPage.open === "function") {
+            studioPage.open({ tab: pendingPlayerSubsCount > 0 ? "pending" : "official", returnToAdminDash: true });
           }
         });
       }
+      this._el.querySelectorAll("[data-open-qstudio-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const studioPage = window.AlMaidanQuestionsStudio || window.AlMaidanCommunityAdminPage;
+          if (studioPage && typeof studioPage.open === "function") {
+            studioPage.open({ tab: btn.dataset.openQstudioTab || "official", returnToAdminDash: true });
+          }
+        });
+      });
       const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
       if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
       this._el.onclick = (e) => {

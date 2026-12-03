@@ -374,8 +374,57 @@
     return list;
   }
 
+  function getRawOfficialCategories() {
+    return BUILTIN_CATEGORIES.map((c) => ({ ...c, words: c.words.slice() }));
+  }
+
+  function sanitizeBsOvKey(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[.#$\[\]/]/g, "_")
+      .slice(0, 120);
+  }
+
   function getAllCategories() {
-    const builtins = BUILTIN_CATEGORIES.map((c) => ({ ...c, words: c.words.slice() }));
+    const platform = window.AlMaidanPlatform;
+    const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
+    const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
+
+    const builtins = [];
+    BUILTIN_CATEGORIES.forEach((c) => {
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(c.id) : null;
+      if (cOv && cOv.isActive === false) return;
+      const qOv = hasQOv ? platform.getAdminQuestionOverride(c.id) : null;
+      const delMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+      const edMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+      const addedList = qOv && Array.isArray(qOv.added) ? qOv.added : [];
+
+      let words = c.words
+        .map((w, idx) => {
+          const wid = `${c.id}_w_${idx}`;
+          if (delMap[wid] || delMap[w] || delMap[sanitizeBsOvKey(w)]) return "";
+          const ed = edMap[wid] || edMap[w] || edMap[sanitizeBsOvKey(w)];
+          if (ed && typeof ed === "object" && ed.word) return String(ed.word).trim();
+          return w;
+        })
+        .filter(Boolean);
+
+      if (addedList.length > 0) {
+        const extraWords = addedList.map((item) =>
+          typeof item === "string" ? item : (item && (item.word || item.text || item.answer)) || ""
+        );
+        words = normalizeWordList([...words, ...extraWords]);
+      }
+
+      builtins.push({
+        ...c,
+        name: (cOv && cOv.name) || c.name,
+        icon: (cOv && cOv.icon) || c.icon,
+        coverPhoto: (cOv && cOv.coverPhoto) || c.coverPhoto || "",
+        words
+      });
+    });
+
     const customs = loadCustomCategories();
     const list = [...builtins, ...customs];
     const byId = new Map(list.map((c) => [c.id, c]));
@@ -729,6 +778,7 @@
     MIN_WORDS_PER_CATEGORY,
     UNDERCOVER_PAIRS,
     getAllCategories,
+    getRawOfficialCategories,
     getCategoryById,
     loadCustomCategories,
     upsertCustomCategory,

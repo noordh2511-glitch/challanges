@@ -459,18 +459,64 @@
     return { extraPacks, extraQuestions };
   }
 
+  function sanitizeOvKey(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[.#$\[\]/]/g, "_")
+      .slice(0, 120);
+  }
+
+  function getRawOfficialPacks() {
+    return FEUD_PACKS.filter((p) => p && p.id !== "all").map((p) => ({ ...p }));
+  }
+
+  function getRawOfficialQuestionsByPack(packId) {
+    const out = [];
+    EXTERNAL_CROWD_PACKS.forEach((entry) => {
+      (Array.isArray(entry.questions) ? entry.questions : []).forEach((q) => {
+        if (q && normalizePackId(q.pack) === packId) out.push(q);
+      });
+    });
+    BUILTIN_FEUD_QUESTIONS.forEach((q) => {
+      if (q && normalizePackId(q.pack) === packId) out.push(q);
+    });
+    return out;
+  }
+
   function getAllQuestions() {
+    const platform = window.AlMaidanPlatform;
+    const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
+    const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
+    const hiddenPackIds = new Set();
+    if (hasCatOv) {
+      FEUD_PACKS.forEach((p) => {
+        if (p.id === "all") return;
+        const cOv = platform.getAdminCategoryOverride(p.id);
+        if (cOv && cOv.isActive === false) hiddenPackIds.add(p.id);
+      });
+    }
+
     const byId = new Map();
     const pushList = (list) => {
       (Array.isArray(list) ? list : []).forEach((q) => {
         if (!isValidFeudQuestion(q)) return;
-        if (byId.has(q.id)) return;
-        byId.set(q.id, {
-          id: q.id,
-          pack: q._preservePackId ? q.pack : normalizePackId(q.pack),
-          source: q.source || "builtin",
-          question: q.question,
-          answers: q.answers.map((a) => ({
+        const packId = q._preservePackId ? q.pack : normalizePackId(q.pack);
+        if (hiddenPackIds.has(packId)) return;
+        const qOv = hasQOv ? platform.getAdminQuestionOverride(packId) : null;
+        const delMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+        const edMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+        const sk = sanitizeOvKey(q.id);
+        if (delMap[q.id] || delMap[sk]) return;
+        const ed = edMap[q.id] || edMap[sk];
+        const finalQ = ed && typeof ed === "object" ? { ...q, ...ed, id: q.id } : q;
+        if (!isValidFeudQuestion(finalQ)) return;
+        if (byId.has(finalQ.id)) return;
+        byId.set(finalQ.id, {
+          id: finalQ.id,
+          pack: packId,
+          source: finalQ.source || "builtin",
+          question: finalQ.question,
+          answers: finalQ.answers.map((a) => ({
             text: a.text,
             points: Number(a.points) || 0,
             aliases: Array.isArray(a.aliases) ? a.aliases.slice() : []
@@ -478,6 +524,18 @@
         });
       });
     };
+
+    // إضافة أسئلة admin/questionOverrides.added لأي حزمة رسمية نشطة
+    if (hasQOv) {
+      FEUD_PACKS.forEach((p) => {
+        if (p.id === "all" || hiddenPackIds.has(p.id)) return;
+        const qOv = platform.getAdminQuestionOverride(p.id);
+        if (qOv && Array.isArray(qOv.added) && qOv.added.length > 0) {
+          pushList(qOv.added.map((q, idx) => ({ ...q, id: q.id || `ov_ff_${p.id}_${idx + 1}`, pack: p.id, source: "admin-override" })));
+        }
+      });
+    }
+
     const aiFeud = getDynamicAiFeudData();
     // الأولوية: فئات اللاعب الخاصة والمجتمعية + تصويت الجمهور + Sheets + الحزم الـ 14
     pushList(aiFeud.extraQuestions);
@@ -501,7 +559,26 @@
   function getPackList() {
     const all = getAllQuestions();
     const aiFeud = getDynamicAiFeudData();
-    const combinedPacks = [...FEUD_PACKS, ...aiFeud.extraPacks];
+    const platform = window.AlMaidanPlatform;
+    const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
+    const resolvedBase = [];
+    FEUD_PACKS.forEach((p) => {
+      if (p.id === "all") {
+        resolvedBase.push(p);
+        return;
+      }
+      const ov = hasCatOv ? platform.getAdminCategoryOverride(p.id) : null;
+      if (ov && ov.isActive === false) return;
+      resolvedBase.push({
+        ...p,
+        label: (ov && ov.name) || p.label,
+        shortLabel: (ov && ov.name) || p.shortLabel,
+        description: (ov && ov.description) || p.description,
+        icon: (ov && ov.icon) || p.icon,
+        coverPhoto: (ov && ov.coverPhoto) || p.coverPhoto
+      });
+    });
+    const combinedPacks = [...resolvedBase, ...aiFeud.extraPacks];
     return combinedPacks.map((p) => ({
       ...p,
       count: p.id === "all" ? all.length : all.filter((q) => q.pack === p.id).length
@@ -634,6 +711,8 @@
     getAllQuestions,
     getQuestionsByPack,
     getPackList,
+    getRawOfficialPacks,
+    getRawOfficialQuestionsByPack,
     loadPlayedIds,
     markQuestionPlayed,
     markFastMoneyPlayed,

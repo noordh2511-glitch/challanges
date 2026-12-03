@@ -101,6 +101,8 @@
       this.notifications = [];
       this.pendingSubmissionsCount = 0;
       this.publicCommunityCategories = [];
+      this.adminCategoryOverrides = {};
+      this.adminQuestionOverrides = {};
       this._seenNotifIds = new Set();
       this._notifInitialLoaded = false;
 
@@ -111,10 +113,12 @@
         credits: new Set(),
         notifications: new Set(),
         pendingSubmissions: new Set(),
-        publicCommunityCategories: new Set()
+        publicCommunityCategories: new Set(),
+        liveOverrides: new Set()
       };
 
       this._loadCachedConfig();
+      this._loadCachedLiveOverrides();
     }
 
     _loadCachedConfig() {
@@ -174,6 +178,32 @@
         dataVersionUpdatedAt: Number(src.dataVersionUpdatedAt) || 0,
         categoryOverrides: cleanOverrides
       };
+    }
+
+    _loadCachedLiveOverrides() {
+      try {
+        const raw = localStorage.getItem("almaidan_live_overrides_cache_v1");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.categoryOverrides === "object" && parsed.categoryOverrides) {
+          this.adminCategoryOverrides = parsed.categoryOverrides;
+        }
+        if (parsed && typeof parsed.questionOverrides === "object" && parsed.questionOverrides) {
+          this.adminQuestionOverrides = parsed.questionOverrides;
+        }
+      } catch (_err) {}
+    }
+
+    _saveCachedLiveOverrides() {
+      try {
+        localStorage.setItem(
+          "almaidan_live_overrides_cache_v1",
+          JSON.stringify({
+            categoryOverrides: this.adminCategoryOverrides || {},
+            questionOverrides: this.adminQuestionOverrides || {}
+          })
+        );
+      } catch (_err) {}
     }
 
     _loadLocalCredits() {
@@ -423,6 +453,46 @@
                 window.AlMaidanAICategoryStudio.manager.setPublicCommunityCategories(flat);
               }
               this._emit("publicCommunityCategories", flat);
+            },
+            () => {}
+          );
+
+          // 2.8) مراقبة admin/categoryOverrides (تعديلات حية على الفئات الرسمية: groupId, coverPhoto, name, isActive)
+          onValue(
+            ref(db, "admin/categoryOverrides"),
+            (snap) => {
+              const raw = snap.val();
+              this.adminCategoryOverrides = raw && typeof raw === "object" ? { ...raw } : {};
+              this._saveCachedLiveOverrides();
+              this._emit("liveOverrides", {
+                categoryOverrides: this.adminCategoryOverrides,
+                questionOverrides: this.adminQuestionOverrides
+              });
+              if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+                try {
+                  window.SeenJeemHostBridge.refreshCustomPacks();
+                } catch (_err) {}
+              }
+            },
+            () => {}
+          );
+
+          // 2.9) مراقبة admin/questionOverrides (تعديلات حية على أسئلة الفئات الرسمية: added, edited, deleted)
+          onValue(
+            ref(db, "admin/questionOverrides"),
+            (snap) => {
+              const raw = snap.val();
+              this.adminQuestionOverrides = raw && typeof raw === "object" ? { ...raw } : {};
+              this._saveCachedLiveOverrides();
+              this._emit("liveOverrides", {
+                categoryOverrides: this.adminCategoryOverrides,
+                questionOverrides: this.adminQuestionOverrides
+              });
+              if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+                try {
+                  window.SeenJeemHostBridge.refreshCustomPacks();
+                } catch (_err) {}
+              }
             },
             () => {}
           );
@@ -1594,6 +1664,183 @@
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
       await sdk.dbMod.remove(sdk.dbMod.ref(db, `publicCommunityCategories/${gameMode}/${sanitizeKey(publicId)}`));
       return { ok: true };
+    }
+
+    /* =========================================================
+       طبقة التعديلات الحية للفئات الرسمية والأسئلة (Live Overrides)
+       ========================================================= */
+    getAdminCategoryOverridesMap() {
+      return { ...(this.adminCategoryOverrides || {}) };
+    }
+
+    getAdminCategoryOverride(categoryId) {
+      const id = String(categoryId || "").trim();
+      if (!id) return null;
+      const map = this.adminCategoryOverrides || {};
+      return map[id] || map[sanitizeKey(id)] || null;
+    }
+
+    getAdminQuestionOverridesMap() {
+      return { ...(this.adminQuestionOverrides || {}) };
+    }
+
+    getAdminQuestionOverride(categoryId) {
+      const id = String(categoryId || "").trim();
+      if (!id) return null;
+      const map = this.adminQuestionOverrides || {};
+      return map[id] || map[sanitizeKey(id)] || null;
+    }
+
+    async saveAdminCategoryOverride(categoryId, data, { bumpVersion = false } = {}) {
+      this._assertAdmin();
+      const rawId = String(categoryId || "").trim();
+      if (!rawId) throw new Error("معرّف الفئة غير صالح.");
+      const safeId = sanitizeKey(rawId);
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const payload = {
+        categoryId: rawId,
+        gameMode: String(data.gameMode || "jeopardy").trim(),
+        name: String(data.name || "").trim().slice(0, 90),
+        description: String(data.description || "").trim().slice(0, 240),
+        icon: String(data.icon || "").trim().slice(0, 8),
+        groupId: String(data.groupId || "").trim().slice(0, 60),
+        coverPhoto: String(data.coverPhoto || "").trim(),
+        isActive: data.isActive !== false,
+        updatedAt: Date.now()
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`), payload);
+      this.adminCategoryOverrides = { ...(this.adminCategoryOverrides || {}), [safeId]: payload };
+      this._saveCachedLiveOverrides();
+      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+        try {
+          await this.bumpDataVersion();
+        } catch (_err) {}
+      }
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        window.SeenJeemHostBridge.refreshCustomPacks();
+      }
+      return { ok: true, payload };
+    }
+
+    async deleteAdminCategoryOverride(categoryId) {
+      this._assertAdmin();
+      const safeId = sanitizeKey(categoryId);
+      if (!safeId) return { ok: false };
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      await sdk.dbMod.remove(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`));
+      if (this.adminCategoryOverrides) delete this.adminCategoryOverrides[safeId];
+      this._saveCachedLiveOverrides();
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        window.SeenJeemHostBridge.refreshCustomPacks();
+      }
+      return { ok: true };
+    }
+
+    async saveAdminQuestionOverride(categoryId, overrideData, { bumpVersion = false } = {}) {
+      this._assertAdmin();
+      const rawId = String(categoryId || "").trim();
+      if (!rawId) throw new Error("معرّف الفئة غير صالح.");
+      const safeId = sanitizeKey(rawId);
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+
+      const cleanAdded = Array.isArray(overrideData.added) ? overrideData.added : [];
+      const cleanEdited = {};
+      if (overrideData.edited && typeof overrideData.edited === "object") {
+        Object.keys(overrideData.edited).forEach((k) => {
+          const item = overrideData.edited[k];
+          if (item && typeof item === "object") {
+            cleanEdited[sanitizeKey(k)] = { ...item, _origId: item._origId || k };
+          }
+        });
+      }
+      const cleanDeleted = {};
+      if (overrideData.deleted && typeof overrideData.deleted === "object") {
+        Object.keys(overrideData.deleted).forEach((k) => {
+          if (overrideData.deleted[k]) cleanDeleted[sanitizeKey(k)] = true;
+        });
+      }
+
+      const payload = {
+        categoryId: rawId,
+        gameMode: String(overrideData.gameMode || "jeopardy").trim(),
+        added: cleanAdded,
+        edited: cleanEdited,
+        deleted: cleanDeleted,
+        updatedAt: Date.now()
+      };
+
+      await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/questionOverrides/${safeId}`), payload);
+      this.adminQuestionOverrides = { ...(this.adminQuestionOverrides || {}), [safeId]: payload };
+      this._saveCachedLiveOverrides();
+      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+        try {
+          await this.bumpDataVersion();
+        } catch (_err) {}
+      }
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        window.SeenJeemHostBridge.refreshCustomPacks();
+      }
+      return { ok: true, payload };
+    }
+
+    /**
+     * نشر فئة جديدة مباشرة بصلاحية الأدمن أو حقن أسئلة جديدة داخل فئة رسمية قائمة
+     */
+    async adminPublishDirectCategory(entry, { bumpVersion = true } = {}) {
+      this._assertAdmin();
+      if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) {
+        throw new Error("يجب توفير سؤال واحد على الأقل.");
+      }
+      const gameMode = String(entry.gameMode || "jeopardy").trim();
+      const actionType = entry.actionType === "expand" ? "expand" : "new";
+      const targetId = String(entry.targetCategoryId || "").trim();
+
+      if (actionType === "expand" && targetId) {
+        const existingOv = this.getAdminQuestionOverride(targetId) || { added: [], edited: {}, deleted: {} };
+        const prevAdded = Array.isArray(existingOv.added) ? existingOv.added : [];
+        const mergedAdded = [...prevAdded, ...entry.questions];
+        await this.saveAdminQuestionOverride(
+          targetId,
+          {
+            gameMode,
+            added: mergedAdded,
+            edited: existingOv.edited || {},
+            deleted: existingOv.deleted || {}
+          },
+          { bumpVersion }
+        );
+        return { ok: true, mode: "injected", targetCategoryId: targetId, addedCount: entry.questions.length };
+      }
+
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const now = Date.now();
+      const publicId = sanitizeKey(`pub_${gameMode}_adm_${now.toString(36)}`);
+      const record = {
+        id: publicId,
+        submissionId: "",
+        gameMode,
+        actionType: "new",
+        groupId: String(entry.groupId || "general-misc").trim().slice(0, 60),
+        coverPhoto: String(entry.coverPhoto || "src/assets/brand/default-card-cover.webp").trim(),
+        isActive: entry.isActive !== false,
+        categoryName: String(entry.categoryName || "فئة جديدة").trim().slice(0, 80),
+        targetCategoryId: "",
+        icon: String(entry.icon || "✨").trim().slice(0, 8),
+        color: String(entry.color || "#06b6d4").trim().slice(0, 16),
+        description: String(entry.description || "").trim().slice(0, 220),
+        submittedByName: "إدارة الميدان",
+        questions: entry.questions,
+        approvedAt: now,
+        createdAt: now,
+        updatedAt: now
+      };
+      await sdk.dbMod.set(sdk.dbMod.ref(db, `publicCommunityCategories/${gameMode}/${publicId}`), record);
+      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+        try {
+          await this.bumpDataVersion();
+        } catch (_err) {}
+      }
+      return { ok: true, mode: "published", publicId, record };
     }
   }
 
