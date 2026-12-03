@@ -20,7 +20,7 @@
     reportEmail: "noor.dh2511@gmail.com",
     phone: "",
     whatsapp: "",
-    instagram: "",
+    instagram: "https://www.instagram.com/taaleelahplay",
     twitter: "",
     tiktok: "",
     facebook: "",
