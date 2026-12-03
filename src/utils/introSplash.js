@@ -9,8 +9,8 @@
   "use strict";
 
   const SESSION_KEY = "almaidan_intro_seen_v1";
-  const AUTO_DISMISS_MS = 2250;
-  const FADE_OUT_MS = 420;
+  const AUTO_DISMISS_MS = 650;
+  const FADE_OUT_MS = 260;
   const BOT_UA_RE = /(googlebot|adsbot|mediapartners-google|bingbot|yandex|duckduckbot|baiduspider|slurp|facebookexternalhit|twitterbot|lighthouse|pagespeed)/i;
 
   function isCompanionModeUrl() {
@@ -34,7 +34,8 @@
 
   function hasSeenIntroInSession() {
     try {
-      return window.sessionStorage && window.sessionStorage.getItem(SESSION_KEY) === "1";
+      if (window.localStorage && window.localStorage.getItem(SESSION_KEY) === "1") return true;
+      return Boolean(window.sessionStorage && window.sessionStorage.getItem(SESSION_KEY) === "1");
     } catch (_err) {
       return false;
     }
@@ -42,6 +43,9 @@
 
   function markIntroSeen() {
     try {
+      if (window.localStorage) {
+        window.localStorage.setItem(SESSION_KEY, "1");
+      }
       if (window.sessionStorage) {
         window.sessionStorage.setItem(SESSION_KEY, "1");
       }
@@ -133,7 +137,7 @@
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    autoTimer = window.setTimeout(dismiss, prefersReduced ? 950 : AUTO_DISMISS_MS);
+    autoTimer = window.setTimeout(dismiss, prefersReduced ? 400 : AUTO_DISMISS_MS);
   }
 
   if (document.readyState === "loading") {

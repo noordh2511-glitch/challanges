@@ -579,7 +579,16 @@
         const creditsPill = document.getElementById("btn-unlocked-games-pill");
         const creditsCount = document.getElementById("unlocked-games-count");
         if (creditsCount) creditsCount.textContent = String(credits);
-        if (creditsPill) creditsPill.hidden = false;
+        if (creditsPill) {
+          let totalSessions = 0;
+          try {
+            if (window.SeenJeemProfile && typeof window.SeenJeemProfile.computePlayerStats === "function") {
+              totalSessions = Number(window.SeenJeemProfile.computePlayerStats().totalSessions) || 0;
+            }
+          } catch (_e) {}
+          // إخفاء شارة الجواهر تلقائياً للزائر الجديد الذي لم يلعب بعد ورصيده 0
+          creditsPill.hidden = credits <= 0 && totalSessions === 0;
+        }
         if (this._isOpen) this._render();
       };
 
@@ -2474,6 +2483,9 @@
       this._error = "";
       this._render();
       try {
+        if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
+          await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded();
+        }
         if (!window.SeenJeemFamilyFeudSync || typeof window.SeenJeemFamilyFeudSync.listSurveys !== "function") {
           throw new Error("خدمة الاستطلاعات غير متاحة حالياً.");
         }

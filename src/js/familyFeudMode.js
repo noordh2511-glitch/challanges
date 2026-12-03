@@ -146,6 +146,14 @@
       document.body.style.overflow = "hidden";
       this._updateMuteBtnUI();
 
+      if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
+        if (!window.SeenJeemFamilyFeudBank.areCrowdPacksLoaded()) {
+          window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded().then(() => {
+            if (this.isOpenFlag && this.phase === "setup") this._render();
+          });
+        }
+      }
+
       if (!this._sheetsSynced && window.SeenJeemFamilyFeudBank) {
         this._sheetsSynced = true;
         Promise.allSettled([

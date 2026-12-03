@@ -86,7 +86,8 @@
         if (!el) return;
         var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
         var isCompanion = /[?&]mode=/.test(window.location.search || "");
-        var seen = window.sessionStorage && window.sessionStorage.getItem("almaidan_intro_seen_v1") === "1";
+        var seen = (window.localStorage && window.localStorage.getItem("almaidan_intro_seen_v1") === "1") ||
+                   (window.sessionStorage && window.sessionStorage.getItem("almaidan_intro_seen_v1") === "1");
         var disabledByAdmin = false;
         try {
           var cfgRaw = window.localStorage && window.localStorage.getItem("al_maidan_config_cache_v1");
@@ -126,7 +127,7 @@
             <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="84" height="84" />
           </div>
           <span class="auth-gate-pill">🌙 منصة ألعاب الجمعات والتحدي</span>
-          <h1 id="auth-gate-title" class="auth-gate-title">أهلاً بك في <span class="brand-highlight">تعليلة</span></h1>
+          <h2 id="auth-gate-title" class="auth-gate-title">أهلاً بك في <span class="brand-highlight">تعليلة</span></h2>
           <p class="auth-gate-subtitle">
             سجّل دخولك للانطلاق في التحديات وحفظ مستواك وإحصائياتك وأوسمتك وفئاتك الخاصة تلقائياً من أي جهاز.
           </p>
@@ -250,52 +251,73 @@
               <span aria-hidden="true">📖</span>
               <span>طريقة اللعب</span>
             </button>
-            <button
-              type="button"
-              id="btn-hub-cycle-theme"
-              class="btn btn-icon-only btn-sm hero-sound-btn"
-              title="تبديل مظهر التطبيق"
-              aria-label="تبديل مظهر التطبيق"
-            >
-              🎨
-            </button>
-            <div class="inline-volume-control" title="التحكم بمستوى الصوت">
+            <div class="hub-settings-menu-wrap">
               <button
                 type="button"
-                id="btn-toggle-sound-setup"
-                class="btn btn-icon-only btn-sm hero-sound-btn"
-                title="كتم / تشغيل الصوت"
-                aria-label="كتم أو تشغيل الصوت"
-                aria-pressed="false"
+                id="btn-hub-settings-menu"
+                class="btn btn-icon-only btn-sm hero-sound-btn hub-settings-trigger"
+                title="الإعدادات (المظهر والصوت)"
+                aria-label="الإعدادات"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="hub-settings-dropdown"
               >
-                🔊
+                ⚙️
               </button>
-              <input
-                type="range"
-                id="setup-volume-slider"
-                class="inline-volume-slider"
-                min="0"
-                max="100"
-                step="5"
-                value="75"
-                aria-label="مستوى الصوت"
-              />
-              <span id="setup-volume-pct" class="inline-volume-pct">75%</span>
+              <div id="hub-settings-dropdown" class="hub-settings-dropdown" role="menu" aria-label="إعدادات المظهر والصوت" hidden>
+                <div class="hub-settings-dropdown-title">⚙️ إعدادات سريعة</div>
+                <button
+                  type="button"
+                  id="btn-hub-cycle-theme"
+                  class="hub-settings-row-btn"
+                  role="menuitem"
+                  title="تبديل مظهر التطبيق"
+                >
+                  <span class="hub-settings-row-icon" aria-hidden="true">🎨</span>
+                  <span class="hub-settings-row-label">تبديل مظهر التطبيق</span>
+                </button>
+                <div class="hub-settings-divider" aria-hidden="true"></div>
+                <div class="hub-settings-volume-row" title="التحكم بمستوى الصوت">
+                  <button
+                    type="button"
+                    id="btn-toggle-sound-setup"
+                    class="btn btn-icon-only btn-sm hero-sound-btn"
+                    title="كتم / تشغيل الصوت"
+                    aria-label="كتم أو تشغيل الصوت"
+                    aria-pressed="false"
+                  >
+                    🔊
+                  </button>
+                  <input
+                    type="range"
+                    id="setup-volume-slider"
+                    class="inline-volume-slider"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="75"
+                    aria-label="مستوى الصوت"
+                  />
+                  <span id="setup-volume-pct" class="inline-volume-pct">75%</span>
+                </div>
+                <button
+                  type="button"
+                  id="btn-audio-mixer-setup"
+                  class="hub-settings-row-btn"
+                  role="menuitem"
+                  title="إعدادات مكسر الصوت"
+                  aria-expanded="false"
+                >
+                  <span class="hub-settings-row-icon" aria-hidden="true">🎚️</span>
+                  <span class="hub-settings-row-label">مكسر الصوت المتقدم</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              id="btn-audio-mixer-setup"
-              class="btn btn-icon-only btn-sm hero-sound-btn"
-              title="إعدادات الصوت"
-              aria-label="إعدادات الصوت"
-              aria-expanded="false"
-            >
-              🎚️
-            </button>
             <button
               type="button"
               id="btn-unlocked-games-pill"
               class="btn btn-gold-outline btn-xs credits-header-pill"
+              hidden
               title="رصيد الألعاب بدون إعلانات — اضغط للشحن عبر كليك"
             >
               <span>💎</span>
@@ -383,87 +405,108 @@
           </div>
         </div>
 
+        <!-- شريط دعوة الشلة السريع -->
+        <div class="hub-invite-bar">
+          <div class="hub-invite-bar-text">
+            <strong>جمعتكم أحلى مع تعليلة! 🌙</strong>
+            <span>9 ألعاب جماعية مباشرة من المتصفح بدون تحميل</span>
+          </div>
+          <button type="button" id="btn-invite-friends" class="btn btn-primary btn-sm hub-invite-btn">
+            <span aria-hidden="true">📤</span>
+            <span>ادعُ شلتك</span>
+          </button>
+        </div>
+
         <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
           <button type="button" id="btn-launch-seen-jeem" class="hub-game-card mode-seen-jeem has-game-cover">
             <img src="images/games/seen-jeem.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">فرق</span>
+            <span class="hub-card-badge hub-card-badge-popular">الأكثر لعباً 🔥</span>
             <span class="hub-card-icon" aria-hidden="true">🎯</span>
             <strong class="hub-card-title">التحدي الثقافي</strong>
             <span class="hub-card-desc">لوحة الفئات الكلاسيكية وتحدي المعلومات</span>
+            <span class="hub-card-meta">👥 2–4 فرق • تلفزيون وهواتف</span>
           </button>
 
           <button type="button" id="btn-launch-blitz-mode" class="hub-game-card mode-blitz has-game-cover">
             <img src="images/games/blitz.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">فرق • سرعة</span>
+            <span class="hub-card-badge">سرعة</span>
             <span class="hub-card-icon" aria-hidden="true">⚡</span>
             <strong class="hub-card-title">جولة البرق</strong>
             <span class="hub-card-desc">تحدي السرعة والإجابات المتتالية</span>
+            <span class="hub-card-meta">👥 2–4 فرق • جهاز واحد أو هواتف</span>
           </button>
 
           <button type="button" id="btn-launch-charades-mode" class="hub-game-card mode-charades has-game-cover">
             <img src="images/games/charades.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">فرق • تمثيل</span>
+            <span class="hub-card-badge">تمثيل</span>
             <span class="hub-card-icon" aria-hidden="true">🎭</span>
             <strong class="hub-card-title">من غير كلام</strong>
             <span class="hub-card-desc">التمثيل الصامت وتخمين الكلمات</span>
+            <span class="hub-card-meta">👥 2–4 فرق • جهاز واحد أو هواتف</span>
           </button>
 
           <button type="button" id="btn-launch-audio-challenge" class="hub-game-card mode-audio-challenge has-game-cover">
             <img src="images/games/audio-challenge.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">فرق • صوت</span>
+            <span class="hub-card-badge">صوت</span>
             <span class="hub-card-icon" aria-hidden="true">🎵</span>
             <strong class="hub-card-title">تحدي الصوت</strong>
             <span class="hub-card-desc">خمّن المقطع الصوتي وتحدّى الفرق</span>
+            <span class="hub-card-meta">👥 2–6 فرق • تلفزيون وهواتف</span>
           </button>
 
           <button type="button" id="btn-launch-bara-salfa" class="hub-game-card mode-bara-salfa has-game-cover">
             <img src="images/games/bara-salfa.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">بالهواتف / محلي</span>
+            <span class="hub-card-badge">ذكاء ومكر</span>
             <span class="hub-card-icon" aria-hidden="true">🕵️</span>
             <strong class="hub-card-title">برا السالفة</strong>
             <span class="hub-card-desc">اكشف المتسلّل بينكم بالهواتف أو بجهاز واحد</span>
+            <span class="hub-card-meta">👥 3–12 لاعب • بالهواتف أو جهاز واحد</span>
           </button>
 
           <button type="button" id="btn-launch-mafia" class="hub-game-card mode-mafia has-game-cover">
             <img src="images/games/mafia.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">بالهواتف</span>
+            <span class="hub-card-badge hub-card-badge-popular">الأكثر لعباً 🔥</span>
             <span class="hub-card-icon" aria-hidden="true">🕶️</span>
             <strong class="hub-card-title">المافيا</strong>
             <span class="hub-card-desc">لعبة الغموض والليل والنهار بالهواتف</span>
+            <span class="hub-card-meta">👥 5–16 لاعب • بالهواتف</span>
           </button>
 
           <button type="button" id="btn-launch-quiz-race" class="hub-game-card mode-quiz-race has-game-cover">
             <img src="images/games/quiz-race.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">بالهواتف • سباق</span>
+            <span class="hub-card-badge">سباق</span>
             <span class="hub-card-icon" aria-hidden="true">🏁</span>
             <strong class="hub-card-title">تحدي الكل</strong>
             <span class="hub-card-desc">سباق إجابات اختيار من متعدد للجميع بهواتفهم في وقت واحد</span>
+            <span class="hub-card-meta">👥 2–30 لاعب • تلفزيون وهواتف (QR)</span>
           </button>
 
           <button type="button" id="btn-launch-family-feud" class="hub-game-card mode-family-feud has-game-cover">
             <img src="images/games/family-feud.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">بالهواتف / محلي • جديد</span>
+            <span class="hub-card-badge">جديد ✨</span>
             <span class="hub-card-icon" aria-hidden="true">🎤</span>
             <strong class="hub-card-title">تحدي الجمهور</strong>
             <span class="hub-card-desc">أشهر إجابات الجمهور بنظام الجرس والمواجهة والسرقة</span>
+            <span class="hub-card-meta">👥 فريقان • تلفزيون وهواتف (QR)</span>
           </button>
 
           <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament has-game-cover">
             <img src="images/games/tournament.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge">بطولة فرق</span>
+            <span class="hub-card-badge">بطولة</span>
             <span class="hub-card-icon" aria-hidden="true">🏆</span>
             <strong class="hub-card-title">نظام البطولة</strong>
             <span class="hub-card-desc">دوري وتصفيات للفرق حتى التتويج</span>
+            <span class="hub-card-meta">👥 4–16 فريق • دوري وتصفيات</span>
           </button>
         </div>
 
@@ -542,6 +585,23 @@
         </aside>
 
         <footer class="hub-site-footer" aria-label="معلومات المنصة">
+          <div class="hub-footer-social-row">
+            <a
+              href="https://instagram.com/YOUR_INSTAGRAM"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hub-footer-instagram-pill"
+              aria-label="تابع تعليلة على إنستغرام @YOUR_INSTAGRAM"
+            >
+              <svg class="hub-ig-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+              </svg>
+              <span>تابعنا على إنستغرام</span>
+              <strong dir="ltr">@YOUR_INSTAGRAM</strong>
+            </a>
+          </div>
           <div class="hub-footer-links-row">
             <button type="button" id="btn-footer-how-to-play" class="hub-footer-link hub-footer-btn">📖 طريقة اللعب</button>
             <span class="hub-footer-sep" aria-hidden="true">•</span>
@@ -3237,6 +3297,11 @@
           📋 نسخ الصورة للحافظة
         </button>
       </div>
+      <p class="result-card-story-cta">
+        شاركها ستوري واعمللنا منشن
+        <a href="https://instagram.com/YOUR_INSTAGRAM" target="_blank" rel="noopener noreferrer" dir="ltr">@YOUR_INSTAGRAM</a>
+        🌙🏆
+      </p>
     </div>
   </div>
 
@@ -3673,88 +3738,74 @@
     </button>
   </div>
 
-  <!-- ربط ملفات البيانات والإعدادات والوحدات المستقلة والمنطق بالترتيب الصحيح -->
-  <script src="src/utils/introSplash.js"></script>
-  <script src="src/utils/analytics.js"></script>
-  <script src="src/data/questions.js"></script>
-  <script src="src/data/extra-questions.js"></script>
-  <script src="src/data/crowd-packs/daily_life.js"></script>
-  <script src="src/data/crowd-packs/food_kitchen.js"></script>
-  <script src="src/data/crowd-packs/habits_awkward.js"></script>
-  <script src="src/data/crowd-packs/family_challenge.js"></script>
-  <script src="src/data/crowd-packs/crowd-work-uni.js"></script>
-  <script src="src/data/crowd-packs/crowd-tech-social.js"></script>
-  <script src="src/data/crowd-packs/crowd-cars-driving.js"></script>
-  <script src="src/data/crowd-packs/crowd-travel-airport.js"></script>
-  <script src="src/data/crowd-packs/crowd-shopping-money.js"></script>
-  <script src="src/data/crowd-packs/crowd-weddings-events.js"></script>
-  <script src="src/data/crowd-packs/crowd-nostalgia-childhood.js"></script>
-  <script src="src/data/crowd-packs/crowd-hangouts-cafes.js"></script>
-  <script src="src/data/crowd-packs/crowd-sports.js"></script>
-  <script src="src/data/crowd-packs/crowd-entertainment.js"></script>
-  <script src="src/utils/aiCategoryStudio.js"></script>
-  <script src="src/data/familyFeudQuestions.js"></script>
-  <script src="sheets-config.js"></script>
-  <script src="firebaseConfig.js"></script>
-  <script src="adminConfig.js"></script>
-  <script src="src/utils/historyStore.js"></script>
-  <script src="src/utils/sheetSanitizer.js"></script>
-  <script src="src/utils/matchStore.js"></script>
-  <script src="src/utils/finalRound.js"></script>
-  <script src="src/data/verifiedAssetsManifest.js"></script>
-  <script src="src/utils/smartImage.js"></script>
-  <script src="src/utils/imagePreloader.js"></script>
-  <script src="src/utils/liveSync.js"></script>
-  <script src="src/utils/wakeLock.js"></script>
-  <script src="src/utils/flaggedQuestionsStore.js"></script>
-  <script src="src/utils/matchArchiveStore.js"></script>
-  <script src="src/utils/blitzMode.js"></script>
-  <script src="src/utils/charadesMode.js"></script>
-  <script src="src/utils/qrGenerator.js"></script>
-  <script src="src/utils/realtimeSync.js"></script>
-  <script src="src/utils/baraSalfaBank.js"></script>
-  <script src="src/utils/baraSalfaSync.js"></script>
-  <script src="src/utils/mafiaSync.js"></script>
-  <script src="src/utils/quickGamesSync.js"></script>
-  <script src="src/utils/quizRaceSync.js"></script>
-  <script src="src/utils/familyFeudSync.js"></script>
-  <script src="src/utils/categoryThemes.js"></script>
-  <script src="src/utils/categoryBrowser.js"></script>
-  <script src="src/utils/backupManager.js"></script>
-  <script src="src/utils/resultCardGenerator.js"></script>
-  <script src="src/utils/audioChallengePlayer.js"></script>
-  <script src="src/utils/customPacksStore.js"></script>
-  <script src="src/utils/cloudSyncManager.js"></script>
-  <script src="src/utils/playerProfileManager.js"></script>
-  <script src="src/utils/sheetReportSync.js"></script>
-  <script src="src/utils/pwaManager.js"></script>
-  <script src="src/utils/platformService.js"></script>
-  <script src="src/js/adInterstitialModal.js"></script>
-  <script src="src/js/adBlockDetector.js"></script>
-  <script src="src/js/platformModals.js"></script>
-  <script src="src/js/communityAdminPage.js"></script>
-  <script src="src/js/audio.js"></script>
-  <script src="src/js/confetti.js"></script>
-  <script src="src/js/displayView.js"></script>
-  <script src="src/js/remoteHostView.js"></script>
-  <script src="src/js/playerView.js"></script>
-  <script src="src/js/baraSalfaMode.js"></script>
-  <script src="src/js/baraSalfaPlayerView.js"></script>
-  <script src="src/js/mafiaMode.js"></script>
-  <script src="src/js/mafiaPlayerView.js"></script>
-  <script src="src/js/quickGamePlayerView.js"></script>
-  <script src="src/js/quizRaceMode.js"></script>
-  <script src="src/js/quizRacePlayerView.js"></script>
-  <script src="src/js/familyFeudMode.js"></script>
-  <script src="src/js/familyFeudPlayerView.js"></script>
-  <script src="src/js/familyFeudHostView.js"></script>
-  <script src="src/js/audioChallengeMode.js"></script>
-  <script src="src/js/tournamentMode.js"></script>
-  <script src="src/js/customPackBuilder.js"></script>
-  <script src="src/js/howToPlayPage.js"></script>
-  <script src="src/js/heroCarousel.js"></script>
-  <script src="src/js/playerProfileModal.js"></script>
-  <script src="src/utils/gameStageGuard.js"></script>
-  <script src="src/js/app.js"></script>
+  <!-- ربط ملفات البيانات والإعدادات والوحدات المستقلة والمنطق بـ defer للحفاظ على الترتيب وتسريع العرض الأولي (حزم crowd-packs تُحمّل عند الطلب عبر ensureCrowdPacksLoaded) -->
+  <script defer src="src/utils/introSplash.js"></script>
+  <script defer src="src/utils/analytics.js"></script>
+  <script defer src="src/data/questions.js"></script>
+  <script defer src="src/data/extra-questions.js"></script>
+  <script defer src="src/utils/aiCategoryStudio.js"></script>
+  <script defer src="src/data/familyFeudQuestions.js"></script>
+  <script defer src="sheets-config.js"></script>
+  <script defer src="firebaseConfig.js"></script>
+  <script defer src="adminConfig.js"></script>
+  <script defer src="src/utils/historyStore.js"></script>
+  <script defer src="src/utils/sheetSanitizer.js"></script>
+  <script defer src="src/utils/matchStore.js"></script>
+  <script defer src="src/utils/finalRound.js"></script>
+  <script defer src="src/data/verifiedAssetsManifest.js"></script>
+  <script defer src="src/utils/smartImage.js"></script>
+  <script defer src="src/utils/imagePreloader.js"></script>
+  <script defer src="src/utils/liveSync.js"></script>
+  <script defer src="src/utils/wakeLock.js"></script>
+  <script defer src="src/utils/flaggedQuestionsStore.js"></script>
+  <script defer src="src/utils/matchArchiveStore.js"></script>
+  <script defer src="src/utils/blitzMode.js"></script>
+  <script defer src="src/utils/charadesMode.js"></script>
+  <script defer src="src/utils/qrGenerator.js"></script>
+  <script defer src="src/utils/realtimeSync.js"></script>
+  <script defer src="src/utils/baraSalfaBank.js"></script>
+  <script defer src="src/utils/baraSalfaSync.js"></script>
+  <script defer src="src/utils/mafiaSync.js"></script>
+  <script defer src="src/utils/quickGamesSync.js"></script>
+  <script defer src="src/utils/quizRaceSync.js"></script>
+  <script defer src="src/utils/familyFeudSync.js"></script>
+  <script defer src="src/utils/categoryThemes.js"></script>
+  <script defer src="src/utils/categoryBrowser.js"></script>
+  <script defer src="src/utils/backupManager.js"></script>
+  <script defer src="src/utils/resultCardGenerator.js"></script>
+  <script defer src="src/utils/audioChallengePlayer.js"></script>
+  <script defer src="src/utils/customPacksStore.js"></script>
+  <script defer src="src/utils/cloudSyncManager.js"></script>
+  <script defer src="src/utils/playerProfileManager.js"></script>
+  <script defer src="src/utils/sheetReportSync.js"></script>
+  <script defer src="src/utils/pwaManager.js"></script>
+  <script defer src="src/utils/platformService.js"></script>
+  <script defer src="src/js/adInterstitialModal.js"></script>
+  <script defer src="src/js/adBlockDetector.js"></script>
+  <script defer src="src/js/platformModals.js"></script>
+  <script defer src="src/js/communityAdminPage.js"></script>
+  <script defer src="src/js/audio.js"></script>
+  <script defer src="src/js/confetti.js"></script>
+  <script defer src="src/js/displayView.js"></script>
+  <script defer src="src/js/remoteHostView.js"></script>
+  <script defer src="src/js/playerView.js"></script>
+  <script defer src="src/js/baraSalfaMode.js"></script>
+  <script defer src="src/js/baraSalfaPlayerView.js"></script>
+  <script defer src="src/js/mafiaMode.js"></script>
+  <script defer src="src/js/mafiaPlayerView.js"></script>
+  <script defer src="src/js/quickGamePlayerView.js"></script>
+  <script defer src="src/js/quizRaceMode.js"></script>
+  <script defer src="src/js/quizRacePlayerView.js"></script>
+  <script defer src="src/js/familyFeudMode.js"></script>
+  <script defer src="src/js/familyFeudPlayerView.js"></script>
+  <script defer src="src/js/familyFeudHostView.js"></script>
+  <script defer src="src/js/audioChallengeMode.js"></script>
+  <script defer src="src/js/tournamentMode.js"></script>
+  <script defer src="src/js/customPackBuilder.js"></script>
+  <script defer src="src/js/howToPlayPage.js"></script>
+  <script defer src="src/js/heroCarousel.js"></script>
+  <script defer src="src/js/playerProfileModal.js"></script>
+  <script defer src="src/utils/gameStageGuard.js"></script>
+  <script defer src="src/js/app.js"></script>
 </body>
 </html>

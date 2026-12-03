@@ -19,7 +19,8 @@
     }
 
     isBlocked() {
-      return this._detected;
+      // غير حاجب للّعب نهائياً — يُعيد false حتى لا يمنع تشغيل أي طور
+      return false;
     }
 
     /**
@@ -109,41 +110,45 @@
     }
 
     showBlockingScreen() {
+      // إشعار لطيف غير حاجب وقابل للإغلاق الفوري (لا يوقف اللعب أبداً)
       if (!document || !document.body) return;
       if (this._overlayEl && document.body.contains(this._overlayEl)) return;
+      try {
+        if (window.sessionStorage && window.sessionStorage.getItem("almaidan_adblock_notice_dismissed") === "1") {
+          return;
+        }
+      } catch (_e) {}
 
-      const el = document.createElement("div");
-      el.id = "adblock-blocking-overlay";
-      el.className = "adblock-blocking-overlay";
-      el.setAttribute("role", "alertdialog");
-      el.setAttribute("aria-modal", "true");
-      el.setAttribute("aria-labelledby", "adblock-block-title");
+      const el = document.createElement("aside");
+      el.id = "adblock-gentle-notice";
+      el.className = "adblock-gentle-notice";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
       el.innerHTML = `
-        <div class="adblock-blocking-card">
-          <div class="adblock-blocking-icon" aria-hidden="true">🛡️</div>
-          <h2 id="adblock-block-title" class="adblock-blocking-title">يرجى تعطيل مانع الإعلانات للمتابعة</h2>
-          <p class="adblock-blocking-desc">
-            يبدو أنك تستخدم أداة لمنع الإعلانات في متصفحك. منصة <strong>«تعليلة»</strong> مجانية للجميع وتعتمد على الإعلانات للاستمرار في تقديم ألعاب الجمعات والتحديثات المستمرة.
+        <div class="adblock-gentle-content">
+          <span class="adblock-gentle-icon" aria-hidden="true">💛</span>
+          <p class="adblock-gentle-text">
+            منصة <strong>«تعليلة»</strong> مجانية للجميع — استثناؤها من مانع الإعلانات يدعم استمرار الألعاب المجانية والتحديثات.
           </p>
-          <p class="adblock-blocking-hint">
-            قم بتعطيل مانع الإعلانات لهذا الموقع ثم اضغط على الزر أدناه لمتابعة اللعب فوراً.
-          </p>
-          <button type="button" id="btn-adblock-reload" class="btn btn-primary btn-lg adblock-reload-btn">
-            🔄 لقد عطّلت مانع الإعلانات — تحديث الصفحة
-          </button>
+          <button type="button" id="btn-adblock-dismiss" class="adblock-gentle-close" aria-label="إغلاق الإشعار" title="إغلاق">✕</button>
         </div>
       `;
 
       document.body.appendChild(el);
-      document.body.style.overflow = "hidden";
       this._overlayEl = el;
 
-      const reloadBtn = el.querySelector("#btn-adblock-reload");
-      if (reloadBtn) {
-        reloadBtn.addEventListener("click", () => {
-          window.location.reload();
-        });
+      const dismiss = () => {
+        try {
+          if (window.sessionStorage) window.sessionStorage.setItem("almaidan_adblock_notice_dismissed", "1");
+        } catch (_e) {}
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      };
+
+      const closeBtn = el.querySelector("#btn-adblock-dismiss");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", dismiss);
       }
+      setTimeout(dismiss, 9000);
     }
 
     init() {

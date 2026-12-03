@@ -344,6 +344,9 @@
       this._el.classList.add("open");
       this._el.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
+        await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded();
+      }
       await this.refreshData();
     }
 

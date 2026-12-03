@@ -16345,6 +16345,74 @@
     if (btnHubLogoHome) {
       btnHubLogoHome.addEventListener("click", () => showGameHub());
     }
+    const btnHubSettingsMenu = document.getElementById("btn-hub-settings-menu");
+    const hubSettingsDropdown = document.getElementById("hub-settings-dropdown");
+    if (btnHubSettingsMenu && hubSettingsDropdown) {
+      const closeSettingsMenu = () => {
+        hubSettingsDropdown.hidden = true;
+        btnHubSettingsMenu.setAttribute("aria-expanded", "false");
+      };
+      btnHubSettingsMenu.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = hubSettingsDropdown.hidden;
+        hubSettingsDropdown.hidden = !willOpen;
+        btnHubSettingsMenu.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+      hubSettingsDropdown.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+      document.addEventListener("click", () => {
+        if (!hubSettingsDropdown.hidden) closeSettingsMenu();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !hubSettingsDropdown.hidden) closeSettingsMenu();
+      });
+      const mixerBtnInMenu = document.getElementById("btn-audio-mixer-setup");
+      if (mixerBtnInMenu) {
+        mixerBtnInMenu.addEventListener("click", () => closeSettingsMenu());
+      }
+    }
+
+    const btnInviteFriends = document.getElementById("btn-invite-friends");
+    if (btnInviteFriends) {
+      btnInviteFriends.addEventListener("click", async () => {
+        const shareText = "يلا نلعب تعليلة الليلة! 9 ألعاب جمعات وتحدي بدون تحميل: https://meedanplay.app";
+        const shareUrl = "https://meedanplay.app";
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          try {
+            await navigator.share({
+              title: "تعليلة | منصة ألعاب الجمعات والتحدي",
+              text: "يلا نلعب تعليلة الليلة! 9 ألعاب جمعات وتحدي بدون تحميل:",
+              url: shareUrl
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(shareText);
+            showToast("📋 تم نسخ رسالة الدعوة! شاركها مع شلتك الآن 🌙", "success");
+            return;
+          }
+        } catch (_e) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = shareText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast("📋 تم نسخ رسالة الدعوة! شاركها مع شلتك الآن 🌙", "success");
+        } catch (_e2) {
+          showToast(shareUrl, "info");
+        }
+      });
+    }
+
     const btnHubCycleTheme = document.getElementById("btn-hub-cycle-theme");
     if (btnHubCycleTheme) {
       btnHubCycleTheme.addEventListener("click", () => {

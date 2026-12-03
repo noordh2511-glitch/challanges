@@ -1063,7 +1063,7 @@
       "  </div>" +
       '  <section class="htp-intro-card" aria-label="كيف تبدأ في تعليلة">' +
       '    <div class="htp-intro-header">' +
-      '      <h1 class="htp-main-title">كيف تبدأ في <span class="brand-highlight">تعليلة</span>؟</h1>' +
+      '      <h2 class="htp-main-title">كيف تبدأ في <span class="brand-highlight">تعليلة</span>؟</h2>' +
       '      <p class="htp-main-subtitle">كل ما تحتاجه لتشغيل ألعاب الجمعات في ثوانٍ — على شاشة واحدة أو بهواتف جميع اللاعبين عبر رمز QR.</p>' +
       "    </div>" +
       '    <div class="htp-modes-compare">' +
@@ -1198,6 +1198,7 @@
     renderFullPage();
     containerEl.hidden = false;
     isOpenFlag = true;
+    document.title = "طريقة اللعب | تعليلة";
 
     // التأكد من عدم وجود game-lock أو LandscapeGuard على صفحة طريقة اللعب
     document.documentElement.classList.remove("game-lock");
@@ -1231,6 +1232,7 @@
       containerEl.hidden = true;
     }
     isOpenFlag = false;
+    document.title = "تعليلة | منصة ألعاب الجمعات والتحدي";
 
     var hub = document.getElementById("game-hub-view");
     var sj = document.getElementById("seen-jeem-setup-view");

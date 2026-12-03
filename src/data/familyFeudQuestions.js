@@ -18,9 +18,24 @@
   const SHEETS_CACHE_KEY = "sj_feud_sheets_cache_v1";
   const FIREBASE_BANK_CACHE_KEY = "sj_feud_fb_bank_cache_v1";
 
-  const EXTERNAL_CROWD_PACKS = Array.isArray(window.SEEN_JEEM_CROWD_PACKS)
-    ? window.SEEN_JEEM_CROWD_PACKS.filter((entry) => entry && entry.pack && entry.pack.id && Array.isArray(entry.questions))
-    : [];
+  const CROWD_PACK_SCRIPTS = [
+    "src/data/crowd-packs/daily_life.js",
+    "src/data/crowd-packs/food_kitchen.js",
+    "src/data/crowd-packs/habits_awkward.js",
+    "src/data/crowd-packs/family_challenge.js",
+    "src/data/crowd-packs/crowd-work-uni.js",
+    "src/data/crowd-packs/crowd-tech-social.js",
+    "src/data/crowd-packs/crowd-cars-driving.js",
+    "src/data/crowd-packs/crowd-travel-airport.js",
+    "src/data/crowd-packs/crowd-shopping-money.js",
+    "src/data/crowd-packs/crowd-weddings-events.js",
+    "src/data/crowd-packs/crowd-nostalgia-childhood.js",
+    "src/data/crowd-packs/crowd-hangouts-cafes.js",
+    "src/data/crowd-packs/crowd-sports.js",
+    "src/data/crowd-packs/crowd-entertainment.js"
+  ];
+
+  const EXTERNAL_CROWD_PACKS = [];
 
   const BASE_FEUD_PACKS = [
     Object.freeze({
@@ -28,23 +43,75 @@
       label: "شامل / عشوائي",
       shortLabel: "شامل",
       icon: "🎲",
-      color: "#06b6d4",
+      color: "#F59E0B",
       coverPhoto: "src/assets/brand/default-card-cover.webp",
       description: "مزيج متنوع من جميع الحزم الموضوعية (420 سؤالاً)"
     })
   ];
 
   const _seenPackIds = new Set(BASE_FEUD_PACKS.map((p) => p.id));
-  const FEUD_PACKS = Object.freeze([
-    ...BASE_FEUD_PACKS,
-    ...EXTERNAL_CROWD_PACKS.filter((entry) => {
-      if (_seenPackIds.has(entry.pack.id)) return false;
-      _seenPackIds.add(entry.pack.id);
-      return true;
-    }).map((entry) => Object.freeze({ ...entry.pack }))
-  ]);
+  const FEUD_PACKS = [...BASE_FEUD_PACKS];
+  const VALID_PACK_IDS = new Set();
 
-  const VALID_PACK_IDS = new Set(FEUD_PACKS.filter((p) => p.id !== "all").map((p) => p.id));
+  function syncExternalCrowdPacks() {
+    const incoming = Array.isArray(window.SEEN_JEEM_CROWD_PACKS)
+      ? window.SEEN_JEEM_CROWD_PACKS.filter((entry) => entry && entry.pack && entry.pack.id && Array.isArray(entry.questions))
+      : [];
+    incoming.forEach((entry) => {
+      const pid = entry.pack.id;
+      if (_seenPackIds.has(pid)) return;
+      _seenPackIds.add(pid);
+      EXTERNAL_CROWD_PACKS.push(entry);
+      FEUD_PACKS.push(Object.freeze({ ...entry.pack }));
+      if (pid !== "all") VALID_PACK_IDS.add(pid);
+    });
+  }
+  syncExternalCrowdPacks();
+
+  let _crowdPacksLoadPromise = null;
+  let _crowdPacksLoaded = EXTERNAL_CROWD_PACKS.length >= CROWD_PACK_SCRIPTS.length;
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve) => {
+      if (typeof document === "undefined") {
+        resolve(false);
+        return;
+      }
+      if (document.querySelector(`script[data-lazy-crowd="${src}"]`)) {
+        resolve(true);
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.dataset.lazyCrowd = src;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureCrowdPacksLoaded() {
+    syncExternalCrowdPacks();
+    if (_crowdPacksLoaded || EXTERNAL_CROWD_PACKS.length >= CROWD_PACK_SCRIPTS.length) {
+      _crowdPacksLoaded = true;
+      return Promise.resolve(true);
+    }
+    if (_crowdPacksLoadPromise) return _crowdPacksLoadPromise;
+    _crowdPacksLoadPromise = Promise.allSettled(
+      CROWD_PACK_SCRIPTS.map((src) => loadScriptOnce(src))
+    ).then(() => {
+      syncExternalCrowdPacks();
+      _crowdPacksLoaded = true;
+      return true;
+    });
+    return _crowdPacksLoadPromise;
+  }
+
+  function areCrowdPacksLoaded() {
+    syncExternalCrowdPacks();
+    return _crowdPacksLoaded || EXTERNAL_CROWD_PACKS.length >= CROWD_PACK_SCRIPTS.length;
+  }
 
   /**
    * جميع الحزم الموضوعية الـ 14 (420 سؤالاً) محمّلة من ملفات مستقلة في src/data/crowd-packs/
@@ -467,10 +534,12 @@
   }
 
   function getRawOfficialPacks() {
+    syncExternalCrowdPacks();
     return FEUD_PACKS.filter((p) => p && p.id !== "all").map((p) => ({ ...p }));
   }
 
   function getRawOfficialQuestionsByPack(packId) {
+    syncExternalCrowdPacks();
     const out = [];
     EXTERNAL_CROWD_PACKS.forEach((entry) => {
       (Array.isArray(entry.questions) ? entry.questions : []).forEach((q) => {
@@ -484,6 +553,7 @@
   }
 
   function getAllQuestions() {
+    syncExternalCrowdPacks();
     const platform = window.AlMaidanPlatform;
     const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
     const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
@@ -707,6 +777,8 @@
     parseFeudCsv,
     syncFromGoogleSheets,
     syncFromFirebaseBank,
+    ensureCrowdPacksLoaded,
+    areCrowdPacksLoaded,
     addCustomBankQuestion,
     getAllQuestions,
     getQuestionsByPack,

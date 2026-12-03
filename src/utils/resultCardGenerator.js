@@ -559,7 +559,10 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("تعليلة  •  منصة ألعاب الجمعات والتحدي  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  منصة ألعاب الجمعات والتحدي  •  meedanplay.app", WIDTH / 2, HEIGHT - 76);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `700 18px ${FONT_FAMILY}`;
+    ctx.fillText("@YOUR_INSTAGRAM", WIDTH / 2, HEIGHT - 48);
 
     return canvas;
   }
@@ -847,7 +850,10 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("تعليلة  •  لعبة «برا السالفة» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  لعبة «برا السالفة» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 76);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `700 18px ${FONT_FAMILY}`;
+    ctx.fillText("@YOUR_INSTAGRAM", WIDTH / 2, HEIGHT - 48);
 
     return canvas;
   }
@@ -1127,7 +1133,10 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("تعليلة  •  لعبة «المافيا» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  لعبة «المافيا» الجماعية  •  meedanplay.app", WIDTH / 2, HEIGHT - 76);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `700 18px ${FONT_FAMILY}`;
+    ctx.fillText("@YOUR_INSTAGRAM", WIDTH / 2, HEIGHT - 48);
 
     return canvas;
   }
@@ -1288,7 +1297,10 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("تعليلة  •  طور «تحدي الصوت»  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  طور «تحدي الصوت»  •  meedanplay.app", WIDTH / 2, HEIGHT - 76);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `700 18px ${FONT_FAMILY}`;
+    ctx.fillText("@YOUR_INSTAGRAM", WIDTH / 2, HEIGHT - 48);
 
     return canvas;
   }
@@ -1491,7 +1503,10 @@
     ctx.textAlign = "center";
     ctx.fillStyle = palette.textMuted;
     ctx.font = `700 22px ${FONT_FAMILY}`;
-    ctx.fillText("تعليلة  •  طور «تحدي الكل» الجماعي  •  meedanplay.app", WIDTH / 2, HEIGHT - 66);
+    ctx.fillText("تعليلة  •  طور «تحدي الكل» الجماعي  •  meedanplay.app", WIDTH / 2, HEIGHT - 76);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `700 18px ${FONT_FAMILY}`;
+    ctx.fillText("@YOUR_INSTAGRAM", WIDTH / 2, HEIGHT - 48);
 
     return canvas;
   }
