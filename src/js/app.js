@@ -3179,13 +3179,27 @@
   function rebuildMergedCategories() {
     const arabCountryShells = buildArabCountryCategoryShells();
     const aiData = getAiStudioJeopardyAndBlitzData();
-    const merged = mergeCategoriesWithSheetPriority(state.sheetsCategories, [
-      state.baseCategories,
-      arabCountryShells,
-      state.extraCategories,
-      state.customCategories,
-      aiData.newCategories
-    ]);
+    const localBankStore = window.AlMaidanLocalBankStore;
+    const useLocalEditedBank = Boolean(
+      localBankStore &&
+        typeof localBankStore.isEnabled === "function" &&
+        localBankStore.isEnabled() &&
+        typeof localBankStore.getCategories === "function" &&
+        localBankStore.getCategories().length > 0
+    );
+
+    const merged = useLocalEditedBank
+      ? mergeCategoriesWithSheetPriority(localBankStore.getCategories(), [
+          state.customCategories,
+          aiData.newCategories
+        ])
+      : mergeCategoriesWithSheetPriority(state.sheetsCategories, [
+          state.baseCategories,
+          arabCountryShells,
+          state.extraCategories,
+          state.customCategories,
+          aiData.newCategories
+        ]);
 
     // دمج أسئلة «توسيع فئة موجودة» (خاصة باللاعب أو معتمدة للجميع) داخل الفئة المستهدفة بدون تكرار
     if (aiData.expansions.length > 0) {
@@ -3407,6 +3421,24 @@
 
   async function syncFromGoogleSheets(isManual = false) {
     if (isManual && !isAdminAllowed()) return;
+    const localBankStore = window.AlMaidanLocalBankStore;
+    const isLocalBankLocked = Boolean(
+      localBankStore &&
+        typeof localBankStore.isEnabled === "function" &&
+        localBankStore.isEnabled() &&
+        typeof localBankStore.getCategories === "function" &&
+        localBankStore.getCategories().length > 0
+    );
+    if (isLocalBankLocked) {
+      setSheetsStatus("success", "🛠️ تعمل اللعبة بالنسخة المحلية المعدّلة", false);
+      if (isManual) {
+        showToast(
+          "🛠️ الاعتماد على النسخة المحلية المعدّلة مفعّل — استخدم زر «سحب بنك الشيت للنسخة المحلية» داخل المحرّر أو أوقف المفتاح أولاً.",
+          "info"
+        );
+      }
+      return;
+    }
     const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
     if (!cfg || !cfg.categoriesCsvUrl || !cfg.questionsCsvUrl) {
       if (isManual) {
@@ -3812,7 +3844,11 @@
     const under50Categories = state.allCategories.filter((c) => c.questions.length < 50);
 
     if (dom.bankLastSyncPill) {
-      if (state.lastSheetsSyncAt) {
+      const lbs = window.AlMaidanLocalBankStore;
+      const lbsSt = lbs && typeof lbs.getState === "function" ? lbs.getState() : null;
+      if (lbsSt && lbsSt.enabled && lbsSt.hasLocalBank) {
+        dom.bankLastSyncPill.textContent = `🛠️ النسخة المحلية المعدّلة: ${formatTimestampArabic(lbsSt.updatedAt)}`;
+      } else if (state.lastSheetsSyncAt) {
         const modeTag =
           state.sheetsSourceState === "live"
             ? "محدّث"
@@ -3956,13 +3992,57 @@
     );
     const totalMergedQ = state.allCategories.reduce((s, c) => s + c.questions.length, 0);
 
+    const lbs = window.AlMaidanLocalBankStore;
+    const lbsState = lbs && typeof lbs.getState === "function" ? lbs.getState() : null;
+    const localBankActiveTag =
+      lbsState && lbsState.enabled && lbsState.hasLocalBank
+        ? ` • <strong>🛠️ النسخة المحلية مفعّلة (${lbsState.questionsCount})</strong>`
+        : "";
+
     dom.bankSourcesSummary.innerHTML = `
       الإجمالي المدمج: <strong>${state.allCategories.length}</strong> فئة (<strong>${totalMergedQ}</strong> سؤالاً)
       • الأساسي: <strong>${baseQCount}</strong>
       • المحدّث: <strong>${sheetsQCount}</strong>
       • الإضافي: <strong>${extraFileQCount}</strong>
-      • على الجهاز: <strong>${customQCount}</strong>
+      • على الجهاز: <strong>${customQCount}</strong>${localBankActiveTag}
     `;
+
+    if (window.AlMaidanLocalBankEditor && typeof window.AlMaidanLocalBankEditor.configure === "function") {
+      window.AlMaidanLocalBankEditor.configure({
+        isAdminAllowed: () => isAdminAllowed(),
+        showToast: (msg, type) => showToast(msg, type),
+        openConfirmDialog: (opts) => openConfirmDialog(opts),
+        getLocalKnownCategoryIds: () => getLocalKnownCategoryIds(),
+        getBaseCategoriesMeta: () => [
+          ...state.baseCategories,
+          ...buildArabCountryCategoryShells(),
+          ...state.extraCategories
+        ],
+        getCurrentOfficialBank: () =>
+          Array.isArray(state.rawOfficialCategories) && state.rawOfficialCategories.length > 0
+            ? state.rawOfficialCategories
+            : state.allCategories,
+        onBankChanged: () => {
+          if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+            window.SeenJeemCategoryBrowser.clearCoverCache();
+          }
+          rebuildMergedCategories();
+          if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+            renderSetupScreen();
+          }
+          if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
+            renderBankManagerModal();
+          }
+          const stNow = window.AlMaidanLocalBankStore ? window.AlMaidanLocalBankStore.getState() : null;
+          if (stNow && stNow.enabled && stNow.hasLocalBank) {
+            setSheetsStatus("success", `🛠️ النسخة المحلية المعدّلة (${stNow.categoriesCount} فئة • ${stNow.questionsCount} سؤالاً)`, false);
+          } else {
+            syncFromGoogleSheets(false);
+          }
+        }
+      });
+      window.AlMaidanLocalBankEditor.render();
+    }
 
     renderBankProfileStatsSection();
     renderBankHealthReport();
@@ -17159,8 +17239,34 @@
       openResumeMatchPrompt(savedMatch);
     }
 
-    // 4) مزامنة وتحديث الأسئلة في الخلفية
-    syncFromGoogleSheets(false);
+    // 4) تهيئة مخزن بنك الأسئلة المحلي (IndexedDB) ثم مزامنة الشيت إن لم تكن النسخة المحلية مفعّلة
+    if (window.AlMaidanLocalBankStore && typeof window.AlMaidanLocalBankStore.init === "function") {
+      window.AlMaidanLocalBankStore
+        .init()
+        .then((lbsState) => {
+          if (lbsState && lbsState.enabled && lbsState.hasLocalBank) {
+            rebuildMergedCategories();
+            if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+              renderSetupScreen();
+            }
+            if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
+              renderBankManagerModal();
+            }
+            setSheetsStatus(
+              "success",
+              `🛠️ تعمل اللعبة بالنسخة المحلية المعدّلة (${lbsState.categoriesCount} فئة • ${lbsState.questionsCount} سؤالاً)`,
+              false
+            );
+          } else {
+            syncFromGoogleSheets(false);
+          }
+        })
+        .catch(() => {
+          syncFromGoogleSheets(false);
+        });
+    } else {
+      syncFromGoogleSheets(false);
+    }
 
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
