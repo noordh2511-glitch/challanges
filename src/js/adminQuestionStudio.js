@@ -186,8 +186,9 @@
 
   function resolveGroupIdForCategory(cat) {
     if (!cat || typeof cat !== "object") return "general-misc";
-    const explicit = String(cat._adminGroupOverride || cat.group || cat.groupId || cat.mainCategory || "").trim().toLowerCase();
-    if (PLATFORM_GROUPS.some((g) => g.id === explicit)) return explicit;
+    const rawExplicit = String(cat._adminGroupOverride || cat.group || cat.groupId || cat.mainCategory || "").trim().toLowerCase();
+    if (PLATFORM_GROUPS.some((g) => g.id === rawExplicit)) return rawExplicit;
+    if (["egyptian-art", "syrian-art", "foreign-cinema"].includes(rawExplicit)) return "movies-series";
     if (
       window.SeenJeemCategoryBrowser &&
       typeof window.SeenJeemCategoryBrowser.resolveMainCategoryInfo === "function"
@@ -195,6 +196,8 @@
       const info = window.SeenJeemCategoryBrowser.resolveMainCategoryInfo(cat);
       if (info && info.id && PLATFORM_GROUPS.some((g) => g.id === info.id)) return info.id;
     }
+    if (rawExplicit === "sports-life") return "sports";
+    if (rawExplicit === "jordan-arab") return "jordan";
     return "general-misc";
   }
 
@@ -485,7 +488,10 @@
         description: (cOv && typeof cOv.description === "string") ? cOv.description.trim() : rawCat.description || "",
         icon: (cOv && typeof cOv.icon === "string" && cOv.icon.trim()) ? cOv.icon.trim() : rawCat.icon || "🎯",
         color: (cOv && typeof cOv.color === "string" && cOv.color.trim()) ? cOv.color.trim() : rawCat.color || "#06b6d4",
-        group: (cOv && typeof cOv.groupId === "string" && cOv.groupId.trim()) ? cOv.groupId.trim() : resolveGroupIdForCategory(rawCat),
+        group: resolveGroupIdForCategory({
+          ...rawCat,
+          _adminGroupOverride: cOv && typeof cOv.groupId === "string" && cOv.groupId.trim() ? cOv.groupId.trim() : undefined
+        }),
         coverPhoto: (cOv && typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) ? cOv.coverPhoto.trim() : resolveCategoryCover(rawCat),
         visualType: (cOv && typeof cOv.visualType === "string" && cOv.visualType.trim()) ? cOv.visualType.trim().toLowerCase() : (rawCat.visualType || ""),
         sortOrder: (cOv && cOv.sortOrder !== undefined && Number.isFinite(Number(cOv.sortOrder))) ? Number(cOv.sortOrder) : rawCat.sortOrder,
@@ -600,11 +606,13 @@
       this._baseCatIds = new Set();
       this._baseQIds = new Set();
 
-      // حالة الشريط الجانبي
+      // حالة الشريط الجانبي والتنقل على الموبايل (Master-Detail < 1024px)
       this._catSearch = "";
       this._catStatusFilter = "all"; // all | published | draft | archived
       this._collapsedGroups = new Set();
       this._selectedCatId = "";
+      this._mobileView = "list"; // "list" | "detail"
+      this._mobileMoreMenuOpen = false;
 
       // حالة مساحة العمل
       this._activeTab = "builder"; // builder | browser | bulk
@@ -691,16 +699,22 @@
 
       if (opts && opts.categoryId && this._catalog.some((c) => c.id === opts.categoryId)) {
         this._selectCategory(opts.categoryId, { preserveTab: Boolean(opts.tab) });
-      } else if (!this._selectedCatId || !this._catalog.some((c) => c.id === this._selectedCatId)) {
-        const first = this._catalog[0];
-        if (first) this._selectCategory(first.id, { preserveTab: Boolean(opts && opts.tab) });
+        this._mobileView = "detail";
+      } else {
+        if (!this._selectedCatId || !this._catalog.some((c) => c.id === this._selectedCatId)) {
+          const first = this._catalog[0];
+          if (first) this._selectCategory(first.id, { preserveTab: Boolean(opts && opts.tab) });
+        }
+        this._mobileView = opts && opts.tab ? "detail" : "list";
       }
 
       if (opts && opts.tab) {
         this._activeTab = opts.tab;
       }
 
+      this._mobileMoreMenuOpen = false;
       this._render();
+      if (this._el) this._el.scrollTop = 0;
       return true;
     }
 
@@ -1116,6 +1130,7 @@
         this._catModal = null;
         this._reloadCatalog();
         this._selectCategory(cid, { preserveTab: true });
+        this._mobileView = "detail";
         this._setBanner("success", isCreate ? `✅ تم إنشاء فئة «${name}» وحفظها في Firebase!` : `✅ تم تحديث بيانات فئة «${name}» فوراً!`);
         showToast(isCreate ? "✅ تم إنشاء الفئة الجديدة" : "✅ تم حفظ تعديلات الفئة", "success");
       } catch (err) {
@@ -1318,8 +1333,10 @@
       };
       this._attachMediaOpen = Boolean(q.questionImage || q.answerImage || q.videoId || q.videoUrl);
       this._activeTab = "builder";
+      this._mobileView = "detail";
       this._setBanner("info", `✏️ وضع التعديل نشط للسؤال (${q.id})`);
       this._render();
+      if (this._el) this._el.scrollTop = 0;
     }
 
     /* =========================================================
@@ -1745,26 +1762,43 @@
             ? `<span class="aqs-sync-pill is-error">⚠️ تعذّر الحفظ الأخير</span>`
             : `<span class="aqs-sync-pill">🟢 متصل بـ Firebase (حفظ فوري)</span>`;
 
+      this._el.classList.toggle("aqs-mobile-list", this._mobileView !== "detail");
+      this._el.classList.toggle("aqs-mobile-detail", this._mobileView === "detail");
+
       this._el.innerHTML = `
         <header class="aqs-topbar">
-          <div class="aqs-brand">
-            <div class="aqs-brand-icon" aria-hidden="true">🎛️</div>
-            <div>
-              <h1 class="aqs-brand-title">استوديو إدارة وبناء الأسئلة الذكي</h1>
-              <div class="aqs-brand-sub">
-                ${syncPillHtml}
-                <span>📂 ${totalCats} فئة</span>
-                <span>•</span>
-                <span>❓ ${totalQs.toLocaleString("ar-EG")} سؤال</span>
+          <div class="aqs-topbar-row1">
+            <div class="aqs-brand">
+              <div class="aqs-brand-icon" aria-hidden="true">🎛️</div>
+              <div class="aqs-brand-text">
+                <h1 class="aqs-brand-title">استوديو الأسئلة الذكي</h1>
+                <div class="aqs-brand-sub">
+                  ${syncPillHtml}
+                  <span>📂 ${totalCats} فئة</span>
+                  <span>•</span>
+                  <span>❓ ${totalQs.toLocaleString("ar-EG")} سؤال</span>
+                </div>
               </div>
             </div>
+            <button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs aqs-mobile-close-btn" data-aqs-action="close-studio" aria-label="إغلاق الاستوديو">✕ إغلاق</button>
           </div>
           <div class="aqs-topbar-actions">
             <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-category">➕ فئة جديدة</button>
             <button type="button" class="aqs-btn aqs-btn-gold" data-aqs-action="open-bulk">📦 استيراد JSON</button>
-            <button type="button" class="aqs-btn aqs-btn-emerald" data-aqs-action="export-json">💾 تصدير taaleelah-bank.json</button>
-            <button type="button" class="aqs-btn" data-aqs-action="refresh-fb" title="تحديث من Firebase">🔄 تحديث</button>
-            <button type="button" class="aqs-btn aqs-btn-danger" data-aqs-action="close-studio">✕ إغلاق</button>
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-desktop-only-btn" data-aqs-action="export-json">💾 تصدير taaleelah-bank.json</button>
+            <button type="button" class="aqs-btn aqs-desktop-only-btn" data-aqs-action="refresh-fb" title="تحديث من Firebase">🔄 تحديث</button>
+            <button type="button" class="aqs-btn aqs-btn-danger aqs-desktop-only-btn" data-aqs-action="close-studio">✕ إغلاق</button>
+            <div class="aqs-mobile-more-wrap">
+              <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="toggle-more-menu" aria-expanded="${this._mobileMoreMenuOpen ? "true" : "false"}">⋮ المزيد</button>
+              ${
+                this._mobileMoreMenuOpen
+                  ? `<div class="aqs-mobile-more-menu" data-stop-prop="1">
+                      <button type="button" class="aqs-more-item" data-aqs-action="export-json">💾 تصدير taaleelah-bank.json</button>
+                      <button type="button" class="aqs-more-item" data-aqs-action="refresh-fb">🔄 تحديث البيانات من Firebase</button>
+                    </div>`
+                  : ""
+              }
+            </div>
           </div>
         </header>
 
@@ -1915,6 +1949,16 @@
 
       return `
         <main class="aqs-main">
+          <div class="aqs-mobile-back-bar">
+            <button type="button" class="aqs-btn aqs-btn-primary aqs-mobile-back-btn" data-aqs-action="mobile-back-list">
+              ← تغيير الفئة / العودة للقائمة
+            </button>
+            ${
+              cat
+                ? `<button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة</button>`
+                : ""
+            }
+          </div>
           ${
             cat
               ? `<section class="aqs-cat-hero">
@@ -1935,7 +1979,7 @@
                       </div>
                     </div>
                   </div>
-                  <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                  <div class="aqs-desktop-only-btn" style="display:flex;gap:7px;flex-wrap:wrap;">
                     <button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة والغلاف</button>
                   </div>
                 </section>`
@@ -2943,14 +2987,29 @@
           e.stopPropagation();
           const act = btn.dataset.aqsAction;
           if (act === "close-studio") this.close();
-          else if (act === "dismiss-banner") {
+          else if (act === "toggle-more-menu") {
+            this._mobileMoreMenuOpen = !this._mobileMoreMenuOpen;
+            this._render();
+          } else if (act === "mobile-back-list") {
+            this._mobileView = "list";
+            this._mobileMoreMenuOpen = false;
+            this._render();
+            if (this._el) this._el.scrollTop = 0;
+          } else if (act === "dismiss-banner") {
             this._banner = null;
             this._render();
-          } else if (act === "refresh-fb") this._refreshFromFirebase();
-          else if (act === "export-json") this._exportUnifiedBankJson();
-          else if (act === "open-bulk") {
+          } else if (act === "refresh-fb") {
+            this._mobileMoreMenuOpen = false;
+            this._refreshFromFirebase();
+          } else if (act === "export-json") {
+            this._mobileMoreMenuOpen = false;
+            this._exportUnifiedBankJson();
+          } else if (act === "open-bulk") {
             this._activeTab = "bulk";
+            this._mobileView = "detail";
+            this._mobileMoreMenuOpen = false;
             this._render();
+            if (this._el) this._el.scrollTop = 0;
           } else if (act === "new-category") {
             this._catModal = {
               mode: "create",
@@ -3064,7 +3123,10 @@
       root.querySelectorAll("[data-select-cat]").forEach((card) => {
         card.addEventListener("click", () => {
           this._selectCategory(card.dataset.selectCat);
+          this._mobileView = "detail";
+          this._mobileMoreMenuOpen = false;
           this._render();
+          if (this._el) this._el.scrollTop = 0;
         });
       });
 
