@@ -22,22 +22,105 @@
   const MAX_COVER_BYTES = 85 * 1024;
   const MAX_Q_IMAGE_BYTES = 130 * 1024;
 
-  const PLATFORM_GROUPS = Object.freeze([
-    { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a" },
-    { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981" },
-    { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
-    { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6" },
-    { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899" },
-    { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎥", color: "#db2777" },
-    { id: "arab-countries", label: "الدول العربية", icon: "🗺️", color: "#10b981" },
-    { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444" },
-    { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6" },
-    { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
-    { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
-    { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
-    { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316" },
-    { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8" }
+  const ARAB_COUNTRY_IDS = Object.freeze([
+    "jordan",
+    "palestine",
+    "saudi_arabia",
+    "egypt",
+    "syria",
+    "lebanon",
+    "iraq",
+    "uae",
+    "kuwait",
+    "qatar",
+    "bahrain",
+    "oman",
+    "yemen",
+    "morocco",
+    "algeria",
+    "tunisia",
+    "libya",
+    "sudan",
+    "mauritania",
+    "somalia",
+    "djibouti",
+    "comoros"
   ]);
+  const ARAB_COUNTRY_ID_SET = new Set(ARAB_COUNTRY_IDS);
+  const ARAB_COUNTRY_ORDER_MAP = new Map(ARAB_COUNTRY_IDS.map((id, idx) => [id, idx + 1]));
+
+  const BANK_CORE_GROUP_IDS = Object.freeze([
+    "jordan-arab",
+    "puzzles",
+    "visual",
+    "football",
+    "culture-geo",
+    "science-tech",
+    "foreign-cinema",
+    "entertainment",
+    "egyptian-art",
+    "sports-life",
+    "charades",
+    "syrian-art"
+  ]);
+
+  const FALLBACK_GROUP_ID = "uncategorized";
+
+  const PLATFORM_GROUPS = Object.freeze([
+    // المجموعات الـ 12 الأساسية للبنك + مجموعة الدول العربية الـ 22
+    { id: "arab-countries", label: "الدول العربية", icon: "🗺️", color: "#10b981", alwaysShow: true },
+    { id: "jordan-arab", label: "الأردن والعالم العربي", icon: "🇯🇴", color: "#ef4444", alwaysShow: true },
+    { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a", alwaysShow: true },
+    { id: "puzzles", label: "الألغاز وتحديات الذكاء", icon: "🧩", color: "#f59e0b", alwaysShow: true },
+    { id: "visual", label: "التحديات البصرية والصور", icon: "👁️", color: "#6366f1", alwaysShow: true },
+    { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4", alwaysShow: true },
+    { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6", alwaysShow: true },
+    { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899", alwaysShow: true },
+    { id: "foreign-cinema", label: "مسلسلات وأفلام أجنبية", icon: "🍿", color: "#8b5cf6", alwaysShow: true },
+    { id: "egyptian-art", label: "الفن المصري", icon: "🇪🇬", color: "#f59e0b", alwaysShow: true },
+    { id: "syrian-art", label: "الفن السوري", icon: "🇸🇾", color: "#e11d48", alwaysShow: true },
+    { id: "sports-life", label: "رياضة ولايف ستايل", icon: "🏅", color: "#10b981", alwaysShow: true },
+    { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316", alwaysShow: true },
+    // المجموعات التفصيلية الإضافية المتوافقة مع تعديلات اللعبة/Firebase
+    { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎥", color: "#db2777", alwaysShow: false },
+    { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444", alwaysShow: false },
+    { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6", alwaysShow: false },
+    { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981", alwaysShow: false },
+    { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b", alwaysShow: false },
+    { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8", alwaysShow: false },
+    // قاعدة الأمان (Fallback): أي فئة لا يطابق حقلها القائمة المعروفة أو فارغ لا تُخفى أبداً
+    { id: FALLBACK_GROUP_ID, label: "غير مصنّفة / أخرى", icon: "📂", color: "#94a3b8", alwaysShow: false, isFallback: true }
+  ]);
+
+  const PLATFORM_GROUP_MAP = new Map(PLATFORM_GROUPS.map((g) => [g.id, g]));
+
+  const GROUP_ALIASES = Object.freeze({
+    arab_countries: "arab-countries",
+    "arab countries": "arab-countries",
+    "الدول العربية": "arab-countries",
+    jordan_arab: "jordan-arab",
+    "jordan arab": "jordan-arab",
+    "الأردن والعالم العربي": "jordan-arab",
+    "الأردن والعرب": "jordan-arab",
+    "الأردن والعرب وإسلاميات": "jordan-arab",
+    culture_geo: "culture-geo",
+    science_tech: "science-tech",
+    foreign_cinema: "foreign-cinema",
+    "world-cinema": "foreign-cinema",
+    egyptian_art: "egyptian-art",
+    "egyptian-cinema": "egyptian-art",
+    syrian_art: "syrian-art",
+    "syrian-drama": "syrian-art",
+    sports_life: "sports-life",
+    movies_series: "movies-series",
+    general_misc: "general-misc",
+    other: FALLBACK_GROUP_ID,
+    misc: FALLBACK_GROUP_ID,
+    none: FALLBACK_GROUP_ID,
+    "غير مصنفة": FALLBACK_GROUP_ID,
+    "غير مصنّفة": FALLBACK_GROUP_ID,
+    "غير مصنّفة / أخرى": FALLBACK_GROUP_ID
+  });
 
   const TEMPLATES = Object.freeze([
     { id: "standard", icon: "📝", label: "سؤال ثقافي قياسي", sub: "نص + صورة/فيديو اختياري" },
@@ -184,21 +267,115 @@
     }
   }
 
+  function isArabCountryCategory(cat) {
+    if (!cat || typeof cat !== "object") return false;
+    const cid = String(cat.id || "").trim().toLowerCase();
+    if (!cid) return false;
+    if (ARAB_COUNTRY_ID_SET.has(cid)) return true;
+    if (cat._isArabCountryShell || cat.isArabCountrySubcategory) return true;
+    if (
+      window.SeenJeemCategoryThemes &&
+      typeof window.SeenJeemCategoryThemes.isArabCountryCategoryId === "function" &&
+      window.SeenJeemCategoryThemes.isArabCountryCategoryId(cid)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function readRawGroupField(obj) {
+    if (!obj || typeof obj !== "object") return "";
+    const candidates = [obj._adminGroupOverride, obj.group, obj.groupId, obj.mainCategory, obj.section];
+    for (let i = 0; i < candidates.length; i++) {
+      const val = candidates[i];
+      if (typeof val === "string" && val.trim()) {
+        return val.trim();
+      }
+    }
+    return "";
+  }
+
+  function normalizeKnownGroupId(rawVal) {
+    const raw = String(rawVal || "").trim();
+    if (!raw) return "";
+    const lower = raw.toLowerCase();
+    if (PLATFORM_GROUP_MAP.has(lower)) return lower;
+    if (GROUP_ALIASES[lower]) return GROUP_ALIASES[lower];
+    const dashed = lower.replace(/[_\s]+/g, "-");
+    if (PLATFORM_GROUP_MAP.has(dashed)) return dashed;
+    const normAr = normalizeArabic(raw);
+    for (let i = 0; i < PLATFORM_GROUPS.length; i++) {
+      if (normalizeArabic(PLATFORM_GROUPS[i].label) === normAr) {
+        return PLATFORM_GROUPS[i].id;
+      }
+    }
+    return "";
+  }
+
   function resolveGroupIdForCategory(cat) {
-    if (!cat || typeof cat !== "object") return "general-misc";
-    const rawExplicit = String(cat._adminGroupOverride || cat.group || cat.groupId || cat.mainCategory || "").trim().toLowerCase();
-    if (PLATFORM_GROUPS.some((g) => g.id === rawExplicit)) return rawExplicit;
-    if (["egyptian-art", "syrian-art", "foreign-cinema"].includes(rawExplicit)) return "movies-series";
+    if (!cat || typeof cat !== "object") return FALLBACK_GROUP_ID;
+
+    const isArab = isArabCountryCategory(cat);
+    const adminOv = typeof cat._adminGroupOverride === "string" ? cat._adminGroupOverride.trim() : "";
+
+    // 1) إذا نقل الأدمن الفئة صراحةً إلى مجموعة معروفة
+    if (adminOv) {
+      const mappedOv = normalizeKnownGroupId(adminOv);
+      if (mappedOv) {
+        // فئات الدول العربية الـ 22 التي تحمل groupId قديم "jordan-arab" تبقى في «الدول العربية» لسهولة الوصول
+        if (isArab && mappedOv === "jordan-arab") return "arab-countries";
+        return mappedOv;
+      }
+      return FALLBACK_GROUP_ID;
+    }
+
+    // 2) قراءة موحّدة لحقل المجموعة سواء كان اسمه group أو groupId أو mainCategory
+    const rawExplicit = readRawGroupField(cat);
+
+    // 3) فئات الدول العربية الـ 22 (jordan..comoros) تندرج تلقائياً في «الدول العربية» ما لم تُنقل صراحةً لمجموعة أخرى غير jordan-arab
+    if (isArab) {
+      const mappedExplicit = normalizeKnownGroupId(rawExplicit);
+      if (!mappedExplicit || mappedExplicit === "jordan-arab" || mappedExplicit === "arab-countries") {
+        return "arab-countries";
+      }
+      return mappedExplicit;
+    }
+
+    // 4) مطابقة مباشرة للمجموعات الـ 12 الأساسية والمجموعات التفصيلية
+    if (rawExplicit) {
+      const mapped = normalizeKnownGroupId(rawExplicit);
+      if (mapped) return mapped;
+      // حقل group موجود لكنه غير معروف في القائمة -> قاعدة الأمان «غير مصنّفة / أخرى» دون أي إخفاء
+      return FALLBACK_GROUP_ID;
+    }
+
+    // 5) إذا كان حقل group/groupId فارغاً، نحاول التصنيف الذكي للفئات المدمجة المعروفة (مثل فئات questions.js المحلية)
+    const bridge = window.SeenJeemHostBridge;
+    if (bridge && typeof bridge.resolveCategoryGroup === "function") {
+      const bridged = normalizeKnownGroupId(bridge.resolveCategoryGroup(cat));
+      if (bridged && bridged !== "general-misc" && bridged !== "culture-geo") {
+        return bridged;
+      }
+      // السماح لـ culture-geo فقط إذا كان المعرّف/الاسم فعلاً من الفئات الثقافية/الجغرافية المعروفة
+      const cidLower = String(cat.id || "").trim().toLowerCase();
+      if (bridged === "culture-geo" && ["geography", "history", "general", "sh1-geo", "sh1-hist"].includes(cidLower)) {
+        return "culture-geo";
+      }
+    }
+
     if (
       window.SeenJeemCategoryBrowser &&
       typeof window.SeenJeemCategoryBrowser.resolveMainCategoryInfo === "function"
     ) {
       const info = window.SeenJeemCategoryBrowser.resolveMainCategoryInfo(cat);
-      if (info && info.id && PLATFORM_GROUPS.some((g) => g.id === info.id)) return info.id;
+      const mappedInfo = info && info.id ? normalizeKnownGroupId(info.id) : "";
+      if (mappedInfo && mappedInfo !== "general-misc") {
+        return mappedInfo;
+      }
     }
-    if (rawExplicit === "sports-life") return "sports";
-    if (rawExplicit === "jordan-arab") return "jordan";
-    return "general-misc";
+
+    // 6) قاعدة الأمان (Fallback): لا تُخفَ أي فئة صمتاً أبداً
+    return FALLBACK_GROUP_ID;
   }
 
   function resolveCategoryCover(cat) {
@@ -394,17 +571,49 @@
   }
 
   /* =========================================================
-     بناء نموذج البنك الكامل داخل الاستوديو (Base + All Overrides)
+     بناء نموذج البنك الكامل داخل الاستوديو (Single Source of Truth)
+     يدمج نفس المصادر الكاملة التي تقرأ منها اللعبة + جميع تعديلات وفئات Firebase
+     مع ضمان عدم حذف أو تجاهل أي فئة أو سؤال بسبب غياب حقول اختيارية
      ========================================================= */
   function buildStudioCatalog() {
     const bridge = window.SeenJeemHostBridge;
     const platform = window.AlMaidanPlatform;
-    const baseRaw =
+    const themes = window.SeenJeemCategoryThemes;
+
+    const rawOfficial =
       bridge && typeof bridge.getRawOfficialCategories === "function"
         ? bridge.getRawOfficialCategories()
-        : bridge && typeof bridge.getAllCategories === "function"
-          ? bridge.getAllCategories()
-          : [];
+        : [];
+    const gameAllCats =
+      bridge && typeof bridge.getAllCategories === "function"
+        ? bridge.getAllCategories()
+        : [];
+
+    // مصدر احتياطي مباشر في حال فُتح الاستوديو قبل اكتمال الجسر
+    const fallbackLocalCats = [];
+    if ((!Array.isArray(rawOfficial) || rawOfficial.length === 0) && (!Array.isArray(gameAllCats) || gameAllCats.length === 0)) {
+      if (window.SEEN_JEEM_DATA && Array.isArray(window.SEEN_JEEM_DATA.categories)) {
+        fallbackLocalCats.push(...window.SEEN_JEEM_DATA.categories);
+      }
+      if (Array.isArray(window.SEEN_JEEM_EXTRA_CATEGORIES)) {
+        fallbackLocalCats.push(...window.SEEN_JEEM_EXTRA_CATEGORIES);
+      }
+      if (themes && Array.isArray(themes.ARAB_COUNTRY_SUBCATEGORIES)) {
+        themes.ARAB_COUNTRY_SUBCATEGORIES.forEach((c) => {
+          fallbackLocalCats.push({
+            id: c.id,
+            name: c.name,
+            icon: c.icon,
+            color: c.accent,
+            description: c.description || "",
+            group: "arab-countries",
+            _isArabCountryShell: true,
+            isArabCountrySubcategory: true,
+            questions: []
+          });
+        });
+      }
+    }
 
     const catOvMap =
       platform && typeof platform.getAdminCategoryOverridesMap === "function"
@@ -414,6 +623,10 @@
       platform && typeof platform.getPerQuestionOverridesMap === "function"
         ? platform.getPerQuestionOverridesMap()
         : new Map();
+    const rawQOvMap =
+      platform && typeof platform.getAdminQuestionOverridesMap === "function"
+        ? platform.getAdminQuestionOverridesMap() || {}
+        : {};
     const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
 
     const baseCatIds = new Set();
@@ -434,38 +647,114 @@
     const catList = [];
     const seenCatIds = new Set();
 
-    (Array.isArray(baseRaw) ? baseRaw : []).forEach((cat) => {
-      if (!cat || !cat.id) return;
-      const cid = String(cat.id).trim();
-      if (seenCatIds.has(cid)) return;
+    const pushBaseCategory = (cat, isBaseFlag = true) => {
+      if (!cat || typeof cat !== "object") return;
+      const cid = String(cat.id || "").trim();
+      if (!cid || seenCatIds.has(cid)) return;
       seenCatIds.add(cid);
-      baseCatIds.add(cid);
-      (Array.isArray(cat.questions) ? cat.questions : []).forEach((q) => {
-        if (q && q.id) baseQIds.add(String(q.id).trim());
+      if (isBaseFlag) baseCatIds.add(cid);
+      const qs = Array.isArray(cat.questions) ? cat.questions : [];
+      qs.forEach((q, idx) => {
+        if (!q || typeof q !== "object") return;
+        const qid = String(q.id || `${cid}_q_${idx + 1}`).trim();
+        if (qid) baseQIds.add(qid);
       });
-      catList.push({ ...cat, id: cid, _isBaseCategory: true });
+      catList.push({
+        ...cat,
+        id: cid,
+        _isBaseCategory: Boolean(isBaseFlag)
+      });
+    };
+
+    // 1) البنك الرسمي المدمج بالكامل (Google Sheets + questions.js + extra-questions.js + 22 Arab Countries أو النسخة المحلية)
+    (Array.isArray(rawOfficial) ? rawOfficial : []).forEach((cat) => pushBaseCategory(cat, true));
+
+    // 2) مطابقة شاملة مع state.allCategories في اللعبة لضمان عدم سقوط أي فئة ظاهرة في اللعبة (باستثناء حزم اللاعب الخاصة فقط)
+    (Array.isArray(gameAllCats) ? gameAllCats : []).forEach((cat) => {
+      if (!cat || typeof cat !== "object") return;
+      if (cat.isUserCustom === true && cat.source === "custom-pack") return;
+      pushBaseCategory(cat, true);
     });
 
-    // إضافة الفئات الجديدة الموجودة في admin/categoryOverrides
+    // 3) المصادر الاحتياطية المباشرة إن لزم
+    fallbackLocalCats.forEach((cat) => pushBaseCategory(cat, true));
+
+    // 4) إضافة الفئات الجديدة الموجودة في Firebase admin/categoryOverrides (يدعم group و groupId)
     Object.keys(catOvMap).forEach((k) => {
       const ov = catOvMap[k];
       if (!ov || typeof ov !== "object") return;
-      if (ov.gameMode && ov.gameMode !== "jeopardy" && ov.gameMode !== "blitz") return;
+      const ovMode = String(ov.gameMode || "").trim().toLowerCase();
+      if (ovMode && ovMode !== "jeopardy" && ovMode !== "blitz") return;
       const cid = String(ov.categoryId || k).trim();
       if (!cid || seenCatIds.has(cid)) return;
       seenCatIds.add(cid);
+      const ovGroup = readRawGroupField(ov);
       catList.push({
         id: cid,
         name: String(ov.name || cid).trim(),
         icon: String(ov.icon || "✨").trim(),
         color: String(ov.color || "#06b6d4").trim(),
         description: String(ov.description || "").trim(),
-        group: String(ov.groupId || "general-misc").trim(),
+        group: ovGroup,
+        groupId: ovGroup,
         coverPhoto: String(ov.coverPhoto || "").trim(),
         visualType: ov.visualType || "",
         sortOrder: ov.sortOrder,
         isActive: ov.isActive !== false,
         archived: ov.archived === true,
+        _isBaseCategory: false,
+        questions: []
+      });
+    });
+
+    // 5) إضافة أي فئة مذكورة في per-question overrides (admin/questionOverrides/{qId}) لم تكن في البنك الأساسي أو categoryOverrides
+    perQByTargetCat.forEach((_list, cid) => {
+      if (!cid || seenCatIds.has(cid)) return;
+      const cOv =
+        platform && typeof platform.getAdminCategoryOverride === "function"
+          ? platform.getAdminCategoryOverride(cid)
+          : null;
+      seenCatIds.add(cid);
+      const ovGroup = readRawGroupField(cOv || {});
+      catList.push({
+        id: cid,
+        name: (cOv && typeof cOv.name === "string" && cOv.name.trim()) ? cOv.name.trim() : cid,
+        icon: (cOv && typeof cOv.icon === "string" && cOv.icon.trim()) ? cOv.icon.trim() : "✨",
+        color: (cOv && typeof cOv.color === "string" && cOv.color.trim()) ? cOv.color.trim() : "#06b6d4",
+        description: (cOv && typeof cOv.description === "string") ? cOv.description.trim() : "",
+        group: ovGroup,
+        groupId: ovGroup,
+        coverPhoto: (cOv && typeof cOv.coverPhoto === "string") ? cOv.coverPhoto.trim() : "",
+        visualType: (cOv && typeof cOv.visualType === "string") ? cOv.visualType.trim() : "",
+        sortOrder: cOv ? cOv.sortOrder : undefined,
+        isActive: cOv ? cOv.isActive !== false : true,
+        archived: cOv ? cOv.archived === true : false,
+        _isBaseCategory: false,
+        questions: []
+      });
+    });
+
+    // 6) إضافة أي فئة موجودة كـ Category-Bucket قديم في admin/questionOverrides/{catId} (added/edited)
+    Object.keys(rawQOvMap).forEach((k) => {
+      const bucket = rawQOvMap[k];
+      if (!bucket || typeof bucket !== "object") return;
+      if (bucket._overrideType === "question") return;
+      const hasBucketData = Array.isArray(bucket.added) && bucket.added.length > 0;
+      if (!hasBucketData) return;
+      const cid = String(bucket.categoryId || k).trim();
+      if (!cid || seenCatIds.has(cid)) return;
+      seenCatIds.add(cid);
+      catList.push({
+        id: cid,
+        name: cid,
+        icon: "✨",
+        color: "#06b6d4",
+        description: "",
+        group: "",
+        coverPhoto: "",
+        visualType: "",
+        isActive: true,
+        archived: false,
         _isBaseCategory: false,
         questions: []
       });
@@ -480,21 +769,61 @@
         platform && typeof platform.getAdminCategoryOverride === "function"
           ? platform.getAdminCategoryOverride(cid)
           : null;
+      const arabMeta =
+        themes && typeof themes.getArabCountryMeta === "function" && isArabCountryCategory(rawCat)
+          ? themes.getArabCountryMeta(cid)
+          : null;
+
+      const cOvGroup = readRawGroupField(cOv || {});
+      const rawGroupBeforeResolve = cOvGroup || readRawGroupField(rawCat) || (rawCat._rawBankGroup || "");
+      const resolvedGroup = resolveGroupIdForCategory({
+        ...rawCat,
+        _adminGroupOverride: cOvGroup || undefined
+      });
 
       const cat = {
         ...rawCat,
         id: cid,
-        name: (cOv && typeof cOv.name === "string" && cOv.name.trim()) ? cOv.name.trim() : rawCat.name || cid,
-        description: (cOv && typeof cOv.description === "string") ? cOv.description.trim() : rawCat.description || "",
-        icon: (cOv && typeof cOv.icon === "string" && cOv.icon.trim()) ? cOv.icon.trim() : rawCat.icon || "🎯",
-        color: (cOv && typeof cOv.color === "string" && cOv.color.trim()) ? cOv.color.trim() : rawCat.color || "#06b6d4",
-        group: resolveGroupIdForCategory({
-          ...rawCat,
-          _adminGroupOverride: cOv && typeof cOv.groupId === "string" && cOv.groupId.trim() ? cOv.groupId.trim() : undefined
-        }),
-        coverPhoto: (cOv && typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) ? cOv.coverPhoto.trim() : resolveCategoryCover(rawCat),
-        visualType: (cOv && typeof cOv.visualType === "string" && cOv.visualType.trim()) ? cOv.visualType.trim().toLowerCase() : (rawCat.visualType || ""),
-        sortOrder: (cOv && cOv.sortOrder !== undefined && Number.isFinite(Number(cOv.sortOrder))) ? Number(cOv.sortOrder) : rawCat.sortOrder,
+        name:
+          (cOv && typeof cOv.name === "string" && cOv.name.trim())
+            ? cOv.name.trim()
+            : (typeof rawCat.name === "string" && rawCat.name.trim())
+              ? rawCat.name.trim()
+              : (arabMeta && arabMeta.name) || cid,
+        description:
+          (cOv && typeof cOv.description === "string")
+            ? cOv.description.trim()
+            : typeof rawCat.description === "string"
+              ? rawCat.description.trim()
+              : (arabMeta && arabMeta.description) || "",
+        icon:
+          (cOv && typeof cOv.icon === "string" && cOv.icon.trim())
+            ? cOv.icon.trim()
+            : (typeof rawCat.icon === "string" && rawCat.icon.trim())
+              ? rawCat.icon.trim()
+              : (arabMeta && arabMeta.icon) || "🎯",
+        color:
+          (cOv && typeof cOv.color === "string" && cOv.color.trim())
+            ? cOv.color.trim()
+            : (typeof rawCat.color === "string" && rawCat.color.trim())
+              ? rawCat.color.trim()
+              : (arabMeta && arabMeta.accent) || "#06b6d4",
+        group: resolvedGroup,
+        groupId: resolvedGroup,
+        _rawGroup: rawGroupBeforeResolve,
+        _isArabCountry: isArabCountryCategory(rawCat),
+        coverPhoto:
+          (cOv && typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim())
+            ? cOv.coverPhoto.trim()
+            : resolveCategoryCover(rawCat),
+        visualType:
+          (cOv && typeof cOv.visualType === "string" && cOv.visualType.trim())
+            ? cOv.visualType.trim().toLowerCase()
+            : (typeof rawCat.visualType === "string" ? rawCat.visualType.trim().toLowerCase() : ""),
+        sortOrder:
+          (cOv && cOv.sortOrder !== undefined && cOv.sortOrder !== null && Number.isFinite(Number(cOv.sortOrder)))
+            ? Number(cOv.sortOrder)
+            : rawCat.sortOrder,
         isActive: cOv ? cOv.isActive !== false : rawCat.isActive !== false,
         archived: cOv ? cOv.archived === true : rawCat.archived === true,
         _isBaseCategory: Boolean(rawCat._isBaseCategory),
@@ -510,9 +839,9 @@
       const mergedQs = [];
       const baseQs = Array.isArray(rawCat.questions) ? rawCat.questions : [];
 
-      baseQs.forEach((q) => {
-        if (!q || !q.id) return;
-        const qid = String(q.id).trim();
+      baseQs.forEach((q, qIdx) => {
+        if (!q || typeof q !== "object") return;
+        const qid = String(q.id || `${cid}_q_${qIdx + 1}`).trim();
         if (!qid || globalSeenQIds.has(qid)) return;
         const sk = sanitizeKey(qid);
         const pqOv = perQMap.get(qid) || perQBySafeKey.get(sk) || null;
@@ -527,6 +856,9 @@
           }
           globalSeenQIds.add(qid);
           mergedQs.push({
+            hint: "",
+            explanation: "",
+            visualType: "normal",
             ...q,
             ...pqOv,
             id: qid,
@@ -543,6 +875,9 @@
         const ed = editedMap[qid] || editedMap[sk];
         globalSeenQIds.add(qid);
         mergedQs.push({
+          hint: "",
+          explanation: "",
+          visualType: "normal",
           ...q,
           ...(ed && typeof ed === "object" ? ed : {}),
           id: qid,
@@ -564,6 +899,9 @@
         }
         globalSeenQIds.add(qid);
         mergedQs.push({
+          hint: "",
+          explanation: "",
+          visualType: "normal",
           ...aq,
           ...(pqOv || {}),
           id: qid,
@@ -579,6 +917,9 @@
         if (!qid || globalSeenQIds.has(qid)) return;
         globalSeenQIds.add(qid);
         mergedQs.push({
+          hint: "",
+          explanation: "",
+          visualType: "normal",
           ...pqOv,
           id: qid,
           categoryId: cid,
@@ -592,7 +933,17 @@
       return cat;
     });
 
-    return { categories: mergedCats, baseCatIds, baseQIds };
+    return {
+      categories: mergedCats,
+      baseCatIds,
+      baseQIds,
+      sourceMeta: {
+        rawOfficialCount: Array.isArray(rawOfficial) ? rawOfficial.length : 0,
+        gameAllCount: Array.isArray(gameAllCats) ? gameAllCats.length : 0,
+        firebaseCatOverridesCount: Object.keys(catOvMap).length,
+        firebasePerQOverridesCount: perQMap.size
+      }
+    };
   }
 
   /* =========================================================
@@ -605,10 +956,13 @@
       this._catalog = [];
       this._baseCatIds = new Set();
       this._baseQIds = new Set();
+      this._sourceMeta = null;
+      this._platformSubscribed = false;
 
       // حالة الشريط الجانبي والتنقل على الموبايل (Master-Detail < 1024px)
       this._catSearch = "";
       this._catStatusFilter = "all"; // all | published | draft | archived
+      this._catGroupFilter = "all"; // all | <groupId>
       this._collapsedGroups = new Set();
       this._selectedCatId = "";
       this._mobileView = "list"; // "list" | "detail"
@@ -643,6 +997,7 @@
       this._catModal = null; // { mode: "create"|"edit", data: {...} }
       this._previewModal = null; // { q: {...}, cat: {...}, revealedClues: 0, showAnswer: false, compareRaw: false }
       this._moveQModal = null; // { q: {...}, fromCatId: "..." }
+      this._parityModal = null; // تقرير فحص التطابق الشامل
 
       // شريط الحالة
       this._syncState = "idle"; // idle | saving | error
@@ -692,6 +1047,7 @@
         return false;
       }
       this._ensureContainer();
+      this._ensurePlatformSubscriptions();
       this._open = true;
       this._el.hidden = false;
       document.body.style.overflow = "hidden";
@@ -724,11 +1080,41 @@
       this._catModal = null;
       this._previewModal = null;
       this._moveQModal = null;
+      this._parityModal = null;
       if (this._el) {
         this._el.hidden = true;
         this._el.innerHTML = "";
       }
       document.body.style.overflow = "";
+    }
+
+    _ensurePlatformSubscriptions() {
+      if (this._platformSubscribed) return;
+      const platform = window.AlMaidanPlatform;
+      if (!platform || typeof platform.on !== "function") return;
+      this._platformSubscribed = true;
+      const handleRemoteChange = () => this.onBankUpdated();
+      platform.on("liveOverrides", handleRemoteChange);
+      platform.on("bankVersion", handleRemoteChange);
+    }
+
+    onBankUpdated() {
+      const prevCount = this._catalog.length;
+      this._reloadCatalog();
+      if (!this._open || !this._el) return;
+      if (!this._selectedCatId || !this._catalog.some((c) => c.id === this._selectedCatId)) {
+        const first = this._catalog[0];
+        if (first) this._selectCategory(first.id, { preserveTab: true });
+      }
+      // تجنّب إرباك المؤشّر أثناء الكتابة داخل حقل نصي، مع تحديث فوري إن تغيّر عدد الفئات أو لم يكن هناك تركيز على حقل
+      const activeEl = document.activeElement;
+      const isTypingInsideStudio =
+        activeEl &&
+        this._el.contains(activeEl) &&
+        (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+      if (!isTypingInsideStudio || this._catalog.length !== prevCount) {
+        this._render();
+      }
     }
 
     _ensureContainer() {
@@ -749,6 +1135,7 @@
       this._catalog = built.categories;
       this._baseCatIds = built.baseCatIds;
       this._baseQIds = built.baseQIds;
+      this._sourceMeta = built.sourceMeta || null;
     }
 
     _getSelectedCategory() {
@@ -1686,17 +2073,196 @@
     }
 
     /* =========================================================
-       تصفية وترتيب الفئات والأسئلة للعرض
+       تصفية وترتيب الفئات والأسئلة للعرض + فحص التطابق الشامل
        ========================================================= */
+    _getEffectiveGroupId(cat) {
+      if (!cat || typeof cat !== "object") return FALLBACK_GROUP_ID;
+      return PLATFORM_GROUP_MAP.has(cat.group) ? cat.group : FALLBACK_GROUP_ID;
+    }
+
     _getOrderedCategoriesForGroup(groupId) {
       return this._catalog
-        .filter((c) => c.group === groupId)
+        .filter((c) => this._getEffectiveGroupId(c) === groupId)
         .sort((a, b) => {
           const ao = Number.isFinite(Number(a.sortOrder)) ? Number(a.sortOrder) : 999999;
           const bo = Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : 999999;
           if (ao !== bo) return ao - bo;
+          if (groupId === "arab-countries") {
+            const aa = ARAB_COUNTRY_ORDER_MAP.get(String(a.id || "").toLowerCase()) || 999;
+            const ba = ARAB_COUNTRY_ORDER_MAP.get(String(b.id || "").toLowerCase()) || 999;
+            if (aa !== ba) return aa - ba;
+          }
           return String(a.name || "").localeCompare(String(b.name || ""), "ar");
         });
+    }
+
+    _passesStatusFilter(cat) {
+      if (this._catStatusFilter === "published") return Boolean(cat.isActive && !cat.archived);
+      if (this._catStatusFilter === "draft") return Boolean(!cat.isActive && !cat.archived);
+      if (this._catStatusFilter === "archived") return Boolean(cat.archived);
+      // وضع "الكل": يعرض جميع الفئات بدون أي إخفاء صامت
+      return true;
+    }
+
+    runParityCheck({ openModal = false, logToConsole = true } = {}) {
+      this._reloadCatalog();
+      const bridge = window.SeenJeemHostBridge;
+      const gameAllRaw =
+        bridge && typeof bridge.getAllCategories === "function"
+          ? bridge.getAllCategories()
+          : [];
+      const gameOfficial = (Array.isArray(gameAllRaw) ? gameAllRaw : []).filter(
+        (c) => c && c.id && !(c.isUserCustom === true && c.source === "custom-pack")
+      );
+      const studioById = new Map(this._catalog.map((c) => [c.id, c]));
+
+      const missingInStudio = [];
+      gameOfficial.forEach((gc) => {
+        if (!studioById.has(gc.id)) {
+          missingInStudio.push({
+            id: gc.id,
+            name: gc.name || gc.id,
+            group: readRawGroupField(gc) || "(none)",
+            questionsCount: Array.isArray(gc.questions) ? gc.questions.length : 0
+          });
+        }
+      });
+
+      // التحقق من عدم وجود أي فئة في الكتالوج لا تقع ضمن مجموعة مرئية في الشريط الجانبي
+      const hiddenInSidebar = [];
+      this._catalog.forEach((cat) => {
+        const effGroup = this._getEffectiveGroupId(cat);
+        if (!PLATFORM_GROUP_MAP.has(effGroup)) {
+          hiddenInSidebar.push({ id: cat.id, name: cat.name, group: cat.group });
+        }
+      });
+
+      // فحص جميع الدول العربية الـ 22 وتأكد أنها ظاهرة وقابلة للتعديل حتى بدون hint/explanation
+      const arabCountries = ARAB_COUNTRY_IDS.map((cid) => {
+        const cat = studioById.get(cid) || null;
+        const qs = cat && Array.isArray(cat.questions) ? cat.questions : [];
+        const sampleQ = qs[0] || null;
+        const editable = Boolean(
+          cat &&
+            typeof cat.id === "string" &&
+            typeof cat.name === "string" &&
+            PLATFORM_GROUP_MAP.has(this._getEffectiveGroupId(cat)) &&
+            (!sampleQ || (typeof sampleQ.question === "string" && typeof sampleQ.answer === "string"))
+        );
+        return {
+          id: cid,
+          name: cat ? cat.name : cid,
+          icon: cat ? cat.icon : "🏳️",
+          present: Boolean(cat),
+          group: cat ? this._getEffectiveGroupId(cat) : "",
+          rawGroup: cat ? cat._rawGroup || "" : "",
+          questionsCount: qs.length,
+          withoutHintOrExp: qs.filter((q) => q && (!q.hint || !q.explanation)).length,
+          editable
+        };
+      });
+
+      const arabPresentCount = arabCountries.filter((a) => a.present).length;
+      const arabEditableCount = arabCountries.filter((a) => a.editable).length;
+      const arabTotalQuestions = arabCountries.reduce((s, a) => s + a.questionsCount, 0);
+      const missingArabIds = arabCountries.filter((a) => !a.present).map((a) => a.id);
+
+      // توزيع المجموعات
+      const groupBreakdown = PLATFORM_GROUPS.map((grp) => {
+        const cats = this._getOrderedCategoriesForGroup(grp.id);
+        const qCount = cats.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+        return {
+          id: grp.id,
+          icon: grp.icon,
+          label: grp.label,
+          categoriesCount: cats.length,
+          questionsCount: qCount,
+          isCoreBankGroup: BANK_CORE_GROUP_IDS.includes(grp.id) || grp.id === "arab-countries",
+          isFallback: Boolean(grp.isFallback)
+        };
+      });
+
+      const studioTotalCategories = this._catalog.length;
+      const studioTotalQuestions = this._catalog.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+      const gameTotalCategories = gameOfficial.length;
+      const gameTotalQuestions = gameOfficial.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+
+      const allPassed =
+        missingInStudio.length === 0 &&
+        hiddenInSidebar.length === 0 &&
+        arabPresentCount === ARAB_COUNTRY_IDS.length &&
+        arabEditableCount === ARAB_COUNTRY_IDS.length;
+
+      const report = {
+        checkedAt: new Date().toISOString(),
+        allPassed,
+        studioTotalCategories,
+        studioTotalQuestions,
+        gameTotalCategories,
+        gameTotalQuestions,
+        missingInStudio,
+        hiddenInSidebar,
+        arabPresentCount,
+        arabEditableCount,
+        arabTotalQuestions,
+        missingArabIds,
+        arabCountries,
+        groupBreakdown,
+        sourceMeta: this._sourceMeta
+      };
+
+      if (logToConsole && typeof console !== "undefined") {
+        try {
+          console.group(
+            `%c🎛️ [Admin Studio] فحص التطابق الشامل — ${allPassed ? "✅ تطابق 100%" : "⚠️ توجد ملاحظات"}`,
+            "color:#38bdf8;font-weight:bold;font-size:13px;"
+          );
+          console.log("إجمالي الاستوديو:", `${studioTotalCategories} فئة • ${studioTotalQuestions} سؤال`);
+          console.log("إجمالي اللعبة الرسمية:", `${gameTotalCategories} فئة • ${gameTotalQuestions} سؤال`);
+          console.log("فئات مفقودة من الاستوديو:", missingInStudio.length, missingInStudio);
+          console.log("فئات مخفية صمتاً في الشريط الجانبي:", hiddenInSidebar.length, hiddenInSidebar);
+          console.log(
+            "الدول العربية الـ 22:",
+            `${arabPresentCount}/22 ظاهرة • ${arabEditableCount}/22 قابلة للتعديل • ${arabTotalQuestions} سؤال`
+          );
+          if (typeof console.table === "function") {
+            console.table(
+              arabCountries.map((a) => ({
+                id: a.id,
+                name: a.name,
+                present: a.present,
+                group: a.group,
+                questions: a.questionsCount,
+                editable: a.editable
+              }))
+            );
+            console.table(
+              groupBreakdown
+                .filter((g) => g.categoriesCount > 0 || g.isCoreBankGroup)
+                .map((g) => ({
+                  groupId: g.id,
+                  label: g.label,
+                  categories: g.categoriesCount,
+                  questions: g.questionsCount
+                }))
+            );
+          }
+          console.groupEnd();
+        } catch (_logErr) {}
+      }
+
+      if (openModal) {
+        this._parityModal = report;
+        this._setBanner(
+          allPassed ? "success" : "warning",
+          allPassed
+            ? `✅ فحص التطابق ناجح 100%: ${studioTotalCategories} فئة (${studioTotalQuestions.toLocaleString("ar-EG")} سؤال) + جميع الدول العربية (${arabPresentCount}/22 — ${arabTotalQuestions.toLocaleString("ar-EG")} سؤال) ظاهرة وقابلة للتعديل.`
+            : `⚠️ فحص التطابق رصد ملاحظات: مفقود ${missingInStudio.length} فئة | الدول العربية ${arabPresentCount}/22.`
+        );
+        this._render();
+      }
+
+      return report;
     }
 
     _getFilteredBrowserQuestions() {
@@ -1753,6 +2319,9 @@
 
       const totalCats = this._catalog.length;
       const totalQs = this._catalog.reduce((s, c) => s + (c.questions ? c.questions.length : 0), 0);
+      const arabCats = this._catalog.filter((c) => ARAB_COUNTRY_ID_SET.has(String(c.id || "").toLowerCase()));
+      const arabPresentCount = arabCats.length;
+      const arabTotalQs = arabCats.reduce((s, c) => s + (c.questions ? c.questions.length : 0), 0);
       const selectedCat = this._getSelectedCategory();
 
       const syncPillHtml =
@@ -1774,9 +2343,9 @@
                 <h1 class="aqs-brand-title">استوديو الأسئلة الذكي</h1>
                 <div class="aqs-brand-sub">
                   ${syncPillHtml}
-                  <span>📂 ${totalCats} فئة</span>
-                  <span>•</span>
-                  <span>❓ ${totalQs.toLocaleString("ar-EG")} سؤال</span>
+                  <span class="aqs-stat-chip" title="إجمالي الفئات في البنك المدمج">📂 <strong>${totalCats.toLocaleString("ar-EG")}</strong> فئة</span>
+                  <span class="aqs-stat-chip" title="إجمالي الأسئلة في البنك المدمج">❓ <strong>${totalQs.toLocaleString("ar-EG")}</strong> سؤال</span>
+                  <span class="aqs-stat-chip${arabPresentCount === 22 ? " is-ok" : " is-warn"}" title="حالة فئات الدول العربية الـ 22 (${arabTotalQs} سؤال)">🗺️ الدول العربية: <strong>${arabPresentCount}/22</strong></span>
                 </div>
               </div>
             </div>
@@ -1785,6 +2354,7 @@
           <div class="aqs-topbar-actions">
             <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-category">➕ فئة جديدة</button>
             <button type="button" class="aqs-btn aqs-btn-gold" data-aqs-action="open-bulk">📦 استيراد JSON</button>
+            <button type="button" class="aqs-btn aqs-desktop-only-btn" data-aqs-action="parity-check" title="التحقق من تطابق جميع فئات اللعبة والدول العربية الـ 22">🔍 فحص التطابق</button>
             <button type="button" class="aqs-btn aqs-btn-emerald aqs-desktop-only-btn" data-aqs-action="export-json">💾 تصدير taaleelah-bank.json</button>
             <button type="button" class="aqs-btn aqs-desktop-only-btn" data-aqs-action="refresh-fb" title="تحديث من Firebase">🔄 تحديث</button>
             <button type="button" class="aqs-btn aqs-btn-danger aqs-desktop-only-btn" data-aqs-action="close-studio">✕ إغلاق</button>
@@ -1793,6 +2363,7 @@
               ${
                 this._mobileMoreMenuOpen
                   ? `<div class="aqs-mobile-more-menu" data-stop-prop="1">
+                      <button type="button" class="aqs-more-item" data-aqs-action="parity-check">🔍 فحص التطابق الشامل</button>
                       <button type="button" class="aqs-more-item" data-aqs-action="export-json">💾 تصدير taaleelah-bank.json</button>
                       <button type="button" class="aqs-more-item" data-aqs-action="refresh-fb">🔄 تحديث البيانات من Firebase</button>
                     </div>`
@@ -1819,6 +2390,7 @@
         ${this._catModal ? this._renderCategoryModal() : ""}
         ${this._previewModal ? this._renderLivePreviewModal() : ""}
         ${this._moveQModal ? this._renderMoveQuestionModal() : ""}
+        ${this._parityModal ? this._renderParityModal() : ""}
       `;
 
       this._bindEvents();
@@ -1828,116 +2400,180 @@
       const normSearch = normalizeArabic(this._catSearch);
       const rawSearch = String(this._catSearch || "").trim().toLowerCase();
 
-      const groupsHtml = PLATFORM_GROUPS.map((grp) => {
-        const cats = this._getOrderedCategoriesForGroup(grp.id).filter((cat) => {
-          if (this._catStatusFilter === "published" && (!cat.isActive || cat.archived)) return false;
-          if (this._catStatusFilter === "draft" && (cat.isActive || cat.archived)) return false;
-          if (this._catStatusFilter === "archived" && !cat.archived) return false;
-          if (this._catStatusFilter === "all" && cat.archived) return false;
-          if (normSearch || rawSearch) {
-            const hay = normalizeArabic(`${cat.name} ${cat.description} ${grp.label}`);
-            if (!hay.includes(normSearch) && !cat.id.toLowerCase().includes(rawSearch)) return false;
+      // 1) حساب عدد الفئات في كل مجموعة حسب فلتر الحالة الحالي لشريط الفلترة السريعة
+      const statusMatchedCats = this._catalog.filter((cat) => this._passesStatusFilter(cat));
+      const groupCounts = new Map();
+      PLATFORM_GROUPS.forEach((g) => groupCounts.set(g.id, 0));
+      statusMatchedCats.forEach((cat) => {
+        const effG = this._getEffectiveGroupId(cat);
+        groupCounts.set(effG, (groupCounts.get(effG) || 0) + 1);
+      });
+
+      const publishedCount = this._catalog.filter((c) => c.isActive && !c.archived).length;
+      const draftCount = this._catalog.filter((c) => !c.isActive && !c.archived).length;
+      const archivedCount = this._catalog.filter((c) => c.archived).length;
+
+      // شريط الفلترة السريعة حسب المجموعة الرئيسية (الكل، الدول العربية، الأردن والعالم العربي، كرة القدم، الألغاز، ...)
+      const quickFilterGroups = PLATFORM_GROUPS.filter(
+        (grp) => grp.alwaysShow || (groupCounts.get(grp.id) || 0) > 0 || this._catGroupFilter === grp.id
+      );
+
+      const groupFilterBarHtml = `
+        <div class="aqs-group-filter-bar" role="region" aria-label="فلتر المجموعات الرئيسية">
+          <button type="button" class="aqs-grp-chip${this._catGroupFilter === "all" ? " active" : ""}" data-group-filter="all">
+            <span>✨ الكل</span>
+            <span class="aqs-grp-chip-cnt">${statusMatchedCats.length}</span>
+          </button>
+          ${quickFilterGroups
+            .map((grp) => {
+              const cnt = groupCounts.get(grp.id) || 0;
+              const activeCls = this._catGroupFilter === grp.id ? " active" : "";
+              const fallbackCls = grp.isFallback ? " is-fallback" : "";
+              return `
+                <button type="button" class="aqs-grp-chip${activeCls}${fallbackCls}" data-group-filter="${grp.id}" title="${escapeHtml(grp.label)} (${grp.id})">
+                  <span>${grp.icon} ${escapeHtml(grp.label)}</span>
+                  <span class="aqs-grp-chip-cnt">${cnt}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+
+      // 2) تصفية وبناء المجموعات للعرض — بدون أي slice أو limit ومع ضمان عدم إخفاء أي فئة صمتاً
+      let totalVisibleCats = 0;
+      const visibleGroupsToRender = PLATFORM_GROUPS.filter((grp) => {
+        if (this._catGroupFilter !== "all") return grp.id === this._catGroupFilter;
+        return grp.alwaysShow || (groupCounts.get(grp.id) || 0) > 0;
+      });
+
+      const renderedGroupIds = [];
+      const groupsHtml = visibleGroupsToRender
+        .map((grp) => {
+          const cats = this._getOrderedCategoriesForGroup(grp.id).filter((cat) => {
+            if (!this._passesStatusFilter(cat)) return false;
+            if (normSearch || rawSearch) {
+              const hay = normalizeArabic(
+                `${cat.name || ""} ${cat.description || ""} ${grp.label || ""} ${cat._rawGroup || ""}`
+              );
+              const idHay = `${String(cat.id || "").toLowerCase()} ${grp.id} ${String(cat._rawGroup || "").toLowerCase()}`;
+              if ((!normSearch || !hay.includes(normSearch)) && !idHay.includes(rawSearch)) return false;
+            }
+            return true;
+          });
+
+          if ((normSearch || this._catStatusFilter !== "all") && this._catGroupFilter === "all" && cats.length === 0) {
+            return "";
           }
-          return true;
-        });
+          totalVisibleCats += cats.length;
+          renderedGroupIds.push(grp.id);
+          const isCollapsed = !normSearch && this._catGroupFilter === "all" && this._collapsedGroups.has(grp.id);
 
-        if ((normSearch || this._catStatusFilter !== "all") && cats.length === 0) return "";
-        const isCollapsed = !normSearch && this._collapsedGroups.has(grp.id);
+          const cardsHtml = cats
+            .map((cat, idx) => {
+              const h = cat._health || computeCategoryHealth(cat);
+              const totalActive = Math.max(1, h.active);
+              const w200 = Math.round((h.p200 / totalActive) * 100);
+              const w400 = Math.round((h.p400 / totalActive) * 100);
+              const w600 = Math.round((h.p600 / totalActive) * 100);
+              const isSelected = cat.id === this._selectedCatId;
 
-        const cardsHtml = cats
-          .map((cat, idx) => {
-            const h = cat._health || computeCategoryHealth(cat);
-            const totalActive = Math.max(1, h.active);
-            const w200 = Math.round((h.p200 / totalActive) * 100);
-            const w400 = Math.round((h.p400 / totalActive) * 100);
-            const w600 = Math.round((h.p600 / totalActive) * 100);
-            const isSelected = cat.id === this._selectedCatId;
+              const statusBadge = cat.archived
+                ? `<span class="aqs-badge aqs-badge-archived">مؤرشفة</span>`
+                : !cat.isActive
+                  ? `<span class="aqs-badge aqs-badge-draft">مسودة</span>`
+                  : "";
+              const whoAmIBadge = h.isWhoAmI ? `<span class="aqs-badge aqs-badge-whoami">🕵️ 600</span>` : "";
 
-            const statusBadge = cat.archived
-              ? `<span class="aqs-badge aqs-badge-archived">مؤرشفة</span>`
-              : !cat.isActive
-                ? `<span class="aqs-badge aqs-badge-draft">مسودة</span>`
-                : "";
-            const whoAmIBadge = h.isWhoAmI ? `<span class="aqs-badge aqs-badge-whoami">🕵️ 600</span>` : "";
+              const effGroupId = this._getEffectiveGroupId(cat);
+              const groupOptions = PLATFORM_GROUPS.map(
+                (g) => `<option value="${g.id}"${g.id === effGroupId ? " selected" : ""}>${g.icon} ${g.label}</option>`
+              ).join("");
 
-            const groupOptions = PLATFORM_GROUPS.map(
-              (g) => `<option value="${g.id}"${g.id === cat.group ? " selected" : ""}>${g.icon} ${g.label}</option>`
-            ).join("");
+              return `
+                <div class="aqs-cat-card${isSelected ? " selected" : ""}${!cat.isActive ? " is-draft" : ""}" data-select-cat="${escapeHtml(cat.id)}">
+                  <div class="aqs-cat-top">
+                    <img class="aqs-cat-thumb" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" loading="lazy" onerror="this.src='${DEFAULT_COVER}'" />
+                    <div class="aqs-cat-info">
+                      <div class="aqs-cat-name-row">
+                        <span>${escapeHtml(cat.icon || "🎯")}</span>
+                        <span class="aqs-cat-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</span>
+                        ${whoAmIBadge}
+                        ${statusBadge}
+                      </div>
+                      <div class="aqs-health-meta">
+                        <span><strong>${h.active}</strong> سؤال${h.disabled > 0 ? ` (${h.disabled} معطّل)` : ""}</span>
+                        <span>${h.imgCount > 0 ? `🖼️${h.imgCount} ` : ""}${h.vidCount > 0 ? `🎬${h.vidCount}` : ""}</span>
+                      </div>
+                    </div>
+                  </div>
 
-            return `
-              <div class="aqs-cat-card${isSelected ? " selected" : ""}${!cat.isActive ? " is-draft" : ""}" data-select-cat="${escapeHtml(cat.id)}">
-                <div class="aqs-cat-top">
-                  <img class="aqs-cat-thumb" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" onerror="this.src='${DEFAULT_COVER}'" />
-                  <div class="aqs-cat-info">
-                    <div class="aqs-cat-name-row">
-                      <span>${escapeHtml(cat.icon || "🎯")}</span>
-                      <span class="aqs-cat-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</span>
-                      ${whoAmIBadge}
-                      ${statusBadge}
+                  <div class="aqs-health-bar-wrap" title="توزيع النقاط: 200 (${h.p200}) / 400 (${h.p400}) / 600 (${h.p600})">
+                    <div class="aqs-health-track">
+                      <div class="aqs-health-seg-200" style="width:${w200}%"></div>
+                      <div class="aqs-health-seg-400" style="width:${w400}%"></div>
+                      <div class="aqs-health-seg-600" style="width:${w600}%"></div>
                     </div>
                     <div class="aqs-health-meta">
-                      <span><strong>${h.active}</strong> سؤال${h.disabled > 0 ? ` (${h.disabled} معطّل)` : ""}</span>
-                      <span>${h.imgCount > 0 ? `🖼️${h.imgCount} ` : ""}${h.vidCount > 0 ? `🎬${h.vidCount}` : ""}</span>
+                      <div class="aqs-health-tiers">
+                        <span class="aqs-t200">200:${h.p200}</span>
+                        <span class="aqs-t400">400:${h.p400}</span>
+                        <span class="aqs-t600">600:${h.p600}</span>
+                      </div>
+                      <code class="aqs-cat-id-tag">${escapeHtml(cat.id)}</code>
                     </div>
                   </div>
-                </div>
 
-                <div class="aqs-health-bar-wrap" title="توزيع النقاط: 200 (${h.p200}) / 400 (${h.p400}) / 600 (${h.p600})">
-                  <div class="aqs-health-track">
-                    <div class="aqs-health-seg-200" style="width:${w200}%"></div>
-                    <div class="aqs-health-seg-400" style="width:${w400}%"></div>
-                    <div class="aqs-health-seg-600" style="width:${w600}%"></div>
-                  </div>
-                  <div class="aqs-health-meta">
-                    <div class="aqs-health-tiers">
-                      <span class="aqs-t200">200:${h.p200}</span>
-                      <span class="aqs-t400">400:${h.p400}</span>
-                      <span class="aqs-t600">600:${h.p600}</span>
-                    </div>
+                  <div class="aqs-cat-quick-actions" data-stop-prop="1">
+                    <select class="aqs-cat-move-select" data-move-cat-group="${escapeHtml(cat.id)}" title="نقل الفئة لمجموعة رئيسية أخرى فوراً">
+                      ${groupOptions}
+                    </select>
+                    <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="-1" title="تحريك لأعلى" ${idx === 0 ? "disabled" : ""}>↑</button>
+                    <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="تحريك لأسفل" ${idx === cats.length - 1 ? "disabled" : ""}>↓</button>
+                    <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>
                   </div>
                 </div>
+              `;
+            })
+            .join("");
 
-                <div class="aqs-cat-quick-actions" data-stop-prop="1">
-                  <select class="aqs-cat-move-select" data-move-cat-group="${escapeHtml(cat.id)}" title="نقل الفئة لمجموعة رئيسية أخرى فوراً">
-                    ${groupOptions}
-                  </select>
-                  <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="-1" title="تحريك لأعلى" ${idx === 0 ? "disabled" : ""}>↑</button>
-                  <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="تحريك لأسفل" ${idx === cats.length - 1 ? "disabled" : ""}>↓</button>
-                  <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>
-                </div>
-              </div>
-            `;
-          })
-          .join("");
+          return `
+            <div class="aqs-group-block${grp.isFallback ? " is-fallback-group" : ""}">
+              <button type="button" class="aqs-group-header" data-toggle-group="${grp.id}">
+                <span>${grp.icon} ${escapeHtml(grp.label)}</span>
+                <span class="aqs-group-count">${cats.length} فئة ${isCollapsed ? "◀" : "▼"}</span>
+              </button>
+              ${isCollapsed ? "" : `<div class="aqs-group-items">${cardsHtml || `<div class="aqs-hint-note" style="padding:6px 8px;">لا توجد فئات هنا بعد</div>`}</div>`}
+            </div>
+          `;
+        })
+        .join("");
 
-        return `
-          <div class="aqs-group-block">
-            <button type="button" class="aqs-group-header" data-toggle-group="${grp.id}">
-              <span>${grp.icon} ${escapeHtml(grp.label)}</span>
-              <span class="aqs-group-count">${cats.length} فئة ${isCollapsed ? "◀" : "▼"}</span>
-            </button>
-            ${isCollapsed ? "" : `<div class="aqs-group-items">${cardsHtml || `<div class="aqs-hint-note" style="padding:6px 8px;">لا توجد فئات هنا بعد</div>`}</div>`}
-          </div>
-        `;
-      }).join("");
+      const allCollapsed = renderedGroupIds.length > 0 && renderedGroupIds.every((id) => this._collapsedGroups.has(id));
 
       return `
         <aside class="aqs-sidebar">
           <div class="aqs-sidebar-head">
             <div class="aqs-sidebar-head-row">
-              <strong style="font-size:0.9rem;">📂 مدير الفئات (${this._catalog.length})</strong>
-              <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-primary" data-aqs-action="new-category">+ فئة</button>
+              <strong style="font-size:0.88rem;">
+                📂 مدير الفئات (${totalVisibleCats === this._catalog.length ? this._catalog.length : `${totalVisibleCats} / ${this._catalog.length}`})
+              </strong>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="toggle-all-groups" title="${allCollapsed ? "فتح كل المجموعات" : "طي كل المجموعات"}">${allCollapsed ? "📂 فتح الكل" : "📁 طي الكل"}</button>
+                <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-primary" data-aqs-action="new-category">+ فئة</button>
+              </div>
             </div>
-            <input type="search" id="aqs-cat-search-input" class="aqs-input" placeholder="🔍 ابحث باسم الفئة أو المعرّف..." value="${escapeHtml(this._catSearch)}" />
+            <input type="search" id="aqs-cat-search-input" class="aqs-input" placeholder="🔍 ابحث باسم الفئة، المعرّف، أو المجموعة (مثال: saudi_arabia)..." value="${escapeHtml(this._catSearch)}" />
             <div class="aqs-filter-pills">
-              <button type="button" class="aqs-pill${this._catStatusFilter === "all" ? " active" : ""}" data-cat-filter="all">النشطة</button>
-              <button type="button" class="aqs-pill${this._catStatusFilter === "published" ? " active" : ""}" data-cat-filter="published">منشورة</button>
-              <button type="button" class="aqs-pill${this._catStatusFilter === "draft" ? " active" : ""}" data-cat-filter="draft">مسودات</button>
-              <button type="button" class="aqs-pill${this._catStatusFilter === "archived" ? " active" : ""}" data-cat-filter="archived">أرشيف</button>
+              <button type="button" class="aqs-pill${this._catStatusFilter === "all" ? " active" : ""}" data-cat-filter="all">الكل (${this._catalog.length})</button>
+              <button type="button" class="aqs-pill${this._catStatusFilter === "published" ? " active" : ""}" data-cat-filter="published">منشورة (${publishedCount})</button>
+              <button type="button" class="aqs-pill${this._catStatusFilter === "draft" ? " active" : ""}" data-cat-filter="draft">مسودات (${draftCount})</button>
+              <button type="button" class="aqs-pill${this._catStatusFilter === "archived" ? " active" : ""}" data-cat-filter="archived">أرشيف (${archivedCount})</button>
             </div>
+            ${groupFilterBarHtml}
           </div>
           <div class="aqs-groups-scroll">
-            ${groupsHtml || `<div class="aqs-hint-note" style="text-align:center;padding:24px;">لا توجد فئات مطابقة للبحث.</div>`}
+            ${groupsHtml || `<div class="aqs-hint-note" style="text-align:center;padding:24px;">لا توجد فئات مطابقة للبحث أو الفلتر الحالي.</div>`}
           </div>
         </aside>
       `;
@@ -2969,6 +3605,104 @@
       `;
     }
 
+    _renderParityModal() {
+      const r = this._parityModal;
+      if (!r) return "";
+      const visibleGroups = (r.groupBreakdown || []).filter((g) => g.categoriesCount > 0 || g.isCoreBankGroup);
+
+      return `
+        <div class="aqs-modal-backdrop" data-close-modal="parity">
+          <div class="aqs-modal-card aqs-parity-card" data-stop-prop="1">
+            <div class="aqs-modal-head">
+              <strong>🔍 تقرير فحص التطابق الشامل (اللعبة ↔ الاستوديو)</strong>
+              <button type="button" class="aqs-btn aqs-btn-xs" data-close-modal="parity">✕ إغلاق</button>
+            </div>
+            <div class="aqs-modal-body">
+              <div class="aqs-validator-box ${r.allPassed ? "is-ok" : "is-warn"}">
+                <strong>${r.allPassed ? "✅ تطابق كامل 100% — جميع فئات اللعبة والدول العربية الـ 22 ظاهرة وقابلة للتعديل!" : "⚠️ توجد ملاحظات تطابق تتطلب المراجعة:"}</strong>
+                <div style="margin-top:4px;font-size:0.78rem;opacity:0.9;">
+                  تمت طباعة التقرير التفصيلي أيضاً في كونسول المتصفح (Console).
+                </div>
+              </div>
+
+              <div class="aqs-parity-metrics">
+                <div class="aqs-parity-stat">
+                  <span class="aqs-parity-stat-label">فئات الاستوديو</span>
+                  <strong>${r.studioTotalCategories.toLocaleString("ar-EG")}</strong>
+                  <span class="aqs-hint-note">اللعبة: ${r.gameTotalCategories.toLocaleString("ar-EG")}</span>
+                </div>
+                <div class="aqs-parity-stat">
+                  <span class="aqs-parity-stat-label">أسئلة الاستوديو</span>
+                  <strong>${r.studioTotalQuestions.toLocaleString("ar-EG")}</strong>
+                  <span class="aqs-hint-note">اللعبة: ${r.gameTotalQuestions.toLocaleString("ar-EG")}</span>
+                </div>
+                <div class="aqs-parity-stat">
+                  <span class="aqs-parity-stat-label">الدول العربية (22)</span>
+                  <strong style="color:${r.arabPresentCount === 22 ? "#4ade80" : "#fbbf24"};">${r.arabPresentCount} / 22</strong>
+                  <span class="aqs-hint-note">${r.arabTotalQuestions.toLocaleString("ar-EG")} سؤال • قابلة للتعديل: ${r.arabEditableCount}</span>
+                </div>
+                <div class="aqs-parity-stat">
+                  <span class="aqs-parity-stat-label">فئات مخفية/مفقودة</span>
+                  <strong style="color:${r.missingInStudio.length === 0 && r.hiddenInSidebar.length === 0 ? "#4ade80" : "#f87171"};">${r.missingInStudio.length + r.hiddenInSidebar.length}</strong>
+                  <span class="aqs-hint-note">مفقودة: ${r.missingInStudio.length} • مخفية: ${r.hiddenInSidebar.length}</span>
+                </div>
+              </div>
+
+              ${
+                r.missingInStudio.length > 0
+                  ? `<div class="aqs-validator-box is-error" style="margin-top:10px;">
+                      <strong>فئات موجودة في اللعبة ومفقودة من الاستوديو (${r.missingInStudio.length}):</strong><br/>
+                      ${r.missingInStudio.map((m) => `<code>${escapeHtml(m.id)}</code> (${escapeHtml(m.name)} — ${m.questionsCount} سؤال)`).join(" • ")}
+                    </div>`
+                  : ""
+              }
+
+              <div class="aqs-panel" style="margin-top:12px;">
+                <div class="aqs-panel-title">
+                  <span>🗺️ فحص فئات الدول العربية الـ 22 (اضغط على أي دولة لفتحها وتعديلها فوراً)</span>
+                  <button type="button" class="aqs-btn aqs-btn-xs aqs-btn-primary" data-parity-jump-group="arab-countries">عرض الـ 22 دولة في الشريط الجانبي</button>
+                </div>
+                <div class="aqs-parity-arab-grid">
+                  ${r.arabCountries
+                    .map(
+                      (a) => `
+                        <button type="button" class="aqs-parity-arab-chip${a.present && a.editable ? " is-ok" : " is-miss"}" data-parity-jump-cat="${escapeHtml(a.id)}" ${a.present ? "" : "disabled"} title="${escapeHtml(a.id)} • المجموعة: ${escapeHtml(a.group)}">
+                          <span>${escapeHtml(a.icon || "🏳️")} ${escapeHtml(a.name)}</span>
+                          <span class="aqs-parity-arab-meta">${a.present ? `${a.questionsCount} سؤال ✓` : "مفقودة ✕"}</span>
+                        </button>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="aqs-panel" style="margin-bottom:0;">
+                <div class="aqs-panel-title">
+                  <span>📂 توزيع المجموعات الرئيسية (${visibleGroups.length} مجموعة)</span>
+                </div>
+                <div class="aqs-parity-groups-grid">
+                  ${visibleGroups
+                    .map(
+                      (g) => `
+                        <button type="button" class="aqs-parity-group-row" data-parity-jump-group="${escapeHtml(g.id)}">
+                          <span>${g.icon} ${escapeHtml(g.label)} <code style="font-size:0.7rem;color:#94a3b8;">(${escapeHtml(g.id)})</code></span>
+                          <span class="aqs-hint-note"><strong>${g.categoriesCount}</strong> فئة • <strong>${g.questionsCount.toLocaleString("ar-EG")}</strong> سؤال</span>
+                        </button>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </div>
+            </div>
+            <div class="aqs-modal-foot">
+              <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="parity-check">🔄 إعادة الفحص</button>
+              <button type="button" class="aqs-btn" data-close-modal="parity">إغلاق</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     /* =========================================================
        ربط الأحداث (Event Binding)
        ========================================================= */
@@ -3001,6 +3735,18 @@
           } else if (act === "refresh-fb") {
             this._mobileMoreMenuOpen = false;
             this._refreshFromFirebase();
+          } else if (act === "parity-check") {
+            this._mobileMoreMenuOpen = false;
+            this.runParityCheck({ openModal: true, logToConsole: true });
+          } else if (act === "toggle-all-groups") {
+            const groupIds = PLATFORM_GROUPS.map((g) => g.id);
+            const allCollapsed = groupIds.every((id) => this._collapsedGroups.has(id));
+            if (allCollapsed) {
+              this._collapsedGroups.clear();
+            } else {
+              groupIds.forEach((id) => this._collapsedGroups.add(id));
+            }
+            this._render();
           } else if (act === "export-json") {
             this._mobileMoreMenuOpen = false;
             this._exportUnifiedBankJson();
@@ -3085,6 +3831,46 @@
           if (m === "cat") this._catModal = null;
           else if (m === "preview") this._previewModal = null;
           else if (m === "moveQ") this._moveQModal = null;
+          else if (m === "parity") this._parityModal = null;
+          this._render();
+        });
+      });
+
+      root.querySelectorAll("[data-group-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const gid = btn.dataset.groupFilter || "all";
+          this._catGroupFilter = gid;
+          if (gid !== "all") {
+            this._collapsedGroups.delete(gid);
+          }
+          this._render();
+        });
+      });
+
+      root.querySelectorAll("[data-parity-jump-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.dataset.parityJumpCat;
+          if (!cid) return;
+          const cat = this._catalog.find((c) => c.id === cid);
+          if (!cat) return;
+          this._parityModal = null;
+          const effG = this._getEffectiveGroupId(cat);
+          this._catGroupFilter = effG;
+          this._collapsedGroups.delete(effG);
+          this._selectCategory(cid);
+          this._activeTab = "browser";
+          this._mobileView = "detail";
+          this._render();
+        });
+      });
+
+      root.querySelectorAll("[data-parity-jump-group]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const gid = btn.dataset.parityJumpGroup || "all";
+          this._parityModal = null;
+          this._catGroupFilter = gid;
+          if (gid !== "all") this._collapsedGroups.delete(gid);
+          this._mobileView = "list";
           this._render();
         });
       });

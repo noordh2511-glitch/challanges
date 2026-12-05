@@ -435,11 +435,27 @@
 
     // 1.1) نقل الفئة الفرعية يدوياً من لوحة إدارة الأسئلة (Live Admin groupId override)
     if (typeof cat._adminGroupOverride === "string" && cat._adminGroupOverride.trim()) {
-      return resolveThemeEntry(cat._adminGroupOverride.trim(), cat.mainIcon || "");
+      const ovRaw = cat._adminGroupOverride.trim();
+      const ovLower = ovRaw.toLowerCase();
+      if (ovLower === "jordan-arab" && isArabCountrySubcategory(cat)) {
+        return resolveThemeEntry("arab-countries");
+      }
+      if (["egyptian-art", "syrian-art", "foreign-cinema"].includes(ovLower)) {
+        return resolveThemeEntry("movies-series");
+      }
+      if (ovLower === "jordan-arab" || ovLower === "sports-life") {
+        return resolveThemeEntry(classifyLegacyMergedGroup(ovLower, cat), cat.mainIcon || "");
+      }
+      return resolveThemeEntry(ovRaw, cat.mainIcon || "");
     }
 
     // 1.5) مجموعة «الدول العربية» (جميع الدول العربية الـ 22 وفئاتها المرتبطة بها)
-    const rawGroupLower = typeof cat.group === "string" ? cat.group.trim().toLowerCase() : "";
+    const rawGroupLower =
+      typeof cat.group === "string" && cat.group.trim()
+        ? cat.group.trim().toLowerCase()
+        : typeof cat.groupId === "string" && cat.groupId.trim()
+          ? cat.groupId.trim().toLowerCase()
+          : "";
     const rawMainLower = typeof cat.mainCategory === "string" ? cat.mainCategory.trim().toLowerCase() : "";
     if (
       isArabCountrySubcategory(cat) ||
@@ -470,15 +486,18 @@
       return resolveThemeEntry(mappedExplicit, cat.mainIcon || "");
     }
 
-    // 4) حقل group صريح من الشيت أو البيانات المحلية (يدعم jordan, islamic, sports, lifestyle ويفصل jordan-arab و sports-life تلقائياً)
-    const rawGroup = typeof cat.group === "string" ? cat.group.trim() : "";
+    // 4) حقل group / groupId صريح من الشيت أو البيانات المحلية (يدعم jordan, islamic, sports, lifestyle ويفصل jordan-arab و sports-life تلقائياً)
+    const rawGroup =
+      (typeof cat.group === "string" && cat.group.trim()) ||
+      (typeof cat.groupId === "string" && cat.groupId.trim()) ||
+      "";
     if (rawGroup) {
       const mappedGroup = classifyLegacyMergedGroup(rawGroup, cat);
       return resolveThemeEntry(mappedGroup, cat.mainIcon || "");
     }
 
     // 5) الاعتماد على resolveCategoryGroup الحالي إن كان موجوداً
-    const groupId = typeof resolveGroupFn === "function" ? resolveGroupFn(cat) : cat.group;
+    const groupId = typeof resolveGroupFn === "function" ? resolveGroupFn(cat) : cat.group || cat.groupId;
     if (groupId) {
       const mappedFallback = classifyLegacyMergedGroup(groupId, cat);
       return resolveThemeEntry(mappedFallback);

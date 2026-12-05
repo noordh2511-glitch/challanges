@@ -272,8 +272,14 @@
       return "arab-countries";
     }
 
-    if (typeof category.group === "string") {
-      let explicitGroup = category.group.trim().toLowerCase();
+    const rawGroupVal =
+      typeof category.group === "string" && category.group.trim()
+        ? category.group
+        : typeof category.groupId === "string" && category.groupId.trim()
+          ? category.groupId
+          : "";
+    if (rawGroupVal) {
+      let explicitGroup = rawGroupVal.trim().toLowerCase();
       if (MOVIES_SERIES_SUBGROUP_IDS.has(explicitGroup)) {
         return "movies-series";
       }
@@ -3051,6 +3057,9 @@
         if (!meta) return;
         cat._isArabCountryShell = true;
         cat.isArabCountrySubcategory = true;
+        if (!cat._rawBankGroup) {
+          cat._rawBankGroup = String(cat.group || cat.groupId || "jordan-arab").trim().toLowerCase() || "jordan-arab";
+        }
         cat.group = "arab-countries";
         cat.mainCategory = "arab-countries";
         if (!cat.icon || cat.icon === "🎯") cat.icon = meta.icon;
@@ -3255,18 +3264,20 @@
         const ov = catOvMap[k];
         if (!ov || typeof ov !== "object") return;
         if (ov.isActive === false || ov.archived === true) return;
-        if (ov.gameMode && ov.gameMode !== "jeopardy" && ov.gameMode !== "blitz") return;
+        const ovMode = String(ov.gameMode || "").trim().toLowerCase();
+        if (ovMode && ovMode !== "jeopardy" && ovMode !== "blitz") return;
         const cid = String(ov.categoryId || k).trim();
         if (!cid || existingCatIds.has(cid)) return;
         existingCatIds.add(cid);
+        const ovGroup = String(ov.groupId || ov.group || ov.mainCategory || "general-misc").trim();
         baseList.push({
           id: cid,
           name: String(ov.name || cid).trim(),
           icon: String(ov.icon || "✨").trim(),
           color: String(ov.color || "#06b6d4").trim(),
           description: String(ov.description || "").trim(),
-          group: String(ov.groupId || "general-misc").trim(),
-          mainCategory: String(ov.groupId || "general-misc").trim(),
+          group: ovGroup,
+          mainCategory: ovGroup,
           coverPhoto: String(ov.coverPhoto || "").trim(),
           coverImage: String(ov.coverPhoto || "").trim(),
           image: String(ov.coverPhoto || "").trim(),
@@ -3283,14 +3294,15 @@
       const cOv = hasCatOv ? platform.getAdminCategoryOverride(cid) : null;
       if (cOv && cOv.isActive === false) return;
       existingCatIds.add(cid);
+      const ovGroup = String((cOv && (cOv.groupId || cOv.group || cOv.mainCategory)) || "general-misc").trim();
       baseList.push({
         id: cid,
         name: (cOv && cOv.name) || cid,
         icon: (cOv && cOv.icon) || "✨",
         color: (cOv && cOv.color) || "#06b6d4",
         description: (cOv && cOv.description) || "",
-        group: (cOv && cOv.groupId) || "general-misc",
-        mainCategory: (cOv && cOv.groupId) || "general-misc",
+        group: ovGroup,
+        mainCategory: ovGroup,
         coverPhoto: (cOv && cOv.coverPhoto) || "",
         image: (cOv && cOv.coverPhoto) || "",
         questions: []
@@ -3314,10 +3326,14 @@
         if (typeof cOv.description === "string" && cOv.description.trim()) nextCat.description = cOv.description.trim();
         if (typeof cOv.icon === "string" && cOv.icon.trim()) nextCat.icon = cOv.icon.trim();
         if (typeof cOv.color === "string" && cOv.color.trim()) nextCat.color = cOv.color.trim();
-        if (typeof cOv.groupId === "string" && cOv.groupId.trim()) {
-          nextCat.group = cOv.groupId.trim();
-          nextCat.mainCategory = cOv.groupId.trim();
-          nextCat._adminGroupOverride = cOv.groupId.trim();
+        const cOvGroup =
+          (typeof cOv.groupId === "string" && cOv.groupId.trim()) ||
+          (typeof cOv.group === "string" && cOv.group.trim()) ||
+          "";
+        if (cOvGroup) {
+          nextCat.group = cOvGroup;
+          nextCat.mainCategory = cOvGroup;
+          nextCat._adminGroupOverride = cOvGroup;
         }
         if (typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) {
           nextCat.coverPhoto = cOv.coverPhoto.trim();
@@ -3548,6 +3564,16 @@
       }
     });
     state.selectedCategoryIds = remappedSelected;
+
+    // إشعار استوديو الأسئلة الذكي فوراً عند تحديث البنك الموحّد (شيت / بنك محلي / Firebase)
+    if (
+      window.AlMaidanAdminQuestionStudio &&
+      typeof window.AlMaidanAdminQuestionStudio.onBankUpdated === "function"
+    ) {
+      try {
+        window.AlMaidanAdminQuestionStudio.onBankUpdated();
+      } catch (_studioErr) {}
+    }
   }
 
   /* =========================================================
@@ -17841,6 +17867,15 @@
       getRawOfficialCategories: () =>
         Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : Array.isArray(state.allCategories) ? state.allCategories : [],
       getTrueBaseOfficialCategoriesAsync: () => getTrueBaseOfficialCategoriesAsync(),
+      resolveCategoryGroup: (cat) => resolveCategoryGroup(cat),
+      getUnifiedBankSnapshot: () => ({
+        allCategories: Array.isArray(state.allCategories) ? state.allCategories : [],
+        rawOfficialCategories: Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : [],
+        baseCategories: Array.isArray(state.baseCategories) ? state.baseCategories : [],
+        extraCategories: Array.isArray(state.extraCategories) ? state.extraCategories : [],
+        sheetsCategories: Array.isArray(state.sheetsCategories) ? state.sheetsCategories : [],
+        sheetsSourceState: state.sheetsSourceState || "bundled"
+      }),
       launchQuickRound: () => {
         const eligible = (state.allCategories || []).filter(
           (cat) => cat && Array.isArray(cat.questions) && cat.questions.length >= 6 && cat.group !== "charades"
