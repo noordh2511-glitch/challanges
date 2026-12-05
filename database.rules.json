@@ -434,6 +434,10 @@
     "config": {
       ".read": true,
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "bankVersion": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+      },
       "heroPromoSlide": {
         ".read": true,
         ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"

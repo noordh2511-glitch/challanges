@@ -13,6 +13,11 @@
   const FIREBASE_SDK_VER = "10.14.1";
   const CONFIG_CACHE_KEY = "al_maidan_config_cache_v1";
   const CREDITS_LOCAL_KEY = "al_maidan_unlocked_games_v1";
+  const BANK_VERSION_LOCAL_KEY = "al_maidan_bank_version_v1";
+  const LIVE_OVERRIDES_CACHE_KEY = "almaidan_live_overrides_cache_v1";
+  const OVERRIDES_IDB_NAME = "almaidan_overrides_cache_db_v1";
+  const OVERRIDES_IDB_STORE = "kv";
+  const DEFAULT_SYNC_BATCH_SIZE = 75;
   const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5MB
 
   const DEFAULT_SITE_INFO = Object.freeze({
@@ -65,6 +70,494 @@
     );
   }
 
+  function sanitizeOverrideKey(raw) {
+    return (
+      String(raw || "")
+        .trim()
+        .replace(/[.#$\[\]\/\s]+/g, "_")
+        .slice(0, 120) || "default"
+    );
+  }
+
+  function isPerQuestionOverrideEntry(entry) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    if (entry._overrideType === "question") return true;
+    if (
+      Array.isArray(entry.added) ||
+      (entry.edited && typeof entry.edited === "object") ||
+      (entry.deleted && typeof entry.deleted === "object")
+    ) {
+      return false;
+    }
+    return typeof entry.question === "string" && typeof entry.answer === "string";
+  }
+
+  function isCategoryBucketOverrideEntry(entry) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    if (isPerQuestionOverrideEntry(entry)) return false;
+    return Boolean(
+      Array.isArray(entry.added) ||
+        (entry.edited && typeof entry.edited === "object") ||
+        (entry.deleted && typeof entry.deleted === "object")
+    );
+  }
+
+  function toFiniteNumberOrNull(v) {
+    if (v === undefined || v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function normalizeQuestionForDiff(q, fallbackCategoryId = "") {
+    const src = q && typeof q === "object" ? q : {};
+    const pts = Number(src.points);
+    const validPts = [200, 400, 600].includes(pts) ? pts : 200;
+    const rawImages = Array.isArray(src.images)
+      ? src.images.map((s) => String(s || "").trim()).filter(Boolean)
+      : [];
+    return {
+      categoryId: String(src.categoryId || fallbackCategoryId || "").trim(),
+      points: validPts,
+      visualType: String(src.visualType || "normal").trim().toLowerCase() || "normal",
+      question: String(src.question || "").trim(),
+      answer: String(src.answer || "").trim(),
+      hint: String(src.hint || "").trim(),
+      explanation: String(src.explanation || "").trim(),
+      questionImage: String(src.questionImage || "").trim(),
+      answerImage: String(src.answerImage || "").trim(),
+      images: rawImages,
+      blurLevel: toFiniteNumberOrNull(src.blurLevel),
+      differencesCount: toFiniteNumberOrNull(src.differencesCount),
+      zoomLevel: toFiniteNumberOrNull(src.zoomLevel),
+      zoomOrigin: String(src.zoomOrigin || "").trim(),
+      memorySeconds: toFiniteNumberOrNull(src.memorySeconds),
+      showPlus: src.showPlus === true,
+      audioUrl: String(src.audioUrl || "").trim(),
+      audioStart: toFiniteNumberOrNull(src.audioStart),
+      audioEnd: toFiniteNumberOrNull(src.audioEnd)
+    };
+  }
+
+  function canonicalQuestionDiffSignature(q, fallbackCategoryId = "") {
+    return JSON.stringify(normalizeQuestionForDiff(q, fallbackCategoryId));
+  }
+
+  function normalizeCategoryForDiff(cat, fallbackCat = null) {
+    const src = cat && typeof cat === "object" ? cat : {};
+    const fb = fallbackCat && typeof fallbackCat === "object" ? fallbackCat : {};
+    const rawGroup = src.groupId || src.group || src.mainCategory || "";
+    const fbGroup = fb.groupId || fb.group || fb.mainCategory || "";
+    const rawCover = src.coverPhoto || src.coverImage || src.image || "";
+    const fbCover = fb.coverPhoto || fb.coverImage || fb.image || "";
+    return {
+      name: String(src.name || fb.name || src.id || src.categoryId || "").trim(),
+      description: String(src.description !== undefined ? src.description : fb.description || "").trim(),
+      icon: String(src.icon || fb.icon || "🎯").trim(),
+      color: String(src.color || fb.color || "#06b6d4").trim().toLowerCase(),
+      groupId: String(rawGroup || fbGroup || "").trim().toLowerCase(),
+      coverPhoto: String(rawCover || fbCover || "").trim(),
+      isActive: src.isActive !== undefined ? src.isActive !== false : fb.isActive !== false
+    };
+  }
+
+  function canonicalCategoryDiffSignature(cat, fallbackCat = null) {
+    return JSON.stringify(normalizeCategoryForDiff(cat, fallbackCat));
+  }
+
+  function buildFirebaseSafeQuestionPayload(q, categoryId, action, now) {
+    const norm = normalizeQuestionForDiff(q, categoryId);
+    const payload = {
+      id: String(q.id || "").trim(),
+      categoryId: norm.categoryId,
+      points: norm.points,
+      visualType: norm.visualType,
+      question: norm.question,
+      answer: norm.answer,
+      hint: norm.hint,
+      explanation: norm.explanation,
+      questionImage: norm.questionImage,
+      answerImage: norm.answerImage,
+      _overrideType: "question",
+      _action: action === "added" ? "added" : "updated",
+      updatedAt: now
+    };
+    if (norm.images.length > 0) payload.images = norm.images;
+    if (norm.blurLevel !== null) payload.blurLevel = norm.blurLevel;
+    if (norm.differencesCount !== null) payload.differencesCount = norm.differencesCount;
+    if (norm.zoomLevel !== null) payload.zoomLevel = norm.zoomLevel;
+    if (norm.zoomOrigin) payload.zoomOrigin = norm.zoomOrigin;
+    if (norm.memorySeconds !== null) payload.memorySeconds = norm.memorySeconds;
+    if (norm.showPlus === true) payload.showPlus = true;
+    if (norm.audioUrl) payload.audioUrl = norm.audioUrl;
+    if (norm.audioStart !== null) payload.audioStart = norm.audioStart;
+    if (norm.audioEnd !== null) payload.audioEnd = norm.audioEnd;
+    return payload;
+  }
+
+  function formatFirebaseSyncError(err) {
+    const code = String((err && err.code) || "").toUpperCase();
+    const msg = String((err && err.message) || "");
+    const combined = `${code} ${msg}`.toUpperCase();
+    if (combined.includes("PERMISSION_DENIED") || combined.includes("PERMISSION-DENIED")) {
+      return "❌ تم رفض الرفع من Firebase (PERMISSION_DENIED): تأكد من تسجيل الدخول بحساب الأدمن المعتمد في Google وأن قواعد database.rules.json منشورة على السيرفر. لم يتم نشر أي تعديلات للاعبين.";
+    }
+    if (
+      combined.includes("NETWORK") ||
+      combined.includes("DISCONNECTED") ||
+      combined.includes("FAILED TO FETCH") ||
+      combined.includes("OFFLINE") ||
+      (typeof navigator !== "undefined" && navigator.onLine === false)
+    ) {
+      return "❌ فشل الاتصال بسيرفر Firebase بسبب انقطاع الشبكة أو الإنترنت. لم يتم نشر التعديلات للاعبين — تحقق من اتصالك وأعد المحاولة.";
+    }
+    return `❌ تعذّر الرفع إلى Firebase Realtime Database: ${msg || "خطأ غير متوقع"}. لم يتم الاكتفاء بالحفظ المحلي.`;
+  }
+
+  function openOverridesIdb() {
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(OVERRIDES_IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(OVERRIDES_IDB_STORE)) {
+            db.createObjectStore(OVERRIDES_IDB_STORE);
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = () => resolve(null);
+      } catch (_err) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbGetOverrides(key) {
+    const db = await openOverridesIdb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(OVERRIDES_IDB_STORE, "readonly");
+        const req = tx.objectStore(OVERRIDES_IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_err) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbSetOverrides(key, value) {
+    const db = await openOverridesIdb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(OVERRIDES_IDB_STORE, "readwrite");
+        tx.objectStore(OVERRIDES_IDB_STORE).put(value, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_err) {
+        resolve(false);
+      }
+    });
+  }
+
+  /**
+   * محرك المقارنة الذكية بالفروقات (Smart Diff) بين الملف المرفوع والبنك الأساسي وتعديلات Firebase الحالية
+   */
+  function computeSmartBankFirebaseDiff(parsedUpload, baseCategories, serverCatOverrides, serverQOverrides) {
+    const now = Date.now();
+    const safeBaseCats = Array.isArray(baseCategories) ? baseCategories : [];
+    const safeServerCatOv = serverCatOverrides && typeof serverCatOverrides === "object" ? serverCatOverrides : {};
+    const safeServerQOv = serverQOverrides && typeof serverQOverrides === "object" ? serverQOverrides : {};
+
+    // 1) فهرسة البنك الأساسي (Base Bank)
+    const baseCatMap = new Map();
+    const baseQMap = new Map();
+    const existingIdsSet = new Set();
+
+    safeBaseCats.forEach((cat) => {
+      if (!cat || !cat.id) return;
+      const cid = String(cat.id).trim();
+      baseCatMap.set(cid, cat);
+      (Array.isArray(cat.questions) ? cat.questions : []).forEach((q) => {
+        if (!q || !q.id) return;
+        const qid = String(q.id).trim();
+        existingIdsSet.add(qid);
+        baseQMap.set(qid, { ...q, id: qid, categoryId: cid });
+      });
+    });
+
+    // 2) بناء الحالة الفعّالة الحالية (Base Bank + تعديلات Firebase الحالية)
+    const effectiveCatMap = new Map();
+    baseCatMap.forEach((cat, cid) => {
+      effectiveCatMap.set(cid, normalizeCategoryForDiff(cat));
+    });
+
+    const serverCatByOrigId = new Map();
+    Object.keys(safeServerCatOv).forEach((k) => {
+      const ov = safeServerCatOv[k];
+      if (!ov || typeof ov !== "object") return;
+      if (ov.gameMode && ov.gameMode !== "jeopardy" && ov.gameMode !== "blitz") return;
+      const cid = String(ov.categoryId || k).trim();
+      if (!cid) return;
+      serverCatByOrigId.set(cid, { key: k, data: ov });
+      const base = baseCatMap.get(cid) || null;
+      effectiveCatMap.set(cid, normalizeCategoryForDiff(ov, base));
+    });
+
+    const effectiveQMap = new Map();
+    baseQMap.forEach((q, qid) => {
+      effectiveQMap.set(qid, { ...q });
+    });
+
+    // تطبيق الطبقة القديمة (Category Buckets) في admin/questionOverrides أولاً
+    const legacyEditedByQId = new Map();
+    Object.keys(safeServerQOv).forEach((k) => {
+      const entry = safeServerQOv[k];
+      if (!isCategoryBucketOverrideEntry(entry)) return;
+      if (entry.gameMode && entry.gameMode !== "jeopardy" && entry.gameMode !== "blitz") return;
+      const cid = String(entry.categoryId || k).trim();
+      const delMap = entry.deleted && typeof entry.deleted === "object" ? entry.deleted : {};
+      const edMap = entry.edited && typeof entry.edited === "object" ? entry.edited : {};
+      const addedList = Array.isArray(entry.added) ? entry.added : [];
+
+      baseQMap.forEach((bq, qid) => {
+        if (bq.categoryId !== cid) return;
+        const sk = sanitizeOverrideKey(qid);
+        const skShort = sanitizeKey(qid);
+        if (delMap[qid] || delMap[sk] || delMap[skShort]) {
+          effectiveQMap.delete(qid);
+          return;
+        }
+        const ed = edMap[qid] || edMap[sk] || edMap[skShort];
+        if (ed && typeof ed === "object") {
+          const merged = { ...bq, ...ed, id: qid, categoryId: cid };
+          effectiveQMap.set(qid, merged);
+          legacyEditedByQId.set(qid, merged);
+        }
+      });
+
+      addedList.forEach((aq, idx) => {
+        if (!aq || typeof aq !== "object") return;
+        const qid = String(aq.id || `ov_${cid}_${idx + 1}`).trim();
+        existingIdsSet.add(qid);
+        const merged = { ...aq, id: qid, categoryId: cid };
+        effectiveQMap.set(qid, merged);
+        legacyEditedByQId.set(qid, merged);
+      });
+    });
+
+    // تطبيق طبقة السؤال المفرد (Per-Question Overrides) كأولوية عليا
+    const serverPerQByOrigId = new Map();
+    let existingServerPerQCount = 0;
+    Object.keys(safeServerQOv).forEach((k) => {
+      const entry = safeServerQOv[k];
+      if (!isPerQuestionOverrideEntry(entry)) return;
+      existingServerPerQCount++;
+      const qid = String(entry.id || k).trim();
+      if (!qid) return;
+      existingIdsSet.add(qid);
+      serverPerQByOrigId.set(qid, { key: k, data: entry });
+      if (entry.deleted === true) {
+        effectiveQMap.delete(qid);
+      } else {
+        const base = baseQMap.get(qid) || {};
+        effectiveQMap.set(qid, { ...base, ...entry, id: qid, categoryId: String(entry.categoryId || base.categoryId || "").trim() });
+      }
+    });
+
+    // 3) مقارنة الفئات المرفوعة مع الحالة الفعّالة
+    const categoryUpdates = {};
+    let addedCategoriesCount = 0;
+    let updatedCategoriesCount = 0;
+    let unchangedCategoriesCount = 0;
+    const sampleCategories = [];
+    const seenUploadedCatIds = new Set();
+
+    const incomingCats = Array.isArray(parsedUpload && parsedUpload.incomingCategories)
+      ? parsedUpload.incomingCategories
+      : [];
+
+    incomingCats.forEach((inCat) => {
+      if (!inCat || !inCat.id) return;
+      const cid = String(inCat.id).trim();
+      if (!cid || seenUploadedCatIds.has(cid)) return;
+      seenUploadedCatIds.add(cid);
+
+      const baseCat = baseCatMap.get(cid) || null;
+      const effCat = effectiveCatMap.get(cid) || null;
+      const nextNorm = normalizeCategoryForDiff(inCat, effCat || baseCat);
+
+      if (!baseCat && !effCat) {
+        const key = sanitizeOverrideKey(cid);
+        categoryUpdates[key] = {
+          categoryId: cid,
+          gameMode: "jeopardy",
+          name: nextNorm.name.slice(0, 90),
+          description: nextNorm.description.slice(0, 240),
+          icon: nextNorm.icon.slice(0, 8),
+          color: nextNorm.color.slice(0, 20),
+          groupId: nextNorm.groupId.slice(0, 60),
+          coverPhoto: nextNorm.coverPhoto,
+          isActive: nextNorm.isActive,
+          _isNewCategory: true,
+          updatedAt: now
+        };
+        addedCategoriesCount++;
+        if (sampleCategories.length < 10) {
+          sampleCategories.push({ id: cid, name: nextNorm.name, action: "added" });
+        }
+      } else {
+        const prevSig = JSON.stringify(effCat || normalizeCategoryForDiff(baseCat));
+        const nextSig = JSON.stringify(nextNorm);
+        if (prevSig === nextSig) {
+          unchangedCategoriesCount++;
+        } else {
+          const existingServerEntry = serverCatByOrigId.get(cid);
+          const key = existingServerEntry ? existingServerEntry.key : sanitizeOverrideKey(cid);
+          categoryUpdates[key] = {
+            categoryId: cid,
+            gameMode: "jeopardy",
+            name: nextNorm.name.slice(0, 90),
+            description: nextNorm.description.slice(0, 240),
+            icon: nextNorm.icon.slice(0, 8),
+            color: nextNorm.color.slice(0, 20),
+            groupId: nextNorm.groupId.slice(0, 60),
+            coverPhoto: nextNorm.coverPhoto,
+            isActive: nextNorm.isActive,
+            updatedAt: now
+          };
+          updatedCategoriesCount++;
+          if (sampleCategories.length < 10) {
+            sampleCategories.push({ id: cid, name: nextNorm.name, action: "updated" });
+          }
+        }
+      }
+    });
+
+    // 4) مقارنة الأسئلة المرفوعة مع الحالة الفعّالة (Base Bank + Firebase Overrides)
+    const questionUpdates = {};
+    let addedQuestionsCount = 0;
+    let updatedQuestionsCount = 0;
+    let unchangedQuestionsCount = 0;
+    const sampleAdded = [];
+    const sampleUpdated = [];
+    const seenUploadedQIds = new Set();
+
+    const lbs = typeof window !== "undefined" ? window.AlMaidanLocalBankStore : null;
+    const sanitizedQuestions = Array.isArray(parsedUpload && parsedUpload.sanitizedQuestions)
+      ? parsedUpload.sanitizedQuestions
+      : [];
+
+    sanitizedQuestions.forEach((item) => {
+      if (!item || !item.question) return;
+      const inQ = item.question;
+      const catId = String(inQ.categoryId || "").trim();
+      if (!catId) return;
+
+      // إنشاء فئة تلقائياً إن لم تكن موجودة في البنك ولا في الفئات المرفوعة
+      if (!baseCatMap.has(catId) && !effectiveCatMap.has(catId) && !seenUploadedCatIds.has(catId)) {
+        seenUploadedCatIds.add(catId);
+        const key = sanitizeOverrideKey(catId);
+        categoryUpdates[key] = {
+          categoryId: catId,
+          gameMode: "jeopardy",
+          name: catId.slice(0, 90),
+          description: "",
+          icon: "✨",
+          color: "#06b6d4",
+          groupId: "general-misc",
+          coverPhoto: "",
+          isActive: true,
+          _isNewCategory: true,
+          updatedAt: now
+        };
+        addedCategoriesCount++;
+      }
+
+      let finalId = item.hadExplicitId ? String(inQ.id || "").trim() : "";
+      if (!finalId) {
+        finalId =
+          lbs && typeof lbs.generateUniqueQuestionId === "function"
+            ? lbs.generateUniqueQuestionId(catId, inQ.points, existingIdsSet)
+            : `${sanitizeOverrideKey(catId).slice(0, 18)}-${Number(inQ.points) || 200}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      }
+      if (seenUploadedQIds.has(finalId)) {
+        // مكرر داخل نفس الملف المرفوع
+        unchangedQuestionsCount++;
+        return;
+      }
+      seenUploadedQIds.add(finalId);
+      existingIdsSet.add(finalId);
+
+      const candidateQ = { ...inQ, id: finalId, categoryId: catId };
+      const nextSig = canonicalQuestionDiffSignature(candidateQ, catId);
+      const effQ = effectiveQMap.get(finalId);
+      const baseQ = baseQMap.get(finalId);
+      const existingServerPerQ = serverPerQByOrigId.get(finalId);
+
+      if (!effQ && !baseQ) {
+        // سؤال جديد لم يكن موجوداً مسبقاً
+        const fbKey = sanitizeOverrideKey(finalId);
+        questionUpdates[fbKey] = buildFirebaseSafeQuestionPayload(candidateQ, catId, "added", now);
+        addedQuestionsCount++;
+        if (sampleAdded.length < 10) {
+          sampleAdded.push({ id: finalId, categoryId: catId, question: candidateQ.question, answer: candidateQ.answer });
+        }
+        return;
+      }
+
+      const currentSig = effQ ? canonicalQuestionDiffSignature(effQ, effQ.categoryId) : "";
+      if (effQ && currentSig === nextSig) {
+        // متطابق تماماً مع النسخة الفعّالة (البنك الأساسي أو التعديل المنشور حالياً) -> تجاهل دون رفع!
+        unchangedQuestionsCount++;
+        return;
+      }
+
+      // يوجد تعديل فعلي في أي حقل من حقول السؤال!
+      const fbKey = existingServerPerQ ? existingServerPerQ.key : sanitizeOverrideKey(finalId);
+      const baseSig = baseQ ? canonicalQuestionDiffSignature(baseQ, baseQ.categoryId) : "";
+      if (baseQ && baseSig === nextSig && existingServerPerQ && !legacyEditedByQId.has(finalId)) {
+        // السؤال عاد مطابقاً تماماً للبنك الأساسي -> إزالة الـ override القديم بنظافة
+        questionUpdates[fbKey] = null;
+      } else {
+        questionUpdates[fbKey] = buildFirebaseSafeQuestionPayload(candidateQ, catId, "updated", now);
+      }
+      updatedQuestionsCount++;
+      if (sampleUpdated.length < 10) {
+        sampleUpdated.push({ id: finalId, categoryId: catId, question: candidateQ.question, answer: candidateQ.answer });
+      }
+    });
+
+    const categoriesChangedCount = addedCategoriesCount + updatedCategoriesCount;
+    const totalUploadItems = Object.keys(categoryUpdates).length + Object.keys(questionUpdates).length;
+
+    return {
+      summary: {
+        addedQuestionsCount,
+        updatedQuestionsCount,
+        unchangedQuestionsCount,
+        addedCategoriesCount,
+        updatedCategoriesCount,
+        unchangedCategoriesCount,
+        categoriesChangedCount,
+        totalIncomingQuestions: sanitizedQuestions.length,
+        totalUploadItems,
+        rejectedCount: Array.isArray(parsedUpload && parsedUpload.rejectedRows) ? parsedUpload.rejectedRows.length : 0
+      },
+      categoryUpdates,
+      questionUpdates,
+      sampleAdded,
+      sampleUpdated,
+      sampleCategories,
+      rejectedRows: (parsedUpload && parsedUpload.rejectedRows) || [],
+      baseCategoriesCount: baseCatMap.size,
+      baseQuestionsCount: baseQMap.size,
+      existingServerOverridesCount: existingServerPerQCount
+    };
+  }
+
   function makeId(prefix = "id") {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
@@ -104,6 +597,12 @@
       this.mySubmissions = [];
       this.adminCategoryOverrides = {};
       this.adminQuestionOverrides = {};
+      this.bankVersion = this._loadLocalBankVersion();
+      this._hasCachedOverrides = false;
+      this._initialBankVersionChecked = false;
+      this._bankSyncPromise = null;
+      this._bankSyncInFlight = false;
+      this._idbHydrationPromise = null;
       this.heroPromoSlide = {
         isActive: false,
         badge: "📢 تحدي الأسبوع",
@@ -128,6 +627,7 @@
         publicCommunityCategories: new Set(),
         mySubmissions: new Set(),
         liveOverrides: new Set(),
+        bankVersion: new Set(),
         heroPromo: new Set(),
         trending: new Set()
       };
@@ -195,16 +695,74 @@
       };
     }
 
+    _loadLocalBankVersion() {
+      try {
+        const raw = localStorage.getItem(BANK_VERSION_LOCAL_KEY);
+        if (!raw) return 0;
+        const n = Number(raw);
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      } catch (_err) {
+        return 0;
+      }
+    }
+
+    _saveLocalBankVersion(ver) {
+      const clean = Number.isFinite(Number(ver)) && Number(ver) > 0 ? Math.floor(Number(ver)) : 0;
+      this.bankVersion = clean;
+      try {
+        if (clean > 0) {
+          localStorage.setItem(BANK_VERSION_LOCAL_KEY, String(clean));
+        } else {
+          localStorage.removeItem(BANK_VERSION_LOCAL_KEY);
+        }
+      } catch (_err) {}
+    }
+
+    getBankVersion() {
+      return this.bankVersion || 0;
+    }
+
     _loadCachedLiveOverrides() {
       try {
-        const raw = localStorage.getItem("almaidan_live_overrides_cache_v1");
+        const raw = localStorage.getItem(LIVE_OVERRIDES_CACHE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
+        if (parsed && parsed._storedInIdb === true) {
+          if (parsed.heroPromoSlide && typeof parsed.heroPromoSlide === "object") {
+            this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
+          }
+          // استرجاع التعديلات الكبيرة من IndexedDB فور التشغيل
+          this._idbHydrationPromise = idbGetOverrides("liveOverridesPayload")
+            .then((idbData) => {
+              if (idbData && typeof idbData === "object") {
+                if (idbData.categoryOverrides && typeof idbData.categoryOverrides === "object") {
+                  this.adminCategoryOverrides = idbData.categoryOverrides;
+                }
+                if (idbData.questionOverrides && typeof idbData.questionOverrides === "object") {
+                  this.adminQuestionOverrides = idbData.questionOverrides;
+                }
+                this._hasCachedOverrides = true;
+                this._emit("liveOverrides", {
+                  categoryOverrides: this.adminCategoryOverrides,
+                  questionOverrides: this.adminQuestionOverrides
+                });
+                if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+                  try {
+                    window.SeenJeemHostBridge.refreshCustomPacks();
+                  } catch (_e) {}
+                }
+              }
+            })
+            .catch(() => {});
+          return;
+        }
         if (parsed && typeof parsed.categoryOverrides === "object" && parsed.categoryOverrides) {
           this.adminCategoryOverrides = parsed.categoryOverrides;
+          this._hasCachedOverrides = true;
         }
         if (parsed && typeof parsed.questionOverrides === "object" && parsed.questionOverrides) {
           this.adminQuestionOverrides = parsed.questionOverrides;
+          this._hasCachedOverrides = true;
         }
         if (parsed && typeof parsed.heroPromoSlide === "object" && parsed.heroPromoSlide) {
           this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
@@ -213,16 +771,36 @@
     }
 
     _saveCachedLiveOverrides() {
+      const payload = {
+        bankVersion: this.bankVersion || 0,
+        categoryOverrides: this.adminCategoryOverrides || {},
+        questionOverrides: this.adminQuestionOverrides || {},
+        heroPromoSlide: this.heroPromoSlide || {},
+        syncedAt: Date.now()
+      };
+      this._hasCachedOverrides = true;
       try {
-        localStorage.setItem(
-          "almaidan_live_overrides_cache_v1",
-          JSON.stringify({
-            categoryOverrides: this.adminCategoryOverrides || {},
-            questionOverrides: this.adminQuestionOverrides || {},
-            heroPromoSlide: this.heroPromoSlide || {}
-          })
-        );
-      } catch (_err) {}
+        localStorage.setItem(LIVE_OVERRIDES_CACHE_KEY, JSON.stringify(payload));
+      } catch (_err) {
+        // إذا تجاوز حجم التعديلات سعة localStorage نحفظها في IndexedDB ونترك مؤشراً خفيفاً في localStorage
+        idbSetOverrides("liveOverridesPayload", {
+          bankVersion: payload.bankVersion,
+          categoryOverrides: payload.categoryOverrides,
+          questionOverrides: payload.questionOverrides,
+          syncedAt: payload.syncedAt
+        }).catch(() => {});
+        try {
+          localStorage.setItem(
+            LIVE_OVERRIDES_CACHE_KEY,
+            JSON.stringify({
+              _storedInIdb: true,
+              bankVersion: payload.bankVersion,
+              heroPromoSlide: payload.heroPromoSlide,
+              syncedAt: payload.syncedAt
+            })
+          );
+        } catch (_e2) {}
+      }
     }
 
     _loadLocalCredits() {
@@ -476,42 +1054,27 @@
             () => {}
           );
 
-          // 2.8) مراقبة admin/categoryOverrides (تعديلات حية على الفئات الرسمية: groupId, coverPhoto, name, isActive)
-          onValue(
-            ref(db, "admin/categoryOverrides"),
-            (snap) => {
-              const raw = snap.val();
-              this.adminCategoryOverrides = raw && typeof raw === "object" ? { ...raw } : {};
-              this._saveCachedLiveOverrides();
-              this._emit("liveOverrides", {
-                categoryOverrides: this.adminCategoryOverrides,
-                questionOverrides: this.adminQuestionOverrides
-              });
-              if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
-                try {
-                  window.SeenJeemHostBridge.refreshCustomPacks();
-                } catch (_err) {}
-              }
-            },
-            () => {}
-          );
+          // 2.8) نظام كسر الكاش الذكي والمزامنة الفورية عبر config/bankVersion
+          // قراءة config/bankVersion من Firebase أولاً (دون كاش) ثم المراقبة اللحظية لأي إصدار جديد
+          this._bankSyncPromise = this.syncBankOverridesByVersion({
+            source: "startup",
+            forceFetchIfUncached: true
+          }).catch(() => ({ ok: false, updated: false }));
 
-          // 2.9) مراقبة admin/questionOverrides (تعديلات حية على أسئلة الفئات الرسمية: added, edited, deleted)
           onValue(
-            ref(db, "admin/questionOverrides"),
+            ref(db, "config/bankVersion"),
             (snap) => {
-              const raw = snap.val();
-              this.adminQuestionOverrides = raw && typeof raw === "object" ? { ...raw } : {};
-              this._saveCachedLiveOverrides();
-              this._emit("liveOverrides", {
-                categoryOverrides: this.adminCategoryOverrides,
-                questionOverrides: this.adminQuestionOverrides
-              });
-              if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
-                try {
-                  window.SeenJeemHostBridge.refreshCustomPacks();
-                } catch (_err) {}
+              const rawVal = snap.val();
+              const remoteVer = Number.isFinite(Number(rawVal)) && Number(rawVal) > 0 ? Math.floor(Number(rawVal)) : 0;
+              const localVer = this._loadLocalBankVersion();
+              if (remoteVer > 0 && remoteVer !== localVer) {
+                const notifyPlayer = this._initialBankVersionChecked || localVer > 0;
+                this._fetchAndApplyLatestBankOverrides(remoteVer, {
+                  notifyPlayer,
+                  source: "realtime"
+                }).catch(() => {});
               }
+              this._initialBankVersionChecked = true;
             },
             () => {}
           );
@@ -1872,7 +2435,16 @@
       const id = String(categoryId || "").trim();
       if (!id) return null;
       const map = this.adminCategoryOverrides || {};
-      return map[id] || map[sanitizeKey(id)] || null;
+      const direct = map[id] || map[sanitizeOverrideKey(id)] || map[sanitizeKey(id)] || null;
+      if (direct) return direct;
+      const keys = Object.keys(map);
+      for (let i = 0; i < keys.length; i++) {
+        const item = map[keys[i]];
+        if (item && typeof item === "object" && String(item.categoryId || "").trim() === id) {
+          return item;
+        }
+      }
+      return null;
     }
 
     getAdminQuestionOverridesMap() {
@@ -1883,14 +2455,451 @@
       const id = String(categoryId || "").trim();
       if (!id) return null;
       const map = this.adminQuestionOverrides || {};
-      return map[id] || map[sanitizeKey(id)] || null;
+      const candidates = [map[id], map[sanitizeOverrideKey(id)], map[sanitizeKey(id)]];
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i] && isCategoryBucketOverrideEntry(candidates[i])) {
+          return candidates[i];
+        }
+      }
+      return null;
+    }
+
+    getPerQuestionOverridesMap() {
+      const raw = this.adminQuestionOverrides || {};
+      const byId = new Map();
+      Object.keys(raw).forEach((k) => {
+        const entry = raw[k];
+        if (!isPerQuestionOverrideEntry(entry)) return;
+        const origId = String(entry.id || k).trim();
+        if (!origId) return;
+        const normalized = { ...entry, id: origId };
+        byId.set(origId, normalized);
+      });
+      return byId;
+    }
+
+    getPerQuestionOverridesList() {
+      return Array.from(this.getPerQuestionOverridesMap().values());
+    }
+
+    getPerQuestionOverrideById(questionId) {
+      const id = String(questionId || "").trim();
+      if (!id) return null;
+      const raw = this.adminQuestionOverrides || {};
+      const direct = raw[id] || raw[sanitizeOverrideKey(id)] || raw[sanitizeKey(id)] || null;
+      if (direct && isPerQuestionOverrideEntry(direct)) {
+        return { ...direct, id: String(direct.id || id).trim() };
+      }
+      return this.getPerQuestionOverridesMap().get(id) || null;
+    }
+
+    getPerQuestionOverridesForCategory(categoryId) {
+      const cid = String(categoryId || "").trim();
+      if (!cid) return [];
+      return this.getPerQuestionOverridesList().filter(
+        (entry) => entry && String(entry.categoryId || "").trim() === cid
+      );
+    }
+
+    async bumpBankVersion() {
+      this._assertAdmin();
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const newVersion = Date.now();
+      await sdk.dbMod.set(sdk.dbMod.ref(db, "config/bankVersion"), newVersion);
+      this._saveLocalBankVersion(newVersion);
+      this._saveCachedLiveOverrides();
+      this._emit("bankVersion", {
+        version: newVersion,
+        updated: true,
+        notifyPlayer: false,
+        source: "admin-bump"
+      });
+      return { ok: true, bankVersion: newVersion };
+    }
+
+    async _fetchAndApplyLatestBankOverrides(remoteVersion, { notifyPlayer = false, source = "sync" } = {}) {
+      if (this._bankSyncInFlight) {
+        return { ok: true, updated: false, version: this.bankVersion || 0 };
+      }
+      this._bankSyncInFlight = true;
+      try {
+        const { sdk, db } = await this.ensureReady({ requireAuth: false });
+        const [catSnap, qSnap] = await Promise.all([
+          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/categoryOverrides")),
+          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/questionOverrides"))
+        ]);
+        const rawCats = catSnap && catSnap.exists() ? catSnap.val() : {};
+        const rawQs = qSnap && qSnap.exists() ? qSnap.val() : {};
+
+        const prevVersion = this._loadLocalBankVersion();
+        this.adminCategoryOverrides = rawCats && typeof rawCats === "object" ? { ...rawCats } : {};
+        this.adminQuestionOverrides = rawQs && typeof rawQs === "object" ? { ...rawQs } : {};
+        if (Number.isFinite(Number(remoteVersion)) && Number(remoteVersion) > 0) {
+          this._saveLocalBankVersion(Number(remoteVersion));
+        }
+        this._saveCachedLiveOverrides();
+
+        const perQCount = this.getPerQuestionOverridesList().length;
+        const catCount = Object.keys(this.adminCategoryOverrides).length;
+
+        this._emit("liveOverrides", {
+          categoryOverrides: this.adminCategoryOverrides,
+          questionOverrides: this.adminQuestionOverrides,
+          bankVersion: this.bankVersion
+        });
+        this._emit("bankVersion", {
+          version: this.bankVersion,
+          previousVersion: prevVersion,
+          updated: true,
+          notifyPlayer: Boolean(notifyPlayer),
+          source,
+          perQuestionOverridesCount: perQCount,
+          categoryOverridesCount: catCount
+        });
+
+        if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+          try {
+            window.SeenJeemCategoryBrowser.clearCoverCache();
+          } catch (_e) {}
+        }
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+          try {
+            window.SeenJeemHostBridge.refreshCustomPacks();
+          } catch (_err) {}
+        }
+        return {
+          ok: true,
+          updated: true,
+          version: this.bankVersion,
+          perQuestionOverridesCount: perQCount,
+          categoryOverridesCount: catCount
+        };
+      } finally {
+        this._bankSyncInFlight = false;
+      }
+    }
+
+    /**
+     * قراءة config/bankVersion مباشرة من Firebase (دون كاش) ومقارنتها بالنسخة المحلية
+     * وتحديث admin/questionOverrides و admin/categoryOverrides تلقائياً عند أي اختلاف
+     */
+    async syncBankOverridesByVersion({ source = "startup", forceFetchIfUncached = true, force = false } = {}) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { ok: false, updated: false, offline: true, version: this.bankVersion || 0 };
+      }
+      if (this._idbHydrationPromise) {
+        try {
+          await this._idbHydrationPromise;
+        } catch (_e) {}
+      }
+      const { sdk, db } = await this.ensureReady({ requireAuth: false });
+      const verSnap = await sdk.dbMod.get(sdk.dbMod.ref(db, "config/bankVersion"));
+      const rawVer = verSnap && verSnap.exists() ? verSnap.val() : 0;
+      const remoteVer = Number.isFinite(Number(rawVer)) && Number(rawVer) > 0 ? Math.floor(Number(rawVer)) : 0;
+      const localVer = this._loadLocalBankVersion();
+
+      const versionChanged = remoteVer !== localVer;
+      const needsInitialHydration = forceFetchIfUncached && !this._hasCachedOverrides;
+
+      if (force || versionChanged || needsInitialHydration) {
+        const shouldNotify = Boolean(localVer > 0 && remoteVer > 0 && remoteVer !== localVer);
+        return this._fetchAndApplyLatestBankOverrides(remoteVer, {
+          notifyPlayer: shouldNotify,
+          source
+        });
+      }
+
+      return { ok: true, updated: false, version: localVer };
+    }
+
+    async waitForBankSync(timeoutMs = 1800) {
+      const pending = this._bankSyncPromise;
+      if (!pending) return { ok: true, updated: false, version: this.bankVersion || 0 };
+      return Promise.race([
+        pending.catch(() => ({ ok: false, updated: false })),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: true, timedOut: true, version: this.bankVersion || 0 }), timeoutMs))
+      ]);
+    }
+
+    async ensureFreshBankBeforeRound(timeoutMs = 1800) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { ok: false, updated: false, offline: true };
+      }
+      try {
+        const task = this._bankSyncInFlight && this._bankSyncPromise
+          ? this._bankSyncPromise
+          : this.syncBankOverridesByVersion({ source: "pre-round", forceFetchIfUncached: true });
+        return await Promise.race([
+          task.catch(() => ({ ok: false, updated: false })),
+          new Promise((resolve) => setTimeout(() => resolve({ ok: true, timedOut: true }), timeoutMs))
+        ]);
+      } catch (_err) {
+        return { ok: false, updated: false };
+      }
+    }
+
+    /**
+     * تحليل ملف taaleelah-bank.json (أو CSV / questions.js) وحساب الفروقات الذكية
+     * مقابل البنك الأساسي المدمج + التعديلات الحالية على Firebase Realtime Database
+     */
+    async prepareSmartBankDiff(fileEntries, options = {}) {
+      this._assertAdmin();
+      const lbs = window.AlMaidanLocalBankStore;
+      if (!lbs || typeof lbs.parseUploadedFiles !== "function") {
+        throw new Error("وحدة تحليل ملفات البنك (localBankStore.js) غير متوفرة.");
+      }
+      const parsedUpload = lbs.parseUploadedFiles(fileEntries, options);
+
+      // 1) جلب البنك الأساسي الحقيقي (بدون النسخة المحلية للمشرف وبدون overrides)
+      let baseCategories = Array.isArray(options.baseCategories) ? options.baseCategories : null;
+      if (!baseCategories) {
+        const bridge = window.SeenJeemHostBridge;
+        if (bridge && typeof bridge.getTrueBaseOfficialCategoriesAsync === "function") {
+          baseCategories = await bridge.getTrueBaseOfficialCategoriesAsync();
+        } else if (bridge && typeof bridge.getRawOfficialCategories === "function") {
+          baseCategories = bridge.getRawOfficialCategories();
+        } else {
+          baseCategories = [];
+        }
+      }
+
+      // 2) جلب أحدث تعديلات Firebase الحالية لضمان دقة حساب الفروقات (عدم إعادة رفع ما تم رفعه مسبقاً)
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      let serverCatOverrides = this.adminCategoryOverrides || {};
+      let serverQOverrides = this.adminQuestionOverrides || {};
+      try {
+        const [catSnap, qSnap] = await Promise.all([
+          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/categoryOverrides")),
+          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/questionOverrides"))
+        ]);
+        serverCatOverrides = catSnap && catSnap.exists() && typeof catSnap.val() === "object" ? catSnap.val() : {};
+        serverQOverrides = qSnap && qSnap.exists() && typeof qSnap.val() === "object" ? qSnap.val() : {};
+        this.adminCategoryOverrides = { ...serverCatOverrides };
+        this.adminQuestionOverrides = { ...serverQOverrides };
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+
+      const diff = computeSmartBankFirebaseDiff(parsedUpload, baseCategories, serverCatOverrides, serverQOverrides);
+      return {
+        ...diff,
+        parsedUpload
+      };
+    }
+
+    /**
+     * رفع الفروقات فقط (Diff) إلى Firebase Realtime Database على دفعات صغيرة (50-100 عنصر لكل دفعة)
+     * باستخدام update() مع شريط تقدّم وتحديث config/bankVersion فور النجاح
+     */
+    async publishSmartBankDiff(diff, { batchSize = DEFAULT_SYNC_BATCH_SIZE, onProgress = null, forceBumpVersion = false } = {}) {
+      this._assertAdmin();
+      if (!diff || typeof diff !== "object") {
+        throw new Error("لا توجد بيانات فروقات صالحة للرفع.");
+      }
+
+      const safeBatchSize = Math.max(50, Math.min(100, Math.floor(Number(batchSize) || DEFAULT_SYNC_BATCH_SIZE)));
+      const catUpdates = diff.categoryUpdates && typeof diff.categoryUpdates === "object" ? diff.categoryUpdates : {};
+      const qUpdates = diff.questionUpdates && typeof diff.questionUpdates === "object" ? diff.questionUpdates : {};
+      const catKeys = Object.keys(catUpdates);
+      const qKeys = Object.keys(qUpdates);
+      const totalItems = catKeys.length + qKeys.length;
+
+      const emitProgress = (info) => {
+        if (typeof onProgress === "function") {
+          try {
+            onProgress(info);
+          } catch (_e) {}
+        }
+      };
+
+      if (totalItems === 0 && !forceBumpVersion) {
+        return {
+          ok: true,
+          noChanges: true,
+          bankVersion: this.bankVersion || 0,
+          totalBatches: 0,
+          totalUploadedItems: 0,
+          summary: diff.summary
+        };
+      }
+
+      let sdk;
+      let db;
+      let auth;
+      try {
+        const ready = await this.ensureReady({ requireAuth: true });
+        sdk = ready.sdk;
+        db = ready.db;
+        auth = ready.auth;
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+
+      if (!auth || !auth.currentUser || auth.currentUser.isAnonymous) {
+        throw new Error(
+          "❌ تم رفض الرفع (PERMISSION_DENIED): يجب تسجيل الدخول بحساب الأدمن المعتمد في Google قبل نشر التعديلات على Firebase."
+        );
+      }
+
+      const catBatches = [];
+      for (let i = 0; i < catKeys.length; i += safeBatchSize) {
+        const chunk = {};
+        catKeys.slice(i, i + safeBatchSize).forEach((k) => {
+          chunk[k] = catUpdates[k];
+        });
+        catBatches.push(chunk);
+      }
+
+      const qBatches = [];
+      for (let i = 0; i < qKeys.length; i += safeBatchSize) {
+        const chunk = {};
+        qKeys.slice(i, i + safeBatchSize).forEach((k) => {
+          chunk[k] = qUpdates[k];
+        });
+        qBatches.push(chunk);
+      }
+
+      const totalBatches = catBatches.length + qBatches.length;
+      let completedBatches = 0;
+      let completedItems = 0;
+
+      emitProgress({
+        phase: "starting",
+        completedItems: 0,
+        totalItems,
+        completedBatches: 0,
+        totalBatches,
+        percent: 2,
+        label: `⏳ جاري تهيئة رفع ${totalItems} تعديلاً على ${Math.max(1, totalBatches)} دفعة إلى Firebase...`
+      });
+
+      try {
+        // 1) رفع الفئات المعدّلة أو الجديدة على دفعات
+        for (let bIdx = 0; bIdx < catBatches.length; bIdx++) {
+          const batchPayload = catBatches[bIdx];
+          const batchCount = Object.keys(batchPayload).length;
+          await sdk.dbMod.update(sdk.dbMod.ref(db, "admin/categoryOverrides"), batchPayload);
+          Object.keys(batchPayload).forEach((k) => {
+            if (batchPayload[k] === null) {
+              delete this.adminCategoryOverrides[k];
+            } else {
+              this.adminCategoryOverrides[k] = batchPayload[k];
+            }
+          });
+          completedBatches++;
+          completedItems += batchCount;
+          const percent = Math.min(92, Math.max(5, Math.round((completedItems / Math.max(1, totalItems)) * 90)));
+          emitProgress({
+            phase: "categories",
+            completedItems,
+            totalItems,
+            completedBatches,
+            totalBatches,
+            percent,
+            label: `📂 جاري رفع الفئات (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
+          });
+        }
+
+        // 2) رفع الأسئلة المعدّلة أو الجديدة على دفعات
+        for (let bIdx = 0; bIdx < qBatches.length; bIdx++) {
+          const batchPayload = qBatches[bIdx];
+          const batchCount = Object.keys(batchPayload).length;
+          await sdk.dbMod.update(sdk.dbMod.ref(db, "admin/questionOverrides"), batchPayload);
+          Object.keys(batchPayload).forEach((k) => {
+            if (batchPayload[k] === null) {
+              delete this.adminQuestionOverrides[k];
+            } else {
+              this.adminQuestionOverrides[k] = batchPayload[k];
+            }
+          });
+          completedBatches++;
+          completedItems += batchCount;
+          const percent = Math.min(94, Math.max(8, Math.round((completedItems / Math.max(1, totalItems)) * 92)));
+          emitProgress({
+            phase: "questions",
+            completedItems,
+            totalItems,
+            completedBatches,
+            totalBatches,
+            percent,
+            label: `📝 جاري رفع الأسئلة (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
+          });
+        }
+
+        // 3) تحديث config/bankVersion فوراً لكسر الكاش عند جميع اللاعبين
+        emitProgress({
+          phase: "version",
+          completedItems: totalItems,
+          totalItems,
+          completedBatches,
+          totalBatches,
+          percent: 97,
+          label: "🚀 جاري تحديث إصدار البنك (config/bankVersion) لإجبار التحديث لدى جميع اللاعبين..."
+        });
+
+        const newBankVersion = Date.now();
+        await sdk.dbMod.set(sdk.dbMod.ref(db, "config/bankVersion"), newBankVersion);
+        this._saveLocalBankVersion(newBankVersion);
+        this._saveCachedLiveOverrides();
+
+        // تحديث dataVersion كذلك للتوافق مع النظام السابق
+        if (typeof this.bumpDataVersion === "function") {
+          try {
+            await this.bumpDataVersion();
+          } catch (_e) {}
+        }
+
+        this._emit("liveOverrides", {
+          categoryOverrides: this.adminCategoryOverrides,
+          questionOverrides: this.adminQuestionOverrides,
+          bankVersion: newBankVersion
+        });
+        this._emit("bankVersion", {
+          version: newBankVersion,
+          updated: true,
+          notifyPlayer: false,
+          source: "admin-smart-diff"
+        });
+
+        if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+          try {
+            window.SeenJeemCategoryBrowser.clearCoverCache();
+          } catch (_e) {}
+        }
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+          try {
+            window.SeenJeemHostBridge.refreshCustomPacks();
+          } catch (_err) {}
+        }
+
+        emitProgress({
+          phase: "done",
+          completedItems: totalItems,
+          totalItems,
+          completedBatches,
+          totalBatches,
+          percent: 100,
+          label: `✅ تم النشر لجميع اللاعبين بنجاح (إصدار #${newBankVersion})`
+        });
+
+        return {
+          ok: true,
+          noChanges: false,
+          bankVersion: newBankVersion,
+          totalBatches,
+          totalUploadedItems: totalItems,
+          summary: diff.summary
+        };
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
     }
 
     async saveAdminCategoryOverride(categoryId, data, { bumpVersion = false } = {}) {
       this._assertAdmin();
       const rawId = String(categoryId || "").trim();
       if (!rawId) throw new Error("معرّف الفئة غير صالح.");
-      const safeId = sanitizeKey(rawId);
+      const safeId = sanitizeOverrideKey(rawId);
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
       const payload = {
         categoryId: rawId,
@@ -1906,10 +2915,15 @@
       await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`), payload);
       this.adminCategoryOverrides = { ...(this.adminCategoryOverrides || {}), [safeId]: payload };
       this._saveCachedLiveOverrides();
-      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+      if (bumpVersion) {
         try {
-          await this.bumpDataVersion();
+          await this.bumpBankVersion();
         } catch (_err) {}
+        if (typeof this.bumpDataVersion === "function") {
+          try {
+            await this.bumpDataVersion();
+          } catch (_err) {}
+        }
       }
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
@@ -1919,12 +2933,23 @@
 
     async deleteAdminCategoryOverride(categoryId) {
       this._assertAdmin();
-      const safeId = sanitizeKey(categoryId);
+      const rawId = String(categoryId || "").trim();
+      const safeId = sanitizeOverrideKey(rawId);
+      const shortSafeId = sanitizeKey(rawId);
       if (!safeId) return { ok: false };
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
       await sdk.dbMod.remove(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`));
-      if (this.adminCategoryOverrides) delete this.adminCategoryOverrides[safeId];
+      if (shortSafeId !== safeId) {
+        await sdk.dbMod.remove(sdk.dbMod.ref(db, `admin/categoryOverrides/${shortSafeId}`)).catch(() => {});
+      }
+      if (this.adminCategoryOverrides) {
+        delete this.adminCategoryOverrides[safeId];
+        delete this.adminCategoryOverrides[shortSafeId];
+      }
       this._saveCachedLiveOverrides();
+      try {
+        await this.bumpBankVersion();
+      } catch (_err) {}
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
       }
@@ -1944,14 +2969,14 @@
         Object.keys(overrideData.edited).forEach((k) => {
           const item = overrideData.edited[k];
           if (item && typeof item === "object") {
-            cleanEdited[sanitizeKey(k)] = { ...item, _origId: item._origId || k };
+            cleanEdited[sanitizeOverrideKey(k)] = { ...item, _origId: item._origId || k };
           }
         });
       }
       const cleanDeleted = {};
       if (overrideData.deleted && typeof overrideData.deleted === "object") {
         Object.keys(overrideData.deleted).forEach((k) => {
-          if (overrideData.deleted[k]) cleanDeleted[sanitizeKey(k)] = true;
+          if (overrideData.deleted[k]) cleanDeleted[sanitizeOverrideKey(k)] = true;
         });
       }
 
@@ -1967,10 +2992,15 @@
       await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/questionOverrides/${safeId}`), payload);
       this.adminQuestionOverrides = { ...(this.adminQuestionOverrides || {}), [safeId]: payload };
       this._saveCachedLiveOverrides();
-      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+      if (bumpVersion) {
         try {
-          await this.bumpDataVersion();
+          await this.bumpBankVersion();
         } catch (_err) {}
+        if (typeof this.bumpDataVersion === "function") {
+          try {
+            await this.bumpDataVersion();
+          } catch (_err) {}
+        }
       }
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
@@ -2030,10 +3060,15 @@
         updatedAt: now
       };
       await sdk.dbMod.set(sdk.dbMod.ref(db, `publicCommunityCategories/${gameMode}/${publicId}`), record);
-      if (bumpVersion && typeof this.bumpDataVersion === "function") {
+      if (bumpVersion) {
         try {
-          await this.bumpDataVersion();
+          await this.bumpBankVersion();
         } catch (_err) {}
+        if (typeof this.bumpDataVersion === "function") {
+          try {
+            await this.bumpDataVersion();
+          } catch (_err) {}
+        }
       }
       return { ok: true, mode: "published", publicId, record };
     }
@@ -2078,6 +3113,15 @@
     DEFAULT_SITE_SETTINGS,
     ROOM_COLLECTIONS,
     MAX_SCREENSHOT_BYTES,
-    formatJod
+    formatJod,
+    sanitizeOverrideKey,
+    isPerQuestionOverrideEntry,
+    isCategoryBucketOverrideEntry,
+    normalizeQuestionForDiff,
+    canonicalQuestionDiffSignature,
+    normalizeCategoryForDiff,
+    buildFirebaseSafeQuestionPayload,
+    computeSmartBankFirebaseDiff,
+    formatFirebaseSyncError
   };
 })();

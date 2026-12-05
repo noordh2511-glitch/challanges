@@ -201,9 +201,21 @@
       const delMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
       const edMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
       const addedList = qOv && Array.isArray(qOv.added) ? qOv.added : [];
+      const perQList =
+        p && typeof p.getPerQuestionOverridesForCategory === "function"
+          ? p.getPerQuestionOverridesForCategory(cat.id)
+          : [];
+      const baseIdSet = new Set(baseQs.map((q) => (q && q.id ? String(q.id).trim() : "")).filter(Boolean));
+      const perQAddedCount = perQList.filter((pq) => pq && pq.deleted !== true && pq.id && !baseIdSet.has(String(pq.id).trim())).length;
+      const perQDeletedBaseCount = perQList.filter((pq) => pq && pq.deleted === true && pq.id && baseIdSet.has(String(pq.id).trim())).length;
 
       const activeCount =
-        baseQs.filter((q) => q && q.id && !delMap[q.id] && !delMap[sanitizeKey(q.id)]).length + addedList.length;
+        Math.max(
+          0,
+          baseQs.filter((q) => q && q.id && !delMap[q.id] && !delMap[sanitizeKey(q.id)]).length - perQDeletedBaseCount
+        ) +
+        addedList.length +
+        perQAddedCount;
 
       list.push({
         id: cat.id,
@@ -214,7 +226,11 @@
         groupId: resolvedGroup,
         coverPhoto: defaultCover,
         isActive: cOv ? cOv.isActive !== false : true,
-        hasOverride: Boolean(cOv || (qOv && (addedList.length || Object.keys(edMap).length || Object.keys(delMap).length))),
+        hasOverride: Boolean(
+          cOv ||
+            perQList.length > 0 ||
+            (qOv && (addedList.length || Object.keys(edMap).length || Object.keys(delMap).length))
+        ),
         questionCount: activeCount,
         _rawBaseQuestions: baseQs
       });
@@ -313,6 +329,15 @@
         validation: null,
         publishing: false
       };
+      this._bankSync = {
+        fileNames: "",
+        analyzing: false,
+        uploading: false,
+        diff: null,
+        progress: null, // { percent, completedItems, totalItems, completedBatches, totalBatches, label }
+        error: "",
+        publishResult: null // { bankVersion, noChanges, totalBatches, totalUploadedItems, summary, fileNames, publishedAt }
+      };
     }
 
     _ensureRoot() {
@@ -397,15 +422,31 @@
       const baseIds = new Set();
       const deletedIds = new Set(Object.keys(delMap).filter((k) => delMap[k]));
       const mergedQuestions = [];
+      const seenQIds = new Set();
+      const perQMap =
+        p && typeof p.getPerQuestionOverridesMap === "function" ? p.getPerQuestionOverridesMap() : new Map();
+      const perQForCat =
+        p && typeof p.getPerQuestionOverridesForCategory === "function"
+          ? p.getPerQuestionOverridesForCategory(officialItem.id)
+          : [];
 
       baseQs.forEach((rawQ) => {
         if (!rawQ || !rawQ.id) return;
         baseIds.add(rawQ.id);
         const sk = sanitizeKey(rawQ.id);
-        if (delMap[rawQ.id] || delMap[sk]) return;
+        const pqOv = perQMap.get(rawQ.id) || null;
+        if (pqOv && pqOv.deleted === true) return;
+        if (!pqOv && (delMap[rawQ.id] || delMap[sk])) return;
         const ed = edMap[rawQ.id] || edMap[sk];
-        const merged = ed && typeof ed === "object" ? { ...JSON.parse(JSON.stringify(rawQ)), ...JSON.parse(JSON.stringify(ed)), id: rawQ.id } : JSON.parse(JSON.stringify(rawQ));
+        let merged =
+          ed && typeof ed === "object"
+            ? { ...JSON.parse(JSON.stringify(rawQ)), ...JSON.parse(JSON.stringify(ed)), id: rawQ.id }
+            : JSON.parse(JSON.stringify(rawQ));
+        if (pqOv && typeof pqOv === "object") {
+          merged = { ...merged, ...JSON.parse(JSON.stringify(pqOv)), id: rawQ.id };
+        }
         merged._isBase = true;
+        seenQIds.add(rawQ.id);
         mergedQuestions.push(merged);
       });
 
@@ -413,7 +454,23 @@
         if (!aq || typeof aq !== "object") return;
         const copy = JSON.parse(JSON.stringify(aq));
         copy.id = copy.id || `ov_${officialItem.id}_${idx + 1}`;
+        if (seenQIds.has(copy.id)) return;
+        const pqOv = perQMap.get(copy.id) || null;
+        if (pqOv && pqOv.deleted === true) return;
+        const finalCopy = pqOv ? { ...copy, ...JSON.parse(JSON.stringify(pqOv)), id: copy.id } : copy;
+        finalCopy._isBase = false;
+        seenQIds.add(finalCopy.id);
+        mergedQuestions.push(finalCopy);
+      });
+
+      perQForCat.forEach((pqOv) => {
+        if (!pqOv || typeof pqOv !== "object" || pqOv.deleted === true) return;
+        const qid = String(pqOv.id || "").trim();
+        if (!qid || seenQIds.has(qid)) return;
+        const copy = JSON.parse(JSON.stringify(pqOv));
+        copy.id = qid;
         copy._isBase = false;
+        seenQIds.add(qid);
         mergedQuestions.push(copy);
       });
 
@@ -603,11 +660,16 @@
         mainBody = this._buildEditorHtml();
       } else if (this._tab === "aiImport") {
         mainBody = this._buildTabsHeaderHtml(officialList, pendingList, publishedList) + this._buildAdminAiImportHtml();
+      } else if (this._tab === "bankSync") {
+        mainBody = this._buildTabsHeaderHtml(officialList, pendingList, publishedList) + this._buildBankSyncHtml();
       } else {
         mainBody =
           this._buildTabsHeaderHtml(officialList, pendingList, publishedList) +
           this._buildListHtml(officialList, pendingList, publishedList, rejectedList);
       }
+
+      const p = window.AlMaidanPlatform;
+      const curBankVer = p && typeof p.getBankVersion === "function" ? p.getBankVersion() : 0;
 
       this._el.innerHTML = `
         <header class="cap-topbar">
@@ -624,6 +686,7 @@
             <span class="cap-stat-pill">📚 رسمية: <strong>${officialList.length}</strong></span>
             <span class="cap-stat-pill is-pending">📥 معلّقة: <strong>${pendingList.length}</strong></span>
             <span class="cap-stat-pill is-pub">✅ منشورة: <strong>${publishedList.length}</strong></span>
+            ${curBankVer > 0 ? `<span class="cap-stat-pill" title="إصدار بنك الأسئلة الحي في Firebase">☁️ إصدار: <strong>#${escapeHtml(String(curBankVer))}</strong></span>` : ""}
             <button type="button" id="cap-btn-refresh" class="btn btn-gold-outline btn-sm" ${this._loading ? "disabled" : ""}>🔄 تحديث</button>
           </div>
         </header>
@@ -640,6 +703,9 @@
       } else if (this._tab === "aiImport") {
         this._bindTopTabsEvents();
         this._bindAdminAiImportEvents();
+      } else if (this._tab === "bankSync") {
+        this._bindTopTabsEvents();
+        this._bindBankSyncEvents();
       } else {
         this._bindTopTabsEvents();
         this._bindListEvents(officialList, pendingList, publishedList, rejectedList);
@@ -653,6 +719,9 @@
             <button type="button" class="cap-tab${this._tab === "official" ? " active" : ""}" data-cap-tab="official">
               📚 جميع الفئات الرسمية (${officialList.length})
             </button>
+            <button type="button" class="cap-tab${this._tab === "bankSync" ? " active" : ""}" data-cap-tab="bankSync">
+              ☁️ رفع ومزامنة taaleelah-bank.json
+            </button>
             <button type="button" class="cap-tab${this._tab === "pending" ? " active" : ""}" data-cap-tab="pending">
               📥 طلبات اللاعبين ${pendingList.length > 0 ? `<span class="admin-tab-red-badge">${pendingList.length}</span>` : ""}
             </button>
@@ -665,6 +734,339 @@
           </div>
         </div>
       `;
+    }
+
+    _buildBankSyncHtml() {
+      const p = window.AlMaidanPlatform;
+      const bs = this._bankSync;
+      const curVer = p && typeof p.getBankVersion === "function" ? p.getBankVersion() : 0;
+      const serverPerQCount =
+        p && typeof p.getPerQuestionOverridesList === "function" ? p.getPerQuestionOverridesList().length : 0;
+      const serverCatOvCount =
+        p && typeof p.getAdminCategoryOverridesMap === "function"
+          ? Object.keys(p.getAdminCategoryOverridesMap() || {}).length
+          : 0;
+
+      const diff = bs.diff;
+      const s = diff ? diff.summary : null;
+      const prog = bs.progress;
+      const pubRes = bs.publishResult;
+
+      return `
+        <div class="cap-panel cap-banksync-panel">
+          <div class="cap-banksync-head">
+            <div>
+              <h3 class="cap-panel-title" style="margin-bottom:4px;">☁️ الرفع الذكي بالفروقات (Smart Diff Sync) لملف <code>taaleelah-bank.json</code></h3>
+              <p class="platform-muted-note" style="margin:0;">
+                يقارن النظام الملف المرفوع مع البنك الأساسي وتعديلات Firebase الحالية، ويرفع <strong>الفروقات فقط</strong> (الأسئلة المعدّلة والجديدة والفئات المعدّلة) على دفعات صغيرة إلى <code>admin/questionOverrides</code> و<code>admin/categoryOverrides</code> ثم يحدّث <code>config/bankVersion</code> لإجبار جميع اللاعبين على التحديث تلقائياً دون تكرار.
+              </p>
+            </div>
+            <div class="cap-banksync-meta-pills">
+              <span class="admin-pill-badge is-live">☁️ الإصدار الحي: ${curVer > 0 ? `#${escapeHtml(String(curVer))}` : "الأساسي"}</span>
+              <span class="admin-pill-badge">📝 تعديلات الأسئلة بالسيرفر: ${serverPerQCount}</span>
+              <span class="admin-pill-badge">📂 تعديلات الفئات بالسيرفر: ${serverCatOvCount}</span>
+            </div>
+          </div>
+
+          <div class="cap-banksync-upload-box" id="cap-banksync-dropzone">
+            <div class="cap-banksync-upload-icon">📤</div>
+            <div class="cap-banksync-upload-copy">
+              <strong>اختر ملف بنك الأسئلة المعدّل (<code>taaleelah-bank.json</code>)</strong>
+              <span>يدعم JSON / CSV / questions.js — يتم استخراج الفروقات فقط تلقائياً دون رفع كامل الـ 12,613 سؤالاً.</span>
+            </div>
+            <label for="cap-banksync-file" class="btn btn-primary btn-sm cpb-file-label ${bs.analyzing || bs.uploading ? "is-disabled" : ""}">
+              ${bs.analyzing ? "⏳ جاري تحليل ومقارنة الملف..." : "📂 اختيار ملف taaleelah-bank.json"}
+            </label>
+            <input type="file" id="cap-banksync-file" accept=".json,.csv,.js,application/json,text/csv,text/javascript" multiple hidden ${bs.analyzing || bs.uploading ? "disabled" : ""} />
+          </div>
+
+          ${
+            bs.error
+              ? `<div class="cap-banksync-error-box" role="alert">
+                   <strong>🚨 تعذّر إتمام الرفع إلى Firebase</strong>
+                   <p>${escapeHtml(bs.error)}</p>
+                 </div>`
+              : ""
+          }
+
+          ${
+            prog && bs.uploading
+              ? `<div class="cap-banksync-progress-card" id="cap-banksync-progress-card" aria-live="polite">
+                   <div class="cap-banksync-progress-top">
+                     <span id="cap-banksync-progress-label">${escapeHtml(prog.label || "جاري الرفع على دفعات...")}</span>
+                     <strong id="cap-banksync-progress-pct">${Number(prog.percent) || 0}%</strong>
+                   </div>
+                   <div class="cap-banksync-progress-track">
+                     <div class="cap-banksync-progress-fill" id="cap-banksync-progress-fill" style="width:${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%"></div>
+                   </div>
+                   <div class="cap-banksync-progress-sub" id="cap-banksync-progress-sub">
+                     تم رفع <strong>${Number(prog.completedItems) || 0}</strong> من أصل <strong>${Number(prog.totalItems) || 0}</strong> عنصر (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          ${
+            pubRes
+              ? `<div class="cap-banksync-confirm-card" role="status" aria-live="polite">
+                   <div class="cap-banksync-confirm-head">
+                     <span class="cap-banksync-confirm-icon">✅</span>
+                     <div>
+                       <h4>${
+                         pubRes.noChanges
+                           ? "البنك متطابق تماماً مع النسخة المنشورة حالياً"
+                           : `تم النشر لجميع اللاعبين بنجاح (إصدار #${escapeHtml(String(pubRes.bankVersion))})`
+                       }</h4>
+                       <p class="platform-muted-note" style="margin:2px 0 0;">
+                         الملف: <strong>${escapeHtml(pubRes.fileNames || "taaleelah-bank.json")}</strong> • ${escapeHtml(formatDateAr(pubRes.publishedAt))}
+                         ${pubRes.totalBatches > 0 ? ` • تم الرفع على ${pubRes.totalBatches} دفعة عبر update()` : ""}
+                       </p>
+                     </div>
+                   </div>
+
+                   <div class="cap-banksync-kpi-grid">
+                     <div class="cap-banksync-kpi is-upd">
+                       <span>✏️ أسئلة تم تحديثها فعلياً على السيرفر</span>
+                       <strong>${pubRes.summary.updatedQuestionsCount}</strong>
+                     </div>
+                     <div class="cap-banksync-kpi is-add">
+                       <span>🆕 أسئلة جديدة أُضيفت</span>
+                       <strong>${pubRes.summary.addedQuestionsCount}</strong>
+                     </div>
+                     <div class="cap-banksync-kpi is-skip">
+                       <span>♻️ أسئلة متطابقة تم تجاهلها دون تكرار</span>
+                       <strong>${pubRes.summary.unchangedQuestionsCount}</strong>
+                     </div>
+                     <div class="cap-banksync-kpi is-cat">
+                       <span>📂 فئات معدّلة أو جديدة</span>
+                       <strong>${pubRes.summary.categoriesChangedCount}</strong>
+                     </div>
+                   </div>
+
+                   <div class="cap-banksync-status-banner">
+                     🌐 <strong>حالة المزامنة العامة:</strong>
+                     ${
+                       pubRes.noChanges
+                         ? "جميع اللاعبين يملكون أحدث نسخة بالفعل (لم تكن هناك فروقات للرفع)."
+                         : `تم النشر لجميع اللاعبين بنجاح (إصدار #${escapeHtml(String(pubRes.bankVersion))}) — سيقوم التطبيق تلقائياً بكسر الكاش وتحديث الأسئلة عند فتح اللعبة أو قبل بدء الجولة.`
+                     }
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          ${
+            diff && s && !bs.uploading
+              ? `<div class="lbe-diff-card cap-banksync-diff-card" aria-live="polite">
+                   <div class="lbe-diff-head">
+                     <h4>🔎 معاينة الفروقات الذكية قبل النشر إلى Firebase</h4>
+                     <span class="lbe-diff-file">${escapeHtml(bs.fileNames)} (${s.totalIncomingQuestions} سؤالاً في الملف)</span>
+                   </div>
+
+                   <div class="lbe-diff-grid">
+                     <div class="lbe-diff-kpi is-upd"><span>✏️ أسئلة معدّلة ستُحدّث</span><strong>${s.updatedQuestionsCount}</strong></div>
+                     <div class="lbe-diff-kpi is-add"><span>🆕 أسئلة جديدة ستُضاف</span><strong>${s.addedQuestionsCount}</strong></div>
+                     <div class="lbe-diff-kpi is-skip"><span>♻️ متطابقة سيتم تجاهلها</span><strong>${s.unchangedQuestionsCount}</strong></div>
+                     <div class="lbe-diff-kpi is-cat"><span>📂 فئات جديدة أو معدّلة</span><strong>${s.categoriesChangedCount}</strong></div>
+                     <div class="lbe-diff-kpi is-err"><span>⚠️ صفوف مستبعدة بأخطاء</span><strong>${s.rejectedCount}</strong></div>
+                   </div>
+
+                   <p class="platform-muted-note" style="margin:8px 0 12px;">
+                     📦 إجمالي العناصر التي ستُرفع فعلياً إلى Firebase: <strong>${s.totalUploadItems}</strong> عنصر فقط (مقارنةً بـ ${diff.baseQuestionsCount} سؤال في البنك الأساسي + ${diff.existingServerOverridesCount} تعديلاً قائماً في Firebase) — سيتم الرفع على دفعات بحجم 75 عنصراً لكل دفعة.
+                   </p>
+
+                   ${
+                     (diff.sampleUpdated && diff.sampleUpdated.length > 0) || (diff.sampleAdded && diff.sampleAdded.length > 0)
+                       ? `<details class="cap-banksync-samples">
+                            <summary>👁️ عرض عيّنة من الأسئلة المعدّلة / الجديدة (${(diff.sampleUpdated || []).length + (diff.sampleAdded || []).length})</summary>
+                            <ul>
+                              ${(diff.sampleUpdated || [])
+                                .map(
+                                  (item) =>
+                                    `<li><span class="admin-pill-badge">✏️ تحديث</span> <code>${escapeHtml(item.id)}</code> (${escapeHtml(item.categoryId)}): ${escapeHtml(String(item.question || "").slice(0, 90))}</li>`
+                                )
+                                .join("")}
+                              ${(diff.sampleAdded || [])
+                                .map(
+                                  (item) =>
+                                    `<li><span class="admin-pill-badge is-live">🆕 جديد</span> <code>${escapeHtml(item.id)}</code> (${escapeHtml(item.categoryId)}): ${escapeHtml(String(item.question || "").slice(0, 90))}</li>`
+                                )
+                                .join("")}
+                            </ul>
+                          </details>`
+                       : ""
+                   }
+
+                   ${
+                     diff.rejectedRows && diff.rejectedRows.length > 0
+                       ? `<details class="lbe-diff-errors">
+                            <summary>⚠️ تفاصيل الصفوف المستبعدة (${diff.rejectedRows.length})</summary>
+                            <ul>
+                              ${diff.rejectedRows
+                                .slice(0, 20)
+                                .map(
+                                  (r) =>
+                                    `<li><strong>سطر ${r.rowNumber || "—"}</strong> (${escapeHtml(r.fileName || "")}${r.id ? ` • ${escapeHtml(r.id)}` : ""}): ${escapeHtml(r.reason)}</li>`
+                                )
+                                .join("")}
+                            </ul>
+                          </details>`
+                       : ""
+                   }
+
+                   <div class="lbe-diff-actions" style="margin-top:14px;">
+                     <button type="button" id="cap-banksync-btn-publish" class="btn btn-primary btn-md" ${s.totalUploadItems === 0 ? "disabled" : ""}>
+                       ${
+                         s.totalUploadItems === 0
+                           ? "✅ لا توجد فروقات جديدة للرفع (متطابق تماماً)"
+                           : `🚀 نشر الفروقات لجميع اللاعبين عبر Firebase (${s.totalUploadItems} عنصر)`
+                       }
+                     </button>
+                     <button type="button" id="cap-banksync-btn-cancel" class="btn btn-ghost btn-sm">✕ إلغاء</button>
+                   </div>
+                 </div>`
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    _bindBankSyncEvents() {
+      const p = window.AlMaidanPlatform;
+      const bs = this._bankSync;
+      if (!p || !this._el) return;
+
+      const handleFiles = async (fileList) => {
+        if (!fileList || fileList.length === 0) return;
+        const filesArr = Array.from(fileList);
+        bs.analyzing = true;
+        bs.error = "";
+        bs.diff = null;
+        bs.publishResult = null;
+        bs.fileNames = filesArr.map((f) => f.name).join(" + ");
+        this._render();
+
+        try {
+          const fileEntries = await Promise.all(
+            filesArr.map(async (f) => ({
+              name: f.name,
+              text: await f.text()
+            }))
+          );
+          const diff = await p.prepareSmartBankDiff(fileEntries);
+          bs.diff = diff;
+          bs.error = "";
+          if (diff.summary.totalUploadItems === 0) {
+            showToast("✅ تم الفحص: جميع الأسئلة والفئات مطابقة تماماً للنسخة المنشورة حالياً.", "info");
+          } else {
+            showToast(
+              `🔍 تم استخراج ${diff.summary.totalUploadItems} تعديلاً/إضافة فقط من أصل ${diff.summary.totalIncomingQuestions} سؤالاً!`,
+              "success"
+            );
+          }
+        } catch (err) {
+          bs.diff = null;
+          bs.error = (err && err.message) || "تعذّر تحليل الملف المرفوع.";
+          showToast("❌ تعذّر تحليل ملف البنك.", "error");
+        } finally {
+          bs.analyzing = false;
+          this._render();
+        }
+      };
+
+      const fileInp = this._el.querySelector("#cap-banksync-file");
+      if (fileInp) {
+        fileInp.addEventListener("change", () => {
+          if (fileInp.files && fileInp.files.length > 0) {
+            handleFiles(fileInp.files);
+            fileInp.value = "";
+          }
+        });
+      }
+
+      const dropzone = this._el.querySelector("#cap-banksync-dropzone");
+      if (dropzone) {
+        dropzone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+        dropzone.addEventListener("dragleave", () => {
+          dropzone.classList.remove("is-dragover");
+        });
+        dropzone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("is-dragover");
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            handleFiles(e.dataTransfer.files);
+          }
+        });
+      }
+
+      this._el.querySelector("#cap-banksync-btn-cancel")?.addEventListener("click", () => {
+        bs.diff = null;
+        bs.error = "";
+        bs.progress = null;
+        this._render();
+      });
+
+      this._el.querySelector("#cap-banksync-btn-publish")?.addEventListener("click", async () => {
+        if (!bs.diff || bs.uploading) return;
+        bs.uploading = true;
+        bs.error = "";
+        bs.publishResult = null;
+        bs.progress = {
+          percent: 3,
+          completedItems: 0,
+          totalItems: bs.diff.summary.totalUploadItems,
+          completedBatches: 0,
+          totalBatches: Math.max(1, Math.ceil(bs.diff.summary.totalUploadItems / 75)),
+          label: "⏳ جاري الاتصال بـ Firebase وبدء رفع الفروقات..."
+        };
+        this._render();
+
+        try {
+          const res = await p.publishSmartBankDiff(bs.diff, {
+            batchSize: 75,
+            onProgress: (prog) => {
+              bs.progress = prog;
+              // تحديث شريط التقدّم مباشرة في الـ DOM بسلاسة دون إعادة رسم كامل الصفحة
+              const lbl = this._el && this._el.querySelector("#cap-banksync-progress-label");
+              const pct = this._el && this._el.querySelector("#cap-banksync-progress-pct");
+              const fill = this._el && this._el.querySelector("#cap-banksync-progress-fill");
+              const sub = this._el && this._el.querySelector("#cap-banksync-progress-sub");
+              if (lbl) lbl.textContent = prog.label || "";
+              if (pct) pct.textContent = `${Number(prog.percent) || 0}%`;
+              if (fill) fill.style.width = `${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%`;
+              if (sub) {
+                sub.innerHTML = `تم رفع <strong>${Number(prog.completedItems) || 0}</strong> من أصل <strong>${Number(prog.totalItems) || 0}</strong> عنصر (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})`;
+              }
+            }
+          });
+
+          bs.uploading = false;
+          bs.diff = null;
+          bs.progress = null;
+          bs.publishResult = {
+            ...res,
+            fileNames: bs.fileNames,
+            publishedAt: Date.now()
+          };
+          this._official = collectOfficialCategoriesSnapshot();
+          showToast(
+            res.noChanges
+              ? "✅ لا توجد فروقات للرفع — البنك محدّث بالفعل."
+              : `✅ تم النشر لجميع اللاعبين بنجاح (إصدار #${res.bankVersion})!`,
+            "success"
+          );
+          this._render();
+        } catch (err) {
+          bs.uploading = false;
+          bs.progress = null;
+          bs.error = (err && err.message) || "فشل الرفع إلى Firebase — لم يتم النشر للاعبين.";
+          showToast("❌ فشل الرفع إلى Firebase — راجع رسالة الخطأ.", "error");
+          this._render();
+        }
+      });
     }
 
     _buildListHtml(officialList, pendingList, publishedList, rejectedList) {

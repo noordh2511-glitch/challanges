@@ -103,7 +103,10 @@
       this._exportScope = "all"; // "all" | "selected"
       this._categoryFormMode = null; // null | "add" | "edit"
       this._questionFormState = null; // null | { mode: "add"|"edit", question: {...}, originalId: "" }
-      this._pendingDiff = null; // { fileNames, diff }
+      this._pendingDiff = null; // { fileNames, diff, firebaseDiff, firebaseDiffError }
+      this._cloudPublishing = false;
+      this._cloudProgress = null;
+      this._cloudPublishResult = null;
       this._pulling = false;
       this._feedback = null; // { type: "info"|"success"|"warning"|"error", text: "" }
     }
@@ -297,7 +300,9 @@
       if (!store || !fileList || fileList.length === 0) return;
 
       try {
-        this._setFeedback("info", "⏳ جاري تحليل وتنقية الملف المرفوع وحساب الفروقات...");
+        this._cloudPublishResult = null;
+        this._cloudProgress = null;
+        this._setFeedback("info", "⏳ جاري تحليل وتنقية الملف المرفوع وحساب الفروقات مقابل البنك الأساسي وFirebase...");
         this.render();
 
         const filesArr = Array.from(fileList);
@@ -314,17 +319,123 @@
         const baseCats = this._ensureLocalSeedOrEmpty();
         const diff = store.computeSmartMergeDiff(baseCats, parsedUpload);
 
+        // حساب الفروقات الذكية مقابل البنك الأساسي + تعديلات Firebase الحالية للنشر المباشر لجميع اللاعبين
+        let firebaseDiff = null;
+        let firebaseDiffError = "";
+        const platform = window.AlMaidanPlatform;
+        if (platform && typeof platform.prepareSmartBankDiff === "function") {
+          try {
+            firebaseDiff = await platform.prepareSmartBankDiff(fileEntries, {
+              fallbackCategoryId: this._selectedCatId || ""
+            });
+          } catch (fbErr) {
+            firebaseDiffError = (fbErr && fbErr.message) || "تعذّر الاتصال بـ Firebase لحساب فروقات السيرفر.";
+          }
+        }
+
         this._pendingDiff = {
           fileNames: filesArr.map((f) => f.name).join(" + "),
-          diff
+          fileEntries,
+          diff,
+          firebaseDiff,
+          firebaseDiffError
         };
-        this._setFeedback(
-          "info",
-          `🔍 اكتمل فحص الملف (${this._pendingDiff.fileNames}) — راجع ملخص التغييرات أدناه ثم اختر طريقة الاعتماد.`
-        );
+        if (firebaseDiffError) {
+          this._setFeedback("error", firebaseDiffError);
+        } else {
+          this._setFeedback(
+            "info",
+            `🔍 اكتمل فحص الملف (${this._pendingDiff.fileNames}) — راجع ملخص الفروقات أدناه ثم اضغط «نشر الفروقات لجميع اللاعبين عبر Firebase».`
+          );
+        }
       } catch (err) {
         this._pendingDiff = null;
         this._setFeedback("error", `❌ ${(err && err.message) || "تعذّر قراءة الملف المرفوع."}`);
+      }
+      this.render();
+    }
+
+    async _publishPendingToFirebase() {
+      if (!this._pendingDiff || this._cloudPublishing) return;
+      const platform = window.AlMaidanPlatform;
+      if (!platform || typeof platform.publishSmartBankDiff !== "function") {
+        this._setFeedback("error", "❌ خدمة المزامنة السحابية (platformService.js) غير متوفرة — لم يتم النشر للاعبين.");
+        this.render();
+        return;
+      }
+
+      const { fileNames, fileEntries, diff } = this._pendingDiff;
+      let fbDiff = this._pendingDiff.firebaseDiff;
+
+      this._cloudPublishing = true;
+      this._cloudPublishResult = null;
+      this._cloudProgress = {
+        percent: 3,
+        completedItems: 0,
+        totalItems: fbDiff ? fbDiff.summary.totalUploadItems : 0,
+        completedBatches: 0,
+        totalBatches: fbDiff ? Math.max(1, Math.ceil(fbDiff.summary.totalUploadItems / 75)) : 1,
+        label: "⏳ جاري التحقق من فروقات السيرفر والاتصال بـ Firebase..."
+      };
+      this._setFeedback("info", "⏳ جاري رفع الفروقات على دفعات إلى Firebase Realtime Database...");
+      this.render();
+
+      try {
+        if (!fbDiff && Array.isArray(fileEntries)) {
+          fbDiff = await platform.prepareSmartBankDiff(fileEntries, {
+            fallbackCategoryId: this._selectedCatId || ""
+          });
+          this._pendingDiff.firebaseDiff = fbDiff;
+        }
+        if (!fbDiff) {
+          throw new Error("تعذّر تجهيز بيانات الفروقات للنشر على Firebase.");
+        }
+
+        const res = await platform.publishSmartBankDiff(fbDiff, {
+          batchSize: 75,
+          onProgress: (prog) => {
+            this._cloudProgress = prog;
+            const lbl = document.getElementById("lbe-cloud-progress-label");
+            const pct = document.getElementById("lbe-cloud-progress-pct");
+            const fill = document.getElementById("lbe-cloud-progress-fill");
+            const sub = document.getElementById("lbe-cloud-progress-sub");
+            if (lbl) lbl.textContent = prog.label || "";
+            if (pct) pct.textContent = `${Number(prog.percent) || 0}%`;
+            if (fill) fill.style.width = `${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%`;
+            if (sub) {
+              sub.innerHTML = `تم رفع <strong>${Number(prog.completedItems) || 0}</strong> من أصل <strong>${Number(prog.totalItems) || 0}</strong> عنصر (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})`;
+            }
+          }
+        });
+
+        // مزامنة النسخة المحلية فقط بعد نجاح الرفع السحابي الفعلي
+        const store = this._getStore();
+        if (store && store.isEnabled() && diff && Array.isArray(diff.mergedCategories) && diff.mergedCategories.length > 0) {
+          await store.saveBank(diff.mergedCategories, { source: "firebase-synced" }).catch(() => {});
+        }
+
+        this._cloudPublishing = false;
+        this._cloudProgress = null;
+        this._pendingDiff = null;
+        this._cloudPublishResult = {
+          ...res,
+          fileNames,
+          publishedAt: Date.now()
+        };
+
+        const msg = res.noChanges
+          ? "✅ جميع الأسئلة والفئات مطابقة تماماً للنسخة المنشورة حالياً على Firebase."
+          : `✅ تم النشر لجميع اللاعبين بنجاح (إصدار #${res.bankVersion})`;
+        this._setFeedback("success", msg);
+        this._toast(msg, "success");
+        this._notifyBankChanged();
+      } catch (err) {
+        // عدم الاكتفاء بالحفظ المحلي بصمت عند فشل الرفع إلى Firebase!
+        this._cloudPublishing = false;
+        this._cloudProgress = null;
+        const errMsg = (err && err.message) || "❌ فشل الرفع إلى Firebase — لم يتم نشر التعديلات للاعبين.";
+        this._setFeedback("error", errMsg);
+        this._toast("❌ فشل الرفع إلى Firebase — راجع رسالة الخطأ!", "error");
       }
       this.render();
     }
@@ -764,7 +875,9 @@
           </div>
         </div>
 
-        ${this._pendingDiff ? this._renderDiffPreviewHtml() : ""}
+        ${this._cloudPublishing && this._cloudProgress ? this._renderCloudProgressHtml() : ""}
+        ${this._cloudPublishResult ? this._renderCloudConfirmHtml() : ""}
+        ${this._pendingDiff && !this._cloudPublishing ? this._renderDiffPreviewHtml() : ""}
 
         <!-- محرّر الفئات والأسئلة المباشر داخل اللعبة -->
         <div class="lbe-editor-box">
@@ -871,23 +984,93 @@
       this._bindEvents(root, categories, activeCat);
     }
 
+    _renderCloudProgressHtml() {
+      const prog = this._cloudProgress || {};
+      const pct = Math.min(100, Math.max(2, Number(prog.percent) || 0));
+      return `
+        <div class="cap-banksync-progress-card" style="margin:12px 0;" aria-live="polite">
+          <div class="cap-banksync-progress-top">
+            <span id="lbe-cloud-progress-label">${escapeHtml(prog.label || "⏳ جاري رفع الفروقات إلى Firebase...")}</span>
+            <strong id="lbe-cloud-progress-pct">${pct}%</strong>
+          </div>
+          <div class="cap-banksync-progress-track">
+            <div class="cap-banksync-progress-fill" id="lbe-cloud-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="cap-banksync-progress-sub" id="lbe-cloud-progress-sub">
+            تم رفع <strong>${Number(prog.completedItems) || 0}</strong> من أصل <strong>${Number(prog.totalItems) || 0}</strong> عنصر (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})
+          </div>
+        </div>
+      `;
+    }
+
+    _renderCloudConfirmHtml() {
+      const res = this._cloudPublishResult;
+      if (!res || !res.summary) return "";
+      const s = res.summary;
+      return `
+        <div class="cap-banksync-confirm-card" style="margin:12px 0;" role="status" aria-live="polite">
+          <div class="cap-banksync-confirm-head">
+            <span class="cap-banksync-confirm-icon">✅</span>
+            <div>
+              <h4>${
+                res.noChanges
+                  ? "لا توجد فروقات جديدة — النسخة المنشورة متطابقة بالفعل"
+                  : `تم النشر لجميع اللاعبين بنجاح (إصدار #${escapeHtml(String(res.bankVersion))})`
+              }</h4>
+              <p class="lbe-sub-status" style="margin:2px 0 0;">
+                الملف: <strong>${escapeHtml(res.fileNames || "taaleelah-bank.json")}</strong> • ${escapeHtml(formatDateArabic(res.publishedAt))}
+              </p>
+            </div>
+          </div>
+          <div class="cap-banksync-kpi-grid">
+            <div class="cap-banksync-kpi is-upd"><span>✏️ أسئلة تم تحديثها فعلياً على السيرفر</span><strong>${s.updatedQuestionsCount}</strong></div>
+            <div class="cap-banksync-kpi is-add"><span>🆕 أسئلة جديدة أُضيفت</span><strong>${s.addedQuestionsCount}</strong></div>
+            <div class="cap-banksync-kpi is-skip"><span>♻️ أسئلة متطابقة تم تجاهلها دون تكرار</span><strong>${s.unchangedQuestionsCount}</strong></div>
+            <div class="cap-banksync-kpi is-cat"><span>📂 فئات معدّلة أو جديدة</span><strong>${s.categoriesChangedCount}</strong></div>
+          </div>
+          <div class="cap-banksync-status-banner">
+            🌐 <strong>حالة المزامنة العامة:</strong>
+            ${
+              res.noChanges
+                ? "النسخة المنشورة محدثة بالكامل لدى جميع اللاعبين."
+                : `تم النشر لجميع اللاعبين بنجاح (إصدار #${escapeHtml(String(res.bankVersion))})`
+            }
+          </div>
+        </div>
+      `;
+    }
+
     _renderDiffPreviewHtml() {
-      const { fileNames, diff } = this._pendingDiff;
+      const { fileNames, diff, firebaseDiff, firebaseDiffError } = this._pendingDiff;
+      const fbSummary = firebaseDiff && firebaseDiff.summary ? firebaseDiff.summary : null;
       const s = diff.summary;
-      const rejected = diff.rejectedRows || [];
+      const rejected = (firebaseDiff && firebaseDiff.rejectedRows) || diff.rejectedRows || [];
+      const addedCount = fbSummary ? fbSummary.addedQuestionsCount : s.addedCount;
+      const updatedCount = fbSummary ? fbSummary.updatedQuestionsCount : s.updatedCount;
+      const skippedCount = fbSummary ? fbSummary.unchangedQuestionsCount : s.unchangedOrDuplicateCount;
+      const catsCount = fbSummary ? fbSummary.categoriesChangedCount : s.categoriesTouchedCount;
+      const rejectedCount = fbSummary ? fbSummary.rejectedCount : s.rejectedCount;
+      const totalCloudItems = fbSummary ? fbSummary.totalUploadItems : addedCount + updatedCount + catsCount;
+
       return `
         <div class="lbe-diff-card" aria-live="polite">
           <div class="lbe-diff-head">
-            <h4>🔎 معاينة التغييرات قبل الاعتماد (Diff Preview)</h4>
+            <h4>🔎 معاينة الفروقات الذكية قبل النشر (Smart Diff Preview)</h4>
             <span class="lbe-diff-file">${escapeHtml(fileNames)}</span>
           </div>
 
+          ${
+            firebaseDiffError
+              ? `<div class="cap-banksync-error-box" style="margin-bottom:10px;" role="alert"><strong>🚨 تنبيه اتصال Firebase:</strong> <p>${escapeHtml(firebaseDiffError)}</p></div>`
+              : ""
+          }
+
           <div class="lbe-diff-grid">
-            <div class="lbe-diff-kpi is-add"><span>🆕 أسئلة جديدة ستُضاف</span><strong>${s.addedCount}</strong></div>
-            <div class="lbe-diff-kpi is-upd"><span>✏️ أسئلة قائمة ستُحدّث</span><strong>${s.updatedCount}</strong></div>
-            <div class="lbe-diff-kpi is-skip"><span>♻️ مطابقة / مكررة تم تخطيها</span><strong>${s.unchangedOrDuplicateCount}</strong></div>
-            <div class="lbe-diff-kpi is-cat"><span>📂 فئات جديدة أو محدّثة</span><strong>${s.categoriesTouchedCount}</strong></div>
-            <div class="lbe-diff-kpi is-err"><span>⚠️ صفوف بها أخطاء مستبعدة</span><strong>${s.rejectedCount}</strong></div>
+            <div class="lbe-diff-kpi is-upd"><span>✏️ أسئلة معدّلة ستُحدّث</span><strong>${updatedCount}</strong></div>
+            <div class="lbe-diff-kpi is-add"><span>🆕 أسئلة جديدة ستُضاف</span><strong>${addedCount}</strong></div>
+            <div class="lbe-diff-kpi is-skip"><span>♻️ متطابقة سيتم تجاهلها</span><strong>${skippedCount}</strong></div>
+            <div class="lbe-diff-kpi is-cat"><span>📂 فئات جديدة أو معدّلة</span><strong>${catsCount}</strong></div>
+            <div class="lbe-diff-kpi is-err"><span>⚠️ صفوف بها أخطاء مستبعدة</span><strong>${rejectedCount}</strong></div>
           </div>
 
           ${
@@ -911,8 +1094,15 @@
           }
 
           <div class="lbe-diff-actions">
-            <button type="button" id="lbe-btn-apply-merge" class="btn btn-primary btn-sm">🔀 دمج وتحديث ذكي (موصى به)</button>
-            <button type="button" id="lbe-btn-apply-replace" class="btn btn-danger-outline btn-sm">♻️ استبدال كامل بالملف المرفوع</button>
+            <button type="button" id="lbe-btn-publish-firebase" class="btn btn-primary btn-sm" ${fbSummary && totalCloudItems === 0 ? "disabled" : ""}>
+              ${
+                fbSummary && totalCloudItems === 0
+                  ? "✅ لا توجد فروقات جديدة للرفع على السيرفر"
+                  : `🚀 نشر الفروقات لجميع اللاعبين عبر Firebase (${totalCloudItems} عنصر)`
+              }
+            </button>
+            <button type="button" id="lbe-btn-apply-merge" class="btn btn-secondary btn-sm">💾 حفظ محلي فقط (للتجربة على هذا الجهاز)</button>
+            <button type="button" id="lbe-btn-apply-replace" class="btn btn-danger-outline btn-sm">♻️ استبدال محلي كامل</button>
             <button type="button" id="lbe-btn-cancel-diff" class="btn btn-ghost btn-sm">✕ إلغاء</button>
           </div>
         </div>
@@ -1152,6 +1342,9 @@
           }
         });
       }
+
+      const btnPublishFb = root.querySelector("#lbe-btn-publish-firebase");
+      if (btnPublishFb) btnPublishFb.addEventListener("click", () => this._publishPendingToFirebase());
 
       const btnApplyMerge = root.querySelector("#lbe-btn-apply-merge");
       if (btnApplyMerge) btnApplyMerge.addEventListener("click", () => this._applyPendingImport("merge"));

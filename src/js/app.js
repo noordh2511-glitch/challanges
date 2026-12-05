@@ -2797,10 +2797,11 @@
   }
 
   async function refreshCustomPacksFromStore() {
-    if (!window.SeenJeemCustomPacksStore) return;
     try {
-      const packs = await window.SeenJeemCustomPacksStore.getAll();
-      state.customCategories = Array.isArray(packs) ? packs : [];
+      if (window.SeenJeemCustomPacksStore && typeof window.SeenJeemCustomPacksStore.getAll === "function") {
+        const packs = await window.SeenJeemCustomPacksStore.getAll();
+        state.customCategories = Array.isArray(packs) ? packs : [];
+      }
       rebuildMergedCategories();
       renderSetupScreen();
       if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
@@ -3095,20 +3096,130 @@
   function sanitizeAdminOverrideKey(raw) {
     return String(raw || "")
       .trim()
-      .replace(/[.#$\[\]/]/g, "_")
+      .replace(/[.#$\[\]\/\s]+/g, "_")
       .slice(0, 120);
+  }
+
+  function buildQuestionFromPerQuestionOverride(pqOv, baseQ, targetCatId) {
+    const base = baseQ && typeof baseQ === "object" ? baseQ : {};
+    const ov = pqOv && typeof pqOv === "object" ? pqOv : {};
+    const qText = String(ov.question !== undefined ? ov.question : base.question || "").trim();
+    const aText = String(ov.answer !== undefined ? ov.answer : base.answer || "").trim();
+    if (!qText || !aText) return null;
+    const rawPts = ov.points !== undefined ? Number(ov.points) : Number(base.points);
+    const points = [200, 400, 600].includes(rawPts) ? rawPts : 200;
+    const merged = {
+      ...base,
+      id: String(base.id || ov.id || "").trim(),
+      categoryId: String(targetCatId || ov.categoryId || base.categoryId || "").trim(),
+      points,
+      visualType: String(ov.visualType || base.visualType || "normal").trim().toLowerCase() || "normal",
+      question: qText,
+      answer: aText,
+      hint: String(ov.hint !== undefined ? ov.hint : base.hint || "").trim(),
+      explanation: String(ov.explanation !== undefined ? ov.explanation : base.explanation || "").trim(),
+      questionImage: String(ov.questionImage !== undefined ? ov.questionImage : base.questionImage || "").trim(),
+      answerImage: String(ov.answerImage !== undefined ? ov.answerImage : base.answerImage || "").trim()
+    };
+    if (Array.isArray(ov.images)) {
+      merged.images = ov.images.map((s) => String(s || "").trim()).filter(Boolean);
+    } else if (Array.isArray(base.images)) {
+      merged.images = base.images.slice();
+    }
+    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd"];
+    optionalNumericFields.forEach((f) => {
+      if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
+        const n = Number(ov[f]);
+        if (Number.isFinite(n)) merged[f] = n;
+      } else if (base[f] !== undefined && base[f] !== null && base[f] !== "") {
+        merged[f] = base[f];
+      }
+    });
+    if (ov.zoomOrigin !== undefined) merged.zoomOrigin = String(ov.zoomOrigin || "").trim();
+    if (ov.audioUrl !== undefined) merged.audioUrl = String(ov.audioUrl || "").trim();
+    if (ov.showPlus !== undefined) merged.showPlus = ov.showPlus === true;
+    return merged;
   }
 
   function applyLiveAdminOverridesToCategories(categories) {
     const platform = window.AlMaidanPlatform;
     const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
     const hasQOv = platform && typeof platform.getAdminQuestionOverride === "function";
-    if (!hasCatOv && !hasQOv) return categories;
+    const hasPerQOv = platform && typeof platform.getPerQuestionOverridesMap === "function";
+    if (!hasCatOv && !hasQOv && !hasPerQOv) return categories;
 
+    const perQMap = hasPerQOv ? platform.getPerQuestionOverridesMap() : new Map();
+    const perQBySafeKey = new Map();
+    const perQByTargetCat = new Map();
+
+    perQMap.forEach((entry, origId) => {
+      if (!entry || typeof entry !== "object") return;
+      perQBySafeKey.set(sanitizeAdminOverrideKey(origId), entry);
+      const cid = String(entry.categoryId || "").trim();
+      if (cid) {
+        if (!perQByTargetCat.has(cid)) perQByTargetCat.set(cid, []);
+        perQByTargetCat.get(cid).push(entry);
+      }
+    });
+
+    // 1) تجميع الفئات الأساسية + أي فئات جديدة مضافة في admin/categoryOverrides غير موجودة في الملف الأساسي
+    const baseList = Array.isArray(categories) ? categories.slice() : [];
+    const existingCatIds = new Set(baseList.filter((c) => c && c.id).map((c) => String(c.id).trim()));
+
+    if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+      const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+      Object.keys(catOvMap).forEach((k) => {
+        const ov = catOvMap[k];
+        if (!ov || typeof ov !== "object") return;
+        if (ov.isActive === false) return;
+        if (ov.gameMode && ov.gameMode !== "jeopardy" && ov.gameMode !== "blitz") return;
+        const cid = String(ov.categoryId || k).trim();
+        if (!cid || existingCatIds.has(cid)) return;
+        existingCatIds.add(cid);
+        baseList.push({
+          id: cid,
+          name: String(ov.name || cid).trim(),
+          icon: String(ov.icon || "✨").trim(),
+          color: String(ov.color || "#06b6d4").trim(),
+          description: String(ov.description || "").trim(),
+          group: String(ov.groupId || "general-misc").trim(),
+          mainCategory: String(ov.groupId || "general-misc").trim(),
+          coverPhoto: String(ov.coverPhoto || "").trim(),
+          coverImage: String(ov.coverPhoto || "").trim(),
+          image: String(ov.coverPhoto || "").trim(),
+          questions: []
+        });
+      });
+    }
+
+    // في حال وُجد سؤال جديد في questionOverrides يشير إلى فئة غير موجودة في البنك الأساسي
+    perQByTargetCat.forEach((_list, cid) => {
+      if (!cid || existingCatIds.has(cid)) return;
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(cid) : null;
+      if (cOv && cOv.isActive === false) return;
+      existingCatIds.add(cid);
+      baseList.push({
+        id: cid,
+        name: (cOv && cOv.name) || cid,
+        icon: (cOv && cOv.icon) || "✨",
+        color: (cOv && cOv.color) || "#06b6d4",
+        description: (cOv && cOv.description) || "",
+        group: (cOv && cOv.groupId) || "general-misc",
+        mainCategory: (cOv && cOv.groupId) || "general-misc",
+        coverPhoto: (cOv && cOv.coverPhoto) || "",
+        image: (cOv && cOv.coverPhoto) || "",
+        questions: []
+      });
+    });
+
+    // فهرس عالمي لمنع تكرار أي معرّف سؤال (id) على الإطلاق حتى عند استبدال البنك الأساسي من GitHub
+    const globalSeenQIds = new Set();
     const out = [];
-    (categories || []).forEach((cat) => {
+
+    baseList.forEach((cat) => {
       if (!cat || !cat.id) return;
-      const cOv = hasCatOv ? platform.getAdminCategoryOverride(cat.id) : null;
+      const catId = String(cat.id).trim();
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(catId) : null;
       if (cOv && cOv.isActive === false) return;
 
       let nextCat = cat;
@@ -3117,6 +3228,7 @@
         if (typeof cOv.name === "string" && cOv.name.trim()) nextCat.name = cOv.name.trim();
         if (typeof cOv.description === "string" && cOv.description.trim()) nextCat.description = cOv.description.trim();
         if (typeof cOv.icon === "string" && cOv.icon.trim()) nextCat.icon = cOv.icon.trim();
+        if (typeof cOv.color === "string" && cOv.color.trim()) nextCat.color = cOv.color.trim();
         if (typeof cOv.groupId === "string" && cOv.groupId.trim()) {
           nextCat.group = cOv.groupId.trim();
           nextCat.mainCategory = cOv.groupId.trim();
@@ -3129,36 +3241,82 @@
         }
       }
 
-      const qOv = hasQOv ? platform.getAdminQuestionOverride(cat.id) : null;
-      if (qOv && typeof qOv === "object") {
-        const deletedMap = qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
-        const editedMap = qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
-        const addedList = Array.isArray(qOv.added) ? qOv.added : [];
+      const qOv = hasQOv ? platform.getAdminQuestionOverride(catId) : null;
+      const deletedMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+      const editedMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+      const addedList = qOv && Array.isArray(qOv.added) ? qOv.added : [];
+      const catPerQList = perQByTargetCat.get(catId) || [];
 
+      const needsQuestionPass = Boolean(qOv || perQMap.size > 0);
+      if (needsQuestionPass) {
         const baseQs = Array.isArray(nextCat.questions) ? nextCat.questions : [];
         const mergedQs = [];
-        const seenQIds = new Set();
 
+        // أ) أسئلة البنك الأساسي مع تطبيق أولوية Per-Question Override ثم Category-Bucket Override
         baseQs.forEach((q) => {
           if (!q || !q.id) return;
-          const sk = sanitizeAdminOverrideKey(q.id);
-          if (deletedMap[q.id] || deletedMap[sk]) return;
-          const ed = editedMap[q.id] || editedMap[sk];
-          const finalQ = ed && typeof ed === "object" ? { ...q, ...ed, id: q.id } : q;
+          const qid = String(q.id).trim();
+          if (!qid || globalSeenQIds.has(qid)) return;
+          const sk = sanitizeAdminOverrideKey(qid);
+
+          const pqOv = perQMap.get(qid) || perQBySafeKey.get(sk) || null;
+          if (pqOv) {
+            if (pqOv.deleted === true) {
+              globalSeenQIds.add(qid);
+              return;
+            }
+            // إذا نُقل السؤال إلى فئة أخرى عبر التعديل، نتركه ليُضاف في فئته الجديدة
+            const targetCid = String(pqOv.categoryId || catId).trim();
+            if (targetCid && targetCid !== catId && existingCatIds.has(targetCid)) {
+              return;
+            }
+            const resolvedQ = buildQuestionFromPerQuestionOverride(pqOv, q, catId);
+            if (resolvedQ) {
+              mergedQs.push(resolvedQ);
+              globalSeenQIds.add(qid);
+            }
+            return;
+          }
+
+          if (deletedMap[qid] || deletedMap[sk]) {
+            globalSeenQIds.add(qid);
+            return;
+          }
+          const ed = editedMap[qid] || editedMap[sk];
+          const finalQ = ed && typeof ed === "object" ? { ...q, ...ed, id: qid, categoryId: catId } : q;
           mergedQs.push(finalQ);
-          seenQIds.add(finalQ.id);
+          globalSeenQIds.add(qid);
         });
 
+        // ب) الأسئلة المضافة عبر النموذج السابق (category bucket added)
         addedList.forEach((aq, idx) => {
           if (!aq || typeof aq !== "object") return;
+          const qid = String(aq.id || `ov_${catId}_${idx + 1}`).trim();
+          const sk = sanitizeAdminOverrideKey(qid);
+          if (!qid || globalSeenQIds.has(qid) || deletedMap[qid] || deletedMap[sk]) return;
+
+          const pqOv = perQMap.get(qid) || perQBySafeKey.get(sk) || null;
+          if (pqOv) {
+            if (pqOv.deleted === true) {
+              globalSeenQIds.add(qid);
+              return;
+            }
+            const resolvedQ = buildQuestionFromPerQuestionOverride(pqOv, aq, catId);
+            if (resolvedQ) {
+              mergedQs.push(resolvedQ);
+              globalSeenQIds.add(qid);
+            }
+            return;
+          }
+
           const qText = String(aq.question || "").trim();
           const aText = String(aq.answer || "").trim();
           if (!qText || !aText) return;
-          const qid = aq.id || `ov_${cat.id}_${idx + 1}`;
-          if (seenQIds.has(qid) || deletedMap[qid] || deletedMap[sanitizeAdminOverrideKey(qid)]) return;
-          seenQIds.add(qid);
+          globalSeenQIds.add(qid);
           mergedQs.push({
+            ...aq,
             id: qid,
+            categoryId: catId,
             points: [200, 400, 600].includes(Number(aq.points)) ? Number(aq.points) : 200,
             visualType: aq.visualType || "normal",
             question: qText,
@@ -3168,12 +3326,72 @@
           });
         });
 
+        // ج) الأسئلة الجديدة (أو المنقولة لهذه الفئة) من طبقة admin/questionOverrides/{questionId}
+        catPerQList.forEach((pqOv) => {
+          if (!pqOv || typeof pqOv !== "object" || pqOv.deleted === true) return;
+          const qid = String(pqOv.id || "").trim();
+          if (!qid || globalSeenQIds.has(qid)) return;
+          const resolvedQ = buildQuestionFromPerQuestionOverride(pqOv, null, catId);
+          if (!resolvedQ) return;
+          globalSeenQIds.add(qid);
+          mergedQs.push(resolvedQ);
+        });
+
         nextCat = { ...nextCat, questions: mergedQs };
       }
 
       out.push(nextCat);
     });
     return out;
+  }
+
+  /**
+   * إرجاع البنك الأساسي الحقيقي (الكود المدمج + Google Sheets) بدون النسخة المحلية وبدون تعديلات Firebase
+   * لاستخدامه كمرجع دقيق عند حساب الفروقات الذكية (Smart Diff)
+   */
+  async function getTrueBaseOfficialCategoriesAsync() {
+    const arabCountryShells = buildArabCountryCategoryShells();
+    let sheetsCats = Array.isArray(state.sheetsCategories) ? state.sheetsCategories : [];
+
+    // إذا لم تُحمّل Google Sheets بعد (مثلاً لأن النسخة المحلية مفعّلة على جهاز الأدمن) والملف الأساسي مصغّر
+    const baseQCount = (state.baseCategories || []).reduce(
+      (s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0),
+      0
+    );
+    if (sheetsCats.length === 0 && baseQCount < 500) {
+      if (sanitizer && typeof sanitizer.loadCachedSheetsBank === "function") {
+        const cached = sanitizer.loadCachedSheetsBank();
+        if (cached && Array.isArray(cached.categories) && cached.categories.length > 0) {
+          sheetsCats = cached.categories;
+        }
+      }
+      if (sheetsCats.length === 0) {
+        const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
+        if (cfg && cfg.categoriesCsvUrl && cfg.questionsCsvUrl && sanitizer) {
+          try {
+            const [catRes, qRes] = await Promise.all([
+              fetch(appendCacheBuster(cfg.categoriesCsvUrl), { cache: "no-store" }),
+              fetch(appendCacheBuster(cfg.questionsCsvUrl), { cache: "no-store" })
+            ]);
+            if (catRes.ok && qRes.ok) {
+              const [catCsv, qCsv] = await Promise.all([catRes.text(), qRes.text()]);
+              const parsed = sanitizer.sanitizeSheetsCsvToCategories(catCsv, qCsv, getLocalKnownCategoryIds());
+              if (parsed && Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+                sheetsCats = parsed.categories;
+                state.sheetsCategories = sheetsCats;
+              }
+            }
+          } catch (_err) {}
+        }
+      }
+    }
+
+    const merged = mergeCategoriesWithSheetPriority(sheetsCats, [
+      state.baseCategories,
+      arabCountryShells,
+      state.extraCategories
+    ]);
+    return merged.categories || [];
   }
 
   function rebuildMergedCategories() {
@@ -15234,14 +15452,31 @@
     if (dom.btnRandomCategories) dom.btnRandomCategories.addEventListener("click", selectRandomCategories);
     if (dom.btnResetHistory) dom.btnResetHistory.addEventListener("click", openResetConfirmModal);
     if (dom.btnStartGame) {
-      dom.btnStartGame.addEventListener("click", () => {
+      dom.btnStartGame.addEventListener("click", async () => {
+        const launchWithFreshBank = async () => {
+          if (
+            window.AlMaidanPlatform &&
+            typeof window.AlMaidanPlatform.ensureFreshBankBeforeRound === "function"
+          ) {
+            try {
+              const syncRes = await window.AlMaidanPlatform.ensureFreshBankBeforeRound(1600);
+              if (syncRes && syncRes.updated) {
+                rebuildMergedCategories();
+              }
+            } catch (_e) {}
+          }
+          startNewGame();
+        };
+
         if (window.AdInterstitialModal) {
           window.AdInterstitialModal.showBeforeGame({
             gameName: "التحدي الثقافي",
-            onContinue: () => startNewGame()
+            onContinue: () => {
+              launchWithFreshBank();
+            }
           });
         } else {
-          startNewGame();
+          await launchWithFreshBank();
         }
       });
     }
@@ -17008,6 +17243,7 @@
       getAllCategories: () => (Array.isArray(state.allCategories) ? state.allCategories : []),
       getRawOfficialCategories: () =>
         Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : Array.isArray(state.allCategories) ? state.allCategories : [],
+      getTrueBaseOfficialCategoriesAsync: () => getTrueBaseOfficialCategoriesAsync(),
       launchQuickRound: () => {
         const eligible = (state.allCategories || []).filter(
           (cat) => cat && Array.isArray(cat.questions) && cat.questions.length >= 6 && cat.group !== "charades"
@@ -17271,6 +17507,19 @@
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
       window.AlMaidanPlatform.on("siteSettings", (st) => applyRemoteSiteSettings(st));
+      window.AlMaidanPlatform.on("bankVersion", (info) => {
+        if (!info || !info.updated) return;
+        rebuildMergedCategories();
+        if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+          renderSetupScreen();
+        }
+        if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
+          renderBankManagerModal();
+        }
+        if (info.notifyPlayer) {
+          showToast("✨ تم تحديث بنك الأسئلة تلقائياً بأحدث التعديلات والإضافات!", "success");
+        }
+      });
       window.AlMaidanPlatform.on("disabledQuestions", () => {
         if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
           renderSetupScreen();
