@@ -20,7 +20,8 @@
     "multi-image",
     "memory",
     "differences",
-    "audio"
+    "audio",
+    "video"
   ]);
   const LEGACY_LOCAL_VISUAL_TYPES = new Set(["spot-diff", "invert", "silhouette"]);
   const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|aac|opus|webm)(\?|#|$)/i;
@@ -36,7 +37,14 @@
     "showPlus",
     "audioUrl",
     "audioStart",
-    "audioEnd"
+    "audioEnd",
+    "videoType",
+    "videoUrl",
+    "videoId",
+    "videoMode",
+    "startTime",
+    "endTime",
+    "revealEndTime"
   ];
 
   const DEFAULT_BLUR_LEVEL = 10;
@@ -279,6 +287,46 @@
   }
 
   /**
+   * استخراج معرّف فيديو يوتيوب (videoId) من أي صيغة رابط (watch?v= / youtu.be / shorts / embed / live) أو ID مباشر
+   */
+  function extractYouTubeVideoId(rawVal) {
+    if (rawVal === undefined || rawVal === null) return "";
+    const str = String(rawVal).trim();
+    if (!str || isStuckJsonArtifact(str)) return "";
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    const patterns = [
+      /(?:youtube\.com\/watch\?[^#\s]*[?&]v=|youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/i,
+      /youtu\.be\/([a-zA-Z0-9_-]{11})/i,
+      /youtube\.com\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})/i,
+      /youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{11})/i
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = str.match(patterns[i]);
+      if (m && m[1]) return m[1];
+    }
+    try {
+      const u = new URL(str);
+      const v = u.searchParams.get("v");
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+    } catch (_err) {}
+    return "";
+  }
+
+  function sanitizeVideoUrl(rawVal) {
+    if (rawVal === undefined || rawVal === null) {
+      return { value: undefined, wasInvalid: false };
+    }
+    const trimmed = String(rawVal).trim();
+    if (!trimmed) {
+      return { value: undefined, wasInvalid: false };
+    }
+    if (isStuckJsonArtifact(trimmed) || /[\r\n]/.test(trimmed)) {
+      return { value: undefined, wasInvalid: true };
+    }
+    return { value: trimmed, wasInvalid: false };
+  }
+
+  /**
    * تنظيف قائمة الصور المتعددة (سواء كانت مصفوفة أو نصاً مفصولاً بـ |)
    */
   function sanitizeImagesList(rawVal) {
@@ -422,9 +470,12 @@
     const explanationRes = sanitizeOptionalText(getCellRaw(rawRow, "explanation"));
     if (explanationRes.wasInvalid) cleanedFields.push("explanation");
 
-    // تفعيل answerImage بأمان لجميع أنواع الأسئلة (نصي، بصري، فروقات، صوتي)
+    // تفعيل answerImage و mediaId بأمان لجميع أنواع الأسئلة (نصي، بصري، فروقات، صوتي، فيديو)
     const aImgRes = sanitizeImagePath(getCellRaw(rawRow, "answerImage"));
     if (aImgRes.wasInvalid) cleanedFields.push("answerImage");
+
+    const mediaIdRes = sanitizeOptionalText(getCellRaw(rawRow, "mediaId"));
+    if (mediaIdRes.wasInvalid) cleanedFields.push("mediaId");
 
     // التعرّف التلقائي على نمط «أوجد الفروقات» إذا وُجد differencesCount > 0 مع questionImage
     const rawDiffPreCheck = getCellRaw(rawRow, "differencesCount");
@@ -462,6 +513,7 @@
         answer: answerText,
         questionImage: rawQImgPreCheck.value,
         answerImage: aImgRes.value,
+        mediaId: mediaIdRes.value,
         images: undefined,
         hint: hintRes.value,
         explanation: explanationRes.value,
@@ -473,7 +525,14 @@
         showPlus: undefined,
         audioUrl: undefined,
         audioStart: undefined,
-        audioEnd: undefined
+        audioEnd: undefined,
+        videoType: undefined,
+        videoUrl: undefined,
+        videoId: undefined,
+        videoMode: undefined,
+        startTime: undefined,
+        endTime: undefined,
+        revealEndTime: undefined
       };
 
       return {
@@ -605,6 +664,66 @@
       }
     }
 
+    let videoType;
+    let videoUrl;
+    let videoId;
+    let videoMode;
+    let startTime;
+    let endTime;
+    let revealEndTime;
+    if (visualType === "video") {
+      const rawVUrl = getCellRaw(rawRow, "videoUrl");
+      const vUrlRes = sanitizeVideoUrl(rawVUrl);
+      if (vUrlRes.wasInvalid) cleanedFields.push("videoUrl");
+      videoUrl = vUrlRes.value;
+
+      const rawVId = getCellRaw(rawRow, "videoId");
+      const extractedFromId = extractYouTubeVideoId(rawVId);
+      const extractedFromUrl = !extractedFromId && videoUrl ? extractYouTubeVideoId(videoUrl) : "";
+      if (extractedFromId) {
+        videoId = extractedFromId;
+      } else if (extractedFromUrl) {
+        videoId = extractedFromUrl;
+      }
+
+      const rawVType = String(getCellRaw(rawRow, "videoType") || "").trim().toLowerCase();
+      if (rawVType === "youtube" || rawVType === "mp4") {
+        videoType = rawVType;
+      } else {
+        videoType = videoId && (!videoUrl || Boolean(extractedFromUrl)) ? "youtube" : "mp4";
+      }
+
+      const rawVMode = String(getCellRaw(rawRow, "videoMode") || "").trim().toLowerCase();
+      videoMode = rawVMode === "complete-scene" ? "complete-scene" : "scene-question";
+
+      const rawStartT = getCellRaw(rawRow, "startTime");
+      if (hasNonEmptyRawValue(rawStartT)) {
+        const stRes = sanitizeBoundedNumber(rawStartT, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (stRes.wasInvalid) cleanedFields.push("startTime");
+        startTime = stRes.value;
+      } else {
+        startTime = 0;
+      }
+
+      const rawEndT = getCellRaw(rawRow, "endTime");
+      if (hasNonEmptyRawValue(rawEndT)) {
+        const endRes = sanitizeBoundedNumber(rawEndT, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (endRes.wasInvalid) cleanedFields.push("endTime");
+        if (endRes.value > (startTime || 0)) {
+          endTime = endRes.value;
+        }
+      }
+
+      const rawRevEnd = getCellRaw(rawRow, "revealEndTime");
+      if (hasNonEmptyRawValue(rawRevEnd)) {
+        const revRes = sanitizeBoundedNumber(rawRevEnd, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (revRes.wasInvalid) cleanedFields.push("revealEndTime");
+        if (revRes.value > (endTime || startTime || 0)) {
+          revealEndTime = revRes.value;
+        }
+      }
+    }
+
     let showPlus;
     const rawShowPlus = getCellRaw(rawRow, "showPlus");
     if (visualType === "multi-image") {
@@ -628,6 +747,7 @@
       answer: answerText,
       questionImage: finalQuestionImage,
       answerImage: aImgRes.value,
+      mediaId: mediaIdRes.value,
       images: finalImages,
       hint: hintRes.value,
       explanation: explanationRes.value,
@@ -639,7 +759,14 @@
       showPlus,
       audioUrl,
       audioStart,
-      audioEnd
+      audioEnd,
+      videoType,
+      videoUrl,
+      videoId,
+      videoMode,
+      startTime,
+      endTime,
+      revealEndTime
     };
 
     return {
@@ -1023,6 +1150,7 @@
     APPROVED_VISUAL_TYPES,
     VALID_POINTS,
     parseCSV,
+    extractYouTubeVideoId,
     sanitizeZoomOrigin,
     sanitizeShowPlus,
     sanitizeBoundedNumber,

@@ -311,6 +311,9 @@
                 </div>
               </div>
 
+              <!-- مشغّل مشاهد الفيديو التفاعلي لشاشة التلفزيون -->
+              <div id="tv-video-scene-stage" class="video-scene-stage tv-video-scene-stage" hidden></div>
+
               <!-- عدد الفروقات + المؤشرات النقطية المتوهجة + الصور المتعددة -->
               <div id="tv-spot-diff-wrap" class="spot-diff-badge-wrap tv-diff-live-wrap" hidden>
                 <span id="tv-spot-diff-badge" class="spot-diff-count-badge"></span>
@@ -622,6 +625,7 @@
         audioDurTime: $("tv-audio-dur-time"),
         audioProgressBar: $("tv-audio-progress-bar"),
         audioAutoplayBanner: $("tv-audio-autoplay-banner"),
+        videoStage: $("tv-video-scene-stage"),
         spotDiffWrap: $("tv-spot-diff-wrap"),
         spotDiffBadge: $("tv-spot-diff-badge"),
         diffDots: $("tv-diff-dots"),
@@ -841,6 +845,8 @@
         }
       } else if (msg.type === "AUDIO_CHALLENGE_CMD" && msg.payload) {
         this._handleAudioChallengeCommand(msg.payload);
+      } else if (msg.type === "VIDEO_SCENE_CMD" && msg.payload) {
+        this._handleVideoSceneCommand(msg.payload);
       } else if (msg.type === "CLOSE_DISPLAY") {
         this.disconnectedByHost = true;
         if (window.SeenJeemConfetti) window.SeenJeemConfetti.stop();
@@ -1043,6 +1049,39 @@
       }
     }
 
+    _destroyTVVideoPlayer() {
+      if (this._tvVideoPlayer) {
+        try {
+          this._tvVideoPlayer.destroy();
+        } catch (_e) {}
+        this._tvVideoPlayer = null;
+      }
+      this._tvVideoConfig = null;
+      this._tvVideoQuestionId = "";
+      if (this.dom && this.dom.videoStage) {
+        this.dom.videoStage.hidden = true;
+        this.dom.videoStage.innerHTML = "";
+      }
+    }
+
+    _handleVideoSceneCommand(cmd) {
+      if (!cmd || typeof cmd !== "object" || !this._tvVideoPlayer) return;
+      const action = cmd.action;
+      if (action === "play") {
+        this._tvVideoPlayer.playMain({ isReplay: false, fromUserGesture: false });
+      } else if (action === "replay") {
+        this._tvVideoPlayer.playMain({ isReplay: false, fromUserGesture: false });
+      } else if (action === "play-reveal") {
+        this._tvVideoPlayer.playReveal({ fromUserGesture: false });
+      } else if (action === "pause") {
+        this._tvVideoPlayer.pause();
+      } else if (action === "mute") {
+        this._tvVideoPlayer.setMuted(true);
+      } else if (action === "unmute") {
+        this._tvVideoPlayer.setMuted(false);
+      }
+    }
+
     async _handleAudioChallengeCommand(cmd) {
       const player = window.SeenJeemAudioChallenge;
       if (!player || !cmd || typeof cmd.action !== "string") return;
@@ -1151,11 +1190,14 @@
       this._renderIntermissionOverlay(snap);
       this._renderWirelessOverlays(snap);
 
-      // إيقاف المقطع الصوتي تلقائياً عند مغادرة السؤال وطور تحدي الصوت أو تفعيل الاستراحة
+      // إيقاف المقطع الصوتي ومشغّل الفيديو تلقائياً عند مغادرة السؤال أو تفعيل الاستراحة
       if ((snap.screen !== "question" && snap.screen !== "audio-challenge") || (snap.intermission && snap.intermission.active)) {
         if (window.SeenJeemAudioChallenge && window.SeenJeemAudioChallenge.getState().hasAudio) {
           window.SeenJeemAudioChallenge.stop();
         }
+      }
+      if (snap.screen !== "question" || (snap.intermission && snap.intermission.active)) {
+        this._destroyTVVideoPlayer();
       }
 
       if (snap.screen === "setup") {
@@ -1402,10 +1444,15 @@
         differences: "🔍 أوجد الفروقات",
         "spot-diff": "👀 أوجد الفروقات",
         audio: "🎵 تحدي صوتي",
+        video: "🎬 فيديو مشهد",
         "multi-image": "🔗 اربط الصور"
       };
       if (qv.isCharades) {
         this.dom.qTypePill.textContent = "🎭 من غير كلام";
+        this.dom.qTypePill.hidden = false;
+      } else if (qv.visualType === "video" && qv.videoScene) {
+        this.dom.qTypePill.textContent =
+          qv.videoScene.videoMode === "complete-scene" ? "🎬 أكمل المشهد" : "🎥 سؤال على المشهد";
         this.dom.qTypePill.hidden = false;
       } else if (visualLabels[qv.visualType]) {
         this.dom.qTypePill.textContent = visualLabels[qv.visualType];
@@ -1456,6 +1503,7 @@
         this.dom.qText.hidden = true;
         this.dom.qSingleMedia.hidden = true;
         if (this.dom.audioStage) this.dom.audioStage.hidden = true;
+        this._destroyTVVideoPlayer();
         if (this.dom.answerCompareWrap) this.dom.answerCompareWrap.hidden = true;
         this.dom.spotDiffWrap.hidden = true;
         this.dom.multiImages.hidden = true;
@@ -1510,8 +1558,8 @@
       this.dom.qTimerDisplay.textContent = isUnlimited ? "∞" : formatTime(qv.timerRemaining);
       this.dom.qTimerProgress.style.width = `${pct}%`;
 
-      const isDanger = !isUnlimited && qv.timerRemaining <= 10 && qv.timerMode !== "waiting-memory";
-      const isWarning = !isUnlimited && !isDanger && !inSteal && qv.timerRemaining <= 15 && qv.timerMode !== "waiting-memory";
+      const isDanger = !isUnlimited && qv.timerRemaining <= 10 && qv.timerMode !== "waiting-memory" && qv.timerMode !== "waiting-video";
+      const isWarning = !isUnlimited && !isDanger && !inSteal && qv.timerRemaining <= 15 && qv.timerMode !== "waiting-memory" && qv.timerMode !== "waiting-video";
       this.dom.qTimerDisplay.classList.toggle("danger", isDanger);
       this.dom.qTimerDisplay.classList.toggle("warning", isWarning);
       this.dom.qTimerDisplay.classList.toggle("steal", inSteal && !isDanger);
@@ -1521,6 +1569,8 @@
 
       if (qv.timerMode === "waiting-memory") {
         this.dom.qTimerLabel.textContent = "🧠 بانتظار عرض الصورة";
+      } else if (qv.timerMode === "waiting-video") {
+        this.dom.qTimerLabel.textContent = "🎬 جاري عرض المشهد...";
       } else if (isUnlimited) {
         this.dom.qTimerLabel.textContent = "∞ بدون مؤقت";
       } else if (qv.timerRemaining === 0 || qv.timerMode === "ended") {
@@ -1534,7 +1584,9 @@
       // عرض المحتوى حسب النوع (بدون إعادة إنشاء عنصر الصورة لضمان سلاسة حركات blur/zoom!)
       const renderKey = `${qv.categoryId}|${qv.visualType}|${qv.isCharades}|${qv.questionText || ""}|${
         qv.questionImage || ""
-      }|${(qv.images || []).join(",")}|${qv.charadesHeader ? qv.charadesHeader.topic : ""}`;
+      }|${(qv.images || []).join(",")}|${qv.charadesHeader ? qv.charadesHeader.topic : ""}|${
+        qv.videoScene ? `${qv.videoScene.videoType}:${qv.videoScene.videoUrl || qv.videoScene.videoId}:${qv.videoScene.startTime}:${qv.videoScene.endTime}` : ""
+      }`;
       const isNewQuestionStage = renderKey !== this.lastQuestionRenderKey;
       this.lastQuestionRenderKey = renderKey;
 
@@ -1545,6 +1597,7 @@
         this.dom.qText.hidden = true;
         this.dom.qSingleMedia.hidden = true;
         if (this.dom.audioStage) this.dom.audioStage.hidden = true;
+        this._destroyTVVideoPlayer();
         if (this.dom.answerCompareWrap) this.dom.answerCompareWrap.hidden = true;
         this.dom.spotDiffWrap.hidden = true;
         this.dom.multiImages.hidden = true;
@@ -1598,7 +1651,38 @@
         }
 
         // التحدي الصوتي المتزامن (Audio Challenge — Pack 12: بدون عرض اسم الملف أو الرابط!)
-        if (qv.visualType === "audio" && qv.audioChallenge && qv.audioChallenge.hasAudio) {
+        if (qv.visualType === "video" && qv.videoScene && window.AlMaidanVideoScenePlayer) {
+          this.dom.qSingleMedia.hidden = true;
+          this.dom.spotDiffWrap.hidden = true;
+          this.dom.multiImages.hidden = true;
+          if (this.dom.audioStage) this.dom.audioStage.hidden = true;
+          if (window.SeenJeemAudioChallenge && window.SeenJeemAudioChallenge.getState().hasAudio) {
+            window.SeenJeemAudioChallenge.stop();
+          }
+          if (this.dom.videoStage) {
+            this.dom.videoStage.hidden = false;
+            if (isNewQuestionStage || !this._tvVideoPlayer) {
+              this._destroyTVVideoPlayer();
+              this._tvVideoQuestionId = qv.questionId || "";
+              this._tvVideoConfig = { ...qv.videoScene };
+              this._tvVideoPlayer = window.AlMaidanVideoScenePlayer.mount(this.dom.videoStage, {
+                ...qv.videoScene,
+                isTvMode: true,
+                autoplay: !qv.answerRevealed,
+                muted: false
+              });
+            } else if (qv.answerRevealed && qv.videoScene.revealEndTime && this._tvVideoConfig && !this._tvVideoConfig.revealEndTime) {
+              // تحديث revealEndTime بعد كشف الإجابة دون مقاطعة المشغّل
+              this._tvVideoConfig.revealEndTime = qv.videoScene.revealEndTime;
+              this._tvVideoConfig.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment);
+              if (this._tvVideoPlayer && this._tvVideoPlayer.config) {
+                this._tvVideoPlayer.config.revealEndTime = qv.videoScene.revealEndTime;
+                this._tvVideoPlayer.config.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment);
+              }
+            }
+          }
+        } else if (qv.visualType === "audio" && qv.audioChallenge && qv.audioChallenge.hasAudio) {
+          this._destroyTVVideoPlayer();
           this.dom.qSingleMedia.hidden = true;
           this.dom.spotDiffWrap.hidden = true;
           this.dom.multiImages.hidden = true;
@@ -1623,6 +1707,7 @@
             }
           }
         } else {
+          this._destroyTVVideoPlayer();
           if (this.dom.audioStage) this.dom.audioStage.hidden = true;
           if (window.SeenJeemAudioChallenge && window.SeenJeemAudioChallenge.getState().hasAudio) {
             window.SeenJeemAudioChallenge.stop();

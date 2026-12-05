@@ -36,6 +36,38 @@
     ...PLATFORM_GROUPS.map((g) => ({ label: g.label, url: g.cover }))
   ]);
 
+  const QUESTION_VISUAL_TYPES = Object.freeze([
+    { id: "normal", label: "📝 نصي / صورة عادية (normal)" },
+    { id: "video", label: "🎬 فيديو مشهد (video)" },
+    { id: "blur", label: "🌫️ صورة مغبّشة (blur)" },
+    { id: "zoom", label: "🔎 صورة مُقرّبة (zoom)" },
+    { id: "memory", label: "🧠 اختبار الذاكرة (memory)" },
+    { id: "differences", label: "🔍 أوجد الفروقات (differences)" },
+    { id: "multi-image", label: "🔗 اربط الصور (multi-image)" },
+    { id: "audio", label: "🎵 تحدي صوتي (audio)" },
+    { id: "invert", label: "🎨 ألوان معكوسة (invert)" },
+    { id: "silhouette", label: "👤 تحدي الظل (silhouette)" }
+  ]);
+
+  function extractYouTubeIdSafe(rawVal) {
+    if (
+      window.AlMaidanVideoScenePlayer &&
+      typeof window.AlMaidanVideoScenePlayer.extractYouTubeId === "function"
+    ) {
+      return window.AlMaidanVideoScenePlayer.extractYouTubeId(rawVal);
+    }
+    if (
+      window.SeenJeemSheetSanitizer &&
+      typeof window.SeenJeemSheetSanitizer.extractYouTubeVideoId === "function"
+    ) {
+      return window.SeenJeemSheetSanitizer.extractYouTubeVideoId(rawVal);
+    }
+    const str = String(rawVal || "").trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    const m = str.match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([a-zA-Z0-9_-]{11})/i);
+    return m && m[1] ? m[1] : "";
+  }
+
   function escapeHtml(str) {
     return String(str === null || str === undefined ? "" : str)
       .replace(/&/g, "&amp;")
@@ -338,6 +370,26 @@
         error: "",
         publishResult: null // { bankVersion, noChanges, totalBatches, totalUploadedItems, summary, fileNames, publishedAt }
       };
+      this._mediaLib = {
+        items: [],
+        loaded: false,
+        loading: false,
+        typeFilter: "all", // "all" | "image" | "video"
+        catFilter: "all",
+        search: "",
+        uploadCategoryId: "movies-series",
+        uploadTitle: "",
+        uploadTags: "",
+        pendingFile: null,
+        oversizedWarning: "",
+        uploading: false,
+        progress: null, // { percent, label }
+        error: "",
+        previewItem: null
+      };
+      this._mediaPicker = null; // { mediaType: "all"|"image"|"video", categoryId, search, typeFilter, onSelect }
+      this._trimPreview = null; // { config, controller }
+      this._quickUploadBusyKey = "";
     }
 
     _ensureRoot() {
@@ -376,6 +428,9 @@
     }
 
     close({ reopenDash = false } = {}) {
+      this._closeTrimPreview();
+      this._mediaPicker = null;
+      if (this._mediaLib) this._mediaLib.previewItem = null;
       this._open = false;
       this._editing = null;
       if (this._el) {
@@ -558,14 +613,56 @@
       if (urlInp && urlInp.value.trim()) d.coverPhoto = urlInp.value.trim();
 
       const qs = Array.isArray(d.questions) ? d.questions : [];
+      const numericQFields = new Set([
+        "points",
+        "blurLevel",
+        "zoomLevel",
+        "memorySeconds",
+        "differencesCount",
+        "audioStart",
+        "audioEnd",
+        "startTime",
+        "endTime",
+        "revealEndTime"
+      ]);
       this._el.querySelectorAll("[data-cap-q-field]").forEach((inp) => {
         const idx = Number(inp.dataset.qIdx);
         const field = inp.dataset.capQField;
         if (!qs[idx]) return;
-        const nextVal = field === "points" ? Number(inp.value) || 200 : inp.value.trim();
-        if (qs[idx][field] !== nextVal) {
-          qs[idx][field] = nextVal;
+        let nextVal;
+        if (inp.type === "checkbox") {
+          nextVal = Boolean(inp.checked);
+        } else if (field === "points") {
+          nextVal = Number(inp.value) || 200;
+        } else if (numericQFields.has(field)) {
+          const raw = String(inp.value || "").trim();
+          nextVal = raw === "" ? undefined : Number.isFinite(Number(raw)) ? Number(raw) : undefined;
+        } else if (field === "images") {
+          const arr = String(inp.value || "")
+            .split(/\r?\n|\|/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          nextVal = arr.length > 0 ? arr : undefined;
+        } else {
+          nextVal = String(inp.value || "").trim();
+        }
+        const prevSig = Array.isArray(qs[idx][field]) ? qs[idx][field].join("|") : qs[idx][field];
+        const nextSig = Array.isArray(nextVal) ? nextVal.join("|") : nextVal;
+        if (prevSig !== nextSig) {
+          if (nextVal === undefined) {
+            delete qs[idx][field];
+          } else {
+            qs[idx][field] = nextVal;
+          }
           qs[idx]._dirty = true;
+        }
+        // استخراج تلقائي لمعرّف يوتيوب عند إدخال أي رابط يوتيوب في حقل videoId
+        if (field === "videoId" && typeof nextVal === "string" && nextVal) {
+          const extracted = extractYouTubeIdSafe(nextVal);
+          if (extracted && extracted !== qs[idx].videoId) {
+            qs[idx].videoId = extracted;
+            qs[idx]._dirty = true;
+          }
         }
       });
       this._el.querySelectorAll("[data-cap-feud-text]").forEach((inp) => {
@@ -621,6 +718,28 @@
         qs.forEach((q, idx) => {
           if (!String(q.question || "").trim()) issues.push(`السؤال #${idx + 1}: نص السؤال فارغ.`);
           if (!String(q.answer || "").trim()) issues.push(`السؤال #${idx + 1}: نص الإجابة فارغ.`);
+          if (String(q.visualType || "").toLowerCase() === "video") {
+            const vType = String(q.videoType || "").toLowerCase() === "youtube" ? "youtube" : "mp4";
+            if (vType === "youtube" && !extractYouTubeIdSafe(q.videoId || q.videoUrl || "")) {
+              issues.push(`السؤال #${idx + 1}: يرجى إدخال رابط أو معرّف يوتيوب صالح.`);
+            }
+            if (vType === "mp4" && !String(q.videoUrl || "").trim()) {
+              issues.push(`السؤال #${idx + 1}: يرجى اختيار فيديو من المكتبة أو إدخال رابط MP4.`);
+            }
+            const st = Number(q.startTime || 0);
+            if (q.endTime !== undefined && q.endTime !== "" && Number(q.endTime) <= st) {
+              issues.push(`السؤال #${idx + 1}: ثانية التوقف (endTime) يجب أن تكون أكبر من ثانية البداية (startTime).`);
+            }
+            if (
+              q.revealEndTime !== undefined &&
+              q.revealEndTime !== "" &&
+              q.endTime !== undefined &&
+              q.endTime !== "" &&
+              Number(q.revealEndTime) <= Number(q.endTime)
+            ) {
+              issues.push(`السؤال #${idx + 1}: ثانية تكملة المشهد (revealEndTime) يجب أن تكون أكبر من ثانية التوقف (endTime).`);
+            }
+          }
         });
       }
       return { ok: issues.length === 0, issues };
@@ -658,6 +777,8 @@
       let mainBody = "";
       if (this._editing) {
         mainBody = this._buildEditorHtml();
+      } else if (this._tab === "mediaLibrary") {
+        mainBody = this._buildTabsHeaderHtml(officialList, pendingList, publishedList) + this._buildMediaLibraryHtml();
       } else if (this._tab === "aiImport") {
         mainBody = this._buildTabsHeaderHtml(officialList, pendingList, publishedList) + this._buildAdminAiImportHtml();
       } else if (this._tab === "bankSync") {
@@ -700,6 +821,9 @@
       this._bindGlobalEvents();
       if (this._editing) {
         this._bindEditorEvents();
+      } else if (this._tab === "mediaLibrary") {
+        this._bindTopTabsEvents();
+        this._bindMediaLibraryEvents();
       } else if (this._tab === "aiImport") {
         this._bindTopTabsEvents();
         this._bindAdminAiImportEvents();
@@ -713,11 +837,15 @@
     }
 
     _buildTabsHeaderHtml(officialList, pendingList, publishedList) {
+      const mlCount = Array.isArray(this._mediaLib.items) ? this._mediaLib.items.length : 0;
       return `
         <div class="cap-controls-bar" style="margin-bottom:14px;">
           <div class="cap-tabs" role="tablist">
             <button type="button" class="cap-tab${this._tab === "official" ? " active" : ""}" data-cap-tab="official">
               📚 جميع الفئات الرسمية (${officialList.length})
+            </button>
+            <button type="button" class="cap-tab${this._tab === "mediaLibrary" ? " active" : ""}" data-cap-tab="mediaLibrary">
+              📁 مكتبة الوسائط ${mlCount > 0 ? `(${mlCount})` : ""}
             </button>
             <button type="button" class="cap-tab${this._tab === "bankSync" ? " active" : ""}" data-cap-tab="bankSync">
               ☁️ رفع ومزامنة taaleelah-bank.json
@@ -734,6 +862,770 @@
           </div>
         </div>
       `;
+    }
+
+    async _ensureMediaLibraryLoaded(forceRefresh = false) {
+      const mlSvc = window.AlMaidanMediaLibrary;
+      if (!mlSvc) return [];
+      const ml = this._mediaLib;
+      if (!forceRefresh && ml.loaded && !ml.loading) return ml.items;
+      ml.loading = true;
+      ml.error = "";
+      if (this._tab === "mediaLibrary" && this._open) this._render();
+      try {
+        ml.items = await mlSvc.listMedia({ forceRefresh });
+        ml.loaded = true;
+      } catch (err) {
+        ml.error = (err && err.message) || "تعذّر تحميل مكتبة الوسائط.";
+      } finally {
+        ml.loading = false;
+        if (this._tab === "mediaLibrary" && this._open) this._render();
+      }
+      return ml.items;
+    }
+
+    _getMediaCategoryOptions() {
+      const seen = new Set();
+      const opts = [
+        { id: "general", label: "📁 عام (general)" },
+        { id: "movies-series", label: "🎬 أفلام ومسلسلات (movies-series)" }
+      ];
+      seen.add("general");
+      seen.add("movies-series");
+      (this._official || []).forEach((c) => {
+        if (!c || !c.id || seen.has(c.id)) return;
+        seen.add(c.id);
+        opts.push({ id: c.id, label: `${c.icon || "🎯"} ${c.categoryName || c.id}` });
+      });
+      return opts;
+    }
+
+    _buildMediaLibraryHtml() {
+      const mlSvc = window.AlMaidanMediaLibrary;
+      const ml = this._mediaLib;
+      const catOpts = this._getMediaCategoryOptions();
+      const qNorm = String(ml.search || "").trim().toLowerCase();
+      const filtered = (ml.items || []).filter((item) => {
+        if (ml.typeFilter !== "all" && item.type !== ml.typeFilter) return false;
+        if (ml.catFilter !== "all" && item.categoryId !== ml.catFilter) return false;
+        if (qNorm) {
+          const hay = [item.title, item.categoryId, item.id, ...(Array.isArray(item.tags) ? item.tags : [])]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(qNorm)) return false;
+        }
+        return true;
+      });
+
+      const imgCount = (ml.items || []).filter((x) => x.type === "image").length;
+      const vidCount = (ml.items || []).filter((x) => x.type === "video").length;
+
+      return `
+        <div class="cap-panel cap-medialib-panel">
+          <div class="cap-medialib-head">
+            <div>
+              <h3 class="cap-panel-title" style="margin-bottom:4px;">📁 مكتبة وسائط اللعبة الدائمة (Firebase Storage + Local Assets)</h3>
+              <p class="platform-muted-note" style="margin:0;">
+                ارفع الصور (تُضغط تلقائياً إلى WebP بعرض أقصى 1280px) ومقاطع الفيديو (MP4 / WebM مع استخراج صورة مصغّرة تلقائياً) لتعمل دائماً لدى جميع اللاعبين، وربطها مباشرة بأي سؤال.
+              </p>
+            </div>
+            <div class="cap-banksync-meta-pills">
+              <span class="admin-pill-badge">📦 الإجمالي: ${(ml.items || []).length}</span>
+              <span class="admin-pill-badge">🖼️ صور: ${imgCount}</span>
+              <span class="admin-pill-badge is-live">🎬 فيديوهات: ${vidCount}</span>
+              <button type="button" id="cap-ml-refresh" class="btn btn-secondary btn-xs" ${ml.loading ? "disabled" : ""}>🔄 تحديث المكتبة</button>
+            </div>
+          </div>
+
+          <!-- منطقة الرفع بالسحب والإفلات -->
+          <div class="cap-ml-upload-card">
+            <div class="cap-ml-upload-meta-grid">
+              <div class="platform-field">
+                <label class="input-label">📂 الفئة المرتبطة:</label>
+                <select id="cap-ml-up-cat" class="text-input">
+                  ${catOpts
+                    .map(
+                      (c) =>
+                        `<option value="${escapeHtml(c.id)}"${ml.uploadCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.label)}</option>`
+                    )
+                    .join("")}
+                </select>
+              </div>
+              <div class="platform-field">
+                <label class="input-label">🏷️ عنوان الوسيط (اختياري — يُؤخذ من اسم الملف تلقائياً):</label>
+                <input type="text" id="cap-ml-up-title" class="text-input" maxlength="100" placeholder="مثال: مشهد عادل إمام - مدرسة المشاغبين" value="${escapeHtml(ml.uploadTitle)}" />
+              </div>
+              <div class="platform-field">
+                <label class="input-label">🔖 وسوم للبحث السريع (مفصولة بفاصلة):</label>
+                <input type="text" id="cap-ml-up-tags" class="text-input" maxlength="140" placeholder="مسلسلات، كوميديا، مصر" value="${escapeHtml(ml.uploadTags)}" />
+              </div>
+            </div>
+
+            <div class="cap-banksync-upload-box cap-ml-dropzone" id="cap-ml-dropzone">
+              <div class="cap-banksync-upload-icon">☁️</div>
+              <div class="cap-banksync-upload-copy">
+                <strong>اسحب وأفلت صورة أو مقطع فيديو هنا للرفع الدائم</strong>
+                <span>الصور (PNG / JPG / WebP) تُضغط تلقائياً لـ WebP (1280px) • الفيديو (MP4 / WebM) يُستخرج له Thumbnail تلقائياً.</span>
+              </div>
+              <label for="cap-ml-file-input" class="btn btn-primary btn-sm cpb-file-label${ml.uploading ? " is-disabled" : ""}">
+                ${ml.uploading ? "⏳ جاري الرفع..." : "⬆️ اختيار ملف صورة أو فيديو"}
+              </label>
+              <input type="file" id="cap-ml-file-input" accept="image/*,video/mp4,video/webm,.mp4,.webm" hidden ${ml.uploading ? "disabled" : ""} />
+            </div>
+
+            ${
+              ml.oversizedWarning
+                ? `<div class="cap-ml-warn-box" role="alert">
+                     <div>
+                       <strong>⚠️ تنبيه حجم الفيديو:</strong>
+                       <span>${escapeHtml(ml.oversizedWarning)}</span>
+                     </div>
+                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                       <button type="button" id="cap-ml-confirm-oversized" class="btn btn-amber btn-xs" ${ml.uploading ? "disabled" : ""}>⬆️ متابعة الرفع على أي حال</button>
+                       <button type="button" id="cap-ml-cancel-oversized" class="btn btn-ghost btn-xs">✕ إلغاء</button>
+                     </div>
+                   </div>`
+                : ""
+            }
+
+            ${
+              ml.uploading && ml.progress
+                ? `<div class="cap-banksync-progress-card" id="cap-ml-progress-card" aria-live="polite" style="margin-top:12px;">
+                     <div class="cap-banksync-progress-top">
+                       <span id="cap-ml-progress-label">${escapeHtml(ml.progress.label || "جاري الرفع...")}</span>
+                       <strong id="cap-ml-progress-pct">${Number(ml.progress.percent) || 0}%</strong>
+                     </div>
+                     <div class="cap-banksync-progress-track">
+                       <div class="cap-banksync-progress-fill" id="cap-ml-progress-fill" style="width:${Math.min(100, Math.max(2, Number(ml.progress.percent) || 0))}%"></div>
+                     </div>
+                   </div>`
+                : ""
+            }
+
+            ${
+              ml.error
+                ? `<div class="cap-banksync-error-box" style="margin-top:12px;" role="alert">
+                     <strong>🚨 خطأ في مكتبة الوسائط</strong>
+                     <p>${escapeHtml(ml.error)}</p>
+                   </div>`
+                : ""
+            }
+          </div>
+
+          <!-- شريط الفلترة والبحث -->
+          <div class="cap-ml-filter-bar">
+            <div class="cap-ml-type-pills" role="group" aria-label="فلتر نوع الوسائط">
+              <button type="button" class="btn ${ml.typeFilter === "all" ? "btn-primary" : "btn-secondary"} btn-xs" data-ml-type="all">الكل (${(ml.items || []).length})</button>
+              <button type="button" class="btn ${ml.typeFilter === "image" ? "btn-primary" : "btn-secondary"} btn-xs" data-ml-type="image">🖼️ صور (${imgCount})</button>
+              <button type="button" class="btn ${ml.typeFilter === "video" ? "btn-primary" : "btn-secondary"} btn-xs" data-ml-type="video">🎬 فيديوهات (${vidCount})</button>
+            </div>
+            <select id="cap-ml-cat-filter" class="text-input" style="max-width:230px;">
+              <option value="all"${ml.catFilter === "all" ? " selected" : ""}>📂 كل الفئات</option>
+              ${catOpts
+                .map(
+                  (c) =>
+                    `<option value="${escapeHtml(c.id)}"${ml.catFilter === c.id ? " selected" : ""}>${escapeHtml(c.label)}</option>`
+                )
+                .join("")}
+            </select>
+            <input type="search" id="cap-ml-search" class="text-input" placeholder="🔍 بحث بالعنوان أو الوسوم..." value="${escapeHtml(ml.search)}" />
+          </div>
+
+          <!-- شبكة عرض الوسائط -->
+          ${
+            ml.loading
+              ? `<div class="platform-empty-box" style="padding:36px;">⏳ جاري تحميل مكتبة الوسائط من Firebase والمجلد المحلي...</div>`
+              : filtered.length === 0
+                ? `<div class="platform-empty-box" style="padding:36px;">لا توجد وسائط مطابقة حالياً — اسحب صورة أو مقطع فيديو أعلاه للرفع الدائم.</div>`
+                : `<div class="cap-ml-grid">
+                    ${filtered
+                      .map((item) => {
+                        const isVid = item.type === "video";
+                        const thumb = item.thumbnailUrl || (isVid ? "" : item.url);
+                        const sizeStr = mlSvc ? mlSvc.formatBytes(item.sizeBytes) : "";
+                        const durStr = isVid && item.durationSec > 0 && mlSvc ? mlSvc.formatDuration(item.durationSec) : "";
+                        const isLocal = item.source === "local";
+                        return `
+                          <article class="cap-ml-card">
+                            <div class="cap-ml-thumb" data-ml-preview="${escapeHtml(item.id)}" role="button" tabindex="0" title="معاينة">
+                              ${
+                                thumb
+                                  ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+                                  : `<div class="cap-ml-thumb-placeholder">${isVid ? "🎬" : "🖼️"}</div>`
+                              }
+                              <span class="cap-ml-badge-type ${isVid ? "is-vid" : "is-img"}">${isVid ? "🎬 فيديو" : "🖼️ صورة"}</span>
+                              ${durStr ? `<span class="cap-ml-badge-dur">${escapeHtml(durStr)}</span>` : ""}
+                              <span class="cap-ml-badge-src ${isLocal ? "is-local" : "is-cloud"}">${isLocal ? "💾 محلي" : "☁️ سحابي"}</span>
+                            </div>
+                            <div class="cap-ml-card-body">
+                              <strong class="cap-ml-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</strong>
+                              <div class="cap-ml-card-meta">
+                                <span>📂 ${escapeHtml(item.categoryId || "general")}</span>
+                                ${sizeStr ? `<span>• ${escapeHtml(sizeStr)}</span>` : ""}
+                              </div>
+                              ${
+                                Array.isArray(item.tags) && item.tags.length > 0
+                                  ? `<div class="cap-ml-tags">${item.tags
+                                      .slice(0, 4)
+                                      .map((t) => `<span class="cap-ml-tag">#${escapeHtml(t)}</span>`)
+                                      .join("")}</div>`
+                                  : ""
+                              }
+                              <div class="cap-ml-card-actions">
+                                <button type="button" class="btn btn-secondary btn-xxs" data-ml-preview="${escapeHtml(item.id)}">👁️ معاينة</button>
+                                <button type="button" class="btn btn-gold-outline btn-xxs" data-ml-copy="${escapeHtml(item.id)}">📋 نسخ الرابط</button>
+                                ${
+                                  isLocal
+                                    ? `<span class="platform-muted-note" style="font-size:0.72rem;">ملف مشروع</span>`
+                                    : `<button type="button" class="btn btn-danger-outline btn-xxs" data-ml-delete="${escapeHtml(item.id)}">🗑️ حذف</button>`
+                                }
+                              </div>
+                            </div>
+                          </article>
+                        `;
+                      })
+                      .join("")}
+                  </div>`
+          }
+        </div>
+      `;
+    }
+
+    _bindMediaLibraryEvents() {
+      const mlSvc = window.AlMaidanMediaLibrary;
+      const ml = this._mediaLib;
+      if (!this._el || !mlSvc) return;
+
+      if (!ml.loaded && !ml.loading) {
+        this._ensureMediaLibraryLoaded(false);
+      }
+
+      const startUpload = async (file) => {
+        if (!file || ml.uploading) return;
+        const titleInp = this._el.querySelector("#cap-ml-up-title");
+        const catSel = this._el.querySelector("#cap-ml-up-cat");
+        const tagsInp = this._el.querySelector("#cap-ml-up-tags");
+        if (titleInp) ml.uploadTitle = titleInp.value.trim();
+        if (catSel) ml.uploadCategoryId = catSel.value || "general";
+        if (tagsInp) ml.uploadTags = tagsInp.value.trim();
+
+        ml.uploading = true;
+        ml.oversizedWarning = "";
+        ml.pendingFile = null;
+        ml.error = "";
+        ml.progress = { percent: 3, label: "⏳ جاري تحضير الملف للرفع..." };
+        this._render();
+
+        try {
+          const uploaded = await mlSvc.uploadMedia({
+            file,
+            title: ml.uploadTitle,
+            categoryId: ml.uploadCategoryId,
+            tags: ml.uploadTags,
+            onProgress: (prog) => {
+              ml.progress = prog;
+              const lbl = this._el && this._el.querySelector("#cap-ml-progress-label");
+              const pct = this._el && this._el.querySelector("#cap-ml-progress-pct");
+              const fill = this._el && this._el.querySelector("#cap-ml-progress-fill");
+              if (lbl) lbl.textContent = prog.label || "";
+              if (pct) pct.textContent = `${Number(prog.percent) || 0}%`;
+              if (fill) fill.style.width = `${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%`;
+            }
+          });
+          ml.items = [uploaded, ...(ml.items || []).filter((x) => x.id !== uploaded.id)];
+          ml.loaded = true;
+          ml.uploadTitle = "";
+          ml.uploadTags = "";
+          showToast(`✅ تم رفع «${uploaded.title}» إلى مكتبة اللعبة بنجاح!`, "success");
+        } catch (err) {
+          ml.error = (err && err.message) || "تعذّر رفع الملف.";
+          showToast("❌ فشل رفع الملف إلى مكتبة الوسائط.", "error");
+        } finally {
+          ml.uploading = false;
+          ml.progress = null;
+          this._render();
+        }
+      };
+
+      const handleChosenFile = (file) => {
+        if (!file) return;
+        const type = mlSvc.detectMediaType(file);
+        if (!type) {
+          ml.error = "صيغة الملف غير مدعومة. اختر صورة (PNG/JPG/WebP) أو فيديو (MP4/WebM).";
+          this._render();
+          return;
+        }
+        ml.error = "";
+        if (mlSvc.isOversizedVideo(file)) {
+          ml.pendingFile = file;
+          ml.oversizedWarning = `حجم هذا الفيديو (${mlSvc.formatBytes(file.size)}) أكبر من 10MB — يُنصح بضغطه ليكون أسرع على جوالات اللاعبين، أو يمكنك متابعة الرفع.`;
+          this._render();
+          return;
+        }
+        startUpload(file);
+      };
+
+      this._el.querySelector("#cap-ml-refresh")?.addEventListener("click", () => {
+        this._ensureMediaLibraryLoaded(true);
+      });
+      this._el.querySelector("#cap-ml-up-cat")?.addEventListener("change", (e) => {
+        ml.uploadCategoryId = e.target.value;
+      });
+      this._el.querySelector("#cap-ml-up-title")?.addEventListener("input", (e) => {
+        ml.uploadTitle = e.target.value;
+      });
+      this._el.querySelector("#cap-ml-up-tags")?.addEventListener("input", (e) => {
+        ml.uploadTags = e.target.value;
+      });
+
+      const fileInp = this._el.querySelector("#cap-ml-file-input");
+      fileInp?.addEventListener("change", () => {
+        if (fileInp.files && fileInp.files[0]) {
+          handleChosenFile(fileInp.files[0]);
+          fileInp.value = "";
+        }
+      });
+
+      const dropzone = this._el.querySelector("#cap-ml-dropzone");
+      if (dropzone) {
+        dropzone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+        dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-dragover"));
+        dropzone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("is-dragover");
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleChosenFile(e.dataTransfer.files[0]);
+          }
+        });
+      }
+
+      this._el.querySelector("#cap-ml-confirm-oversized")?.addEventListener("click", () => {
+        if (ml.pendingFile) startUpload(ml.pendingFile);
+      });
+      this._el.querySelector("#cap-ml-cancel-oversized")?.addEventListener("click", () => {
+        ml.pendingFile = null;
+        ml.oversizedWarning = "";
+        this._render();
+      });
+
+      this._el.querySelectorAll("[data-ml-type]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          ml.typeFilter = btn.dataset.mlType || "all";
+          this._render();
+        });
+      });
+
+      this._el.querySelector("#cap-ml-cat-filter")?.addEventListener("change", (e) => {
+        ml.catFilter = e.target.value || "all";
+        this._render();
+      });
+
+      this._el.querySelector("#cap-ml-search")?.addEventListener("input", (e) => {
+        ml.search = e.target.value;
+        this._render();
+        const inp = this._el.querySelector("#cap-ml-search");
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      });
+
+      this._el.querySelectorAll("[data-ml-preview]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = (ml.items || []).find((x) => x.id === btn.dataset.mlPreview);
+          if (item) this._openStandaloneMediaPreview(item);
+        });
+      });
+
+      this._el.querySelectorAll("[data-ml-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const item = (ml.items || []).find((x) => x.id === btn.dataset.mlCopy);
+          if (!item) return;
+          try {
+            await navigator.clipboard.writeText(item.url);
+            showToast("📋 تم نسخ رابط الوسيط بنجاح!", "success");
+          } catch (_e) {
+            window.prompt("انسخ الرابط:", item.url);
+          }
+        });
+      });
+
+      this._el.querySelectorAll("[data-ml-delete]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const item = (ml.items || []).find((x) => x.id === btn.dataset.mlDelete);
+          if (!item) return;
+          const usages = mlSvc.findMediaUsages(item);
+          let confirmMsg = `هل أنت متأكد من حذف «${item.title}» نهائياً من Firebase Storage وقاعدة البيانات؟`;
+          if (usages.length > 0) {
+            const sample = usages
+              .slice(0, 4)
+              .map((u) => `• [${u.categoryName}] ${u.questionText || u.questionId}`)
+              .join("\n");
+            confirmMsg = `⚠️ تحذير: هذا الملف مستخدم حالياً في ${usages.length} سؤال!\n\n${sample}${
+              usages.length > 4 ? `\n...وغيرها (${usages.length - 4})` : ""
+            }\n\nإذا حذفته سيتوقف عن العمل في هذه الأسئلة. هل تريد المتابعة والحذف نهائياً؟`;
+          }
+          if (!window.confirm(confirmMsg)) return;
+          btn.disabled = true;
+          try {
+            await mlSvc.deleteMedia(item);
+            ml.items = (ml.items || []).filter((x) => x.id !== item.id);
+            showToast("🗑️ تم حذف الملف من المكتبة وFirebase Storage.", "info");
+            this._render();
+          } catch (err) {
+            btn.disabled = false;
+            ml.error = (err && err.message) || "تعذّر حذف الملف.";
+            this._render();
+          }
+        });
+      });
+    }
+
+    _openStandaloneMediaPreview(item) {
+      if (!item) return;
+      const existing = document.getElementById("almaidan-ml-preview-overlay");
+      if (existing) existing.remove();
+
+      const overlay = document.createElement("div");
+      overlay.id = "almaidan-ml-preview-overlay";
+      overlay.className = "cap-submodal-overlay open";
+      overlay.innerHTML = `
+        <div class="cap-submodal-card cap-submodal-md" role="dialog" aria-modal="true" aria-label="معاينة الوسيط">
+          <div class="cap-submodal-head">
+            <strong>${item.type === "video" ? "🎬" : "🖼️"} ${escapeHtml(item.title)}</strong>
+            <button type="button" class="q-modal-close-btn" id="ml-prev-close" aria-label="إغلاق">✕</button>
+          </div>
+          <div class="cap-submodal-body">
+            ${
+              item.type === "video"
+                ? `<video class="cap-ml-preview-video" src="${escapeHtml(item.url)}" controls playsinline autoplay></video>`
+                : `<img class="cap-ml-preview-img" src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" />`
+            }
+            <div class="cap-ml-preview-meta">
+              <code>${escapeHtml(item.url)}</code>
+              <button type="button" class="btn btn-gold-outline btn-xs" id="ml-prev-copy">📋 نسخ الرابط</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const close = () => {
+        const vid = overlay.querySelector("video");
+        if (vid) {
+          try {
+            vid.pause();
+            vid.removeAttribute("src");
+          } catch (_e) {}
+        }
+        overlay.remove();
+      };
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) close();
+      });
+      overlay.querySelector("#ml-prev-close")?.addEventListener("click", close);
+      overlay.querySelector("#ml-prev-copy")?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(item.url);
+          showToast("📋 تم نسخ الرابط!", "success");
+        } catch (_e) {}
+      });
+      document.body.appendChild(overlay);
+    }
+
+    /**
+     * نافذة منبثقة عامة لاختيار أي صورة أو فيديو من «مكتبة اللعبة» بنقرة واحدة
+     * (تعمل من داخل محرّر الأسئلة الرسمي ومن داخل المحرّر المحلي localBankEditor.js)
+     */
+    async openMediaPicker({ mediaType = "all", categoryId = "", onSelect = null } = {}) {
+      const mlSvc = window.AlMaidanMediaLibrary;
+      if (!mlSvc) {
+        showToast("وحدة مكتبة الوسائط غير متوفرة.", "error");
+        return;
+      }
+      const existing = document.getElementById("almaidan-ml-picker-overlay");
+      if (existing) existing.remove();
+
+      const overlay = document.createElement("div");
+      overlay.id = "almaidan-ml-picker-overlay";
+      overlay.className = "cap-submodal-overlay open";
+      document.body.appendChild(overlay);
+
+      const pickerState = {
+        typeFilter: mediaType === "image" || mediaType === "video" ? mediaType : "all",
+        catFilter: "all",
+        search: "",
+        items: [],
+        loading: true
+      };
+
+      const close = () => overlay.remove();
+
+      const renderPicker = () => {
+        const qNorm = pickerState.search.trim().toLowerCase();
+        const filtered = (pickerState.items || []).filter((item) => {
+          if (pickerState.typeFilter !== "all" && item.type !== pickerState.typeFilter) return false;
+          if (pickerState.catFilter !== "all" && item.categoryId !== pickerState.catFilter) return false;
+          if (qNorm) {
+            const hay = [item.title, item.categoryId, ...(Array.isArray(item.tags) ? item.tags : [])]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(qNorm)) return false;
+          }
+          return true;
+        });
+
+        overlay.innerHTML = `
+          <div class="cap-submodal-card cap-submodal-lg" role="dialog" aria-modal="true" aria-label="اختر من مكتبة اللعبة">
+            <div class="cap-submodal-head">
+              <div>
+                <strong>📂 اختر من مكتبة اللعبة ${mediaType === "video" ? "(مقاطع فيديو)" : mediaType === "image" ? "(صور)" : ""}</strong>
+                <div class="platform-muted-note" style="font-size:0.78rem;">اضغط على أي ملف لربطه مباشرةً بالسؤال مع حفظ <code>mediaId</code> تلقائياً</div>
+              </div>
+              <button type="button" class="q-modal-close-btn" id="ml-pick-close" aria-label="إغلاق">✕</button>
+            </div>
+            <div class="cap-submodal-body">
+              <div class="cap-ml-filter-bar" style="margin-bottom:12px;">
+                ${
+                  mediaType === "all"
+                    ? `<div class="cap-ml-type-pills">
+                         <button type="button" class="btn ${pickerState.typeFilter === "all" ? "btn-primary" : "btn-secondary"} btn-xs" data-pick-type="all">الكل</button>
+                         <button type="button" class="btn ${pickerState.typeFilter === "image" ? "btn-primary" : "btn-secondary"} btn-xs" data-pick-type="image">🖼️ صور</button>
+                         <button type="button" class="btn ${pickerState.typeFilter === "video" ? "btn-primary" : "btn-secondary"} btn-xs" data-pick-type="video">🎬 فيديوهات</button>
+                       </div>`
+                    : ""
+                }
+                <input type="search" id="ml-pick-search" class="text-input" placeholder="🔍 بحث بالعنوان أو الوسم..." value="${escapeHtml(pickerState.search)}" />
+                <button type="button" id="ml-pick-refresh" class="btn btn-secondary btn-xs">🔄 تحديث</button>
+              </div>
+              ${
+                pickerState.loading
+                  ? `<div class="platform-empty-box" style="padding:30px;">⏳ جاري تحميل مكتبة الوسائط...</div>`
+                  : filtered.length === 0
+                    ? `<div class="platform-empty-box" style="padding:30px;">لا توجد ملفات مطابقة في المكتبة — يمكنك رفع ملف جديد مباشرة باستخدام زر «⬆️ رفع جديد للمكتبة».</div>`
+                    : `<div class="cap-ml-grid cap-ml-picker-grid">
+                        ${filtered
+                          .map((item) => {
+                            const isVid = item.type === "video";
+                            const thumb = item.thumbnailUrl || (isVid ? "" : item.url);
+                            const durStr = isVid && item.durationSec > 0 ? mlSvc.formatDuration(item.durationSec) : "";
+                            return `
+                              <button type="button" class="cap-ml-pick-item" data-pick-id="${escapeHtml(item.id)}">
+                                <div class="cap-ml-thumb">
+                                  ${
+                                    thumb
+                                      ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+                                      : `<div class="cap-ml-thumb-placeholder">${isVid ? "🎬" : "🖼️"}</div>`
+                                  }
+                                  <span class="cap-ml-badge-type ${isVid ? "is-vid" : "is-img"}">${isVid ? "🎬 فيديو" : "🖼️ صورة"}</span>
+                                  ${durStr ? `<span class="cap-ml-badge-dur">${escapeHtml(durStr)}</span>` : ""}
+                                </div>
+                                <div class="cap-ml-pick-meta">
+                                  <strong>${escapeHtml(item.title)}</strong>
+                                  <span>📂 ${escapeHtml(item.categoryId || "general")} • ${escapeHtml(mlSvc.formatBytes(item.sizeBytes))}</span>
+                                </div>
+                              </button>
+                            `;
+                          })
+                          .join("")}
+                      </div>`
+              }
+            </div>
+          </div>
+        `;
+
+        overlay.querySelector("#ml-pick-close")?.addEventListener("click", close);
+        overlay.querySelector("#ml-pick-refresh")?.addEventListener("click", async () => {
+          pickerState.loading = true;
+          renderPicker();
+          pickerState.items = await mlSvc.listMedia({ forceRefresh: true });
+          this._mediaLib.items = pickerState.items;
+          this._mediaLib.loaded = true;
+          pickerState.loading = false;
+          renderPicker();
+        });
+        overlay.querySelectorAll("[data-pick-type]").forEach((b) => {
+          b.addEventListener("click", () => {
+            pickerState.typeFilter = b.dataset.pickType || "all";
+            renderPicker();
+          });
+        });
+        overlay.querySelector("#ml-pick-search")?.addEventListener("input", (e) => {
+          pickerState.search = e.target.value;
+          renderPicker();
+          const inp = overlay.querySelector("#ml-pick-search");
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        });
+        overlay.querySelectorAll("[data-pick-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const picked = (pickerState.items || []).find((x) => x.id === btn.dataset.pickId);
+            if (picked && typeof onSelect === "function") {
+              onSelect(picked);
+            }
+            close();
+          });
+        });
+      };
+
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) close();
+      });
+
+      renderPicker();
+      try {
+        pickerState.items = await mlSvc.listMedia({ forceRefresh: false });
+        this._mediaLib.items = pickerState.items;
+        this._mediaLib.loaded = true;
+      } catch (_err) {
+        pickerState.items = [];
+      }
+      pickerState.loading = false;
+      renderPicker();
+    }
+
+    /**
+     * نافذة «معاينة القصّ» لاختبار startTime → endTime و revealEndTime قبل حفظ السؤال
+     */
+    openVideoTrimPreview(rawVideoConfig) {
+      const playerMod = window.AlMaidanVideoScenePlayer;
+      if (!playerMod) {
+        showToast("مشغّل الفيديو غير متوفر حالياً.", "error");
+        return;
+      }
+      this._closeTrimPreview();
+      const cfg = playerMod.resolveVideoConfig(rawVideoConfig || {});
+      if (cfg.videoType === "youtube" && !cfg.videoId) {
+        showToast("⚠️ يرجى إدخال رابط أو معرّف يوتيوب صالح أولاً لمعاينة القصّ.", "warning");
+        return;
+      }
+      if (cfg.videoType === "mp4" && !cfg.videoUrl) {
+        showToast("⚠️ يرجى اختيار فيديو من المكتبة أو إدخال رابط MP4 أولاً لمعاينة القصّ.", "warning");
+        return;
+      }
+
+      const overlay = document.createElement("div");
+      overlay.id = "almaidan-video-trim-overlay";
+      overlay.className = "cap-submodal-overlay open";
+      overlay.innerHTML = `
+        <div class="cap-submodal-card cap-submodal-md" role="dialog" aria-modal="true" aria-label="معاينة القصّ">
+          <div class="cap-submodal-head">
+            <div>
+              <strong>✂️ معاينة القصّ (${cfg.badgeIcon} ${cfg.badgeLabel})</strong>
+              <div class="platform-muted-note" style="font-size:0.78rem;">
+                المشهد: <strong>${playerMod.formatSeconds(cfg.startTime)}</strong> → <strong>${cfg.endTime !== null ? playerMod.formatSeconds(cfg.endTime) : "النهاية"}</strong>
+                ${cfg.hasRevealSegment ? ` • التكملة عند الكشف: <strong>${playerMod.formatSeconds(cfg.endTime)}</strong> → <strong>${playerMod.formatSeconds(cfg.revealEndTime)}</strong>` : ""}
+              </div>
+            </div>
+            <button type="button" class="q-modal-close-btn" id="trim-prev-close" aria-label="إغلاق">✕</button>
+          </div>
+          <div class="cap-submodal-body">
+            <div id="trim-prev-stage" class="video-scene-stage"></div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      const stage = overlay.querySelector("#trim-prev-stage");
+      const ctrl = playerMod.mount(stage, {
+        ...cfg,
+        isPreview: true,
+        maxReplays: Infinity,
+        autoplay: true,
+        muted: false
+      });
+
+      this._trimPreview = { overlay, controller: ctrl };
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this._closeTrimPreview();
+      });
+      overlay.querySelector("#trim-prev-close")?.addEventListener("click", () => this._closeTrimPreview());
+    }
+
+    _closeTrimPreview() {
+      if (this._trimPreview) {
+        try {
+          if (this._trimPreview.controller) this._trimPreview.controller.destroy();
+        } catch (_e) {}
+        try {
+          if (this._trimPreview.overlay) this._trimPreview.overlay.remove();
+        } catch (_e) {}
+        this._trimPreview = null;
+      }
+    }
+
+    /**
+     * رفع ملف جديد مباشرة إلى «مكتبة الوسائط» وربطه تلقائياً بالسؤال
+     */
+    triggerQuickUploadAndBind({ accept = "image/*", categoryId = "general", defaultTitle = "", onUploaded = null } = {}) {
+      const mlSvc = window.AlMaidanMediaLibrary;
+      if (!mlSvc) {
+        showToast("وحدة مكتبة الوسائط غير متوفرة.", "error");
+        return;
+      }
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = accept;
+      inp.style.display = "none";
+      document.body.appendChild(inp);
+
+      inp.addEventListener("change", async () => {
+        const file = inp.files && inp.files[0];
+        inp.remove();
+        if (!file) return;
+        if (mlSvc.isOversizedVideo(file)) {
+          const ok = window.confirm(
+            `⚠️ تنبيه: حجم الفيديو (${mlSvc.formatBytes(file.size)}) أكبر من 10MB.\nيُنصح بضغطه لتسريع التحميل على الموبايل.\nهل تريد المتابعة بالرفع المباشر؟`
+          );
+          if (!ok) return;
+        }
+
+        // شريط تقدّم عائم صغير أثناء الرفع المباشر من داخل السؤال
+        const toastEl = document.createElement("div");
+        toastEl.className = "cap-quick-upload-toast";
+        toastEl.innerHTML = `
+          <div class="cap-qu-head">
+            <span id="cap-qu-label">⏳ جاري الرفع إلى مكتبة اللعبة...</span>
+            <strong id="cap-qu-pct">5%</strong>
+          </div>
+          <div class="cap-banksync-progress-track">
+            <div class="cap-banksync-progress-fill" id="cap-qu-fill" style="width:5%"></div>
+          </div>
+        `;
+        document.body.appendChild(toastEl);
+
+        try {
+          const uploaded = await mlSvc.uploadMedia({
+            file,
+            title: defaultTitle || file.name.replace(/\.[^.]+$/, ""),
+            categoryId: categoryId || "general",
+            tags: categoryId || "",
+            onProgress: (prog) => {
+              const lbl = toastEl.querySelector("#cap-qu-label");
+              const pct = toastEl.querySelector("#cap-qu-pct");
+              const fill = toastEl.querySelector("#cap-qu-fill");
+              if (lbl) lbl.textContent = prog.label || "جاري الرفع...";
+              if (pct) pct.textContent = `${Number(prog.percent) || 0}%`;
+              if (fill) fill.style.width = `${Math.min(100, Math.max(4, Number(prog.percent) || 0))}%`;
+            }
+          });
+          this._mediaLib.items = [uploaded, ...(this._mediaLib.items || []).filter((x) => x.id !== uploaded.id)];
+          this._mediaLib.loaded = true;
+          showToast(`✅ تم رفع «${uploaded.title}» وربطه بالسؤال تلقائياً!`, "success");
+          if (typeof onUploaded === "function") onUploaded(uploaded);
+        } catch (err) {
+          showToast(`❌ ${(err && err.message) || "تعذّر الرفع إلى مكتبة اللعبة"}`, "error");
+        } finally {
+          setTimeout(() => toastEl.remove(), 350);
+        }
+      });
+
+      inp.click();
     }
 
     _buildBankSyncHtml() {
@@ -1401,14 +2293,28 @@
                     </div>
                   `;
                 }
+                const qVt = String(q.visualType || "normal").trim().toLowerCase() || "normal";
+                const qVType = String(q.videoType || "").trim().toLowerCase() === "youtube" ? "youtube" : "mp4";
+                const qVMode = String(q.videoMode || "").trim().toLowerCase() === "complete-scene" ? "complete-scene" : "scene-question";
+                const isVideoQ = qVt === "video";
+                const isMultiImgQ = qVt === "multi-image" || qVt === "spot-diff";
+                const extractedYtId = isVideoQ && qVType === "youtube" ? extractYouTubeIdSafe(q.videoId || q.videoUrl || "") : "";
+
                 return `
-                  <div class="cap-q-card">
+                  <div class="cap-q-card${isVideoQ ? " is-video-q-card" : ""}">
                     <div class="cap-q-head">
-                      <div style="display:flex;gap:8px;align-items:center;">
+                      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                         <strong>سؤال #${idx + 1}</strong>
                         ${q._isBase === false ? `<span class="cpb-ai-pill">مُضاف حياً</span>` : ""}
+                        ${isVideoQ ? `<span class="admin-pill-badge is-live">${qVMode === "complete-scene" ? "🎬 أكمل المشهد" : "🎥 سؤال على المشهد"}</span>` : ""}
+                        ${q.mediaId ? `<span class="admin-pill-badge" title="مرتبط بمكتبة الوسائط">📁 ${escapeHtml(q.mediaId)}</span>` : ""}
                       </div>
-                      <div style="display:flex;gap:6px;align-items:center;">
+                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <select class="text-input" style="width:auto;padding:4px 10px;" data-cap-q-field="visualType" data-cap-q-rerender="1" data-q-idx="${idx}" title="نوع السؤال البصري">
+                          ${QUESTION_VISUAL_TYPES.map(
+                            (opt) => `<option value="${escapeHtml(opt.id)}"${qVt === opt.id ? " selected" : ""}>${escapeHtml(opt.label)}</option>`
+                          ).join("")}
+                        </select>
                         ${
                           d.gameMode === "jeopardy"
                             ? `<select class="text-input" style="width:auto;padding:4px 10px;" data-cap-q-field="points" data-q-idx="${idx}">
@@ -1430,10 +2336,104 @@
                         <label class="input-label">الإجابة:</label>
                         <input type="text" class="text-input" data-cap-q-field="answer" data-q-idx="${idx}" value="${escapeHtml(q.answer || "")}" />
                       </div>
-                      <div>
-                        <label class="input-label">تلميح (اختياري):</label>
-                        <input type="text" class="text-input" data-cap-q-field="hint" data-q-idx="${idx}" value="${escapeHtml(q.hint || "")}" />
+                      <div class="cap-two-col">
+                        <div>
+                          <label class="input-label">تلميح (اختياري):</label>
+                          <input type="text" class="text-input" data-cap-q-field="hint" data-q-idx="${idx}" value="${escapeHtml(q.hint || "")}" />
+                        </div>
+                        <div>
+                          <label class="input-label">توضيح الإجابة (اختياري):</label>
+                          <input type="text" class="text-input" data-cap-q-field="explanation" data-q-idx="${idx}" value="${escapeHtml(q.explanation || "")}" />
+                        </div>
                       </div>
+
+                      ${
+                        isVideoQ
+                          ? `<div class="cap-q-video-box">
+                               <div class="cap-q-video-box-head">
+                                 <strong>🎬 إعدادات مشهد الفيديو (<code>visualType: "video"</code>)</strong>
+                                 <button type="button" class="btn btn-amber btn-xs" data-cap-q-trim-preview="${idx}">✂️ معاينة القصّ</button>
+                               </div>
+                               <div class="cap-two-col">
+                                 <div>
+                                   <label class="input-label">نمط المشهد (videoMode):</label>
+                                   <select class="text-input" data-cap-q-field="videoMode" data-cap-q-rerender="1" data-q-idx="${idx}">
+                                     <option value="complete-scene"${qVMode === "complete-scene" ? " selected" : ""}>🎬 أكمل المشهد (complete-scene)</option>
+                                     <option value="scene-question"${qVMode === "scene-question" ? " selected" : ""}>🎥 سؤال على المشهد (scene-question)</option>
+                                   </select>
+                                 </div>
+                                 <div>
+                                   <label class="input-label">مصدر الفيديو (videoType):</label>
+                                   <select class="text-input" data-cap-q-field="videoType" data-cap-q-rerender="1" data-q-idx="${idx}">
+                                     <option value="mp4"${qVType === "mp4" ? " selected" : ""}>📁 مكتبة اللعبة / رابط MP4</option>
+                                     <option value="youtube"${qVType === "youtube" ? " selected" : ""}>▶️ رابط يوتيوب (YouTube)</option>
+                                   </select>
+                                 </div>
+                               </div>
+
+                               ${
+                                 qVType === "mp4"
+                                   ? `<div class="cap-q-media-row">
+                                        <label class="input-label">رابط الفيديو المباشر أو من مكتبة اللعبة (videoUrl):</label>
+                                        <div class="cap-q-media-input-group">
+                                          <input type="text" class="text-input" dir="ltr" placeholder="https://... أو /assets/media/..." data-cap-q-field="videoUrl" data-q-idx="${idx}" value="${escapeHtml(q.videoUrl || "")}" />
+                                          <button type="button" class="btn btn-secondary btn-xs" data-cap-q-pick-media="${idx}" data-media-target="videoUrl" data-media-kind="video">📂 اختر من مكتبة اللعبة</button>
+                                          <button type="button" class="btn btn-primary btn-xs" data-cap-q-upload-media="${idx}" data-media-target="videoUrl" data-media-kind="video">⬆️ رفع جديد للمكتبة وربطه مباشرة</button>
+                                        </div>
+                                      </div>`
+                                   : `<div class="cap-q-media-row">
+                                        <label class="input-label">رابط يوتيوب أو معرّف الفيديو (videoId — يستخرج المعرّف تلقائياً من أي صيغة رابط):</label>
+                                        <div class="cap-q-media-input-group">
+                                          <input type="text" class="text-input" dir="ltr" placeholder="الصق أي رابط يوتيوب (watch?v= / youtu.be / shorts) أو المعرّف..." data-cap-q-field="videoId" data-cap-yt-extract="${idx}" data-q-idx="${idx}" value="${escapeHtml(q.videoId || "")}" />
+                                          <span class="admin-pill-badge${extractedYtId ? " is-live" : ""}" id="cap-yt-id-badge-${idx}">${extractedYtId ? `✅ ID: ${escapeHtml(extractedYtId)}` : "بانتظار رابط يوتيوب"}</span>
+                                        </div>
+                                      </div>`
+                               }
+
+                               <div class="cap-q-timing-grid">
+                                 <div>
+                                   <label class="input-label">⏱️ بداية المقطع بالثواني (startTime):</label>
+                                   <input type="number" class="text-input" min="0" step="0.5" placeholder="مثال: 42" data-cap-q-field="startTime" data-q-idx="${idx}" value="${q.startTime !== undefined && q.startTime !== null ? escapeHtml(q.startTime) : 0}" />
+                                 </div>
+                                 <div>
+                                   <label class="input-label">⏹️ توقّف قبل الإجابة (endTime):</label>
+                                   <input type="number" class="text-input" min="1" step="0.5" placeholder="مثال: 56" data-cap-q-field="endTime" data-q-idx="${idx}" value="${q.endTime !== undefined && q.endTime !== null ? escapeHtml(q.endTime) : ""}" />
+                                 </div>
+                                 <div>
+                                   <label class="input-label">🎬 نهاية تكملة المشهد عند الكشف (revealEndTime - اختياري):</label>
+                                   <input type="number" class="text-input" min="1" step="0.5" placeholder="مثال: 63" data-cap-q-field="revealEndTime" data-q-idx="${idx}" value="${q.revealEndTime !== undefined && q.revealEndTime !== null ? escapeHtml(q.revealEndTime) : ""}" />
+                                 </div>
+                               </div>
+                             </div>`
+                          : isMultiImgQ
+                            ? `<div class="cap-q-media-box">
+                                 <label class="input-label">🖼️ الصور المتعددة (رابط في كل سطر أو مفصولة بـ |):</label>
+                                 <textarea class="text-input" dir="ltr" rows="2" placeholder="رابط الصورة 1&#10;رابط الصورة 2" data-cap-q-field="images" data-q-idx="${idx}">${escapeHtml(Array.isArray(q.images) ? q.images.join("\n") : "")}</textarea>
+                                 <div class="cap-q-media-btn-row">
+                                   <button type="button" class="btn btn-secondary btn-xs" data-cap-q-pick-media="${idx}" data-media-target="images" data-media-kind="image">📂 اختر صورة من مكتبة اللعبة</button>
+                                   <button type="button" class="btn btn-primary btn-xs" data-cap-q-upload-media="${idx}" data-media-target="images" data-media-kind="image">⬆️ رفع جديد للمكتبة وإضافته</button>
+                                 </div>
+                               </div>`
+                            : `<div class="cap-q-media-box">
+                                 <div class="cap-q-media-row">
+                                   <label class="input-label">🖼️ صورة السؤال (questionImage — اختياري):</label>
+                                   <div class="cap-q-media-input-group">
+                                     <input type="text" class="text-input" dir="ltr" placeholder="رابط أو مسار صورة السؤال..." data-cap-q-field="questionImage" data-q-idx="${idx}" value="${escapeHtml(q.questionImage || "")}" />
+                                     <button type="button" class="btn btn-secondary btn-xs" data-cap-q-pick-media="${idx}" data-media-target="questionImage" data-media-kind="image">📂 اختر من مكتبة اللعبة</button>
+                                     <button type="button" class="btn btn-primary btn-xs" data-cap-q-upload-media="${idx}" data-media-target="questionImage" data-media-kind="image">⬆️ رفع جديد للمكتبة وربطه مباشرة</button>
+                                   </div>
+                                   ${q.questionImage ? `<img class="cap-q-mini-thumb" src="${escapeHtml(q.questionImage)}" alt="" loading="lazy" />` : ""}
+                                 </div>
+                                 <div class="cap-q-media-row" style="margin-top:8px;">
+                                   <label class="input-label">✅ صورة الإجابة (answerImage — اختياري):</label>
+                                   <div class="cap-q-media-input-group">
+                                     <input type="text" class="text-input" dir="ltr" placeholder="رابط أو مسار صورة الإجابة..." data-cap-q-field="answerImage" data-q-idx="${idx}" value="${escapeHtml(q.answerImage || "")}" />
+                                     <button type="button" class="btn btn-secondary btn-xs" data-cap-q-pick-media="${idx}" data-media-target="answerImage" data-media-kind="image">📂 اختر من مكتبة اللعبة</button>
+                                     <button type="button" class="btn btn-primary btn-xs" data-cap-q-upload-media="${idx}" data-media-target="answerImage" data-media-kind="image">⬆️ رفع جديد للمكتبة وربطه مباشرة</button>
+                                   </div>
+                                 </div>
+                               </div>`
+                      }
                     </div>
                   </div>
                 `;
@@ -2073,6 +3073,124 @@
             }
             this._render();
           }
+        });
+      });
+
+      // إعادة رسم بطاقة السؤال عند تغيير النوع البصري أو مصدر الفيديو أو نمط المشهد
+      this._el.querySelectorAll("[data-cap-q-rerender]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          this._syncEditorFromDom();
+          const idx = Number(sel.dataset.qIdx);
+          if (d.questions[idx] && d.questions[idx].visualType === "video") {
+            if (!d.questions[idx].videoType) d.questions[idx].videoType = "mp4";
+            if (!d.questions[idx].videoMode) d.questions[idx].videoMode = "complete-scene";
+            if (d.questions[idx].startTime === undefined) d.questions[idx].startTime = 0;
+          }
+          this._render();
+        });
+      });
+
+      // استخراج videoId تلقائياً من أي صيغة رابط يوتيوب فور اللصق أو الكتابة
+      this._el.querySelectorAll("[data-cap-yt-extract]").forEach((inp) => {
+        const updateYt = () => {
+          const idx = Number(inp.dataset.capYtExtract);
+          const extracted = extractYouTubeIdSafe(inp.value);
+          const badge = this._el && this._el.querySelector(`#cap-yt-id-badge-${idx}`);
+          if (extracted && inp.value.trim() !== extracted) {
+            inp.value = extracted;
+          }
+          if (d.questions[idx]) {
+            d.questions[idx].videoId = extracted || inp.value.trim();
+            d.questions[idx]._dirty = true;
+          }
+          if (badge) {
+            badge.textContent = extracted ? `✅ ID: ${extracted}` : "⚠️ رابط يوتيوب غير مكتمل";
+            badge.classList.toggle("is-live", Boolean(extracted));
+          }
+        };
+        inp.addEventListener("input", updateYt);
+        inp.addEventListener("paste", () => setTimeout(updateYt, 0));
+      });
+
+      // زر «✂️ معاينة القصّ» لاختبار startTime → endTime و revealEndTime قبل الحفظ
+      this._el.querySelectorAll("[data-cap-q-trim-preview]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._syncEditorFromDom();
+          const idx = Number(btn.dataset.capQTrimPreview);
+          if (d.questions[idx]) {
+            this.openVideoTrimPreview(d.questions[idx]);
+          }
+        });
+      });
+
+      // زر «📂 اختر من مكتبة اللعبة» بجانب حقول الصور والفيديو
+      this._el.querySelectorAll("[data-cap-q-pick-media]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._syncEditorFromDom();
+          const idx = Number(btn.dataset.capQPickMedia);
+          const target = btn.dataset.mediaTarget || "questionImage";
+          const mediaKind = btn.dataset.mediaKind || "image";
+          this.openMediaPicker({
+            mediaType: mediaKind,
+            categoryId: d.id || "general",
+            onSelect: (picked) => {
+              const q = d.questions && d.questions[idx];
+              if (!q || !picked) return;
+              if (target === "images") {
+                const cur = Array.isArray(q.images) ? q.images.slice() : [];
+                cur.push(picked.url);
+                q.images = cur;
+                q.mediaId = picked.id;
+              } else if (target === "videoUrl") {
+                q.visualType = "video";
+                q.videoType = "mp4";
+                q.videoUrl = picked.url;
+                q.mediaId = picked.id;
+              } else {
+                q[target] = picked.url;
+                if (target === "questionImage") q.mediaId = picked.id;
+              }
+              q._dirty = true;
+              showToast(`✅ تم ربط «${picked.title}» بالسؤال #${idx + 1}!`, "success");
+              this._render();
+            }
+          });
+        });
+      });
+
+      // زر «⬆️ رفع جديد للمكتبة وربطه مباشرة» بجانب حقول الصور والفيديو
+      this._el.querySelectorAll("[data-cap-q-upload-media]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._syncEditorFromDom();
+          const idx = Number(btn.dataset.capQUploadMedia);
+          const target = btn.dataset.mediaTarget || "questionImage";
+          const mediaKind = btn.dataset.mediaKind || "image";
+          const q = d.questions && d.questions[idx];
+          this.triggerQuickUploadAndBind({
+            accept: mediaKind === "video" ? "video/mp4,video/webm,.mp4,.webm" : "image/*",
+            categoryId: d.id || "general",
+            defaultTitle: q && q.question ? String(q.question).slice(0, 60) : "",
+            onUploaded: (uploaded) => {
+              const curQ = d.questions && d.questions[idx];
+              if (!curQ || !uploaded) return;
+              if (target === "images") {
+                const cur = Array.isArray(curQ.images) ? curQ.images.slice() : [];
+                cur.push(uploaded.url);
+                curQ.images = cur;
+                curQ.mediaId = uploaded.id;
+              } else if (target === "videoUrl") {
+                curQ.visualType = "video";
+                curQ.videoType = "mp4";
+                curQ.videoUrl = uploaded.url;
+                curQ.mediaId = uploaded.id;
+              } else {
+                curQ[target] = uploaded.url;
+                if (target === "questionImage") curQ.mediaId = uploaded.id;
+              }
+              curQ._dirty = true;
+              this._render();
+            }
+          });
         });
       });
 

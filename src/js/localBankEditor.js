@@ -39,7 +39,8 @@
     { id: "spot-diff", label: "فروقات صورتين (spot-diff)" },
     { id: "invert", label: "ألوان معكوسة (invert)" },
     { id: "silhouette", label: "ظل أسود (silhouette)" },
-    { id: "audio", label: "تحدي صوتي (audio)" }
+    { id: "audio", label: "تحدي صوتي (audio)" },
+    { id: "video", label: "🎬 فيديو مشهد (video)" }
   ]);
 
   function escapeHtml(str) {
@@ -691,7 +692,15 @@
         showPlus: showPlusEl ? Boolean(showPlusEl.checked) : false,
         audioUrl: val("#lbe-q-audio"),
         audioStart: val("#lbe-q-audio-start"),
-        audioEnd: val("#lbe-q-audio-end")
+        audioEnd: val("#lbe-q-audio-end"),
+        mediaId: val("#lbe-q-media-id"),
+        videoType: val("#lbe-q-vtype-src"),
+        videoUrl: val("#lbe-q-vurl"),
+        videoId: val("#lbe-q-vid"),
+        videoMode: val("#lbe-q-vmode"),
+        startTime: val("#lbe-q-vstart"),
+        endTime: val("#lbe-q-vend"),
+        revealEndTime: val("#lbe-q-vrevend")
       };
 
       const res = sanitizer.sanitizeQuestionRow(rawRow, {
@@ -1213,6 +1222,10 @@
             <div class="lbe-field">
               <label for="lbe-q-qimg" class="input-label">صورة السؤال (questionImage)</label>
               <input type="text" id="lbe-q-qimg" class="text-input" dir="ltr" value="${escapeHtml(q.questionImage || "")}" placeholder="رابط أو مسار صورة السؤال" />
+              <div class="cap-q-media-btn-row" style="margin-top:6px;">
+                <button type="button" class="btn btn-secondary btn-xxs" data-lbe-pick-media="qimg" data-media-kind="image">📂 اختر من مكتبة اللعبة</button>
+                <button type="button" class="btn btn-primary btn-xxs" data-lbe-upload-media="qimg" data-media-kind="image">⬆️ رفع جديد للمكتبة</button>
+              </div>
               <div class="lbe-img-preview-box" id="lbe-qimg-preview" ${q.questionImage ? "" : "hidden"}>
                 ${q.questionImage ? `<img src="${escapeHtml(q.questionImage)}" alt="معاينة صورة السؤال" />` : ""}
               </div>
@@ -1220,10 +1233,15 @@
             <div class="lbe-field">
               <label for="lbe-q-aimg" class="input-label">صورة الإجابة (answerImage)</label>
               <input type="text" id="lbe-q-aimg" class="text-input" dir="ltr" value="${escapeHtml(q.answerImage || "")}" placeholder="رابط أو مسار صورة الإجابة" />
+              <div class="cap-q-media-btn-row" style="margin-top:6px;">
+                <button type="button" class="btn btn-secondary btn-xxs" data-lbe-pick-media="aimg" data-media-kind="image">📂 اختر من مكتبة اللعبة</button>
+                <button type="button" class="btn btn-primary btn-xxs" data-lbe-upload-media="aimg" data-media-kind="image">⬆️ رفع جديد للمكتبة</button>
+              </div>
               <div class="lbe-img-preview-box" id="lbe-aimg-preview" ${q.answerImage ? "" : "hidden"}>
                 ${q.answerImage ? `<img src="${escapeHtml(q.answerImage)}" alt="معاينة صورة الإجابة" />` : ""}
               </div>
             </div>
+            <input type="hidden" id="lbe-q-media-id" value="${escapeHtml(q.mediaId || "")}" />
 
             <div class="lbe-field lbe-field-wide" id="lbe-extra-visual-fields">
               <div class="lbe-form-grid">
@@ -1269,6 +1287,47 @@
                   <label for="lbe-q-audio-end" class="input-label">نهاية المقطع بالثواني (audioEnd)</label>
                   <input type="number" id="lbe-q-audio-end" class="text-input" min="0" step="0.5" value="${escapeHtml(q.audioEnd !== undefined ? q.audioEnd : "")}" />
                 </div>
+                <div class="lbe-field" data-vt-show="video">
+                  <label for="lbe-q-vmode" class="input-label">نمط مشهد الفيديو (videoMode)</label>
+                  <select id="lbe-q-vmode" class="lbe-select">
+                    <option value="complete-scene"${String(q.videoMode || "") === "complete-scene" ? " selected" : ""}>🎬 أكمل المشهد (complete-scene)</option>
+                    <option value="scene-question"${String(q.videoMode || "") !== "complete-scene" ? " selected" : ""}>🎥 سؤال على المشهد (scene-question)</option>
+                  </select>
+                </div>
+                <div class="lbe-field" data-vt-show="video">
+                  <label for="lbe-q-vtype-src" class="input-label">مصدر الفيديو (videoType)</label>
+                  <select id="lbe-q-vtype-src" class="lbe-select">
+                    <option value="mp4"${String(q.videoType || "") !== "youtube" ? " selected" : ""}>📁 مكتبة اللعبة / رابط MP4</option>
+                    <option value="youtube"${String(q.videoType || "") === "youtube" ? " selected" : ""}>▶️ رابط يوتيوب (youtube)</option>
+                  </select>
+                </div>
+                <div class="lbe-field lbe-field-wide" data-vt-show="video" id="lbe-v-mp4-wrap">
+                  <label for="lbe-q-vurl" class="input-label">رابط الفيديو (videoUrl)</label>
+                  <input type="text" id="lbe-q-vurl" class="text-input" dir="ltr" value="${escapeHtml(q.videoUrl || "")}" placeholder="https://... أو /assets/media/..." />
+                  <div class="cap-q-media-btn-row" style="margin-top:6px;">
+                    <button type="button" class="btn btn-secondary btn-xxs" data-lbe-pick-media="vurl" data-media-kind="video">📂 اختر من مكتبة اللعبة</button>
+                    <button type="button" class="btn btn-primary btn-xxs" data-lbe-upload-media="vurl" data-media-kind="video">⬆️ رفع جديد للمكتبة وربطه مباشرة</button>
+                  </div>
+                </div>
+                <div class="lbe-field lbe-field-wide" data-vt-show="video" id="lbe-v-yt-wrap">
+                  <label for="lbe-q-vid" class="input-label">رابط يوتيوب أو معرّف الفيديو (videoId — استخراج تلقائي)</label>
+                  <input type="text" id="lbe-q-vid" class="text-input" dir="ltr" value="${escapeHtml(q.videoId || "")}" placeholder="الصق أي رابط يوتيوب أو معرّف الـ 11 حرفاً" />
+                </div>
+                <div class="lbe-field" data-vt-show="video">
+                  <label for="lbe-q-vstart" class="input-label">بداية المقطع بالثواني (startTime)</label>
+                  <input type="number" id="lbe-q-vstart" class="text-input" min="0" step="0.5" value="${escapeHtml(q.startTime !== undefined ? q.startTime : 0)}" />
+                </div>
+                <div class="lbe-field" data-vt-show="video">
+                  <label for="lbe-q-vend" class="input-label">توقّف قبل الإجابة (endTime)</label>
+                  <input type="number" id="lbe-q-vend" class="text-input" min="1" step="0.5" value="${escapeHtml(q.endTime !== undefined ? q.endTime : "")}" />
+                </div>
+                <div class="lbe-field" data-vt-show="video">
+                  <label for="lbe-q-vrevend" class="input-label">نهاية تكملة المشهد (revealEndTime - اختياري)</label>
+                  <input type="number" id="lbe-q-vrevend" class="text-input" min="1" step="0.5" value="${escapeHtml(q.revealEndTime !== undefined ? q.revealEndTime : "")}" />
+                </div>
+                <div class="lbe-field lbe-field-wide" data-vt-show="video">
+                  <button type="button" id="lbe-btn-trim-preview" class="btn btn-amber btn-xs">✂️ معاينة القصّ قبل الحفظ</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1290,6 +1349,13 @@
         el.hidden = !show;
         if (show) anyVisible = true;
       });
+      if (vt === "video") {
+        const vSrc = String((formEl.querySelector("#lbe-q-vtype-src") || {}).value || "mp4").toLowerCase();
+        const mp4Wrap = formEl.querySelector("#lbe-v-mp4-wrap");
+        const ytWrap = formEl.querySelector("#lbe-v-yt-wrap");
+        if (mp4Wrap) mp4Wrap.hidden = vSrc !== "mp4";
+        if (ytWrap) ytWrap.hidden = vSrc !== "youtube";
+      }
       const wrap = formEl.querySelector("#lbe-extra-visual-fields");
       if (wrap) wrap.hidden = !anyVisible;
     }
@@ -1466,6 +1532,87 @@
         if (vtSel) {
           vtSel.addEventListener("change", () => this._syncContextualVisualFields(qForm));
         }
+        const vSrcSel = qForm.querySelector("#lbe-q-vtype-src");
+        if (vSrcSel) {
+          vSrcSel.addEventListener("change", () => this._syncContextualVisualFields(qForm));
+        }
+
+        const ytInp = qForm.querySelector("#lbe-q-vid");
+        if (ytInp) {
+          const extractYt = () => {
+            const fn =
+              window.AlMaidanVideoScenePlayer && window.AlMaidanVideoScenePlayer.extractYouTubeId;
+            if (!fn) return;
+            const id = fn(ytInp.value);
+            if (id && ytInp.value.trim() !== id) ytInp.value = id;
+          };
+          ytInp.addEventListener("input", extractYt);
+          ytInp.addEventListener("paste", () => setTimeout(extractYt, 0));
+        }
+
+        const trimBtn = qForm.querySelector("#lbe-btn-trim-preview");
+        if (trimBtn && window.AlMaidanQuestionsStudio) {
+          trimBtn.addEventListener("click", () => {
+            const gVal = (s) => String((qForm.querySelector(s) || {}).value || "").trim();
+            window.AlMaidanQuestionsStudio.openVideoTrimPreview({
+              videoType: gVal("#lbe-q-vtype-src") || "mp4",
+              videoUrl: gVal("#lbe-q-vurl"),
+              videoId: gVal("#lbe-q-vid"),
+              videoMode: gVal("#lbe-q-vmode") || "complete-scene",
+              startTime: gVal("#lbe-q-vstart"),
+              endTime: gVal("#lbe-q-vend"),
+              revealEndTime: gVal("#lbe-q-vrevend")
+            });
+          });
+        }
+
+        const applyPickedMedia = (targetKey, item) => {
+          if (!item) return;
+          const midInp = qForm.querySelector("#lbe-q-media-id");
+          if (targetKey === "vurl") {
+            const inp = qForm.querySelector("#lbe-q-vurl");
+            if (inp) inp.value = item.url;
+            if (midInp) midInp.value = item.id;
+          } else if (targetKey === "qimg") {
+            const inp = qForm.querySelector("#lbe-q-qimg");
+            if (inp) {
+              inp.value = item.url;
+              inp.dispatchEvent(new Event("input"));
+            }
+            if (midInp) midInp.value = item.id;
+          } else if (targetKey === "aimg") {
+            const inp = qForm.querySelector("#lbe-q-aimg");
+            if (inp) {
+              inp.value = item.url;
+              inp.dispatchEvent(new Event("input"));
+            }
+          }
+        };
+
+        qForm.querySelectorAll("[data-lbe-pick-media]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!window.AlMaidanQuestionsStudio) return;
+            window.AlMaidanQuestionsStudio.openMediaPicker({
+              mediaType: btn.dataset.mediaKind || "image",
+              categoryId: this._selectedCatId || "general",
+              onSelect: (picked) => applyPickedMedia(btn.dataset.lbePickMedia, picked)
+            });
+          });
+        });
+
+        qForm.querySelectorAll("[data-lbe-upload-media]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!window.AlMaidanQuestionsStudio) return;
+            const kind = btn.dataset.mediaKind || "image";
+            const qText = String((qForm.querySelector("#lbe-q-text") || {}).value || "").trim().slice(0, 60);
+            window.AlMaidanQuestionsStudio.triggerQuickUploadAndBind({
+              accept: kind === "video" ? "video/mp4,video/webm,.mp4,.webm" : "image/*",
+              categoryId: this._selectedCatId || "general",
+              defaultTitle: qText,
+              onUploaded: (uploaded) => applyPickedMedia(btn.dataset.lbeUploadMedia, uploaded)
+            });
+          });
+        });
 
         const bindLivePreview = (inputId, previewId) => {
           const inp = qForm.querySelector(inputId);

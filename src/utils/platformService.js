@@ -134,7 +134,15 @@
       showPlus: src.showPlus === true,
       audioUrl: String(src.audioUrl || "").trim(),
       audioStart: toFiniteNumberOrNull(src.audioStart),
-      audioEnd: toFiniteNumberOrNull(src.audioEnd)
+      audioEnd: toFiniteNumberOrNull(src.audioEnd),
+      mediaId: String(src.mediaId || "").trim(),
+      videoType: String(src.videoType || "").trim().toLowerCase(),
+      videoUrl: String(src.videoUrl || "").trim(),
+      videoId: String(src.videoId || "").trim(),
+      videoMode: String(src.videoMode || "").trim().toLowerCase(),
+      startTime: toFiniteNumberOrNull(src.startTime),
+      endTime: toFiniteNumberOrNull(src.endTime),
+      revealEndTime: toFiniteNumberOrNull(src.revealEndTime)
     };
   }
 
@@ -191,6 +199,14 @@
     if (norm.audioUrl) payload.audioUrl = norm.audioUrl;
     if (norm.audioStart !== null) payload.audioStart = norm.audioStart;
     if (norm.audioEnd !== null) payload.audioEnd = norm.audioEnd;
+    if (norm.mediaId) payload.mediaId = norm.mediaId;
+    if (norm.videoType) payload.videoType = norm.videoType;
+    if (norm.videoUrl) payload.videoUrl = norm.videoUrl;
+    if (norm.videoId) payload.videoId = norm.videoId;
+    if (norm.videoMode) payload.videoMode = norm.videoMode;
+    if (norm.startTime !== null) payload.startTime = norm.startTime;
+    if (norm.endTime !== null) payload.endTime = norm.endTime;
+    if (norm.revealEndTime !== null) payload.revealEndTime = norm.revealEndTime;
     return payload;
   }
 
@@ -902,6 +918,22 @@
       ]);
       this._sdk = { appMod, authMod, dbMod };
       return this._sdk;
+    }
+
+    async _loadStorageSdk() {
+      if (this._storageMod) return this._storageMod;
+      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
+      this._storageMod = await import(`${base}/firebase-storage.js`);
+      return this._storageMod;
+    }
+
+    async ensureStorageReady({ requireAuth = true } = {}) {
+      const ctx = await this.ensureReady({ requireAuth });
+      const storageMod = await this._loadStorageSdk();
+      if (!this._storage) {
+        this._storage = storageMod.getStorage(this._app);
+      }
+      return { ...ctx, storageMod, storage: this._storage };
     }
 
     async ensureReady({ requireAuth = true } = {}) {

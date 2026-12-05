@@ -334,6 +334,32 @@
                 route: qv.audioChallenge.route === "host" ? "host" : "display"
               }
             : null,
+        videoScene:
+          !isDailyDoubleWagerLocked && qv.videoScene && typeof qv.videoScene === "object"
+            ? {
+                videoType: qv.videoScene.videoType === "youtube" ? "youtube" : "mp4",
+                videoUrl: typeof qv.videoScene.videoUrl === "string" ? qv.videoScene.videoUrl : "",
+                videoId: typeof qv.videoScene.videoId === "string" ? qv.videoScene.videoId : "",
+                videoMode: qv.videoScene.videoMode === "complete-scene" ? "complete-scene" : "scene-question",
+                startTime: Math.max(0, Number(qv.videoScene.startTime) || 0),
+                endTime:
+                  qv.videoScene.endTime !== null &&
+                  qv.videoScene.endTime !== undefined &&
+                  Number.isFinite(Number(qv.videoScene.endTime)) &&
+                  Number(qv.videoScene.endTime) > 0
+                    ? Number(qv.videoScene.endTime)
+                    : null,
+                revealEndTime:
+                  allowAnswer &&
+                  qv.videoScene.revealEndTime !== null &&
+                  qv.videoScene.revealEndTime !== undefined &&
+                  Number.isFinite(Number(qv.videoScene.revealEndTime)) &&
+                  Number(qv.videoScene.revealEndTime) > 0
+                    ? Number(qv.videoScene.revealEndTime)
+                    : null,
+                hasRevealSegment: Boolean(allowAnswer && qv.videoScene.hasRevealSegment)
+              }
+            : null,
         answerImageMode: qv.answerImageMode === "question" || qv.answerImageMode === "compare" ? qv.answerImageMode : "answer",
         blurLevel: qv.blurLevel || 18,
         halfBlur: qv.halfBlur || 9,
@@ -815,6 +841,11 @@
     broadcastAudioControl(action, payload = {}) {
       if (this._role !== "host" || !this._channel) return false;
       return this.post("AUDIO_CHALLENGE_CMD", { action, payload });
+    }
+
+    broadcastVideoControl(action, payload = {}) {
+      if (this._role !== "host" || !this._channel) return false;
+      return this.post("VIDEO_SCENE_CMD", { action, payload });
     }
 
     reportDisplayAudioStatus(statusPayload) {

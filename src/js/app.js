@@ -47,6 +47,7 @@
     differences: { icon: "🔍", label: "أوجد الفروقات" },
     "spot-diff": { icon: "👀", label: "أوجد الفروقات" },
     audio: { icon: "🎵", label: "تحدي صوتي" },
+    video: { icon: "🎬", label: "فيديو مشهد" },
     "multi-image": { icon: "🔗", label: "اربط الصور" }
   };
 
@@ -488,6 +489,11 @@
         autoplayBlocked: false,
         error: ""
       }
+    },
+    videoScene: {
+      controller: null,
+      hasError: false,
+      timerPendingVideoEnd: false
     },
     // حالة الحزمة التاسعة والعاشرة (الغرفة اللاسلكية عبر Firebase + تحصين الحزمة وإدارة الأجهزة)
     timerStatus: "idle", // "idle" | "running" | "paused" | "finished" | "unlimited"
@@ -1127,6 +1133,9 @@
     btnAudioChTeaser: document.getElementById("btn-audio-ch-teaser"),
     audioChVolume: document.getElementById("audio-ch-volume"),
     audioChError: document.getElementById("audio-ch-error"),
+    videoSceneStage: document.getElementById("video-scene-stage"),
+    videoRevealActionWrap: document.getElementById("video-reveal-action-wrap"),
+    btnVideoPlayReveal: document.getElementById("btn-video-play-reveal"),
     answerImageToggleBar: document.getElementById("answer-image-toggle-bar"),
     btnAnsViewAnswer: document.getElementById("btn-ans-view-answer"),
     btnAnsViewQuestion: document.getElementById("btn-ans-view-question"),
@@ -3053,15 +3062,32 @@
       if (!entry || !Array.isArray(entry.questions) || entry.questions.length === 0) return;
       const isPrivate = entry.visibility === "private";
       if (!isPrivate && entry.isActive === false) return;
-      const cleanQs = entry.questions.map((q, idx) => ({
-        id: q.id || `${entry.id}_q_${idx + 1}`,
-        points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200,
-        visualType: "normal",
-        question: String(q.question || "").trim(),
-        answer: String(q.answer || "").trim(),
-        hint: String(q.hint || "").trim(),
-        explanation: String(q.explanation || "").trim()
-      })).filter((q) => q.question && q.answer);
+      const cleanQs = entry.questions.map((q, idx) => {
+        const vt = String(q.visualType || "normal").trim().toLowerCase() || "normal";
+        const item = {
+          id: q.id || `${entry.id}_q_${idx + 1}`,
+          points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200,
+          visualType: vt,
+          question: String(q.question || "").trim(),
+          answer: String(q.answer || "").trim(),
+          hint: String(q.hint || "").trim(),
+          explanation: String(q.explanation || "").trim()
+        };
+        if (q.questionImage) item.questionImage = String(q.questionImage).trim();
+        if (q.answerImage) item.answerImage = String(q.answerImage).trim();
+        if (Array.isArray(q.images) && q.images.length > 0) item.images = q.images.slice();
+        if (q.mediaId) item.mediaId = String(q.mediaId).trim();
+        if (vt === "video") {
+          if (q.videoType) item.videoType = String(q.videoType).trim().toLowerCase();
+          if (q.videoUrl) item.videoUrl = String(q.videoUrl).trim();
+          if (q.videoId) item.videoId = String(q.videoId).trim();
+          if (q.videoMode) item.videoMode = String(q.videoMode).trim().toLowerCase();
+          if (q.startTime !== undefined && q.startTime !== null && q.startTime !== "" && Number.isFinite(Number(q.startTime))) item.startTime = Number(q.startTime);
+          if (q.endTime !== undefined && q.endTime !== null && q.endTime !== "" && Number.isFinite(Number(q.endTime))) item.endTime = Number(q.endTime);
+          if (q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "" && Number.isFinite(Number(q.revealEndTime))) item.revealEndTime = Number(q.revealEndTime);
+        }
+        return item;
+      }).filter((q) => q.question && q.answer);
 
       if (cleanQs.length === 0) return;
 
@@ -3126,7 +3152,7 @@
     } else if (Array.isArray(base.images)) {
       merged.images = base.images.slice();
     }
-    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd"];
+    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "endTime", "revealEndTime"];
     optionalNumericFields.forEach((f) => {
       if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
         const n = Number(ov[f]);
@@ -3138,6 +3164,11 @@
     if (ov.zoomOrigin !== undefined) merged.zoomOrigin = String(ov.zoomOrigin || "").trim();
     if (ov.audioUrl !== undefined) merged.audioUrl = String(ov.audioUrl || "").trim();
     if (ov.showPlus !== undefined) merged.showPlus = ov.showPlus === true;
+    if (ov.mediaId !== undefined) merged.mediaId = String(ov.mediaId || "").trim();
+    if (ov.videoType !== undefined) merged.videoType = String(ov.videoType || "").trim().toLowerCase();
+    if (ov.videoUrl !== undefined) merged.videoUrl = String(ov.videoUrl || "").trim();
+    if (ov.videoId !== undefined) merged.videoId = String(ov.videoId || "").trim();
+    if (ov.videoMode !== undefined) merged.videoMode = String(ov.videoMode || "").trim().toLowerCase();
     return merged;
   }
 
@@ -5768,8 +5799,16 @@
   function resetVisualModalState() {
     stopMemoryInterval();
     stopActiveAudioChallenge();
+    stopActiveVideoScene();
     hideCharadesSecret();
     state.memoryPhase = null;
+    if (dom.videoSceneStage) {
+      dom.videoSceneStage.hidden = true;
+      dom.videoSceneStage.innerHTML = "";
+    }
+    if (dom.videoRevealActionWrap) {
+      dom.videoRevealActionWrap.hidden = true;
+    }
     if (dom.diffHostControls) dom.diffHostControls.hidden = true;
     if (dom.diffLiveDots) dom.diffLiveDots.innerHTML = "";
     if (dom.spotDiffBadgeWrap) {
@@ -6155,6 +6194,9 @@
 
     stopTimerInterval();
     stopMemoryInterval();
+    if (state.videoScene && state.videoScene.controller) {
+      state.videoScene.controller.pause();
+    }
     hideCharadesSecret();
 
     state.teams = cloneTeamsState(snap.teams);
@@ -6303,18 +6345,31 @@
     }
   }
 
-  function swapCurrentQuestion() {
+  function swapCurrentQuestion(opts = {}) {
     if (!state.currentQ || state.currentQ.revealed) return;
     if (state.currentQ.phase !== "answering") return;
-    if (!state.matchSettings.swapEnabled) return;
 
     const cq = state.currentQ;
-    const ownerTeam = state.teams[cq.activeTeamAtOpen];
-    if (!ownerTeam || !ownerTeam.powerups || ownerTeam.powerups.swapLeft <= 0) return;
+    const isFreeVideoFallback = Boolean(
+      (opts && opts.freeVideoFallback) || (cq.visualType === "video" && state.videoScene.hasError)
+    );
+    if (!isFreeVideoFallback && !state.matchSettings.swapEnabled) return;
 
-    const candidates = getAvailableSwapCandidates(cq);
+    const ownerTeam = state.teams[cq.activeTeamAtOpen];
+    if (!isFreeVideoFallback && (!ownerTeam || !ownerTeam.powerups || ownerTeam.powerups.swapLeft <= 0)) return;
+
+    let candidates = getAvailableSwapCandidates(cq);
+    if (candidates.length === 0 && isFreeVideoFallback) {
+      const rawCatId = cq.category.id;
+      const mappedCatId = state.categoryIdRedirect.get(rawCatId) ?? rawCatId;
+      const bankCat = state.allCategories.find((c) => c.id === mappedCatId || c.id === rawCatId) || cq.category;
+      const excludedIds = collectCurrentBoardQuestionIds(cq.swappedOutIds || []);
+      if (bankCat && Array.isArray(bankCat.questions)) {
+        candidates = bankCat.questions.filter((q) => q && !excludedIds.has(q.id));
+      }
+    }
     if (candidates.length === 0) {
-      showToast("لا توجد أسئلة بديلة متاحة في البنك لهذه الفئة والصعوبة", "warning");
+      showToast("لا توجد أسئلة بديلة متاحة في البنك لهذه الفئة", "warning");
       updateTacticalControlsUI();
       return;
     }
@@ -6328,11 +6383,14 @@
 
     // حفظ لقطة داخلية للتراجع قبل التبديل (دون تسجيل السؤال المُستبدَل كملعوب!)
     stopActiveAudioChallenge();
+    stopActiveVideoScene();
     cq.inModalSnapshots.push(captureInModalSnapshot("swap"));
 
     const oldQuestionId = cq.question.id;
     cq.swappedOutIds.push(oldQuestionId);
-    ownerTeam.powerups.swapLeft = Math.max(0, ownerTeam.powerups.swapLeft - 1);
+    if (!isFreeVideoFallback && ownerTeam && ownerTeam.powerups) {
+      ownerTeam.powerups.swapLeft = Math.max(0, ownerTeam.powerups.swapLeft - 1);
+    }
 
     const newQ = cloneQuestion(pickedItem.question);
     const isRecycled = Boolean(pickedItem.recycled);
@@ -6365,10 +6423,14 @@
     if (window.SeenJeemAudio) {
       window.SeenJeemAudio.playLifeline();
     }
-    showToast(
-      `🔄 تم تبديل السؤال بنجاح! (متبقي ${ownerTeam.powerups.swapLeft} تبديل لـ ${ownerTeam.name})`,
-      "success"
-    );
+    if (isFreeVideoFallback) {
+      showToast("🔄 تم تبديل السؤال مجاناً دون خصم بسبب تعذّر تحميل الفيديو!", "success");
+    } else {
+      showToast(
+        `🔄 تم تبديل السؤال بنجاح! (متبقي ${ownerTeam.powerups.swapLeft} تبديل لـ ${ownerTeam.name})`,
+        "success"
+      );
+    }
   }
 
   function formatSecondsLabel(seconds) {
@@ -6637,6 +6699,13 @@
     if (cq.isCharades) {
       dom.modalVisualTypePill.textContent = "🎭 وضع التمثيل الصامت";
       dom.modalVisualTypePill.hidden = false;
+    } else if (visualType === "video") {
+      const vCfg =
+        window.AlMaidanVideoScenePlayer && typeof window.AlMaidanVideoScenePlayer.resolveVideoConfig === "function"
+          ? window.AlMaidanVideoScenePlayer.resolveVideoConfig(q)
+          : { badgeIcon: "🎬", badgeLabel: q.videoMode === "complete-scene" ? "أكمل المشهد" : "سؤال على المشهد" };
+      dom.modalVisualTypePill.textContent = `${vCfg.badgeIcon} ${vCfg.badgeLabel}`;
+      dom.modalVisualTypePill.hidden = false;
     } else {
       const visualMeta = VISUAL_TYPE_META[visualType];
       if (visualMeta) {
@@ -6668,6 +6737,11 @@
       if (visualType === "audio") {
         loadQuestionStageImage("");
         setupAudioChallengeForQuestion(q);
+      } else if (visualType === "video") {
+        loadQuestionStageImage("");
+        setupVideoSceneForQuestion(q, {
+          autoPlay: !(cq.isDailyDouble && cq.dailyDoublePhase === "wager") && !(restoredState && restoredState.revealed)
+        });
       } else if (visualType === "spot-diff") {
         loadQuestionStageImage("");
         renderDifferencesLiveUI();
@@ -6831,6 +6905,17 @@
       } else {
         prepareMemoryReadyPhase(q.memorySeconds || DEFAULT_MEMORY_SECONDS);
       }
+    } else if (visualType === "video" && !restoredState) {
+      // إيقاف المؤقت تلقائياً أثناء تشغيل مقطع الفيديو والبدء التلقائي فور انتهاء المقطع عند endTime
+      const configuredMain = getConfiguredMainTimerSeconds();
+      stopTimerInterval();
+      state.timerRunning = false;
+      state.timerMax = configuredMain > 0 ? configuredMain : MAIN_TIMER_SECONDS;
+      state.timerRemaining = configuredMain > 0 ? configuredMain : 0;
+      state.timerMode = configuredMain === 0 ? "unlimited" : "waiting-video";
+      state.timerStatus = "paused";
+      state.videoScene.timerPendingVideoEnd = true;
+      renderTimerUI();
     } else {
       const configuredMain = getConfiguredMainTimerSeconds();
       const restoredIsUnlimited =
@@ -7161,19 +7246,36 @@
       dom.questionHintBox.textContent = "";
     }
 
-    // 2) زر تبديل السؤال (Swap Question)
+    // 2) زر تبديل السؤال (Swap Question) + التبديل المجاني عند تعذّر تحميل الفيديو
     if (dom.questionSwapWrap && dom.btnSwapQuestion && dom.btnSwapQuestionText) {
       const swapEnabled = state.matchSettings.swapEnabled;
       const swapLeft = ownerTeam && ownerTeam.powerups ? ownerTeam.powerups.swapLeft : 0;
+      const isFreeVideoSwap = Boolean(cq.visualType === "video" && state.videoScene.hasError);
 
-      if (!swapEnabled || cq.revealed || cq.phase !== "answering") {
+      if ((!swapEnabled && !isFreeVideoSwap) || cq.revealed || cq.phase !== "answering") {
         dom.questionSwapWrap.hidden = true;
       } else {
         dom.questionSwapWrap.hidden = false;
-        const candidates = getAvailableSwapCandidates(cq);
+        let candidates = getAvailableSwapCandidates(cq);
+        if (candidates.length === 0 && isFreeVideoSwap) {
+          const rawCatId = cq.category.id;
+          const mappedCatId = state.categoryIdRedirect.get(rawCatId) ?? rawCatId;
+          const bankCat = state.allCategories.find((c) => c.id === mappedCatId || c.id === rawCatId) || cq.category;
+          const excludedIds = collectCurrentBoardQuestionIds(cq.swappedOutIds || []);
+          if (bankCat && Array.isArray(bankCat.questions)) {
+            candidates = bankCat.questions.filter((q) => q && !excludedIds.has(q.id));
+          }
+        }
         const hasAlternatives = candidates.length > 0;
 
-        if (swapLeft <= 0) {
+        if (isFreeVideoSwap) {
+          dom.btnSwapQuestion.disabled = !hasAlternatives;
+          dom.btnSwapQuestionText.textContent = "🔄 تبديل السؤال مجاناً (بدون خصم)";
+          if (dom.swapUnavailableNote) {
+            dom.swapUnavailableNote.textContent = "لا توجد أسئلة بديلة متاحة";
+            dom.swapUnavailableNote.hidden = hasAlternatives;
+          }
+        } else if (swapLeft <= 0) {
           dom.btnSwapQuestion.disabled = true;
           dom.btnSwapQuestionText.textContent = "🔄 تبديل السؤال (0 متبقي)";
           if (dom.swapUnavailableNote) dom.swapUnavailableNote.hidden = true;
@@ -7564,6 +7666,15 @@
       dom.modalAnswerExplanation.hidden = true;
     }
 
+    const hasVideoReveal = Boolean(
+      vType === "video" &&
+      window.AlMaidanVideoScenePlayer &&
+      window.AlMaidanVideoScenePlayer.resolveVideoConfig(q).hasRevealSegment
+    );
+    if (dom.videoRevealActionWrap) {
+      dom.videoRevealActionWrap.hidden = !hasVideoReveal;
+    }
+
     const answerImgSrc =
       q.answerImage && q.answerImage.trim()
         ? q.answerImage
@@ -7707,6 +7818,82 @@
 
   function getEffectiveAudioChallengeRoute() {
     return state.dualScreen.connected && state.audioChallenge.route !== "host" ? "display" : "host";
+  }
+
+  function stopActiveVideoScene() {
+    if (state.videoScene && state.videoScene.controller) {
+      try {
+        state.videoScene.controller.destroy();
+      } catch (_e) {}
+      state.videoScene.controller = null;
+    }
+    if (state.videoScene) {
+      state.videoScene.hasError = false;
+      state.videoScene.timerPendingVideoEnd = false;
+    }
+    if (dom.videoSceneStage) {
+      dom.videoSceneStage.hidden = true;
+      dom.videoSceneStage.innerHTML = "";
+    }
+    if (dom.videoRevealActionWrap) {
+      dom.videoRevealActionWrap.hidden = true;
+    }
+  }
+
+  function setupVideoSceneForQuestion(q, { autoPlay = true } = {}) {
+    stopActiveVideoScene();
+    if (!q || !dom.videoSceneStage || !window.AlMaidanVideoScenePlayer) return;
+    dom.videoSceneStage.hidden = false;
+
+    const tvConnected = Boolean(state.dualScreen && state.dualScreen.connected);
+    state.videoScene.controller = window.AlMaidanVideoScenePlayer.mount(dom.videoSceneStage, {
+      ...q,
+      maxReplays: 2,
+      autoplay: autoPlay,
+      muted: tvConnected,
+      onClipStart: (segment) => {
+        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+          liveSync.broadcastVideoControl(segment === "reveal" ? "play-reveal" : "play", {
+            questionId: q.id || ""
+          });
+        }
+      },
+      onClipEnd: (segment, meta) => {
+        if (
+          segment === "main" &&
+          meta &&
+          meta.isFirstEnd &&
+          state.videoScene.timerPendingVideoEnd &&
+          state.currentQ &&
+          !state.currentQ.revealed &&
+          state.currentQ.phase === "answering"
+        ) {
+          state.videoScene.timerPendingVideoEnd = false;
+          startMainQuestionTimer();
+          broadcastLiveDisplayState();
+        }
+      },
+      onReplay: () => {
+        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+          liveSync.broadcastVideoControl("replay", { questionId: q.id || "" });
+        }
+      },
+      onError: (errInfo) => {
+        state.videoScene.hasError = true;
+        state.videoScene.timerPendingVideoEnd = false;
+        stopTimerInterval();
+        state.timerRunning = false;
+        renderTimerUI();
+        updateTacticalControlsUI();
+        showToast(
+          `⚠️ ${(errInfo && errInfo.message) || "تعذّر تحميل الفيديو"} — يمكنك تبديل السؤال مجاناً دون خصم.`,
+          "warning"
+        );
+      },
+      onFreeSwapClick: () => {
+        swapCurrentQuestion({ freeVideoFallback: true });
+      }
+    });
   }
 
   function stopActiveAudioChallenge() {
@@ -7868,6 +8055,7 @@
     stopTimerInterval();
     stopMemoryInterval();
     stopActiveAudioChallenge();
+    stopActiveVideoScene();
     hideCharadesSecret();
     resetAllPlayState(false);
     state.timerRunning = false;
@@ -8355,8 +8543,8 @@
         : 0;
     dom.timerProgressBar.style.width = `${pct}%`;
 
-    const isDanger = !isUnlimited && state.timerRemaining <= 10 && state.timerMode !== "waiting-memory";
-    const isWarning = !isUnlimited && !isDanger && !isSteal && state.timerRemaining <= 15 && state.timerMode !== "waiting-memory";
+    const isDanger = !isUnlimited && state.timerRemaining <= 10 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
+    const isWarning = !isUnlimited && !isDanger && !isSteal && state.timerRemaining <= 15 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
 
     if (dom.timerSection) {
       dom.timerSection.classList.toggle("steal-active", isSteal && !isDanger);
@@ -8380,6 +8568,10 @@
       } else {
         dom.timerModeLabel.textContent = "👁️ جاري عرض الصورة للمعاينة...";
       }
+    } else if (state.timerMode === "waiting-video") {
+      dom.timerModeLabel.textContent = state.videoScene.hasError
+        ? "⚠️ تعذّر تحميل المشهد — بدّل السؤال مجاناً"
+        : "🎬 جاري عرض المشهد (يبدأ المؤقت فور انتهائه)...";
     } else if (isUnlimited) {
       dom.timerModeLabel.textContent = "∞ بدون مؤقت زمني";
     } else if (state.timerMode === "ended" || state.timerRemaining === 0) {
@@ -8484,6 +8676,7 @@
     stopTimerInterval();
     stopMemoryInterval();
     stopActiveAudioChallenge();
+    stopActiveVideoScene();
     hideCharadesSecret();
     resetAllPlayState(false);
     closeLightbox();
@@ -8527,6 +8720,9 @@
 
     stopTimerInterval();
     stopMemoryInterval();
+    if (state.videoScene && state.videoScene.controller) {
+      state.videoScene.controller.pause();
+    }
     hideCharadesSecret();
     state.timerRunning = false;
     state.memoryPhase = null;
@@ -8894,6 +9090,22 @@
               volume: Number(state.audioChallenge.status && state.audioChallenge.status.volume) || 0.85,
               route: getEffectiveAudioChallengeRoute()
             }
+          : null,
+      videoScene:
+        cq.visualType === "video" && window.AlMaidanVideoScenePlayer
+          ? (() => {
+              const vc = window.AlMaidanVideoScenePlayer.resolveVideoConfig(q);
+              return {
+                videoType: vc.videoType,
+                videoUrl: vc.videoUrl,
+                videoId: vc.videoId,
+                videoMode: vc.videoMode,
+                startTime: vc.startTime,
+                endTime: vc.endTime,
+                revealEndTime: allowAnswer ? vc.revealEndTime : null,
+                hasRevealSegment: Boolean(allowAnswer && vc.hasRevealSegment)
+              };
+            })()
           : null,
       blurLevel: cq.blurLevel,
       halfBlur: cq.halfBlur,
@@ -11590,6 +11802,9 @@
 
     // إيقاف مؤقت أي عدّاد جارٍ (عام، من غير كلام، سرقة، أو الجولة النهائية) وأي مقطع صوتي دون إغلاق السؤال
     stopActiveAudioChallenge();
+    if (state.videoScene && state.videoScene.controller) {
+      state.videoScene.controller.pause();
+    }
     if (state.timerRunning) {
       pauseTimer();
     }
@@ -15671,7 +15886,22 @@
     dom.btnReduceZoom.addEventListener("click", reduceZoomLevel);
     dom.btnShowHint.addEventListener("click", useQuestionHint);
     if (dom.btnSwapQuestion) {
-      dom.btnSwapQuestion.addEventListener("click", swapCurrentQuestion);
+      dom.btnSwapQuestion.addEventListener("click", () => swapCurrentQuestion());
+    }
+    if (dom.btnVideoPlayReveal) {
+      dom.btnVideoPlayReveal.addEventListener("click", () => {
+        if (state.videoScene && state.videoScene.controller) {
+          state.videoScene.controller.playReveal({ fromUserGesture: true });
+          if (dom.videoSceneStage) {
+            dom.videoSceneStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+          liveSync.broadcastVideoControl("play-reveal", {
+            questionId: state.currentQ && state.currentQ.question ? state.currentQ.question.id : ""
+          });
+        }
+      });
     }
     dom.btnMemoryStart.addEventListener("click", () => startMemoryViewingPhase(false));
     dom.btnMemorySkip.addEventListener("click", finishMemoryViewingPhase);

@@ -473,15 +473,38 @@
         if (seenKeys.has(dedupKey)) return;
         seenKeys.add(dedupKey);
 
-        cleanQuestions.push({
-          id: makeSafeId(gameMode === "blitz" ? "ai_bl" : "ai_sj"),
+        const rawVt = String(item.visualType || "normal").trim().toLowerCase() || "normal";
+        const qEntry = {
+          id: String(item.id || "").trim() || makeSafeId(gameMode === "blitz" ? "ai_bl" : "ai_sj"),
           points: pts,
-          visualType: "normal",
+          visualType: rawVt,
           question: qText.slice(0, 320),
           answer: aText.slice(0, 200),
           hint,
           explanation: String(item.explanation || "").trim().slice(0, 320)
-        });
+        };
+        if (typeof item.questionImage === "string" && item.questionImage.trim()) qEntry.questionImage = item.questionImage.trim();
+        if (typeof item.answerImage === "string" && item.answerImage.trim()) qEntry.answerImage = item.answerImage.trim();
+        if (Array.isArray(item.images) && item.images.length > 0) {
+          qEntry.images = item.images.map((s) => String(s || "").trim()).filter(Boolean);
+        }
+        if (typeof item.mediaId === "string" && item.mediaId.trim()) qEntry.mediaId = item.mediaId.trim();
+        if (rawVt === "video") {
+          if (item.videoType) qEntry.videoType = String(item.videoType).trim().toLowerCase();
+          if (item.videoUrl) qEntry.videoUrl = String(item.videoUrl).trim();
+          if (item.videoId) qEntry.videoId = String(item.videoId).trim();
+          if (item.videoMode) qEntry.videoMode = String(item.videoMode).trim().toLowerCase();
+          if (item.startTime !== undefined && item.startTime !== null && item.startTime !== "" && Number.isFinite(Number(item.startTime))) {
+            qEntry.startTime = Number(item.startTime);
+          }
+          if (item.endTime !== undefined && item.endTime !== null && item.endTime !== "" && Number.isFinite(Number(item.endTime))) {
+            qEntry.endTime = Number(item.endTime);
+          }
+          if (item.revealEndTime !== undefined && item.revealEndTime !== null && item.revealEndTime !== "" && Number.isFinite(Number(item.revealEndTime))) {
+            qEntry.revealEndTime = Number(item.revealEndTime);
+          }
+        }
+        cleanQuestions.push(qEntry);
       });
     } else if (gameMode === "feud") {
       rawItems.forEach((item, idx) => {

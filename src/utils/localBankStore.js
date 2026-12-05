@@ -57,6 +57,17 @@
     "audioEnd"
   ]);
 
+  const QUESTIONS_CSV_VIDEO_COLUMNS = Object.freeze([
+    "mediaId",
+    "videoType",
+    "videoUrl",
+    "videoId",
+    "videoMode",
+    "startTime",
+    "endTime",
+    "revealEndTime"
+  ]);
+
   const REJECT_REASON_AR = Object.freeze({
     "non-object-row": "صف غير صالح (ليس كائناً)",
     "missing-required-fields": "حقول أساسية ناقصة (نص السؤال أو الإجابة أو الفئة)",
@@ -175,7 +186,15 @@
       showPlus: q.showPlus === true ? true : false,
       audioUrl: String(q.audioUrl || "").trim(),
       audioStart: q.audioStart !== undefined && q.audioStart !== null ? Number(q.audioStart) : null,
-      audioEnd: q.audioEnd !== undefined && q.audioEnd !== null ? Number(q.audioEnd) : null
+      audioEnd: q.audioEnd !== undefined && q.audioEnd !== null ? Number(q.audioEnd) : null,
+      mediaId: String(q.mediaId || "").trim(),
+      videoType: String(q.videoType || "").trim().toLowerCase(),
+      videoUrl: String(q.videoUrl || "").trim(),
+      videoId: String(q.videoId || "").trim(),
+      videoMode: String(q.videoMode || "").trim().toLowerCase(),
+      startTime: q.startTime !== undefined && q.startTime !== null && q.startTime !== "" ? Number(q.startTime) : null,
+      endTime: q.endTime !== undefined && q.endTime !== null && q.endTime !== "" ? Number(q.endTime) : null,
+      revealEndTime: q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "" ? Number(q.revealEndTime) : null
     };
     return JSON.stringify(norm);
   }
@@ -237,6 +256,14 @@
         if (q.audioUrl) qOut.audioUrl = q.audioUrl;
         if (q.audioStart !== undefined && q.audioStart !== null) qOut.audioStart = q.audioStart;
         if (q.audioEnd !== undefined && q.audioEnd !== null) qOut.audioEnd = q.audioEnd;
+        if (q.mediaId) qOut.mediaId = q.mediaId;
+        if (q.videoType) qOut.videoType = q.videoType;
+        if (q.videoUrl) qOut.videoUrl = q.videoUrl;
+        if (q.videoId) qOut.videoId = q.videoId;
+        if (q.videoMode) qOut.videoMode = q.videoMode;
+        if (q.startTime !== undefined && q.startTime !== null && q.startTime !== "") qOut.startTime = Number(q.startTime);
+        if (q.endTime !== undefined && q.endTime !== null && q.endTime !== "") qOut.endTime = Number(q.endTime);
+        if (q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "") qOut.revealEndTime = Number(q.revealEndTime);
         return qOut;
       });
       return catOut;
@@ -259,9 +286,14 @@
     const hasAudioCols = cleanCats.some((c) =>
       (c.questions || []).some((q) => q && (q.audioUrl || q.audioStart !== undefined || q.audioEnd !== undefined))
     );
-    const qCols = hasAudioCols
-      ? [...QUESTIONS_CSV_BASE_COLUMNS, ...QUESTIONS_CSV_AUDIO_COLUMNS]
-      : [...QUESTIONS_CSV_BASE_COLUMNS];
+    const hasVideoCols = cleanCats.some((c) =>
+      (c.questions || []).some((q) => q && (q.visualType === "video" || q.mediaId || q.videoUrl || q.videoId || q.videoType))
+    );
+    const qCols = [
+      ...QUESTIONS_CSV_BASE_COLUMNS,
+      ...(hasAudioCols ? QUESTIONS_CSV_AUDIO_COLUMNS : []),
+      ...(hasVideoCols ? QUESTIONS_CSV_VIDEO_COLUMNS : [])
+    ];
 
     const catLines = [CATEGORIES_CSV_COLUMNS.join(",")];
     cleanCats.forEach((cat) => {
@@ -304,6 +336,18 @@
             csvEscapeCell(q.audioUrl || ""),
             csvEscapeCell(q.audioStart !== undefined && q.audioStart !== null ? q.audioStart : ""),
             csvEscapeCell(q.audioEnd !== undefined && q.audioEnd !== null ? q.audioEnd : "")
+          );
+        }
+        if (hasVideoCols) {
+          row.push(
+            csvEscapeCell(q.mediaId || ""),
+            csvEscapeCell(q.videoType || ""),
+            csvEscapeCell(q.videoUrl || ""),
+            csvEscapeCell(q.videoId || ""),
+            csvEscapeCell(q.videoMode || ""),
+            csvEscapeCell(q.startTime !== undefined && q.startTime !== null ? q.startTime : ""),
+            csvEscapeCell(q.endTime !== undefined && q.endTime !== null ? q.endTime : ""),
+            csvEscapeCell(q.revealEndTime !== undefined && q.revealEndTime !== null ? q.revealEndTime : "")
           );
         }
         qLines.push(row.join(","));

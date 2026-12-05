@@ -1747,6 +1747,9 @@
             <div id="audio-ch-error" class="audio-ch-error" hidden></div>
           </div>
 
+          <!-- حاوية مشغّل مشاهد الفيديو التفاعلي (أكمل المشهد / سؤال على المشهد) -->
+          <div id="video-scene-stage" class="video-scene-stage" hidden></div>
+
           <!-- حاوية الصور المتعددة (لنوعي spot-diff و multi-image) -->
           <div id="modal-multi-images-wrap" class="multi-images-wrap" hidden></div>
         </div>
@@ -1779,6 +1782,11 @@
             <div class="answer-label">✅ الإجابة الصحيحة</div>
             <div id="modal-answer-text" class="answer-text"></div>
             <div id="modal-answer-explanation" class="answer-explanation" hidden></div>
+            <div id="video-reveal-action-wrap" class="video-reveal-action-wrap" hidden>
+              <button type="button" id="btn-video-play-reveal" class="btn btn-amber btn-md video-reveal-play-btn">
+                🎬 تشغيل تكملة المشهد
+              </button>
+            </div>
             <div id="modal-answer-image-wrap" class="media-wrap" hidden>
               <!-- شريط التبديل والمقارنة السلس عند وجود صورة سؤال وصورة إجابة معاً (Pack 12) -->
               <div id="answer-image-toggle-bar" class="answer-image-toggle-bar" hidden>
@@ -3739,6 +3747,8 @@
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
   <script defer src="src/utils/platformService.js"></script>
+  <script defer src="src/utils/mediaLibraryService.js"></script>
+  <script defer src="src/utils/videoScenePlayer.js"></script>
   <script defer src="src/js/adInterstitialModal.js"></script>
   <script defer src="src/js/adBlockDetector.js"></script>
   <script defer src="src/js/platformModals.js"></script>

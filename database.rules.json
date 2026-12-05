@@ -525,6 +525,13 @@
         ".read": true,
         ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
       },
+      "mediaLibrary": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        "$mediaId": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'title', 'type', 'categoryId', 'url', 'createdAt']) && newData.child('id').isString() && newData.child('title').isString() && (newData.child('type').val() === 'image' || newData.child('type').val() === 'video') && newData.child('url').isString())"
+        }
+      },
       "pendingSubmissions": {
         ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
         ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
