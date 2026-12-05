@@ -1844,6 +1844,7 @@
               </p>
             </div>
             <div class="admin-qstudio-launch-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-launch-smart-q-studio">🎛️ استوديو الأسئلة الذكي</button>
               <button type="button" class="btn btn-ai-glow btn-sm" data-open-qstudio-tab="official">📚 فتح إدارة الأسئلة</button>
               <button type="button" class="btn btn-secondary btn-xs" data-open-qstudio-tab="pending">
                 📥 طلبات اللاعبين ${pendingPlayerSubsCount > 0 ? `(${pendingPlayerSubsCount})` : ""}
@@ -1894,6 +1895,18 @@
 
       const closeBtn = this._el.querySelector("#btn-close-admin-dash");
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
+      const smartStudioBtn = this._el.querySelector("#btn-launch-smart-q-studio");
+      if (smartStudioBtn) {
+        smartStudioBtn.addEventListener("click", () => {
+          if (
+            window.AlMaidanAdminQuestionStudio &&
+            typeof window.AlMaidanAdminQuestionStudio.open === "function"
+          ) {
+            this.close();
+            window.AlMaidanAdminQuestionStudio.open();
+          }
+        });
+      }
       const openFullPageBtn = this._el.querySelector("#btn-open-community-admin-fullpage");
       if (openFullPageBtn) {
         openFullPageBtn.addEventListener("click", () => {

@@ -155,9 +155,13 @@
         color: cat.color || "#06b6d4",
         description: cat.description || "",
         group: cat.group,
-        image: cat.image,
+        image: cat.coverPhoto || cat.image,
+        coverPhoto: cat.coverPhoto || cat.image,
         mainCategory: cat.mainCategory,
-        mainIcon: cat.mainIcon
+        mainIcon: cat.mainIcon,
+        visualType: cat.visualType,
+        sortOrder: cat.sortOrder,
+        isActive: cat.isActive === false ? false : undefined
       });
       cleanCat.questions = Array.isArray(cat.questions)
         ? cat.questions.map((q) => stripUndefinedFields({ ...q, categoryId: cleanCat.id }))
@@ -178,6 +182,9 @@
       images: Array.isArray(q.images) ? q.images.map((s) => String(s || "").trim()).filter(Boolean) : [],
       hint: String(q.hint || "").trim(),
       explanation: String(q.explanation || "").trim(),
+      clues: Array.isArray(q.clues) ? q.clues.map((s) => String(s || "").trim()).filter(Boolean) : [],
+      cluePenalty: q.cluePenalty !== undefined && q.cluePenalty !== null && q.cluePenalty !== "" ? Number(q.cluePenalty) : null,
+      disabled: q.disabled === true,
       blurLevel: q.blurLevel !== undefined && q.blurLevel !== null ? Number(q.blurLevel) : null,
       differencesCount: q.differencesCount !== undefined && q.differencesCount !== null ? Number(q.differencesCount) : null,
       zoomLevel: q.zoomLevel !== undefined && q.zoomLevel !== null ? Number(q.zoomLevel) : null,
@@ -244,6 +251,9 @@
           answerImage: q.answerImage || ""
         };
         if (q.visualType && q.visualType !== "normal") qOut.visualType = q.visualType;
+        if (Array.isArray(q.clues) && q.clues.length > 0) qOut.clues = q.clues.slice();
+        if (q.cluePenalty !== undefined && q.cluePenalty !== null && Number.isFinite(Number(q.cluePenalty))) qOut.cluePenalty = Number(q.cluePenalty);
+        if (q.disabled === true) qOut.disabled = true;
         if (Array.isArray(q.images) && q.images.length > 0) qOut.images = q.images.slice();
         if (q.hint) qOut.hint = q.hint;
         if (q.explanation) qOut.explanation = q.explanation;

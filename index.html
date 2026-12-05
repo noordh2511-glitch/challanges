@@ -49,6 +49,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="src/css/styles.css" />
+  <link rel="stylesheet" href="src/css/adminStudio.css" />
 </head>
 <body>
   <!-- خلفية الأستوديو المضيئة -->
@@ -332,6 +333,16 @@
             >
               <span>🔔</span>
               <span id="notif-unread-badge" class="notif-unread-badge" hidden>0</span>
+            </button>
+            <button
+              type="button"
+              id="btn-open-admin-studio"
+              class="btn btn-gold-outline btn-xs admin-header-btn admin-studio-header-btn"
+              hidden
+              title="استوديو إدارة وبناء الأسئلة الذكي (للمالك فقط)"
+            >
+              <span>🎛️</span>
+              <span>استوديو الأسئلة</span>
             </button>
             <button
               type="button"
@@ -1764,6 +1775,13 @@
               </button>
             </div>
 
+            <!-- زر التلميحات المتدرجة الخاص بفئة «من أنا؟» فقط (خصم 150 نقطة لكل تلميح) -->
+            <div id="who-am-i-clue-wrap" class="who-am-i-clue-wrap" hidden>
+              <button type="button" id="btn-who-am-i-clue" class="btn btn-amber btn-sm tactical-action-btn who-am-i-clue-btn">
+                <span id="btn-who-am-i-clue-text">🕵️ أظهر تلميح (-150 نقطة)</span>
+              </button>
+            </div>
+
             <div id="question-swap-wrap" class="question-swap-wrap" hidden>
               <button type="button" id="btn-swap-question" class="btn btn-secondary btn-sm tactical-action-btn">
                 <span id="btn-swap-question-text">🔄 تبديل السؤال (متبقي 1)</span>
@@ -1774,6 +1792,9 @@
 
           <!-- بطاقة عرض التلميح الأنيقة (تعرض hint فقط دون explanation) -->
           <div id="question-hint-box" class="question-hint-box" hidden></div>
+
+          <!-- قائمة التلميحات التدريجية المكشوفة لفئة «من أنا؟» -->
+          <div id="who-am-i-clues-list" class="who-am-i-clues-list" hidden aria-live="polite"></div>
         </div>
 
         <!-- بطاقة الإجابة الصحيحة (تظهر بعد كشف الإجابة) -->
@@ -3775,6 +3796,7 @@
   <script defer src="src/js/heroCarousel.js"></script>
   <script defer src="src/js/playerProfileModal.js"></script>
   <script defer src="src/js/localBankEditor.js"></script>
+  <script defer src="src/js/adminQuestionStudio.js"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
   <script defer src="src/js/app.js"></script>
 </body>

@@ -264,6 +264,7 @@
 
   function isQuestionPlayableWithVerifiedAssets(q) {
     if (!q || typeof q !== "object") return false;
+    if (q.disabled === true) return false;
     if (
       typeof window !== "undefined" &&
       window.AlMaidanPlatform &&
@@ -341,6 +342,7 @@
   }
 
   function isCategoryHiddenByAdmin(cat) {
+    if (cat && (cat.isActive === false || cat.archived === true)) return true;
     return getAdminCategoryOverride(cat) === "hidden";
   }
 
@@ -710,12 +712,22 @@
         if (ordDiff !== 0) return ordDiff;
         return String(a.category.name || "").localeCompare(String(b.category.name || ""), "ar");
       });
-    } else if (mapped.some((m) => m.isComingSoon)) {
-      // وضع الفئات الجاهزة للعب أولاً ثم الفئات المصنفة «قريباً»
-      mapped.sort((a, b) => {
-        if (a.isComingSoon !== b.isComingSoon) return a.isComingSoon ? 1 : -1;
-        return 0;
-      });
+    } else {
+      const hasCustomOrder = mapped.some(
+        (m) => m.category && Number.isFinite(Number(m.category.sortOrder))
+      );
+      if (mapped.some((m) => m.isComingSoon) || hasCustomOrder) {
+        // وضع الفئات الجاهزة للعب أولاً ثم الترتيب حسب sortOrder إن وُجد
+        mapped.sort((a, b) => {
+          if (a.isComingSoon !== b.isComingSoon) return a.isComingSoon ? 1 : -1;
+          if (hasCustomOrder) {
+            const ao = Number.isFinite(Number(a.category.sortOrder)) ? Number(a.category.sortOrder) : 999999;
+            const bo = Number.isFinite(Number(b.category.sortOrder)) ? Number(b.category.sortOrder) : 999999;
+            if (ao !== bo) return ao - bo;
+          }
+          return 0;
+        });
+      }
     }
 
     return mapped;

@@ -21,7 +21,8 @@
     "memory",
     "differences",
     "audio",
-    "video"
+    "video",
+    "who-am-i"
   ]);
   const LEGACY_LOCAL_VISUAL_TYPES = new Set(["spot-diff", "invert", "silhouette"]);
   const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|aac|opus|webm)(\?|#|$)/i;
@@ -504,6 +505,9 @@
 
       if (rawQImgPreCheck.wasInvalid) cleanedFields.push("questionImage");
 
+      const rawDisabled = getCellRaw(rawRow, "disabled");
+      const disabledFlag = rawDisabled === true || String(rawDisabled || "").trim().toLowerCase() === "true" ? true : undefined;
+
       const cleanNormalQuestion = {
         id,
         categoryId,
@@ -517,6 +521,7 @@
         images: undefined,
         hint: hintRes.value,
         explanation: explanationRes.value,
+        ...(disabledFlag ? { disabled: true } : {}),
         blurLevel: undefined,
         differencesCount: undefined,
         zoomLevel: undefined,
@@ -538,6 +543,58 @@
       return {
         valid: true,
         question: cleanNormalQuestion,
+        hadStuckFieldsCleaned: cleanedFields.length > 0,
+        cleanedFields
+      };
+    }
+
+    // معالجة آمنة لفئة «من أنا؟» (تحدي الـ 600 نقطة مع 3 تلميحات متدرجة)
+    if (visualType === "who-am-i") {
+      const rawClues = getCellRaw(rawRow, "clues");
+      let cluesList = [];
+      if (Array.isArray(rawClues)) {
+        cluesList = rawClues.map((c) => String(c || "").trim()).filter(Boolean).slice(0, 6);
+      } else if (typeof rawClues === "string" && rawClues.trim()) {
+        const trimmed = rawClues.trim();
+        if (trimmed.startsWith("[")) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+              cluesList = parsed.map((c) => String(c || "").trim()).filter(Boolean).slice(0, 6);
+            }
+          } catch (_e) {
+            cluesList = trimmed.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+          }
+        } else {
+          cluesList = trimmed.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+        }
+      }
+      const rawPenalty = getCellRaw(rawRow, "cluePenalty");
+      const parsedPenalty = Number(rawPenalty);
+      const cluePenalty = Number.isFinite(parsedPenalty) && parsedPenalty > 0 ? Math.round(parsedPenalty) : 150;
+      const rawDisabled = getCellRaw(rawRow, "disabled");
+      const disabledFlag = rawDisabled === true || String(rawDisabled || "").trim().toLowerCase() === "true" ? true : undefined;
+
+      const cleanWhoAmIQuestion = {
+        id,
+        categoryId,
+        points: 600,
+        visualType: "who-am-i",
+        question: questionText,
+        answer: answerText,
+        clues: cluesList,
+        cluePenalty,
+        questionImage: rawQImgPreCheck.value,
+        answerImage: aImgRes.value,
+        mediaId: mediaIdRes.value,
+        hint: hintRes.value,
+        explanation: explanationRes.value,
+        ...(disabledFlag ? { disabled: true } : {})
+      };
+
+      return {
+        valid: true,
+        question: cleanWhoAmIQuestion,
         hadStuckFieldsCleaned: cleanedFields.length > 0,
         cleanedFields
       };
@@ -738,6 +795,9 @@
       showPlus = undefined;
     }
 
+    const rawDisabledVis = getCellRaw(rawRow, "disabled");
+    const disabledVisFlag = rawDisabledVis === true || String(rawDisabledVis || "").trim().toLowerCase() === "true" ? true : undefined;
+
     const cleanVisualQuestion = {
       id,
       categoryId,
@@ -751,6 +811,7 @@
       images: finalImages,
       hint: hintRes.value,
       explanation: explanationRes.value,
+      ...(disabledVisFlag ? { disabled: true } : {}),
       blurLevel,
       differencesCount,
       zoomLevel,
@@ -812,9 +873,21 @@
         ? String(groupRaw).trim().toLowerCase()
         : undefined;
 
-    const imageRes = sanitizeImagePath(getCellRaw(rawCat, "image", "coverImage", "imageUrl", "cover"));
+    const imageRes = sanitizeImagePath(getCellRaw(rawCat, "coverPhoto", "image", "coverImage", "imageUrl", "cover"));
     const mainCategoryRes = sanitizeOptionalText(getCellRaw(rawCat, "mainCategory", "section"));
     const mainIconRes = sanitizeOptionalText(getCellRaw(rawCat, "mainIcon"));
+    const catVisualTypeRaw = getCellRaw(rawCat, "visualType");
+    const catVisualType =
+      catVisualTypeRaw && typeof catVisualTypeRaw === "string" && APPROVED_VISUAL_TYPES.has(catVisualTypeRaw.trim().toLowerCase())
+        ? catVisualTypeRaw.trim().toLowerCase()
+        : undefined;
+    const rawSortOrder = getCellRaw(rawCat, "sortOrder");
+    const parsedSortOrder = Number(rawSortOrder);
+    const sortOrder = rawSortOrder !== undefined && rawSortOrder !== null && rawSortOrder !== "" && Number.isFinite(parsedSortOrder)
+      ? parsedSortOrder
+      : undefined;
+    const rawIsActive = getCellRaw(rawCat, "isActive");
+    const isActive = rawIsActive === false || String(rawIsActive || "").trim().toLowerCase() === "false" ? false : undefined;
 
     return {
       id,
@@ -823,9 +896,12 @@
       color,
       description,
       ...(group ? { group } : {}),
-      ...(imageRes.value ? { image: imageRes.value } : {}),
+      ...(imageRes.value ? { image: imageRes.value, coverPhoto: imageRes.value } : {}),
       ...(mainCategoryRes.value ? { mainCategory: mainCategoryRes.value } : {}),
       ...(mainIconRes.value ? { mainIcon: mainIconRes.value } : {}),
+      ...(catVisualType ? { visualType: catVisualType } : {}),
+      ...(sortOrder !== undefined ? { sortOrder } : {}),
+      ...(isActive === false ? { isActive: false } : {}),
       questions: []
     };
   }

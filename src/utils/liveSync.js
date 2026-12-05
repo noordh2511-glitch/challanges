@@ -400,6 +400,11 @@
 
         // لا يُمرَّر hint إلا بعد كشفه صراحةً من المقدّم
         hintText: allowHint && typeof qv.hintText === "string" ? qv.hintText : null,
+        whoAmIRevealedClues:
+          !isDailyDoubleWagerLocked && Array.isArray(qv.whoAmIRevealedClues) && qv.whoAmIRevealedClues.length > 0
+            ? qv.whoAmIRevealedClues.map((c) => String(c || "").trim()).filter(Boolean)
+            : null,
+        whoAmICluePenalty: Number(qv.whoAmICluePenalty) > 0 ? Math.round(Number(qv.whoAmICluePenalty)) : 0,
 
         // لا تُمرَّر الإجابة أو الشرح أو صورة الإجابة أبداً إلا بعد كشفها صراحةً على الشاشة
         answerText: allowAnswer && typeof qv.answerText === "string" ? qv.answerText : null,

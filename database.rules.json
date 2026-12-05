@@ -520,15 +520,23 @@
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
     },
     "admin": {
-      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
-      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
       "categoryOverrides": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
+        "$catKey": {
+          ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "!newData.exists() || newData.hasChildren(['categoryId'])"
+        }
       },
       "questionOverrides": {
         ".read": true,
-        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
+        "$itemKey": {
+          ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "!newData.exists() || newData.hasChildren(['id']) || newData.hasChildren(['categoryId'])"
+        }
       },
       "mediaLibrary": {
         ".read": true,

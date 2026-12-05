@@ -48,7 +48,8 @@
     "spot-diff": { icon: "👀", label: "أوجد الفروقات" },
     audio: { icon: "🎵", label: "تحدي صوتي" },
     video: { icon: "🎬", label: "فيديو مشهد" },
-    "multi-image": { icon: "🔗", label: "اربط الصور" }
+    "multi-image": { icon: "🔗", label: "اربط الصور" },
+    "who-am-i": { icon: "🕵️", label: "من أنا؟ — تحدي 600" }
   };
 
   const MASKED_VISUAL_TYPES = new Set(["blur", "zoom", "invert", "silhouette"]);
@@ -722,6 +723,10 @@
     questionHintWrap: document.getElementById("question-hint-wrap"),
     btnShowHint: document.getElementById("btn-show-hint"),
     btnShowHintText: document.getElementById("btn-show-hint-text"),
+    whoAmIClueWrap: document.getElementById("who-am-i-clue-wrap"),
+    btnWhoAmIClue: document.getElementById("btn-who-am-i-clue"),
+    btnWhoAmIClueText: document.getElementById("btn-who-am-i-clue-text"),
+    whoAmICluesList: document.getElementById("who-am-i-clues-list"),
     questionSwapWrap: document.getElementById("question-swap-wrap"),
     btnSwapQuestion: document.getElementById("btn-swap-question"),
     btnSwapQuestionText: document.getElementById("btn-swap-question-text"),
@@ -1335,6 +1340,7 @@
     if (!category || !Array.isArray(category.questions)) return [];
     const platform = window.AlMaidanPlatform;
     return category.questions.filter((q) => {
+      if (!q || q.disabled === true) return false;
       if (!isQuestionVisualReady(q)) return false;
       if (platform && typeof platform.isQuestionDisabled === "function" && q && q.id && platform.isQuestionDisabled(q.id)) {
         return false;
@@ -2723,6 +2729,9 @@
     if (Array.isArray(q.images)) {
       copy.images = q.images.slice();
     }
+    if (Array.isArray(q.clues)) {
+      copy.clues = q.clues.slice();
+    }
     copy.points = Number(q.points);
     return copy;
   }
@@ -3152,7 +3161,12 @@
     } else if (Array.isArray(base.images)) {
       merged.images = base.images.slice();
     }
-    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "endTime", "revealEndTime"];
+    if (Array.isArray(ov.clues)) {
+      merged.clues = ov.clues.map((s) => String(s || "").trim()).filter(Boolean);
+    } else if (Array.isArray(base.clues)) {
+      merged.clues = base.clues.slice();
+    }
+    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "endTime", "revealEndTime", "cluePenalty"];
     optionalNumericFields.forEach((f) => {
       if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
         const n = Number(ov[f]);
@@ -3161,6 +3175,9 @@
         merged[f] = base[f];
       }
     });
+    if (ov.disabled !== undefined) merged.disabled = ov.disabled === true;
+    else if (base.disabled === true) merged.disabled = true;
+    if (merged.visualType === "who-am-i") merged.points = 600;
     if (ov.zoomOrigin !== undefined) merged.zoomOrigin = String(ov.zoomOrigin || "").trim();
     if (ov.audioUrl !== undefined) merged.audioUrl = String(ov.audioUrl || "").trim();
     if (ov.showPlus !== undefined) merged.showPlus = ov.showPlus === true;
@@ -3202,7 +3219,7 @@
       Object.keys(catOvMap).forEach((k) => {
         const ov = catOvMap[k];
         if (!ov || typeof ov !== "object") return;
-        if (ov.isActive === false) return;
+        if (ov.isActive === false || ov.archived === true) return;
         if (ov.gameMode && ov.gameMode !== "jeopardy" && ov.gameMode !== "blitz") return;
         const cid = String(ov.categoryId || k).trim();
         if (!cid || existingCatIds.has(cid)) return;
@@ -3218,6 +3235,8 @@
           coverPhoto: String(ov.coverPhoto || "").trim(),
           coverImage: String(ov.coverPhoto || "").trim(),
           image: String(ov.coverPhoto || "").trim(),
+          ...(ov.visualType ? { visualType: String(ov.visualType).trim().toLowerCase() } : {}),
+          ...(ov.sortOrder !== undefined && Number.isFinite(Number(ov.sortOrder)) ? { sortOrder: Number(ov.sortOrder) } : {}),
           questions: []
         });
       });
@@ -3251,7 +3270,7 @@
       if (!cat || !cat.id) return;
       const catId = String(cat.id).trim();
       const cOv = hasCatOv ? platform.getAdminCategoryOverride(catId) : null;
-      if (cOv && cOv.isActive === false) return;
+      if (cOv && (cOv.isActive === false || cOv.archived === true)) return;
 
       let nextCat = cat;
       if (cOv && typeof cOv === "object") {
@@ -3269,6 +3288,12 @@
           nextCat.coverPhoto = cOv.coverPhoto.trim();
           nextCat.coverImage = cOv.coverPhoto.trim();
           nextCat.image = cOv.coverPhoto.trim();
+        }
+        if (typeof cOv.visualType === "string" && cOv.visualType.trim()) {
+          nextCat.visualType = cOv.visualType.trim().toLowerCase();
+        }
+        if (cOv.sortOrder !== undefined && cOv.sortOrder !== null && Number.isFinite(Number(cOv.sortOrder))) {
+          nextCat.sortOrder = Number(cOv.sortOrder);
         }
       }
 
@@ -3506,6 +3531,8 @@
     const allowed = isAdminAllowed();
     const adminHeaderBtn = document.getElementById("btn-open-admin-panel");
     if (adminHeaderBtn) adminHeaderBtn.hidden = !allowed;
+    const adminStudioBtn = document.getElementById("btn-open-admin-studio");
+    if (adminStudioBtn) adminStudioBtn.hidden = !allowed;
     document.querySelectorAll(".admin-only-el").forEach((el) => {
       if (el.id === "wireless-settings-panel") {
         el.hidden = !allowed || !state.wireless.settingsOpen;
@@ -3520,6 +3547,9 @@
       state.wireless.settingsOpen = false;
       if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
         closeBankManagerModal();
+      }
+      if (window.AlMaidanAdminQuestionStudio && typeof window.AlMaidanAdminQuestionStudio.close === "function") {
+        window.AlMaidanAdminQuestionStudio.close();
       }
     }
     if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.getSiteSettings === "function") {
@@ -4457,6 +4487,7 @@
       doubleActive: Boolean(cq.doubleActive),
       hintUsed: Boolean(cq.hintUsed),
       hintShown: Boolean(cq.hintUsed),
+      whoAmICluesRevealed: Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0)),
       swappedOutIds: Array.isArray(cq.swappedOutIds) ? cq.swappedOutIds.slice() : [],
       stealConsumed: Boolean(cq.stealConsumed),
       stealingTeamIdx: cq.stealingTeamIdx,
@@ -4832,18 +4863,20 @@
       const leftColumn = [];
       // طبقة حماية: استبعاد أي سؤال بصري صورته غير موجودة أو غير موثّقة قبل بدء الجولة
       const playableQuestions = getPlayableCategoryQuestions(cat);
+      const isWhoAmIOrAll600 = isAll600OrWhoAmICategory(cat, playableQuestions);
 
-      POINT_TIERS.forEach((tier) => {
-        const tierQuestions = playableQuestions.filter((q) => Number(q.points) === tier);
-        const selection = pickUniqueVisualTier(tierQuestions, 2);
+      if (isWhoAmIOrAll600) {
+        // فئات «من أنا؟» أو الفئات ذات الـ 600 نقطة فقط: سحب 6 أسئلة عشوائية غير مكررة وعرض جميع البطاقات الست بقيمة 600 نقطة
+        const selection = pickUniqueVisualTier(playableQuestions, 6);
         totalRecycledCount += selection.recycledCount;
 
-        for (let col = 0; col < 2; col++) {
-          const item = selection.picked[col] || null;
+        for (let i = 0; i < 6; i++) {
+          const item = selection.picked[i] || null;
           const qObj = item ? cloneQuestion(item.question) : null;
+          if (qObj) qObj.points = 600;
           const isRecycled = Boolean(item && item.recycled);
           const slot = {
-            points: tier,
+            points: 600,
             question: qObj,
             played: !qObj,
             previouslyPlayed: isRecycled,
@@ -4851,13 +4884,39 @@
             winnerTeam: null,
             isDailyDouble: false
           };
-          if (col === 0) {
+          if (i % 2 === 0) {
             rightColumn.push(slot);
           } else {
             leftColumn.push(slot);
           }
         }
-      });
+      } else {
+        POINT_TIERS.forEach((tier) => {
+          const tierQuestions = playableQuestions.filter((q) => Number(q.points) === tier);
+          const selection = pickUniqueVisualTier(tierQuestions, 2);
+          totalRecycledCount += selection.recycledCount;
+
+          for (let col = 0; col < 2; col++) {
+            const item = selection.picked[col] || null;
+            const qObj = item ? cloneQuestion(item.question) : null;
+            const isRecycled = Boolean(item && item.recycled);
+            const slot = {
+              points: tier,
+              question: qObj,
+              played: !qObj,
+              previouslyPlayed: isRecycled,
+              recycled: isRecycled,
+              winnerTeam: null,
+              isDailyDouble: false
+            };
+            if (col === 0) {
+              rightColumn.push(slot);
+            } else {
+              leftColumn.push(slot);
+            }
+          }
+        });
+      }
 
       return {
         category: cat,
@@ -5809,6 +5868,11 @@
     if (dom.videoRevealActionWrap) {
       dom.videoRevealActionWrap.hidden = true;
     }
+    if (dom.whoAmIClueWrap) dom.whoAmIClueWrap.hidden = true;
+    if (dom.whoAmICluesList) {
+      dom.whoAmICluesList.hidden = true;
+      dom.whoAmICluesList.innerHTML = "";
+    }
     if (dom.diffHostControls) dom.diffHostControls.hidden = true;
     if (dom.diffLiveDots) dom.diffLiveDots.innerHTML = "";
     if (dom.spotDiffBadgeWrap) {
@@ -6123,31 +6187,85 @@
   }
 
   /* =========================================================
-     حساب النقاط، التلميح المخصوم، تبديل السؤال، وفرصة السرقة
+     فئة «من أنا؟» (تحدي الـ 600 نقطة والتلميحات المتدرجة)
      ========================================================= */
-  function computeEffectiveQuestionPoints(cq = state.currentQ) {
-    if (!cq || !cq.question) return 0;
-    const basePoints = Number(cq.question.points) || 200;
-    const hintPenalty = state.matchSettings.hintEnabled ? Number(state.matchSettings.hintPenalty) || 0 : 0;
-    const hintUsed = Boolean(cq.hintUsed);
-    const doubleActive = Boolean(cq.doubleActive);
-    return Math.round(basePoints * (hintUsed ? 1 - hintPenalty : 1) * (doubleActive ? 2 : 1));
+  function isWhoAmIQuestion(q, cat = null) {
+    if (q && typeof q.visualType === "string" && q.visualType.trim().toLowerCase() === "who-am-i") {
+      return true;
+    }
+    if (cat && typeof cat.visualType === "string" && cat.visualType.trim().toLowerCase() === "who-am-i") {
+      return true;
+    }
+    return false;
   }
 
+  function isAll600OrWhoAmICategory(cat, playableQuestions = null) {
+    if (!cat || typeof cat !== "object") return false;
+    if (typeof cat.visualType === "string" && cat.visualType.trim().toLowerCase() === "who-am-i") {
+      return true;
+    }
+    const cid = String(cat.id || "").trim().toLowerCase();
+    const qs = Array.isArray(playableQuestions)
+      ? playableQuestions
+      : Array.isArray(cat.questions)
+        ? cat.questions
+        : [];
+    if (qs.some((q) => q && typeof q.visualType === "string" && q.visualType.trim().toLowerCase() === "who-am-i")) {
+      return true;
+    }
+    if (qs.length > 0 && qs.every((q) => q && Number(q.points) === 600)) {
+      return true;
+    }
+    if (cid.includes("who-am-i") && qs.length > 0 && !qs.some((q) => Number(q.points) === 200 || Number(q.points) === 400)) {
+      return true;
+    }
+    return false;
+  }
+
+  function getWhoAmICluesList(q) {
+    if (!q || typeof q !== "object") return [];
+    if (Array.isArray(q.clues)) {
+      return q.clues.map((c) => String(c || "").trim()).filter(Boolean);
+    }
+    if (typeof q.clues === "string" && q.clues.trim()) {
+      return q.clues.split(/\s*\|\s*/).map((c) => c.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  function getWhoAmICluePenalty(q) {
+    const raw = Number(q && q.cluePenalty);
+    return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 150;
+  }
+
+  /* =========================================================
+     حساب النقاط، التلميح المخصوم، تبديل السؤال، وفرصة السرقة
+     ========================================================= */
   function computeDiscountedBasePoints(cq = state.currentQ) {
     if (!cq || !cq.question) return 0;
     const basePoints = Number(cq.question.points) || 200;
+    if (isWhoAmIQuestion(cq.question, cq.category)) {
+      const penalty = getWhoAmICluePenalty(cq.question);
+      const revealed = Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0));
+      return Math.max(0, basePoints - revealed * penalty);
+    }
     const hintPenalty = state.matchSettings.hintEnabled ? Number(state.matchSettings.hintPenalty) || 0 : 0;
     return Math.round(basePoints * (cq.hintUsed ? 1 - hintPenalty : 1));
   }
 
+  function computeEffectiveQuestionPoints(cq = state.currentQ) {
+    if (!cq || !cq.question) return 0;
+    const discountedBase = computeDiscountedBasePoints(cq);
+    const doubleActive = Boolean(cq.doubleActive);
+    return Math.round(discountedBase * (doubleActive ? 2 : 1));
+  }
+
   function computeStealQuestionPoints(cq = state.currentQ) {
     if (!cq || !cq.question) return 0;
-    const basePoints = Number(cq.question.points) || 200;
-    const hintPenalty = state.matchSettings.hintEnabled ? Number(state.matchSettings.hintPenalty) || 0 : 0;
+    const discountedBase = computeDiscountedBasePoints(cq);
     const stealMultiplier = Number(state.matchSettings.stealMultiplier) || 0.5;
     // لا تنتقل مضاعفة 2x أبداً إلى الفريق المنافس في حال السرقة
-    return Math.round(basePoints * (cq.hintUsed ? 1 - hintPenalty : 1) * stealMultiplier);
+    return Math.round(discountedBase * stealMultiplier);
   }
 
   function getDefaultStealingTeamIndex(ownerTeamIdx) {
@@ -6166,6 +6284,7 @@
       slotRecycled: Boolean(cq.slot.recycled),
       slotPreviouslyPlayed: Boolean(cq.slot.previouslyPlayed),
       hintUsed: Boolean(cq.hintUsed),
+      whoAmICluesRevealed: Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0)),
       blurReduced: Boolean(cq.blurReduced),
       zoomReduced: Boolean(cq.zoomReduced),
       differencesFound: Math.max(0, Math.floor(Number(cq.differencesFound) || 0)),
@@ -6205,6 +6324,7 @@
     cq.slot.previouslyPlayed = Boolean(snap.slotPreviouslyPlayed);
     cq.question = cq.slot.question;
     cq.hintUsed = Boolean(snap.hintUsed);
+    cq.whoAmICluesRevealed = Math.max(0, Math.floor(Number(snap.whoAmICluesRevealed) || 0));
     cq.blurReduced = Boolean(snap.blurReduced);
     cq.zoomReduced = Boolean(snap.zoomReduced);
     cq.differencesFound = Math.max(0, Math.floor(Number(snap.differencesFound) || 0));
@@ -6254,6 +6374,7 @@
         steal: "فرصة السرقة",
         swap: "تبديل السؤال",
         hint: "كشف التلميح",
+        "who-am-i-clue": "كشف تلميح «من أنا؟»",
         diff: "تعديل عدّاد الفروقات"
       };
       showToast(`↶ تم التراجع عن ${labelMap[lastSnap.reason] || "آخر خطوة"}`, "info");
@@ -6268,6 +6389,10 @@
 
   function useQuestionHint() {
     if (!state.currentQ || state.currentQ.revealed || isMemoryLockedPhase()) return;
+    if (isWhoAmIQuestion(state.currentQ.question, state.currentQ.category)) {
+      revealNextWhoAmIClue();
+      return;
+    }
     if (state.currentQ.phase !== "answering") return;
     if (!state.matchSettings.hintEnabled || state.currentQ.hintUsed) return;
 
@@ -6302,6 +6427,40 @@
     }
   }
 
+  function revealNextWhoAmIClue() {
+    if (!state.currentQ || state.currentQ.revealed || isMemoryLockedPhase()) return;
+    if (state.currentQ.phase !== "answering") return;
+    const cq = state.currentQ;
+    if (!isWhoAmIQuestion(cq.question, cq.category)) return;
+
+    const clues = getWhoAmICluesList(cq.question);
+    const currentCount = Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0));
+    if (clues.length === 0 || currentCount >= clues.length) return;
+
+    cq.inModalSnapshots.push(captureInModalSnapshot("who-am-i-clue"));
+    cq.whoAmICluesRevealed = currentCount + 1;
+
+    updateQuestionPointsAndBanners();
+    updateTacticalControlsUI();
+    updateModalPhaseUI();
+    persistActiveMatch();
+
+    if (window.SeenJeemAudio) {
+      if (typeof window.SeenJeemAudio.playHint === "function") {
+        window.SeenJeemAudio.playHint();
+      } else {
+        window.SeenJeemAudio.playTick(false);
+      }
+    }
+
+    const penalty = getWhoAmICluePenalty(cq.question);
+    const remainingPts = computeEffectiveQuestionPoints(cq);
+    showToast(
+      `🕵️ تم كشف التلميح (${cq.whoAmICluesRevealed}/${clues.length}) — خصم ${penalty} نقطة (القيمة الآن ${remainingPts} نقطة)`,
+      "info"
+    );
+  }
+
   function collectCurrentBoardQuestionIds(extraExcludeIds = []) {
     const ids = new Set(Array.isArray(extraExcludeIds) ? extraExcludeIds : []);
     state.boardCategories.forEach((bc) => {
@@ -6325,8 +6484,9 @@
     if (!bankCat || !Array.isArray(bankCat.questions)) return [];
 
     const excludedIds = collectCurrentBoardQuestionIds(cq.swappedOutIds || []);
-    return bankCat.questions.filter(
-      (q) => q && Number(q.points) === targetPoints && !excludedIds.has(q.id)
+    const isWhoAmICat = isAll600OrWhoAmICategory(bankCat);
+    return getPlayableCategoryQuestions(bankCat).filter(
+      (q) => q && !excludedIds.has(q.id) && (isWhoAmICat || Number(q.points) === targetPoints)
     );
   }
 
@@ -6405,6 +6565,7 @@
 
     // إعادة ضبط التلميح والمؤقت والوسائط للسؤال الجديد مع الإبقاء على 2x نشطة إن كانت مفعّلة لهذا الدور
     cq.hintUsed = false;
+    cq.whoAmICluesRevealed = 0;
     cq.blurReduced = false;
     cq.zoomReduced = false;
     cq.isCharades = isCharadesQuestion(cq.category, newQ);
@@ -6737,7 +6898,7 @@
       if (visualType === "audio") {
         loadQuestionStageImage("");
         setupAudioChallengeForQuestion(q);
-      } else if (visualType === "video") {
+      } else if (visualType === "video" || (q.videoId && String(q.videoId).trim()) || (q.videoUrl && String(q.videoUrl).trim())) {
         loadQuestionStageImage("");
         setupVideoSceneForQuestion(q, {
           autoPlay: !(cq.isDailyDouble && cq.dailyDoublePhase === "wager") && !(restoredState && restoredState.revealed)
@@ -7083,6 +7244,10 @@
       hintUsed: Boolean(
         restoredOpenState && (restoredOpenState.hintUsed || restoredOpenState.hintShown)
       ),
+      whoAmICluesRevealed: Math.max(
+        0,
+        Math.floor(Number(restoredOpenState && restoredOpenState.whoAmICluesRevealed) || 0)
+      ),
       swappedOutIds:
         restoredOpenState && Array.isArray(restoredOpenState.swappedOutIds)
           ? restoredOpenState.swappedOutIds.slice()
@@ -7130,12 +7295,17 @@
   function updateQuestionPointsAndBanners() {
     if (!state.currentQ) return;
     const cq = state.currentQ;
-    const basePoints = Number(cq.question.points) || 200;
+    const isWhoAmI = isWhoAmIQuestion(cq.question, cq.category);
+    const basePoints = isWhoAmI ? Number(cq.question.points) || 600 : Number(cq.question.points) || 200;
     const discountedBase = computeDiscountedBasePoints(cq);
     const effectivePoints = computeEffectiveQuestionPoints(cq);
     const stealPoints = computeStealQuestionPoints(cq);
     const hintPenalty = state.matchSettings.hintEnabled ? Number(state.matchSettings.hintPenalty) || 0 : 0;
-    const hasHintDiscount = Boolean(cq.hintUsed && hintPenalty > 0);
+    const whoAmIRevealed = Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0));
+    const whoAmIPenalty = isWhoAmI ? getWhoAmICluePenalty(cq.question) : 0;
+    const hasHintDiscount = isWhoAmI
+      ? Boolean(whoAmIRevealed > 0 && discountedBase < basePoints)
+      : Boolean(cq.hintUsed && hintPenalty > 0);
 
     dom.modalPointsPill.classList.remove(
       "pts-200",
@@ -7190,7 +7360,12 @@
         );
       }
     }
-    if (cq.hintUsed) {
+    if (isWhoAmI && whoAmIRevealed > 0) {
+      const totalDeducted = whoAmIRevealed * whoAmIPenalty;
+      banners.push(
+        `<div class="active-lifeline-banner banner-hint-discount">🕵️ تم كشف ${whoAmIRevealed} تلميح (-${totalDeducted} نقطة) • المتبقي: ${discountedBase} نقطة</div>`
+      );
+    } else if (cq.hintUsed) {
       const pct = Math.round(hintPenalty * 100);
       banners.push(
         `<div class="active-lifeline-banner banner-hint-discount">💡 تلميح مُفعّل (${
@@ -7216,34 +7391,89 @@
     const memoryLocked = isMemoryLockedPhase();
     const isAnswering = !cq.revealed && cq.phase === "answering" && !memoryLocked;
 
-    // 1) زر التلميح وبطاقته (يعرض hint فقط ولا يكشف explanation أبداً!)
-    const hintText = typeof q.hint === "string" ? q.hint.trim() : "";
-    const hasHint = hintText.length > 0;
-
-    if (hasHint && (state.matchSettings.hintEnabled || cq.hintUsed) && !memoryLocked) {
-      dom.questionHintWrap.hidden = false;
-      const penaltyPct = Math.round((Number(state.matchSettings.hintPenalty) || 0) * 100);
-      if (cq.hintUsed) {
-        dom.btnShowHint.disabled = true;
-        if (dom.btnShowHintText) {
-          dom.btnShowHintText.textContent =
-            penaltyPct > 0 ? `✓ تم كشف التلميح (-${penaltyPct}%)` : "✓ تم كشف التلميح";
-        }
-        dom.questionHintBox.textContent = `💡 التلميح: ${hintText}`;
-        dom.questionHintBox.hidden = false;
-      } else {
-        dom.btnShowHint.disabled = !isAnswering;
-        if (dom.btnShowHintText) {
-          dom.btnShowHintText.textContent =
-            penaltyPct > 0 ? `💡 كشف التلميح (-${penaltyPct}%)` : "💡 كشف التلميح (مجاني)";
-        }
-        dom.questionHintBox.hidden = true;
-        dom.questionHintBox.textContent = "";
-      }
-    } else {
+    // 1) فئة «من أنا؟» (تحدي الـ 600 نقطة): زر تلميحات متدرجة خاص وإخفاء زر التلميح القديم
+    const isWhoAmI = isWhoAmIQuestion(q, cq.category);
+    if (isWhoAmI) {
       dom.questionHintWrap.hidden = true;
       dom.questionHintBox.hidden = true;
       dom.questionHintBox.textContent = "";
+
+      const clues = getWhoAmICluesList(q);
+      const revealedCount = Math.max(0, Math.min(clues.length, Math.floor(Number(cq.whoAmICluesRevealed) || 0)));
+      const remainingClues = Math.max(0, clues.length - revealedCount);
+      const penalty = getWhoAmICluePenalty(q);
+
+      if (dom.whoAmIClueWrap && dom.btnWhoAmIClue && dom.btnWhoAmIClueText) {
+        if (clues.length > 0 && !memoryLocked) {
+          dom.whoAmIClueWrap.hidden = false;
+          if (remainingClues <= 0) {
+            dom.btnWhoAmIClue.disabled = true;
+            dom.btnWhoAmIClueText.textContent = "✓ تم عرض جميع التلميحات";
+          } else {
+            dom.btnWhoAmIClue.disabled = !isAnswering;
+            dom.btnWhoAmIClueText.textContent = `🕵️ أظهر تلميح (-${penalty} نقطة) • متبقي ${remainingClues}`;
+          }
+        } else {
+          dom.whoAmIClueWrap.hidden = true;
+        }
+      }
+
+      if (dom.whoAmICluesList) {
+        if (revealedCount > 0) {
+          dom.whoAmICluesList.hidden = false;
+          dom.whoAmICluesList.innerHTML = clues
+            .slice(0, revealedCount)
+            .map(
+              (clueText, idx) => `
+                <div class="who-am-i-clue-item">
+                  <span class="who-am-i-clue-badge">تلميح ${idx + 1}</span>
+                  <span class="who-am-i-clue-text">${escapeHtml(clueText)}</span>
+                  <span class="who-am-i-clue-cost">-${penalty}</span>
+                </div>
+              `
+            )
+            .join("");
+        } else {
+          dom.whoAmICluesList.hidden = true;
+          dom.whoAmICluesList.innerHTML = "";
+        }
+      }
+    } else {
+      if (dom.whoAmIClueWrap) dom.whoAmIClueWrap.hidden = true;
+      if (dom.whoAmICluesList) {
+        dom.whoAmICluesList.hidden = true;
+        dom.whoAmICluesList.innerHTML = "";
+      }
+
+      // 1-ب) زر التلميح القياسي وبطاقته (يعرض hint فقط ولا يكشف explanation أبداً!)
+      const hintText = typeof q.hint === "string" ? q.hint.trim() : "";
+      const hasHint = hintText.length > 0;
+
+      if (hasHint && (state.matchSettings.hintEnabled || cq.hintUsed) && !memoryLocked) {
+        dom.questionHintWrap.hidden = false;
+        const penaltyPct = Math.round((Number(state.matchSettings.hintPenalty) || 0) * 100);
+        if (cq.hintUsed) {
+          dom.btnShowHint.disabled = true;
+          if (dom.btnShowHintText) {
+            dom.btnShowHintText.textContent =
+              penaltyPct > 0 ? `✓ تم كشف التلميح (-${penaltyPct}%)` : "✓ تم كشف التلميح";
+          }
+          dom.questionHintBox.textContent = `💡 التلميح: ${hintText}`;
+          dom.questionHintBox.hidden = false;
+        } else {
+          dom.btnShowHint.disabled = !isAnswering;
+          if (dom.btnShowHintText) {
+            dom.btnShowHintText.textContent =
+              penaltyPct > 0 ? `💡 كشف التلميح (-${penaltyPct}%)` : "💡 كشف التلميح (مجاني)";
+          }
+          dom.questionHintBox.hidden = true;
+          dom.questionHintBox.textContent = "";
+        }
+      } else {
+        dom.questionHintWrap.hidden = true;
+        dom.questionHintBox.hidden = true;
+        dom.questionHintBox.textContent = "";
+      }
     }
 
     // 2) زر تبديل السؤال (Swap Question) + التبديل المجاني عند تعذّر تحميل الفيديو
@@ -7837,6 +8067,11 @@
     }
     if (dom.videoRevealActionWrap) {
       dom.videoRevealActionWrap.hidden = true;
+    }
+    if (dom.whoAmIClueWrap) dom.whoAmIClueWrap.hidden = true;
+    if (dom.whoAmICluesList) {
+      dom.whoAmICluesList.hidden = true;
+      dom.whoAmICluesList.innerHTML = "";
     }
   }
 
@@ -9140,6 +9375,10 @@
           : null,
       // بروتوكول منع تسريب الإجابات: لا نمرر التلميح أو الإجابة أو الشرح إلا عند كشفها صراحةً
       hintText: allowHint ? q.hint || null : null,
+      whoAmIRevealedClues: isWhoAmIQuestion(q, cq.category)
+        ? getWhoAmICluesList(q).slice(0, Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0)))
+        : null,
+      whoAmICluePenalty: isWhoAmIQuestion(q, cq.category) ? getWhoAmICluePenalty(q) : 0,
       answerText: allowAnswer ? q.answer || null : null,
       explanationText: allowAnswer ? q.explanation || null : null,
       answerImage: allowAnswer ? answerImgSrc : null
@@ -15885,6 +16124,9 @@
     dom.btnReduceBlur.addEventListener("click", reduceBlurLevel);
     dom.btnReduceZoom.addEventListener("click", reduceZoomLevel);
     dom.btnShowHint.addEventListener("click", useQuestionHint);
+    if (dom.btnWhoAmIClue) {
+      dom.btnWhoAmIClue.addEventListener("click", revealNextWhoAmIClue);
+    }
     if (dom.btnSwapQuestion) {
       dom.btnSwapQuestion.addEventListener("click", () => swapCurrentQuestion());
     }
@@ -16972,6 +17214,18 @@
           "high-contrast": "🔆 تباين عالٍ"
         };
         showToast(`🎨 تم تبديل المظهر إلى «${labels[next] || next}»`, "info");
+      });
+    }
+    const btnOpenAdminStudio = document.getElementById("btn-open-admin-studio");
+    if (btnOpenAdminStudio) {
+      btnOpenAdminStudio.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        if (
+          window.AlMaidanAdminQuestionStudio &&
+          typeof window.AlMaidanAdminQuestionStudio.open === "function"
+        ) {
+          window.AlMaidanAdminQuestionStudio.open();
+        }
       });
     }
     const btnOpenAdminPanel = document.getElementById("btn-open-admin-panel");

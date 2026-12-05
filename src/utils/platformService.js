@@ -115,14 +115,21 @@
     const rawImages = Array.isArray(src.images)
       ? src.images.map((s) => String(s || "").trim()).filter(Boolean)
       : [];
+    const rawClues = Array.isArray(src.clues)
+      ? src.clues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6)
+      : [];
+    const vType = String(src.visualType || "normal").trim().toLowerCase() || "normal";
     return {
       categoryId: String(src.categoryId || fallbackCategoryId || "").trim(),
-      points: validPts,
-      visualType: String(src.visualType || "normal").trim().toLowerCase() || "normal",
+      points: vType === "who-am-i" ? 600 : validPts,
+      visualType: vType,
       question: String(src.question || "").trim(),
       answer: String(src.answer || "").trim(),
       hint: String(src.hint || "").trim(),
       explanation: String(src.explanation || "").trim(),
+      clues: rawClues,
+      cluePenalty: toFiniteNumberOrNull(src.cluePenalty),
+      disabled: src.disabled === true,
       questionImage: String(src.questionImage || "").trim(),
       answerImage: String(src.answerImage || "").trim(),
       images: rawImages,
@@ -189,6 +196,9 @@
       _action: action === "added" ? "added" : "updated",
       updatedAt: now
     };
+    if (norm.clues.length > 0) payload.clues = norm.clues;
+    if (norm.cluePenalty !== null && norm.cluePenalty > 0) payload.cluePenalty = Math.round(norm.cluePenalty);
+    if (norm.disabled === true) payload.disabled = true;
     if (norm.images.length > 0) payload.images = norm.images;
     if (norm.blurLevel !== null) payload.blurLevel = norm.blurLevel;
     if (norm.differencesCount !== null) payload.differencesCount = norm.differencesCount;
@@ -2911,24 +2921,45 @@
       }
     }
 
-    async saveAdminCategoryOverride(categoryId, data, { bumpVersion = false } = {}) {
+    async saveAdminCategoryOverride(categoryId, data, { bumpVersion = true } = {}) {
       this._assertAdmin();
       const rawId = String(categoryId || "").trim();
       if (!rawId) throw new Error("معرّف الفئة غير صالح.");
       const safeId = sanitizeOverrideKey(rawId);
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const prev = this.getAdminCategoryOverride(rawId) || {};
       const payload = {
         categoryId: rawId,
-        gameMode: String(data.gameMode || "jeopardy").trim(),
-        name: String(data.name || "").trim().slice(0, 90),
-        description: String(data.description || "").trim().slice(0, 240),
-        icon: String(data.icon || "").trim().slice(0, 8),
-        groupId: String(data.groupId || "").trim().slice(0, 60),
-        coverPhoto: String(data.coverPhoto || "").trim(),
-        isActive: data.isActive !== false,
+        gameMode: String(data.gameMode !== undefined ? data.gameMode : prev.gameMode || "jeopardy").trim(),
+        name: String(data.name !== undefined ? data.name : prev.name || "").trim().slice(0, 90),
+        description: String(data.description !== undefined ? data.description : prev.description || "").trim().slice(0, 240),
+        icon: String(data.icon !== undefined ? data.icon : prev.icon || "").trim().slice(0, 8),
+        color: String(data.color !== undefined ? data.color : prev.color || "").trim().slice(0, 24),
+        groupId: String(data.groupId !== undefined ? data.groupId : prev.groupId || "").trim().slice(0, 60),
+        coverPhoto: String(data.coverPhoto !== undefined ? data.coverPhoto : prev.coverPhoto || "").trim(),
+        isActive: data.isActive !== undefined ? data.isActive !== false : prev.isActive !== false,
         updatedAt: Date.now()
       };
-      await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`), payload);
+      if (data.archived === true || (data.archived === undefined && prev.archived === true)) {
+        payload.archived = true;
+        payload.isActive = false;
+      }
+      if (data._isNewCategory === true || prev._isNewCategory === true) {
+        payload._isNewCategory = true;
+      }
+      const rawVisualType = data.visualType !== undefined ? data.visualType : prev.visualType;
+      if (typeof rawVisualType === "string" && rawVisualType.trim() && rawVisualType.trim() !== "normal") {
+        payload.visualType = rawVisualType.trim().toLowerCase();
+      }
+      const rawSortOrder = data.sortOrder !== undefined ? data.sortOrder : prev.sortOrder;
+      if (rawSortOrder !== undefined && rawSortOrder !== null && rawSortOrder !== "" && Number.isFinite(Number(rawSortOrder))) {
+        payload.sortOrder = Math.round(Number(rawSortOrder));
+      }
+      try {
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/categoryOverrides/${safeId}`), payload);
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
       this.adminCategoryOverrides = { ...(this.adminCategoryOverrides || {}), [safeId]: payload };
       this._saveCachedLiveOverrides();
       if (bumpVersion) {
@@ -2941,10 +2972,103 @@
           } catch (_err) {}
         }
       }
+      if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+        try {
+          window.SeenJeemCategoryBrowser.clearCoverCache();
+        } catch (_e) {}
+      }
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
       }
       return { ok: true, payload };
+    }
+
+    async saveAdminPerQuestionOverride(questionObj, { bumpVersion = true, action = "updated" } = {}) {
+      this._assertAdmin();
+      if (!questionObj || typeof questionObj !== "object") {
+        throw new Error("بيانات السؤال غير صالحة.");
+      }
+      const qid = String(questionObj.id || "").trim();
+      const cid = String(questionObj.categoryId || "").trim();
+      if (!qid || !cid) {
+        throw new Error("معرّف السؤال ومعرّف الفئة مطلوبان.");
+      }
+      const safeKey = sanitizeOverrideKey(qid);
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const payload = buildFirebaseSafeQuestionPayload(questionObj, cid, action, Date.now());
+      try {
+        await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/questionOverrides/${safeKey}`), payload);
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+      this.adminQuestionOverrides = { ...(this.adminQuestionOverrides || {}), [safeKey]: payload };
+      this._saveCachedLiveOverrides();
+      if (bumpVersion) {
+        try {
+          await this.bumpBankVersion();
+        } catch (_err) {}
+      }
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        window.SeenJeemHostBridge.refreshCustomPacks();
+      }
+      return { ok: true, payload };
+    }
+
+    async deleteAdminPerQuestionOverride(questionId, { isBaseQuestion = false, categoryId = "", bumpVersion = true } = {}) {
+      this._assertAdmin();
+      const qid = String(questionId || "").trim();
+      if (!qid) throw new Error("معرّف السؤال غير صالح.");
+      const safeKey = sanitizeOverrideKey(qid);
+      const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      try {
+        if (isBaseQuestion) {
+          const tombstone = {
+            id: qid,
+            categoryId: String(categoryId || "").trim(),
+            _overrideType: "question",
+            _action: "deleted",
+            deleted: true,
+            updatedAt: Date.now()
+          };
+          await sdk.dbMod.set(sdk.dbMod.ref(db, `admin/questionOverrides/${safeKey}`), tombstone);
+          this.adminQuestionOverrides = { ...(this.adminQuestionOverrides || {}), [safeKey]: tombstone };
+        } else {
+          await sdk.dbMod.remove(sdk.dbMod.ref(db, `admin/questionOverrides/${safeKey}`));
+          if (this.adminQuestionOverrides) {
+            delete this.adminQuestionOverrides[safeKey];
+            if (safeKey !== qid) delete this.adminQuestionOverrides[qid];
+          }
+        }
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+      this._saveCachedLiveOverrides();
+      if (bumpVersion) {
+        try {
+          await this.bumpBankVersion();
+        } catch (_err) {}
+      }
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        window.SeenJeemHostBridge.refreshCustomPacks();
+      }
+      return { ok: true };
+    }
+
+    async batchSaveAdminOverrides({ categoryUpdates = {}, questionUpdates = {}, bumpVersion = true, onProgress = null } = {}) {
+      this._assertAdmin();
+      const diff = {
+        categoryUpdates: categoryUpdates && typeof categoryUpdates === "object" ? categoryUpdates : {},
+        questionUpdates: questionUpdates && typeof questionUpdates === "object" ? questionUpdates : {},
+        summary: {
+          categories: Object.keys(categoryUpdates || {}).length,
+          questions: Object.keys(questionUpdates || {}).length
+        }
+      };
+      return this.publishSmartBankDiff(diff, {
+        batchSize: 75,
+        onProgress,
+        forceBumpVersion: Boolean(bumpVersion)
+      });
     }
 
     async deleteAdminCategoryOverride(categoryId) {

@@ -1411,7 +1411,12 @@
         qv.basePoints >= 600 ? "pts-600" : qv.basePoints >= 400 ? "pts-400" : "pts-200"
       );
 
-      const hasDiscount = qv.hintRevealed && qv.hintPenaltyPct > 0;
+      const hasWhoAmIDiscount =
+        qv.visualType === "who-am-i" &&
+        Array.isArray(qv.whoAmIRevealedClues) &&
+        qv.whoAmIRevealedClues.length > 0 &&
+        qv.discountedBasePoints < qv.basePoints;
+      const hasDiscount = hasWhoAmIDiscount || (qv.hintRevealed && qv.hintPenaltyPct > 0);
       if (qv.isDailyDouble && qv.dailyDoublePhase === "wager") {
         this.dom.qPointsPill.classList.add("doubled");
         this.dom.qPointsPill.textContent = `🌟 مربع ذهبي (${qv.basePoints})`;
@@ -1445,7 +1450,8 @@
         "spot-diff": "👀 أوجد الفروقات",
         audio: "🎵 تحدي صوتي",
         video: "🎬 فيديو مشهد",
-        "multi-image": "🔗 اربط الصور"
+        "multi-image": "🔗 اربط الصور",
+        "who-am-i": "🕵️ من أنا؟ — تحدي 600"
       };
       if (qv.isCharades) {
         this.dom.qTypePill.textContent = "🎭 من غير كلام";
@@ -1805,7 +1811,16 @@
       }
 
       // التلميح للجمهور (فقط بعد تفعيل كشف التلميح من المقدّم)
-      if (qv.hintRevealed && qv.hintText) {
+      if (Array.isArray(qv.whoAmIRevealedClues) && qv.whoAmIRevealedClues.length > 0) {
+        const pen = Number(qv.whoAmICluePenalty) || 150;
+        this.dom.qHint.innerHTML = qv.whoAmIRevealedClues
+          .map(
+            (clue, idx) =>
+              `<div class="who-am-i-clue-item"><span class="who-am-i-clue-badge">تلميح ${idx + 1}</span><span class="who-am-i-clue-text">${escapeHtml(clue)}</span><span class="who-am-i-clue-cost">-${pen}</span></div>`
+          )
+          .join("");
+        this.dom.qHint.hidden = false;
+      } else if (qv.hintRevealed && qv.hintText) {
         this.dom.qHint.textContent = `💡 التلميح: ${qv.hintText}`;
         this.dom.qHint.hidden = false;
       } else {
