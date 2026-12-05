@@ -26911,3 +26911,32 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* لوحة إعدادات Cloudinary داخل تبويب مكتبة الوسائط */
+.cap-ml-cloud-cfg-box {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(14, 165, 233, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  margin-bottom: 14px;
+}
+
+.cap-ml-cloud-cfg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cap-ml-cloud-cfg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 210px;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .cap-ml-cloud-cfg-grid {
+    grid-template-columns: 1fr;
+  }
+}

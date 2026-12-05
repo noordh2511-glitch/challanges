@@ -22,6 +22,13 @@
     measurementId: "G-9KCRTSB014"
   };
 
+  // إعدادات Cloudinary المجانية (Unsigned Upload API) لمكتبة وسائط اللعبة
+  // يمكن تعديلها مباشرة من لوحة الإدارة (تبويب مكتبة الوسائط) وتُحفظ في Firebase تحت config/cloudinary
+  window.MEEDAN_CLOUDINARY_CONFIG = {
+    cloudName: "YOUR_CLOUD_NAME",
+    uploadPreset: "meedan_media"
+  };
+
   function sanitizeConfig(raw) {
     if (!raw || typeof raw !== "object") {
       return {

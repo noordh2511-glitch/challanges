@@ -385,7 +385,13 @@
         uploading: false,
         progress: null, // { percent, label }
         error: "",
-        previewItem: null
+        previewItem: null,
+        cloudNameDraft: "",
+        uploadPresetDraft: "",
+        cloudinaryConfigLoaded: false,
+        cloudinarySettingsOpen: false,
+        cloudinarySaving: false,
+        cloudinaryFeedback: ""
       };
       this._mediaPicker = null; // { mediaType: "all"|"image"|"video", categoryId, search, typeFilter, onSelect }
       this._trimPreview = null; // { config, controller }
@@ -873,8 +879,20 @@
       ml.error = "";
       if (this._tab === "mediaLibrary" && this._open) this._render();
       try {
-        ml.items = await mlSvc.listMedia({ forceRefresh });
+        const [items, cfg] = await Promise.all([
+          mlSvc.listMedia({ forceRefresh }),
+          mlSvc.loadCloudinaryConfig({ forceRefresh })
+        ]);
+        ml.items = items;
         ml.loaded = true;
+        if (cfg) {
+          ml.cloudNameDraft = cfg.cloudName || "";
+          ml.uploadPresetDraft = cfg.uploadPreset || "meedan_media";
+          ml.cloudinaryConfigLoaded = true;
+          if (!mlSvc.isCloudinaryConfigured(cfg)) {
+            ml.cloudinarySettingsOpen = true;
+          }
+        }
       } catch (err) {
         ml.error = (err && err.message) || "تعذّر تحميل مكتبة الوسائط.";
       } finally {
@@ -920,29 +938,69 @@
 
       const imgCount = (ml.items || []).filter((x) => x.type === "image").length;
       const vidCount = (ml.items || []).filter((x) => x.type === "video").length;
+      const liveCloudCfg = mlSvc ? mlSvc.getCloudinaryConfigSync() : { cloudName: "YOUR_CLOUD_NAME", uploadPreset: "meedan_media" };
+      const curCloudName = ml.cloudinaryConfigLoaded ? ml.cloudNameDraft : liveCloudCfg.cloudName;
+      const curPreset = ml.cloudinaryConfigLoaded ? ml.uploadPresetDraft : liveCloudCfg.uploadPreset;
+      const isCloudReady = mlSvc ? mlSvc.isCloudinaryConfigured(liveCloudCfg) : false;
 
       return `
         <div class="cap-panel cap-medialib-panel">
           <div class="cap-medialib-head">
             <div>
-              <h3 class="cap-panel-title" style="margin-bottom:4px;">📁 مكتبة وسائط اللعبة الدائمة (Firebase Storage + Local Assets)</h3>
+              <h3 class="cap-panel-title" style="margin-bottom:4px;">📁 مكتبة وسائط اللعبة الدائمة (Cloudinary CDN المجاني + Local Assets)</h3>
               <p class="platform-muted-note" style="margin:0;">
-                ارفع الصور (تُضغط تلقائياً إلى WebP بعرض أقصى 1280px) ومقاطع الفيديو (MP4 / WebM مع استخراج صورة مصغّرة تلقائياً) لتعمل دائماً لدى جميع اللاعبين، وربطها مباشرة بأي سؤال.
+                ارفع الصور (تُضغط تلقائياً إلى WebP بعرض أقصى 1280px) ومقاطع الفيديو (MP4 / WebM مع توليد صورة مصغّرة تلقائياً من Cloudinary) بدون ترقية Firebase Blaze، وتُحفظ الفهارس في Realtime Database المجاني لتعمل لدى جميع اللاعبين.
               </p>
             </div>
             <div class="cap-banksync-meta-pills">
+              <span class="admin-pill-badge ${isCloudReady ? "is-live" : "is-pending-red"}">
+                ${isCloudReady ? `☁️ Cloudinary: ${escapeHtml(liveCloudCfg.cloudName)}` : "⚠️ Cloudinary غير مضبوط"}
+              </span>
               <span class="admin-pill-badge">📦 الإجمالي: ${(ml.items || []).length}</span>
               <span class="admin-pill-badge">🖼️ صور: ${imgCount}</span>
-              <span class="admin-pill-badge is-live">🎬 فيديوهات: ${vidCount}</span>
+              <span class="admin-pill-badge">🎬 فيديوهات: ${vidCount}</span>
+              <button type="button" id="cap-ml-toggle-cloud-cfg" class="btn btn-gold-outline btn-xs">⚙️ إعدادات Cloudinary</button>
               <button type="button" id="cap-ml-refresh" class="btn btn-secondary btn-xs" ${ml.loading ? "disabled" : ""}>🔄 تحديث المكتبة</button>
             </div>
           </div>
+
+          ${
+            ml.cloudinarySettingsOpen || !isCloudReady
+              ? `<div class="cap-ml-cloud-cfg-box">
+                   <div class="cap-ml-cloud-cfg-head">
+                     <div>
+                       <strong>⚙️ إعدادات Cloudinary المجاني (تُحفظ في Firebase تحت <code>config/cloudinary</code>)</strong>
+                       <p class="platform-muted-note" style="margin:2px 0 0;font-size:0.78rem;">
+                         من لوحة Cloudinary → <strong>Settings → Upload → Upload presets</strong> أنشئ Preset بصلاحية <strong>Unsigned</strong> (مثال: <code>meedan_media</code>) ثم أدخل <code>Cloud Name</code> هنا.
+                       </p>
+                     </div>
+                     ${isCloudReady ? `<button type="button" id="cap-ml-close-cloud-cfg" class="btn btn-ghost btn-xxs">✕ إخفاء</button>` : ""}
+                   </div>
+                   <div class="cap-ml-cloud-cfg-grid">
+                     <div class="platform-field">
+                       <label class="input-label">☁️ Cloud Name:</label>
+                       <input type="text" id="cap-ml-cloud-name" class="text-input" dir="ltr" placeholder="مثال: dxyz12345" value="${escapeHtml(curCloudName === "YOUR_CLOUD_NAME" ? "" : curCloudName)}" />
+                     </div>
+                     <div class="platform-field">
+                       <label class="input-label">🔑 Unsigned Upload Preset:</label>
+                       <input type="text" id="cap-ml-cloud-preset" class="text-input" dir="ltr" placeholder="meedan_media" value="${escapeHtml(curPreset || "meedan_media")}" />
+                     </div>
+                     <div class="platform-field" style="display:flex;align-items:flex-end;">
+                       <button type="button" id="cap-ml-save-cloud-cfg" class="btn btn-primary btn-sm" style="width:100%;" ${ml.cloudinarySaving ? "disabled" : ""}>
+                         ${ml.cloudinarySaving ? "⏳ جاري الحفظ..." : "💾 حفظ إعدادات Cloudinary"}
+                       </button>
+                     </div>
+                   </div>
+                   ${ml.cloudinaryFeedback ? `<div class="platform-muted-note" style="margin-top:8px;color:#a7f3d0;">${escapeHtml(ml.cloudinaryFeedback)}</div>` : ""}
+                 </div>`
+              : ""
+          }
 
           <!-- منطقة الرفع بالسحب والإفلات -->
           <div class="cap-ml-upload-card">
             <div class="cap-ml-upload-meta-grid">
               <div class="platform-field">
-                <label class="input-label">📂 الفئة المرتبطة:</label>
+                <label class="input-label">📂 الفئة المرتبطة (المجلد: <code>meedan-library/{categoryId}</code>):</label>
                 <select id="cap-ml-up-cat" class="text-input">
                   ${catOpts
                     .map(
@@ -965,8 +1023,8 @@
             <div class="cap-banksync-upload-box cap-ml-dropzone" id="cap-ml-dropzone">
               <div class="cap-banksync-upload-icon">☁️</div>
               <div class="cap-banksync-upload-copy">
-                <strong>اسحب وأفلت صورة أو مقطع فيديو هنا للرفع الدائم</strong>
-                <span>الصور (PNG / JPG / WebP) تُضغط تلقائياً لـ WebP (1280px) • الفيديو (MP4 / WebM) يُستخرج له Thumbnail تلقائياً.</span>
+                <strong>اسحب وأفلت صورة أو مقطع فيديو هنا للرفع المباشر إلى Cloudinary</strong>
+                <span>الصور (PNG / JPG / WebP) تُضغط تلقائياً لـ WebP (1280px) • الفيديو (MP4 / WebM) يُولّد له Thumbnail تلقائياً من الثانية الأولى.</span>
               </div>
               <label for="cap-ml-file-input" class="btn btn-primary btn-sm cpb-file-label${ml.uploading ? " is-disabled" : ""}">
                 ${ml.uploading ? "⏳ جاري الرفع..." : "⬆️ اختيار ملف صورة أو فيديو"}
@@ -1056,7 +1114,7 @@
                               }
                               <span class="cap-ml-badge-type ${isVid ? "is-vid" : "is-img"}">${isVid ? "🎬 فيديو" : "🖼️ صورة"}</span>
                               ${durStr ? `<span class="cap-ml-badge-dur">${escapeHtml(durStr)}</span>` : ""}
-                              <span class="cap-ml-badge-src ${isLocal ? "is-local" : "is-cloud"}">${isLocal ? "💾 محلي" : "☁️ سحابي"}</span>
+                              <span class="cap-ml-badge-src ${isLocal ? "is-local" : "is-cloud"}">${isLocal ? "💾 محلي" : "☁️ Cloudinary"}</span>
                             </div>
                             <div class="cap-ml-card-body">
                               <strong class="cap-ml-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</strong>
@@ -1169,6 +1227,49 @@
       this._el.querySelector("#cap-ml-refresh")?.addEventListener("click", () => {
         this._ensureMediaLibraryLoaded(true);
       });
+      this._el.querySelector("#cap-ml-toggle-cloud-cfg")?.addEventListener("click", () => {
+        ml.cloudinarySettingsOpen = !ml.cloudinarySettingsOpen;
+        ml.cloudinaryFeedback = "";
+        this._render();
+      });
+      this._el.querySelector("#cap-ml-close-cloud-cfg")?.addEventListener("click", () => {
+        ml.cloudinarySettingsOpen = false;
+        ml.cloudinaryFeedback = "";
+        this._render();
+      });
+      this._el.querySelector("#cap-ml-cloud-name")?.addEventListener("input", (e) => {
+        ml.cloudNameDraft = e.target.value;
+      });
+      this._el.querySelector("#cap-ml-cloud-preset")?.addEventListener("input", (e) => {
+        ml.uploadPresetDraft = e.target.value;
+      });
+      this._el.querySelector("#cap-ml-save-cloud-cfg")?.addEventListener("click", async () => {
+        const nameInp = this._el.querySelector("#cap-ml-cloud-name");
+        const presetInp = this._el.querySelector("#cap-ml-cloud-preset");
+        ml.cloudNameDraft = nameInp ? nameInp.value.trim() : ml.cloudNameDraft;
+        ml.uploadPresetDraft = presetInp ? presetInp.value.trim() : ml.uploadPresetDraft;
+        ml.cloudinarySaving = true;
+        ml.error = "";
+        ml.cloudinaryFeedback = "";
+        this._render();
+        try {
+          const saved = await mlSvc.saveCloudinaryConfig({
+            cloudName: ml.cloudNameDraft,
+            uploadPreset: ml.uploadPresetDraft
+          });
+          ml.cloudNameDraft = saved.cloudName;
+          ml.uploadPresetDraft = saved.uploadPreset;
+          ml.cloudinaryConfigLoaded = true;
+          ml.cloudinaryFeedback = `✅ تم حفظ إعدادات Cloudinary (${saved.cloudName} / ${saved.uploadPreset}) في Firebase بنجاح!`;
+          showToast("✅ تم حفظ إعدادات Cloudinary بنجاح!", "success");
+        } catch (err) {
+          ml.error = (err && err.message) || "تعذّر حفظ إعدادات Cloudinary.";
+          showToast("❌ تعذّر حفظ إعدادات Cloudinary.", "error");
+        } finally {
+          ml.cloudinarySaving = false;
+          this._render();
+        }
+      });
       this._el.querySelector("#cap-ml-up-cat")?.addEventListener("change", (e) => {
         ml.uploadCategoryId = e.target.value;
       });
@@ -1259,7 +1360,7 @@
           const item = (ml.items || []).find((x) => x.id === btn.dataset.mlDelete);
           if (!item) return;
           const usages = mlSvc.findMediaUsages(item);
-          let confirmMsg = `هل أنت متأكد من حذف «${item.title}» نهائياً من Firebase Storage وقاعدة البيانات؟`;
+          let confirmMsg = `هل أنت متأكد من حذف «${item.title}» من فهرس مكتبة الوسائط في Firebase Realtime Database؟`;
           if (usages.length > 0) {
             const sample = usages
               .slice(0, 4)
@@ -1267,14 +1368,14 @@
               .join("\n");
             confirmMsg = `⚠️ تحذير: هذا الملف مستخدم حالياً في ${usages.length} سؤال!\n\n${sample}${
               usages.length > 4 ? `\n...وغيرها (${usages.length - 4})` : ""
-            }\n\nإذا حذفته سيتوقف عن العمل في هذه الأسئلة. هل تريد المتابعة والحذف نهائياً؟`;
+            }\n\nهل تريد المتابعة وحذفه من فهرس المكتبة؟`;
           }
           if (!window.confirm(confirmMsg)) return;
           btn.disabled = true;
           try {
             await mlSvc.deleteMedia(item);
             ml.items = (ml.items || []).filter((x) => x.id !== item.id);
-            showToast("🗑️ تم حذف الملف من المكتبة وFirebase Storage.", "info");
+            showToast("🗑️ تم حذف العنصر من فهرس مكتبة الوسائط.", "info");
             this._render();
           } catch (err) {
             btn.disabled = false;

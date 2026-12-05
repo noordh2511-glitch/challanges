@@ -920,22 +920,6 @@
       return this._sdk;
     }
 
-    async _loadStorageSdk() {
-      if (this._storageMod) return this._storageMod;
-      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
-      this._storageMod = await import(`${base}/firebase-storage.js`);
-      return this._storageMod;
-    }
-
-    async ensureStorageReady({ requireAuth = true } = {}) {
-      const ctx = await this.ensureReady({ requireAuth });
-      const storageMod = await this._loadStorageSdk();
-      if (!this._storage) {
-        this._storage = storageMod.getStorage(this._app);
-      }
-      return { ...ctx, storageMod, storage: this._storage };
-    }
-
     async ensureReady({ requireAuth = true } = {}) {
       const cfg = window.SeenJeemFirebaseConfig ? window.SeenJeemFirebaseConfig.getConfig() : null;
       if (!window.SeenJeemFirebaseConfig || !window.SeenJeemFirebaseConfig.isValidConfig(cfg)) {

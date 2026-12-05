@@ -441,6 +441,11 @@
       "heroPromoSlide": {
         ".read": true,
         ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
+      },
+      "cloudinary": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+        ".validate": "!newData.exists() || (newData.hasChildren(['cloudName', 'uploadPreset']) && newData.child('cloudName').isString() && newData.child('uploadPreset').isString())"
       }
     },
     "flaggedQuestions": {

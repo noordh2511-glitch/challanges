@@ -1,27 +1,36 @@
 /**
- * مكتبة وسائط اللعبة الدائمة (Game Media Library Service — منصة تعليلة / ميدان)
- * - ترفع الصور ومقاطع الفيديو إلى Firebase Storage وتفهرسها في Realtime Database تحت admin/mediaLibrary/{mediaId}
- * - مسارات التخزين المعتمدة:
- *   • الصور:      mediaLibrary/images/{categoryId}/{timestamp}_{filename}
- *   • الفيديوهات: mediaLibrary/videos/{categoryId}/{timestamp}_{filename}
- * - معالجة ذكية على جهاز الأدمن قبل الرفع:
- *   • ضغط الصور تلقائياً إلى WebP (عرض أقصى 1280px وجودة 0.82)
- *   • استخراج صورة مصغّرة (Thumbnail) ومدة الفيديو تلقائياً من أول ثانية في الفيديو (MP4 / WebM)
- *   • تنبيه لطيف إذا تجاوز حجم الفيديو 10MB + شريط تقدّم حقيقي عبر uploadBytesResumable
+ * مكتبة وسائط اللعبة الدائمة عبر Cloudinary المجاني + Firebase Realtime Database (Spark Plan)
+ * - بدون أي اعتماد على Firebase Storage (خطة Spark المجانية 100%)
+ * - رفع مباشر للصور ومقاطع الفيديو إلى Cloudinary Unsigned Upload API عبر XMLHttpRequest مع شريط تقدّم حقيقي:
+ *   POST https://api.cloudinary.com/v1_1/${cloudName}/auto/upload
+ *   FormData: file + upload_preset + folder ("meedan-library/" + categoryId)
+ * - ضغط الصور تلقائياً على جهاز العميل إلى WebP (عرض أقصى 1280px وجودة 0.82) قبل الرفع
+ * - توليد صورة مصغّرة (Thumbnail) تلقائياً لمقاطع الفيديو من Cloudinary عبر /so_1/ وتحويل الامتداد إلى .jpg
+ * - حفظ فهرس المكتبة في Firebase Realtime Database تحت admin/mediaLibrary/{mediaId}
+ * - حفظ إعدادات Cloudinary (cloudName, uploadPreset) تحت config/cloudinary في Realtime Database
  * - دمج تلقائي مع الوسائط المحلية داخل المشروع عبر /assets/media/manifest.json
  */
 (function () {
   "use strict";
 
   const RTDB_MEDIA_PATH = "admin/mediaLibrary";
+  const RTDB_CLOUDINARY_CONFIG_PATH = "config/cloudinary";
+  const LS_CLOUDINARY_CACHE_KEY = "meedan_cloudinary_config_v1";
   const LOCAL_MANIFEST_PATHS = ["/assets/media/manifest.json", "assets/media/manifest.json"];
+
   const MAX_IMAGE_WIDTH = 1280;
   const IMAGE_WEBP_QUALITY = 0.82;
-  const THUMB_MAX_WIDTH = 480;
   const VIDEO_WARN_BYTES = 10 * 1024 * 1024; // 10 MB
+
+  const DEFAULT_CLOUDINARY_CONFIG = Object.freeze({
+    cloudName: "YOUR_CLOUD_NAME",
+    uploadPreset: "meedan_media"
+  });
 
   let _cachedItems = null;
   let _cachedAt = 0;
+  let _cachedCloudinaryCfg = null;
+  let _cloudinaryLoadedFromDb = false;
 
   function sanitizePathSegment(raw, fallback = "general") {
     const cleaned = String(raw || "")
@@ -93,6 +102,143 @@
       .map((t) => t.trim())
       .filter(Boolean)
       .slice(0, 12);
+  }
+
+  /* ============================================================================
+     إدارة إعدادات Cloudinary (config/cloudinary + window.MEEDAN_CLOUDINARY_CONFIG)
+     ============================================================================ */
+  function sanitizeCloudinaryConfig(raw) {
+    const fallbackFile =
+      (typeof window !== "undefined" && window.MEEDAN_CLOUDINARY_CONFIG) || DEFAULT_CLOUDINARY_CONFIG;
+    const src = raw && typeof raw === "object" ? raw : {};
+    const cloudName = String(
+      src.cloudName !== undefined ? src.cloudName : fallbackFile.cloudName || DEFAULT_CLOUDINARY_CONFIG.cloudName
+    ).trim();
+    const uploadPreset = String(
+      src.uploadPreset !== undefined
+        ? src.uploadPreset
+        : fallbackFile.uploadPreset || DEFAULT_CLOUDINARY_CONFIG.uploadPreset
+    ).trim();
+    return {
+      cloudName: cloudName || DEFAULT_CLOUDINARY_CONFIG.cloudName,
+      uploadPreset: uploadPreset || DEFAULT_CLOUDINARY_CONFIG.uploadPreset
+    };
+  }
+
+  function isCloudinaryConfigured(cfg) {
+    const clean = sanitizeCloudinaryConfig(cfg || getCloudinaryConfigSync());
+    return Boolean(
+      clean.cloudName &&
+        clean.cloudName !== "YOUR_CLOUD_NAME" &&
+        !/\s/.test(clean.cloudName) &&
+        clean.uploadPreset &&
+        !/\s/.test(clean.uploadPreset)
+    );
+  }
+
+  function readCachedCloudinaryFromStorage() {
+    try {
+      const raw = localStorage.getItem(LS_CLOUDINARY_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? sanitizeCloudinaryConfig(parsed) : null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function writeCachedCloudinaryToStorage(cfg) {
+    try {
+      localStorage.setItem(LS_CLOUDINARY_CACHE_KEY, JSON.stringify(sanitizeCloudinaryConfig(cfg)));
+    } catch (_e) {}
+  }
+
+  function getCloudinaryConfigSync() {
+    if (_cachedCloudinaryCfg) return { ..._cachedCloudinaryCfg };
+    const fromLs = readCachedCloudinaryFromStorage();
+    if (fromLs && isCloudinaryConfigured(fromLs)) {
+      _cachedCloudinaryCfg = fromLs;
+      return { ...fromLs };
+    }
+    const fromGlobal = sanitizeCloudinaryConfig(
+      typeof window !== "undefined" ? window.MEEDAN_CLOUDINARY_CONFIG : DEFAULT_CLOUDINARY_CONFIG
+    );
+    return fromGlobal;
+  }
+
+  async function loadCloudinaryConfig({ forceRefresh = false } = {}) {
+    if (!forceRefresh && _cloudinaryLoadedFromDb && _cachedCloudinaryCfg) {
+      return { ..._cachedCloudinaryCfg };
+    }
+    const p = window.AlMaidanPlatform;
+    if (p && typeof p.ensureReady === "function") {
+      try {
+        const { sdk, db } = await p.ensureReady({ requireAuth: false });
+        const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, RTDB_CLOUDINARY_CONFIG_PATH));
+        if (snap && snap.exists()) {
+          const val = snap.val();
+          if (val && typeof val === "object") {
+            const clean = sanitizeCloudinaryConfig(val);
+            _cachedCloudinaryCfg = clean;
+            _cloudinaryLoadedFromDb = true;
+            writeCachedCloudinaryToStorage(clean);
+            return { ...clean };
+          }
+        }
+      } catch (_err) {
+        // Fallback to local cache / window config
+      }
+    }
+    const fallback = getCloudinaryConfigSync();
+    _cachedCloudinaryCfg = fallback;
+    return { ...fallback };
+  }
+
+  async function saveCloudinaryConfig({ cloudName, uploadPreset } = {}) {
+    const p = window.AlMaidanPlatform;
+    if (!p || typeof p.isAdmin !== "function" || !p.isAdmin()) {
+      throw new Error("🔒 تعديل إعدادات Cloudinary متاح لحساب الأدمن فقط.");
+    }
+    const cleanName = String(cloudName || "").trim();
+    const cleanPreset = String(uploadPreset || "").trim();
+    if (!cleanName || cleanName === "YOUR_CLOUD_NAME" || /\s/.test(cleanName)) {
+      throw new Error("يرجى إدخال Cloud Name صالح من حسابك في Cloudinary (بدون مسافات).");
+    }
+    if (!cleanPreset || /\s/.test(cleanPreset)) {
+      throw new Error("يرجى إدخال Upload Preset صالح (Unsigned) بدون مسافات.");
+    }
+
+    const { sdk, db } = await p.ensureReady({ requireAuth: true });
+    const payload = {
+      cloudName: cleanName,
+      uploadPreset: cleanPreset,
+      updatedAt: Date.now()
+    };
+    await sdk.dbMod.set(sdk.dbMod.ref(db, RTDB_CLOUDINARY_CONFIG_PATH), payload);
+    _cachedCloudinaryCfg = { cloudName: cleanName, uploadPreset: cleanPreset };
+    _cloudinaryLoadedFromDb = true;
+    writeCachedCloudinaryToStorage(_cachedCloudinaryCfg);
+    return { ..._cachedCloudinaryCfg };
+  }
+
+  /* ============================================================================
+     توليد الصورة المصغّرة لمقاطع الفيديو تلقائياً عبر Cloudinary (/so_1/...jpg)
+     ============================================================================ */
+  function buildCloudinaryVideoThumbnailUrl(secureUrl) {
+    const raw = String(secureUrl || "").trim();
+    if (!raw) return "";
+    let out = raw;
+    // إدراج لقطة الثانية الأولى (/so_1/) مع تحجيم خفيف بعد /video/upload/
+    if (/\/video\/upload\//i.test(out) && !/\/video\/upload\/[^/]*so_/i.test(out)) {
+      out = out.replace(/\/video\/upload\//i, "/video/upload/so_1,w_480,c_limit/");
+    }
+    // تحويل امتداد الفيديو إلى .jpg
+    if (/\.(mp4|webm|mov|mkv|ogv|m4v)(\?|#|$)/i.test(out)) {
+      out = out.replace(/\.(mp4|webm|mov|mkv|ogv|m4v)(\?|#|$)/i, ".jpg$2");
+    } else if (/^https?:\/\/res\.cloudinary\.com\//i.test(out) && !/\.jpg(\?|#|$)/i.test(out)) {
+      out = out.replace(/(\?|#|$)/, ".jpg$1");
+    }
+    return out;
   }
 
   /**
@@ -186,101 +332,77 @@
   }
 
   /**
-   * استخراج مدة الفيديو وصورة مصغّرة (Thumbnail) تلقائياً من أول ثانية في الفيديو
+   * الرفع المباشر إلى Cloudinary عبر XMLHttpRequest مع شريط تقدّم حقيقي
    */
-  function extractVideoMetadataAndThumbnail(file) {
-    return new Promise((resolve) => {
-      const fallback = { durationSec: 0, width: 0, height: 0, thumbBlob: null, thumbDataUrl: "" };
-      if (!file || typeof document === "undefined") {
-        resolve(fallback);
-        return;
+  function uploadToCloudinaryXHR({ cloudName, uploadPreset, file, fileName, folder, onProgress }) {
+    return new Promise((resolve, reject) => {
+      const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/auto/upload`;
+      const formData = new FormData();
+      if (fileName) {
+        formData.append("file", file, fileName);
+      } else {
+        formData.append("file", file);
       }
-      const objectUrl = URL.createObjectURL(file);
-      const video = document.createElement("video");
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = "auto";
-      video.crossOrigin = "anonymous";
+      formData.append("upload_preset", uploadPreset);
+      if (folder) {
+        formData.append("folder", folder);
+      }
 
-      let settled = false;
-      const cleanup = () => {
-        try {
-          video.pause();
-          video.removeAttribute("src");
-          video.load();
-        } catch (_e) {}
-        URL.revokeObjectURL(objectUrl);
-      };
-      const done = (result) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        cleanup();
-        resolve(result);
-      };
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", endpoint, true);
 
-      const timeoutId = setTimeout(() => done(fallback), 8000);
-
-      video.onerror = () => done(fallback);
-
-      video.onloadedmetadata = () => {
-        const dur = Number.isFinite(video.duration) ? Math.round(video.duration * 10) / 10 : 0;
-        const seekTarget = dur > 0 ? Math.min(1, Math.max(0.1, dur * 0.2)) : 0.2;
-        try {
-          video.currentTime = seekTarget;
-        } catch (_e) {
-          done({ ...fallback, durationSec: dur, width: video.videoWidth || 0, height: video.videoHeight || 0 });
+      xhr.upload.onprogress = (ev) => {
+        if (!ev || !ev.lengthComputable) return;
+        const ratio = ev.total > 0 ? ev.loaded / ev.total : 0;
+        if (typeof onProgress === "function") {
+          onProgress({
+            loaded: ev.loaded,
+            total: ev.total,
+            ratio
+          });
         }
       };
 
-      video.onseeked = () => {
-        const dur = Number.isFinite(video.duration) ? Math.round(video.duration * 10) / 10 : 0;
-        const vw = video.videoWidth || 640;
-        const vh = video.videoHeight || 360;
-        try {
-          const scale = vw > THUMB_MAX_WIDTH ? THUMB_MAX_WIDTH / vw : 1;
-          const tw = Math.max(1, Math.round(vw * scale));
-          const th = Math.max(1, Math.round(vh * scale));
-          const canvas = document.createElement("canvas");
-          canvas.width = tw;
-          canvas.height = th;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            done({ ...fallback, durationSec: dur, width: vw, height: vh });
-            return;
-          }
-          ctx.drawImage(video, 0, 0, tw, th);
-          let thumbDataUrl = "";
-          try {
-            thumbDataUrl = canvas.toDataURL("image/webp", 0.72);
-            if (!thumbDataUrl.startsWith("data:image/webp")) {
-              thumbDataUrl = canvas.toDataURL("image/jpeg", 0.72);
-            }
-          } catch (_e) {}
+      xhr.onerror = () => {
+        reject(new Error("❌ فشل الاتصال بخادم Cloudinary — تحقّق من الاتصال بالإنترنت ومن صحة Cloud Name."));
+      };
 
-          if (typeof canvas.toBlob === "function") {
-            canvas.toBlob(
-              (blob) => {
-                done({
-                  durationSec: dur,
-                  width: vw,
-                  height: vh,
-                  thumbBlob: blob || null,
-                  thumbDataUrl
-                });
-              },
-              "image/webp",
-              0.76
-            );
-          } else {
-            done({ durationSec: dur, width: vw, height: vh, thumbBlob: null, thumbDataUrl });
-          }
+      xhr.onabort = () => {
+        reject(new Error("تم إلغاء عملية الرفع إلى Cloudinary."));
+      };
+
+      xhr.onload = () => {
+        let parsed = null;
+        try {
+          parsed = JSON.parse(xhr.responseText || "{}");
         } catch (_e) {
-          done({ ...fallback, durationSec: dur, width: vw, height: vh });
+          parsed = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && parsed && parsed.secure_url) {
+          resolve(parsed);
+          return;
+        }
+        const rawErr =
+          (parsed && parsed.error && parsed.error.message) ||
+          `HTTP ${xhr.status || "Error"}`;
+        if (/preset/i.test(rawErr)) {
+          reject(
+            new Error(
+              `❌ تعذّر الرفع إلى Cloudinary: تأكد من إنشاء Unsigned Upload Preset باسم «${uploadPreset}» داخل Cloudinary Settings → Upload (${rawErr}).`
+            )
+          );
+        } else if (/cloud_name|invalid cloud/i.test(rawErr) || xhr.status === 401 || xhr.status === 404) {
+          reject(
+            new Error(
+              `❌ تعذّر الرفع إلى Cloudinary: تحقّق من صحة Cloud Name («${cloudName}») وإعدادات Upload Preset (${rawErr}).`
+            )
+          );
+        } else {
+          reject(new Error(`❌ فشل الرفع إلى Cloudinary: ${rawErr}`));
         }
       };
 
-      video.src = objectUrl;
+      xhr.send(formData);
     });
   }
 
@@ -303,7 +425,7 @@
               type: inferredType,
               categoryId: String(it.categoryId || "general").trim(),
               url,
-              storagePath: "",
+              publicId: "",
               thumbnailUrl: String(it.thumbnailUrl || (inferredType === "image" ? url : "")).trim(),
               sizeBytes: Number(it.sizeBytes) || 0,
               durationSec: Number(it.durationSec) || 0,
@@ -331,20 +453,24 @@
         .map((key) => {
           const it = val[key];
           if (!it || typeof it !== "object" || !it.url) return null;
+          const type = it.type === "video" ? "video" : "image";
+          const url = String(it.url).trim();
+          const thumb =
+            String(it.thumbnailUrl || "").trim() ||
+            (type === "video" ? buildCloudinaryVideoThumbnailUrl(url) : url);
           return {
             id: String(it.id || key).trim(),
             title: String(it.title || "وسيط بدون عنوان").trim(),
-            type: it.type === "video" ? "video" : "image",
+            type,
             categoryId: String(it.categoryId || "general").trim(),
-            url: String(it.url).trim(),
-            storagePath: String(it.storagePath || "").trim(),
-            thumbnailUrl: String(it.thumbnailUrl || (it.type === "image" ? it.url : "")).trim(),
-            thumbnailStoragePath: String(it.thumbnailStoragePath || "").trim(),
+            url,
+            publicId: String(it.publicId || "").trim(),
+            thumbnailUrl: thumb,
             sizeBytes: Number(it.sizeBytes) || 0,
             durationSec: Number(it.durationSec) || 0,
             tags: parseTags(it.tags),
             createdAt: Number(it.createdAt) || 0,
-            source: "firebase"
+            source: "cloudinary"
           };
         })
         .filter(Boolean);
@@ -357,13 +483,13 @@
     if (!forceRefresh && Array.isArray(_cachedItems) && Date.now() - _cachedAt < 20000) {
       return _cachedItems.slice();
     }
-    const [fbItems, localItems] = await Promise.all([
+    const [cloudItems, localItems] = await Promise.all([
       fetchFirebaseMediaItems(),
       fetchLocalManifestItems()
     ]);
     const seen = new Set();
     const merged = [];
-    [...fbItems, ...localItems].forEach((item) => {
+    [...cloudItems, ...localItems].forEach((item) => {
       if (!item || !item.id || seen.has(item.id)) return;
       seen.add(item.id);
       merged.push(item);
@@ -380,7 +506,7 @@
   }
 
   /**
-   * رفع صورة أو مقطع فيديو إلى Firebase Storage وفهرسته في admin/mediaLibrary/{mediaId}
+   * رفع صورة أو مقطع فيديو إلى Cloudinary ثم حفظ الفهرس في Firebase Realtime Database (admin/mediaLibrary/{mediaId})
    */
   async function uploadMedia({ file, title = "", categoryId = "general", tags = "", onProgress = null } = {}) {
     const p = window.AlMaidanPlatform;
@@ -394,6 +520,13 @@
     const mediaType = detectMediaType(file);
     if (!mediaType) {
       throw new Error("صيغة الملف غير مدعومة. الصيغ المدعومة: صور (PNG/JPG/WebP) وفيديو (MP4/WebM).");
+    }
+
+    const cloudCfg = await loadCloudinaryConfig();
+    if (!isCloudinaryConfigured(cloudCfg)) {
+      throw new Error(
+        "⚙️ يرجى ضبط إعدادات Cloudinary أولاً (Cloud Name و Upload Preset) من قسم «⚙️ إعدادات Cloudinary» أعلى تبويب مكتبة الوسائط."
+      );
     }
 
     const reportProgress = (pct, label) => {
@@ -416,16 +549,11 @@
         .trim() ||
       (mediaType === "video" ? "مقطع مشهد" : "صورة سؤال");
     const cleanTags = parseTags(tags);
-
-    const { sdk, db, storageMod, storage } = await p.ensureStorageReady({ requireAuth: true });
+    const folder = `meedan-library/${safeCat}`;
 
     let uploadBlob = file;
-    let storagePath = "";
-    let contentType = file.type || (mediaType === "video" ? "video/mp4" : "image/webp");
-    let sizeBytes = Number(file.size) || 0;
-    let durationSec = 0;
-    let thumbBlob = null;
-    let thumbDataUrl = "";
+    let uploadFileName = file.name || `${timestamp}_${baseName}`;
+    let fallbackBytes = Number(file.size) || 0;
 
     if (mediaType === "image") {
       reportProgress(8, "🗜️ جاري ضغط الصورة تلقائياً إلى WebP (1280px)...");
@@ -434,92 +562,57 @@
         quality: IMAGE_WEBP_QUALITY
       });
       uploadBlob = compressed.blob;
-      contentType = compressed.contentType;
-      sizeBytes = compressed.sizeBytes;
-      storagePath = `mediaLibrary/images/${safeCat}/${timestamp}_${baseName}.${compressed.ext}`;
+      uploadFileName = `${timestamp}_${baseName}.${compressed.ext}`;
+      fallbackBytes = compressed.sizeBytes;
     } else {
       const lowerName = String(file.name || "").toLowerCase();
-      const ext = lowerName.endsWith(".webm") || contentType.includes("webm") ? "webm" : "mp4";
-      contentType = ext === "webm" ? "video/webm" : "video/mp4";
-      storagePath = `mediaLibrary/videos/${safeCat}/${timestamp}_${baseName}.${ext}`;
-
-      reportProgress(5, "🎞️ جاري استخراج الصورة المصغّرة ومدة المقطع...");
-      const meta = await extractVideoMetadataAndThumbnail(file);
-      durationSec = meta.durationSec || 0;
-      thumbBlob = meta.thumbBlob || null;
-      thumbDataUrl = meta.thumbDataUrl || "";
+      const ext = lowerName.endsWith(".webm") ? "webm" : "mp4";
+      uploadFileName = `${timestamp}_${baseName}.${ext}`;
     }
 
-    reportProgress(12, mediaType === "video" ? "⬆️ جاري رفع الفيديو إلى Firebase Storage..." : "⬆️ جاري رفع الصورة إلى Firebase Storage...");
+    reportProgress(
+      14,
+      mediaType === "video"
+        ? "☁️ جاري رفع الفيديو إلى Cloudinary CDN..."
+        : "☁️ جاري رفع الصورة إلى Cloudinary CDN..."
+    );
 
-    const fileRef = storageMod.ref(storage, storagePath);
-    const uploadTask = storageMod.uploadBytesResumable(fileRef, uploadBlob, {
-      contentType,
-      cacheControl: "public, max-age=31536000"
-    });
-
-    await new Promise((resolve, reject) => {
-      uploadTask.on(
-        "state_changed",
-        (snapshot) => {
-          const total = snapshot.totalBytes || sizeBytes || 1;
-          const ratio = snapshot.bytesTransferred / total;
-          const mapped = mediaType === "video" ? 12 + ratio * 76 : 15 + ratio * 75;
-          reportProgress(
-            mapped,
-            `⬆️ جاري الرفع... ${Math.round(ratio * 100)}% (${formatBytes(snapshot.bytesTransferred)} / ${formatBytes(total)})`
-          );
-        },
-        (err) => {
-          const code = String((err && err.code) || "");
-          if (code.includes("unauthorized") || code.includes("permission")) {
-            reject(
-              new Error(
-                "❌ تم رفض الرفع من Firebase Storage (unauthorized): تأكد من نشر ملف storage.rules وتسجيل الدخول بحساب الأدمن."
-              )
-            );
-          } else {
-            reject(new Error(`❌ فشل رفع الملف إلى Firebase Storage: ${(err && err.message) || "خطأ غير متوقع"}`));
-          }
-        },
-        () => resolve()
-      );
-    });
-
-    const downloadUrl = await storageMod.getDownloadURL(fileRef);
-
-    let thumbnailUrl = mediaType === "image" ? downloadUrl : "";
-    let thumbnailStoragePath = "";
-
-    if (mediaType === "video" && thumbBlob) {
-      try {
-        reportProgress(91, "🖼️ جاري حفظ الصورة المصغّرة للفيديو...");
-        thumbnailStoragePath = `mediaLibrary/videos/${safeCat}/${timestamp}_${baseName}_thumb.webp`;
-        const thumbRef = storageMod.ref(storage, thumbnailStoragePath);
-        await storageMod.uploadBytesResumable(thumbRef, thumbBlob, {
-          contentType: thumbBlob.type || "image/webp",
-          cacheControl: "public, max-age=31536000"
-        });
-        thumbnailUrl = await storageMod.getDownloadURL(thumbRef);
-      } catch (_thumbErr) {
-        thumbnailStoragePath = "";
-        thumbnailUrl = thumbDataUrl || "";
+    const cloudRes = await uploadToCloudinaryXHR({
+      cloudName: cloudCfg.cloudName,
+      uploadPreset: cloudCfg.uploadPreset,
+      file: uploadBlob,
+      fileName: uploadFileName,
+      folder,
+      onProgress: ({ loaded, total, ratio }) => {
+        const mapped = 14 + ratio * 78;
+        reportProgress(
+          mapped,
+          `☁️ جاري الرفع إلى Cloudinary... ${Math.round(ratio * 100)}% (${formatBytes(loaded)} / ${formatBytes(total)})`
+        );
       }
-    } else if (mediaType === "video" && thumbDataUrl) {
-      thumbnailUrl = thumbDataUrl;
-    }
+    });
 
-    reportProgress(96, "💾 جاري حفظ الفهرس في قاعدة البيانات...");
+    const secureUrl = String(cloudRes.secure_url || "").trim();
+    const publicId = String(cloudRes.public_id || "").trim();
+    const sizeBytes = Number(cloudRes.bytes) || fallbackBytes;
+    const durationSec =
+      mediaType === "video" && Number.isFinite(Number(cloudRes.duration))
+        ? Math.round(Number(cloudRes.duration) * 10) / 10
+        : 0;
+    const thumbnailUrl =
+      mediaType === "video" ? buildCloudinaryVideoThumbnailUrl(secureUrl) : secureUrl;
 
+    reportProgress(95, "💾 جاري حفظ الفهرس في Firebase Realtime Database...");
+
+    const { sdk, db } = await p.ensureReady({ requireAuth: true });
     const record = {
       id: mediaId,
       title: cleanTitle,
       type: mediaType,
       categoryId: safeCat,
-      url: downloadUrl,
-      storagePath,
+      url: secureUrl,
+      publicId,
       thumbnailUrl,
-      thumbnailStoragePath,
       sizeBytes,
       durationSec,
       tags: cleanTags,
@@ -528,13 +621,13 @@
 
     await sdk.dbMod.set(sdk.dbMod.ref(db, `${RTDB_MEDIA_PATH}/${mediaId}`), record);
 
-    const fullItem = { ...record, source: "firebase" };
+    const fullItem = { ...record, source: "cloudinary" };
     if (Array.isArray(_cachedItems)) {
       _cachedItems = [fullItem, ..._cachedItems.filter((x) => x.id !== mediaId)];
       _cachedAt = Date.now();
     }
 
-    reportProgress(100, "✅ تم الرفع والحفظ في مكتبة اللعبة بنجاح!");
+    reportProgress(100, "✅ تم الرفع عبر Cloudinary وحفظ الفهرس بنجاح!");
     return fullItem;
   }
 
@@ -592,7 +685,7 @@
   }
 
   /**
-   * حذف ملف من Firebase Storage وقاعدة البيانات معاً
+   * حذف عنصر من فهرس مكتبة الوسائط في Firebase Realtime Database (admin/mediaLibrary/{mediaId})
    */
   async function deleteMedia(mediaItem) {
     const p = window.AlMaidanPlatform;
@@ -606,25 +699,7 @@
       throw new Error("هذا الملف محلي ضمن مجلد المشروع (/assets/media/) ولا يمكن حذفه من السحابة.");
     }
 
-    const { sdk, db, storageMod, storage } = await p.ensureStorageReady({ requireAuth: true });
-
-    const safeDeleteStorage = async (path) => {
-      if (!path) return;
-      try {
-        await storageMod.deleteObject(storageMod.ref(storage, path));
-      } catch (err) {
-        const code = String((err && err.code) || "");
-        if (!code.includes("object-not-found")) {
-          throw err;
-        }
-      }
-    };
-
-    await safeDeleteStorage(mediaItem.storagePath);
-    if (mediaItem.thumbnailStoragePath) {
-      await safeDeleteStorage(mediaItem.thumbnailStoragePath).catch(() => {});
-    }
-
+    const { sdk, db } = await p.ensureReady({ requireAuth: true });
     await sdk.dbMod.remove(sdk.dbMod.ref(db, `${RTDB_MEDIA_PATH}/${mediaItem.id}`));
 
     if (Array.isArray(_cachedItems)) {
@@ -635,6 +710,7 @@
   }
 
   window.AlMaidanMediaLibrary = {
+    DEFAULT_CLOUDINARY_CONFIG,
     VIDEO_WARN_BYTES,
     MAX_IMAGE_WIDTH,
     IMAGE_WEBP_QUALITY,
@@ -643,8 +719,14 @@
     detectMediaType,
     isOversizedVideo,
     parseTags,
+    sanitizeCloudinaryConfig,
+    isCloudinaryConfigured,
+    getCloudinaryConfigSync,
+    loadCloudinaryConfig,
+    saveCloudinaryConfig,
+    buildCloudinaryVideoThumbnailUrl,
     compressImageToWebp,
-    extractVideoMetadataAndThumbnail,
+    uploadToCloudinaryXHR,
     listMedia,
     invalidateCache,
     uploadMedia,
