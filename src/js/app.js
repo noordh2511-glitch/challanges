@@ -2724,13 +2724,39 @@
   /* =========================================================
      إدارة واستيراد وتصدير بنك الأسئلة (Bank Manager & Smart Merge)
      ========================================================= */
+  function normalizeCluesArray(rawClues) {
+    if (Array.isArray(rawClues)) {
+      return rawClues.map((s) => String(s || "").trim()).filter(Boolean);
+    }
+    if (rawClues && typeof rawClues === "object") {
+      return Object.keys(rawClues)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => String(rawClues[k] || "").trim())
+        .filter(Boolean);
+    }
+    if (typeof rawClues === "string" && rawClues.trim()) {
+      const trimmed = rawClues.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            return parsed.map((s) => String(s || "").trim()).filter(Boolean);
+          }
+        } catch (_e) {}
+      }
+      return trimmed.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+    }
+    return [];
+  }
+
   function cloneQuestion(q) {
     const copy = { ...q };
     if (Array.isArray(q.images)) {
       copy.images = q.images.slice();
     }
-    if (Array.isArray(q.clues)) {
-      copy.clues = q.clues.slice();
+    const clues = normalizeCluesArray(q.clues);
+    if (clues.length > 0) {
+      copy.clues = clues;
     }
     copy.points = Number(q.points);
     return copy;
@@ -3161,10 +3187,12 @@
     } else if (Array.isArray(base.images)) {
       merged.images = base.images.slice();
     }
-    if (Array.isArray(ov.clues)) {
-      merged.clues = ov.clues.map((s) => String(s || "").trim()).filter(Boolean);
-    } else if (Array.isArray(base.clues)) {
-      merged.clues = base.clues.slice();
+    const ovClues = normalizeCluesArray(ov.clues);
+    const baseClues = normalizeCluesArray(base.clues);
+    if (ovClues.length > 0) {
+      merged.clues = ovClues;
+    } else if (baseClues.length > 0) {
+      merged.clues = baseClues;
     }
     const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "endTime", "revealEndTime", "cluePenalty"];
     optionalNumericFields.forEach((f) => {
@@ -3177,7 +3205,14 @@
     });
     if (ov.disabled !== undefined) merged.disabled = ov.disabled === true;
     else if (base.disabled === true) merged.disabled = true;
-    if (merged.visualType === "who-am-i") merged.points = 600;
+    if (
+      merged.visualType === "who-am-i" ||
+      (Array.isArray(merged.clues) && merged.clues.length > 0) ||
+      String(merged.categoryId || "").trim().toLowerCase() === "fb-who-am-i-pro"
+    ) {
+      merged.visualType = "who-am-i";
+      merged.points = 600;
+    }
     if (ov.zoomOrigin !== undefined) merged.zoomOrigin = String(ov.zoomOrigin || "").trim();
     if (ov.audioUrl !== undefined) merged.audioUrl = String(ov.audioUrl || "").trim();
     if (ov.showPlus !== undefined) merged.showPlus = ov.showPlus === true;
@@ -6190,7 +6225,15 @@
      فئة «من أنا؟» (تحدي الـ 600 نقطة والتلميحات المتدرجة)
      ========================================================= */
   function isWhoAmIQuestion(q, cat = null) {
+    if (!q && !cat) return false;
     if (q && typeof q.visualType === "string" && q.visualType.trim().toLowerCase() === "who-am-i") {
+      return true;
+    }
+    if (q && normalizeCluesArray(q.clues).length > 0) {
+      return true;
+    }
+    const catId = String((cat && cat.id) || (q && q.categoryId) || "").trim().toLowerCase();
+    if (catId === "fb-who-am-i-pro") {
       return true;
     }
     if (cat && typeof cat.visualType === "string" && cat.visualType.trim().toLowerCase() === "who-am-i") {
@@ -6199,18 +6242,37 @@
     return false;
   }
 
+  function cleanWhoAmIQuestionText(rawText) {
+    const original = typeof rawText === "string" ? rawText.trim() : "";
+    if (!original) return "";
+    let text = original;
+    // إزالة البادئة القديمة مثل: «من أنا؟ (تبدأ بـ 600 نقطة...) • التلميح 1 (600 نقطة): »
+    text = text.replace(
+      /^(?:🕵️\s*)?من\s+أنا[؟?]?\s*(?:\([^)]*\))?\s*(?:[•|—–\-:]+\s*)?(?:التلميح\s*(?:1|١|الأول|الاول)\s*(?:\([^)]*\))?\s*[:：\-—–]\s*)?/i,
+      ""
+    );
+    // إزالة بادئة «التلميح 1 (600 نقطة): » إن وردت منفردة في البداية
+    text = text.replace(
+      /^(?:التلميح\s*(?:1|١|الأول|الاول)\s*(?:\([^)]*\))?\s*[:：\-—–]\s*)/i,
+      ""
+    );
+    text = text.trim();
+    return text || original;
+  }
+
   function isAll600OrWhoAmICategory(cat, playableQuestions = null) {
     if (!cat || typeof cat !== "object") return false;
     if (typeof cat.visualType === "string" && cat.visualType.trim().toLowerCase() === "who-am-i") {
       return true;
     }
     const cid = String(cat.id || "").trim().toLowerCase();
+    if (cid === "fb-who-am-i-pro") return true;
     const qs = Array.isArray(playableQuestions)
       ? playableQuestions
       : Array.isArray(cat.questions)
         ? cat.questions
         : [];
-    if (qs.some((q) => q && typeof q.visualType === "string" && q.visualType.trim().toLowerCase() === "who-am-i")) {
+    if (qs.some((q) => q && (String(q.visualType || "").trim().toLowerCase() === "who-am-i" || normalizeCluesArray(q.clues).length > 0))) {
       return true;
     }
     if (qs.length > 0 && qs.every((q) => q && Number(q.points) === 600)) {
@@ -6224,11 +6286,19 @@
 
   function getWhoAmICluesList(q) {
     if (!q || typeof q !== "object") return [];
-    if (Array.isArray(q.clues)) {
-      return q.clues.map((c) => String(c || "").trim()).filter(Boolean);
-    }
-    if (typeof q.clues === "string" && q.clues.trim()) {
-      return q.clues.split(/\s*\|\s*/).map((c) => c.trim()).filter(Boolean);
+    const direct = normalizeCluesArray(q.clues);
+    if (direct.length > 0) return direct;
+    // توافق مع الأسئلة القديمة التي وُضعت تلميحاتها داخل حقل hint مفصولة بـ | أو • أو سطر جديد
+    if (typeof q.hint === "string" && q.hint.trim()) {
+      const parts = q.hint
+        .split(/\s*(?:\||•|\n)+\s*/)
+        .map((s) =>
+          s
+            .replace(/^(?:تلميح|التلميح)\s*[\d١٢٣٤٥]*\s*(?:\([^)]*\))?\s*[:：\-—–]\s*/i, "")
+            .trim()
+        )
+        .filter(Boolean);
+      if (parts.length > 0) return parts;
     }
     return [];
   }
@@ -6826,9 +6896,12 @@
 
     const rawVisualType =
       typeof q.visualType === "string" ? q.visualType.trim().toLowerCase() : "normal";
-    const visualType = Object.prototype.hasOwnProperty.call(VISUAL_TYPE_META, rawVisualType)
-      ? rawVisualType
-      : "normal";
+    const isWhoAmI = isWhoAmIQuestion(q, cq.category);
+    const visualType = isWhoAmI
+      ? "who-am-i"
+      : Object.prototype.hasOwnProperty.call(VISUAL_TYPE_META, rawVisualType)
+        ? rawVisualType
+        : "normal";
 
     const parsedBlur = Number(q.blurLevel);
     // معايرة شدة التغبيش لتبقى قابلة للتخمين (تخفيف قيم الشيت العالية 18-24px إلى نطاق متوازن 6-12px)
@@ -6893,7 +6966,7 @@
       }
       hideCharadesSecret();
     } else {
-      dom.modalQuestionText.textContent = q.question;
+      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question) : q.question;
 
       if (visualType === "audio") {
         loadQuestionStageImage("");
@@ -9301,7 +9374,11 @@
       doubleActive: Boolean(cq.doubleActive),
       hintRevealed: allowHint,
       answerRevealed: allowAnswer,
-      questionText: cq.isCharades ? null : q.question,
+      questionText: cq.isCharades
+        ? null
+        : isWhoAmIQuestion(q, cq.category)
+          ? cleanWhoAmIQuestionText(q.question)
+          : q.question,
       questionImage: q.questionImage || null,
       images: Array.isArray(q.images) ? q.images.slice() : null,
       showPlus: Boolean(q.showPlus),
@@ -10182,6 +10259,41 @@
     syncWakeLockForCurrentScreen();
     broadcastLiveDisplayState();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function exitActiveGameToHomeScreen() {
+    returnToSetupScreen();
+    if (dom.confirmModal) {
+      closeModal(dom.confirmModal);
+    }
+    if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.close === "function") {
+      try {
+        window.SeenJeemFamilyFeud.close();
+      } catch (_err) {}
+    }
+    ["question-modal", "final-round-modal", "family-feud-modal", "winner-modal"].forEach((mid) => {
+      const m = document.getElementById(mid);
+      if (m) {
+        m.classList.remove("open");
+        m.setAttribute("aria-hidden", "true");
+      }
+    });
+    showGameHub();
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === "function") {
+        document.webkitExitFullscreen();
+      }
+    } catch (_err) {}
+    try {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === "function") {
+        window.screen.orientation.unlock();
+      }
+    } catch (_err) {}
+    if (window.AlMaidanLandscapeGuard && typeof window.AlMaidanLandscapeGuard.refresh === "function") {
+      window.AlMaidanLandscapeGuard.refresh();
+    }
   }
 
   /* =========================================================
@@ -17710,6 +17822,7 @@
 
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
+      exitToHomeScreen: () => exitActiveGameToHomeScreen(),
       broadcastTV: (opts = { skipWireless: true }) =>
         broadcastLiveDisplayState(opts && typeof opts === "object" ? opts : { skipWireless: true }),
       triggerConfetti: (kind = "victory", theme = "default") => startVictoryConfetti(kind, theme),

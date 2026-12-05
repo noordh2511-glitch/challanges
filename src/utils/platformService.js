@@ -117,10 +117,22 @@
       : [];
     const rawClues = Array.isArray(src.clues)
       ? src.clues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6)
-      : [];
-    const vType = String(src.visualType || "normal").trim().toLowerCase() || "normal";
+      : src.clues && typeof src.clues === "object"
+        ? Object.keys(src.clues)
+            .sort((a, b) => Number(a) - Number(b))
+            .map((k) => String(src.clues[k] || "").trim())
+            .filter(Boolean)
+            .slice(0, 6)
+        : typeof src.clues === "string" && src.clues.trim()
+          ? src.clues.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 6)
+          : [];
+    const resolvedCatId = String(src.categoryId || fallbackCategoryId || "").trim();
+    let vType = String(src.visualType || "normal").trim().toLowerCase() || "normal";
+    if (vType === "normal" && (rawClues.length > 0 || resolvedCatId.toLowerCase() === "fb-who-am-i-pro")) {
+      vType = "who-am-i";
+    }
     return {
-      categoryId: String(src.categoryId || fallbackCategoryId || "").trim(),
+      categoryId: resolvedCatId,
       points: vType === "who-am-i" ? 600 : validPts,
       visualType: vType,
       question: String(src.question || "").trim(),

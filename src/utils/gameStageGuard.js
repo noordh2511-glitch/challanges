@@ -321,7 +321,11 @@
     document.body.appendChild(el);
     var exitBtn = el.querySelector("#btn-landscape-guard-exit");
     if (exitBtn) {
-      exitBtn.addEventListener("click", function () {
+      exitBtn.addEventListener("click", function (ev) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
         exitActiveGameToHub();
       });
     }
@@ -355,33 +359,85 @@
     return children;
   }
 
-  function exitActiveGameToHub() {
+  function releaseFullscreenAndOrientationLock() {
     try {
-      var surface = detectActiveGameSurface();
-      if (surface.type === "modal" && surface.el) {
-        var closeBtn =
-          surface.el.querySelector(
-            "[id^='btn-close-'], .q-modal-close-btn, [aria-label='العودة للقائمة الرئيسية'], [aria-label='إغلاق']"
-          );
-        if (closeBtn && typeof closeBtn.click === "function") {
-          closeBtn.click();
-        } else {
-          surface.el.classList.remove("open");
-          surface.el.setAttribute("aria-hidden", "true");
-        }
-      } else if (surface.type === "screen") {
-        var backBtn = document.getElementById("btn-return-setup") || document.getElementById("btn-back-setup");
-        if (backBtn && typeof backBtn.click === "function") {
-          backBtn.click();
-        } else {
-          var gs = document.getElementById("game-screen");
-          var ss = document.getElementById("setup-screen");
-          if (gs) gs.classList.remove("active");
-          if (ss) ss.classList.add("active");
-        }
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        document.exitFullscreen().catch(function () {});
+      } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === "function") {
+        document.webkitExitFullscreen();
       }
     } catch (_err) {}
+    try {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === "function") {
+        window.screen.orientation.unlock();
+      }
+    } catch (_err) {}
+  }
+
+  function exitActiveGameToHub() {
+    manualEnabledOverride = null;
+
+    // 1) إغلاق رسمي ونظيف عبر جسر التطبيق الرئيسي (يوقف كل المؤقتات والأسئلة ويعود للشاشة الرئيسية)
+    try {
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.exitToHomeScreen === "function") {
+        window.SeenJeemHostBridge.exitToHomeScreen();
+      }
+    } catch (_err) {}
+
+    // 2) إغلاق فاميلي فيود إن كان مفتوحاً
+    try {
+      if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.close === "function") {
+        window.SeenJeemFamilyFeud.close();
+      }
+    } catch (_err) {}
+
+    // 3) ضمان إغلاق جميع النوافذ النشطة وشاشة اللعب وإظهار القائمة الرئيسية (Home Screen) مباشرةً
+    try {
+      ACTIVE_GAME_MODAL_IDS.concat(["confirm-modal", "winner-modal"]).forEach(function (mid) {
+        var m = document.getElementById(mid);
+        if (m) {
+          m.classList.remove("open", "stage16x9-modal-host", "is-zero-scroll-question-stage");
+          m.setAttribute("aria-hidden", "true");
+        }
+      });
+
+      var gs = document.getElementById("game-screen");
+      var ss = document.getElementById("setup-screen");
+      if (gs) {
+        gs.classList.remove("active");
+        gs.setAttribute("aria-hidden", "true");
+      }
+      if (ss) {
+        ss.classList.add("active");
+        ss.setAttribute("aria-hidden", "false");
+      }
+
+      var hub = document.getElementById("game-hub-view");
+      var sj = document.getElementById("seen-jeem-setup-view");
+      var htp = document.getElementById("how-to-play-view");
+      var dock = document.getElementById("setup-action-dock");
+      if (hub) hub.hidden = false;
+      if (sj) sj.hidden = true;
+      if (htp) htp.hidden = true;
+      if (dock) dock.hidden = true;
+    } catch (_err) {}
+
+    // 4) فك ملء الشاشة وقفل اتجاه الشاشة بأمان وإخفاء شاشة التدوير فوراً
+    releaseFullscreenAndOrientationLock();
+
+    if (guardOverlayEl) {
+      guardOverlayEl.hidden = true;
+      toggleClassSafe(guardOverlayEl, "is-visible", false);
+    }
+    toggleClassSafe(document.documentElement, "game-lock", false);
+    toggleClassSafe(document.body, "game-lock", false);
+    toggleClassSafe(document.body, "is-stage16x9-active", false);
+    toggleClassSafe(document.body, "is-landscape-guard-blocked", false);
+
     syncStageAndGuard();
+    try {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    } catch (_err) {}
   }
 
   function computeStageScale(baseWidth, baseHeight) {

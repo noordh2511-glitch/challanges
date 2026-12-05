@@ -488,6 +488,19 @@
       }
     }
 
+    // التعرّف التلقائي على نمط «من أنا؟» إذا وُجدت مصفوفة clues أو كانت الفئة fb-who-am-i-pro
+    const rawCluesPreCheck = getCellRaw(rawRow, "clues");
+    const hasCluesPreCheck =
+      (Array.isArray(rawCluesPreCheck) && rawCluesPreCheck.some((c) => String(c || "").trim().length > 0)) ||
+      (rawCluesPreCheck && typeof rawCluesPreCheck === "object" && !Array.isArray(rawCluesPreCheck) && Object.values(rawCluesPreCheck).some((c) => String(c || "").trim().length > 0)) ||
+      (typeof rawCluesPreCheck === "string" && rawCluesPreCheck.trim().length > 0);
+    if (
+      visualType === "normal" &&
+      (hasCluesPreCheck || String(categoryId || "").trim().toLowerCase() === "fb-who-am-i-pro")
+    ) {
+      visualType = "who-am-i";
+    }
+
     // حماية إلزامية لأسئلة normal: تصفير الأعمدة البصرية غير الصالحة مع الحفاظ على answerImage وquestionImage (إن وُجدت في الفئات الخاصة)
     if (visualType === "normal") {
       VISUAL_FIELD_KEYS.forEach((fieldKey) => {
@@ -554,6 +567,12 @@
       let cluesList = [];
       if (Array.isArray(rawClues)) {
         cluesList = rawClues.map((c) => String(c || "").trim()).filter(Boolean).slice(0, 6);
+      } else if (rawClues && typeof rawClues === "object") {
+        cluesList = Object.keys(rawClues)
+          .sort((a, b) => Number(a) - Number(b))
+          .map((k) => String(rawClues[k] || "").trim())
+          .filter(Boolean)
+          .slice(0, 6);
       } else if (typeof rawClues === "string" && rawClues.trim()) {
         const trimmed = rawClues.trim();
         if (trimmed.startsWith("[")) {

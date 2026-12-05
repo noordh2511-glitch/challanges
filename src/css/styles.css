@@ -20968,7 +20968,8 @@ body.is-landscape-guard-blocked {
 .landscape-guard-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 20000;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -21073,6 +21074,11 @@ body.is-landscape-guard-blocked {
 
 .landscape-guard-exit-btn {
   margin-top: 6px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 /* 3) مسرح اللعب الثابت 16:9 (Stage16x9 — 1280×720 مع تحجيم تلقائي متمركز وفق visualViewport) */
