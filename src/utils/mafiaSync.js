@@ -783,6 +783,19 @@
     }
 
     async submitMayorReveal({ gameId = "", roundNumber = 1 } = {}) {
+      return this.submitSpecialAction({
+        actionType: "mayor_reveal",
+        targetUid: null,
+        gameId,
+        roundNumber
+      });
+    }
+
+    /**
+     * إرسال قدرة خاصة للاعب (إعلان العمدة / رصاصة الصياد / كشف الشاهد الخفي)
+     * يُكتب في mayorReveals/{uid} المتاح مسبقاً بقواعد أمان Firebase دون تضارب مع nightActions أو dayVotes
+     */
+    async submitSpecialAction({ actionType = "mayor_reveal", targetUid = null, gameId = "", roundNumber = 1 } = {}) {
       if (this._role !== "player" || !this.roomCode || !this._uid || !this._sdk || !this._db || this._kicked) {
         return { ok: false, error: "غير متصل بالغرفة" };
       }
@@ -793,6 +806,8 @@
           revRef,
           stripUndefined({
             uid: this._uid,
+            actionType: String(actionType || "mayor_reveal"),
+            targetUid: targetUid ? String(targetUid) : null,
             gameId: String(gameId || ""),
             roundNumber: Number(roundNumber) || 1,
             ts: dbMod.serverTimestamp()
@@ -800,7 +815,7 @@
         );
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: (err && err.message) || "تعذّر إعلان صفتك كعمدة" };
+        return { ok: false, error: (err && err.message) || "تعذّر تنفيذ القدرة الخاصة" };
       }
     }
 

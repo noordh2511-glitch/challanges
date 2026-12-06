@@ -2827,42 +2827,72 @@
           </div>
         `;
       } else if (mv.phase === "night") {
+        const sc = mv.currentScenario;
         html = `
           <div class="tv-bara-card tv-mafia-card is-night-card">
             <div class="tv-mafia-moon">🌙</div>
             <div class="tv-side-mode-tag">🌙 الليلة رقم ${mv.roundNumber || 1}</div>
             <h1 class="tv-bara-title">الليلة رقم ${mv.roundNumber || 1} — أغمضوا أعينكم وانظروا لهواتفكم</h1>
+            ${sc && sc.text ? `<div class="mafia-narrator-scenario-card"><div class="mafia-narrator-scenario-head">🎙️ <strong>${escapeHtml(sc.title || "")}</strong></div><p class="mafia-narrator-scenario-text">${escapeHtml(sc.text)}</p></div>` : ""}
             <div class="tv-bara-giant-timer${rem <= 10 ? " danger" : ""}">${formatTime(rem)}</div>
             <div class="tv-bara-progress">🔒 ${prog.nightDoneCount || 0} / ${alive.length} أكملوا إجراء الليل</div>
           </div>
         `;
+      } else if (mv.phase === "hunter_revenge" && mv.hunterRevenge) {
+        const hr = mv.hunterRevenge;
+        html = `
+          <div class="tv-bara-card tv-mafia-card is-dawn-card">
+            <div class="tv-side-mode-tag">🏹 رصاصة الصياد الأخيرة</div>
+            <div class="tv-mafia-moon">🏹</div>
+            <h1 class="tv-bara-title">تم إقصاء الصياد (${escapeHtml(hr.hunterName || "الصياد")})!</h1>
+            <p class="tv-bara-sub">أمامه 15 ثانية على هاتفه لاختيار لاعب واحد يأخذه معه خارج اللعبة فوراً!</p>
+            <div class="tv-bara-giant-timer danger">${formatTime(rem)}</div>
+          </div>
+        `;
       } else if (mv.phase === "dawn_report" && mv.dawnSummary) {
         const ds = mv.dawnSummary;
+        const sc = ds.scenario || mv.currentScenario;
+        const silBanner = mv.silencedPlayer
+          ? `<div class="mafia-silenced-banner">🤐 اللاعب <strong>${escapeHtml(mv.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام، مسموح له بالتصويت فقط!</div>`
+          : "";
+        const hunterBanner =
+          ds.hunterShot && ds.hunterShot.message
+            ? `<div class="tv-mafia-mayor-banner is-hunter-shot">${escapeHtml(ds.hunterShot.message)}</div>`
+            : "";
         html = `
           <div class="tv-bara-card tv-mafia-card is-dawn-card">
             <div class="tv-side-mode-tag">☀️ تقرير فجر اليوم ${mv.roundNumber || 1}</div>
             <div class="tv-mafia-moon">${ds.saved ? "🩺✨" : ds.bodyguardSacrificed ? "🛡️" : ds.eliminated ? "💀" : "☀️"}</div>
+            ${sc && sc.text ? `<div class="mafia-narrator-scenario-card"><div class="mafia-narrator-scenario-head">🎙️ <strong>${escapeHtml(sc.title || "")}</strong></div><p class="mafia-narrator-scenario-text">${escapeHtml(sc.text)}</p></div>` : ""}
             <h1 class="tv-bara-title">${escapeHtml(ds.headline || "")}</h1>
             <p class="tv-bara-sub">${escapeHtml(ds.subtitle || "")}</p>
+            ${hunterBanner}
+            ${silBanner}
             <div class="tv-bara-chips">
-              ${alive.map((p) => `<span class="tv-bara-chip is-done">🟢 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}</span>`).join("")}
+              ${alive.map((p) => `<span class="tv-bara-chip is-done${p.isSilenced ? " is-silenced-chip" : ""}">🟢 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}${p.isSilenced ? ` <span class="mafia-silenced-badge">مكمّم 🤐</span>` : ""}</span>`).join("")}
               ${dead.map((p) => `<span class="tv-bara-chip is-dead-tv">💀 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}${p.revealedRole ? ` (${escapeHtml(p.revealedRole.icon)} ${escapeHtml(p.revealedRole.label)})` : ""}</span>`).join("")}
             </div>
           </div>
         `;
       } else if (mv.phase === "day_discussion") {
         const isUnl = mv.timer && mv.timer.status === "unlimited";
+        const sc = mv.currentScenario;
         const mayorBanner = mv.mayorAnnouncement
           ? `<div class="tv-mafia-mayor-banner">${escapeHtml(mv.mayorAnnouncement.message || "")}</div>`
+          : "";
+        const silBanner = mv.silencedPlayer
+          ? `<div class="mafia-silenced-banner">🤐 اللاعب <strong>${escapeHtml(mv.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام، مسموح له بالتصويت فقط!</div>`
           : "";
         html = `
           <div class="tv-bara-card tv-mafia-card">
             <div class="tv-side-mode-tag">💬 نقاش النهار — اليوم ${mv.roundNumber || 1}</div>
             ${mayorBanner}
+            ${silBanner}
+            ${sc && sc.text ? `<div class="mafia-narrator-scenario-card"><div class="mafia-narrator-scenario-head">🎙️ <strong>${escapeHtml(sc.title || "")}</strong></div><p class="mafia-narrator-scenario-text">${escapeHtml(sc.text)}</p></div>` : ""}
             <h1 class="tv-bara-title">من المافيا بينكم؟ تناقشوا الآن!</h1>
             <div class="tv-bara-giant-timer${!isUnl && rem <= 10 ? " danger" : ""}">${isUnl ? "∞" : formatTime(rem)}</div>
             <div class="tv-bara-chips">
-              ${alive.map((p) => `<span class="tv-bara-chip is-done">🟢 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}</span>`).join("")}
+              ${alive.map((p) => `<span class="tv-bara-chip is-done${p.isSilenced ? " is-silenced-chip" : ""}">🟢 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}${p.isSilenced ? ` <span class="mafia-silenced-badge">مكمّم 🤐</span>` : ""}</span>`).join("")}
               ${dead.map((p) => `<span class="tv-bara-chip is-dead-tv">💀 ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}</span>`).join("")}
             </div>
           </div>
@@ -2880,17 +2910,22 @@
             <div class="tv-bara-giant-timer${rem <= 10 ? " danger" : ""}">${formatTime(rem)}</div>
             <div class="tv-bara-progress">${votedSet.size} / ${alive.length} صوّتوا</div>
             <div class="tv-bara-chips">
-              ${alive.map((p) => `<span class="tv-bara-chip${votedSet.has(p.uid) ? " is-done" : ""}">${votedSet.has(p.uid) ? "✅" : "⏳"} ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}</span>`).join("")}
+              ${alive.map((p) => `<span class="tv-bara-chip${votedSet.has(p.uid) ? " is-done" : ""}${p.isSilenced ? " is-silenced-chip" : ""}">${votedSet.has(p.uid) ? "✅" : "⏳"} ${p.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(p.name)}${p.isSilenced ? ` <span class="mafia-silenced-badge">مكمّم 🤐</span>` : ""}</span>`).join("")}
             </div>
           </div>
         `;
       } else if (mv.phase === "vote_result" && mv.voteResult) {
         const vr = mv.voteResult;
+        const hunterBanner =
+          vr.hunterShot && vr.hunterShot.message
+            ? `<div class="tv-mafia-mayor-banner is-hunter-shot">${escapeHtml(vr.hunterShot.message)}</div>`
+            : "";
         html = `
           <div class="tv-bara-card tv-mafia-card">
             <div class="tv-side-mode-tag">📊 نتائج تصويت اليوم ${mv.roundNumber || 1}</div>
             <h1 class="tv-bara-title">${escapeHtml(vr.headline || "")}</h1>
             <p class="tv-bara-sub">${escapeHtml(vr.subtitle || "")}</p>
+            ${hunterBanner}
             <div class="tv-bara-votes-grid">
               ${(vr.voteBreakdown || [])
                 .map(

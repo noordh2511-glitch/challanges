@@ -596,9 +596,24 @@
       if (!sessionId) return null;
       const profileId =
         typeof raw.profileId === "string" && raw.profileId.trim() ? raw.profileId.trim() : "default";
-      const validFactions = new Set(["mafia", "citizens", "jester"]);
+      const validFactions = new Set(["mafia", "citizens", "jester", "serial_killer"]);
       const winnerFaction = validFactions.has(raw.winnerFaction) ? raw.winnerFaction : "citizens";
-      const validRoles = new Set(["mafia", "doctor", "detective", "jester", "bodyguard", "mayor", "citizen"]);
+      const validRoles = new Set([
+        "mafia",
+        "doctor",
+        "detective",
+        "jester",
+        "bodyguard",
+        "mayor",
+        "citizen",
+        "godfather",
+        "silencer",
+        "framer",
+        "hunter",
+        "lookout",
+        "medium",
+        "serial_killer"
+      ]);
       const players = Array.isArray(raw.players)
         ? raw.players
             .filter((p) => p && typeof p.name === "string" && p.name.trim())

@@ -1212,7 +1212,14 @@
       team: r.team || "citizens",
       description: r.description || "",
       question: `${r.icon || "🎭"} ${r.label}`,
-      answer: r.team === "mafia" ? "فريق المافيا" : r.team === "jester" ? "فريق مستقل (المهرج)" : "فريق المواطنين",
+      answer:
+        r.team === "mafia"
+          ? "فريق المافيا"
+          : r.team === "jester"
+            ? "فريق مستقل (المهرج)"
+            : r.team === "neutral"
+              ? "فريق مستقل (محايد)"
+              : "فريق المواطنين",
       _isBaseQuestion: baseRoleIds.includes(r.id)
     }));
 
@@ -1910,7 +1917,16 @@
               return;
             }
             const id = String(rawItem.id || `mafia_sc_${Date.now().toString(36)}_${idx + 1}`).trim();
-            const cleanSc = { id, categoryId: "mafia_scenarios", phase: String(rawItem.phase || "night").trim(), title, text };
+            const cleanSc = {
+              id,
+              categoryId: "mafia_scenarios",
+              phase: String(rawItem.phase || "night").trim(),
+              title,
+              text,
+              ...(rawItem.eventType || rawItem.event || rawItem.outcome
+                ? { eventType: String(rawItem.eventType || rawItem.event || rawItem.outcome).trim() }
+                : {})
+            };
             const hit = curItemById.get(id);
             uploadedIdsSet.add(id);
             if (hit && hit.item) {

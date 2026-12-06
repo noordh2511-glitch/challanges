@@ -57,6 +57,10 @@
       this.rulesGuideOpen = false;
       this.mayorConfirmOpen = false;
       this.mayorRevealSending = false;
+      this.mediumPickerOpen = false;
+      this.mediumSending = false;
+      this.hunterShotSending = false;
+      this.hunterShotSentGameId = "";
       this._timerLoop = null;
     }
 
@@ -222,6 +226,10 @@
               this.readySentGameId = "";
               this.nightSentRound = 0;
               this.voteSentRound = 0;
+              this.mediumPickerOpen = false;
+              this.mediumSending = false;
+              this.hunterShotSending = false;
+              this.hunterShotSentGameId = "";
             }
             if (pub && pub.roundNumber !== prevRound) {
               this.nightPickedTargetName = "";
@@ -426,20 +434,46 @@
       const r = this.privateRole;
       if (!r) return `<div class="mp-muted">بانتظار توزيع الأدوار...</div>`;
       const teammates = Array.isArray(r.teammates) ? r.teammates : [];
+      const isMafiaTeam = r.team === "mafia" || ["mafia", "godfather", "silencer", "framer"].includes(r.role);
       return `
         <div class="mp-role-reveal-box team-${escapeHtml(r.team || "citizens")}">
           <div class="mp-role-icon">${escapeHtml(r.roleIcon || "🎭")}</div>
           <div class="mp-role-title">${escapeHtml(r.roleLabel || "مواطن")}</div>
           <p class="mp-role-desc">${escapeHtml(r.roleDescription || "")}</p>
           ${
-            r.role === "mafia"
+            isMafiaTeam
               ? `<div class="mp-teammates-box">
-                  ${teammates.length > 0 ? `🕵️ شركاؤك في المافيا: <strong>${teammates.map((t) => escapeHtml(t.name)).join("، ")}</strong>` : "🕵️ أنت المافيا الوحيد في هذه الجولة!"}
+                  ${
+                    teammates.length > 0
+                      ? `🕵️ شركاؤك في المافيا: <strong>${teammates
+                          .map((t) => `${escapeHtml(t.name)}${t.roleLabel ? ` (${escapeHtml(t.roleLabel)})` : ""}`)
+                          .join("، ")}</strong>`
+                      : "🕵️ أنت العضو الوحيد في فريق المافيا هذه الجولة!"
+                  }
                 </div>`
               : ""
           }
         </div>
       `;
+    }
+
+    _renderScenarioBoxHtml(sc) {
+      if (!sc || (!sc.title && !sc.text)) return "";
+      return `
+        <div class="mp-scenario-box">
+          <div class="mp-scenario-title">🎙️ ${escapeHtml(sc.title || "الراوي الآلي")}</div>
+          ${sc.text ? `<p class="mp-scenario-text">${escapeHtml(sc.text)}</p>` : ""}
+        </div>
+      `;
+    }
+
+    _renderSilencedBannerHtml(pub, myUid) {
+      const sp = pub && pub.silencedPlayer;
+      if (!sp || !sp.uid) return "";
+      if (sp.uid === myUid) {
+        return `<div class="mp-silenced-banner is-me">🤐 <strong>تم تكميمك اليوم!</strong> ممنوع من الكلام طوال النقاش — مسموح لك بالتصويت فقط.</div>`;
+      }
+      return `<div class="mp-silenced-banner">🤐 اللاعب <strong>${escapeHtml(sp.name)}</strong> مكمّم اليوم (ممنوع من الكلام، يصوّت فقط).</div>`;
     }
 
     _renderGamePhaseHtml(phase) {
@@ -490,9 +524,17 @@
 
       if (phase === "game_over" && pub.gameOverData) {
         const go = pub.gameOverData;
+        const winEmoji =
+          go.winnerFaction === "mafia"
+            ? "🕵️🏆"
+            : go.winnerFaction === "jester"
+              ? "🃏🏆"
+              : go.winnerFaction === "serial_killer"
+                ? "🔪🏆"
+                : "🏘️🏆";
         return `
           <div class="mp-card mp-center">
-            <div class="mp-big-emoji">${go.winnerFaction === "mafia" ? "🕵️🏆" : go.winnerFaction === "jester" ? "🃏🏆" : "🏘️🏆"}</div>
+            <div class="mp-big-emoji">${winEmoji}</div>
             <h2>${escapeHtml(go.title || "انتهت الجلسة!")}</h2>
             <p class="mp-muted">${escapeHtml(go.subtitle || "")}</p>
             <div class="mp-reveal-list">
@@ -507,6 +549,49 @@
                 )
                 .join("")}
             </div>
+          </div>
+        `;
+      }
+
+      // مرحلة رصاصة الصياد الأخيرة (15 ثانية) — تظهر للصياد نفسه حتى بعد إقصائه الفوري!
+      if (phase === "hunter_revenge" && pub.hunterRevenge) {
+        const hr = pub.hunterRevenge;
+        if (hr.hunterUid === myUid) {
+          const aliveTargets = (pub.playersRoster || []).filter((p) => p.alive && p.uid !== myUid);
+          const alreadyShot = this.hunterShotSentGameId === pub.gameId;
+          return `
+            <div class="mp-card mp-hunter-revenge-card">
+              <div class="mp-phase-tag is-elim">🏹 رصاصة الصياد الأخيرة!</div>
+              <div id="mp-live-timer" class="mp-timer-big">${this._formatLiveTimer(pub.timer)}</div>
+              <h2>تم إقصاؤك يا صياد — خذ لاعباً معك فوراً!</h2>
+              <p class="mp-muted">أمامك 15 ثانية فقط لاختيار لاعب واحد يخرج معك من اللعبة فوراً:</p>
+              ${
+                alreadyShot
+                  ? `<div class="mp-done-box">🏹 تم إطلاق رصاصتك الأخيرة — جاري إعلان النتيجة...</div>`
+                  : `
+                    <div class="mp-targets-grid">
+                      ${aliveTargets
+                        .map(
+                          (t) => `
+                        <button type="button" class="btn btn-danger mp-target-btn" data-mp-hunter-target="${escapeHtml(t.uid)}" ${this.hunterShotSending ? "disabled" : ""}>
+                          🏹 إقصاء ${escapeHtml(t.name)} معي!
+                        </button>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+              }
+            </div>
+          `;
+        }
+        return `
+          <div class="mp-card mp-center mp-hunter-revenge-card">
+            <div class="mp-big-emoji">🏹</div>
+            <div class="mp-phase-tag is-elim">رصاصة الصياد الأخيرة</div>
+            <div id="mp-live-timer" class="mp-timer-big">${this._formatLiveTimer(pub.timer)}</div>
+            <h2>تم إقصاء الصياد (${escapeHtml(hr.hunterName)})!</h2>
+            <p class="mp-muted">يختار الآن لاعباً واحداً يأخذه معه خارج اللعبة خلال 15 ثانية...</p>
           </div>
         `;
       }
@@ -530,19 +615,34 @@
       if (phase === "dawn_report" && pub.dawnSummary) {
         const ds = pub.dawnSummary;
         const detLog = this._renderDetectiveIntelHtml();
+        const lookLog = this._renderLookoutIntelHtml();
+        const medBox = this._renderMediumActionHtml(pub);
+        const silBanner = this._renderSilencedBannerHtml(pub, myUid);
+        const hunterBanner =
+          ds.hunterShot && ds.hunterShot.message
+            ? `<div class="mp-mayor-banner is-hunter-shot">${escapeHtml(ds.hunterShot.message)}</div>`
+            : "";
         return `
           <div class="mp-card mp-center">
             <div class="mp-big-emoji">${ds.saved ? "🩺✨" : ds.bodyguardSacrificed ? "🛡️" : ds.eliminated ? "💀" : "☀️"}</div>
+            ${this._renderScenarioBoxHtml(ds.scenario || pub.currentScenario)}
             <h2>${escapeHtml(ds.headline || "")}</h2>
             <p class="mp-muted">${escapeHtml(ds.subtitle || "")}</p>
+            ${hunterBanner}
+            ${silBanner}
             ${detLog}
+            ${lookLog}
+            ${medBox}
           </div>
         `;
       }
 
       if (phase === "day_discussion") {
         const detLog = this._renderDetectiveIntelHtml();
+        const lookLog = this._renderLookoutIntelHtml();
         const mayorBox = this._renderMayorActionHtml(pub, myUid);
+        const medBox = this._renderMediumActionHtml(pub);
+        const silBanner = this._renderSilencedBannerHtml(pub, myUid);
         const mayorBanner = pub.mayorAnnouncement
           ? `<div class="mp-mayor-banner">${escapeHtml(pub.mayorAnnouncement.message || "")}</div>`
           : "";
@@ -550,10 +650,14 @@
           <div class="mp-card mp-center">
             <div class="mp-phase-tag">💬 نقاش النهار — اليوم ${pub.roundNumber || 1}</div>
             ${mayorBanner}
+            ${silBanner}
+            ${this._renderScenarioBoxHtml(pub.currentScenario)}
             <h2>تناقشوا لكشف المافيا!</h2>
             <div id="mp-live-timer" class="mp-timer-big">${this._formatLiveTimer(pub.timer)}</div>
             ${mayorBox}
+            ${medBox}
             ${detLog}
+            ${lookLog}
           </div>
         `;
       }
@@ -562,6 +666,8 @@
         const alreadyVoted = this.voteSentRound === pub.roundNumber;
         const targets = (pub.playersRoster || []).filter((p) => p.alive && p.uid !== myUid);
         const mayorBox = this._renderMayorActionHtml(pub, myUid);
+        const medBox = this._renderMediumActionHtml(pub);
+        const silBanner = this._renderSilencedBannerHtml(pub, myUid);
         const mayorBanner = pub.mayorAnnouncement
           ? `<div class="mp-mayor-banner">${escapeHtml(pub.mayorAnnouncement.message || "")}</div>`
           : "";
@@ -570,8 +676,10 @@
           <div class="mp-card">
             <div class="mp-phase-tag">🗳️ التصويت النهاري السري — اليوم ${pub.roundNumber || 1}${isRevealedMayor ? " • 🎖️ صوتك ×2" : ""}</div>
             ${mayorBanner}
+            ${silBanner}
             <div id="mp-live-timer" class="mp-timer-big">${this._formatLiveTimer(pub.timer)}</div>
             ${mayorBox}
+            ${medBox}
             ${
               alreadyVoted
                 ? `<div class="mp-done-box">✅ تم تسجيل تصويتك السري (${escapeHtml(this.votePickedLabel)})${isRevealedMayor ? " بقوة ×2" : ""} — بانتظار بقية الأحياء...</div>`
@@ -582,7 +690,7 @@
                       .map(
                         (t) => `
                       <button type="button" class="btn btn-secondary mp-target-btn" data-mp-vote="${escapeHtml(t.uid)}" data-mp-label="${escapeHtml(t.name)}">
-                        🎯 ${t.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(t.name)}
+                        🎯 ${t.isRevealedMayor ? "🎖️ " : ""}${escapeHtml(t.name)}${t.isSilenced ? " (مكمّم 🤐)" : ""}
                       </button>
                     `
                       )
@@ -599,11 +707,17 @@
 
       if (phase === "vote_result" && pub.voteResult) {
         const vr = pub.voteResult;
+        const medBox = this._renderMediumActionHtml(pub);
+        const hunterBanner =
+          vr.hunterShot && vr.hunterShot.message
+            ? `<div class="mp-mayor-banner is-hunter-shot">${escapeHtml(vr.hunterShot.message)}</div>`
+            : "";
         return `
           <div class="mp-card mp-center">
             <div class="mp-phase-tag">📊 نتيجة التصويت</div>
             <h2>${escapeHtml(vr.headline || "")}</h2>
             <p class="mp-muted">${escapeHtml(vr.subtitle || "")}</p>
+            ${hunterBanner}
             <div class="mp-reveal-list">
               ${(vr.tally || []).map((t) => `<div class="mp-reveal-row"><strong>${escapeHtml(t.name)}</strong><span>${t.votes} صوت</span></div>`).join("")}
               <div class="mp-reveal-row"><strong>⏭️ تخطي</strong><span>${vr.skipVotes || 0} صوت</span></div>
@@ -620,11 +734,60 @@
                   </div>`
                 : ""
             }
+            ${medBox}
           </div>
         `;
       }
 
       return `<div class="mp-card mp-center"><p class="mp-muted">بانتظار تحديث الجلسة...</p></div>`;
+    }
+
+    _renderMediumActionHtml(pub) {
+      if (!this.privateRole || this.privateRole.role !== "medium") return "";
+      const intel = this.privateIntel || {};
+      if (intel.mediumReveal) {
+        const rev = intel.mediumReveal;
+        return `
+          <div class="mp-intel-log mp-medium-result">
+            <strong>🔮 كشف الشاهد الخفي السري:</strong>
+            <div class="mp-intel-row team-${escapeHtml(rev.team || "citizens")}">
+              <span>المُقصى: <strong>${escapeHtml(rev.targetName)}</strong></span>
+              <span>${escapeHtml(rev.roleIcon || "🎭")} <strong>${escapeHtml(rev.roleLabel)}</strong></span>
+            </div>
+          </div>
+        `;
+      }
+      if (intel.mediumUsed) return "";
+      const deadPlayers = (pub.playersRoster || []).filter((p) => !p.alive);
+      if (deadPlayers.length === 0) return "";
+
+      if (this.mediumPickerOpen) {
+        return `
+          <div class="mp-medium-box">
+            <strong>🔮 اختر لاعباً مُقصى لكشف دوره الحقيقي سراً (مرة واحدة بالجلسة):</strong>
+            <div class="mp-targets-grid">
+              ${deadPlayers
+                .map(
+                  (d) => `
+                <button type="button" class="btn btn-secondary mp-target-btn" data-mp-medium-target="${escapeHtml(d.uid)}" ${this.mediumSending ? "disabled" : ""}>
+                  👻 كشف دور ${escapeHtml(d.name)}
+                </button>
+              `
+                )
+                .join("")}
+              <button type="button" id="mp-btn-medium-cancel" class="btn btn-ghost">إلغاء</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="mp-mayor-action-wrap">
+          <button type="button" id="mp-btn-medium-open" class="btn btn-gold-outline mp-big-btn">
+            🔮 قدرة الشاهد الخفي: كشف دور مُقصى سراً (مرة واحدة)
+          </button>
+        </div>
+      `;
     }
 
     _renderMayorActionHtml(pub, myUid) {
@@ -666,8 +829,8 @@
       let disabledUids = new Set();
       let extraBanner = "";
 
-      if (role === "mafia") {
-        title = "🕵️ اختر هدف المافيا الليلة";
+      if (role === "mafia" || role === "godfather") {
+        title = role === "godfather" ? "🎩 اختر هدف المافيا الليلة (العرّاب)" : "🕵️ اختر هدف المافيا الليلة";
         subtitle = "اختر أحد الأحياء لإقصائه هذه الليلة:";
         actionType = "kill";
         const mateUids = new Set(((this.privateRole && this.privateRole.teammates) || []).map((m) => m.uid));
@@ -678,9 +841,56 @@
             .map((pk) => `<strong>${escapeHtml(pk.mafiaName)}</strong> ⬅️ ${escapeHtml(pk.targetName)}`)
             .join(" • ")}</div>`;
         }
+      } else if (role === "silencer") {
+        const mateUids = new Set(((this.privateRole && this.privateRole.teammates) || []).map((m) => m.uid));
+        targets = alive.filter((p) => p.uid !== myUid && !mateUids.has(p.uid));
+        if (intel.canActAsMafiaKiller === true) {
+          title = "🕵️ اختر هدف الإقصاء الليلة (قيادة المافيا)";
+          subtitle = "أنت العضو النشط المتبقي لتنفيذ إقصاء المافيا الليلة:";
+          actionType = "kill";
+        } else {
+          title = "🤐 اختر لاعباً لتكميمه الليلة (الكاتم)";
+          subtitle = "سيُمنع هذا اللاعب من الكلام طوال النهار التالي (مسموح له بالتصويت فقط):";
+          actionType = "silence";
+        }
+        const partnerPicks = intel.mafiaPicks && typeof intel.mafiaPicks === "object" ? Object.values(intel.mafiaPicks) : [];
+        if (partnerPicks.length > 0) {
+          extraBanner = `<div class="mp-intel-banner is-mafia">🤝 هدف المافيا الآن: ${partnerPicks
+            .map((pk) => `<strong>${escapeHtml(pk.mafiaName)}</strong> ⬅️ ${escapeHtml(pk.targetName)}`)
+            .join(" • ")}</div>`;
+        }
+      } else if (role === "framer") {
+        const mateUids = new Set(((this.privateRole && this.privateRole.teammates) || []).map((m) => m.uid));
+        targets = alive.filter((p) => p.uid !== myUid && !mateUids.has(p.uid));
+        if (intel.canActAsMafiaKiller === true) {
+          title = "🕵️ اختر هدف الإقصاء الليلة (قيادة المافيا)";
+          subtitle = "أنت العضو النشط المتبقي لتنفيذ إقصاء المافيا الليلة:";
+          actionType = "kill";
+        } else {
+          title = "🎭 اختر لاعباً لتوريطه الليلة (المزوّر)";
+          subtitle = "إذا فحصه المحقق في نفس الليلة سيظهر له كـ«مافيا»!";
+          actionType = "frame";
+        }
+        const partnerPicks = intel.mafiaPicks && typeof intel.mafiaPicks === "object" ? Object.values(intel.mafiaPicks) : [];
+        if (partnerPicks.length > 0) {
+          extraBanner = `<div class="mp-intel-banner is-mafia">🤝 هدف المافيا الآن: ${partnerPicks
+            .map((pk) => `<strong>${escapeHtml(pk.mafiaName)}</strong> ⬅️ ${escapeHtml(pk.targetName)}`)
+            .join(" • ")}</div>`;
+        }
+      } else if (role === "serial_killer") {
+        title = "🔪 اختر ضحيتك المستقلة الليلة (القاتل المتسلسل)";
+        subtitle = "اختر أي لاعب حي لإقصائه الليلة — تفوز وحدك إذا بقيت آخر لاعب أو في 1 ضد 1:";
+        actionType = "sk_kill";
+        targets = alive.filter((p) => p.uid !== myUid);
+      } else if (role === "lookout") {
+        title = "👁️ اختر لاعباً لمراقبته الليلة (المراقب)";
+        subtitle = "ستصلك عند الفجر قائمة بأسماء من زاروا هذا اللاعب ليلاً دون كشف أدوارهم:";
+        actionType = "watch";
+        targets = alive.filter((p) => p.uid !== myUid);
+        extraBanner = this._renderLookoutIntelHtml();
       } else if (role === "doctor") {
         title = "🩺 اختر لاعباً لحمايته الليلة";
-        subtitle = "اللاعب الذي تختاره سينجو إذا استهدفته المافيا:";
+        subtitle = "اللاعب الذي تختاره سينجو إذا استهدفته المافيا أو القاتل المتسلسل:";
         actionType = "protect";
         targets = alive;
         if (pub.rulesSummary && pub.rulesSummary.noConsecutiveProtect && intel.lastProtectedUid) {
@@ -689,7 +899,7 @@
         }
       } else if (role === "bodyguard") {
         title = "🛡️ اختر لاعباً لحراسته الليلة";
-        subtitle = "إن استهدفته المافيا سينجو اللاعب وتُقصى أنت بدلاً عنه (لا يمكنك حراسة نفسك):";
+        subtitle = "إن استهدفته المافيا أو القاتل سينجو اللاعب وتُقصى أنت بدلاً عنه (لا يمكنك حراسة نفسك):";
         actionType = "guard";
         targets = alive.filter((p) => p.uid !== myUid);
         if (pub.rulesSummary && pub.rulesSummary.noConsecutiveProtect && intel.lastGuardedUid) {
@@ -704,6 +914,8 @@
         targets = alive.filter((p) => p.uid !== myUid);
         checkedSet.forEach((uid) => disabledUids.add(uid));
         extraBanner = this._renderDetectiveIntelHtml();
+      } else if (role === "medium") {
+        extraBanner = this._renderMediumActionHtml(pub);
       }
 
       return `
@@ -757,6 +969,32 @@
       `;
     }
 
+    _renderLookoutIntelHtml() {
+      if (!this.privateRole || this.privateRole.role !== "lookout") return "";
+      const list = (this.privateIntel && Array.isArray(this.privateIntel.lookoutReports) && this.privateIntel.lookoutReports) || [];
+      if (list.length === 0) return "";
+      return `
+        <div class="mp-intel-log mp-lookout-log">
+          <strong>👁️ سجل مراقباتك السرية:</strong>
+          ${list
+            .map((item) => {
+              const visitors = Array.isArray(item.visitors) ? item.visitors : [];
+              const visTxt =
+                visitors.length > 0
+                  ? `زاره: <strong>${visitors.map((v) => escapeHtml(v)).join("، ")}</strong>`
+                  : "لم يزره أحد تلك الليلة";
+              return `
+                <div class="mp-intel-row ${visitors.length > 0 ? "is-mafia-hit" : "is-clean"}">
+                  <span>الليلة ${item.roundNumber} (${escapeHtml(item.targetName)})</span>
+                  <span>${visTxt}</span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+
     _renderVipBarHtml(phase) {
       const pub = this.publicState || {};
       const count = Array.isArray(pub.playersRoster) ? pub.playersRoster.length : 0;
@@ -767,6 +1005,8 @@
         btnHtml = `<button type="button" class="btn btn-primary mp-vip-btn" data-mp-vip="START_NIGHT">🌙 بدء الليلة الأولى</button>`;
       } else if (phase === "night") {
         btnHtml = `<button type="button" class="btn btn-secondary mp-vip-btn" data-mp-vip="END_NIGHT_EARLY">☀️ إنهاء الليل مبكراً</button>`;
+      } else if (phase === "hunter_revenge") {
+        btnHtml = `<button type="button" class="btn btn-secondary mp-vip-btn" data-mp-vip="SKIP_HUNTER_REVENGE">⏭️ تخطي رصاصة الصياد</button>`;
       } else if (phase === "dawn_report") {
         btnHtml = `<button type="button" class="btn btn-primary mp-vip-btn" data-mp-vip="START_DISCUSSION">💬 بدء النقاش النهاري</button>`;
       } else if (phase === "day_discussion") {
@@ -787,6 +1027,7 @@
         setup: "اللوبي",
         role_reveal: "توزيع الأدوار",
         night: "الليل",
+        hunter_revenge: "رصاصة الصياد الأخيرة",
         dawn_report: "تقرير الفجر",
         day_discussion: "نقاش النهار",
         day_voting: "التصويت النهاري",
@@ -984,6 +1225,67 @@
           this._render();
         });
       }
+
+      // أحداث الشاهد الخفي (Medium — كشف دور لاعب مُقصى لمرة واحدة سراً)
+      const medOpenBtn = document.getElementById("mp-btn-medium-open");
+      if (medOpenBtn) {
+        medOpenBtn.addEventListener("click", () => {
+          this.mediumPickerOpen = true;
+          this._render();
+        });
+      }
+      const medCancelBtn = document.getElementById("mp-btn-medium-cancel");
+      if (medCancelBtn) {
+        medCancelBtn.addEventListener("click", () => {
+          this.mediumPickerOpen = false;
+          this._render();
+        });
+      }
+      this.root.querySelectorAll("[data-mp-medium-target]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!this.publicState || !window.SeenJeemMafiaSync || this.mediumSending) return;
+          const targetUid = btn.dataset.mpMediumTarget;
+          if (!targetUid) return;
+          this.mediumSending = true;
+          this._render();
+          const res = await window.SeenJeemMafiaSync.submitSpecialAction({
+            actionType: "medium_peek",
+            targetUid,
+            gameId: this.publicState.gameId,
+            roundNumber: this.publicState.roundNumber || 1
+          });
+          this.mediumSending = false;
+          this.mediumPickerOpen = false;
+          if (!res.ok) {
+            this.errorMessage = res.error || "تعذّر استخدام قدرة الشاهد الخفي.";
+          }
+          this._render();
+        });
+      });
+
+      // أحداث رصاصة الصياد الأخيرة (Hunter — 15 ثانية)
+      this.root.querySelectorAll("[data-mp-hunter-target]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!this.publicState || !window.SeenJeemMafiaSync || this.hunterShotSending) return;
+          const targetUid = btn.dataset.mpHunterTarget;
+          if (!targetUid) return;
+          this.hunterShotSending = true;
+          this._render();
+          const res = await window.SeenJeemMafiaSync.submitSpecialAction({
+            actionType: "hunter_shot",
+            targetUid,
+            gameId: this.publicState.gameId,
+            roundNumber: this.publicState.roundNumber || 1
+          });
+          this.hunterShotSending = false;
+          if (res.ok) {
+            this.hunterShotSentGameId = this.publicState.gameId;
+          } else {
+            this.errorMessage = res.error || "تعذّر إطلاق رصاصة الصياد.";
+          }
+          this._render();
+        });
+      });
     }
   }
 

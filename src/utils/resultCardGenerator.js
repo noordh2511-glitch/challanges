@@ -975,10 +975,26 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     const faction = sessionData.winnerFaction || "citizens";
-    const factionAccent = faction === "mafia" ? "#f43f5e" : faction === "jester" ? "#c084fc" : "#22d3ee";
+    const factionAccent =
+      faction === "mafia"
+        ? "#f43f5e"
+        : faction === "jester"
+          ? "#c084fc"
+          : faction === "serial_killer"
+            ? "#f97316"
+            : "#22d3ee";
 
     const orb1 = ctx.createRadialGradient(WIDTH * 0.8, HEIGHT * 0.14, 10, WIDTH * 0.8, HEIGHT * 0.14, 440);
-    orb1.addColorStop(0, faction === "mafia" ? "rgba(244, 63, 94, 0.3)" : faction === "jester" ? "rgba(192, 132, 252, 0.3)" : "rgba(34, 211, 238, 0.28)");
+    orb1.addColorStop(
+      0,
+      faction === "mafia"
+        ? "rgba(244, 63, 94, 0.3)"
+        : faction === "jester"
+          ? "rgba(192, 132, 252, 0.3)"
+          : faction === "serial_killer"
+            ? "rgba(249, 115, 22, 0.3)"
+            : "rgba(34, 211, 238, 0.28)"
+    );
     orb1.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = orb1;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);

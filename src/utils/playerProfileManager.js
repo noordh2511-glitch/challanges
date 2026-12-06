@@ -601,7 +601,14 @@
         const players = Array.isArray(s.players) ? s.players : [];
         const me = myKey ? players.find((p) => normalizeArabicKey(p.name) === myKey) : null;
         let resultType = "done";
-        let resultLabel = s.winnerFaction === "mafia" ? "فوز المافيا" : "فوز المواطنين";
+        let resultLabel =
+          s.winnerFaction === "mafia"
+            ? "فوز المافيا"
+            : s.winnerFaction === "jester"
+              ? "فوز المهرج"
+              : s.winnerFaction === "serial_killer"
+                ? "فوز القاتل المتسلسل"
+                : "فوز المواطنين";
         if (me) {
           resultType = me.won ? "win" : "loss";
           resultLabel = me.won ? "فوز" : "خسارة";
@@ -613,7 +620,14 @@
           gameIcon: "🕶️",
           playedAt: Number(s.playedAt) || 0,
           scoreText: `${players.length} لاعبين`,
-          subtitle: s.winnerFaction === "mafia" ? "انتصار المافيا" : "انتصار المواطنين",
+          subtitle:
+            s.winnerFaction === "mafia"
+              ? "انتصار المافيا"
+              : s.winnerFaction === "jester"
+                ? "انتصار المهرج"
+                : s.winnerFaction === "serial_killer"
+                  ? "انتصار القاتل المتسلسل"
+                  : "انتصار المواطنين",
           resultType,
           resultLabel
         });

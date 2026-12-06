@@ -412,7 +412,7 @@
               <span id="qrp-live-timer" class="qrp-timer-pill">${this._getRemainingSecs()}ث</span>
             </div>
             <p class="qrp-q-prompt">${escapeHtml(q.prompt || "اختر الإجابة الصحيحة بأسرع وقت!")}</p>
-            <div class="qrp-options-grid">
+            <div class="qrp-options-grid${options.length === 2 ? " is-two-options" : ""}">
               ${options
                 .map((optText, idx) => {
                   const st = OPTION_STYLES[idx] || OPTION_STYLES[0];

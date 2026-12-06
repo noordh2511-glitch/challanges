@@ -23,7 +23,7 @@
       label: "الطبيب",
       icon: "🩺",
       team: "citizens",
-      description: "اختر كل ليلة لاعباً واحداً لحمايته سراً من محاولة إقصاء المافيا."
+      description: "اختر كل ليلة لاعباً واحداً لحمايته سراً من محاولة إقصاء المافيا أو القاتل المتسلسل."
     },
     detective: {
       id: "detective",
@@ -44,7 +44,7 @@
       label: "الحارس",
       icon: "🛡️",
       team: "citizens",
-      description: "اختر كل ليلة لاعباً آخر لحراسته — إن استهدفته المافيا ينجو اللاعب وتُقصى أنت بدلاً عنه."
+      description: "اختر كل ليلة لاعباً آخر لحراسته — إن استهدفته المافيا أو القاتل ينجو اللاعب وتُقصى أنت بدلاً عنه."
     },
     mayor: {
       id: "mayor",
@@ -59,19 +59,159 @@
       icon: "🏘️",
       team: "citizens",
       description: "راقب النقاشات، اكتشف أفراد المافيا، وصوّت لإقصائهم لحماية المدينة."
+    },
+    godfather: {
+      id: "godfather",
+      label: "العرّاب",
+      icon: "🎩",
+      team: "mafia",
+      description: "زعيم المافيا — يشارك في اختيار هدف المافيا ليلاً، وإذا فحصه المحقق يظهر له كمواطن بريء!"
+    },
+    silencer: {
+      id: "silencer",
+      label: "الكاتم",
+      icon: "🤐",
+      team: "mafia",
+      description: "عضو في المافيا — يختار لاعباً واحداً ليلاً ليُكمّم طوال النهار التالي (ممنوع من الكلام، مسموح له بالتصويت فقط)."
+    },
+    framer: {
+      id: "framer",
+      label: "المزوّر",
+      icon: "🎭",
+      team: "mafia",
+      description: "عضو في المافيا — يختار لاعباً بريئاً ليلاً، فإذا فحصه المحقق في نفس الليلة يظهر له كـ«مافيا»!"
+    },
+    hunter: {
+      id: "hunter",
+      label: "الصياد",
+      icon: "🏹",
+      team: "citizens",
+      description: "لحظة إقصائك (ليلاً أو نهاراً) تُفتح لك شاشة سريعة لمدة 15 ثانية لاختيار لاعب واحد تأخذه معك خارج اللعبة فوراً!"
+    },
+    lookout: {
+      id: "lookout",
+      label: "المراقب",
+      icon: "👁️",
+      team: "citizens",
+      description: "اختر لاعباً كل ليلة لمراقبته، وعند الفجر تصلك سراً قائمة بأسماء من زاروا ذلك اللاعب ليلاً دون كشف أدوارهم."
+    },
+    medium: {
+      id: "medium",
+      label: "الشاهد الخفي",
+      icon: "🔮",
+      team: "citizens",
+      description: "تمتلك قدرة لمرة واحدة في الجلسة لكشف الدور الحقيقي لأي لاعب مُقصى سابقاً سراً على هاتفك."
+    },
+    serial_killer: {
+      id: "serial_killer",
+      label: "القاتل المتسلسل",
+      icon: "🔪",
+      team: "neutral",
+      description: "لاعب مستقل خطير — يختار هدفاً مستقلاً كل ليلة لإقصائه، ويفوز وحده إذا بقي آخر لاعب حي أو في مواجهة 1 ضد 1!"
     }
   });
 
+  const MAFIA_TEAM_ROLES = new Set(["mafia", "godfather", "silencer", "framer"]);
+  const MAFIA_PRIMARY_KILLER_ROLES = new Set(["mafia", "godfather"]);
+  const HUNTER_REVENGE_SECONDS = 15;
+
+  function isMafiaTeamRole(roleId) {
+    return MAFIA_TEAM_ROLES.has(roleId);
+  }
+
+  function getResolvedRoleMap() {
+    const list = getResolvedRoles();
+    const map = { ...ROLE_META };
+    list.forEach((r) => {
+      if (r && r.id) {
+        map[r.id] = { ...(ROLE_META[r.id] || {}), ...r, id: r.id };
+      }
+    });
+    return map;
+  }
+
+  function getRoleMeta(roleId) {
+    const map = getResolvedRoleMap();
+    return map[roleId] || map.citizen || ROLE_META.citizen;
+  }
+
   function getActiveRolesForGuide(rules = {}, playerCount = 6) {
     const n = Math.max(4, Number(playerCount) || 6);
-    const list = [ROLE_META.mafia];
-    if (rules.doctorEnabled !== false) list.push(ROLE_META.doctor);
-    if (rules.detectiveEnabled !== false) list.push(ROLE_META.detective);
-    if (rules.jesterEnabled === true && n >= 6) list.push(ROLE_META.jester);
-    if (rules.bodyguardEnabled === true && n >= 6) list.push(ROLE_META.bodyguard);
-    if (rules.mayorEnabled === true && n >= 6) list.push(ROLE_META.mayor);
-    list.push(ROLE_META.citizen);
+    const meta = getResolvedRoleMap();
+    const list = [meta.mafia];
+    if (rules.godfatherEnabled === true) list.push(meta.godfather);
+    if (rules.silencerEnabled === true) list.push(meta.silencer);
+    if (rules.framerEnabled === true) list.push(meta.framer);
+    if (rules.doctorEnabled !== false) list.push(meta.doctor);
+    if (rules.detectiveEnabled !== false) list.push(meta.detective);
+    if (rules.jesterEnabled === true && n >= 6) list.push(meta.jester);
+    if (rules.bodyguardEnabled === true && n >= 6) list.push(meta.bodyguard);
+    if (rules.mayorEnabled === true && n >= 6) list.push(meta.mayor);
+    if (rules.hunterEnabled === true) list.push(meta.hunter);
+    if (rules.lookoutEnabled === true) list.push(meta.lookout);
+    if (rules.mediumEnabled === true) list.push(meta.medium);
+    if (rules.serialKillerEnabled === true) list.push(meta.serial_killer);
+    list.push(meta.citizen);
     return list;
+  }
+
+  function classifyDawnScenario(sc) {
+    if (!sc || typeof sc !== "object") return "generic";
+    const explicit = String(sc.eventType || sc.event || sc.outcome || sc.subtype || "")
+      .trim()
+      .toLowerCase();
+    if (explicit) {
+      if (explicit.includes("bodyguard") || explicit.includes("guard") || explicit.includes("sacrif")) return "bodyguard";
+      if (explicit.includes("save") || explicit.includes("doctor") || explicit.includes("quiet") || explicit.includes("peace")) return "saved";
+      if (explicit.includes("elim") || explicit.includes("kill") || explicit.includes("death") || explicit.includes("victim")) return "eliminated";
+    }
+    const blob = `${sc.id || ""} ${sc.title || ""} ${sc.text || ""}`.toLowerCase();
+    if (/(bodyguard|الحارس|تضحية|اعترض|ضحّى|ضحى|فدى|درع)/.test(blob)) return "bodyguard";
+    if (/(saved|save|الطبيب|أنقذ|انقذ|نجاة|نجت|بأعجوبة|سلام|لم يُقصَ|لم يقص|دون إقصاء|دون خسائر|هدوء)/.test(blob)) return "saved";
+    if (/(elim|eliminated|إقصاء|اقصاء|ضحية|مقتل|خارج اللعبة|صادم|جريمة|فقدت|ودّعت|ودعت|سقط|اختفاء|جثة|رحيل|غياب)/.test(blob)) return "eliminated";
+    return "generic";
+  }
+
+  function pickNarratorScenario(phase, { eventType = null, lastScenarioIds = null } = {}, rng = Math.random) {
+    const cleanPhase = String(phase || "night").trim().toLowerCase();
+    const all = getResolvedScenarios();
+    const phasePool = all.filter((s) => s && String(s.phase || "").trim().toLowerCase() === cleanPhase && (s.title || s.text));
+    if (phasePool.length === 0) return null;
+
+    let candidates = phasePool;
+    if (cleanPhase === "dawn" && eventType) {
+      const targetEv = eventType === "quiet" ? "saved" : eventType;
+      const exact = phasePool.filter((s) => classifyDawnScenario(s) === targetEv);
+      if (exact.length > 0) {
+        candidates = exact;
+      } else {
+        const generic = phasePool.filter((s) => classifyDawnScenario(s) === "generic");
+        if (generic.length > 0) candidates = generic;
+      }
+    }
+
+    const prevMap = lastScenarioIds && typeof lastScenarioIds === "object" ? lastScenarioIds : {};
+    const key = cleanPhase === "dawn" && eventType ? `dawn:${eventType}` : cleanPhase;
+    const prevId = prevMap[key] || prevMap[cleanPhase] || "";
+
+    let filtered = candidates;
+    if (prevId && candidates.length > 1) {
+      const withoutPrev = candidates.filter((s) => s.id !== prevId);
+      if (withoutPrev.length > 0) filtered = withoutPrev;
+    }
+
+    const picked = filtered[Math.floor(rng() * filtered.length)] || filtered[0];
+    if (!picked) return null;
+    if (lastScenarioIds && typeof lastScenarioIds === "object") {
+      lastScenarioIds[key] = picked.id;
+      lastScenarioIds[cleanPhase] = picked.id;
+    }
+    return {
+      id: picked.id,
+      phase: cleanPhase,
+      title: String(picked.title || "").trim(),
+      text: String(picked.text || "").trim()
+    };
   }
 
   function escapeHtml(str) {
@@ -128,10 +268,36 @@
         ? Math.min(maxMafia, Math.max(1, Math.floor(Number(config.mafiaCount))))
         : getDefaultMafiaCount(n);
 
+    // بناء فريق المافيا مع ضمان بقاء عدد المافيا دائماً أقل من نصف اللاعبين ووجود قاتل واحد على الأقل
+    const maxSafeMafia = Math.max(1, Math.min(4, Math.floor((n - 1) / 2)));
+    const hasGodfather = config.godfatherEnabled === true;
+    const hasSilencer = config.silencerEnabled === true;
+    const hasFramer = config.framerEnabled === true;
+    const supportMafia = [];
+    if (hasSilencer) supportMafia.push("silencer");
+    if (hasFramer) supportMafia.push("framer");
+
+    const minNeededForSpecials = 1 + supportMafia.length;
+    const totalMafiaSlots = Math.min(maxSafeMafia, Math.max(desiredMafia, supportMafia.length > 0 ? minNeededForSpecials : desiredMafia));
+
     const pool = [];
-    for (let i = 0; i < desiredMafia; i++) pool.push("mafia");
+    // المقعد الأول في فريق المافيا: العرّاب إن كان مفعّلاً، وإلا مافيا عادي
+    pool.push(hasGodfather ? "godfather" : "mafia");
+    // المقاعد الإضافية لفريق المافيا: الكاتم ثم المزوّر ثم مافيا عاديين
+    for (let i = 0; i < supportMafia.length && pool.length < totalMafiaSlots; i++) {
+      pool.push(supportMafia[i]);
+    }
+    while (pool.length < totalMafiaSlots) {
+      pool.push("mafia");
+    }
+
+    // الأدوار الخاصة للمواطنين والمستقلين (مع الحفاظ التام على الأدوار الـ 7 الأساسية)
     if (config.doctorEnabled !== false && pool.length < n) pool.push("doctor");
     if (config.detectiveEnabled !== false && pool.length < n) pool.push("detective");
+    if (config.serialKillerEnabled === true && pool.length < n) pool.push("serial_killer");
+    if (config.hunterEnabled === true && pool.length < n) pool.push("hunter");
+    if (config.lookoutEnabled === true && pool.length < n) pool.push("lookout");
+    if (config.mediumEnabled === true && pool.length < n) pool.push("medium");
     if (config.jesterEnabled === true && n >= 6 && pool.length < n) pool.push("jester");
     if (config.bodyguardEnabled === true && n >= 6 && pool.length < n) pool.push("bodyguard");
     if (config.mayorEnabled === true && n >= 6 && pool.length < n) pool.push("mayor");
@@ -140,12 +306,14 @@
     const shuffledRoles = shuffleArray(pool, rng);
     const roleMap = {};
     const mafiaMembers = [];
+    const resolvedRoles = getResolvedRoleMap();
 
     roster.forEach((p, idx) => {
       const roleId = shuffledRoles[idx] || "citizen";
       roleMap[p.uid] = roleId;
-      if (roleId === "mafia") {
-        mafiaMembers.push({ uid: p.uid, name: p.name });
+      if (isMafiaTeamRole(roleId)) {
+        const rm = resolvedRoles[roleId] || ROLE_META.mafia;
+        mafiaMembers.push({ uid: p.uid, name: p.name, role: roleId, roleLabel: rm.label, roleIcon: rm.icon });
       }
     });
 
@@ -153,7 +321,7 @@
     const privateRolesByUid = {};
     roster.forEach((p) => {
       const roleId = roleMap[p.uid];
-      const meta = ROLE_META[roleId] || ROLE_META.citizen;
+      const meta = resolvedRoles[roleId] || ROLE_META[roleId] || ROLE_META.citizen;
       privateRolesByUid[p.uid] = {
         gameId,
         role: meta.id,
@@ -161,7 +329,15 @@
         roleIcon: meta.icon,
         roleDescription: meta.description,
         team: meta.team,
-        teammates: roleId === "mafia" ? mafiaMembers.filter((m) => m.uid !== p.uid).map((m) => ({ uid: m.uid, name: m.name })) : []
+        teammates: isMafiaTeamRole(roleId)
+          ? mafiaMembers.filter((m) => m.uid !== p.uid).map((m) => ({
+              uid: m.uid,
+              name: m.name,
+              role: m.role,
+              roleLabel: m.roleLabel,
+              roleIcon: m.roleIcon
+            }))
+          : []
       };
     });
 
@@ -171,8 +347,9 @@
   /**
    * فحص شروط الفوز بالترتيب الصارم:
    * 1) إقصاء المهرج بالتصويت النهاري -> فوز المهرج فوراً
-   * 2) عدد المافيا الأحياء === 0 -> فوز المواطنين فوراً
-   * 3) عدد المافيا الأحياء >= عدد بقية الأحياء غير المافيا -> فوز المافيا فوراً
+   * 2) القاتل المتسلسل حي وبقي وحده أو في مواجهة 1 ضد 1 (<= 2 أحياء) -> فوز القاتل المتسلسل وحده فوراً
+   * 3) عدد المافيا الأحياء === 0 والقاتل المتسلسل مُقصى -> فوز المواطنين فوراً
+   * 4) القاتل المتسلسل مُقصى وعدد المافيا الأحياء >= عدد بقية الأحياء غير المافيا -> فوز المافيا فوراً
    */
   function evaluateWinCondition(players, roleMap, { dayEliminatedUid = null } = {}) {
     if (dayEliminatedUid && roleMap[dayEliminatedUid] === "jester") {
@@ -186,24 +363,37 @@
     }
 
     const alive = players.filter((p) => p.alive);
-    const aliveMafia = alive.filter((p) => roleMap[p.uid] === "mafia");
-    const aliveNonMafia = alive.filter((p) => roleMap[p.uid] !== "mafia");
+    const aliveMafia = alive.filter((p) => isMafiaTeamRole(roleMap[p.uid]));
+    const aliveSK = alive.filter((p) => roleMap[p.uid] === "serial_killer");
+    const aliveNonMafia = alive.filter((p) => !isMafiaTeamRole(roleMap[p.uid]));
 
-    if (aliveMafia.length === 0) {
+    if (aliveSK.length > 0 && alive.length <= 2) {
+      const skPlayer = aliveSK[0];
       return {
-        winnerFaction: "citizens",
-        title: "🏘️ فوز المواطنين!",
-        subtitle: "نجحت المدينة في كشف وإقصاء جميع أفراد المافيا!",
-        winnerUids: players.filter((p) => roleMap[p.uid] !== "mafia" && roleMap[p.uid] !== "jester").map((p) => p.uid)
+        winnerFaction: "serial_killer",
+        title: "🔪 فوز القاتل المتسلسل!",
+        subtitle: `نجح ${skPlayer ? skPlayer.name : "القاتل المتسلسل"} في التخلّص من الجميع والبقاء حتى النهاية وحده!`,
+        winnerUids: aliveSK.map((p) => p.uid)
       };
     }
 
-    if (aliveMafia.length >= aliveNonMafia.length) {
+    if (aliveMafia.length === 0 && aliveSK.length === 0) {
+      return {
+        winnerFaction: "citizens",
+        title: "🏘️ فوز المواطنين!",
+        subtitle: "نجحت المدينة في كشف وإقصاء جميع الأعداء واستعادة الأمان!",
+        winnerUids: players
+          .filter((p) => !isMafiaTeamRole(roleMap[p.uid]) && roleMap[p.uid] !== "jester" && roleMap[p.uid] !== "serial_killer")
+          .map((p) => p.uid)
+      };
+    }
+
+    if (aliveSK.length === 0 && aliveMafia.length >= aliveNonMafia.length) {
       return {
         winnerFaction: "mafia",
         title: "🕵️ فوز المافيا!",
         subtitle: "سيطرت المافيا على المدينة بعد تساوي أو تفوّق عددها على البقية!",
-        winnerUids: players.filter((p) => roleMap[p.uid] === "mafia").map((p) => p.uid)
+        winnerUids: players.filter((p) => isMafiaTeamRole(roleMap[p.uid])).map((p) => p.uid)
       };
     }
 
@@ -211,11 +401,15 @@
   }
 
   /**
-   * معالجة أحداث الليل بدقة (أغلبية المافيا + حماية الطبيب + حراسة الحارس + فحص المحقق)
-   * أولوية حل الفجر الصارمة:
-   * 1) الطبيب يطابق هدف المافيا -> إنقاذ كامل، لا يُقصى أحد (الحارس يظل حياً حتى لو حرس نفس اللاعب)
-   * 2) الحارس يطابق هدف المافيا -> ينجو المستهدف ويُقصى الحارس بدلاً عنه برسالة مخصصة
-   * 3) غير ذلك -> يُقصى هدف المافيا كالمعتاد
+   * معالجة أحداث الليل بدقة لجميع الأدوار الـ 14:
+   * - المافيا والعرّاب (أو الكاتم/المزوّر عند غياب القاتل الأساسي) -> هدف المافيا
+   * - القاتل المتسلسل -> هدف مستقل
+   * - الكاتم -> تكميم لاعب طوال النهار التالي
+   * - المزوّر -> توريط لاعب ليظهر للمحقق كمافيا نفس الليلة
+   * - الطبيب -> حماية كاملة ضد المافيا والقاتل المتسلسل
+   * - الحارس -> اعتراض هجوم المافيا أو القاتل المتسلسل والتضحية بنفسه
+   * - المحقق -> فحص لاعب (العرّاب يظهر بريئاً، والمزوّر عليه يظهر مافيا)
+   * - المراقب -> تسجيل أسماء جميع الزوار الحقيقيين للاعب المراقَب دون أدوارهم
    */
   function resolveNightActions({
     players,
@@ -229,16 +423,30 @@
   }) {
     const aliveSet = new Set(players.filter((p) => p.alive).map((p) => p.uid));
     const byUid = new Map(players.map((p) => [p.uid, p]));
+    const visitorsByTarget = new Map();
+    const recordVisit = (visitorUid, targetUid) => {
+      if (!visitorUid || !targetUid || visitorUid === targetUid) return;
+      if (!visitorsByTarget.has(targetUid)) visitorsByTarget.set(targetUid, new Set());
+      visitorsByTarget.get(targetUid).add(visitorUid);
+    };
 
-    // 1) جمع تصويتات المافيا الأحياء
+    const hasAlivePrimaryMafiaKiller = players.some(
+      (p) => p.alive && MAFIA_PRIMARY_KILLER_ROLES.has(roleMap[p.uid])
+    );
+
+    // 1) جمع تصويتات المافيا والعرّاب الأحياء (والكاتم/المزوّر فقط إذا أُقصي القاتل الأساسي)
     const mafiaVoteCounts = new Map();
     players.forEach((p) => {
-      if (!p.alive || roleMap[p.uid] !== "mafia") return;
+      if (!p.alive) return;
+      const r = roleMap[p.uid];
+      const canKillForMafia = MAFIA_PRIMARY_KILLER_ROLES.has(r) || (!hasAlivePrimaryMafiaKiller && isMafiaTeamRole(r));
+      if (!canKillForMafia) return;
       const act = nightActions && nightActions[p.uid];
       if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
       if (act.actionType !== "kill" || !act.targetUid) return;
-      if (!aliveSet.has(act.targetUid) || roleMap[act.targetUid] === "mafia") return;
+      if (!aliveSet.has(act.targetUid) || isMafiaTeamRole(roleMap[act.targetUid])) return;
       mafiaVoteCounts.set(act.targetUid, (mafiaVoteCounts.get(act.targetUid) || 0) + 1);
+      recordVisit(p.uid, act.targetUid);
     });
 
     let mafiaTargetUid = null;
@@ -254,7 +462,49 @@
       mafiaTargetUid = topTargets[Math.floor(rng() * topTargets.length)] || topTargets[0];
     }
 
-    // 2) قرار الطبيب الحي
+    // 2) قرار الكاتم الحي (تكميم لاعب للنهار التالي)
+    let silencerUid = null;
+    let silencedUid = null;
+    players.forEach((p) => {
+      if (!p.alive || roleMap[p.uid] !== "silencer") return;
+      silencerUid = p.uid;
+      const act = nightActions && nightActions[p.uid];
+      if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
+      if (act.actionType !== "silence" || !act.targetUid) return;
+      if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid || isMafiaTeamRole(roleMap[act.targetUid])) return;
+      silencedUid = act.targetUid;
+      recordVisit(p.uid, act.targetUid);
+    });
+
+    // 3) قرار المزوّر الحي (توريط لاعب أمام المحقق في نفس الليلة)
+    let framerUid = null;
+    let framedUid = null;
+    players.forEach((p) => {
+      if (!p.alive || roleMap[p.uid] !== "framer") return;
+      framerUid = p.uid;
+      const act = nightActions && nightActions[p.uid];
+      if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
+      if (act.actionType !== "frame" || !act.targetUid) return;
+      if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid || isMafiaTeamRole(roleMap[act.targetUid])) return;
+      framedUid = act.targetUid;
+      recordVisit(p.uid, act.targetUid);
+    });
+
+    // 4) قرار القاتل المتسلسل الحي (هدف مستقل كل ليلة)
+    let serialKillerUid = null;
+    let serialKillerTargetUid = null;
+    players.forEach((p) => {
+      if (!p.alive || roleMap[p.uid] !== "serial_killer") return;
+      serialKillerUid = p.uid;
+      const act = nightActions && nightActions[p.uid];
+      if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
+      if (act.actionType !== "sk_kill" || !act.targetUid) return;
+      if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid) return;
+      serialKillerTargetUid = act.targetUid;
+      recordVisit(p.uid, act.targetUid);
+    });
+
+    // 5) قرار الطبيب الحي
     let doctorUid = null;
     let doctorTargetUid = null;
     players.forEach((p) => {
@@ -266,9 +516,10 @@
       if (!aliveSet.has(act.targetUid)) return;
       if (noConsecutiveProtect && lastProtectedUid && act.targetUid === lastProtectedUid) return;
       doctorTargetUid = act.targetUid;
+      recordVisit(p.uid, act.targetUid);
     });
 
-    // 3) قرار الحارس الحي (لا يحرس نفسه، ويحترم منع التكرار المتتالي)
+    // 6) قرار الحارس الحي (لا يحرس نفسه، ويحترم منع التكرار المتتالي)
     let bodyguardUid = null;
     let bodyguardTargetUid = null;
     players.forEach((p) => {
@@ -280,9 +531,10 @@
       if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid) return;
       if (noConsecutiveProtect && lastGuardedUid && act.targetUid === lastGuardedUid) return;
       bodyguardTargetUid = act.targetUid;
+      recordVisit(p.uid, act.targetUid);
     });
 
-    // 4) قرار المحقق الحي
+    // 7) قرار المحقق الحي (العرّاب يظهر بريئاً، والمزوّر عليه يظهر مافيا)
     let detectiveUid = null;
     let investigationResult = null;
     players.forEach((p) => {
@@ -292,48 +544,121 @@
       if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
       if (act.actionType !== "investigate" || !act.targetUid) return;
       if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid) return;
+      recordVisit(p.uid, act.targetUid);
       const targetPlayer = byUid.get(act.targetUid);
+      const targetRole = roleMap[act.targetUid];
+      const isFramed = Boolean(framedUid && act.targetUid === framedUid);
+      const isAppearingMafia = isFramed || (isMafiaTeamRole(targetRole) && targetRole !== "godfather");
       investigationResult = {
         roundNumber: Number(roundNumber),
         targetUid: act.targetUid,
         targetName: targetPlayer ? targetPlayer.name : "لاعب",
-        isMafia: roleMap[act.targetUid] === "mafia"
+        isMafia: isAppearingMafia,
+        wasFramed: isFramed
       };
     });
 
-    // 5) المقارنة الحاسمة بترتيب الأولوية الصارم (الطبيب أولاً ثم الحارس ثم الإقصاء العادي)
-    const doctorSaved = Boolean(mafiaTargetUid && doctorTargetUid && mafiaTargetUid === doctorTargetUid);
-    const bodyguardSacrificed = Boolean(
-      !doctorSaved && mafiaTargetUid && bodyguardUid && bodyguardTargetUid && mafiaTargetUid === bodyguardTargetUid
-    );
+    // 8) قرار المراقب الحي (رصد جميع من زاروا الهدف ليلاً بدون كشف أدوارهم)
+    let lookoutUid = null;
+    let lookoutTargetUid = null;
+    let lookoutResult = null;
+    players.forEach((p) => {
+      if (!p.alive || roleMap[p.uid] !== "lookout") return;
+      lookoutUid = p.uid;
+      const act = nightActions && nightActions[p.uid];
+      if (!act || Number(act.roundNumber) !== Number(roundNumber)) return;
+      if (act.actionType !== "watch" || !act.targetUid) return;
+      if (!aliveSet.has(act.targetUid) || act.targetUid === p.uid) return;
+      lookoutTargetUid = act.targetUid;
+      const targetPlayer = byUid.get(act.targetUid);
+      const rawVisitors = visitorsByTarget.get(act.targetUid);
+      const visitorNames = rawVisitors
+        ? shuffleArray(
+            Array.from(rawVisitors)
+              .filter((vUid) => vUid !== p.uid)
+              .map((vUid) => {
+                const vp = byUid.get(vUid);
+                return vp ? vp.name : null;
+              })
+              .filter(Boolean),
+            rng
+          )
+        : [];
+      lookoutResult = {
+        roundNumber: Number(roundNumber),
+        targetUid: act.targetUid,
+        targetName: targetPlayer ? targetPlayer.name : "لاعب",
+        visitors: visitorNames
+      };
+    });
 
-    let eliminatedUid = null;
+    // 9) المقارنة الحاسمة للهجمات بترتيب الأولوية الصارم (الطبيب أولاً ثم الحارس ثم الإقصاء)
+    const attacks = [];
+    if (mafiaTargetUid) attacks.push({ targetUid: mafiaTargetUid, cause: "mafia" });
+    if (serialKillerTargetUid) attacks.push({ targetUid: serialKillerTargetUid, cause: "serial_killer" });
+
+    let doctorSavedAny = false;
+    let bodyguardSacrificed = false;
+    const eliminatedMap = new Map(); // uid -> cause
+
+    attacks.forEach(({ targetUid, cause }) => {
+      if (doctorTargetUid && targetUid === doctorTargetUid) {
+        doctorSavedAny = true;
+        return;
+      }
+      if (bodyguardUid && bodyguardTargetUid && targetUid === bodyguardTargetUid) {
+        bodyguardSacrificed = true;
+        if (!eliminatedMap.has(bodyguardUid)) {
+          eliminatedMap.set(bodyguardUid, "bodyguard_sacrifice");
+        }
+        return;
+      }
+      if (!eliminatedMap.has(targetUid)) {
+        eliminatedMap.set(targetUid, cause);
+      }
+    });
+
+    const eliminatedList = Array.from(eliminatedMap.entries()).map(([uid, cause]) => ({ uid, cause }));
+    const eliminatedUid = eliminatedList.length > 0 ? eliminatedList[0].uid : null;
+    const doctorSavedFull = Boolean(doctorSavedAny && eliminatedList.length === 0);
+
     let savedBy = null;
     let dawnMessage = null;
-    if (doctorSaved) {
+    if (doctorSavedFull) {
       savedBy = "doctor";
     } else if (bodyguardSacrificed) {
       savedBy = "bodyguard";
-      eliminatedUid = bodyguardUid;
       const bgPlayer = byUid.get(bodyguardUid);
       const bgName = bgPlayer ? bgPlayer.name : "الحارس";
       dawnMessage = `🛡️ اعترض الحارس الهجوم وأنقذ أحد المواطنين، فتم إقصاء ${bgName} بدلاً عنه!`;
-    } else if (mafiaTargetUid) {
-      eliminatedUid = mafiaTargetUid;
     }
+
+    // إذا تم إقصاء اللاعب المكمّم في نفس الليلة نلغي التكميم تلقائياً
+    const effectiveSilencedUid = silencedUid && !eliminatedMap.has(silencedUid) ? silencedUid : null;
 
     return {
       mafiaTargetUid,
+      serialKillerUid,
+      serialKillerTargetUid,
+      silencerUid,
+      silencedUid: effectiveSilencedUid,
+      framerUid,
+      framedUid,
       doctorUid,
       doctorTargetUid,
       bodyguardUid,
       bodyguardTargetUid,
       detectiveUid,
       investigationResult,
-      saved: doctorSaved,
+      lookoutUid,
+      lookoutTargetUid,
+      lookoutResult,
+      saved: doctorSavedFull,
+      doctorSavedAny,
       bodyguardSacrificed,
       savedBy,
       eliminatedUid,
+      eliminatedList,
       dawnMessage,
       nextLastProtectedUid: doctorTargetUid || null,
       nextLastGuardedUid: bodyguardTargetUid || null
@@ -461,6 +786,13 @@
         jesterEnabled: false,
         bodyguardEnabled: false,
         mayorEnabled: false,
+        godfatherEnabled: false,
+        silencerEnabled: false,
+        framerEnabled: false,
+        hunterEnabled: false,
+        lookoutEnabled: false,
+        mediumEnabled: false,
+        serialKillerEnabled: false,
         revealRoleOnDeath: true,
         noConsecutiveProtect: true,
         nightSeconds: 45,
@@ -483,18 +815,24 @@
       };
 
       // حالة اللعبة (البيانات السرية محفوظة في ذاكرة JS فقط ولا تخرج للـ DOM أو publicState!)
-      this.phase = "setup"; // setup | role_reveal | night | dawn_report | day_discussion | day_voting | vote_result | game_over
+      this.phase = "setup"; // setup | role_reveal | night | hunter_revenge | dawn_report | day_discussion | day_voting | vote_result | game_over
       this.gameId = "";
       this.roundNumber = 0;
       this.players = []; // [{ uid, name, alive, eliminatedAtRound, eliminatedBy, revealedRole }]
       this._secretRoles = {}; // uid -> roleId (سري!)
-      this._privateIntel = {}; // uid -> { investigations: [], mafiaPicks: {}, lastProtectedUid: null, lastGuardedUid: null } (سري!)
+      this._privateIntel = {}; // uid -> { investigations, lookoutReports, mediumReveal, mediumUsed, mafiaPicks, ... } (سري!)
       this._nightActions = {}; // uid -> actionObj (سري!)
       this._dayVotes = {}; // uid -> voteObj (سري!)
       this._readyUids = new Set();
       this._lastProtectedUid = null;
       this._lastGuardedUid = null;
       this._revealedMayorUid = null;
+      this._silencedUid = null;
+      this._mediumUsedUids = new Set();
+      this._hunterTriggeredUids = new Set();
+      this.hunterRevenge = null;
+      this.currentScenario = null;
+      this._lastScenarioIds = {};
       this.mayorAnnouncement = null;
       this._sessionTimeline = []; // أحداث مفصّلة تُكشف في game_over فقط!
       this._statsCounters = { doctorSaves: 0, detectiveHits: 0, detectiveChecks: 0, nightsPlayed: 0 };
@@ -707,6 +1045,11 @@
       this._lastProtectedUid = null;
       this._lastGuardedUid = null;
       this._revealedMayorUid = null;
+      this._silencedUid = null;
+      this._mediumUsedUids = new Set();
+      this._hunterTriggeredUids = new Set();
+      this.hunterRevenge = null;
+      this.currentScenario = null;
       this.mayorAnnouncement = null;
       this._sessionTimeline = [];
       this._statsCounters = { doctorSaves: 0, detectiveHits: 0, detectiveChecks: 0, nightsPlayed: 0 };
@@ -771,7 +1114,7 @@
     _broadcastMafiaPartnerPicks() {
       const sync = window.SeenJeemMafiaSync;
       if (!sync || !this.room.active) return;
-      const aliveMafia = this.players.filter((p) => p.alive && this._secretRoles[p.uid] === "mafia");
+      const aliveMafia = this.players.filter((p) => p.alive && isMafiaTeamRole(this._secretRoles[p.uid]));
       if (aliveMafia.length <= 1) return;
 
       const byUid = new Map(this.players.map((p) => [p.uid, p]));
@@ -828,7 +1171,16 @@
       Object.keys(clean).forEach((uid) => {
         const entry = clean[uid];
         if (!entry || entry.gameId !== this.gameId) return;
-        this.revealMayor(uid);
+        const actionType = String(entry.actionType || "mayor_reveal");
+        if (actionType === "mayor_reveal") {
+          this.revealMayor(uid);
+        } else if (actionType === "medium_peek") {
+          this.handleMediumPeek(uid, entry.targetUid);
+        } else if (actionType === "hunter_shot") {
+          if (this.phase === "hunter_revenge" && this.hunterRevenge && this.hunterRevenge.hunterUid === uid) {
+            this.resolveHunterRevenge(entry.targetUid);
+          }
+        }
       });
     }
 
@@ -839,8 +1191,9 @@
       const mayorPlayer = this.players.find((p) => p.uid === uid && p.alive);
       if (!mayorPlayer) return false;
 
+      const mayorMeta = getRoleMeta("mayor");
       this._revealedMayorUid = uid;
-      mayorPlayer.revealedRole = { role: "mayor", label: "العمدة", icon: "🎖️" };
+      mayorPlayer.revealedRole = { role: "mayor", label: mayorMeta.label, icon: mayorMeta.icon };
       this.mayorAnnouncement = {
         uid,
         name: mayorPlayer.name,
@@ -857,6 +1210,160 @@
       this._render();
       this._syncDisplayAndFirebase();
       return true;
+    }
+
+    /**
+     * قدرة الشاهد الخفي (Medium) لمرة واحدة في الجلسة: كشف الدور الحقيقي لأي لاعب مُقصى سابقاً سراً على هاتفه فقط
+     */
+    handleMediumPeek(uid, targetUid) {
+      if (!uid || !targetUid) return false;
+      if (this._mediumUsedUids.has(uid)) return false;
+      if (this._secretRoles[uid] !== "medium") return false;
+      const mediumPlayer = this.players.find((p) => p.uid === uid && p.alive);
+      if (!mediumPlayer) return false;
+      const deadTarget = this.players.find((p) => p.uid === targetUid && !p.alive);
+      if (!deadTarget) return false;
+
+      const targetRoleId = this._secretRoles[deadTarget.uid] || "citizen";
+      const targetMeta = getRoleMeta(targetRoleId);
+      this._mediumUsedUids.add(uid);
+
+      const revealPayload = {
+        roundNumber: this.roundNumber,
+        targetUid: deadTarget.uid,
+        targetName: deadTarget.name,
+        role: targetMeta.id,
+        roleLabel: targetMeta.label,
+        roleIcon: targetMeta.icon,
+        team: targetMeta.team
+      };
+
+      const prevIntel = this._privateIntel[uid] || {};
+      const nextIntel = {
+        ...prevIntel,
+        mediumUsed: true,
+        mediumReveal: revealPayload
+      };
+      this._privateIntel[uid] = nextIntel;
+
+      if (this.room.active && window.SeenJeemMafiaSync) {
+        window.SeenJeemMafiaSync.publishPrivateIntelForUid(uid, nextIntel).catch(() => {});
+      }
+
+      this._sessionTimeline.push({
+        roundNumber: this.roundNumber,
+        icon: "🔮",
+        text: `الجولة ${this.roundNumber}: استخدم الشاهد الخفي (${mediumPlayer.name}) قدرته السرية وكشف دور «${deadTarget.name}» (${targetMeta.label})`
+      });
+      return true;
+    }
+
+    /**
+     * فتح شاشة رصاصة الصياد الأخيرة (15 ثانية) لحظة إقصاء الصياد ليلاً أو نهاراً
+     */
+    _startHunterRevengePhase(hunterPlayer, sourcePhase) {
+      this._stopTimer();
+      this._hunterTriggeredUids.add(hunterPlayer.uid);
+      this.phase = "hunter_revenge";
+      this.hunterRevenge = {
+        hunterUid: hunterPlayer.uid,
+        hunterName: hunterPlayer.name,
+        sourcePhase: sourcePhase === "day" ? "day" : "night"
+      };
+
+      this._startTimer(HUNTER_REVENGE_SECONDS, () => {
+        if (this.phase === "hunter_revenge") {
+          this.resolveHunterRevenge(null);
+        }
+      });
+
+      this._playSfx("elim");
+      this._render();
+      this._syncDisplayAndFirebase();
+    }
+
+    /**
+     * حسم رصاصة الصياد الأخيرة (فوراً عند اختياره أو عند انتهاء الـ 15 ثانية)
+     */
+    resolveHunterRevenge(targetUid) {
+      if (this.phase !== "hunter_revenge" || !this.hunterRevenge) return;
+      this._stopTimer();
+
+      const hr = this.hunterRevenge;
+      const sourcePhase = hr.sourcePhase;
+      this.hunterRevenge = null;
+
+      let shotInfo = null;
+      if (targetUid) {
+        const victim = this.players.find((p) => p.uid === targetUid && p.alive);
+        if (victim) {
+          victim.alive = false;
+          victim.eliminatedAtRound = this.roundNumber;
+          victim.eliminatedBy = "hunter";
+          const roleMeta = getRoleMeta(this._secretRoles[victim.uid]);
+          if (this.config.revealRoleOnDeath) {
+            victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
+          }
+          if (this._silencedUid === victim.uid) {
+            this._silencedUid = null;
+          }
+          shotInfo = {
+            hunterUid: hr.hunterUid,
+            hunterName: hr.hunterName,
+            targetUid: victim.uid,
+            targetName: victim.name,
+            revealedRole: victim.revealedRole,
+            message: `🏹 أطلق الصياد (${hr.hunterName}) رصاصته الأخيرة وأخذ معه ${victim.name} خارج اللعبة فوراً!`
+          };
+          this._sessionTimeline.push({
+            roundNumber: this.roundNumber,
+            icon: "🏹",
+            text: `الجولة ${this.roundNumber}: أطلق الصياد «${hr.hunterName}» رصاصته الأخيرة وأقصى «${victim.name}» (${roleMeta.label})!`
+          });
+          this._playSfx("elim");
+        }
+      }
+
+      if (!shotInfo) {
+        shotInfo = {
+          hunterUid: hr.hunterUid,
+          hunterName: hr.hunterName,
+          targetUid: null,
+          targetName: null,
+          revealedRole: null,
+          message: `🏹 انتهى وقت رصاصة الصياد (${hr.hunterName}) دون اختيار هدف.`
+        };
+      }
+
+      let closingText = shotInfo.message;
+      if (sourcePhase === "night" && this.dawnSummary) {
+        this.dawnSummary.hunterShot = shotInfo;
+        if (shotInfo.targetUid && Array.isArray(this.dawnSummary.eliminatedList)) {
+          this.dawnSummary.eliminatedList.push({
+            uid: shotInfo.targetUid,
+            name: shotInfo.targetName,
+            cause: "hunter",
+            revealedRole: shotInfo.revealedRole
+          });
+        }
+        if (this.dawnSummary.silenced && this.dawnSummary.silenced.uid === shotInfo.targetUid) {
+          this.dawnSummary.silenced = null;
+        }
+        closingText = `${this.dawnSummary.headline} — ${shotInfo.message}`;
+      } else if (sourcePhase === "day" && this.voteResult) {
+        this.voteResult.hunterShot = shotInfo;
+        closingText = `${this.voteResult.headline} — ${shotInfo.message}`;
+      }
+
+      const win = evaluateWinCondition(this.players, this._secretRoles);
+      if (win) {
+        this._enterGameOver(win, closingText);
+        return;
+      }
+
+      this.phase = sourcePhase === "day" ? "vote_result" : "dawn_report";
+      this._render();
+      this._syncDisplayAndFirebase();
     }
 
     _getVotedAliveUids() {
@@ -882,6 +1389,8 @@
         this.startNightPhase(1);
       } else if (type === "END_NIGHT_EARLY" && this.phase === "night") {
         this.resolveNightPhase();
+      } else if (type === "SKIP_HUNTER_REVENGE" && this.phase === "hunter_revenge") {
+        this.resolveHunterRevenge(null);
       } else if (type === "START_DISCUSSION" && this.phase === "dawn_report") {
         this.startDiscussionPhase();
       } else if (type === "START_VOTING" && this.phase === "day_discussion") {
@@ -893,19 +1402,31 @@
       } else if (type === "NEW_ROUND" && this.phase === "game_over") {
         this.returnToLobbyForNewRound();
       } else if (type === "UPDATE_CONFIG" && this.phase === "setup") {
-        if (typeof p.doctorEnabled === "boolean") this.config.doctorEnabled = p.doctorEnabled;
-        if (typeof p.detectiveEnabled === "boolean") this.config.detectiveEnabled = p.detectiveEnabled;
-        if (typeof p.jesterEnabled === "boolean") this.config.jesterEnabled = p.jesterEnabled;
-        if (typeof p.bodyguardEnabled === "boolean") this.config.bodyguardEnabled = p.bodyguardEnabled;
-        if (typeof p.mayorEnabled === "boolean") this.config.mayorEnabled = p.mayorEnabled;
-        if (typeof p.revealRoleOnDeath === "boolean") this.config.revealRoleOnDeath = p.revealRoleOnDeath;
+        const boolKeys = [
+          "doctorEnabled",
+          "detectiveEnabled",
+          "jesterEnabled",
+          "bodyguardEnabled",
+          "mayorEnabled",
+          "godfatherEnabled",
+          "silencerEnabled",
+          "framerEnabled",
+          "hunterEnabled",
+          "lookoutEnabled",
+          "mediumEnabled",
+          "serialKillerEnabled",
+          "revealRoleOnDeath"
+        ];
+        boolKeys.forEach((k) => {
+          if (typeof p[k] === "boolean") this.config[k] = p[k];
+        });
         this._render();
         this._syncDisplayAndFirebase();
       }
     }
 
     /* =========================================================
-       دورة حياة المراحل الثماني (State Machine Transitions)
+       دورة حياة المراحل (State Machine Transitions)
        ========================================================= */
     async startGame() {
       const lobby = this._getOrderedLobbyPlayers();
@@ -947,12 +1468,17 @@
         });
       }
 
+      const hasPrimaryKiller = this.players.some((p) => MAFIA_PRIMARY_KILLER_ROLES.has(roleMap[p.uid]));
       const initialIntel = {};
       this.players.forEach((p) => {
         initialIntel[p.uid] = {
           gameId,
           investigations: [],
+          lookoutReports: [],
+          mediumUsed: false,
+          mediumReveal: null,
           mafiaPicks: {},
+          canActAsMafiaKiller: MAFIA_PRIMARY_KILLER_ROLES.has(roleMap[p.uid]) || (!hasPrimaryKiller && isMafiaTeamRole(roleMap[p.uid])),
           lastProtectedUid: null,
           lastGuardedUid: null
         };
@@ -973,15 +1499,29 @@
       this.roundNumber = Math.max(1, Number(nextRoundNum) || this.roundNumber + 1);
       this.phase = "night";
       this._nightActions = {};
+      this._silencedUid = null;
       this.dawnSummary = null;
       this.voteResult = null;
+      this.hunterRevenge = null;
+      this.currentScenario = pickNarratorScenario("night", { lastScenarioIds: this._lastScenarioIds });
 
-      // تصفير اختيارات شركاء المافيا لليلة الجديدة في privateIntel مع الإبقاء على lastProtectedUid و lastGuardedUid و investigations
+      const hasPrimaryKiller = this.players.some(
+        (p) => p.alive && MAFIA_PRIMARY_KILLER_ROLES.has(this._secretRoles[p.uid])
+      );
+
+      // تصفير اختيارات شركاء المافيا لليلة الجديدة في privateIntel مع الإبقاء على السجلات السابقة
       if (this.room.active && window.SeenJeemMafiaSync) {
         await window.SeenJeemMafiaSync.clearRoundActions({ night: true, votes: true });
         this.players.forEach((p) => {
-          if (this._secretRoles[p.uid] === "mafia") {
-            const intel = { ...(this._privateIntel[p.uid] || {}), mafiaPicks: {}, roundNumber: this.roundNumber };
+          if (isMafiaTeamRole(this._secretRoles[p.uid])) {
+            const canKill =
+              MAFIA_PRIMARY_KILLER_ROLES.has(this._secretRoles[p.uid]) || !hasPrimaryKiller;
+            const intel = {
+              ...(this._privateIntel[p.uid] || {}),
+              mafiaPicks: {},
+              canActAsMafiaKiller: canKill,
+              roundNumber: this.roundNumber
+            };
             this._privateIntel[p.uid] = intel;
             window.SeenJeemMafiaSync.publishPrivateIntelForUid(p.uid, intel).catch(() => {});
           }
@@ -1014,6 +1554,7 @@
 
       this._lastProtectedUid = res.nextLastProtectedUid;
       this._lastGuardedUid = res.nextLastGuardedUid;
+      this._silencedUid = res.silencedUid || null;
 
       // تحديث بيانات الطبيب السرية (lastProtectedUid)
       if (res.doctorUid) {
@@ -1054,79 +1595,165 @@
         }
 
         const detPlayer = this.players.find((p) => p.uid === res.detectiveUid);
+        const frameNote = res.investigationResult.wasFramed ? " (بسبب تزييف المزوّر!)" : "";
         this._sessionTimeline.push({
           roundNumber: this.roundNumber,
           icon: "🔍",
-          text: `الليلة ${this.roundNumber}: فحص المحقق (${detPlayer ? detPlayer.name : "المحقق"}) اللاعب «${res.investigationResult.targetName}» ووجد أنه ${res.investigationResult.isMafia ? "من المافيا!" : "بريء"}`
+          text: `الليلة ${this.roundNumber}: فحص المحقق (${detPlayer ? detPlayer.name : "المحقق"}) اللاعب «${res.investigationResult.targetName}» وظهر له أنه ${res.investigationResult.isMafia ? "من المافيا!" : "بريء"}${frameNote}`
         });
       }
 
-      // معالجة النتيجة العلنية للفجر (الأولوية: الطبيب -> الحارس -> الإقصاء العادي)
-      let dawnHeadline = "☀️ أشرقت الشمس بسلام — لم يُقصَ أحد هذه الليلة!";
-      let dawnSub = "عمّ الهدوء شوارع المدينة هذه الليلة.";
-      let eliminatedInfo = null;
+      // إرسال تقرير المراقب (Lookout) سراً إلى هاتفه عند الفجر
+      if (res.lookoutUid && res.lookoutResult) {
+        const prevLook = this._privateIntel[res.lookoutUid] || { lookoutReports: [] };
+        const repList = Array.isArray(prevLook.lookoutReports) ? prevLook.lookoutReports.slice() : [];
+        repList.push(res.lookoutResult);
+        const nextLook = { ...prevLook, lookoutReports: repList };
+        this._privateIntel[res.lookoutUid] = nextLook;
+        if (this.room.active && window.SeenJeemMafiaSync) {
+          window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.lookoutUid, nextLook).catch(() => {});
+        }
 
-      if (res.saved) {
+        const lookPlayer = this.players.find((p) => p.uid === res.lookoutUid);
+        const visTxt = res.lookoutResult.visitors.length > 0 ? res.lookoutResult.visitors.join("، ") : "لا أحد";
+        this._sessionTimeline.push({
+          roundNumber: this.roundNumber,
+          icon: "👁️",
+          text: `الليلة ${this.roundNumber}: راقب المراقب (${lookPlayer ? lookPlayer.name : "المراقب"}) اللاعب «${res.lookoutResult.targetName}» ورصد الزوّار: ${visTxt}`
+        });
+      }
+
+      // تسجيل نشاط الكاتم والمزوّر في الخط الزمني السري (يُكشف نهاية اللعبة فقط)
+      let silencedInfo = null;
+      if (res.silencedUid) {
+        const sp = this.players.find((p) => p.uid === res.silencedUid);
+        if (sp) {
+          silencedInfo = { uid: sp.uid, name: sp.name };
+          this._sessionTimeline.push({
+            roundNumber: this.roundNumber,
+            icon: "🤐",
+            text: `الليلة ${this.roundNumber}: كمّم الكاتم اللاعب «${sp.name}» طوال النهار التالي!`
+          });
+        }
+      }
+      if (res.framedUid) {
+        const fp = this.players.find((p) => p.uid === res.framedUid);
+        if (fp) {
+          this._sessionTimeline.push({
+            roundNumber: this.roundNumber,
+            icon: "🎭",
+            text: `الليلة ${this.roundNumber}: ورّط المزوّر اللاعب «${fp.name}» لإظهاره كمافيا أمام المحقق`
+          });
+        }
+      }
+
+      // تطبيق كافة الإقصاءات الليلية (المافيا + القاتل المتسلسل + تضحية الحارس)
+      const eliminatedInfos = [];
+      let triggeredHunter = null;
+
+      if (res.doctorSavedAny) {
         this._statsCounters.doctorSaves += 1;
-        dawnHeadline = "☀️ أشرقت الشمس — نجت المدينة! لم يُقصَ أحد هذه الليلة";
-        dawnSub = "بفضل يقظة الطبيب، باءت محاولة المافيا بالفشل دون إقصاء أي لاعب!";
-        const savedP = this.players.find((p) => p.uid === res.mafiaTargetUid);
+        const savedTargetUid =
+          res.doctorTargetUid === res.mafiaTargetUid
+            ? res.mafiaTargetUid
+            : res.doctorTargetUid === res.serialKillerTargetUid
+              ? res.serialKillerTargetUid
+              : res.doctorTargetUid;
+        const savedP = this.players.find((p) => p.uid === savedTargetUid);
         const docP = this.players.find((p) => p.uid === res.doctorUid);
         this._sessionTimeline.push({
           roundNumber: this.roundNumber,
           icon: "🩺",
-          text: `الليلة ${this.roundNumber}: أنقذ الطبيب (${docP ? docP.name : "الطبيب"}) اللاعب «${savedP ? savedP.name : ""}» من إقصاء المافيا!`
+          text: `الليلة ${this.roundNumber}: أنقذ الطبيب (${docP ? docP.name : "الطبيب"}) اللاعب «${savedP ? savedP.name : ""}» من الإقصاء الليلي!`
         });
-        this._playSfx("dawn");
-      } else if (res.bodyguardSacrificed && res.eliminatedUid) {
-        const bgVictim = this.players.find((p) => p.uid === res.eliminatedUid);
-        if (bgVictim) {
-          bgVictim.alive = false;
-          bgVictim.eliminatedAtRound = this.roundNumber;
-          bgVictim.eliminatedBy = "bodyguard_sacrifice";
-          const roleMeta = ROLE_META.bodyguard;
-          bgVictim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
-          eliminatedInfo = {
-            uid: bgVictim.uid,
-            name: bgVictim.name,
-            revealedRole: bgVictim.revealedRole
-          };
-          dawnHeadline =
-            res.dawnMessage || `🛡️ اعترض الحارس الهجوم وأنقذ أحد المواطنين، فتم إقصاء ${bgVictim.name} بدلاً عنه!`;
-          dawnSub = `ضحّى الحارس (${bgVictim.name}) بنفسه لحماية أحد المواطنين — تحوّل الآن إلى وضع المتفرج.`;
-          const protectedP = this.players.find((p) => p.uid === res.mafiaTargetUid);
+      }
+
+      (res.eliminatedList || []).forEach(({ uid, cause }) => {
+        const victim = this.players.find((p) => p.uid === uid && p.alive);
+        if (!victim) return;
+        victim.alive = false;
+        victim.eliminatedAtRound = this.roundNumber;
+        victim.eliminatedBy = cause;
+        const roleId = this._secretRoles[victim.uid] || "citizen";
+        const roleMeta = getRoleMeta(roleId);
+        if (cause === "bodyguard_sacrifice" || this.config.revealRoleOnDeath) {
+          victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
+        }
+        eliminatedInfos.push({
+          uid: victim.uid,
+          name: victim.name,
+          cause,
+          revealedRole: victim.revealedRole
+        });
+
+        if (cause === "bodyguard_sacrifice") {
+          const protectedP = this.players.find((p) => p.uid === res.bodyguardTargetUid);
           this._sessionTimeline.push({
             roundNumber: this.roundNumber,
             icon: "🛡️",
-            text: `الليلة ${this.roundNumber}: اعترض الحارس «${bgVictim.name}» هجوم المافيا على «${protectedP ? protectedP.name : "أحد المواطنين"}» وأُقصي بدلاً عنه!`
+            text: `الليلة ${this.roundNumber}: اعترض الحارس «${victim.name}» الهجوم على «${protectedP ? protectedP.name : "أحد المواطنين"}» وأُقصي بدلاً عنه!`
           });
-        }
-        this._playSfx("elim");
-      } else if (res.eliminatedUid) {
-        const victim = this.players.find((p) => p.uid === res.eliminatedUid);
-        if (victim) {
-          victim.alive = false;
-          victim.eliminatedAtRound = this.roundNumber;
-          victim.eliminatedBy = "mafia";
-          const roleMeta = ROLE_META[this._secretRoles[victim.uid]] || ROLE_META.citizen;
-          if (this.config.revealRoleOnDeath) {
-            victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
-          }
-          eliminatedInfo = {
-            uid: victim.uid,
-            name: victim.name,
-            revealedRole: victim.revealedRole
-          };
-          dawnHeadline = `💀 أشرقت الشمس على خبر صادم — تم إقصاء ${victim.name}`;
-          dawnSub = victim.revealedRole
-            ? `كان دوره الحقيقي: ${victim.revealedRole.icon} ${victim.revealedRole.label}`
-            : "تم إخفاء دوره حسب قواعد الجلسة — تحوّل الآن إلى وضع المتفرج.";
+        } else if (cause === "serial_killer") {
+          this._sessionTimeline.push({
+            roundNumber: this.roundNumber,
+            icon: "🔪",
+            text: `الليلة ${this.roundNumber}: أقصى القاتل المتسلسل اللاعب «${victim.name}» (${roleMeta.label})`
+          });
+        } else {
           this._sessionTimeline.push({
             roundNumber: this.roundNumber,
             icon: "💀",
             text: `الليلة ${this.roundNumber}: أقصت المافيا اللاعب «${victim.name}» (${roleMeta.label})`
           });
         }
+
+        if (roleId === "hunter" && !this._hunterTriggeredUids.has(victim.uid)) {
+          triggeredHunter = victim;
+        }
+      });
+
+      // اختيار سيناريو الفجر المناسب للحدث دون تكرار متتالي
+      const dawnEventType = res.saved
+        ? "saved"
+        : res.bodyguardSacrificed
+          ? "bodyguard"
+          : eliminatedInfos.length > 0
+            ? "eliminated"
+            : "quiet";
+      this.currentScenario = pickNarratorScenario("dawn", {
+        eventType: dawnEventType,
+        lastScenarioIds: this._lastScenarioIds
+      });
+
+      let dawnHeadline = "☀️ أشرقت الشمس بسلام — لم يُقصَ أحد هذه الليلة!";
+      let dawnSub = "عمّ الهدوء شوارع المدينة هذه الليلة.";
+      const primaryElim = eliminatedInfos[0] || null;
+
+      if (res.saved) {
+        dawnHeadline = "☀️ أشرقت الشمس — نجت المدينة! لم يُقصَ أحد هذه الليلة";
+        dawnSub = "بفضل يقظة الطبيب، باءت محاولة الإقصاء بالفشل دون خسائر!";
+        this._playSfx("dawn");
+      } else if (eliminatedInfos.length >= 2) {
+        const names = eliminatedInfos.map((e) => e.name).join(" و");
+        dawnHeadline = `💀 فجر دموي في المدينة — تم إقصاء ${names}!`;
+        dawnSub = eliminatedInfos
+          .map((e) =>
+            e.revealedRole
+              ? `${e.name}: ${e.revealedRole.icon} ${e.revealedRole.label}`
+              : `${e.name}: (دوره مخفي)`
+          )
+          .join(" • ");
+        this._playSfx("elim");
+      } else if (res.bodyguardSacrificed && primaryElim) {
+        dawnHeadline =
+          res.dawnMessage || `🛡️ اعترض الحارس الهجوم وأنقذ أحد المواطنين، فتم إقصاء ${primaryElim.name} بدلاً عنه!`;
+        dawnSub = `ضحّى الحارس (${primaryElim.name}) بنفسه لحماية أحد المواطنين — تحوّل الآن إلى وضع المتفرج.`;
+        this._playSfx("elim");
+      } else if (primaryElim) {
+        dawnHeadline = `💀 أشرقت الشمس على خبر صادم — تم إقصاء ${primaryElim.name}`;
+        dawnSub = primaryElim.revealedRole
+          ? `كان دوره الحقيقي: ${primaryElim.revealedRole.icon} ${primaryElim.revealedRole.label}`
+          : "تم إخفاء دوره حسب قواعد الجلسة — تحوّل الآن إلى وضع المتفرج.";
         this._playSfx("elim");
       } else {
         this._playSfx("dawn");
@@ -1136,10 +1763,21 @@
         roundNumber: this.roundNumber,
         saved: res.saved,
         bodyguardSacrificed: Boolean(res.bodyguardSacrificed),
-        eliminated: eliminatedInfo,
+        eliminated: primaryElim,
+        eliminatedList: eliminatedInfos,
+        silenced: silencedInfo,
+        hunterShot: null,
+        scenario: this.currentScenario,
         headline: dawnHeadline,
         subtitle: dawnSub
       };
+
+      // إذا كان الصياد بين المُقصَين وبقي لاعب حي واحد على الأقل، نفتح شاشة رصاصته لمدة 15 ثانية قبل حسم الفوز
+      const remainingAliveCount = this.players.filter((p) => p.alive).length;
+      if (triggeredHunter && remainingAliveCount > 0) {
+        this._startHunterRevengePhase(triggeredHunter, "night");
+        return;
+      }
 
       // فحص شروط الفوز فوراً قبل الانتقال للنهار
       const win = evaluateWinCondition(this.players, this._secretRoles);
@@ -1157,6 +1795,7 @@
       if (this.phase !== "dawn_report") return;
       this._stopTimer();
       this.phase = "day_discussion";
+      this.currentScenario = pickNarratorScenario("day", { lastScenarioIds: this._lastScenarioIds });
 
       if (this.config.discussionSeconds > 0) {
         this._startTimer(this.config.discussionSeconds, () => {
@@ -1202,6 +1841,7 @@
       });
 
       let eliminatedInfo = null;
+      let triggeredHunter = null;
       let headline = "⚖️ لم يُقصَ أحد اليوم!";
       let subtitle =
         res.outcome === "tie"
@@ -1214,9 +1854,13 @@
           victim.alive = false;
           victim.eliminatedAtRound = this.roundNumber;
           victim.eliminatedBy = "vote";
-          const roleMeta = ROLE_META[this._secretRoles[victim.uid]] || ROLE_META.citizen;
+          const roleId = this._secretRoles[victim.uid] || "citizen";
+          const roleMeta = getRoleMeta(roleId);
           if (this.config.revealRoleOnDeath || roleMeta.id === "jester") {
             victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
+          }
+          if (this._silencedUid === victim.uid) {
+            this._silencedUid = null;
           }
           eliminatedInfo = {
             uid: victim.uid,
@@ -1232,6 +1876,9 @@
             icon: "⚖️",
             text: `النهار ${this.roundNumber}: صوّتت المدينة على إقصاء «${victim.name}» (${roleMeta.label})`
           });
+          if (roleId === "hunter" && !this._hunterTriggeredUids.has(victim.uid)) {
+            triggeredHunter = victim;
+          }
         }
         this._playSfx("elim");
       } else {
@@ -1245,11 +1892,28 @@
         tally: res.tally,
         voteBreakdown: res.voteBreakdown,
         eliminated: eliminatedInfo,
+        hunterShot: null,
         headline,
         subtitle
       };
 
-      // فحص شروط الفوز بالترتيب الصارم (المهرج -> المواطنين -> المافيا)
+      // أولوية فوز المهرج بالتصويت النهاري أولاً، ثم رصاصة الصياد إن كان المُقصى هو الصياد
+      if (res.eliminatedUid && this._secretRoles[res.eliminatedUid] === "jester") {
+        const jesterWin = evaluateWinCondition(this.players, this._secretRoles, {
+          dayEliminatedUid: res.eliminatedUid
+        });
+        if (jesterWin) {
+          this._enterGameOver(jesterWin, headline);
+          return;
+        }
+      }
+
+      const remainingAliveCount = this.players.filter((p) => p.alive).length;
+      if (triggeredHunter && remainingAliveCount > 0) {
+        this._startHunterRevengePhase(triggeredHunter, "day");
+        return;
+      }
+
       const win = evaluateWinCondition(this.players, this._secretRoles, {
         dayEliminatedUid: res.eliminatedUid
       });
@@ -1273,7 +1937,7 @@
       const winnerSet = new Set(winObj.winnerUids || []);
       const revealedRoster = this.players.map((p) => {
         const roleId = this._secretRoles[p.uid] || "citizen";
-        const meta = ROLE_META[roleId] || ROLE_META.citizen;
+        const meta = getRoleMeta(roleId);
         p.revealedRole = { role: meta.id, label: meta.label, icon: meta.icon };
         return {
           uid: p.uid,
@@ -1416,6 +2080,9 @@
        ========================================================= */
     buildSanitizedPublicState() {
       const lobby = this._getOrderedLobbyPlayers();
+      const silencedPlayerObj = this._silencedUid
+        ? this.players.find((p) => p.uid === this._silencedUid && p.alive) || null
+        : null;
       const roster =
         this.phase === "setup"
           ? lobby.map((p) => ({
@@ -1423,6 +2090,7 @@
               name: p.name,
               alive: true,
               isRevealedMayor: false,
+              isSilenced: false,
               revealedRole: null
             }))
           : this.players.map((p) => ({
@@ -1430,6 +2098,7 @@
               name: p.name,
               alive: Boolean(p.alive),
               isRevealedMayor: Boolean(this._revealedMayorUid && p.uid === this._revealedMayorUid),
+              isSilenced: Boolean(silencedPlayerObj && p.uid === silencedPlayerObj.uid && p.alive),
               eliminatedAtRound: p.eliminatedAtRound || null,
               // الدور السري لا يظهر إلا إذا أُقصي اللاعب وكان الكشف مفعّلاً، أو العمدة بعد إعلانه، أو عند game_over!
               revealedRole: p.revealedRole ? { ...p.revealedRole } : null
@@ -1456,12 +2125,24 @@
         vipUid: this.room.vipUid,
         revealedMayorUid: this._revealedMayorUid || null,
         mayorAnnouncement: this.mayorAnnouncement || null,
+        silencedUid: silencedPlayerObj ? silencedPlayerObj.uid : null,
+        silencedPlayer: silencedPlayerObj ? { uid: silencedPlayerObj.uid, name: silencedPlayerObj.name } : null,
+        currentScenario: this.currentScenario ? { ...this.currentScenario } : null,
+        hunterRevenge:
+          this.phase === "hunter_revenge" && this.hunterRevenge ? { ...this.hunterRevenge } : null,
         rulesSummary: {
           doctorEnabled: this.config.doctorEnabled,
           detectiveEnabled: this.config.detectiveEnabled,
           jesterEnabled: this.config.jesterEnabled,
           bodyguardEnabled: this.config.bodyguardEnabled,
           mayorEnabled: this.config.mayorEnabled,
+          godfatherEnabled: this.config.godfatherEnabled,
+          silencerEnabled: this.config.silencerEnabled,
+          framerEnabled: this.config.framerEnabled,
+          hunterEnabled: this.config.hunterEnabled,
+          lookoutEnabled: this.config.lookoutEnabled,
+          mediumEnabled: this.config.mediumEnabled,
+          serialKillerEnabled: this.config.serialKillerEnabled,
           revealRoleOnDeath: this.config.revealRoleOnDeath,
           noConsecutiveProtect: this.config.noConsecutiveProtect
         },
@@ -1600,6 +2281,9 @@
         case "resolve-night-now":
           this.resolveNightPhase();
           break;
+        case "skip-hunter-revenge":
+          this.resolveHunterRevenge(null);
+          break;
         case "start-discussion":
           this.startDiscussionPhase();
           break;
@@ -1650,11 +2334,49 @@
       if (this.phase === "setup") this.body.innerHTML = this._renderSetupHtml();
       else if (this.phase === "role_reveal") this.body.innerHTML = this._renderRoleRevealHtml();
       else if (this.phase === "night") this.body.innerHTML = this._renderNightHtml();
+      else if (this.phase === "hunter_revenge") this.body.innerHTML = this._renderHunterRevengeHtml();
       else if (this.phase === "dawn_report") this.body.innerHTML = this._renderDawnHtml();
       else if (this.phase === "day_discussion") this.body.innerHTML = this._renderDiscussionHtml();
       else if (this.phase === "day_voting") this.body.innerHTML = this._renderVotingHtml();
       else if (this.phase === "vote_result") this.body.innerHTML = this._renderVoteResultHtml();
       else if (this.phase === "game_over") this.body.innerHTML = this._renderGameOverHtml();
+    }
+
+    _renderScenarioCardHtml(sc) {
+      if (!sc || (!sc.title && !sc.text)) return "";
+      return `
+        <div class="mafia-narrator-scenario-card">
+          <div class="mafia-narrator-scenario-head">🎙️ <strong>${escapeHtml(sc.title || "الراوي الآلي")}</strong></div>
+          ${sc.text ? `<p class="mafia-narrator-scenario-text">${escapeHtml(sc.text)}</p>` : ""}
+        </div>
+      `;
+    }
+
+    _renderSilencedBannerHtml() {
+      if (!this._silencedUid) return "";
+      const sp = this.players.find((p) => p.uid === this._silencedUid && p.alive);
+      if (!sp) return "";
+      return `<div class="mafia-silenced-banner">🤐 اللاعب <strong>${escapeHtml(sp.name)}</strong> مكمّم اليوم — ممنوع من الكلام في النقاش، ومسموح له بالتصويت فقط!</div>`;
+    }
+
+    _renderHunterRevengeHtml() {
+      const hr = this.hunterRevenge || { hunterName: "الصياد" };
+      return `
+        <div class="mafia-stage mafia-center-stage is-dawn-theme">
+          <div class="mafia-phase-pill is-elim">🏹 رصاصة الصياد الأخيرة!</div>
+          <div class="mafia-dawn-hero is-elim">
+            <div class="mafia-dawn-icon">🏹</div>
+            <h2 class="mafia-big-title">تم إقصاء الصياد (${escapeHtml(hr.hunterName)})!</h2>
+            <p class="mafia-big-sub">أمام ${escapeHtml(hr.hunterName)} الآن 15 ثانية على هاتفه لاختيار لاعب واحد يأخذه معه خارج اللعبة فوراً!</p>
+          </div>
+          <div id="mafia-live-timer" class="mafia-giant-timer danger">${formatTime(this.timer.remainingSeconds)}</div>
+          <div class="mafia-host-actions">
+            <button type="button" class="btn btn-secondary btn-md" data-mafia-act="skip-hunter-revenge">
+              ⏭️ تخطي رصاصة الصياد ومتابعة الجولة
+            </button>
+          </div>
+        </div>
+      `;
     }
 
     _renderSetupHtml() {
@@ -1702,7 +2424,7 @@
                       <div class="mafia-guide-role-card team-${escapeHtml(r.team)}">
                         <div class="mafia-guide-role-head">
                           <span>${escapeHtml(r.icon)} <strong>${escapeHtml(r.label)}</strong></span>
-                          <span class="mafia-guide-team-pill">${r.team === "mafia" ? "فريق المافيا" : r.team === "jester" ? "فريق مستقل" : "فريق المواطنين"}</span>
+                          <span class="mafia-guide-team-pill">${r.team === "mafia" ? "فريق المافيا" : r.team === "jester" || r.team === "neutral" ? "فريق مستقل" : "فريق المواطنين"}</span>
                         </div>
                         <p>${escapeHtml(r.description)}</p>
                       </div>
@@ -1792,7 +2514,7 @@
           <section class="bank-section mafia-config-section">
             <div class="bank-section-header">
               <h3 class="bank-section-title">⚙️ توزيع الأدوار وقواعد الجلسة</h3>
-              <span class="bank-count-pill">🕵️ ${effectiveMafia} مافيا${this.config.doctorEnabled ? " • 🩺 طبيب" : ""}${this.config.detectiveEnabled ? " • 🔍 محقق" : ""}${this.config.jesterEnabled && jesterAllowed ? " • 🃏 مهرج" : ""}${this.config.bodyguardEnabled && bodyguardAllowed ? " • 🛡️ حارس" : ""}${this.config.mayorEnabled && mayorAllowed ? " • 🎖️ عمدة" : ""}</span>
+              <span class="bank-count-pill">🕵️ ${effectiveMafia} مافيا${this.config.godfatherEnabled ? " • 🎩 عرّاب" : ""}${this.config.silencerEnabled ? " • 🤐 كاتم" : ""}${this.config.framerEnabled ? " • 🎭 مزوّر" : ""}${this.config.doctorEnabled ? " • 🩺 طبيب" : ""}${this.config.detectiveEnabled ? " • 🔍 محقق" : ""}${this.config.jesterEnabled && jesterAllowed ? " • 🃏 مهرج" : ""}${this.config.bodyguardEnabled && bodyguardAllowed ? " • 🛡️ حارس" : ""}${this.config.mayorEnabled && mayorAllowed ? " • 🎖️ عمدة" : ""}${this.config.hunterEnabled ? " • 🏹 صياد" : ""}${this.config.lookoutEnabled ? " • 👁️ مراقب" : ""}${this.config.mediumEnabled ? " • 🔮 شاهد" : ""}${this.config.serialKillerEnabled ? " • 🔪 قاتل متسلسل" : ""}</span>
             </div>
 
             <div class="mafia-config-grid">
@@ -1807,13 +2529,26 @@
               </div>
 
               <div class="mafia-cfg-card">
-                <span class="mafia-cfg-label">🎭 الأدوار الخاصة:</span>
+                <span class="mafia-cfg-label">🎭 الأدوار الأساسية الخاصة:</span>
                 <div class="tactical-pills-row">
                   <button type="button" class="tactical-opt-btn${this.config.doctorEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="doctorEnabled">🩺 الطبيب</button>
                   <button type="button" class="tactical-opt-btn${this.config.detectiveEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="detectiveEnabled">🔍 المحقق</button>
                   <button type="button" class="tactical-opt-btn${this.config.jesterEnabled && jesterAllowed ? " active" : ""}" data-mafia-act="toggle-rule" data-key="jesterEnabled" ${!jesterAllowed ? "disabled title='يُتاح عند 6 لاعبين فأكثر'" : ""}>🃏 المهرج (6+)</button>
                   <button type="button" class="tactical-opt-btn${this.config.bodyguardEnabled && bodyguardAllowed ? " active" : ""}" data-mafia-act="toggle-rule" data-key="bodyguardEnabled" ${!bodyguardAllowed ? "disabled title='يُتاح عند 6 لاعبين فأكثر'" : ""}>🛡️ الحارس (6+)</button>
                   <button type="button" class="tactical-opt-btn${this.config.mayorEnabled && mayorAllowed ? " active" : ""}" data-mafia-act="toggle-rule" data-key="mayorEnabled" ${!mayorAllowed ? "disabled title='يُتاح عند 6 لاعبين فأكثر'" : ""}>🎖️ العمدة (6+)</button>
+                </div>
+              </div>
+
+              <div class="mafia-cfg-card">
+                <span class="mafia-cfg-label">✨ الأدوار المتقدمة الجديدة (تفعيل / تعطيل):</span>
+                <div class="tactical-pills-row">
+                  <button type="button" class="tactical-opt-btn${this.config.godfatherEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="godfatherEnabled" title="فريق المافيا — يظهر للمحقق كمواطن بريء">🎩 العرّاب (مافيا)</button>
+                  <button type="button" class="tactical-opt-btn${this.config.silencerEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="silencerEnabled" title="فريق المافيا — يكمّم لاعباً طوال النهار التالي">🤐 الكاتم (مافيا)</button>
+                  <button type="button" class="tactical-opt-btn${this.config.framerEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="framerEnabled" title="فريق المافيا — يزوّر هوية بريء أمام المحقق نفس الليلة">🎭 المزوّر (مافيا)</button>
+                  <button type="button" class="tactical-opt-btn${this.config.hunterEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="hunterEnabled" title="المواطنون — يطلق رصاصة أخيرة خلال 15 ثانية لحظة إقصائه">🏹 الصياد</button>
+                  <button type="button" class="tactical-opt-btn${this.config.lookoutEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="lookoutEnabled" title="المواطنون — يرى أسماء من زاروا لاعباً معيناً ليلاً">👁️ المراقب</button>
+                  <button type="button" class="tactical-opt-btn${this.config.mediumEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="mediumEnabled" title="المواطنون — يكشف سراً دور لاعب مُقصى مرة واحدة بالجلسة">🔮 الشاهد الخفي</button>
+                  <button type="button" class="tactical-opt-btn${this.config.serialKillerEnabled ? " active" : ""}" data-mafia-act="toggle-rule" data-key="serialKillerEnabled" title="فريق مستقل — يقتل هدفاً مستقلاً كل ليلة ويفوز وحده">🔪 القاتل المتسلسل</button>
                 </div>
               </div>
 
@@ -1892,6 +2627,7 @@
           <div class="mafia-moon-orb" aria-hidden="true">🌙</div>
           <div class="mafia-phase-pill is-night">🌙 الليلة رقم ${this.roundNumber}</div>
           <h2 class="mafia-big-title">الليلة رقم ${this.roundNumber} — أغمضوا أعينكم وانظروا لهواتفكم</h2>
+          ${this._renderScenarioCardHtml(this.currentScenario)}
           <p class="mafia-big-sub">الجميع يُرسل اختياره في وقت واحد للحفاظ على سرية الأدوار (التمويه الذكي).</p>
           <div id="mafia-live-timer" class="mafia-giant-timer${this.timer.remainingSeconds <= 10 ? " danger" : ""}">${formatTime(this.timer.remainingSeconds)}</div>
           <div class="mafia-progress-counter">🔒 ${doneCount} / ${alive.length} أكملوا إجراء الليل</div>
@@ -1906,14 +2642,21 @@
 
     _renderDawnHtml() {
       const ds = this.dawnSummary || {};
+      const hunterBanner =
+        ds.hunterShot && ds.hunterShot.message
+          ? `<div class="mafia-mayor-banner is-hunter-shot">${escapeHtml(ds.hunterShot.message)}</div>`
+          : "";
       return `
         <div class="mafia-stage mafia-center-stage is-dawn-theme">
           <div class="mafia-phase-pill is-dawn">☀️ فجر اليوم رقم ${this.roundNumber}</div>
+          ${this._renderScenarioCardHtml(ds.scenario || this.currentScenario)}
           <div class="mafia-dawn-hero${ds.saved ? " is-saved" : ds.eliminated ? " is-elim" : ""}">
             <div class="mafia-dawn-icon">${ds.saved ? "🩺✨" : ds.bodyguardSacrificed ? "🛡️" : ds.eliminated ? "💀" : "☀️"}</div>
             <h2 class="mafia-big-title">${escapeHtml(ds.headline || "أشرقت الشمس على المدينة!")}</h2>
             <p class="mafia-big-sub">${escapeHtml(ds.subtitle || "")}</p>
           </div>
+          ${hunterBanner}
+          ${this._renderSilencedBannerHtml()}
           ${this._renderRosterOverviewHtml()}
           <div class="mafia-host-actions">
             <button type="button" class="btn btn-primary btn-lg" data-mafia-act="start-discussion">
@@ -1936,6 +2679,8 @@
         <div class="mafia-stage mafia-center-stage is-day-theme">
           <div class="mafia-phase-pill is-day">💬 نقاش النهار — اليوم ${this.roundNumber}</div>
           ${mayorBanner}
+          ${this._renderSilencedBannerHtml()}
+          ${this._renderScenarioCardHtml(this.currentScenario)}
           <h2 class="mafia-big-title">من تشتبهون أنه من المافيا؟</h2>
           <div id="mafia-live-timer" class="mafia-giant-timer${!isUnl && this.timer.remainingSeconds <= 10 ? " danger" : ""}">${isUnl ? "∞" : formatTime(this.timer.remainingSeconds)}</div>
           ${this._renderRosterOverviewHtml()}
@@ -1958,6 +2703,7 @@
         <div class="mafia-stage mafia-center-stage is-day-theme">
           <div class="mafia-phase-pill is-vote">🗳️ تصويت النهار السري — اليوم ${this.roundNumber}</div>
           ${mayorBanner}
+          ${this._renderSilencedBannerHtml()}
           <h2 class="mafia-big-title">صوّتوا سراً من هواتفكم!</h2>
           <div id="mafia-live-timer" class="mafia-giant-timer${this.timer.remainingSeconds <= 10 ? " danger" : ""}">${formatTime(this.timer.remainingSeconds)}</div>
           <div class="mafia-progress-counter">${votedSet.size} / ${alive.length} صوّتوا</div>
@@ -1965,9 +2711,9 @@
             ${alive
               .map(
                 (p) => `
-              <div class="mafia-status-chip${votedSet.has(p.uid) ? " is-done" : ""}">
+              <div class="mafia-status-chip${votedSet.has(p.uid) ? " is-done" : ""}${this._silencedUid === p.uid ? " is-silenced-chip" : ""}">
                 <span>${votedSet.has(p.uid) ? "✅" : "⏳"}</span>
-                <span>${this._revealedMayorUid === p.uid ? "🎖️ " : ""}${escapeHtml(p.name)}</span>
+                <span>${this._revealedMayorUid === p.uid ? "🎖️ " : ""}${escapeHtml(p.name)}${this._silencedUid === p.uid ? ` <span class="mafia-silenced-badge">مكمّم 🤐</span>` : ""}</span>
               </div>
             `
               )
@@ -1984,6 +2730,10 @@
 
     _renderVoteResultHtml() {
       const vr = this.voteResult || { tally: [], voteBreakdown: [], skipVotes: 0 };
+      const hunterBanner =
+        vr.hunterShot && vr.hunterShot.message
+          ? `<div class="mafia-mayor-banner is-hunter-shot">${escapeHtml(vr.hunterShot.message)}</div>`
+          : "";
       return `
         <div class="mafia-stage mafia-center-stage is-day-theme">
           <div class="mafia-phase-pill is-vote">📊 نتائج تصويت اليوم ${this.roundNumber}</div>
@@ -1991,6 +2741,7 @@
             <h2 class="mafia-big-title">${escapeHtml(vr.headline || "")}</h2>
             <p class="mafia-big-sub">${escapeHtml(vr.subtitle || "")}</p>
           </div>
+          ${hunterBanner}
 
           <div class="mafia-votes-table">
             ${(vr.tally || [])
@@ -2035,11 +2786,23 @@
     _renderGameOverHtml() {
       const go = this.gameOverData || { players: [], timeline: [], highlights: {} };
       const themeClass =
-        go.winnerFaction === "mafia" ? "is-mafia-win" : go.winnerFaction === "jester" ? "is-jester-win" : "is-citizens-win";
+        go.winnerFaction === "mafia"
+          ? "is-mafia-win"
+          : go.winnerFaction === "jester" || go.winnerFaction === "serial_killer"
+            ? "is-jester-win"
+            : "is-citizens-win";
+      const winIcon =
+        go.winnerFaction === "mafia"
+          ? "🕵️🏆"
+          : go.winnerFaction === "jester"
+            ? "🃏🏆"
+            : go.winnerFaction === "serial_killer"
+              ? "🔪🏆"
+              : "🏘️🏆";
       return `
         <div class="mafia-stage mafia-gameover-stage ${themeClass}">
           <div class="mafia-gameover-hero">
-            <div class="mafia-winner-icon">${go.winnerFaction === "mafia" ? "🕵️🏆" : go.winnerFaction === "jester" ? "🃏🏆" : "🏘️🏆"}</div>
+            <div class="mafia-winner-icon">${winIcon}</div>
             <h2 class="mafia-big-title">${escapeHtml(go.title || "انتهت الجولة!")}</h2>
             <p class="mafia-big-sub">${escapeHtml(go.subtitle || "")}</p>
             ${go.closingEventText ? `<div class="mafia-closing-event">${escapeHtml(go.closingEventText)}</div>` : ""}
@@ -2097,7 +2860,12 @@
           <div class="mafia-roster-col">
             <h4>🟢 الأحياء (${alive.length})</h4>
             <div class="mafia-status-chips">
-              ${alive.map((p) => `<span class="mafia-status-chip is-alive-chip">${this._revealedMayorUid === p.uid ? "🎖️" : "👤"} ${escapeHtml(p.name)}</span>`).join("")}
+              ${alive
+                .map(
+                  (p) =>
+                    `<span class="mafia-status-chip is-alive-chip${this._silencedUid === p.uid ? " is-silenced-chip" : ""}">${this._revealedMayorUid === p.uid ? "🎖️" : "👤"} ${escapeHtml(p.name)}${this._silencedUid === p.uid ? ` <span class="mafia-silenced-badge">مكمّم 🤐</span>` : ""}</span>`
+                )
+                .join("")}
             </div>
           </div>
           ${
@@ -2170,14 +2938,23 @@
     addedList.forEach((item, idx) => {
       if (!item || typeof item !== "object") return;
       const id = String(item.id || `mafia_role_${idx + 1}`).trim();
-      if (!id || delMap[id] || out.some((x) => x.id === id)) return;
-      out.push({
+      if (!id || delMap[id]) return;
+      const normalized = {
         id,
         label: String(item.label || item.name || id).trim(),
         icon: String(item.icon || "🎭").trim(),
         team: String(item.team || "citizens").trim(),
         description: String(item.description || "").trim()
-      });
+      };
+      const existingIdx = out.findIndex((x) => x.id === id);
+      if (existingIdx >= 0) {
+        // دمج بيانات taaleelah-mafia.json المرفوعة مسبقاً في added فوق الدور الأساسي إن لم يكن معدّلاً في edited
+        if (!edMap[id]) {
+          out[existingIdx] = { ...out[existingIdx], ...normalized, id };
+        }
+        return;
+      }
+      out.push(normalized);
     });
     return out;
   }
@@ -2197,13 +2974,22 @@
     addedList.forEach((item, idx) => {
       if (!item || typeof item !== "object") return;
       const id = String(item.id || `mafia_sc_${idx + 1}`).trim();
-      if (!id || delMap[id] || out.some((x) => x.id === id)) return;
-      out.push({
+      if (!id || delMap[id]) return;
+      const normalized = {
         id,
         phase: String(item.phase || "night").trim(),
         title: String(item.title || id).trim(),
-        text: String(item.text || "").trim()
-      });
+        text: String(item.text || "").trim(),
+        eventType: String(item.eventType || item.event || item.outcome || "").trim()
+      };
+      const existingIdx = out.findIndex((x) => x.id === id);
+      if (existingIdx >= 0) {
+        if (!edMap[id]) {
+          out[existingIdx] = { ...out[existingIdx], ...normalized, id };
+        }
+        return;
+      }
+      out.push(normalized);
     });
     return out;
   }
@@ -2211,9 +2997,14 @@
   window.SeenJeemMafia = new MafiaController();
   window.SeenJeemMafiaEngine = {
     ROLE_META,
+    MAFIA_TEAM_ROLES,
     DEFAULT_SCENARIOS,
+    isMafiaTeamRole,
+    getRoleMeta,
     getResolvedRoles,
     getResolvedScenarios,
+    classifyDawnScenario,
+    pickNarratorScenario,
     getActiveRolesForGuide,
     getDefaultMafiaCount,
     getMaxAllowedMafia,

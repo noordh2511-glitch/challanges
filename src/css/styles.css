@@ -16975,6 +16975,91 @@ body.quick-player-mode {
   text-align: center;
   margin-bottom: 12px;
 }
+.mafia-mayor-banner.is-hunter-shot,
+.mp-mayor-banner.is-hunter-shot,
+.tv-mafia-mayor-banner.is-hunter-shot {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(239, 68, 68, 0.12));
+  border-color: rgba(244, 63, 94, 0.7);
+  color: #fecdd3;
+}
+.mafia-narrator-scenario-card,
+.mp-scenario-box {
+  width: 100%;
+  max-width: 720px;
+  margin: 8px auto 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(30, 41, 59, 0.55));
+  border: 1.5px solid rgba(167, 139, 250, 0.42);
+  text-align: center;
+}
+.mafia-narrator-scenario-head,
+.mp-scenario-title {
+  color: #ddd6fe;
+  font-weight: 900;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+.mafia-narrator-scenario-text,
+.mp-scenario-text {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.mafia-silenced-banner,
+.mp-silenced-banner {
+  width: 100%;
+  max-width: 720px;
+  margin: 6px auto 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.22), rgba(154, 52, 18, 0.14));
+  border: 1.5px solid rgba(251, 146, 60, 0.65);
+  color: #fed7aa;
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-align: center;
+}
+.mp-silenced-banner.is-me {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.28), rgba(234, 88, 12, 0.2));
+  border-color: rgba(248, 113, 113, 0.8);
+  color: #fee2e2;
+}
+.mafia-silenced-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.26);
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  color: #fed7aa;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+.mafia-status-chip.is-silenced-chip,
+.tv-bara-chip.is-silenced-chip {
+  border-color: rgba(251, 146, 60, 0.72) !important;
+}
+.mp-medium-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(139, 92, 246, 0.14);
+  border: 1.5px solid rgba(167, 139, 250, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mp-hunter-revenge-card {
+  border: 2px solid rgba(244, 63, 94, 0.75) !important;
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.22);
+}
+.team-neutral {
+  border-color: rgba(249, 115, 22, 0.55) !important;
+}
 .mafia-x2-badge {
   display: inline-flex;
   align-items: center;
@@ -17338,6 +17423,9 @@ body.quick-player-mode {
   margin: 0 auto;
   align-items: end;
 }
+.qr-bars-chart.is-two-options {
+  max-width: 320px;
+}
 .qr-bar-col {
   display: flex;
   flex-direction: column;
@@ -17664,6 +17752,13 @@ body.quick-player-mode {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px;
+}
+.qrp-options-grid.is-two-options {
+  gap: 14px;
+}
+.qrp-options-grid.is-two-options .qrp-opt-btn {
+  min-height: 78px;
+  font-size: 1.1rem;
 }
 .qrp-opt-btn {
   width: 100%;
