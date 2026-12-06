@@ -108,41 +108,96 @@
     }
   }
 
+  const VOICE_TIMER_OPTIONS = Object.freeze([30, 45, 60]);
+
+  function isAudioChallengeCategory(cat) {
+    if (!cat || typeof cat !== "object") return false;
+    const cid = String(cat.id || "").trim().toLowerCase();
+    const mode = String(cat.gameMode || "").trim().toLowerCase();
+    const grp = String(cat.group || cat.groupId || cat.mainCategory || "").trim().toLowerCase();
+    const vt = String(cat.visualType || "").trim().toLowerCase();
+    return (
+      mode === "audio_challenge" ||
+      mode === "audio-challenge" ||
+      grp === "audio_challenge" ||
+      grp === "audio-challenge" ||
+      vt === "audio" ||
+      cid.startsWith("aud-") ||
+      cid.startsWith("audio-")
+    );
+  }
+
+  function isTongueTwisterCategory(catId, catName = "") {
+    const cid = String(catId || "").trim().toLowerCase();
+    const cname = String(catName || "").trim();
+    return (
+      cid === "aud-tongue-twisters" ||
+      cid.includes("tongue-twister") ||
+      cid.includes("tongue_twister") ||
+      cname.includes("النطق السريع")
+    );
+  }
+
   function collectAudioQuestionsFromCategories(allCategories) {
     const cats = Array.isArray(allCategories) ? allCategories : [];
     const seenIds = new Set();
     const clips = [];
 
     cats.forEach((cat) => {
-      if (!cat || !Array.isArray(cat.questions)) return;
-      const catId = String(cat.id || cat.name || "audio");
-      const catName = String(cat.name || "تحدي صوتي");
-      const catIcon = String(cat.icon || "🎵");
+      if (!cat || cat.isActive === false || cat.archived === true || !Array.isArray(cat.questions)) return;
+      const catId = String(cat.id || cat.name || "audio").trim();
+      const catName = String(cat.name || "تحدي صوتي").trim();
+      const catIcon = String(cat.icon || "🎵").trim();
+      const catColor = String(cat.color || "#ec4899").trim();
+      const catCover = String(cat.coverPhoto || cat.coverImage || cat.image || "").trim();
+      const catDesc = String(cat.description || "").trim();
+      const dedicatedAudioCat = isAudioChallengeCategory(cat);
+      const tongueTwisterCat = isTongueTwisterCategory(catId, catName);
 
       cat.questions.forEach((q, idx) => {
-        if (!q || typeof q !== "object") return;
+        if (!q || typeof q !== "object" || q.disabled === true) return;
         const audioUrl = typeof q.audioUrl === "string" ? q.audioUrl.trim() : "";
-        const isAudio = q.visualType === "audio" || Boolean(audioUrl);
-        if (!isAudio || !audioUrl) return;
+        const qTextRaw = typeof q.question === "string" ? q.question.trim() : "";
+        const ansRaw = typeof q.answer === "string" ? q.answer.trim() : "";
+        const hasAudioFlag = String(q.visualType || "").trim().toLowerCase() === "audio" || Boolean(audioUrl);
+
+        // قبول جميع أسئلة فئات تحدي الصوت (حتى بدون audioUrl) + أي سؤال صوتي بـ audioUrl من أي فئة أخرى
+        if (dedicatedAudioCat) {
+          if (!qTextRaw && !ansRaw && !audioUrl) return;
+        } else {
+          if (!hasAudioFlag) return;
+          if (!audioUrl && !qTextRaw && !ansRaw) return;
+        }
 
         const id = String(q.id || `audio_${catId}_${idx}`);
         if (seenIds.has(id)) return;
         seenIds.add(id);
 
+        const isLiveVoice = !audioUrl;
         const startNum = Number(q.audioStart);
         const endNum = q.audioEnd !== null && q.audioEnd !== undefined && q.audioEnd !== "" ? Number(q.audioEnd) : null;
+        const parsedPts = Number(q.points);
+        const defaultPts = isLiveVoice ? 200 : 100;
+
         clips.push({
           id,
           source: "bank",
           isLocalFile: false,
+          challengeType: isLiveVoice ? "live-voice" : "audio-clip",
+          isLiveVoice,
+          isTongueTwister: tongueTwisterCat,
           categoryId: catId,
           categoryName: catName,
           categoryIcon: catIcon,
-          questionText: typeof q.question === "string" && q.question.trim() ? q.question.trim() : "استمع للمقطع الصوتي وحدّد الإجابة الصحيحة",
-          answer: String(q.answer || "—").trim(),
+          categoryColor: catColor,
+          categoryCoverPhoto: catCover,
+          categoryDescription: catDesc,
+          questionText: qTextRaw || (isLiveVoice ? "نفّذ التحدي الصوتي التالي أمام فريقك!" : "استمع للمقطع الصوتي وحدّد الإجابة الصحيحة"),
+          answer: ansRaw || "—",
+          hint: typeof q.hint === "string" ? q.hint.trim() : "",
           explanation: typeof q.explanation === "string" ? q.explanation.trim() : "",
           answerImage: typeof q.answerImage === "string" ? q.answerImage.trim() : "",
-          basePoints: Number.isFinite(Number(q.points)) && Number(q.points) > 0 ? Number(q.points) : 100,
+          basePoints: Number.isFinite(parsedPts) && parsedPts > 0 ? parsedPts : defaultPts,
           audioUrl,
           audioStart: Number.isFinite(startNum) && startNum >= 0 ? startNum : 0,
           audioEnd: endNum !== null && Number.isFinite(endNum) && endNum > (Number.isFinite(startNum) ? startNum : 0) ? endNum : null
@@ -154,6 +209,9 @@
   }
 
   function computeAvailablePoints(clip, playbackMode, progressiveStageLevel, standardPointRule = "fixed-100") {
+    if (clip && clip.isLiveVoice) {
+      return Number(clip.basePoints) > 0 ? Number(clip.basePoints) : 200;
+    }
     if (playbackMode === "progressive") {
       const stage = PROGRESSIVE_STAGES[Math.min(2, Math.max(0, Number(progressiveStageLevel) || 0))];
       return stage ? stage.points : 100;
@@ -186,6 +244,7 @@
       this.roundsOption = 10;
       this.playbackMode = "progressive";
       this.standardPointRule = "fixed-100";
+      this.voiceTimerSeconds = 45; // 30 | 45 | 60 (التحديات الصوتية الحية)
       this.localClips = [];
 
       // حالة الجلسة النشطة
@@ -193,8 +252,17 @@
       this.sessionTeams = [];
       this.sessionClips = [];
       this.currentIndex = 0;
+      this.activeTeamIdx = 0;
       this.progressiveStage = 0;
       this.hostPreviewAnswer = false;
+      this.secretPerformerRevealed = false;
+      this.teamHintRevealed = false;
+      this.voiceTimerRemaining = 45;
+      this.voiceTimerRunning = false;
+      this._voiceTimerInterval = null;
+      this._voiceTimerEndAtMs = 0;
+      this._voiceLastTickSec = null;
+      this._fallbackAudioCtx = null;
       this.roundAwardedTeamIdx = null;
       this.roundAwardedPoints = 0;
       this.roundHistory = [];
@@ -302,6 +370,7 @@
     close() {
       if (!this.modal) return;
       this.stopPlayback();
+      this._stopVoiceTimer();
       this.setFullDisplayMode(false);
       this.closeQuickRoom({ silent: true });
       this.revokeAllLocalObjectUrls();
@@ -370,12 +439,95 @@
       }
     }
 
-    _getAllBankClips() {
-      const cats =
+    _getAllAudioSourceCategories() {
+      const byId = new Map();
+      const pushCat = (cat) => {
+        if (!cat || typeof cat !== "object" || cat.isActive === false || cat.archived === true) return;
+        const cid = String(cat.id || cat.name || "").trim();
+        if (!cid) return;
+        const existing = byId.get(cid);
+        if (!existing) {
+          byId.set(cid, {
+            ...cat,
+            id: cid,
+            questions: Array.isArray(cat.questions) ? cat.questions.slice() : []
+          });
+        } else {
+          // دمج الأسئلة دون تكرار المعرّفات وتحديث البيانات الوصفية إن كانت أحدث
+          const seenQ = new Set(existing.questions.map((q) => q && q.id).filter(Boolean));
+          (Array.isArray(cat.questions) ? cat.questions : []).forEach((q) => {
+            if (!q || typeof q !== "object") return;
+            if (q.id && seenQ.has(q.id)) return;
+            if (q.id) seenQ.add(q.id);
+            existing.questions.push(q);
+          });
+          if (!existing.coverPhoto && (cat.coverPhoto || cat.coverImage || cat.image)) {
+            existing.coverPhoto = cat.coverPhoto || cat.coverImage || cat.image;
+          }
+          if (!existing.gameMode && cat.gameMode) existing.gameMode = cat.gameMode;
+        }
+      };
+
+      // 1) الفئات الموحدة من جسر التطبيق
+      const bridgeCats =
         window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
           ? window.SeenJeemHostBridge.getAllCategories()
           : [];
-      return collectAudioQuestionsFromCategories(cats);
+      (Array.isArray(bridgeCats) ? bridgeCats : []).forEach(pushCat);
+
+      // 2) كتالوج الاستوديو للعبة تحدي الصوت (يغطي Firebase Live Overrides و taaleelah-audio-challenge.json مباشرة)
+      if (
+        window.AlMaidanStudioAdapters &&
+        typeof window.AlMaidanStudioAdapters.loadGameCatalog === "function"
+      ) {
+        try {
+          const studioCat = window.AlMaidanStudioAdapters.loadGameCatalog("audio-challenge");
+          if (studioCat && Array.isArray(studioCat.categories)) {
+            studioCat.categories.forEach(pushCat);
+          }
+        } catch (_err) {}
+      }
+
+      // 3) طبقة أمان مباشرة من Firebase Live Overrides في AlMaidanPlatform
+      const platform = window.AlMaidanPlatform;
+      if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+        const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+        Object.keys(catOvMap).forEach((k) => {
+          const ov = catOvMap[k];
+          if (!ov || typeof ov !== "object" || ov.isActive === false || ov.archived === true) return;
+          const cid = String(ov.categoryId || k).trim();
+          const probe = {
+            id: cid,
+            name: String(ov.name || cid).trim(),
+            icon: String(ov.icon || "🎤").trim(),
+            color: String(ov.color || "#ec4899").trim(),
+            description: String(ov.description || "").trim(),
+            coverPhoto: String(ov.coverPhoto || ov.coverImage || ov.image || "").trim(),
+            group: String(ov.groupId || ov.group || ov.mainCategory || "").trim(),
+            gameMode: String(ov.gameMode || "").trim().toLowerCase(),
+            visualType: String(ov.visualType || "").trim().toLowerCase(),
+            questions: []
+          };
+          if (!isAudioChallengeCategory(probe)) return;
+          if (typeof platform.getAdminQuestionOverride === "function") {
+            const qOv = platform.getAdminQuestionOverride(cid);
+            if (qOv && Array.isArray(qOv.added)) {
+              const delMap = qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+              const edMap = qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+              probe.questions = qOv.added
+                .filter((q) => q && typeof q === "object" && !delMap[q.id])
+                .map((q) => (edMap[q.id] ? { ...q, ...edMap[q.id], id: q.id } : q));
+            }
+          }
+          pushCat(probe);
+        });
+      }
+
+      return Array.from(byId.values());
+    }
+
+    _getAllBankClips() {
+      return collectAudioQuestionsFromCategories(this._getAllAudioSourceCategories());
     }
 
     _getFilteredBankClips() {
@@ -386,6 +538,147 @@
         if (this.avoidPlayed && playedSet.has(c.id)) return false;
         return true;
       });
+    }
+
+    /* =========================================================
+       مؤقت التحدي الصوتي الحي (Web Audio API Tick آخر 5 ثوانٍ + Buzzer عند 0)
+       ========================================================= */
+    _playVoiceWebAudioTone({ freq = 880, freqEnd = null, duration = 0.07, type = "sine", volume = 0.1 } = {}) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!this._fallbackAudioCtx) this._fallbackAudioCtx = new AudioCtx();
+        const ctx = this._fallbackAudioCtx;
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (_err) {}
+    }
+
+    _playVoiceTickSfx() {
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTick === "function") {
+        window.SeenJeemAudio.playTick(true);
+        return;
+      }
+      this._playVoiceWebAudioTone({ freq: 920, duration: 0.065, type: "triangle", volume: 0.09 });
+    }
+
+    _playVoiceBuzzerSfx() {
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTimeUp === "function") {
+        window.SeenJeemAudio.playTimeUp();
+        return;
+      }
+      this._playVoiceWebAudioTone({ freq: 250, freqEnd: 155, duration: 0.36, type: "sawtooth", volume: 0.14 });
+    }
+
+    _stopVoiceTimer() {
+      if (this._voiceTimerInterval) {
+        clearInterval(this._voiceTimerInterval);
+        this._voiceTimerInterval = null;
+      }
+      this.voiceTimerRunning = false;
+      this._voiceLastTickSec = null;
+    }
+
+    _resetVoiceTimer(seconds = this.voiceTimerSeconds) {
+      this._stopVoiceTimer();
+      const secs = VOICE_TIMER_OPTIONS.includes(Number(seconds)) ? Number(seconds) : 45;
+      this.voiceTimerSeconds = secs;
+      this.voiceTimerRemaining = secs;
+      this._voiceTimerEndAtMs = 0;
+    }
+
+    _startVoiceTimer() {
+      if (this.voiceTimerRunning) return;
+      if (this.voiceTimerRemaining <= 0) {
+        this.voiceTimerRemaining = this.voiceTimerSeconds;
+      }
+      this.voiceTimerRunning = true;
+      this._voiceLastTickSec = null;
+      this._voiceTimerEndAtMs = Date.now() + this.voiceTimerRemaining * 1000;
+      this._updateLiveVoiceTimerDOM();
+
+      this._voiceTimerInterval = setInterval(() => {
+        const rem = Math.max(0, Math.ceil((this._voiceTimerEndAtMs - Date.now()) / 1000));
+        const changed = rem !== this.voiceTimerRemaining;
+        this.voiceTimerRemaining = rem;
+
+        if (changed && rem > 0 && rem <= 5 && rem !== this._voiceLastTickSec) {
+          this._voiceLastTickSec = rem;
+          this._playVoiceTickSfx();
+        }
+
+        this._updateLiveVoiceTimerDOM();
+
+        if (rem <= 0) {
+          this._stopVoiceTimer();
+          this._updateLiveVoiceTimerDOM();
+          this._playVoiceBuzzerSfx();
+          this._syncQuickRoom();
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+            window.SeenJeemHostBridge.broadcastTV();
+          }
+        }
+      }, 200);
+
+      this._syncQuickRoom();
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+        window.SeenJeemHostBridge.broadcastTV();
+      }
+    }
+
+    _pauseVoiceTimer() {
+      if (!this.voiceTimerRunning) return;
+      this.voiceTimerRemaining = Math.max(0, Math.ceil((this._voiceTimerEndAtMs - Date.now()) / 1000));
+      this._stopVoiceTimer();
+      this._updateLiveVoiceTimerDOM();
+      this._syncQuickRoom();
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+        window.SeenJeemHostBridge.broadcastTV();
+      }
+    }
+
+    _updateLiveVoiceTimerDOM() {
+      const rem = Math.max(0, Number(this.voiceTimerRemaining) || 0);
+      const total = Math.max(1, Number(this.voiceTimerSeconds) || 45);
+      const pct = Math.min(100, Math.max(0, Math.round((rem / total) * 100)));
+      const valEl = document.getElementById("ac-voice-timer-val");
+      if (valEl) {
+        valEl.textContent = formatMmSs(rem);
+        valEl.classList.toggle("is-urgent", rem > 0 && rem <= 5);
+        valEl.classList.toggle("is-expired", rem <= 0);
+      }
+      const barEl = document.getElementById("ac-voice-timer-bar");
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.classList.toggle("is-urgent", rem <= 5);
+      }
+      const statusEl = document.getElementById("ac-voice-timer-status");
+      if (statusEl) {
+        statusEl.textContent =
+          rem <= 0
+            ? "⏰ انتهى الوقت!"
+            : this.voiceTimerRunning
+              ? rem <= 5
+                ? "🔥 آخر 5 ثوانٍ!"
+                : "⏱️ المؤقت يعمل الآن..."
+              : "⏸️ المؤقت متوقف — اضغط تشغيل للبدء";
+      }
+      const btnStart = document.getElementById("ac-voice-timer-start");
+      const btnPause = document.getElementById("ac-voice-timer-pause");
+      if (btnStart) btnStart.hidden = Boolean(this.voiceTimerRunning);
+      if (btnPause) btnPause.hidden = !Boolean(this.voiceTimerRunning);
     }
 
     _getCurrentClip() {
@@ -645,15 +938,39 @@
           ? this.sessionTeams[this.roundAwardedTeamIdx].name
           : null;
 
+      const isLiveVoice = Boolean(clip && clip.isLiveVoice);
+      const isTongueTwister = Boolean(clip && clip.isTongueTwister);
+      const activeTeam =
+        !this.freePlay && this.sessionTeams[this.activeTeamIdx] ? this.sessionTeams[this.activeTeamIdx] : null;
+
       return {
         gameType: "audio",
         phase: this.phase,
+        isLiveVoice,
+        isTongueTwister,
         roundNumber: this.currentIndex + 1,
         totalRounds: this.sessionClips.length,
         roundId: this.quickRoom.buzzer.roundId || `ac_${this.currentIndex}`,
         category: clip ? clip.categoryName : "تحدي الصوت",
+        categoryName: clip ? clip.categoryName : "تحدي الصوت",
         categoryIcon: clip ? clip.categoryIcon : "🎵",
+        categoryColor: clip ? clip.categoryColor || "#ec4899" : "#ec4899",
         questionText: clip ? clip.questionText : "استمع للمقطع الصوتي واضغط الجرس!",
+        publicChallengeText: isLiveVoice && isTongueTwister && clip ? clip.answer : null,
+        revealedHint: isLiveVoice && this.teamHintRevealed && clip && clip.hint ? clip.hint : null,
+        voiceTimer: isLiveVoice
+          ? {
+              totalSeconds: this.voiceTimerSeconds,
+              remainingSeconds: this.voiceTimerRemaining,
+              running: this.voiceTimerRunning
+            }
+          : null,
+        activeTeamIdx: this.activeTeamIdx,
+        activeTeamName: activeTeam ? activeTeam.name : null,
+        currentPoints: this._getCurrentPoints(),
+        playbackMode: this.playbackMode,
+        progressiveStage: this.progressiveStage,
+        audioState: this.audioStatus,
         freePlay: this.freePlay,
         teams: this._getActiveTeamsList(),
         judgeUid: this.quickRoom.judgeUid || "",
@@ -676,8 +993,18 @@
         revealedAnswer: isRevealed && clip ? clip.answer : null,
         revealedExplanation: isRevealed && clip ? clip.explanation : null,
         revealedAnswerImage: isRevealed && clip && clip.answerImage ? clip.answerImage : null,
+        roundAwardedTeamIdx: this.roundAwardedTeamIdx,
         roundAwardedTeamName: awardedTeam,
         roundAwardedPoints: isRevealed ? this.roundAwardedPoints : 0,
+        summary:
+          this.phase === "summary"
+            ? {
+                totalPlayed: this.sessionClips.length,
+                isDraw,
+                winnerName: (ranked[0] && ranked[0].name) || "—",
+                standings: ranked
+              }
+            : null,
         winnerTitle:
           this.phase === "summary"
             ? this.freePlay
@@ -840,6 +1167,7 @@
         });
       }
       this.currentIndex = 0;
+      this.activeTeamIdx = 0;
       this.roundHistory = [];
       this.undoStack = [];
       this.qrDrawerVisible = false;
@@ -849,25 +1177,97 @@
 
     _enterRound(index) {
       this.stopPlayback();
+      this._stopVoiceTimer();
       this.currentIndex = index;
       this.phase = "playing";
       this.progressiveStage = 0;
       this.hostPreviewAnswer = false;
+      this.secretPerformerRevealed = false;
+      this.teamHintRevealed = false;
       this.roundAwardedTeamIdx = null;
       this.roundAwardedPoints = 0;
 
       const clip = this._getCurrentClip();
-      if (clip && window.SeenJeemAudioChallenge) {
+      if (clip && !clip.isLiveVoice && clip.audioUrl && window.SeenJeemAudioChallenge) {
         window.SeenJeemAudioChallenge.load(clip.audioUrl, {
           start: clip.audioStart,
           end: clip.audioEnd,
           questionId: clip.id
         });
+      } else if (clip && clip.isLiveVoice) {
+        this._resetVoiceTimer(this.voiceTimerSeconds);
       }
 
       this._openRoundBuzzer();
       this._render();
       this._syncQuickRoom();
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+        window.SeenJeemHostBridge.broadcastTV();
+      }
+    }
+
+    _advanceActiveTeam() {
+      if (!this.freePlay && this.sessionTeams.length > 0) {
+        this.activeTeamIdx = (this.activeTeamIdx + 1) % this.sessionTeams.length;
+      }
+    }
+
+    awardLiveVoiceSuccess(explicitTeamIdx = null) {
+      if (this.phase !== "playing" && this.phase !== "revealed") return;
+      const clip = this._getCurrentClip();
+      if (!clip) return;
+
+      this._pushUndoSnapshot();
+      this._stopVoiceTimer();
+      this.stopPlayback();
+      this._lockRoundBuzzer();
+
+      const pts = this._getCurrentPoints();
+      const targetIdx =
+        Number.isInteger(explicitTeamIdx) && this.sessionTeams[explicitTeamIdx]
+          ? explicitTeamIdx
+          : !this.freePlay && this.sessionTeams[this.activeTeamIdx]
+            ? this.activeTeamIdx
+            : null;
+
+      if (!this.freePlay && targetIdx !== null && this.sessionTeams[targetIdx]) {
+        this.sessionTeams[targetIdx].score += pts;
+        this.sessionTeams[targetIdx].correctCount += 1;
+        this.roundAwardedTeamIdx = targetIdx;
+        this.roundAwardedPoints = pts;
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playScore === "function") {
+          window.SeenJeemAudio.playScore(true);
+        }
+        this._toast(`✅ أحسنت يا ${this.sessionTeams[targetIdx].name}! (+${pts} نقطة)`, "success");
+      } else {
+        this.roundAwardedTeamIdx = null;
+        this.roundAwardedPoints = 0;
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playScore === "function") {
+          window.SeenJeemAudio.playScore(true);
+        }
+        this._toast("✅ تم تنفيذ التحدي بنجاح!", "success");
+      }
+
+      markClipPlayedInHistory(clip.id);
+      this._recordRoundOutcome(clip, this.roundAwardedTeamIdx, this.roundAwardedPoints);
+      this._advanceActiveTeam();
+      this.nextRound();
+    }
+
+    skipLiveVoiceRound() {
+      if (this.phase !== "playing" && this.phase !== "revealed") return;
+      const clip = this._getCurrentClip();
+      this._pushUndoSnapshot();
+      this._stopVoiceTimer();
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playNoScore === "function") {
+        window.SeenJeemAudio.playNoScore();
+      }
+      if (clip) {
+        markClipPlayedInHistory(clip.id);
+        this._recordRoundOutcome(clip, null, 0);
+      }
+      this._advanceActiveTeam();
+      this.nextRound();
     }
 
     setProgressiveStage(level, autoPlay = true) {
@@ -959,6 +1359,7 @@
 
     nextRound() {
       this.stopPlayback();
+      this._stopVoiceTimer();
       if (this.currentIndex + 1 < this.sessionClips.length) {
         this._enterRound(this.currentIndex + 1);
       } else {
@@ -968,6 +1369,7 @@
 
     _enterSummary() {
       this.stopPlayback();
+      this._stopVoiceTimer();
       this._lockRoundBuzzer();
       this.phase = "summary";
       if (typeof window.trackEvent === "function") {
@@ -981,6 +1383,9 @@
       }
       this._render();
       this._syncQuickRoom();
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+        window.SeenJeemHostBridge.broadcastTV();
+      }
     }
 
     _recordRoundOutcome(clip, teamIdx, points) {
@@ -1002,6 +1407,7 @@
       this.undoStack.push({
         phase: this.phase,
         currentIndex: this.currentIndex,
+        activeTeamIdx: this.activeTeamIdx,
         progressiveStage: this.progressiveStage,
         roundAwardedTeamIdx: this.roundAwardedTeamIdx,
         roundAwardedPoints: this.roundAwardedPoints,
@@ -1015,13 +1421,18 @@
       if (this.undoStack.length === 0) return;
       const snap = this.undoStack.pop();
       this.stopPlayback();
+      this._stopVoiceTimer();
       this.phase = snap.phase;
       this.currentIndex = snap.currentIndex;
+      this.activeTeamIdx = Number.isInteger(snap.activeTeamIdx) ? snap.activeTeamIdx : 0;
       this.progressiveStage = snap.progressiveStage;
       this.roundAwardedTeamIdx = snap.roundAwardedTeamIdx;
       this.roundAwardedPoints = snap.roundAwardedPoints;
       this.sessionTeams = snap.sessionTeams;
       this.roundHistory = snap.roundHistory;
+      this.secretPerformerRevealed = false;
+      this.teamHintRevealed = false;
+      this._resetVoiceTimer(this.voiceTimerSeconds);
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playUndo === "function") {
         window.SeenJeemAudio.playUndo();
       }
@@ -1043,6 +1454,65 @@
         case "tab":
           this.sourceTab = btn.dataset.val === "local" ? "local" : "bank";
           this._render();
+          break;
+        case "select-category":
+          this.selectedCategoryId = btn.dataset.catId || "all";
+          this._render();
+          break;
+        case "set-voice-timer": {
+          const secs = Number(btn.dataset.val);
+          if (VOICE_TIMER_OPTIONS.includes(secs)) {
+            this._resetVoiceTimer(secs);
+            this._render();
+            this._syncQuickRoom();
+            if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+              window.SeenJeemHostBridge.broadcastTV();
+            }
+          }
+          break;
+        }
+        case "voice-timer-start":
+          this._startVoiceTimer();
+          break;
+        case "voice-timer-pause":
+          this._pauseVoiceTimer();
+          break;
+        case "voice-timer-reset":
+          this._resetVoiceTimer(this.voiceTimerSeconds);
+          this._updateLiveVoiceTimerDOM();
+          this._syncQuickRoom();
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+            window.SeenJeemHostBridge.broadcastTV();
+          }
+          break;
+        case "toggle-secret-performer":
+          this.secretPerformerRevealed = !this.secretPerformerRevealed;
+          this._render();
+          break;
+        case "toggle-team-hint":
+          this.teamHintRevealed = !this.teamHintRevealed;
+          this._render();
+          this._syncQuickRoom();
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+            window.SeenJeemHostBridge.broadcastTV();
+          }
+          break;
+        case "set-active-team": {
+          const idx = Number(btn.dataset.teamIdx);
+          if (!this.freePlay && Number.isInteger(idx) && this.sessionTeams[idx]) {
+            this.activeTeamIdx = idx;
+            this._render();
+            this._syncQuickRoom();
+          }
+          break;
+        }
+        case "voice-correct":
+          this.awardLiveVoiceSuccess(
+            btn.dataset.teamIdx !== undefined ? Number(btn.dataset.teamIdx) : null
+          );
+          break;
+        case "voice-skip":
+          this.skipLiveVoiceRound();
           break;
         case "open-pack-builder":
           this.close();
@@ -1176,6 +1646,7 @@
           break;
         case "new-session":
           this.stopPlayback();
+          this._stopVoiceTimer();
           this.phase = "setup";
           this._render();
           this._syncQuickRoom();
@@ -1379,21 +1850,43 @@
       const catMap = new Map();
       allBank.forEach((c) => {
         if (!catMap.has(c.categoryId)) {
-          catMap.set(c.categoryId, { id: c.categoryId, name: c.categoryName, icon: c.categoryIcon, count: 0 });
+          catMap.set(c.categoryId, {
+            id: c.categoryId,
+            name: c.categoryName,
+            icon: c.categoryIcon,
+            color: c.categoryColor || "#ec4899",
+            coverPhoto: c.categoryCoverPhoto || "",
+            description: c.categoryDescription || "",
+            count: 0,
+            liveCount: 0,
+            clipCount: 0
+          });
         }
-        catMap.get(c.categoryId).count += 1;
+        const entry = catMap.get(c.categoryId);
+        entry.count += 1;
+        if (c.isLiveVoice) entry.liveCount += 1;
+        else entry.clipCount += 1;
       });
 
-      const activePoolCount = this.sourceTab === "local" ? this.localClips.length : filteredBank.length;
+      // إن كانت الفئة المختارة سابقاً لم تعد موجودة، نعود تلقائياً إلى "الكل"
+      if (this.selectedCategoryId !== "all" && !catMap.has(this.selectedCategoryId)) {
+        this.selectedCategoryId = "all";
+      }
+
+      const activePool = this.sourceTab === "local" ? this.localClips : filteredBank;
+      const activePoolCount = activePool.length;
+      const poolHasLiveVoice = this.sourceTab === "bank" && activePool.some((c) => c.isLiveVoice);
+      const poolHasAudioClips = this.sourceTab === "local" || activePool.some((c) => !c.isLiveVoice);
+      const catList = Array.from(catMap.values());
 
       return `
         <div class="ac-stage">
           ${this._renderSetupQrSectionHtml()}
 
-          <!-- تبويبا اختيار مصدر المقاطع -->
+          <!-- تبويبا اختيار مصدر التحدي (الفئات والتحديات الحية / ملفات جهازك أوفلاين) -->
           <div class="ac-source-tabs" role="tablist">
             <button type="button" class="ac-tab-btn${this.sourceTab === "bank" ? " active" : ""}" data-ac-act="tab" data-val="bank">
-              📚 مكتبة الأسئلة والفئات الخاصة (${allBank.length} مقطع)
+              🎤 التحديات الصوتية والمكتبة (${allBank.length})
             </button>
             <button type="button" class="ac-tab-btn${this.sourceTab === "local" ? " active" : ""}" data-ac-act="tab" data-val="local">
               📂 جولة سريعة من ملفات جهازك (أوفلاين) (${this.localClips.length})
@@ -1408,7 +1901,7 @@
                     <div class="ac-empty-box">
                       <div class="ac-empty-icon">🎵</div>
                       <h3>لا توجد مقاطع صوتية في المكتبة أو الفئات الخاصة بعد</h3>
-                      <p>يمكنك إضافة أسئلة صوتية في «فئاتي الخاصة»، أو اختيار ملفات صوتية من جهازك مباشرة!</p>
+                      <p>يمكنك إضافة تحديات أو مقاطع صوتية في «فئاتي الخاصة» أو استوديو الإدارة، أو اختيار ملفات صوتية من جهازك مباشرة!</p>
                       <div class="ac-empty-actions">
                         <button type="button" class="btn btn-amber btn-md" data-ac-act="open-pack-builder">
                           ✨ إضافة مقاطع في فئاتي الخاصة
@@ -1421,27 +1914,63 @@
                   `
                   : `
                     <div class="bank-section-header">
-                      <h3 class="bank-section-title">🎧 المقاطع المتاحة للعب الآن</h3>
+                      <h3 class="bank-section-title">🎤 اختر فئة التحدي الصوتي</h3>
                       <span class="bank-count-pill">${filteredBank.length} متاح من ${allBank.length}</span>
                     </div>
+
+                    <div class="ac-cat-cards-grid" role="radiogroup" aria-label="فئات تحدي الصوت">
+                      <button type="button" class="ac-cat-card${this.selectedCategoryId === "all" ? " active" : ""}" data-ac-act="select-category" data-cat-id="all" style="--ac-cat-color:#f59e0b">
+                        <div class="ac-cat-card-body">
+                          <div class="ac-cat-card-top">
+                            <span class="ac-cat-card-icon">🎲</span>
+                            <span class="ac-cat-card-count">${allBank.length} تحدي</span>
+                          </div>
+                          <strong class="ac-cat-card-name">الكل عشوائياً</strong>
+                          <span class="ac-cat-card-meta">تشكيلة من جميع فئات تحدي الصوت (${catList.length} فئة)</span>
+                        </div>
+                      </button>
+
+                      ${catList
+                        .map((c) => {
+                          const kindBadge =
+                            c.liveCount > 0 && c.clipCount > 0
+                              ? "🎤🎧 مختلط"
+                              : c.liveCount > 0
+                                ? "🎤 تحدي صوتي حي"
+                                : "🎧 مقاطع صوتية";
+                          return `
+                            <button type="button" class="ac-cat-card${this.selectedCategoryId === c.id ? " active" : ""}" data-ac-act="select-category" data-cat-id="${escapeHtml(c.id)}" style="--ac-cat-color:${escapeHtml(c.color)}">
+                              ${
+                                c.coverPhoto
+                                  ? `<div class="ac-cat-card-cover"><img src="${escapeHtml(c.coverPhoto)}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="this.parentElement.hidden=true;" /></div>`
+                                  : ""
+                              }
+                              <div class="ac-cat-card-body">
+                                <div class="ac-cat-card-top">
+                                  <span class="ac-cat-card-icon">${escapeHtml(c.icon)}</span>
+                                  <span class="ac-cat-card-count">${c.count} سؤال</span>
+                                </div>
+                                <strong class="ac-cat-card-name">${escapeHtml(c.name)}</strong>
+                                <span class="ac-cat-card-meta">${kindBadge}</span>
+                              </div>
+                            </button>
+                          `;
+                        })
+                        .join("")}
+                    </div>
+
                     <div class="ac-bank-filters">
-                      <select id="ac-cat-select" class="text-input ac-cat-select" aria-label="تصفية حسب الفئة">
-                        <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>🎲 الكل عشوائياً (${allBank.length})</option>
-                        ${Array.from(catMap.values())
-                          .map(
-                            (c) =>
-                              `<option value="${escapeHtml(c.id)}"${this.selectedCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.count})</option>`
-                          )
-                          .join("")}
-                      </select>
                       <button type="button" class="tactical-opt-btn${this.avoidPlayed ? " active" : ""}" data-ac-act="toggle-avoid-played">
-                        ${this.avoidPlayed ? "✅" : "⬜"} تجنّب المقاطع الملعوبة سابقاً
+                        ${this.avoidPlayed ? "✅" : "⬜"} تجنّب التحديات الملعوبة سابقاً
                       </button>
                       ${
                         playedCount > 0
                           ? `<button type="button" class="btn btn-ghost btn-xs" data-ac-act="reset-history">🔄 تصفير السجل (${playedCount})</button>`
                           : ""
                       }
+                      <button type="button" class="btn btn-ghost btn-xs" data-ac-act="tab" data-val="local">
+                        📂 تشغيل ملفات صوتية من جهازك الآن
+                      </button>
                     </div>
                   `
                 : `
@@ -1529,19 +2058,39 @@
                     .join("")}
                 </div>
 
-                <span class="mafia-cfg-label" style="margin-top:8px">🎚️ نمط التشغيل والنقاط:</span>
-                <div class="tactical-pills-row">
-                  <button type="button" class="tactical-opt-btn${this.playbackMode === "progressive" ? " active" : ""}" data-ac-act="set-mode" data-val="progressive">🔥 تدرّج زمني (3ث=+300 • 7ث=+200 • كامل=+100)</button>
-                  <button type="button" class="tactical-opt-btn${this.playbackMode === "standard" ? " active" : ""}" data-ac-act="set-mode" data-val="standard">🎵 قياسي (نقاط ثابتة + لمحة 5ث)</button>
-                </div>
+                ${
+                  poolHasLiveVoice
+                    ? `
+                      <span class="mafia-cfg-label" style="margin-top:8px">⏱️ مؤقت التحديات الصوتية الحية:</span>
+                      <div class="tactical-pills-row">
+                        ${VOICE_TIMER_OPTIONS.map(
+                          (secs) =>
+                            `<button type="button" class="tactical-opt-btn${this.voiceTimerSeconds === secs ? " active" : ""}" data-ac-act="set-voice-timer" data-val="${secs}">${secs} ثانية${secs === 45 ? " (افتراضي)" : ""}</button>`
+                        ).join("")}
+                      </div>
+                    `
+                    : ""
+                }
 
                 ${
-                  this.playbackMode === "standard"
+                  poolHasAudioClips
                     ? `
+                      <span class="mafia-cfg-label" style="margin-top:8px">🎚️ نمط تشغيل المقاطع الصوتية:</span>
                       <div class="tactical-pills-row">
-                        <button type="button" class="tactical-opt-btn${this.standardPointRule === "fixed-100" ? " active" : ""}" data-ac-act="set-std-pts" data-val="fixed-100">+100 ثابتة</button>
-                        <button type="button" class="tactical-opt-btn${this.standardPointRule === "question-points" ? " active" : ""}" data-ac-act="set-std-pts" data-val="question-points">نقاط السؤال الأصلية</button>
+                        <button type="button" class="tactical-opt-btn${this.playbackMode === "progressive" ? " active" : ""}" data-ac-act="set-mode" data-val="progressive">🔥 تدرّج زمني (3ث=+300 • 7ث=+200 • كامل=+100)</button>
+                        <button type="button" class="tactical-opt-btn${this.playbackMode === "standard" ? " active" : ""}" data-ac-act="set-mode" data-val="standard">🎵 قياسي (نقاط ثابتة + لمحة 5ث)</button>
                       </div>
+
+                      ${
+                        this.playbackMode === "standard"
+                          ? `
+                            <div class="tactical-pills-row">
+                              <button type="button" class="tactical-opt-btn${this.standardPointRule === "fixed-100" ? " active" : ""}" data-ac-act="set-std-pts" data-val="fixed-100">+100 ثابتة</button>
+                              <button type="button" class="tactical-opt-btn${this.standardPointRule === "question-points" ? " active" : ""}" data-ac-act="set-std-pts" data-val="question-points">نقاط السؤال الأصلية</button>
+                            </div>
+                          `
+                          : ""
+                      }
                     `
                     : ""
                 }
@@ -1551,7 +2100,7 @@
 
           <div class="mafia-setup-footer qg-setup-footer-row">
             <button type="button" class="btn btn-primary btn-lg mafia-start-btn" data-ac-act="start-session" ${activePoolCount === 0 ? "disabled" : ""}>
-              🎵 ابدأ تحدي الصوت (${activePoolCount} مقطع متاح)
+              ${poolHasLiveVoice && !poolHasAudioClips ? "🎤 ابدأ التحدي الصوتي الحي" : "🎵 ابدأ تحدي الصوت"} (${activePoolCount} متاح)
             </button>
             <button type="button" class="btn btn-secondary btn-md" data-ac-act="start-offline" ${activePoolCount === 0 ? "disabled" : ""}>
               ▶️ بدء اللعب مباشرة بدون هواتف
@@ -1564,6 +2113,167 @@
     _renderRoundHtml() {
       const clip = this._getCurrentClip();
       if (!clip) return "";
+      if (clip.isLiveVoice) {
+        return this._renderLiveVoiceRoundHtml(clip);
+      }
+      return this._renderAudioClipRoundHtml(clip);
+    }
+
+    _renderLiveVoiceRoundHtml(clip) {
+      const pts = this._getCurrentPoints();
+      const activeTeam =
+        !this.freePlay && this.sessionTeams[this.activeTeamIdx] ? this.sessionTeams[this.activeTeamIdx] : null;
+      const rem = Math.max(0, Number(this.voiceTimerRemaining) || 0);
+      const total = Math.max(1, Number(this.voiceTimerSeconds) || 45);
+      const pct = Math.min(100, Math.max(0, Math.round((rem / total) * 100)));
+      const catColor = clip.categoryColor || "#ec4899";
+
+      return `
+        <div class="ac-stage ac-round-stage ac-live-voice-stage">
+          ${this._renderMidgameQrDrawerHtml()}
+
+          <!-- ترويسة الجولة الحية (الفئة + النقاط + رقم الجولة) -->
+          <div class="ac-round-top">
+            <span class="mafia-phase-pill">🎤 الجولة ${this.currentIndex + 1} / ${this.sessionClips.length}</span>
+            <span class="ac-live-cat-badge" style="border-color:${escapeHtml(catColor)}; color:${escapeHtml(catColor)}">
+              <span>${escapeHtml(clip.categoryIcon)}</span>
+              <strong>${escapeHtml(clip.categoryName)}</strong>
+            </span>
+            <span class="ac-points-live-pill">⭐ <strong>${pts}</strong> نقطة</span>
+          </div>
+
+          <!-- شريط نقاط الفرق مع إبراز الفريق النشط (وإمكانية النقر لتبديل الدور) -->
+          ${
+            !this.freePlay && this.sessionTeams.length > 0
+              ? `
+                <div class="ac-scoreboard-strip">
+                  ${this.sessionTeams
+                    .map(
+                      (t, idx) => `
+                    <button type="button" class="ac-score-card ac-score-card-btn${this.activeTeamIdx === idx ? " is-active-turn" : ""}" data-ac-act="set-active-team" data-team-idx="${idx}" style="border-color:${escapeHtml(t.color)}" title="انقر لتحديد دور هذا الفريق">
+                      <span class="ac-team-dot" style="background:${escapeHtml(t.color)}"></span>
+                      <span class="ac-score-name">${this.activeTeamIdx === idx ? "🎯 " : ""}${escapeHtml(t.name)}</span>
+                      <strong class="ac-score-val">${t.score}</strong>
+                    </button>
+                  `
+                    )
+                    .join("")}
+                </div>
+                ${
+                  activeTeam
+                    ? `<div class="ac-active-turn-banner" style="border-color:${escapeHtml(activeTeam.color)}">🎯 الدور الآن لفريق: <strong style="color:${escapeHtml(activeTeam.color)}">${escapeHtml(activeTeam.name)}</strong></div>`
+                    : ""
+                }
+              `
+              : ""
+          }
+
+          <!-- بطاقة التحدي الصوتي الحي -->
+          <div class="ac-live-hero-card" style="--ac-cat-color:${escapeHtml(catColor)}">
+            <div class="ac-live-instruction-eyebrow">
+              ${clip.isTongueTwister ? "🗣️ تحدي النطق السريع (اقرأها 3 مرات بأقصى سرعة!)" : "🎭 تعليمات التحدي الصوتي الحي"}
+            </div>
+            <h2 class="ac-live-question-text">${escapeHtml(clip.questionText)}</h2>
+
+            ${
+              clip.isTongueTwister
+                ? `
+                  <!-- في فئة النطق السريع يظهر النص مباشرة على الشاشة ليقرأه المؤدي 3 مرات بسرعة -->
+                  <div class="ac-tongue-twister-box">
+                    <div class="ac-tongue-twister-label">📢 الجملة المطلوب قراءتها 3 مرات بسرعة:</div>
+                    <div class="ac-tongue-twister-phrase">${escapeHtml(clip.answer)}</div>
+                    ${clip.explanation ? `<p class="ac-performer-guide">💡 ${escapeHtml(clip.explanation)}</p>` : ""}
+                  </div>
+                `
+                : `
+                  <!-- زر إظهار التحدي سراً للمؤدي فقط -->
+                  <div class="ac-performer-secret-area">
+                    <button type="button" class="btn ${this.secretPerformerRevealed ? "btn-amber" : "btn-gold-outline"} btn-md ac-secret-toggle-btn" data-ac-act="toggle-secret-performer">
+                      ${this.secretPerformerRevealed ? "🔒 إخفاء التحدي عن الشاشة" : "👁️ إظهار التحدي سراً للمؤدي"}
+                    </button>
+                    ${
+                      this.secretPerformerRevealed
+                        ? `
+                          <div class="ac-performer-secret-card">
+                            <div class="ac-performer-secret-warn">🤫 للمؤدي فقط — لا تنظروا للشاشة يا فريق!</div>
+                            <div class="ac-performer-secret-answer">${escapeHtml(clip.answer)}</div>
+                            ${
+                              clip.explanation
+                                ? `<div class="ac-performer-guide"><strong>🎬 دليل الأداء:</strong> ${escapeHtml(clip.explanation)}</div>`
+                                : ""
+                            }
+                          </div>
+                        `
+                        : `<p class="ac-secret-hint-note">اضغط الزر أعلاه عندما يكون المؤدي وحده ينظر إلى الشاشة.</p>`
+                    }
+                  </div>
+                `
+            }
+
+            ${
+              clip.hint
+                ? `
+                  <div class="ac-team-hint-area">
+                    <button type="button" class="btn btn-secondary btn-sm" data-ac-act="toggle-team-hint">
+                      ${this.teamHintRevealed ? "🙈 إخفاء التلميح" : "💡 عرض التلميح للفريق"}
+                    </button>
+                    ${
+                      this.teamHintRevealed
+                        ? `<div class="ac-team-hint-box"><strong>💡 تلميح للفريق:</strong> ${escapeHtml(clip.hint)}</div>`
+                        : ""
+                    }
+                  </div>
+                `
+                : ""
+            }
+          </div>
+
+          <!-- المؤقت التنازلي المدمج مع Web Audio API (آخر 5 ثوانٍ + جرس النهاية) -->
+          <div class="ac-voice-timer-card">
+            <div class="ac-voice-timer-top">
+              <div id="ac-voice-timer-val" class="ac-voice-timer-val${rem > 0 && rem <= 5 ? " is-urgent" : ""}${rem <= 0 ? " is-expired" : ""}">${formatMmSs(rem)}</div>
+              <div class="ac-voice-timer-controls">
+                <button type="button" id="ac-voice-timer-start" class="btn btn-primary btn-sm" data-ac-act="voice-timer-start" ${this.voiceTimerRunning ? "hidden" : ""}>▶️ تشغيل المؤقت</button>
+                <button type="button" id="ac-voice-timer-pause" class="btn btn-amber btn-sm" data-ac-act="voice-timer-pause" ${!this.voiceTimerRunning ? "hidden" : ""}>⏸️ إيقاف مؤقت</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ac-act="voice-timer-reset">🔄 إعادة</button>
+              </div>
+              <div class="ac-voice-timer-presets">
+                ${VOICE_TIMER_OPTIONS.map(
+                  (secs) =>
+                    `<button type="button" class="tactical-opt-btn${this.voiceTimerSeconds === secs ? " active" : ""}" data-ac-act="set-voice-timer" data-val="${secs}">${secs}ث</button>`
+                ).join("")}
+              </div>
+            </div>
+            <div class="ac-voice-timer-track">
+              <div id="ac-voice-timer-bar" class="ac-voice-timer-bar${rem <= 5 ? " is-urgent" : ""}" style="width:${pct}%"></div>
+            </div>
+            <div id="ac-voice-timer-status" class="ac-voice-timer-status">
+              ${rem <= 0 ? "⏰ انتهى الوقت!" : this.voiceTimerRunning ? "⏱️ المؤقت يعمل الآن..." : "⏸️ اضغط «تشغيل المؤقت» عند بدء المؤدي"}
+            </div>
+          </div>
+
+          <!-- أزرار التحكيم والانتقال -->
+          <div class="ac-voice-judge-actions">
+            <button type="button" class="btn btn-steal-win btn-lg ac-voice-primary-btn" data-ac-act="voice-correct">
+              ${
+                activeTeam
+                  ? `✅ أجاب الفريق صح (+${pts} نقطة لـ ${escapeHtml(activeTeam.name)})`
+                  : `✅ أجاب الفريق صح (+${pts} نقطة)`
+              }
+            </button>
+            <button type="button" class="btn btn-danger-outline btn-lg ac-voice-skip-btn" data-ac-act="voice-skip">
+              ⏭️ تخطي / لم ينجح
+            </button>
+          </div>
+
+          <div class="ac-bottom-controls">
+            <button type="button" class="btn btn-secondary btn-sm" data-ac-act="undo" ${this.undoStack.length === 0 ? "disabled" : ""}>↩️ تراجع عن آخر جولة</button>
+          </div>
+        </div>
+      `;
+    }
+
+    _renderAudioClipRoundHtml(clip) {
       const isRevealed = this.phase === "revealed";
       const pts = this._getCurrentPoints();
       const st = this.audioStatus || {};
@@ -1807,6 +2517,9 @@
   window.SeenJeemAudioChallengeModeUtils = {
     HISTORY_STORAGE_KEY,
     PROGRESSIVE_STAGES,
+    VOICE_TIMER_OPTIONS,
+    isAudioChallengeCategory,
+    isTongueTwisterCategory,
     extractAnswerFromFilename,
     loadPlayedHistoryIds,
     savePlayedHistoryIds,

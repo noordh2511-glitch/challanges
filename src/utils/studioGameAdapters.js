@@ -1319,10 +1319,21 @@
     if (game.id === "audio-challenge") {
       const audioCats = [];
       full.categories.forEach((c) => {
-        const audioQs = (c.questions || []).filter(
-          (q) => q && (String(q.visualType || "").toLowerCase() === "audio" || Boolean(q.audioUrl))
-        );
-        if (audioQs.length > 0 || c.gameMode === "audio_challenge" || String(c.visualType || "").toLowerCase() === "audio") {
+        const cid = String(c.id || "").trim().toLowerCase();
+        const cMode = String(c.gameMode || "").trim().toLowerCase();
+        const cGroup = String(c.group || c.groupId || "").trim().toLowerCase();
+        const isDedicatedAudioCat =
+          cMode === "audio_challenge" ||
+          cMode === "audio-challenge" ||
+          cGroup === "audio_challenge" ||
+          cGroup === "audio-challenge" ||
+          String(c.visualType || "").toLowerCase() === "audio" ||
+          cid.startsWith("aud-") ||
+          cid.startsWith("audio-");
+        const audioQs = isDedicatedAudioCat
+          ? (c.questions || []).filter((q) => q && typeof q === "object" && q.disabled !== true && (String(q.question || "").trim() || String(q.answer || "").trim() || Boolean(q.audioUrl)))
+          : (c.questions || []).filter((q) => q && (String(q.visualType || "").toLowerCase() === "audio" || Boolean(q.audioUrl)));
+        if (audioQs.length > 0 || isDedicatedAudioCat) {
           audioCats.push({ ...c, questions: audioQs, _health: computeCategoryHealth({ ...c, questions: audioQs }) });
         }
       });

@@ -3286,6 +3286,7 @@
           coverPhoto: String(ov.coverPhoto || "").trim(),
           coverImage: String(ov.coverPhoto || "").trim(),
           image: String(ov.coverPhoto || "").trim(),
+          ...(ovMode ? { gameMode: ovMode } : {}),
           ...(ov.visualType ? { visualType: String(ov.visualType).trim().toLowerCase() } : {}),
           ...(ov.sortOrder !== undefined && Number.isFinite(Number(ov.sortOrder)) ? { sortOrder: Number(ov.sortOrder) } : {}),
           questions: []

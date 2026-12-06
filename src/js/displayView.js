@@ -3044,6 +3044,43 @@
             }
           </div>
         `;
+      } else if (ac.isLiveVoice) {
+        const vt = ac.voiceTimer || { totalSeconds: 45, remainingSeconds: 45, running: false };
+        const vRem = Math.max(0, Number(vt.remainingSeconds) || 0);
+        const vTot = Math.max(1, Number(vt.totalSeconds) || 45);
+        const vPct = Math.min(100, Math.max(0, Math.round((vRem / vTot) * 100)));
+        html = `
+          <div class="tv-bara-card tv-ac-card">
+            <div class="tv-ac-header-row">
+              <span class="tv-side-mode-tag">🎤 تحدي الصوت الحي — الجولة ${ac.roundNumber || 1} / ${ac.totalRounds || 1}</span>
+              <span class="tv-q-cat-pill"><span>${escapeHtml(ac.categoryIcon || "🎤")}</span><span>${escapeHtml(ac.categoryName || "")}</span></span>
+              <span class="tv-ac-pts-badge">⭐ ${Number(ac.currentPoints) || 200} نقطة</span>
+            </div>
+            ${scoresHtml}
+            ${ac.activeTeamName ? `<div class="tv-ac-turn-pill">🎯 دور فريق: <strong>${escapeHtml(ac.activeTeamName)}</strong></div>` : ""}
+
+            <div class="tv-audio-card tv-ac-live-card">
+              <h1 class="tv-bara-title">${escapeHtml(ac.questionText || "")}</h1>
+              ${
+                ac.isTongueTwister && ac.publicChallengeText
+                  ? `<div class="tv-ac-tongue-box">
+                      <div class="tv-ac-tongue-eyebrow">🗣️ اقرأ الجملة 3 مرات بأقصى سرعة!</div>
+                      <div class="tv-ac-tongue-phrase">${escapeHtml(ac.publicChallengeText)}</div>
+                    </div>`
+                  : `<p class="tv-bara-sub">🤫 التحدي السري مخفي عن الشاشة — يطّلع عليه المؤدي فقط!</p>`
+              }
+              ${
+                ac.revealedHint
+                  ? `<div class="tv-ac-hint-box">💡 تلميح: <strong>${escapeHtml(ac.revealedHint)}</strong></div>`
+                  : ""
+              }
+              <div class="tv-bara-giant-timer${vRem <= 5 ? " danger" : ""}">${fmt(vRem)}</div>
+              <div class="tv-audio-progress-track">
+                <div class="tv-audio-progress-bar" style="width:${vPct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
       } else {
         const isProg = ac.playbackMode === "progressive";
         const stageMeter = isProg
