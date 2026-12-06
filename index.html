@@ -174,10 +174,18 @@
   <script>
     (function(){
       try {
+        var initialSearch = String(window.location.search || "");
+        window.__TAALEELAH_INITIAL_SEARCH__ = initialSearch;
         var gate = document.getElementById("auth-gate-screen");
         if (!gate) return;
         var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
-        var isCompanion = /[?&]mode=/.test(window.location.search || "");
+        var isCompanion = /[?&]mode=(?!host(?:&|$))[^&]+/i.test(initialSearch);
+        if (isCompanion) {
+          gate.hidden = true;
+          gate.setAttribute("data-state", "bypassed");
+          document.documentElement.classList.remove("auth-gate-locked");
+          return;
+        }
         if (!isBot && !isCompanion) {
           gate.hidden = false;
           gate.setAttribute("data-state", "loading");
@@ -3696,7 +3704,7 @@
   <!-- =========================================================
        نافذة طور «تحدي الجمهور» (Family Feud / مين الأطليسي)
        ========================================================= -->
-  <div id="family-feud-modal" class="modal-overlay family-feud-overlay" data-landscape-guard="true" role="dialog" aria-modal="true" aria-labelledby="family-feud-modal-title" aria-hidden="true">
+  <div id="family-feud-modal" class="modal-overlay family-feud-overlay" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="family-feud-modal-title" aria-hidden="true">
     <div class="modal-card family-feud-modal-card">
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">

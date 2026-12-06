@@ -65,6 +65,13 @@
       if (!this.root) return;
 
       document.body.classList.add("is-player-view");
+      document.documentElement.classList.remove("auth-gate-locked", "game-lock");
+      document.body.classList.remove("game-lock", "is-stage16x9-active");
+      const authGate = document.getElementById("auth-gate-screen");
+      if (authGate) {
+        authGate.hidden = true;
+        authGate.setAttribute("data-state", "bypassed");
+      }
       const setupScreen = document.getElementById("setup-screen");
       const gameScreen = document.getElementById("game-screen");
       if (setupScreen) setupScreen.classList.remove("active");
@@ -72,7 +79,8 @@
       this.root.hidden = false;
       this.root.setAttribute("aria-hidden", "false");
 
-      const params = new URLSearchParams(window.location.search);
+      const searchStr = String(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
+      const params = new URLSearchParams(searchStr);
       const urlRoom = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
       const urlName = (params.get("name") || "").trim().slice(0, 28);
       const urlTeam = params.get("team");

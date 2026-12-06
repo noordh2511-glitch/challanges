@@ -17,12 +17,12 @@
   var LANDSCAPE_BOARD_GAME_IDS = new Set([
     "game-screen",
     "question-modal",
-    "final-round-modal",
-    "family-feud-modal"
+    "final-round-modal"
   ]);
 
   // الألعاب العمودية / الهاتفية (LandscapeGuard enabled = false)
   var VERTICAL_GAME_MODAL_IDS = [
+    "family-feud-modal",
     "bara-salfa-modal",
     "mafia-modal",
     "audio-challenge-modal",
@@ -34,8 +34,7 @@
 
   var ACTIVE_GAME_MODAL_IDS = [
     "question-modal",
-    "final-round-modal",
-    "family-feud-modal"
+    "final-round-modal"
   ].concat(VERTICAL_GAME_MODAL_IDS);
 
   var AUTOFIT_CLASSES = ["autofit-q-lg", "autofit-q-md", "autofit-q-sm", "autofit-q-xs"];
@@ -51,7 +50,9 @@
     "mgk-player",
     "audio-player",
     "feud-player",
-    "feud-host"
+    "feud-host",
+    "ff-buzzer",
+    "ff-host"
   ]);
 
   var guardOverlayEl = null;
@@ -151,9 +152,6 @@
   function isZeroScrollQuestionActive(modalId, modalEl) {
     if (!modalEl || !modalEl.classList.contains("open")) return false;
     if (modalId === "question-modal" || modalId === "final-round-modal") return true;
-    if (modalId === "family-feud-modal") {
-      return Boolean(modalEl.querySelector(".ff-studio-stage"));
-    }
     return false;
   }
 
@@ -467,9 +465,11 @@
     rootStyle.setProperty("--stage-vw", metrics.vw + "px");
     rootStyle.setProperty("--stage-vh", metrics.vh + "px");
 
-    // تفعيل game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب (وإزالته في القوائم واختيار الفئات)
-    toggleClassSafe(document.documentElement, "game-lock", isActiveGame);
-    toggleClassSafe(document.body, "game-lock", isActiveGame);
+    // تفعيل game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب (مع استثناء تحدي الجمهور ليظل قابلاً للتمرير السلس)
+    var shouldApplyGameLock = Boolean(isActiveGame && surface.surfaceId !== "family-feud-modal");
+    toggleClassSafe(document.documentElement, "game-lock", shouldApplyGameLock);
+    toggleClassSafe(document.body, "game-lock", shouldApplyGameLock);
+    toggleClassSafe(document.body, "is-in-game", isActiveGame);
 
     toggleClassSafe(document.body, "is-stage16x9-active", isStage16x9);
     toggleClassSafe(document.body, "is-landscape-guard-blocked", portraitBlocked);

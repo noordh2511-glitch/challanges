@@ -90,6 +90,9 @@
       this._sheetsSynced = false;
       this._fmTimerInterval = null;
       this._keyListenerBound = null;
+      this.showSmartMatcher = false;
+      this._matcherFeedback = null;
+      this._lastMatchedIdx = -1;
     }
 
     init() {
@@ -142,8 +145,12 @@
       if (!this.modalEl) return;
       this.isOpenFlag = true;
       this.modalEl.classList.add("open");
+      this.modalEl.classList.remove("stage16x9-modal-host", "is-zero-scroll-question-stage");
       this.modalEl.setAttribute("aria-hidden", "false");
-      document.body.style.overflow = "hidden";
+      document.documentElement.classList.remove("game-lock");
+      document.body.classList.remove("game-lock");
+      document.body.classList.add("is-ff-open", "is-in-game");
+      document.body.style.overflow = "";
       this._updateMuteBtnUI();
 
       if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
@@ -179,11 +186,15 @@
       }
       this.isOpenFlag = false;
       if (this.modalEl) {
-        this.modalEl.classList.remove("open");
+        this.modalEl.classList.remove("open", "stage16x9-modal-host", "is-zero-scroll-question-stage");
         this.modalEl.setAttribute("aria-hidden", "true");
       }
+      document.body.classList.remove("is-ff-open");
       const anyOpen = document.querySelector(".modal-overlay.open");
-      if (!anyOpen) document.body.style.overflow = "";
+      if (!anyOpen) {
+        document.body.style.overflow = "";
+        document.body.classList.remove("is-in-game");
+      }
     }
 
     toggleFullDisplay(force = null) {
@@ -376,6 +387,7 @@
                 rank: idx + 1,
                 text: ans.text,
                 points: ans.points,
+                aliases: Array.isArray(ans.aliases) ? ans.aliases.slice() : [],
                 revealed: Boolean(ans.revealed)
               }))
             : [],
@@ -723,6 +735,8 @@
 
       this.roundIndex = idx;
       this._lastHandledBuzzTs = 0;
+      this._matcherFeedback = null;
+      this._lastMatchedIdx = -1;
       this._clearStrikeTimer();
 
       this.round = {
@@ -733,6 +747,7 @@
         answers: q.answers.map((a) => ({
           text: a.text,
           points: Number(a.points) || 0,
+          aliases: Array.isArray(a.aliases) ? a.aliases.slice() : [],
           revealed: false
         })),
         multiplier,
@@ -1373,7 +1388,9 @@
 
     _renderSetupHtml() {
       const bank = window.SeenJeemFamilyFeudBank;
-      const packs = bank && typeof bank.getPackList === "function" ? bank.getPackList() : [];
+      const packs = (bank && typeof bank.getPackList === "function" ? bank.getPackList() : []).filter(
+        (p) => p && p.id !== "ff_fast_money"
+      );
       const stats = bank ? bank.getStats(this.config.packId) : { total: 25, played: 0, remaining: 25, fastMoneyTotal: 10, sourceLabel: "المدمج" };
       const team0Players = this._getTeamPlayers(0);
       const team1Players = this._getTeamPlayers(1);
@@ -1799,6 +1816,127 @@
       }
     }
 
+    _matchAndRevealSmartAnswer(rawInput) {
+      if (!this.round || !Array.isArray(this.round.answers)) return;
+      const typed = String(rawInput || "").trim();
+      if (!typed) {
+        this._matcherFeedback = { kind: "info", text: "⌨️ اكتب إجابة اللاعب للبحث عنها على اللوحة." };
+        this._render();
+        return;
+      }
+      const bank = window.SeenJeemFamilyFeudBank;
+      let idx = -1;
+      if (bank && typeof bank.matchAnswer === "function") {
+        idx = bank.matchAnswer(this.round, typed);
+      } else {
+        const qNorm = normalizeAr(typed);
+        idx = this.round.answers.findIndex((a) => {
+          const pool = [a.text, ...(Array.isArray(a.aliases) ? a.aliases : [])];
+          return pool.some((c) => {
+            const cn = normalizeAr(c);
+            return cn && (cn === qNorm || (qNorm.length >= 3 && (cn.includes(qNorm) || qNorm.includes(cn))));
+          });
+        });
+      }
+
+      if (idx >= 0 && this.round.answers[idx]) {
+        const matched = this.round.answers[idx];
+        this._lastMatchedIdx = idx;
+        if (matched.revealed) {
+          this._matcherFeedback = {
+            kind: "info",
+            text: `ℹ️ الإجابة #${idx + 1} «${matched.text}» مكشوفة مسبقاً!`
+          };
+          this._render();
+          return;
+        }
+        this._matcherFeedback = {
+          kind: "match",
+          text: `✅ تطابقت مع البطاقة #${idx + 1}: «${matched.text}» (+${matched.points * this.round.multiplier} نقطة)`
+        };
+        this.revealAnswer(idx);
+      } else {
+        this._lastMatchedIdx = -1;
+        this._matcherFeedback = {
+          kind: "miss",
+          text: `❌ لا يوجد تطابق لـ «${typed}» على اللوحة — يمكنك احتساب خطأ (X).`
+        };
+        this._render();
+      }
+    }
+
+    _renderSmartMatcherHtml() {
+      if (this._isDisplayOnlyMode()) return "";
+      if (this.phase !== "faceoff" && this.phase !== "board" && this.phase !== "steal") return "";
+      if (this.round && this.round.awardedToTeam !== null) return "";
+
+      if (!this.showSmartMatcher) {
+        return `
+          <div style="display:flex;justify-content:center;">
+            <button type="button" id="ff-btn-toggle-matcher" class="btn btn-secondary btn-xs">
+              🔍 تفعيل المطابقة الذكية للإجابات (بالكتابة والمرادفات)
+            </button>
+          </div>
+        `;
+      }
+
+      const fb = this._matcherFeedback;
+      return `
+        <div class="ff-smart-matcher-wrap" role="region" aria-label="المطابقة الذكية للإجابات">
+          <div class="ff-smart-matcher-bar">
+            <input
+              type="text"
+              id="ff-smart-match-input"
+              class="text-input ff-smart-matcher-input"
+              placeholder="اكتب إجابة اللاعب للمطابقة التلقائية (يدعم المرادفات والتطبيع العربي)..."
+              autocomplete="off"
+              maxlength="60"
+            />
+            <button type="button" id="ff-btn-smart-match-submit" class="btn btn-primary btn-sm">🔍 طابق واكشف</button>
+            <button type="button" id="ff-btn-toggle-matcher" class="btn btn-ghost btn-xs" title="إخفاء شريط المطابقة">✕</button>
+          </div>
+          ${
+            fb && fb.text
+              ? `<div class="ff-smart-matcher-feedback is-${escapeHtml(fb.kind || "info")}" aria-live="polite">${escapeHtml(fb.text)}</div>`
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    _bindSmartMatcherEvents() {
+      const toggleBtn = document.getElementById("ff-btn-toggle-matcher");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          this.showSmartMatcher = !this.showSmartMatcher;
+          if (!this.showSmartMatcher) this._matcherFeedback = null;
+          this._render();
+          if (this.showSmartMatcher) {
+            const inp = document.getElementById("ff-smart-match-input");
+            if (inp) inp.focus();
+          }
+        });
+      }
+      const submitBtn = document.getElementById("ff-btn-smart-match-submit");
+      const inputEl = document.getElementById("ff-smart-match-input");
+      const runMatch = () => {
+        if (!inputEl) return;
+        const val = inputEl.value;
+        this._matchAndRevealSmartAnswer(val);
+        const nextInp = document.getElementById("ff-smart-match-input");
+        if (nextInp) nextInp.focus();
+      };
+      if (submitBtn) submitBtn.addEventListener("click", runMatch);
+      if (inputEl) {
+        inputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            runMatch();
+          }
+        });
+      }
+    }
+
     _renderStudioScoreHeader() {
       const r = this.round || { roundPot: 0, multiplier: 1, activeTeamIdx: null, stealTeamIdx: null };
       const spotTeam = this.phase === "steal" ? r.stealTeamIdx : r.activeTeamIdx;
@@ -1856,7 +1994,7 @@
               return `
                 <button
                   type="button"
-                  class="ff-answer-card${ans.revealed ? " is-flipped" : ""}"
+                  class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}"
                   data-ff-fo-answer="${idx}"
                   ${isDisplayOnly || isPlayOrPass ? "disabled" : ""}
                 >
@@ -1980,12 +2118,15 @@
             }
           </div>
 
+          ${this._renderSmartMatcherHtml()}
+
           ${boardPreviewHtml}
         </div>
       `;
     }
 
     _bindFaceOffEvents() {
+      this._bindSmartMatcherEvents();
       const playBtn = document.getElementById("ff-btn-choose-play");
       const passBtn = document.getElementById("ff-btn-choose-pass");
       if (playBtn) playBtn.addEventListener("click", () => this.choosePlayOrPass("play"));
@@ -2043,7 +2184,7 @@
           return `
             <button
               type="button"
-              class="ff-answer-card${ans.revealed ? " is-flipped" : ""}"
+              class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}"
               data-ff-answer-idx="${idx}"
               aria-pressed="${String(ans.revealed)}"
               ${isDisplayOnly ? "disabled" : ""}
@@ -2093,6 +2234,8 @@
               : ""
           }
 
+          ${this._renderSmartMatcherHtml()}
+
           <div class="ff-answers-grid">${cardsHtml}</div>
 
           ${
@@ -2128,6 +2271,7 @@
     }
 
     _bindBoardEvents() {
+      this._bindSmartMatcherEvents();
       this.bodyEl.querySelectorAll("[data-ff-answer-idx]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (this._isDisplayOnlyMode()) return;

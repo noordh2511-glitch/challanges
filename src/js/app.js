@@ -3275,6 +3275,12 @@
         if (!cid || existingCatIds.has(cid)) return;
         existingCatIds.add(cid);
         const ovGroup = String(ov.groupId || ov.group || ov.mainCategory || "general-misc").trim();
+        const rawOvCover = String(ov.coverPhoto || "").trim();
+        const effectiveOvCover =
+          window.SeenJeemCategoryBrowser &&
+          typeof window.SeenJeemCategoryBrowser.resolveEffectiveCategoryCover === "function"
+            ? window.SeenJeemCategoryBrowser.resolveEffectiveCategoryCover({ id: cid, coverPhoto: rawOvCover })
+            : rawOvCover;
         baseList.push({
           id: cid,
           name: String(ov.name || cid).trim(),
@@ -3283,9 +3289,9 @@
           description: String(ov.description || "").trim(),
           group: ovGroup,
           mainCategory: ovGroup,
-          coverPhoto: String(ov.coverPhoto || "").trim(),
-          coverImage: String(ov.coverPhoto || "").trim(),
-          image: String(ov.coverPhoto || "").trim(),
+          coverPhoto: effectiveOvCover,
+          coverImage: effectiveOvCover,
+          image: effectiveOvCover,
           ...(ovMode ? { gameMode: ovMode } : {}),
           ...(ov.visualType ? { visualType: String(ov.visualType).trim().toLowerCase() } : {}),
           ...(ov.sortOrder !== undefined && Number.isFinite(Number(ov.sortOrder)) ? { sortOrder: Number(ov.sortOrder) } : {}),
@@ -3342,9 +3348,27 @@
           nextCat._adminGroupOverride = cOvGroup;
         }
         if (typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) {
-          nextCat.coverPhoto = cOv.coverPhoto.trim();
-          nextCat.coverImage = cOv.coverPhoto.trim();
-          nextCat.image = cOv.coverPhoto.trim();
+          const resolvedOvCover =
+            window.SeenJeemCategoryBrowser &&
+            typeof window.SeenJeemCategoryBrowser.resolveEffectiveCategoryCover === "function"
+              ? window.SeenJeemCategoryBrowser.resolveEffectiveCategoryCover({
+                  id: catId,
+                  coverPhoto: cOv.coverPhoto.trim()
+                })
+              : cOv.coverPhoto.trim();
+          nextCat.coverPhoto = resolvedOvCover;
+          nextCat.coverImage = resolvedOvCover;
+          nextCat.image = resolvedOvCover;
+        } else if (
+          window.SeenJeemCategoryBrowser &&
+          typeof window.SeenJeemCategoryBrowser.resolveGeneratedCategoryCoverPath === "function"
+        ) {
+          const genCover = window.SeenJeemCategoryBrowser.resolveGeneratedCategoryCoverPath(catId);
+          if (genCover && (!nextCat.coverPhoto || window.SeenJeemCategoryBrowser.isDefaultCoverSrc(nextCat.coverPhoto))) {
+            nextCat.coverPhoto = genCover;
+            nextCat.coverImage = genCover;
+            nextCat.image = genCover;
+          }
         }
         if (typeof cOv.visualType === "string" && cOv.visualType.trim()) {
           nextCat.visualType = cOv.visualType.trim().toLowerCase();
@@ -11017,7 +11041,8 @@
       const isBot =
         navigator.webdriver ||
         /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
-      const isCompanion = /[?&]mode=/.test(window.location.search || "");
+      const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
+      const isCompanion = /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
       return !isBot && !isCompanion;
     } catch (_err) {
       return true;
@@ -17794,9 +17819,39 @@
     window.addEventListener("beforeunload", cleanupAppResources);
   }
 
+  function resolveInitialUrlMode() {
+    let rawMode = "";
+    try {
+      const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
+      rawMode = String(new URLSearchParams(searchStr).get("mode") || "").trim().toLowerCase();
+    } catch (_err) {}
+    if (rawMode === "ff-buzzer" || rawMode === "feud-player") return "feud-player";
+    if (rawMode === "ff-host" || rawMode === "feud-host") return "feud-host";
+    if (realtimeUtils && typeof realtimeUtils.getUrlMode === "function") {
+      const rtMode = realtimeUtils.getUrlMode();
+      if (rtMode && rtMode !== "host") return rtMode;
+    }
+    if (liveSync && typeof liveSync.isDisplayMode === "function" && liveSync.isDisplayMode()) {
+      return "display";
+    }
+    return "host";
+  }
+
+  function bypassAuthGateForCompanionView() {
+    const gate = document.getElementById("auth-gate-screen");
+    if (gate) {
+      gate.hidden = true;
+      gate.setAttribute("data-state", "bypassed");
+    }
+    document.documentElement.classList.remove("auth-gate-locked");
+  }
+
   function init() {
-    // 0) التوجيه التلقائي للأوضاع المستقلة (?mode=display | ?mode=remote | ?mode=player) بتوافق تام مع النشر الساكن
-    const urlMode = realtimeUtils ? realtimeUtils.getUrlMode() : liveSync && liveSync.isDisplayMode() ? "display" : "host";
+    // 0) التوجيه التلقائي للأوضاع المستقلة (?mode=display | ?mode=remote | ?mode=player | ?mode=feud-player | ?mode=feud-host) بتوافق تام مع النشر الساكن
+    const urlMode = resolveInitialUrlMode();
+    if (urlMode !== "host") {
+      bypassAuthGateForCompanionView();
+    }
     if (urlMode === "display") {
       if (window.SeenJeemDisplayView && typeof window.SeenJeemDisplayView.init === "function") {
         window.SeenJeemDisplayView.init();

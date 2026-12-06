@@ -371,14 +371,20 @@
 
   function resolveCategoryCover(cat) {
     if (!cat) return DEFAULT_COVER;
-    if (cat.coverPhoto && String(cat.coverPhoto).trim()) return String(cat.coverPhoto).trim();
-    if (cat.coverImage && String(cat.coverImage).trim()) return String(cat.coverImage).trim();
-    if (cat.image && String(cat.image).trim()) return String(cat.image).trim();
-    if (
-      window.SeenJeemCategoryBrowser &&
-      typeof window.SeenJeemCategoryBrowser.getCategoryCoverSources === "function"
-    ) {
-      const srcs = window.SeenJeemCategoryBrowser.getCategoryCoverSources(cat);
+    const browser = window.SeenJeemCategoryBrowser;
+    const isDefaultSrc = (u) =>
+      browser && typeof browser.isDefaultCoverSrc === "function"
+        ? browser.isDefaultCoverSrc(u)
+        : /\/?src\/assets\/brand\/(default-card-cover|main-cover-bg)\.(webp|png)$/i.test(String(u || "").trim());
+
+    const raw = String(cat.coverPhoto || cat.coverImage || cat.image || "").trim();
+    if (raw && !isDefaultSrc(raw)) return raw;
+    if (browser && typeof browser.resolveGeneratedCategoryCoverPath === "function") {
+      const gen = browser.resolveGeneratedCategoryCoverPath(cat.id);
+      if (gen) return gen;
+    }
+    if (browser && typeof browser.getCategoryCoverSources === "function") {
+      const srcs = browser.getCategoryCoverSources(cat);
       if (Array.isArray(srcs) && srcs.length > 0) return srcs[0];
     }
     return DEFAULT_COVER;

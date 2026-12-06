@@ -797,11 +797,70 @@
     return trimmed;
   }
 
+  const GENERATED_CATEGORY_COVERS = Object.freeze(
+    new Set([
+      "isl-seerah",
+      "isl-sahabiyat",
+      "isl-aqsa",
+      "isl-mosques",
+      "isl-hadith",
+      "isl-caliphates",
+      "whoami-islamic",
+      "whoami-arab-leaders",
+      "fb-arab-teams-achievements",
+      "fb-nashama-achievements",
+      "fb-who-am-i-pro",
+      "fb-whoami-roshn",
+      "fb-whoami-jordan",
+      "fb-whoami-ucl",
+      "fb-whoami-epl",
+      "whoami-arab-football",
+      "whoami-football-managers",
+      "crowd-ramadan-eid",
+      "crowd-gaming-anime",
+      "crowd-jordan-vibes",
+      "crowd-love-marriage",
+      "crowd-fashion-beauty",
+      "crowd-what-if",
+      "whoami-laliga",
+      "whoami-world-cup",
+      "whoami-sports-legends",
+      "whoami-iconic-cars",
+      "whoami-world-food",
+      "whoami-brands",
+      "whoami-countries",
+      "whoami-world-history",
+      "whoami-amazing-animals",
+      "whoami-inventions",
+      "whoami-science-tech",
+      "whoami-anime-cartoon",
+      "whoami-arab-singers",
+      "whoami-creators",
+      "whoami-video-games"
+    ])
+  );
+
+  function resolveGeneratedCategoryCoverPath(categoryId) {
+    const cleanId = String(categoryId || "").trim();
+    if (!cleanId || !GENERATED_CATEGORY_COVERS.has(cleanId)) return "";
+    return `images/categories/${cleanId}.webp`;
+  }
+
+  function resolveEffectiveCategoryCover(category) {
+    if (!category || typeof category !== "object") return "";
+    const raw = String(category.coverPhoto || category.coverImage || category.image || "").trim();
+    if (raw && !isDefaultCoverSrc(raw)) return raw;
+    const generated = resolveGeneratedCategoryCoverPath(category.id);
+    if (generated) return generated;
+    return raw;
+  }
+
   function getCategoryCoverSources(category) {
     const list = [];
     if (category && typeof category === "object") {
       const customImg = normalizeCoverUrl(category.coverPhoto || category.coverImage || category.image || "");
-      if (customImg) list.push(customImg);
+      const hasRealCustomImg = Boolean(customImg && !isDefaultCoverSrc(customImg));
+      if (hasRealCustomImg) list.push(customImg);
       const localImg = buildLocalCoverPath("categories", category.id);
       if (localImg && !list.includes(localImg)) list.push(localImg);
     }
@@ -1043,6 +1102,10 @@
     buildMainCategoryGroups,
     filterSubcategories,
     completeRandomSelection,
+    GENERATED_CATEGORY_COVERS,
+    isDefaultCoverSrc,
+    resolveGeneratedCategoryCoverPath,
+    resolveEffectiveCategoryCover,
     buildLocalCoverPath,
     getCategoryCoverSources,
     getGroupCoverSources,

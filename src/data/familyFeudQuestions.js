@@ -15,6 +15,7 @@
 
   const PLAYED_STORAGE_KEY = "sj_feud_played_v1";
   const FAST_MONEY_PLAYED_KEY = "sj_feud_fm_played_v1";
+  const FAST_MONEY_PACK_ID = "ff_fast_money";
   const SHEETS_CACHE_KEY = "sj_feud_sheets_cache_v1";
   const FIREBASE_BANK_CACHE_KEY = "sj_feud_fb_bank_cache_v1";
 
@@ -289,31 +290,112 @@
   function normalizeArabicForMatch(text) {
     return String(text || "")
       .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-      .replace(/[أإآ]/g, "ا")
+      .replace(/[أإآٱ]/g, "ا")
       .replace(/ة/g, "ه")
       .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
       .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, " ")
       .toLowerCase()
       .trim()
       .replace(/\s+/g, " ");
   }
 
-  function matchAnswer(question, rawInput) {
-    if (!question || !Array.isArray(question.answers)) return -1;
+  function stripAlTokens(normText) {
+    return String(normText || "")
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => (w.length >= 4 && w.startsWith("ال") ? w.slice(2) : w))
+      .join(" ");
+  }
+
+  function extractAnswerCandidates(ans) {
+    const rawList = [];
+    if (ans && typeof ans.text === "string" && ans.text.trim()) {
+      rawList.push(ans.text);
+      ans.text.split(/[\/،,|()]/).forEach((part) => {
+        if (part && part.trim()) rawList.push(part.trim());
+      });
+    }
+    if (ans && Array.isArray(ans.aliases)) {
+      ans.aliases.forEach((al) => {
+        if (typeof al === "string" && al.trim()) {
+          rawList.push(al.trim());
+          al.split(/[\/،,|()]/).forEach((part) => {
+            if (part && part.trim()) rawList.push(part.trim());
+          });
+        }
+      });
+    }
+    const seen = new Set();
+    const out = [];
+    rawList.forEach((item) => {
+      const n = normalizeArabicForMatch(item);
+      if (n && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    });
+    return out;
+  }
+
+  function matchAnswer(questionOrAnswers, rawInput) {
+    const answers = Array.isArray(questionOrAnswers)
+      ? questionOrAnswers
+      : questionOrAnswers && Array.isArray(questionOrAnswers.answers)
+        ? questionOrAnswers.answers
+        : null;
+    if (!answers || answers.length === 0) return -1;
+
     const qNorm = normalizeArabicForMatch(rawInput);
     if (!qNorm) return -1;
-    for (let i = 0; i < question.answers.length; i++) {
-      const ans = question.answers[i];
-      const candidates = [ans.text, ...(Array.isArray(ans.aliases) ? ans.aliases : [])];
+    const qStripped = stripAlTokens(qNorm);
+
+    let bestIdx = -1;
+    let bestScore = 0;
+
+    for (let i = 0; i < answers.length; i++) {
+      const ans = answers[i];
+      const candidates = extractAnswerCandidates(ans);
+      let ansScore = 0;
+
       for (let j = 0; j < candidates.length; j++) {
-        const cNorm = normalizeArabicForMatch(candidates[j]);
-        if (!cNorm) continue;
-        if (cNorm === qNorm || (qNorm.length >= 3 && (cNorm.includes(qNorm) || qNorm.includes(cNorm)))) {
-          return i;
+        const cNorm = candidates[j];
+        const cStripped = stripAlTokens(cNorm);
+        let score = 0;
+
+        if (cNorm === qNorm) {
+          score = 100;
+        } else if (cStripped && qStripped && cStripped === qStripped) {
+          score = 94;
+        } else {
+          const cWords = cStripped.split(" ").filter(Boolean);
+          const qWords = qStripped.split(" ").filter(Boolean);
+          if (qWords.length === 1 && qStripped.length >= 2 && cWords.includes(qStripped)) {
+            score = 86;
+          } else if (cWords.length === 1 && cStripped.length >= 2 && qWords.includes(cStripped)) {
+            score = 84;
+          } else if (qStripped.length >= 3 && (cStripped.includes(qStripped) || qStripped.includes(cStripped))) {
+            score = 74;
+          } else if (qNorm.length >= 3 && (cNorm.includes(qNorm) || qNorm.includes(cNorm))) {
+            score = 70;
+          }
+        }
+
+        if (score > ansScore) ansScore = score;
+      }
+
+      if (ansScore > 0) {
+        // أولوية طفيفة للبطاقات غير المكشوفة عند التساوي
+        const effectiveScore = ansScore + (ans && ans.revealed ? 0 : 2);
+        if (effectiveScore > bestScore) {
+          bestScore = effectiveScore;
+          bestIdx = i;
         }
       }
     }
-    return -1;
+
+    return bestIdx;
   }
 
   function isValidFeudQuestion(q) {
@@ -571,7 +653,7 @@
       (Array.isArray(list) ? list : []).forEach((q) => {
         if (!isValidFeudQuestion(q)) return;
         const packId = q._preservePackId ? q.pack : normalizePackId(q.pack);
-        if (hiddenPackIds.has(packId)) return;
+        if (packId === FAST_MONEY_PACK_ID || hiddenPackIds.has(packId)) return;
         const qOv = hasQOv ? platform.getAdminQuestionOverride(packId) : null;
         const delMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
         const edMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
@@ -615,7 +697,7 @@
           if (gm !== "family_feud" && gm !== "audience-challenge") return;
           if (ov.isActive === false || ov.archived === true) return;
           const pid = String(ov.categoryId || k).trim();
-          if (!pid || pid === "all" || seenFeudPackIds.has(pid)) return;
+          if (!pid || pid === "all" || pid === FAST_MONEY_PACK_ID || seenFeudPackIds.has(pid)) return;
           seenFeudPackIds.add(pid);
           const qOv = platform.getAdminQuestionOverride(pid);
           if (qOv && Array.isArray(qOv.added) && qOv.added.length > 0) {
@@ -645,6 +727,18 @@
     return filtered.length > 0 ? filtered : all;
   }
 
+  function resolvePackCoverPhoto(packId, primaryCover, fallbackCover) {
+    const browser = typeof window !== "undefined" ? window.SeenJeemCategoryBrowser : null;
+    if (browser && typeof browser.resolveEffectiveCategoryCover === "function") {
+      const resolved = browser.resolveEffectiveCategoryCover({
+        id: packId,
+        coverPhoto: primaryCover || fallbackCover || ""
+      });
+      if (resolved) return resolved;
+    }
+    return String(primaryCover || fallbackCover || "src/assets/brand/default-card-cover.webp").trim();
+  }
+
   function getPackList() {
     const all = getAllQuestions();
     const aiFeud = getDynamicAiFeudData();
@@ -652,6 +746,7 @@
     const hasCatOv = platform && typeof platform.getAdminCategoryOverride === "function";
     const resolvedBase = [];
     FEUD_PACKS.forEach((p) => {
+      if (p.id === FAST_MONEY_PACK_ID) return;
       if (p.id === "all") {
         resolvedBase.push(p);
         return;
@@ -665,10 +760,10 @@
         description: (ov && ov.description) || p.description,
         icon: (ov && ov.icon) || p.icon,
         color: (ov && ov.color) || p.color,
-        coverPhoto: (ov && ov.coverPhoto) || p.coverPhoto
+        coverPhoto: resolvePackCoverPhoto(p.id, ov && ov.coverPhoto, p.coverPhoto)
       });
     });
-    // إضافة الحزم الجديدة المنشأة من الاستوديو الشامل (admin/categoryOverrides بـ gameMode: family_feud)
+    // إضافة الحزم الجديدة المنشأة من الاستوديو الشامل (admin/categoryOverrides بـ gameMode: family_feud) مع استثناء ff_fast_money
     if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
       const catOvMap = platform.getAdminCategoryOverridesMap() || {};
       const existingPackIds = new Set(resolvedBase.map((p) => p.id));
@@ -679,7 +774,7 @@
         if (gm !== "family_feud" && gm !== "audience-challenge") return;
         if (ov.isActive === false || ov.archived === true) return;
         const pid = String(ov.categoryId || k).trim();
-        if (!pid || pid === "all" || existingPackIds.has(pid)) return;
+        if (!pid || pid === "all" || pid === FAST_MONEY_PACK_ID || existingPackIds.has(pid)) return;
         existingPackIds.add(pid);
         resolvedBase.push({
           id: pid,
@@ -688,11 +783,11 @@
           description: String(ov.description || "").trim(),
           icon: String(ov.icon || "👨‍👩‍👧‍👦").trim(),
           color: String(ov.color || "#F59E0B").trim(),
-          coverPhoto: String(ov.coverPhoto || "src/assets/brand/default-card-cover.webp").trim()
+          coverPhoto: resolvePackCoverPhoto(pid, ov.coverPhoto, "src/assets/brand/default-card-cover.webp")
         });
       });
     }
-    const combinedPacks = [...resolvedBase, ...aiFeud.extraPacks];
+    const combinedPacks = [...resolvedBase, ...aiFeud.extraPacks].filter((p) => p && p.id !== FAST_MONEY_PACK_ID);
     return combinedPacks.map((p) => ({
       ...p,
       count: p.id === "all" ? all.length : all.filter((q) => q.pack === p.id).length
@@ -734,6 +829,50 @@
     savePlayedIds([], FAST_MONEY_PLAYED_KEY);
   }
 
+  function getAllFastMoneyQuestions() {
+    const byId = new Map();
+    const pushFastMoneyList = (list) => {
+      (Array.isArray(list) ? list : []).forEach((q, idx) => {
+        if (!q || typeof q !== "object") return;
+        const qText = String(q.question || "").trim();
+        if (!qText || !Array.isArray(q.answers) || q.answers.length < 3) return;
+        const validAnswers = q.answers
+          .filter((a) => a && typeof a.text === "string" && a.text.trim() && Number(a.points) > 0)
+          .map((a) => ({
+            text: a.text.trim(),
+            points: Number(a.points) || 0,
+            aliases: Array.isArray(a.aliases) ? a.aliases.slice() : []
+          }));
+        if (validAnswers.length < 3) return;
+        const qId = String(q.id || `fm_ov_${idx + 1}`).trim();
+        if (byId.has(qId)) return;
+        byId.set(qId, { id: qId, question: qText, answers: validAnswers });
+      });
+    };
+
+    const platform = typeof window !== "undefined" ? window.AlMaidanPlatform : null;
+    if (platform && typeof platform.getAdminQuestionOverride === "function") {
+      const fmOv = platform.getAdminQuestionOverride(FAST_MONEY_PACK_ID);
+      if (fmOv && Array.isArray(fmOv.added) && fmOv.added.length > 0) {
+        const delMap = fmOv.deleted && typeof fmOv.deleted === "object" ? fmOv.deleted : {};
+        const edMap = fmOv.edited && typeof fmOv.edited === "object" ? fmOv.edited : {};
+        const activeAdded = fmOv.added
+          .map((q, idx) => {
+            const qId = String((q && q.id) || `ov_fm_${idx + 1}`).trim();
+            const sk = sanitizeOvKey(qId);
+            if (delMap[qId] || delMap[sk]) return null;
+            const ed = edMap[qId] || edMap[sk];
+            return ed && typeof ed === "object" ? { ...q, ...ed, id: qId } : { ...q, id: qId };
+          })
+          .filter(Boolean);
+        pushFastMoneyList(activeAdded);
+      }
+    }
+
+    pushFastMoneyList(FAST_MONEY_QUESTIONS);
+    return Array.from(byId.values());
+  }
+
   function getStats(packId = "all") {
     const scoped = getQuestionsByPack(packId);
     const playedSet = new Set(loadPlayedIds(PLAYED_STORAGE_KEY));
@@ -746,7 +885,7 @@
       total: scoped.length,
       played,
       remaining: Math.max(0, scoped.length - played),
-      fastMoneyTotal: FAST_MONEY_QUESTIONS.length,
+      fastMoneyTotal: getAllFastMoneyQuestions().length,
       communityCount: dynamicFirebaseQuestions.length,
       source: dynamicSheetQuestions.length > 0 || dynamicFirebaseQuestions.length > 0 ? "sheets" : "builtin",
       sourceLabel: sources.join(" + ")
@@ -796,11 +935,7 @@
 
   function drawFastMoneyQuestions(count = 5) {
     const needed = Math.max(1, Math.min(10, Number(count) || 5));
-    const all = FAST_MONEY_QUESTIONS.map((q) => ({
-      id: q.id,
-      question: q.question,
-      answers: q.answers.map((a) => ({ text: a.text, points: Number(a.points) || 0 }))
-    }));
+    const all = getAllFastMoneyQuestions();
     const playedSet = new Set(loadPlayedIds(FAST_MONEY_PLAYED_KEY));
     let unplayed = shuffle(all.filter((q) => !playedSet.has(q.id)));
     if (unplayed.length < needed) {
@@ -813,10 +948,12 @@
 
   window.SeenJeemFamilyFeudBank = {
     PLAYED_STORAGE_KEY,
+    FAST_MONEY_PACK_ID,
     FEUD_PACKS,
     BUILTIN_FEUD_QUESTIONS,
     FAST_MONEY_QUESTIONS,
     normalizePackId,
+    normalizeArabicForMatch,
     matchAnswer,
     parseFeudCsv,
     syncFromGoogleSheets,
@@ -825,6 +962,7 @@
     areCrowdPacksLoaded,
     addCustomBankQuestion,
     getAllQuestions,
+    getAllFastMoneyQuestions,
     getQuestionsByPack,
     getPackList,
     getRawOfficialPacks,

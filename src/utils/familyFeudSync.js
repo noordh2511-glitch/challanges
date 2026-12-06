@@ -74,7 +74,7 @@
     }
   }
 
-  function buildFeudHostUrl(roomCode, hostToken) {
+  function buildFeudHostUrl(roomCode, hostToken, hostPin = "") {
     try {
       const u = new URL(window.location.href);
       u.search = "";
@@ -82,9 +82,10 @@
       u.searchParams.set("mode", "feud-host");
       if (roomCode) u.searchParams.set("room", roomCode);
       if (hostToken) u.searchParams.set("token", hostToken);
+      if (hostPin) u.searchParams.set("pin", hostPin);
       return u.toString();
     } catch (_err) {
-      return `?mode=feud-host&room=${roomCode || ""}&token=${hostToken || ""}`;
+      return `?mode=feud-host&room=${roomCode || ""}&token=${hostToken || ""}${hostPin ? `&pin=${hostPin}` : ""}`;
     }
   }
 
@@ -168,8 +169,8 @@
       return roomCode ? buildFeudPlayerUrl(roomCode) : "";
     }
 
-    getHostUrl(roomCode = this.roomCode, token = this.hostToken) {
-      return roomCode && token ? buildFeudHostUrl(roomCode, token) : "";
+    getHostUrl(roomCode = this.roomCode, token = this.hostToken, pin = this.hostPin) {
+      return roomCode && (token || pin) ? buildFeudHostUrl(roomCode, token, pin) : "";
     }
 
     async _loadSdk() {
@@ -420,7 +421,7 @@
         hostToken,
         hostPin,
         playerUrl: buildFeudPlayerUrl(roomCode),
-        hostUrl: buildFeudHostUrl(roomCode, hostToken),
+        hostUrl: buildFeudHostUrl(roomCode, hostToken, hostPin),
         uid
       };
     }

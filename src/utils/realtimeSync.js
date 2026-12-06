@@ -17,16 +17,30 @@
   const STALE_ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 ساعة
   const ACTIVITY_TOUCH_INTERVAL_MS = 5 * 60 * 1000; // حد أقصى مرة كل 5 دقائق
 
+  const INITIAL_SEARCH =
+    (typeof window !== "undefined" &&
+      (window.__TAALEELAH_INITIAL_SEARCH__ || (window.location && window.location.search))) ||
+    "";
+
+  function normalizeUrlMode(rawMode) {
+    const m = String(rawMode || "").trim().toLowerCase();
+    if (m === "ff-buzzer") return "feud-player";
+    if (m === "ff-host") return "feud-host";
+    return m || "host";
+  }
+
   function getUrlParams() {
     try {
-      const p = new URLSearchParams(window.location.search);
+      const search = (window.location && window.location.search) || INITIAL_SEARCH || "";
+      const p = new URLSearchParams(search);
       return {
-        mode: (p.get("mode") || "host").trim().toLowerCase(),
+        mode: normalizeUrlMode(p.get("mode") || "host"),
         room: (p.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
-        token: (p.get("token") || "").trim()
+        token: (p.get("token") || "").trim(),
+        pin: (p.get("pin") || "").trim().replace(/[^0-9]/g, "").slice(0, 6)
       };
     } catch (_err) {
-      return { mode: "host", room: "", token: "" };
+      return { mode: "host", room: "", token: "", pin: "" };
     }
   }
 
@@ -41,7 +55,9 @@
       m === "blitz-player" ||
       m === "mgk-player" ||
       m === "audio-player" ||
-      m === "quiz-race-player"
+      m === "quiz-race-player" ||
+      m === "feud-player" ||
+      m === "feud-host"
     ) {
       return m;
     }

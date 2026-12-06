@@ -18,6 +18,41 @@
       .replace(/'/g, "&#39;");
   }
 
+  function normalizeArabicLocal(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, " ")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function matchHostAnswer(allAnswers, rawInput) {
+    if (!Array.isArray(allAnswers) || allAnswers.length === 0) return -1;
+    const bank = window.SeenJeemFamilyFeudBank;
+    if (bank && typeof bank.matchAnswer === "function") {
+      return bank.matchAnswer(allAnswers, rawInput);
+    }
+    const qNorm = normalizeArabicLocal(rawInput);
+    if (!qNorm) return -1;
+    for (let i = 0; i < allAnswers.length; i++) {
+      const a = allAnswers[i];
+      const pool = [a.text, ...(Array.isArray(a.aliases) ? a.aliases : [])];
+      for (let j = 0; j < pool.length; j++) {
+        const cn = normalizeArabicLocal(pool[j]);
+        if (cn && (cn === qNorm || (qNorm.length >= 3 && (cn.includes(qNorm) || qNorm.includes(cn))))) {
+          return i;
+        }
+      }
+    }
+    return -1;
+  }
+
   class FamilyFeudHostView {
     constructor() {
       this.root = null;
@@ -32,6 +67,10 @@
       this.hostPrivate = null;
       this.playersMap = {};
       this.buzzerWinner = null;
+      this._matcherQuery = "";
+      this._matcherFeedback = null;
+      this._lastMatchedIdx = -1;
+      this._lastRoundKey = "";
     }
 
     init() {
@@ -39,6 +78,13 @@
       if (!this.root) return;
 
       document.body.classList.add("is-player-view");
+      document.documentElement.classList.remove("auth-gate-locked", "game-lock");
+      document.body.classList.remove("game-lock", "is-stage16x9-active");
+      const authGate = document.getElementById("auth-gate-screen");
+      if (authGate) {
+        authGate.hidden = true;
+        authGate.setAttribute("data-state", "bypassed");
+      }
       const setupScreen = document.getElementById("setup-screen");
       const gameScreen = document.getElementById("game-screen");
       if (setupScreen) setupScreen.classList.remove("active");
@@ -46,7 +92,8 @@
       this.root.hidden = false;
       this.root.setAttribute("aria-hidden", "false");
 
-      const params = new URLSearchParams(window.location.search);
+      const searchStr = String(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
+      const params = new URLSearchParams(searchStr);
       this.roomCode = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
       this.token = (params.get("token") || "").trim();
       this.pin = (params.get("pin") || "").trim().replace(/[^0-9]/g, "").slice(0, 4);
@@ -117,8 +164,80 @@
       await sync.sendHostCommand(type, payload);
     }
 
+    _renderHostSmartMatcherHtml(allAnswers, phase, isAwarded) {
+      if (isAwarded || (phase !== "faceoff" && phase !== "board" && phase !== "steal")) return "";
+      if (!Array.isArray(allAnswers) || allAnswers.length === 0) return "";
+      const fb = this._matcherFeedback;
+      return `
+        <div class="ff-smart-matcher-wrap" style="margin:10px 0;" role="region" aria-label="المطابقة الذكية للإجابات">
+          <div class="ff-smart-matcher-bar">
+            <input
+              type="text"
+              id="fh-smart-match-input"
+              class="text-input ff-smart-matcher-input"
+              placeholder="🔍 اكتب إجابة اللاعب للمطابقة الفورية (يدعم المرادفات)..."
+              value="${escapeHtml(this._matcherQuery || "")}"
+              autocomplete="off"
+              maxlength="60"
+            />
+            <button type="button" id="fh-smart-match-btn" class="btn btn-primary btn-sm">طابق</button>
+          </div>
+          ${
+            fb && fb.text
+              ? `<div class="ff-smart-matcher-feedback is-${escapeHtml(fb.kind || "info")}" aria-live="polite">${escapeHtml(fb.text)}</div>`
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    async _runHostSmartMatch(allAnswers, mult) {
+      const typed = String(this._matcherQuery || "").trim();
+      if (!typed) {
+        this._matcherFeedback = { kind: "info", text: "⌨️ اكتب إجابة اللاعب للبحث والمطابقة." };
+        this._render();
+        return;
+      }
+      const pos = matchHostAnswer(allAnswers, typed);
+      if (pos >= 0 && allAnswers[pos]) {
+        const matched = allAnswers[pos];
+        const targetIdx = matched.idx !== undefined ? Number(matched.idx) : pos;
+        this._lastMatchedIdx = targetIdx;
+        if (matched.revealed) {
+          this._matcherFeedback = {
+            kind: "info",
+            text: `ℹ️ الإجابة #${matched.rank || pos + 1} «${matched.text}» مكشوفة مسبقاً!`
+          };
+          this._matcherQuery = "";
+          this._render();
+          return;
+        }
+        this._matcherFeedback = {
+          kind: "match",
+          text: `✅ تطابقت وتم الكشف: #${matched.rank || pos + 1} «${matched.text}» (+${(Number(matched.points) || 0) * mult})`
+        };
+        this._matcherQuery = "";
+        this._render();
+        await this._cmd("REVEAL_ANSWER", { idx: targetIdx });
+      } else {
+        this._lastMatchedIdx = -1;
+        this._matcherFeedback = {
+          kind: "miss",
+          text: `❌ لا يوجد تطابق لـ «${typed}» — يمكنك احتساب خطأ (X).`
+        };
+        this._render();
+      }
+    }
+
     _render() {
       if (!this.root) return;
+      const curRk = String((this.hostPrivate && this.hostPrivate.roundKey) || (this.publicState && this.publicState.roundKey) || "");
+      if (curRk && curRk !== this._lastRoundKey) {
+        this._lastRoundKey = curRk;
+        this._matcherQuery = "";
+        this._matcherFeedback = null;
+        this._lastMatchedIdx = -1;
+      }
 
       if (!this.joined) {
         this.root.innerHTML = `
@@ -218,11 +337,13 @@
                 `
             }
 
+            ${this._renderHostSmartMatcherHtml(allAnswers, phase, false)}
+
             <div class="fh-answers-secret-list">
               ${allAnswers
                 .map(
                   (a) => `
-                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
+                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}${this._lastMatchedIdx === a.idx ? " is-match-flash" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
                   <span class="fh-rank">${a.rank}</span>
                   <span class="fh-text">${escapeHtml(a.text)}</span>
                   <span class="fh-pts">${a.points * mult}</span>
@@ -245,11 +366,13 @@
             <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
             ${phase === "steal" ? `<div class="ff-steal-banner">⚡ حالة السرقة: ${escapeHtml(teamNames[pub.stealTeamIdx] || "")}</div>` : ""}
 
+            ${this._renderHostSmartMatcherHtml(allAnswers, phase, isAwarded)}
+
             <div class="fh-answers-secret-list">
               ${allAnswers
                 .map(
                   (a) => `
-                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
+                <button type="button" class="fh-secret-ans-btn${a.revealed ? " is-revealed" : ""}${this._lastMatchedIdx === a.idx ? " is-match-flash" : ""}" data-fh-reveal="${a.idx}" ${a.revealed ? "disabled" : ""}>
                   <span class="fh-rank">${a.rank}</span>
                   <span class="fh-text">${escapeHtml(a.text)}</span>
                   <span class="fh-pts">${a.points * mult}</span>
@@ -378,6 +501,31 @@
     }
 
     _bindControllerEvents() {
+      const matchInput = document.getElementById("fh-smart-match-input");
+      const matchBtn = document.getElementById("fh-smart-match-btn");
+      const priv = this.hostPrivate || {};
+      const pub = this.publicState || {};
+      const allAnswers = Array.isArray(priv.allAnswers) ? priv.allAnswers : [];
+      const mult = Number(pub.multiplier) || 1;
+      if (matchInput) {
+        matchInput.addEventListener("input", () => {
+          this._matcherQuery = matchInput.value;
+        });
+        matchInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this._matcherQuery = matchInput.value;
+            this._runHostSmartMatch(allAnswers, mult);
+          }
+        });
+      }
+      if (matchBtn) {
+        matchBtn.addEventListener("click", () => {
+          if (matchInput) this._matcherQuery = matchInput.value;
+          this._runHostSmartMatch(allAnswers, mult);
+        });
+      }
+
       this.root.querySelectorAll("[data-fh-cmd]").forEach((btn) => {
         btn.addEventListener("click", () => this._cmd(btn.dataset.fhCmd));
       });
