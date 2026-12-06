@@ -175,11 +175,24 @@
     (function(){
       try {
         var initialSearch = String(window.location.search || "");
+        var initialPath = String(window.location.pathname || "").toLowerCase();
         window.__TAALEELAH_INITIAL_SEARCH__ = initialSearch;
+        try {
+          var sp = new URLSearchParams(initialSearch);
+          var pairTvCode = String(sp.get("pairTV") || sp.get("pairtv") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+          if (pairTvCode) {
+            window.__TAALEELAH_INITIAL_PAIR_TV__ = pairTvCode;
+            if (window.sessionStorage) window.sessionStorage.setItem("taaleelah_pending_pair_tv_v1", pairTvCode);
+          }
+        } catch (_ep) {}
         var gate = document.getElementById("auth-gate-screen");
-        if (!gate) return;
         var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
-        var isCompanion = /[?&]mode=(?!host(?:&|$))[^&]+/i.test(initialSearch);
+        var isTvRoute = initialPath === "/tv" || initialPath === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(initialSearch);
+        var isCompanion = isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(initialSearch);
+        if (isTvRoute) {
+          document.documentElement.classList.add("is-tv-route");
+        }
+        if (!gate) return;
         if (isCompanion) {
           gate.hidden = true;
           gate.setAttribute("data-state", "bypassed");
@@ -206,6 +219,8 @@
   <!-- طبقة قصاصات احتفالية خفيفة لنجاح السرقة -->
   <canvas id="steal-confetti-canvas" class="confetti-canvas steal-confetti-canvas" aria-hidden="true"></canvas>
 
+  <!-- جذر شاشة تطبيق التلفزيون المستقلة «تعليلة TV» (/tv أو ?mode=tv) -->
+  <div id="taaleelah-tv-root" class="taaleelah-tv-root" hidden aria-hidden="true"></div>
   <!-- جذر شاشة العرض التلفزيوني للجمهور (?mode=display - Phase 4 Pack 3) -->
   <div id="tv-display-root" class="tv-display-root" hidden aria-hidden="true"></div>
   <!-- جذر ريموت المقدّم على الهاتف (?mode=remote - Phase 4 Pack 9) -->
@@ -647,6 +662,10 @@
             <strong>إعداد جولة «التحدي الثقافي»</strong>
           </div>
           <div class="sj-subpage-actions">
+            <button type="button" id="btn-cast-tv-setup" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="trivia" title="ربط الهاتف بشاشة التلفزيون (تعليلة TV)">
+              <span>📺</span>
+              <span>عرض على التلفزيون</span>
+            </button>
             <button type="button" id="btn-open-wireless-setup" class="btn btn-secondary btn-xs" title="ربط هواتف الفرق وجرس السرعة">
               <span>📱</span>
               <span>اللعب عبر الهواتف</span>
@@ -1273,6 +1292,10 @@
             <button type="button" id="btn-open-wireless-game" class="btn btn-secondary btn-xs" title="الغرفة اللاسلكية (QR ريموت المقدّم وجرس الفرق)">
               <span class="btn-icon">📡</span>
               <span id="btn-open-wireless-game-label">لاسلكي</span>
+            </button>
+            <button type="button" id="btn-cast-tv-game" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="trivia" title="ربط وعرض اللعبة على التلفزيون (تعليلة TV)">
+              <span class="btn-icon">📺</span>
+              <span>عرض على التلفزيون</span>
             </button>
             <button type="button" id="btn-open-tv-display" class="btn btn-tv-open btn-xs" title="فتح شاشة العرض التلفزيوني للجمهور في نافذة مستقلة">
               <span class="btn-icon">📺</span>
@@ -3720,6 +3743,9 @@
           <button type="button" id="btn-feud-mute-toggle" class="btn btn-secondary btn-xs" aria-pressed="false" title="كتم أو تفعيل المؤثرات الصوتية">
             🔊 الصوت
           </button>
+          <button type="button" id="btn-feud-cast-tv" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="audience-challenge" title="ربط وعرض اللعبة على شاشة التلفزيون (تعليلة TV)">
+            📺 عرض على التلفزيون
+          </button>
           <button type="button" id="btn-feud-full-display" class="btn btn-gold-outline btn-xs" title="وضع العرض الكامل للتلفزيون">
             📺 وضع العرض الكامل
           </button>
@@ -3765,6 +3791,7 @@
   <script defer src="src/utils/quickGamesSync.js"></script>
   <script defer src="src/utils/quizRaceSync.js"></script>
   <script defer src="src/utils/familyFeudSync.js"></script>
+  <script defer src="src/utils/tvSessionSync.js"></script>
   <script defer src="src/utils/categoryThemes.js"></script>
   <script defer src="src/utils/categoryBrowser.js"></script>
   <script defer src="src/utils/backupManager.js"></script>
@@ -3785,6 +3812,7 @@
   <script defer src="src/js/audio.js"></script>
   <script defer src="src/js/confetti.js"></script>
   <script defer src="src/js/displayView.js"></script>
+  <script defer src="src/js/taaleelahTvView.js"></script>
   <script defer src="src/js/remoteHostView.js"></script>
   <script defer src="src/js/playerView.js"></script>
   <script defer src="src/js/baraSalfaMode.js"></script>

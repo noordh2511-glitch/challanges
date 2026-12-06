@@ -519,6 +519,15 @@
       ".read": true,
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'"
     },
+    "tvSessions": {
+      ".read": false,
+      ".write": false,
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "!newData.exists() || ($code.matches(/^[A-Z0-9]{4,6}$/) && newData.child('code').isString() && newData.child('code').val() === $code && newData.child('status').isString() && (newData.child('status').val() === 'waiting' || newData.child('status').val() === 'paired' || newData.child('status').val() === 'playing' || newData.child('status').val() === 'ended') && (!newData.child('gameId').exists() || newData.child('gameId').val() === null || newData.child('gameId').val() === 'audience-challenge' || newData.child('gameId').val() === 'trivia') && (!newData.child('hostName').exists() || (newData.child('hostName').isString() && newData.child('hostName').val().length <= 48)) && (!newData.child('updatedAt').exists() || newData.child('updatedAt').isNumber()))"
+      }
+    },
     "admin": {
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",

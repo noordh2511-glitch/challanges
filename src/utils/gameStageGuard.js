@@ -52,7 +52,8 @@
     "feud-player",
     "feud-host",
     "ff-buzzer",
-    "ff-host"
+    "ff-host",
+    "tv"
   ]);
 
   var guardOverlayEl = null;
@@ -157,6 +158,8 @@
 
   function getUrlMode() {
     try {
+      var pathname = String((window.location && window.location.pathname) || "").trim().toLowerCase();
+      if (pathname === "/tv" || pathname === "/tv/") return "tv";
       var params = new URLSearchParams(window.location.search || "");
       return String(params.get("mode") || "").trim().toLowerCase();
     } catch (_err) {

@@ -27746,3 +27746,1435 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
   border-color: #38bdf8 !important;
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
 }
+
+
+/* =========================================================
+   تطبيق وشاشة العرض للتلفزيون — «تعليلة TV» (Phase 1)
+   - شاشة 16:9 (1920×1080) مع منطقة أمان Overscan 4% 5%
+   - خطوط عربية ضخمة عالية التباين مقروءة من 3 أمتار
+   - تنقل كامل بريموت التلفزيون (D-Pad) مع إطار تركيز ذهبي واضح
+   ========================================================= */
+html.is-tv-route,
+body.is-taaleelah-tv-mode {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden !important;
+  background: #040816 !important;
+}
+
+html.is-tv-route #auth-gate-screen,
+html.is-tv-route #setup-screen,
+html.is-tv-route #game-screen,
+html.is-tv-route #btn-floating-bug-report,
+body.is-taaleelah-tv-mode .floating-bug-btn {
+  display: none !important;
+}
+
+.taaleelah-tv-root {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  width: 100vw;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+  direction: rtl;
+  color: #f8fafc;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.16), transparent 55%),
+    radial-gradient(ellipse at 15% 85%, rgba(56, 189, 248, 0.14), transparent 50%),
+    radial-gradient(ellipse at 85% 85%, rgba(245, 158, 11, 0.12), transparent 50%),
+    linear-gradient(160deg, #040817 0%, #0b132b 52%, #050a18 100%);
+}
+
+.taaleelah-tv-root[hidden] {
+  display: none !important;
+}
+
+.ttv-viewport-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-safe-stage {
+  width: 100%;
+  height: 100%;
+  max-width: 1920px;
+  max-height: 1080px;
+  padding: 4% 5%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.8vh, 22px);
+  overflow: hidden;
+}
+
+/* إطار التركيز الذهبي الواضح لريموت التلفزيون (D-Pad Focus Ring) */
+.ttv-dpad-btn {
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 16px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-weight: 800;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.ttv-dpad-btn:focus-visible,
+.ttv-dpad-btn.is-tv-focused {
+  outline: 4px solid #fbbf24 !important;
+  outline-offset: 4px;
+  border-color: #fef08a !important;
+  box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.28), 0 0 28px rgba(251, 191, 36, 0.6) !important;
+  transform: scale(1.04);
+  z-index: 5;
+}
+
+/* الشريط العلوي لتعليلة TV */
+.ttv-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(10px, 1.4vh, 16px) clamp(16px, 1.8vw, 26px);
+  border-radius: 22px;
+  background: rgba(10, 17, 36, 0.82);
+  border: 1.5px solid rgba(251, 191, 36, 0.32);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+}
+
+.ttv-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ttv-crescent-svg {
+  width: clamp(42px, 3.6vw, 60px);
+  height: clamp(42px, 3.6vw, 60px);
+  filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.45));
+}
+
+.ttv-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ttv-brand-title {
+  font-size: clamp(1.45rem, 2.2vw, 2.35rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.05;
+}
+
+.ttv-brand-title span {
+  color: #fbbf24;
+  margin-right: 4px;
+}
+
+.ttv-brand-sub {
+  font-size: clamp(0.82rem, 1vw, 1.08rem);
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ttv-topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ttv-session-pill {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+}
+
+.ttv-session-pill strong {
+  color: #ffffff;
+  letter-spacing: 0.16em;
+  margin-right: 6px;
+}
+
+.ttv-conn-pill {
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+  font-weight: 800;
+}
+
+.ttv-conn-pill.is-on {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.ttv-conn-pill.is-off {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.ttv-sound-btn {
+  padding: 10px 20px;
+  font-size: clamp(0.92rem, 1.1vw, 1.2rem);
+}
+
+.ttv-sound-btn.is-sound-on {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(6, 95, 70, 0.65));
+  border-color: #34d399;
+  color: #ecfdf5;
+}
+
+.ttv-ghost-btn {
+  padding: 10px 18px;
+  font-size: clamp(0.9rem, 1.05vw, 1.15rem);
+}
+
+/* شاشة الترحيب والربط المزدوج (TV Landing) */
+.ttv-landing-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-landing-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: clamp(18px, 2.4vw, 34px);
+  align-items: stretch;
+}
+
+.ttv-pair-card {
+  border-radius: 28px;
+  padding: clamp(22px, 2.8vh, 38px) clamp(24px, 2.6vw, 40px);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(7, 13, 30, 0.96));
+  border: 2px solid rgba(251, 191, 36, 0.34);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 0 40px rgba(56, 189, 248, 0.06);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(14px, 2vh, 24px);
+}
+
+.ttv-step-pill {
+  align-self: flex-start;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+  font-size: clamp(0.92rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+}
+
+.ttv-hero-heading {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.1vw, 3.35rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ttv-hero-desc {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.5rem);
+  color: #cbd5e1;
+  line-height: 1.55;
+  font-weight: 600;
+}
+
+.ttv-big-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.6vw, 24px);
+  padding: clamp(16px, 2.2vh, 26px);
+  border-radius: 24px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 2.5px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 36px rgba(251, 191, 36, 0.22);
+  direction: ltr;
+}
+
+.ttv-code-digit {
+  min-width: clamp(62px, 5.8vw, 96px);
+  padding: clamp(10px, 1.4vh, 18px) 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+  border: 2px solid rgba(251, 191, 36, 0.5);
+  color: #fde047;
+  font-size: clamp(2.4rem, 4.4vw, 4.6rem);
+  font-weight: 900;
+  text-align: center;
+  line-height: 1;
+  text-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+}
+
+.ttv-code-loading {
+  font-size: clamp(1.2rem, 1.7vw, 1.8rem);
+  color: #fde68a;
+  font-weight: 800;
+}
+
+.ttv-landing-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ttv-primary-action-btn {
+  flex: 1 1 260px;
+  padding: clamp(14px, 1.8vh, 20px) 24px;
+  font-size: clamp(1.08rem, 1.35vw, 1.45rem);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #fde68a;
+  color: #0b1228;
+  font-weight: 900;
+}
+
+.ttv-secondary-action-btn {
+  padding: clamp(14px, 1.8vh, 20px) 22px;
+  font-size: clamp(1rem, 1.2vw, 1.3rem);
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.ttv-pair-qr-panel {
+  align-items: center;
+  text-align: center;
+}
+
+.ttv-qr-frame {
+  padding: clamp(14px, 1.8vh, 22px);
+  border-radius: 26px;
+  background: #ffffff;
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-qr-frame svg {
+  width: clamp(190px, 20vw, 285px);
+  height: clamp(190px, 20vw, 285px);
+  display: block;
+}
+
+.ttv-qr-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ttv-qr-caption strong {
+  font-size: clamp(1.2rem, 1.55vw, 1.7rem);
+  color: #ffffff;
+}
+
+.ttv-qr-caption span {
+  font-size: clamp(0.86rem, 1.05vw, 1.15rem);
+  color: #7dd3fc;
+  direction: ltr;
+  word-break: break-all;
+}
+
+.ttv-games-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ttv-games-badges span {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: clamp(0.9rem, 1.1vw, 1.18rem);
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.ttv-error-banner {
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1.5px solid #f87171;
+  color: #fecaca;
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+}
+
+/* لوحة مفاتيح الريموت لإدخال كود غرفة جاهزة */
+.ttv-keypad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 16000;
+  background: rgba(2, 6, 23, 0.88);
+  backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4% 5%;
+}
+
+.ttv-keypad-card {
+  width: min(1160px, 100%);
+  padding: clamp(20px, 2.6vh, 34px);
+  border-radius: 28px;
+  background: linear-gradient(160deg, #0f172a, #070d1f);
+  border: 2.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.6vh, 20px);
+  text-align: center;
+}
+
+.ttv-keypad-head h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 2.3rem);
+  color: #ffffff;
+}
+
+.ttv-keypad-head p {
+  margin: 6px 0 0;
+  font-size: clamp(0.95rem, 1.2vw, 1.28rem);
+  color: #cbd5e1;
+}
+
+.ttv-keypad-display {
+  margin: 0 auto;
+  min-width: min(440px, 85%);
+  padding: 14px 28px;
+  border-radius: 20px;
+  background: #020617;
+  border: 2px solid #fbbf24;
+  color: #fde047;
+  font-size: clamp(2rem, 3.2vw, 3.3rem);
+  font-weight: 900;
+  letter-spacing: 0.32em;
+  direction: ltr;
+}
+
+.ttv-keypad-error {
+  color: #fca5a5;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.ttv-keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: clamp(8px, 0.9vw, 14px);
+  direction: ltr;
+}
+
+.ttv-key-btn {
+  padding: clamp(12px, 1.6vh, 20px) 4px;
+  font-size: clamp(1.1rem, 1.55vw, 1.65rem);
+  font-weight: 900;
+  background: rgba(30, 41, 59, 0.92);
+}
+
+.ttv-key-btn.is-action {
+  background: rgba(71, 85, 105, 0.85);
+  font-size: clamp(0.85rem, 1.05vw, 1.12rem);
+}
+
+.ttv-key-btn.is-confirm {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #6ee7b7;
+  color: #ffffff;
+  font-size: clamp(0.9rem, 1.1vw, 1.18rem);
+}
+
+.ttv-key-btn.is-cancel {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+  font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+}
+
+/* شاشة الانتظار بعد الربط (Paired Lobby) */
+.ttv-lobby-stage {
+  flex: 1 1 0%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-lobby-card {
+  width: min(980px, 100%);
+  padding: clamp(32px, 5vh, 64px);
+  border-radius: 32px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(6, 13, 30, 0.96));
+  border: 2.5px solid rgba(52, 211, 153, 0.55);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.ttv-lobby-pulse {
+  font-size: clamp(3.5rem, 5.5vw, 5.5rem);
+  line-height: 1;
+  animation: ffBuzzPulse 1.8s ease-in-out infinite;
+  border-radius: 50%;
+  padding: 18px;
+}
+
+.ttv-connected-tag {
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1.5px solid #34d399;
+  color: #a7f3d0;
+  font-size: clamp(1.05rem, 1.35vw, 1.45rem);
+  font-weight: 900;
+}
+
+.ttv-lobby-title {
+  margin: 0;
+  font-size: clamp(2.1rem, 3.4vw, 3.6rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-lobby-sub {
+  margin: 0;
+  font-size: clamp(1.3rem, 2vw, 2.1rem);
+  color: #fde047;
+  font-weight: 800;
+}
+
+.ttv-lobby-hint {
+  font-size: clamp(0.98rem, 1.25vw, 1.32rem);
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+/* مسرح الألعاب العام للتلفزيون */
+.ttv-game-stage {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.6vh, 20px);
+  overflow: hidden;
+}
+
+/* =========================================================
+   مسرح «تحدي الجمهور» للتلفزيون (Audience Challenge TV Stage)
+   ========================================================= */
+.ttv-ff-scoreboard {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px) minmax(0, 1fr);
+  gap: clamp(14px, 1.8vw, 24px);
+}
+
+.ttv-team-pillar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(12px, 1.6vh, 20px) clamp(18px, 2vw, 30px);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.ttv-team-pillar.is-team-0.is-spotlight {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.32), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 34px rgba(56, 189, 248, 0.45);
+  transform: scale(1.02);
+}
+
+.ttv-team-pillar.is-team-1.is-spotlight {
+  border-color: #fb923c;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.32), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 34px rgba(251, 146, 60, 0.45);
+  transform: scale(1.02);
+}
+
+.ttv-team-name {
+  font-size: clamp(1.25rem, 1.9vw, 2.1rem);
+  font-weight: 900;
+  color: #f1f5f9;
+}
+
+.ttv-team-score {
+  font-size: clamp(2.1rem, 3.4vw, 3.8rem);
+  font-weight: 900;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ttv-pot-pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.34), rgba(15, 23, 42, 0.96));
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 30px rgba(251, 191, 36, 0.35);
+}
+
+.ttv-pot-label {
+  font-size: clamp(0.85rem, 1.05vw, 1.15rem);
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.ttv-pot-val {
+  font-size: clamp(2.2rem, 3.5vw, 4rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.ttv-mult-pill {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef08a;
+  font-size: clamp(0.82rem, 1vw, 1.1rem);
+  font-weight: 900;
+}
+
+.ttv-ff-question-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(14px, 1.8vh, 22px) clamp(20px, 2.2vw, 32px);
+  border-radius: 22px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 2px solid rgba(56, 189, 248, 0.35);
+}
+
+.ttv-ff-question-text {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 2.65rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.ttv-strikes-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ttv-strike-box {
+  width: clamp(46px, 3.6vw, 62px);
+  height: clamp(46px, 3.6vw, 62px);
+  border-radius: 14px;
+  border: 2.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: rgba(148, 163, 184, 0.25);
+  font-size: clamp(1.7rem, 2.4vw, 2.5rem);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-strike-box.is-hit {
+  border-color: #f43f5e;
+  background: rgba(225, 29, 72, 0.35);
+  color: #fb7185;
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.65);
+}
+
+.ttv-buzzer-spotlight,
+.ttv-buzzer-open-banner,
+.ttv-steal-banner,
+.ttv-award-banner {
+  flex: 0 0 auto;
+  padding: clamp(10px, 1.4vh, 16px) 24px;
+  border-radius: 18px;
+  text-align: center;
+  font-size: clamp(1.2rem, 1.85vw, 2rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.ttv-buzzer-spotlight {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.36), rgba(15, 23, 42, 0.94));
+  border: 2.5px solid #fbbf24;
+  color: #ffffff;
+  box-shadow: 0 0 36px rgba(251, 191, 36, 0.45);
+}
+
+.ttv-buzzer-open-banner {
+  background: rgba(56, 189, 248, 0.18);
+  border: 2px dashed rgba(56, 189, 248, 0.65);
+  color: #e0f2fe;
+}
+
+.ttv-steal-banner {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.38), rgba(245, 158, 11, 0.32));
+  border: 2.5px solid #fb7185;
+  color: #ffffff;
+}
+
+.ttv-award-banner {
+  background: rgba(16, 185, 129, 0.25);
+  border: 2px solid #34d399;
+  color: #ecfdf5;
+}
+
+/* شبكة إجابات تحدي الجمهور للتلفزيون: عمودان 1-7 بحركة Flip 3D */
+.ttv-ff-answers-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 20px);
+  align-content: center;
+}
+
+.ttv-ff-tile {
+  height: clamp(72px, 9.5vh, 114px);
+  perspective: 1200px;
+  min-width: 0;
+}
+
+.ttv-ff-tile-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ttv-ff-tile.is-revealed .ttv-ff-tile-inner {
+  transform: rotateX(180deg);
+}
+
+.ttv-ff-tile-front,
+.ttv-ff-tile-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(16px, 1.8vw, 26px);
+  gap: 16px;
+}
+
+.ttv-ff-tile-front {
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 2.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: inset 0 0 28px rgba(56, 189, 248, 0.22), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.ttv-ff-hidden-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14), rgba(56, 189, 248, 0.35), rgba(148, 163, 184, 0.14));
+}
+
+.ttv-ff-tile-back {
+  transform: rotateX(180deg);
+  background: linear-gradient(145deg, #065f46, #0f172a);
+  border: 2.5px solid #34d399;
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.35);
+}
+
+.ttv-ff-rank {
+  width: clamp(46px, 3.6vw, 62px);
+  height: clamp(46px, 3.6vw, 62px);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #0b1228;
+  font-size: clamp(1.4rem, 2vw, 2.2rem);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ttv-ff-rank.is-rev {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.ttv-ff-ans-text {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.35rem, 2.1vw, 2.35rem);
+  font-weight: 900;
+  color: #ffffff;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ttv-ff-ans-pts {
+  min-width: clamp(64px, 5vw, 90px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: clamp(1.45rem, 2.2vw, 2.4rem);
+  font-weight: 900;
+  text-align: center;
+}
+
+/* طبقة X الحمراء الضخمة المتحركة */
+.ttv-strike-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 3, 12, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: ttvStrikeFade 0.22s ease-out;
+}
+
+.ttv-strike-x-massive {
+  font-size: clamp(7rem, 16vw, 15rem);
+  font-weight: 900;
+  color: #ff2d55;
+  letter-spacing: 0.14em;
+  text-shadow: 0 0 60px rgba(255, 45, 85, 0.9), 0 14px 36px rgba(0, 0, 0, 0.8);
+  animation: ttvStrikePop 0.35s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.ttv-dup-massive {
+  padding: 28px 54px;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #e11d48, #9f1239);
+  border: 4px solid #fda4af;
+  color: #ffffff;
+  font-size: clamp(2.2rem, 4vw, 4.2rem);
+  font-weight: 900;
+  animation: ttvStrikePop 0.35s ease-out;
+}
+
+@keyframes ttvStrikePop {
+  0% { transform: scale(0.35); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ttvStrikeFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* الجولة السريعة للتلفزيون (Fast Money TV) */
+.ttv-fm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.ttv-fm-heading {
+  margin: 8px 0 0;
+  font-size: clamp(1.5rem, 2.3vw, 2.5rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-fm-meters {
+  display: flex;
+  gap: 14px;
+}
+
+.ttv-fm-clock,
+.ttv-fm-total {
+  min-width: 140px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #fbbf24;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.ttv-fm-clock strong,
+.ttv-fm-total strong {
+  font-size: clamp(2rem, 3.2vw, 3.4rem);
+  font-weight: 900;
+  color: #fde047;
+  line-height: 1.05;
+}
+
+.ttv-fm-clock.is-urgent strong {
+  color: #fb7185;
+}
+
+.ttv-fm-total.is-won {
+  border-color: #34d399;
+  background: rgba(6, 95, 70, 0.55);
+}
+
+.ttv-fm-progress-track {
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.ttv-fm-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06b6d4, #fbbf24, #34d399);
+  transition: width 0.35s ease;
+}
+
+.ttv-fm-rows {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(10px, 1.4vh, 18px);
+}
+
+.ttv-fm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.ttv-fm-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(12px, 1.6vh, 20px) 22px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  font-size: clamp(1.2rem, 1.8vw, 2rem);
+  font-weight: 800;
+}
+
+.ttv-fm-cell.is-shown {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.55), rgba(15, 23, 42, 0.94));
+}
+
+.ttv-fm-cell strong {
+  color: #fde047;
+  font-size: clamp(1.35rem, 2vw, 2.2rem);
+}
+
+.ttv-fm-idx {
+  text-align: center;
+  font-size: clamp(1.2rem, 1.7vw, 1.9rem);
+  font-weight: 900;
+  color: #fbbf24;
+}
+
+/* =========================================================
+   مسرح «التحدي الثقافي / سين جيم» للتلفزيون (Trivia TV Stage)
+   ========================================================= */
+.ttv-trivia-scoreboard {
+  flex: 0 0 auto;
+  display: grid;
+  gap: clamp(12px, 1.5vw, 20px);
+}
+
+.ttv-trivia-team-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(10px, 1.4vh, 18px) clamp(16px, 1.8vw, 26px);
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(148, 163, 184, 0.25);
+}
+
+.ttv-trivia-team-card.is-active-turn {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(15, 23, 42, 0.95));
+  box-shadow: 0 0 30px rgba(251, 191, 36, 0.38);
+}
+
+.ttv-trivia-team-name {
+  font-size: clamp(1.15rem, 1.7vw, 1.9rem);
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.ttv-trivia-team-score {
+  font-size: clamp(1.9rem, 3vw, 3.2rem);
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.ttv-turn-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef08a;
+  font-size: clamp(0.8rem, 0.95vw, 1rem);
+  font-weight: 900;
+}
+
+.ttv-trivia-board-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  gap: clamp(10px, 1.2vw, 18px);
+}
+
+.ttv-cat-column {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.1vh, 14px);
+  padding: clamp(10px, 1.2vh, 16px);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 2px solid color-mix(in srgb, var(--ttv-cat-color, #38bdf8) 55%, transparent);
+  min-width: 0;
+}
+
+.ttv-cat-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: clamp(10px, 1.4vh, 16px) 8px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ttv-cat-color, #38bdf8) 32%, #0f172a), #0b132b);
+  min-height: clamp(72px, 10vh, 110px);
+}
+
+.ttv-cat-ico {
+  font-size: clamp(1.6rem, 2.2vw, 2.4rem);
+  line-height: 1;
+}
+
+.ttv-cat-name {
+  font-size: clamp(1rem, 1.35vw, 1.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ttv-cat-slots-pair {
+  flex: 1 1 0%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 0.9vw, 12px);
+}
+
+.ttv-cat-slots-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1vh, 12px);
+}
+
+.ttv-pt-tile {
+  flex: 1 1 0%;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  color: #fde047;
+  font-size: clamp(1.35rem, 2.1vw, 2.3rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ttv-pt-tile.is-played {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(148, 163, 184, 0.16);
+  color: rgba(148, 163, 184, 0.35);
+  box-shadow: none;
+}
+
+/* شاشة السؤال والكشف الدرامي للتحدي الثقافي على التلفزيون */
+.ttv-trivia-q-card {
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: clamp(20px, 2.8vh, 36px) clamp(26px, 3vw, 46px);
+  border-radius: 28px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(6, 11, 26, 0.98));
+  border: 2.5px solid rgba(251, 191, 36, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2vh, 24px);
+  overflow: hidden;
+}
+
+.ttv-trivia-q-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ttv-cat-badge {
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+  font-size: clamp(1.05rem, 1.4vw, 1.55rem);
+  font-weight: 900;
+}
+
+.ttv-pts-badge {
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0b1228;
+  font-size: clamp(1.1rem, 1.5vw, 1.65rem);
+  font-weight: 900;
+}
+
+.ttv-trivia-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  font-size: clamp(1.2rem, 1.7vw, 1.9rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-trivia-timer-pill strong.is-urgent {
+  color: #fb7185;
+}
+
+.ttv-trivia-timer-track {
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.ttv-trivia-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  transition: width 0.2s linear;
+}
+
+.ttv-trivia-timer-fill.is-urgent {
+  background: linear-gradient(90deg, #f43f5e, #fb7185);
+}
+
+.ttv-trivia-q-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+}
+
+.ttv-media-box {
+  max-height: 36vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-question-img {
+  max-width: 100%;
+  max-height: 36vh;
+  border-radius: 20px;
+  object-fit: contain;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.ttv-trivia-q-text {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.3vw, 3.6rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.4;
+  max-width: 92%;
+}
+
+.ttv-clues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(1000px, 95%);
+}
+
+.ttv-clue-item,
+.ttv-hint-pill {
+  padding: 12px 22px;
+  border-radius: 16px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+  font-size: clamp(1.1rem, 1.5vw, 1.65rem);
+  font-weight: 800;
+}
+
+.ttv-answer-reveal-box {
+  flex: 0 0 auto;
+  padding: clamp(16px, 2.2vh, 26px) 32px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.85), rgba(15, 23, 42, 0.96));
+  border: 3px solid #34d399;
+  box-shadow: 0 0 42px rgba(16, 185, 129, 0.42);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: ttvStrikePop 0.35s ease-out;
+}
+
+.ttv-answer-reveal-tag {
+  font-size: clamp(0.95rem, 1.2vw, 1.28rem);
+  font-weight: 900;
+  color: #a7f3d0;
+}
+
+.ttv-answer-reveal-text {
+  font-size: clamp(1.8rem, 3vw, 3.3rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ttv-answer-reveal-exp {
+  margin: 0;
+  font-size: clamp(1rem, 1.35vw, 1.45rem);
+  color: #d1fae5;
+  font-weight: 600;
+}
+
+/* شاشة التتويج والفوز على التلفزيون */
+.ttv-winner-stage {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.ttv-winner-trophy {
+  font-size: clamp(4.5rem, 8vw, 8.5rem);
+  line-height: 1;
+  filter: drop-shadow(0 0 32px rgba(251, 191, 36, 0.65));
+}
+
+.ttv-phase-pill {
+  display: inline-block;
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1.5px solid #fbbf24;
+  color: #fef08a;
+  font-size: clamp(1rem, 1.35vw, 1.45rem);
+  font-weight: 900;
+}
+
+.ttv-winner-headline {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.8vw, 4.1rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-winner-scores-grid {
+  width: min(1080px, 100%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 12px;
+}
+
+.ttv-winner-card {
+  padding: clamp(20px, 2.8vh, 34px);
+  border-radius: 26px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 2px solid rgba(148, 163, 184, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ttv-winner-card.is-champ {
+  border-color: #fbbf24;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.3), rgba(15, 23, 42, 0.95));
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.42);
+}
+
+.ttv-winner-card span {
+  font-size: clamp(1.3rem, 1.9vw, 2.1rem);
+  font-weight: 900;
+  color: #f1f5f9;
+}
+
+.ttv-winner-card strong {
+  font-size: clamp(2.6rem, 4.4vw, 4.6rem);
+  font-weight: 900;
+  color: #fde047;
+}
+
+/* =========================================================
+   نافذة ربط الهاتف بالتلفزيون (Phone Host Pairing Modal)
+   ========================================================= */
+.tv-pair-modal-overlay {
+  z-index: 13500;
+}
+
+.tv-pair-modal-card {
+  width: min(560px, 95vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+.tv-pair-modal-body {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tv-pair-steps-note {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #e0f2fe;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.tv-pair-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tv-pair-connected-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+}
+
+.tv-pair-connected-banner strong {
+  display: block;
+  color: #ecfdf5;
+  font-size: 1rem;
+}
+
+.tv-pair-connected-banner span {
+  display: block;
+  color: #a7f3d0;
+  font-size: 0.84rem;
+  margin-top: 2px;
+}
+
+.tv-pair-connected-dot {
+  font-size: 1.5rem;
+}
+
+.tv-pair-game-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tv-pair-picker-label {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.tv-pair-game-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tv-pair-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+[data-tv-cast-trigger].is-tv-paired {
+  border-color: #34d399 !important;
+  background: rgba(16, 185, 129, 0.22) !important;
+  color: #ecfdf5 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+}
+
+@media (max-width: 520px) {
+  .tv-pair-game-btns {
+    grid-template-columns: 1fr;
+  }
+}

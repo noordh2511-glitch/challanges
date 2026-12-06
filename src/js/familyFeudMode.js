@@ -102,10 +102,18 @@
       const fullBtn = document.getElementById("btn-feud-full-display");
       const exitFullBtn = document.getElementById("btn-feud-exit-full-display");
       const muteBtn = document.getElementById("btn-feud-mute-toggle");
+      const castTvBtn = document.getElementById("btn-feud-cast-tv");
 
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
       if (fullBtn) fullBtn.addEventListener("click", () => this.toggleFullDisplay(true));
       if (exitFullBtn) exitFullBtn.addEventListener("click", () => this.toggleFullDisplay(false));
+      if (castTvBtn) {
+        castTvBtn.addEventListener("click", () => {
+          if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.openPairModal === "function") {
+            window.TaaleelahTvSync.openPairModal({ defaultGameId: "audience-challenge" });
+          }
+        });
+      }
       if (muteBtn) {
         muteBtn.addEventListener("click", () => {
           if (window.SeenJeemAudio) {
@@ -214,6 +222,23 @@
     _playSfx(method, ...args) {
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio[method] === "function") {
         window.SeenJeemAudio[method](...args);
+      }
+      if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.isPaired === "function" && window.TaaleelahTvSync.isPaired()) {
+        const sfxMap = {
+          playFeudBuzzer: "buzzer",
+          playFeudDing: "correct",
+          playFeudStrikeX: "wrong",
+          playFeudDuplicate: "wrong",
+          playStealAlert: "buzzer",
+          playReveal: "reveal",
+          playTileOpen: "reveal",
+          playTick: "tick",
+          playApplause: "win",
+          playVictory: "win"
+        };
+        if (sfxMap[method]) {
+          window.TaaleelahTvSync.triggerSfx(sfxMap[method]);
+        }
       }
     }
 
@@ -408,11 +433,26 @@
     }
 
     _syncPublicState() {
+      const pub = this._buildPublicState();
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
-        window.SeenJeemFamilyFeudSync.publishPublicState(this._buildPublicState());
+        window.SeenJeemFamilyFeudSync.publishPublicState(pub);
         if (typeof window.SeenJeemFamilyFeudSync.publishHostPrivate === "function") {
           window.SeenJeemFamilyFeudSync.publishHostPrivate(this._buildHostPrivate());
         }
+      }
+      if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.isPaired === "function" && window.TaaleelahTvSync.isPaired()) {
+        const phase = String(this.phase || "setup");
+        let tvScreen = "lobby";
+        if (phase === "faceoff" || phase === "play_or_pass") tvScreen = "faceoff";
+        else if (phase === "board" || phase === "steal" || phase === "round_end") tvScreen = "board";
+        else if (phase === "fast_money") tvScreen = "fast-money";
+        else if (phase === "game_over") tvScreen = "winner";
+        window.TaaleelahTvSync.publishDisplayState({
+          gameId: "audience-challenge",
+          screen: tvScreen,
+          status: tvScreen === "lobby" ? "paired" : "playing",
+          payload: pub
+        });
       }
     }
 

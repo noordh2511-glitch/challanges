@@ -26,27 +26,40 @@
     const m = String(rawMode || "").trim().toLowerCase();
     if (m === "ff-buzzer") return "feud-player";
     if (m === "ff-host") return "feud-host";
+    if (m === "tv") return "tv";
     return m || "host";
+  }
+
+  function isTvPathname() {
+    try {
+      const p = String((window.location && window.location.pathname) || "").trim().toLowerCase();
+      return p === "/tv" || p === "/tv/";
+    } catch (_err) {
+      return false;
+    }
   }
 
   function getUrlParams() {
     try {
       const search = (window.location && window.location.search) || INITIAL_SEARCH || "";
       const p = new URLSearchParams(search);
+      const rawMode = p.get("mode") || (isTvPathname() ? "tv" : "host");
       return {
-        mode: normalizeUrlMode(p.get("mode") || "host"),
+        mode: normalizeUrlMode(rawMode),
         room: (p.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
         token: (p.get("token") || "").trim(),
-        pin: (p.get("pin") || "").trim().replace(/[^0-9]/g, "").slice(0, 6)
+        pin: (p.get("pin") || "").trim().replace(/[^0-9]/g, "").slice(0, 6),
+        pairTV: (p.get("pairTV") || p.get("pairtv") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)
       };
     } catch (_err) {
-      return { mode: "host", room: "", token: "", pin: "" };
+      return { mode: isTvPathname() ? "tv" : "host", room: "", token: "", pin: "", pairTV: "" };
     }
   }
 
   function getUrlMode() {
     const m = getUrlParams().mode;
     if (
+      m === "tv" ||
       m === "display" ||
       m === "remote" ||
       m === "player" ||

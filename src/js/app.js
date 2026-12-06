@@ -9096,6 +9096,9 @@
     if (!isSilentRestore && window.SeenJeemAudio) {
       window.SeenJeemAudio.playReveal();
     }
+    if (!isSilentRestore && window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+      window.TaaleelahTvSync.triggerSfx("reveal");
+    }
 
     const cq = state.currentQ;
     populateAnswerCardContent(cq.question, cq.visualType);
@@ -9176,10 +9179,16 @@
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playScore(true);
       }
+      if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+        window.TaaleelahTvSync.triggerSfx("correct");
+      }
       showToast(`+${awardedPoints} نقطة لـ ${state.teams[winnerTeamIndex].name}! 🎉`, "success");
     } else {
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playNoScore();
+      }
+      if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+        window.TaaleelahTvSync.triggerSfx("wrong");
       }
       showToast("لا أحد حصل على النقاط (0 نقطة)", "info");
     }
@@ -9793,6 +9802,34 @@
     if (state.wireless.active && !skipWireless) {
       publishWirelessSnapshot(snapshot);
     }
+    if (
+      window.TaaleelahTvSync &&
+      typeof window.TaaleelahTvSync.isPaired === "function" &&
+      window.TaaleelahTvSync.isPaired()
+    ) {
+      if (screen === "board" || screen === "question" || screen === "winner" || screen === "setup") {
+        let tvScreen = "lobby";
+        if (screen === "board") tvScreen = "board";
+        else if (screen === "question") {
+          tvScreen = snapshot.questionView && snapshot.questionView.answerRevealed ? "reveal" : "question";
+        } else if (screen === "winner") {
+          tvScreen = "winner";
+        }
+        window.TaaleelahTvSync.publishDisplayState({
+          gameId: "trivia",
+          screen: tvScreen,
+          status: tvScreen === "lobby" ? "paired" : "playing",
+          payload: {
+            teams: snapshot.teams,
+            activeTurn: snapshot.activeTurn,
+            doubleArmed: snapshot.doubleArmed,
+            board: snapshot.board,
+            questionView: snapshot.questionView,
+            winnerView: snapshot.winnerView
+          }
+        });
+      }
+    }
   }
 
   function openTVDisplayWindow() {
@@ -10262,6 +10299,9 @@
 
     if (window.SeenJeemAudio) {
       window.SeenJeemAudio.playVictory();
+    }
+    if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+      window.TaaleelahTvSync.triggerSfx("win");
     }
   }
 
@@ -11041,12 +11081,25 @@
       const isBot =
         navigator.webdriver ||
         /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
+      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
-      const isCompanion = /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
+      const isTvRoute = pathStr === "/tv" || pathStr === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(searchStr);
+      const isCompanion = isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
       return !isBot && !isCompanion;
     } catch (_err) {
       return true;
     }
+  }
+
+  let _tvPairPromptHandled = false;
+  function maybeHandlePendingTvPair() {
+    if (_tvPairPromptHandled) return;
+    const tvSync = window.TaaleelahTvSync;
+    if (!tvSync || typeof tvSync.getPendingPairCode !== "function") return;
+    const pendingCode = tvSync.getPendingPairCode();
+    if (!pendingCode || pendingCode.length < 4) return;
+    _tvPairPromptHandled = true;
+    tvSync.openPairModal({ prefillCode: pendingCode, autoPair: true });
   }
 
   function updateAuthGateUI(cloudState = null) {
@@ -11084,6 +11137,7 @@
       document.documentElement.classList.remove("auth-gate-locked");
       setAuthGateFeedback("", "");
       closeAuthLoginModal();
+      maybeHandlePendingTvPair();
       return;
     }
 
@@ -17822,9 +17876,12 @@
   function resolveInitialUrlMode() {
     let rawMode = "";
     try {
+      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
+      if (pathStr === "/tv" || pathStr === "/tv/") return "tv";
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
       rawMode = String(new URLSearchParams(searchStr).get("mode") || "").trim().toLowerCase();
     } catch (_err) {}
+    if (rawMode === "tv") return "tv";
     if (rawMode === "ff-buzzer" || rawMode === "feud-player") return "feud-player";
     if (rawMode === "ff-host" || rawMode === "feud-host") return "feud-host";
     if (realtimeUtils && typeof realtimeUtils.getUrlMode === "function") {
@@ -17847,10 +17904,16 @@
   }
 
   function init() {
-    // 0) التوجيه التلقائي للأوضاع المستقلة (?mode=display | ?mode=remote | ?mode=player | ?mode=feud-player | ?mode=feud-host) بتوافق تام مع النشر الساكن
+    // 0) التوجيه التلقائي للأوضاع المستقلة (/tv | ?mode=tv | ?mode=display | ?mode=remote | ?mode=player | ?mode=feud-player | ?mode=feud-host) بتوافق تام مع النشر الساكن
     const urlMode = resolveInitialUrlMode();
     if (urlMode !== "host") {
       bypassAuthGateForCompanionView();
+    }
+    if (urlMode === "tv") {
+      if (window.TaaleelahTvView && typeof window.TaaleelahTvView.init === "function") {
+        window.TaaleelahTvView.init();
+      }
+      return;
     }
     if (urlMode === "display") {
       if (window.SeenJeemDisplayView && typeof window.SeenJeemDisplayView.init === "function") {
@@ -17910,6 +17973,7 @@
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
       exitToHomeScreen: () => exitActiveGameToHomeScreen(),
+      openTriviaSetup: () => showSeenJeemSetup(),
       broadcastTV: (opts = { skipWireless: true }) =>
         broadcastLiveDisplayState(opts && typeof opts === "object" ? opts : { skipWireless: true }),
       triggerConfetti: (kind = "victory", theme = "default") => startVictoryConfetti(kind, theme),
@@ -18238,6 +18302,17 @@
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
+    bindModalTrigger("btn-cast-tv-setup", () => window.TaaleelahTvSync && window.TaaleelahTvSync.openPairModal({ defaultGameId: "trivia" }));
+    bindModalTrigger("btn-cast-tv-game", () => window.TaaleelahTvSync && window.TaaleelahTvSync.openPairModal({ defaultGameId: "trivia" }));
+
+    if (window.TaaleelahTvSync) {
+      if (typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {
+        window.TaaleelahTvSync._updateCastTriggerButtons();
+      }
+      if (!isMandatoryAuthGateApplicable()) {
+        maybeHandlePendingTvPair();
+      }
+    }
   }
 
   if (document.readyState === "loading") {
