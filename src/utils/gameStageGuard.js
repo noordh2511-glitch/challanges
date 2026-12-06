@@ -16,7 +16,6 @@
   // الألعاب التي تعتمد على لوحة عرضية 16:9 (LandscapeGuard enabled = true)
   var LANDSCAPE_BOARD_GAME_IDS = new Set([
     "game-screen",
-    "question-modal",
     "final-round-modal"
   ]);
 
@@ -100,8 +99,13 @@
           var qWrap = document.getElementById("modal-question-image-wrap");
           var mWrap = document.getElementById("modal-multi-images-wrap");
           var aWrap = document.getElementById("modal-answer-image-wrap");
+          var vWrap = document.getElementById("video-scene-stage");
+          var hasVideo = Boolean(vWrap && !vWrap.hidden);
+          var qModal = document.getElementById("question-modal");
+          if (qModal) toggleClassSafe(qModal, "has-video-question", hasVideo);
           return Boolean(
-            (qWrap && !qWrap.hidden) ||
+            hasVideo ||
+              (qWrap && !qWrap.hidden) ||
               (mWrap && !mWrap.hidden) ||
               (aWrap && !aWrap.hidden)
           );
@@ -152,7 +156,7 @@
 
   function isZeroScrollQuestionActive(modalId, modalEl) {
     if (!modalEl || !modalEl.classList.contains("open")) return false;
-    if (modalId === "question-modal" || modalId === "final-round-modal") return true;
+    if (modalId === "final-round-modal") return true;
     return false;
   }
 
@@ -469,8 +473,10 @@
     rootStyle.setProperty("--stage-vw", metrics.vw + "px");
     rootStyle.setProperty("--stage-vh", metrics.vh + "px");
 
-    // تفعيل game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب (مع استثناء تحدي الجمهور ليظل قابلاً للتمرير السلس)
-    var shouldApplyGameLock = Boolean(isActiveGame && surface.surfaceId !== "family-feud-modal");
+    // تفعيل game-lock على html و body فقط أثناء وجود المستخدم داخل شاشة اللعب (مع استثناء تحدي الجمهور ونافذة السؤال ليظلا قابلين للتمرير السلس باللمس)
+    var shouldApplyGameLock = Boolean(
+      isActiveGame && surface.surfaceId !== "family-feud-modal" && surface.surfaceId !== "question-modal"
+    );
     toggleClassSafe(document.documentElement, "game-lock", shouldApplyGameLock);
     toggleClassSafe(document.body, "game-lock", shouldApplyGameLock);
     toggleClassSafe(document.body, "is-in-game", isActiveGame);
@@ -478,16 +484,21 @@
     toggleClassSafe(document.body, "is-stage16x9-active", isStage16x9);
     toggleClassSafe(document.body, "is-landscape-guard-blocked", portraitBlocked);
 
-    // تفعيل حاوية Stage16x9 + تخطيط Zero-Scroll فقط لنوافذ الألعاب العرضية (سين جيم، فاميلي فيود)
+    // تفعيل حاوية Stage16x9 + تخطيط Zero-Scroll فقط لنوافذ الألعاب العرضية (دون قفل تمرير نافذة السؤال)
     ACTIVE_GAME_MODAL_IDS.forEach(function (id) {
       var m = document.getElementById(id);
       if (!m) return;
+      if (id === "question-modal") {
+        toggleClassSafe(m, "stage16x9-modal-host", false);
+        toggleClassSafe(m, "is-zero-scroll-question-stage", false);
+        return;
+      }
       var isLandscapeModal = isLandscapeBoardSurface(id, m);
       var isHost = Boolean(
         isStage16x9 &&
           isLandscapeModal &&
           m.classList.contains("open") &&
-          (surface.surfaceId === id || id === "question-modal" || id === "final-round-modal")
+          (surface.surfaceId === id || id === "final-round-modal")
       );
       toggleClassSafe(m, "stage16x9-modal-host", isHost);
       toggleClassSafe(m, "is-zero-scroll-question-stage", Boolean(isHost && isZeroScrollQuestionActive(id, m)));

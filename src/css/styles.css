@@ -27080,7 +27080,8 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
 .vsp-media-slot,
 .vsp-video-el,
 .vsp-yt-host,
-.vsp-yt-host iframe {
+.vsp-yt-host iframe,
+.vsp-yt-fallback-iframe {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -27088,6 +27089,31 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
   border: 0;
   object-fit: contain;
   background: #020617;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* فرض إزالة التغبيش وطبقة التشغيل فورياً لحظة بدء التشغيل */
+.vsp-shell.is-playing,
+.vsp-shell.is-playing .vsp-viewport,
+.vsp-shell.is-playing .vsp-media-slot,
+.vsp-shell.is-playing .vsp-yt-host,
+.vsp-shell.is-playing iframe,
+.vsp-shell.is-playing video {
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.vsp-shell.is-playing .vsp-start-overlay,
+.vsp-shell.is-playing .vsp-loading-overlay,
+.vsp-shell.is-playing .vsp-ended-overlay {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .vsp-click-shield {
@@ -27146,7 +27172,6 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
 
 .vsp-loading-overlay,
 .vsp-start-overlay,
-.vsp-ended-overlay,
 .vsp-error-overlay {
   position: absolute;
   inset: 0;
@@ -27158,8 +27183,56 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
   gap: 10px;
   padding: 18px;
   text-align: center;
-  background: rgba(2, 6, 23, 0.76);
-  backdrop-filter: blur(8px);
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* عند انتهاء المقطع: لا تغبيش فوق الفيديو — شريط/زر إعادة مدمج شبه شفاف في الأسفل فقط */
+.vsp-ended-overlay {
+  position: absolute;
+  inset: auto 10px 10px 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0;
+  text-align: center;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none;
+}
+
+.vsp-ended-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 16, 34, 0.84);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.vsp-ended-overlay .vsp-ended-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.vsp-ended-overlay .vsp-replay-hint {
+  pointer-events: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.72);
+  font-size: 0.72rem;
+  color: #e2e8f0;
 }
 
 .vsp-loading-overlay[hidden],
@@ -27167,6 +27240,8 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
 .vsp-ended-overlay[hidden],
 .vsp-error-overlay[hidden] {
   display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .vsp-loading-text {
@@ -30651,4 +30726,285 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
 .ttv-mafia-final-role-ico {
   font-size: clamp(1.4rem, 1.9vw, 2.1rem);
   line-height: 1;
+}
+
+/* =========================================================
+   إصلاح نافذة السؤال (Scrollable Flex Column + Mobile Landscape 2-Column Grid)
+   ========================================================= */
+#question-modal.modal-overlay.open {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+  overflow: hidden !important;
+  touch-action: pan-y !important;
+}
+
+#question-modal.open > .question-modal-card {
+  width: min(920px, calc(100vw - 16px)) !important;
+  max-width: calc(100vw - 16px) !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 94dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  transform: none !important;
+}
+
+#question-modal.open .q-modal-header,
+#question-modal.open #timer-section,
+#question-modal.open #steal-status-banner,
+#question-modal.open #host-tv-status-bar,
+#question-modal.open #wireless-buzzer-host-bar,
+#question-modal.open #allplay-host-panel,
+#question-modal.open #flag-question-drawer {
+  flex: 0 0 auto !important;
+}
+
+#question-modal.open #q-modal-scroll-body,
+#question-modal.open .q-modal-scroll-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 12px 16px !important;
+}
+
+#question-modal.open #question-body-box.question-body-box {
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+}
+
+#question-modal.open #question-body-box[hidden] {
+  display: none !important;
+}
+
+#question-modal.open #modal-question-text.question-text {
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  margin: 0 !important;
+}
+
+#question-modal.open .q-modal-sticky-footer {
+  flex: 0 0 auto !important;
+}
+
+/* الوضع العمودي للهواتف والشاشات الطولية: نص السؤال واضح أعلى الفيديو مع تمرير سلس لكامل المحتوى */
+@media (orientation: portrait), (max-width: 767px) {
+  #question-modal.open .video-scene-stage {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 4px auto 0 !important;
+  }
+
+  #question-modal.open .video-scene-stage .vsp-viewport {
+    width: 100% !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: 40dvh !important;
+  }
+
+  #question-modal.open #modal-question-text.question-text {
+    font-size: clamp(16px, 4.2vw, 22px) !important;
+    line-height: 1.45 !important;
+  }
+}
+
+/* الوضع الأفقي للهواتف (Mobile Landscape: max-height <= 560px):
+   ترويسة وتذييل مضغوطان + شبكة عمودين للفيديو/الصور جنباً إلى جنب مع النص والتلميح والإجابة */
+@media (max-height: 560px) and (orientation: landscape) {
+  #question-modal.modal-overlay.open {
+    padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)) !important;
+  }
+
+  #question-modal.open > .question-modal-card {
+    width: min(98vw, 960px) !important;
+    max-width: calc(100vw - 12px) !important;
+    max-height: 94dvh !important;
+    border-radius: 14px !important;
+  }
+
+  #question-modal.open .q-modal-header {
+    padding: 6px 12px !important;
+    gap: 6px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    flex-wrap: nowrap !important;
+  }
+
+  #question-modal.open .q-category-pill,
+  #question-modal.open .q-points-pill,
+  #question-modal.open .q-turn-badge,
+  #question-modal.open .q-visual-pill {
+    padding: 3px 9px !important;
+    font-size: 0.74rem !important;
+  }
+
+  #question-modal.open .q-modal-close-btn {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.85rem !important;
+  }
+
+  #question-modal.open .q-flag-btn {
+    padding: 3px 8px !important;
+    font-size: 0.72rem !important;
+  }
+
+  #question-modal.open #timer-section {
+    padding: 4px 12px !important;
+  }
+
+  #question-modal.open #timer-section .timer-top-row {
+    margin-bottom: 4px !important;
+    gap: 6px !important;
+  }
+
+  #question-modal.open #timer-section .timer-display {
+    font-size: 1.15rem !important;
+  }
+
+  #question-modal.open #timer-section .timer-mode-label {
+    font-size: 0.72rem !important;
+  }
+
+  #question-modal.open #timer-section .timer-controls .btn {
+    padding: 3px 8px !important;
+    font-size: 0.7rem !important;
+  }
+
+  #question-modal.open .q-modal-sticky-footer {
+    padding: 6px 12px !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  #question-modal.open .q-modal-sticky-footer .btn {
+    padding: 6px 12px !important;
+    font-size: 0.82rem !important;
+    min-height: 36px !important;
+  }
+
+  /* تخطيط عمودين نظيف جنباً إلى جنب للأسئلة المرئية وأسئلة الفيديو في الوضع الأفقي */
+  #question-modal.open.has-question-media #q-modal-scroll-body,
+  #question-modal.open.has-video-question #q-modal-scroll-body {
+    display: grid !important;
+    grid-template-columns: 1.15fr 1fr !important;
+    grid-auto-rows: max-content !important;
+    grid-auto-flow: dense !important;
+    gap: 8px 12px !important;
+    align-items: start !important;
+    padding: 8px 12px !important;
+  }
+
+  #question-modal.open.has-question-media #question-body-box:not([hidden]):not(.is-charades-mode),
+  #question-modal.open.has-video-question #question-body-box:not([hidden]):not(.is-charades-mode) {
+    display: contents !important;
+  }
+
+  /* الشرائط العلوية تأخذ كامل العرض فوق العمودين */
+  #question-modal.open.has-question-media #active-lifelines-banners,
+  #question-modal.open.has-question-media #daily-double-banner,
+  #question-modal.open.has-question-media #daily-double-wager-panel,
+  #question-modal.open.has-question-media #host-cockpit-card,
+  #question-modal.open.has-question-media #memory-ready-panel,
+  #question-modal.open.has-question-media #memory-countdown-panel,
+  #question-modal.open.has-video-question #active-lifelines-banners,
+  #question-modal.open.has-video-question #daily-double-banner,
+  #question-modal.open.has-video-question #daily-double-wager-panel,
+  #question-modal.open.has-video-question #host-cockpit-card {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* العمود الأول (1.15fr): حاوية الفيديو أو الصورة مع aspect-ratio 16/9 و max-height: 54dvh */
+  #question-modal.open.has-question-media #video-scene-stage,
+  #question-modal.open.has-question-media #modal-question-image-wrap,
+  #question-modal.open.has-question-media #modal-multi-images-wrap,
+  #question-modal.open.has-question-media #audio-challenge-panel,
+  #question-modal.open.has-video-question #video-scene-stage {
+    grid-column: 1 !important;
+    grid-row: span 5 !important;
+    position: sticky !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  #question-modal.open .video-scene-stage .vsp-viewport {
+    width: 100% !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: 54dvh !important;
+  }
+
+  #question-modal.open .video-scene-stage .vsp-control-bar {
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+
+  #question-modal.open .video-scene-stage .vsp-control-bar .btn {
+    padding: 2px 7px !important;
+    font-size: 0.7rem !important;
+  }
+
+  #question-modal.open #modal-question-image-wrap .modal-media-img {
+    max-height: 52dvh !important;
+  }
+
+  /* العمود الثاني (1fr): نص السؤال الكامل + التلميح + الإجابة والشرح بدون قص */
+  #question-modal.open.has-question-media #modal-question-text,
+  #question-modal.open.has-question-media #spot-diff-badge-wrap,
+  #question-modal.open.has-question-media #question-tactical-bar,
+  #question-modal.open.has-question-media #answer-section,
+  #question-modal.open.has-video-question #modal-question-text,
+  #question-modal.open.has-video-question #question-tactical-bar,
+  #question-modal.open.has-video-question #answer-section {
+    grid-column: 2 !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  #question-modal.open #modal-question-text.question-text {
+    font-size: clamp(14px, 2.2vw, 18px) !important;
+    line-height: 1.42 !important;
+    text-align: right !important;
+    padding: 8px 10px !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 12px !important;
+  }
+
+  #question-modal.open #answer-section .answer-card {
+    padding: 8px 10px !important;
+  }
+
+  #question-modal.open #answer-section .answer-text {
+    font-size: clamp(14px, 2.1vw, 17px) !important;
+  }
+
+  #question-modal.open #answer-section .answer-explanation {
+    font-size: clamp(12px, 1.7vw, 14px) !important;
+    line-height: 1.45 !important;
+  }
 }

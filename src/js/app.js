@@ -5955,6 +5955,9 @@
       dom.videoSceneStage.hidden = true;
       dom.videoSceneStage.innerHTML = "";
     }
+    if (dom.questionModal) {
+      dom.questionModal.classList.remove("has-video-question");
+    }
     if (dom.videoRevealActionWrap) {
       dom.videoRevealActionWrap.hidden = true;
     }
@@ -8193,6 +8196,9 @@
       dom.videoSceneStage.hidden = true;
       dom.videoSceneStage.innerHTML = "";
     }
+    if (dom.questionModal) {
+      dom.questionModal.classList.remove("has-video-question");
+    }
     if (dom.videoRevealActionWrap) {
       dom.videoRevealActionWrap.hidden = true;
     }
@@ -8207,6 +8213,9 @@
     stopActiveVideoScene();
     if (!q || !dom.videoSceneStage || !window.AlMaidanVideoScenePlayer) return;
     dom.videoSceneStage.hidden = false;
+    if (dom.questionModal) {
+      dom.questionModal.classList.add("has-video-question", "has-question-media");
+    }
 
     const tvConnected = Boolean(state.dualScreen && state.dualScreen.connected);
     state.videoScene.controller = window.AlMaidanVideoScenePlayer.mount(dom.videoSceneStage, {

@@ -243,30 +243,27 @@
 
           <div class="vsp-start-overlay" id="${uid}-start-overlay" hidden>
             <button type="button" class="btn btn-primary btn-lg vsp-big-play-btn" id="${uid}-btn-start">
-              ▶️ تشغيل المشهد
+              ▶ تشغيل المشهد
             </button>
           </div>
 
           <div class="vsp-ended-overlay" id="${uid}-ended-overlay" hidden>
-            <div class="vsp-ended-card">
-              <div class="vsp-ended-icon" aria-hidden="true">${cfg.videoMode === "complete-scene" ? "🎬" : "🎥"}</div>
-              <div class="vsp-ended-title" id="${uid}-ended-title">
-                ${cfg.videoMode === "complete-scene" ? "توقّف المشهد — ما التكملة؟" : "انتهى المقطع — حان وقت الإجابة!"}
-              </div>
+            <div class="vsp-ended-pill">
+              <span class="vsp-ended-title" id="${uid}-ended-title">
+                ${cfg.videoMode === "complete-scene" ? "🎬 توقّف المشهد" : "🎥 انتهى المقطع"}
+              </span>
               ${
                 !isTvMode
-                  ? `<div class="vsp-ended-actions">
-                       <button type="button" class="btn btn-amber btn-sm vsp-replay-btn" id="${uid}-btn-replay">
-                         🔄 إعادة تشغيل المقطع
-                       </button>
-                       <button type="button" class="btn btn-secondary btn-sm vsp-mute-overlay-btn" id="${uid}-btn-mute-ended">
-                         ${state.muted ? "🔇 تشغيل الصوت" : "🔊 كتم الصوت"}
-                       </button>
-                     </div>
-                     <div class="vsp-replay-hint" id="${uid}-replay-hint"></div>`
-                  : `<div class="vsp-replay-hint" id="${uid}-replay-hint">⏱️ بدأ العدّ التنازلي للإجابة</div>`
+                  ? `<button type="button" class="btn btn-amber btn-xs vsp-replay-btn" id="${uid}-btn-replay">
+                       🔄 إعادة المشهد
+                     </button>
+                     <button type="button" class="btn btn-secondary btn-xxs vsp-mute-overlay-btn" id="${uid}-btn-mute-ended" title="كتم أو تشغيل الصوت">
+                       ${state.muted ? "🔇" : "🔊"}
+                     </button>`
+                  : `<span class="vsp-replay-hint" id="${uid}-replay-hint">⏱️ بدأ العدّ التنازلي للإجابة</span>`
               }
             </div>
+            ${!isTvMode ? `<span class="vsp-replay-hint" id="${uid}-replay-hint"></span>` : ""}
           </div>
 
           <div class="vsp-error-overlay" id="${uid}-error-overlay" hidden role="alert">
@@ -300,6 +297,9 @@
           ${
             !isTvMode
               ? `<div class="vsp-bar-actions">
+                   <button type="button" class="btn btn-amber btn-xxs vsp-bar-replay-btn" id="${uid}-btn-bar-replay" hidden>
+                     🔄 إعادة المشهد
+                   </button>
                    <button type="button" class="btn btn-ghost btn-xxs" id="${uid}-btn-mute" title="كتم أو تشغيل الصوت">
                      ${state.muted ? "🔇 صامت" : "🔊 الصوت"}
                    </button>
@@ -322,6 +322,8 @@
 
     const $ = (suffix) => containerEl.querySelector(`#${uid}-${suffix}`);
     const els = {
+      shell: containerEl.querySelector(".vsp-shell"),
+      viewport: containerEl.querySelector(".vsp-viewport"),
       mediaSlot: $("media"),
       shield: $("shield"),
       segBadge: $("seg-badge"),
@@ -331,6 +333,7 @@
       endedOverlay: $("ended-overlay"),
       endedTitle: $("ended-title"),
       btnReplay: $("btn-replay"),
+      btnBarReplay: $("btn-bar-replay"),
       btnMuteEnded: $("btn-mute-ended"),
       replayHint: $("replay-hint"),
       errorOverlay: $("error-overlay"),
@@ -347,8 +350,11 @@
     let videoEl = null;
     let ytPlayer = null;
     let ytReady = false;
+    let ytFallbackMode = false;
+    let ytFallbackStartMs = 0;
     let pollIntervalId = null;
     let ytAutoplayCheckId = null;
+    let ytGestureFallbackId = null;
     let ytInitTimeoutId = null;
 
     function stopPolling() {
@@ -360,10 +366,65 @@
         clearTimeout(ytAutoplayCheckId);
         ytAutoplayCheckId = null;
       }
+      if (ytGestureFallbackId) {
+        clearTimeout(ytGestureFallbackId);
+        ytGestureFallbackId = null;
+      }
       if (ytInitTimeoutId) {
         clearTimeout(ytInitTimeoutId);
         ytInitTimeoutId = null;
       }
+    }
+
+    function setOverlayVisible(el, visible) {
+      if (!el) return;
+      if (visible) {
+        el.hidden = false;
+        el.style.removeProperty("display");
+        el.style.removeProperty("opacity");
+        el.style.removeProperty("pointer-events");
+        el.style.removeProperty("backdrop-filter");
+        el.style.removeProperty("-webkit-backdrop-filter");
+      } else {
+        el.hidden = true;
+        el.style.setProperty("display", "none", "important");
+        el.style.setProperty("opacity", "0", "important");
+        el.style.setProperty("pointer-events", "none", "important");
+        el.style.setProperty("backdrop-filter", "none", "important");
+        el.style.setProperty("-webkit-backdrop-filter", "none", "important");
+      }
+    }
+
+    function forceUnblurMedia() {
+      const clearFilter = (node) => {
+        if (!node || !node.style) return;
+        node.style.setProperty("filter", "none", "important");
+        node.style.setProperty("backdrop-filter", "none", "important");
+        node.style.setProperty("-webkit-backdrop-filter", "none", "important");
+      };
+      clearFilter(containerEl);
+      clearFilter(els.shell);
+      clearFilter(els.viewport);
+      clearFilter(els.mediaSlot);
+      if (els.mediaSlot) {
+        els.mediaSlot.querySelectorAll("iframe, video, .vsp-yt-host").forEach(clearFilter);
+      }
+    }
+
+    function hidePlayOverlayImmediately() {
+      setOverlayVisible(els.startOverlay, false);
+      setOverlayVisible(els.loading, false);
+      setOverlayVisible(els.endedOverlay, false);
+      setOverlayVisible(els.errorOverlay, false);
+      if (els.shell) {
+        els.shell.classList.add("is-playing");
+        els.shell.classList.remove("is-blurred", "is-paused", "is-awaiting-play", "is-ended");
+      }
+      if (els.viewport) {
+        els.viewport.classList.add("is-playing");
+        els.viewport.classList.remove("is-blurred", "is-paused", "is-awaiting-play", "is-ended");
+      }
+      forceUnblurMedia();
     }
 
     function updateMuteButtonsUI() {
@@ -371,38 +432,37 @@
         els.btnMute.textContent = state.muted ? "🔇 صامت" : "🔊 الصوت";
       }
       if (els.btnMuteEnded) {
-        els.btnMuteEnded.textContent = state.muted ? "🔇 تشغيل الصوت" : "🔊 كتم الصوت";
+        els.btnMuteEnded.textContent = state.muted ? "🔇" : "🔊";
       }
     }
 
     function updateReplayUI() {
       if (isTvMode) return;
+      const left = maxReplays === Infinity ? Infinity : Math.max(0, maxReplays - state.replaysUsed);
+      const replayLabel =
+        maxReplays === Infinity
+          ? "🔄 إعادة المشهد"
+          : left > 0
+            ? `🔄 إعادة المشهد (${left}/${maxReplays})`
+            : "🔄 انتهت الإعادات";
       if (els.btnReplay) {
-        if (maxReplays === Infinity) {
-          els.btnReplay.disabled = false;
-          els.btnReplay.textContent = "🔄 إعادة تشغيل المقطع";
-        } else {
-          const left = Math.max(0, maxReplays - state.replaysUsed);
-          els.btnReplay.disabled = left <= 0;
-          els.btnReplay.textContent =
-            left > 0
-              ? `🔄 إعادة تشغيل المقطع (متبقي ${left}/${maxReplays})`
-              : "🔄 انتهت محاولات الإعادة";
-        }
+        els.btnReplay.disabled = left <= 0;
+        els.btnReplay.textContent = replayLabel;
+      }
+      if (els.btnBarReplay) {
+        els.btnBarReplay.hidden = state.status !== "ended";
+        els.btnBarReplay.disabled = left <= 0;
+        els.btnBarReplay.textContent = replayLabel;
       }
       if (els.replayHint) {
         if (state.segment === "reveal") {
           els.replayHint.textContent = "🎬 انتهت تكملة المشهد";
         } else if (maxReplays === Infinity) {
-          els.replayHint.textContent = `القصّ: ${formatSeconds(cfg.startTime)} → ${
+          els.replayHint.textContent = `${formatSeconds(cfg.startTime)} → ${
             cfg.endTime !== null ? formatSeconds(cfg.endTime) : "النهاية"
           }`;
         } else {
-          const left = Math.max(0, maxReplays - state.replaysUsed);
-          els.replayHint.textContent =
-            left > 0
-              ? `يمكن إعادة المشهد حتى ${maxReplays} مرات (المتبقي ${left})`
-              : "تم استخدام جميع محاولات الإعادة المتاحة";
+          els.replayHint.textContent = left > 0 ? `المتبقي ${left} إعادة` : "استُخدمت كل الإعادات";
         }
       }
     }
@@ -427,18 +487,45 @@
     }
 
     function syncOverlays() {
-      if (els.loading) els.loading.hidden = state.status !== "loading";
-      if (els.startOverlay) els.startOverlay.hidden = state.status !== "awaiting-play";
-      if (els.endedOverlay) els.endedOverlay.hidden = state.status !== "ended";
-      if (els.errorOverlay) els.errorOverlay.hidden = state.status !== "error";
+      const isPlaying = state.status === "playing";
+      const isLoading = state.status === "loading";
+      const isAwaiting = state.status === "awaiting-play";
+      const isEnded = state.status === "ended";
+      const isError = state.status === "error";
+
+      if (isPlaying) {
+        hidePlayOverlayImmediately();
+      } else {
+        setOverlayVisible(els.loading, isLoading);
+        setOverlayVisible(els.startOverlay, isAwaiting);
+        setOverlayVisible(els.endedOverlay, isEnded);
+        setOverlayVisible(els.errorOverlay, isError);
+        if (els.shell) {
+          els.shell.classList.toggle("is-playing", false);
+          els.shell.classList.toggle("is-awaiting-play", isAwaiting);
+          els.shell.classList.toggle("is-ended", isEnded);
+          els.shell.classList.toggle("is-paused", state.status === "paused");
+          els.shell.classList.remove("is-blurred");
+        }
+        if (els.viewport) {
+          els.viewport.classList.toggle("is-playing", false);
+          els.viewport.classList.toggle("is-awaiting-play", isAwaiting);
+          els.viewport.classList.toggle("is-ended", isEnded);
+          els.viewport.classList.remove("is-blurred");
+        }
+        if (isEnded || state.status === "paused") {
+          forceUnblurMedia();
+        }
+      }
+
       if (els.segBadge) els.segBadge.hidden = state.segment !== "reveal";
       if (els.endedTitle) {
         els.endedTitle.textContent =
           state.segment === "reveal"
             ? "🎬 انتهت تكملة المشهد"
             : cfg.videoMode === "complete-scene"
-              ? "توقّف المشهد — ما التكملة؟"
-              : "انتهى المقطع — حان وقت الإجابة!";
+              ? "🎬 توقّف المشهد — ما التكملة؟"
+              : "🎥 انتهى المقطع";
       }
       updateMuteButtonsUI();
       updateReplayUI();
@@ -463,6 +550,12 @@
       try {
         if (videoEl) videoEl.pause();
         if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+        if (ytFallbackMode && els.mediaSlot) {
+          const fbIframe = els.mediaSlot.querySelector("iframe");
+          if (fbIframe && fbIframe.contentWindow) {
+            fbIframe.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', "*");
+          }
+        }
       } catch (_e) {}
 
       const seg = state.segment;
@@ -493,6 +586,8 @@
           if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
             state.duration = videoEl.duration;
           }
+        } else if (cfg.videoType === "youtube" && ytFallbackMode) {
+          cur = state.activeStart + Math.max(0, (Date.now() - ytFallbackStartMs) / 1000);
         } else if (cfg.videoType === "youtube" && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
           try {
             cur = Number(ytPlayer.getCurrentTime()) || 0;
@@ -546,8 +641,50 @@
       }
     }
 
+    function mountYoutubeAutoplayFallbackIframe() {
+      if (state.destroyed || !cfg.videoId || !els.mediaSlot) return;
+      try {
+        if (ytPlayer && typeof ytPlayer.destroy === "function") {
+          ytPlayer.destroy();
+        }
+      } catch (_e) {}
+      ytPlayer = null;
+      ytReady = false;
+      ytFallbackMode = true;
+      ytFallbackStartMs = Date.now();
+
+      const params = new URLSearchParams({
+        autoplay: "1",
+        enablejsapi: "1",
+        playsinline: "1",
+        rel: "0",
+        modestbranding: "1",
+        iv_load_policy: "3",
+        controls: "0",
+        disablekb: "1",
+        fs: "0",
+        start: String(Math.max(0, Math.floor(state.activeStart || 0)))
+      });
+      if (state.activeEnd !== null && Number.isFinite(state.activeEnd)) {
+        params.set("end", String(Math.ceil(state.activeEnd)));
+      }
+      if (state.muted) params.set("mute", "1");
+
+      els.mediaSlot.innerHTML = `<iframe class="vsp-yt-fallback-iframe" src="https://www.youtube.com/embed/${encodeURIComponent(
+        cfg.videoId
+      )}?${params.toString()}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="مشهد الفيديو"></iframe>`;
+      state.status = "playing";
+      hidePlayOverlayImmediately();
+      forceUnblurMedia();
+      startWatchLoop();
+      if (typeof options.onClipStart === "function") {
+        options.onClipStart(state.segment);
+      }
+    }
+
     async function playSegment(segment, { fromUserGesture = false } = {}) {
       if (state.destroyed) return;
+      stopPolling();
       state.hasError = false;
       state.errorMessage = "";
       state.segment = segment === "reveal" ? "reveal" : "main";
@@ -562,6 +699,12 @@
       }
 
       updateProgressUI(state.activeStart);
+
+      if (fromUserGesture) {
+        // إخفاء طبقة التشغيل وإزالة التغبيش فورياً لحظة النقر دون أي تأخير
+        state.status = "playing";
+        hidePlayOverlayImmediately();
+      }
 
       if (cfg.videoType === "mp4") {
         if (!videoEl) {
@@ -620,10 +763,19 @@
         return;
       }
 
-      // YouTube IFrame Player API
+      // YouTube IFrame Player API (أو بديل iframe autoplay=1 الفوري عند النقر)
+      if (ytFallbackMode) {
+        mountYoutubeAutoplayFallbackIframe();
+        return;
+      }
+
       if (!ytPlayer || !ytReady) {
-        state.status = "loading";
-        syncOverlays();
+        if (fromUserGesture && cfg.videoId) {
+          mountYoutubeAutoplayFallbackIframe();
+        } else {
+          state.status = "loading";
+          syncOverlays();
+        }
         return;
       }
       try {
@@ -635,12 +787,24 @@
           ytPlayer.playVideo();
         }
         state.status = "playing";
+        hidePlayOverlayImmediately();
         syncOverlays();
         startWatchLoop();
         if (typeof options.onClipStart === "function") {
           options.onClipStart(state.segment);
         }
-        if (!fromUserGesture) {
+        if (fromUserGesture) {
+          // بديل أمان: إن لم يدخل مشغّل YouTube حالة PLAYING/BUFFERING بعد نقرة المستخدم، نُعيد تحميل iframe بـ autoplay=1
+          ytGestureFallbackId = setTimeout(() => {
+            if (state.destroyed || state.status !== "playing" || ytFallbackMode) return;
+            try {
+              const ytSt = ytPlayer && typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
+              if (ytSt !== 1 && ytSt !== 3) {
+                mountYoutubeAutoplayFallbackIframe();
+              }
+            } catch (_e) {}
+          }, 1500);
+        } else {
           ytAutoplayCheckId = setTimeout(() => {
             if (state.destroyed || state.status !== "playing") return;
             try {
@@ -655,8 +819,12 @@
           }, 2200);
         }
       } catch (_err) {
-        state.status = "awaiting-play";
-        syncOverlays();
+        if (fromUserGesture && cfg.videoId) {
+          mountYoutubeAutoplayFallbackIframe();
+        } else {
+          state.status = "awaiting-play";
+          syncOverlays();
+        }
       }
     }
 
@@ -815,9 +983,31 @@
                 }
               },
               onStateChange: (ev) => {
-                if (state.destroyed) return;
+                if (state.destroyed || !ev) return;
+                // YT.PlayerState.PLAYING === 1
+                if (ev.data === 1) {
+                  if (ytAutoplayCheckId) {
+                    clearTimeout(ytAutoplayCheckId);
+                    ytAutoplayCheckId = null;
+                  }
+                  if (ytGestureFallbackId) {
+                    clearTimeout(ytGestureFallbackId);
+                    ytGestureFallbackId = null;
+                  }
+                  state.status = "playing";
+                  hidePlayOverlayImmediately();
+                  forceUnblurMedia();
+                  if (!pollIntervalId) startWatchLoop();
+                  return;
+                }
+                // YT.PlayerState.BUFFERING === 3
+                if (ev.data === 3 && state.status === "playing") {
+                  hidePlayOverlayImmediately();
+                  forceUnblurMedia();
+                  return;
+                }
                 // YT.PlayerState.ENDED === 0
-                if (ev && ev.data === 0 && state.status === "playing") {
+                if (ev.data === 0 && state.status === "playing") {
                   handleSegmentReachedEnd();
                 }
               },
@@ -843,15 +1033,37 @@
 
     // ربط الأحداث
     els.shield?.addEventListener("contextmenu", (e) => e.preventDefault());
-    els.btnStart?.addEventListener("click", () => {
+    els.shield?.addEventListener("click", (e) => {
+      // النقر على منطقة الفيديو أثناء التشغيل لا يُعيد أبداً طبقة التغبيش أو التعتيم
+      if (state.status === "playing") {
+        e.preventDefault();
+        hidePlayOverlayImmediately();
+      }
+    });
+    const handleStartTap = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      hidePlayOverlayImmediately();
       playSegment(state.segment, { fromUserGesture: true });
-    });
-    els.btnReplay?.addEventListener("click", () => {
+    };
+    els.btnStart?.addEventListener("click", handleStartTap);
+    els.startOverlay?.addEventListener("click", handleStartTap);
+    const handleReplayTap = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      hidePlayOverlayImmediately();
       replay({ fromUserGesture: true });
-    });
+    };
+    els.btnReplay?.addEventListener("click", handleReplayTap);
+    els.btnBarReplay?.addEventListener("click", handleReplayTap);
     els.btnMute?.addEventListener("click", toggleMute);
     els.btnMuteEnded?.addEventListener("click", toggleMute);
     els.btnRetry?.addEventListener("click", () => {
+      ytFallbackMode = false;
       initEngine();
     });
     els.btnFreeSwap?.addEventListener("click", () => {
