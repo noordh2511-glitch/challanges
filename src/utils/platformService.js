@@ -161,7 +161,12 @@
       videoMode: String(src.videoMode || "").trim().toLowerCase(),
       startTime: toFiniteNumberOrNull(src.startTime),
       endTime: toFiniteNumberOrNull(src.endTime),
-      revealEndTime: toFiniteNumberOrNull(src.revealEndTime)
+      revealEndTime: toFiniteNumberOrNull(src.revealEndTime),
+      options: Array.isArray(src.options)
+        ? src.options.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6)
+        : Array.isArray(src.choices)
+          ? src.choices.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6)
+          : []
     };
   }
 
@@ -229,6 +234,7 @@
     if (norm.startTime !== null) payload.startTime = norm.startTime;
     if (norm.endTime !== null) payload.endTime = norm.endTime;
     if (norm.revealEndTime !== null) payload.revealEndTime = norm.revealEndTime;
+    if (Array.isArray(norm.options) && norm.options.length > 0) payload.options = norm.options;
     return payload;
   }
 

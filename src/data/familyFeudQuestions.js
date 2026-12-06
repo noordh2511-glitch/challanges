@@ -595,15 +595,34 @@
       });
     };
 
-    // إضافة أسئلة admin/questionOverrides.added لأي حزمة رسمية نشطة
+    // إضافة أسئلة admin/questionOverrides.added لأي حزمة رسمية نشطة أو حزمة جديدة أُنشئت من الاستوديو الشامل
     if (hasQOv) {
+      const seenFeudPackIds = new Set();
       FEUD_PACKS.forEach((p) => {
         if (p.id === "all" || hiddenPackIds.has(p.id)) return;
+        seenFeudPackIds.add(p.id);
         const qOv = platform.getAdminQuestionOverride(p.id);
         if (qOv && Array.isArray(qOv.added) && qOv.added.length > 0) {
-          pushList(qOv.added.map((q, idx) => ({ ...q, id: q.id || `ov_ff_${p.id}_${idx + 1}`, pack: p.id, source: "admin-override" })));
+          pushList(qOv.added.map((q, idx) => ({ ...q, id: q.id || `ov_ff_${p.id}_${idx + 1}`, pack: p.id, _preservePackId: true, source: "admin-override" })));
         }
       });
+      if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+        const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+        Object.keys(catOvMap).forEach((k) => {
+          const ov = catOvMap[k];
+          if (!ov || typeof ov !== "object") return;
+          const gm = String(ov.gameMode || "").trim().toLowerCase();
+          if (gm !== "family_feud" && gm !== "audience-challenge") return;
+          if (ov.isActive === false || ov.archived === true) return;
+          const pid = String(ov.categoryId || k).trim();
+          if (!pid || pid === "all" || seenFeudPackIds.has(pid)) return;
+          seenFeudPackIds.add(pid);
+          const qOv = platform.getAdminQuestionOverride(pid);
+          if (qOv && Array.isArray(qOv.added) && qOv.added.length > 0) {
+            pushList(qOv.added.map((q, idx) => ({ ...q, id: q.id || `ov_ff_${pid}_${idx + 1}`, pack: pid, _preservePackId: true, source: "admin-override" })));
+          }
+        });
+      }
     }
 
     const aiFeud = getDynamicAiFeudData();
@@ -645,9 +664,34 @@
         shortLabel: (ov && ov.name) || p.shortLabel,
         description: (ov && ov.description) || p.description,
         icon: (ov && ov.icon) || p.icon,
+        color: (ov && ov.color) || p.color,
         coverPhoto: (ov && ov.coverPhoto) || p.coverPhoto
       });
     });
+    // إضافة الحزم الجديدة المنشأة من الاستوديو الشامل (admin/categoryOverrides بـ gameMode: family_feud)
+    if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+      const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+      const existingPackIds = new Set(resolvedBase.map((p) => p.id));
+      Object.keys(catOvMap).forEach((k) => {
+        const ov = catOvMap[k];
+        if (!ov || typeof ov !== "object") return;
+        const gm = String(ov.gameMode || "").trim().toLowerCase();
+        if (gm !== "family_feud" && gm !== "audience-challenge") return;
+        if (ov.isActive === false || ov.archived === true) return;
+        const pid = String(ov.categoryId || k).trim();
+        if (!pid || pid === "all" || existingPackIds.has(pid)) return;
+        existingPackIds.add(pid);
+        resolvedBase.push({
+          id: pid,
+          label: String(ov.name || pid).trim(),
+          shortLabel: String(ov.name || pid).trim(),
+          description: String(ov.description || "").trim(),
+          icon: String(ov.icon || "👨‍👩‍👧‍👦").trim(),
+          color: String(ov.color || "#F59E0B").trim(),
+          coverPhoto: String(ov.coverPhoto || "src/assets/brand/default-card-cover.webp").trim()
+        });
+      });
+    }
     const combinedPacks = [...resolvedBase, ...aiFeud.extraPacks];
     return combinedPacks.map((p) => ({
       ...p,

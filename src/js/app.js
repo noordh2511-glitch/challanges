@@ -3230,6 +3230,11 @@
     if (ov.videoUrl !== undefined) merged.videoUrl = String(ov.videoUrl || "").trim();
     if (ov.videoId !== undefined) merged.videoId = String(ov.videoId || "").trim();
     if (ov.videoMode !== undefined) merged.videoMode = String(ov.videoMode || "").trim().toLowerCase();
+    if (Array.isArray(ov.options) && ov.options.length > 0) {
+      merged.options = ov.options.map((s) => String(s || "").trim()).filter(Boolean);
+    } else if (Array.isArray(base.options) && base.options.length > 0) {
+      merged.options = base.options.slice();
+    }
     return merged;
   }
 
@@ -3265,7 +3270,7 @@
         if (!ov || typeof ov !== "object") return;
         if (ov.isActive === false || ov.archived === true) return;
         const ovMode = String(ov.gameMode || "").trim().toLowerCase();
-        if (ovMode && ovMode !== "jeopardy" && ovMode !== "blitz") return;
+        if (ovMode && !["jeopardy", "seen-jeem", "blitz", "lightning", "charades", "tournament", "quiz_race", "audio_challenge"].includes(ovMode)) return;
         const cid = String(ov.categoryId || k).trim();
         if (!cid || existingCatIds.has(cid)) return;
         existingCatIds.add(cid);

@@ -2122,9 +2122,98 @@
     }
   }
 
+  const DEFAULT_SCENARIOS = Object.freeze([
+    {
+      id: "mafia_sc_night_start",
+      phase: "night",
+      title: "هبوط الليل على المدينة",
+      text: "أغمضت المدينة عينيها تحت سماء ساكنة... تتحرّك المافيا بصمت لاختيار هدفها بينما يستعد الطبيب والمحقق لمهامهم السرية."
+    },
+    {
+      id: "mafia_sc_dawn_saved",
+      phase: "dawn",
+      title: "نجاة بأعجوبة عند الفجر",
+      text: "بزغ الفجر بسلام! لم يُقصَ أحد هذه الليلة — تدخّل الطبيب في اللحظة الحاسمة وأنقذ أحد المواطنين من قبضة المافيا."
+    },
+    {
+      id: "mafia_sc_dawn_eliminated",
+      phase: "dawn",
+      title: "إقصاء غامض في الظلام",
+      text: "استيقظت المدينة على خبر صادم عند الفجر... عُثر على أحد السكان خارج اللعبة، وبدأت الشكوك تدور حول الجميع!"
+    },
+    {
+      id: "mafia_sc_bodyguard_hero",
+      phase: "dawn",
+      title: "تضحية الحارس البطل",
+      text: "اعترض الحارس الهجوم الليلي بشجاعة وأنقذ أحد المواطنين، ليضحّي بنفسه في سبيل حماية المدينة!"
+    },
+    {
+      id: "mafia_sc_day_debate",
+      phase: "day",
+      title: "جلسة المحاكمة والنقاش",
+      text: "اجتمع أهالي المدينة في الساحة الكبرى لتبادل الاتهامات والدلائل قبل فتح صناديق التصويت."
+    }
+  ]);
+
+  function getResolvedRoles() {
+    const base = Object.values(ROLE_META).map((r) => ({ ...r }));
+    const platform = window.AlMaidanPlatform;
+    if (!platform || typeof platform.getAdminQuestionOverride !== "function") return base;
+    const qOv = platform.getAdminQuestionOverride("mafia_roles");
+    if (!qOv) return base;
+    const delMap = qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+    const edMap = qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+    const addedList = Array.isArray(qOv.added) ? qOv.added : [];
+    const out = base
+      .filter((r) => !delMap[r.id])
+      .map((r) => (edMap[r.id] && typeof edMap[r.id] === "object" ? { ...r, ...edMap[r.id], id: r.id } : r));
+    addedList.forEach((item, idx) => {
+      if (!item || typeof item !== "object") return;
+      const id = String(item.id || `mafia_role_${idx + 1}`).trim();
+      if (!id || delMap[id] || out.some((x) => x.id === id)) return;
+      out.push({
+        id,
+        label: String(item.label || item.name || id).trim(),
+        icon: String(item.icon || "🎭").trim(),
+        team: String(item.team || "citizens").trim(),
+        description: String(item.description || "").trim()
+      });
+    });
+    return out;
+  }
+
+  function getResolvedScenarios() {
+    const base = DEFAULT_SCENARIOS.map((s) => ({ ...s }));
+    const platform = window.AlMaidanPlatform;
+    if (!platform || typeof platform.getAdminQuestionOverride !== "function") return base;
+    const qOv = platform.getAdminQuestionOverride("mafia_scenarios");
+    if (!qOv) return base;
+    const delMap = qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+    const edMap = qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+    const addedList = Array.isArray(qOv.added) ? qOv.added : [];
+    const out = base
+      .filter((s) => !delMap[s.id])
+      .map((s) => (edMap[s.id] && typeof edMap[s.id] === "object" ? { ...s, ...edMap[s.id], id: s.id } : s));
+    addedList.forEach((item, idx) => {
+      if (!item || typeof item !== "object") return;
+      const id = String(item.id || `mafia_sc_${idx + 1}`).trim();
+      if (!id || delMap[id] || out.some((x) => x.id === id)) return;
+      out.push({
+        id,
+        phase: String(item.phase || "night").trim(),
+        title: String(item.title || id).trim(),
+        text: String(item.text || "").trim()
+      });
+    });
+    return out;
+  }
+
   window.SeenJeemMafia = new MafiaController();
   window.SeenJeemMafiaEngine = {
     ROLE_META,
+    DEFAULT_SCENARIOS,
+    getResolvedRoles,
+    getResolvedScenarios,
     getActiveRolesForGuide,
     getDefaultMafiaCount,
     getMaxAllowedMafia,

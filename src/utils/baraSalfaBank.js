@@ -420,10 +420,42 @@
         ...c,
         name: (cOv && cOv.name) || c.name,
         icon: (cOv && cOv.icon) || c.icon,
+        color: (cOv && cOv.color) || c.color,
         coverPhoto: (cOv && cOv.coverPhoto) || c.coverPhoto || "",
         words
       });
     });
+
+    // إضافة أي فئات جديدة مضافة من الاستوديو الشامل (admin/categoryOverrides بـ gameMode: bara_salfa)
+    if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+      const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+      const builtinIds = new Set(BUILTIN_CATEGORIES.map((c) => c.id));
+      Object.keys(catOvMap).forEach((k) => {
+        const ov = catOvMap[k];
+        if (!ov || typeof ov !== "object") return;
+        const gm = String(ov.gameMode || "").trim().toLowerCase();
+        if (gm !== "bara_salfa" && gm !== "out-of-loop") return;
+        if (ov.isActive === false || ov.archived === true) return;
+        const cid = String(ov.categoryId || k).trim();
+        if (!cid || builtinIds.has(cid) || cid === "bs_undercover_pairs") return;
+        const qOv = hasQOv ? platform.getAdminQuestionOverride(cid) : null;
+        const addedList = qOv && Array.isArray(qOv.added) ? qOv.added : [];
+        const words = normalizeWordList(
+          addedList.map((item) =>
+            typeof item === "string" ? item : (item && (item.word || item.text || item.answer)) || ""
+          )
+        );
+        builtins.push({
+          id: cid,
+          name: String(ov.name || cid).trim(),
+          icon: String(ov.icon || "🕵️").trim(),
+          color: String(ov.color || "#a855f7").trim(),
+          coverPhoto: String(ov.coverPhoto || "").trim(),
+          builtin: true,
+          words
+        });
+      });
+    }
 
     const customs = loadCustomCategories();
     const list = [...builtins, ...customs];
