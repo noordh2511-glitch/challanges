@@ -754,15 +754,33 @@
     }
 
     _ensurePairModal() {
-      if (this._pairModalEl && document.body.contains(this._pairModalEl)) return this._pairModalEl;
-      const overlay = document.createElement("div");
+      let overlay = document.getElementById("taaleelah-tv-pair-modal");
+      if (overlay && document.body.contains(overlay)) {
+        this._pairModalEl = overlay;
+        return overlay;
+      }
+      overlay = document.createElement("div");
       overlay.id = "taaleelah-tv-pair-modal";
-      overlay.className = "modal-overlay tv-pair-modal-overlay";
-      overlay.style.zIndex = "19999";
+      overlay.className = "tv-pair-modal-overlay";
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-hidden", "true");
-      overlay.innerHTML = `<div class="modal-card tv-pair-modal-card" id="taaleelah-tv-pair-card"></div>`;
+      overlay.style.cssText = [
+        "position: fixed",
+        "inset: 0",
+        "z-index: 2147483647",
+        "display: none",
+        "align-items: center",
+        "justify-content: center",
+        "background: rgba(0, 0, 0, 0.78)",
+        "backdrop-filter: blur(6px)",
+        "-webkit-backdrop-filter: blur(6px)",
+        "padding: 16px",
+        "pointer-events: auto",
+        "direction: rtl",
+        "box-sizing: border-box"
+      ].join(";");
+      overlay.innerHTML = `<div id="taaleelah-tv-pair-card" class="tv-pair-modal-card" style="width:min(540px,96vw);max-height:90dvh;overflow-y:auto;background:linear-gradient(160deg,#0f172a 0%,#090e20 100%);border:2px solid rgba(251,191,36,0.52);border-radius:22px;box-shadow:0 28px 80px rgba(0,0,0,0.8);color:#f8fafc;box-sizing:border-box;"></div>`;
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) this.closePairModal();
       });
@@ -772,9 +790,11 @@
     }
 
     closePairModal() {
-      if (!this._pairModalEl) return;
-      this._pairModalEl.classList.remove("open");
-      this._pairModalEl.setAttribute("aria-hidden", "true");
+      const overlay = this._pairModalEl || document.getElementById("taaleelah-tv-pair-modal");
+      if (!overlay) return;
+      overlay.classList.remove("open");
+      overlay.style.display = "none";
+      overlay.setAttribute("aria-hidden", "true");
     }
 
     openPairModal({ prefillCode = "", defaultGameId = null, autoPair = false } = {}) {
@@ -785,71 +805,77 @@
       const initialCode = normalizeSessionCode(prefillCode || this._pairedCode || this.getPendingPairCode());
       const renderModal = (feedback = "", kind = "info", busy = false) => {
         const st = this.getPairedState();
+        const fbBg =
+          kind === "error"
+            ? "rgba(239,68,68,0.2);border:1.5px solid #f87171;color:#fecaca"
+            : kind === "success"
+              ? "rgba(16,185,129,0.2);border:1.5px solid #34d399;color:#a7f3d0"
+              : kind === "warning"
+                ? "rgba(245,158,11,0.2);border:1.5px solid #fbbf24;color:#fde68a"
+                : "rgba(56,189,248,0.16);border:1.5px solid #38bdf8;color:#e0f2fe";
+
         card.innerHTML = `
-          <div class="bank-modal-header">
-            <div class="bank-modal-title-group">
-              <h2 class="bank-modal-title"><span>📺</span> ربط شاشة التلفزيون (تعليلة TV)</h2>
-              <p class="bank-sources-summary">اعرض اللوحة والأسئلة والمؤثرات الصوتية على التلفزيون بينما تتحكم بكل شيء من هاتفك.</p>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.1);">
+            <div>
+              <h2 style="margin:0;font-size:1.15rem;font-weight:900;color:#fff;display:flex;align-items:center;gap:8px;"><span>📺</span> ربط شاشة التلفزيون (تعليلة TV)</h2>
+              <p style="margin:4px 0 0;font-size:0.82rem;color:#94a3b8;">اعرض اللوحة والأسئلة على التلفزيون بينما تتحكم بكل شيء من هاتفك.</p>
             </div>
-            <button type="button" id="btn-close-tv-pair-modal" class="btn btn-secondary btn-xs">✕ إغلاق</button>
+            <button type="button" id="btn-close-tv-pair-modal" aria-label="إغلاق" style="flex-shrink:0;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(30,41,59,0.9);color:#f8fafc;font-size:1rem;font-weight:900;cursor:pointer;">✕</button>
           </div>
-          <div class="tv-pair-modal-body">
+          <div style="padding:18px 20px 22px;display:flex;flex-direction:column;gap:14px;">
             ${
               st.paired
                 ? `
-                  <div class="tv-pair-connected-banner" role="status">
-                    <div class="tv-pair-connected-dot">🟢</div>
+                  <div role="status" style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:rgba(16,185,129,0.18);border:1.5px solid #34d399;">
+                    <span style="font-size:1.4rem;">🟢</span>
                     <div>
-                      <strong>متصل بالتلفزيون: ${escapeHtml(st.code)}</strong>
-                      <span>كل خطوة في اللعب ستظهر مباشرة على التلفزيون بدون كشف الإجابات السرية.</span>
+                      <strong style="display:block;color:#ecfdf5;font-size:1rem;">متصل بالتلفزيون: ${escapeHtml(st.code)}</strong>
+                      <span style="display:block;color:#a7f3d0;font-size:0.82rem;margin-top:2px;">المزامنة المباشرة نشطة والإجابات السرية محمية بالكامل.</span>
                     </div>
                   </div>
-                  <div class="tv-pair-game-picker">
-                    <p class="tv-pair-picker-label">التبديل أو البث المباشر على التلفزيون:</p>
-                    <div class="tv-pair-game-btns">
-                      <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-sm">
-                        🎤 تحدي الجمهور
-                      </button>
-                      <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-sm">
-                        🎯 التحدي الثقافي (سين جيم)
-                      </button>
-                    </div>
+                  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+                    <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-sm" style="padding:10px 12px;font-weight:800;cursor:pointer;">
+                      🎤 تحدي الجمهور
+                    </button>
+                    <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-sm" style="padding:10px 12px;font-weight:800;cursor:pointer;">
+                      🎯 التحدي الثقافي
+                    </button>
                   </div>
-                  <div class="tv-pair-actions-row">
-                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm">📺 فتح شاشة العرض (TV)</button>
-                    <button type="button" id="btn-tv-pair-test-sfx" class="btn btn-secondary btn-sm">🔊 اختبار الصوت</button>
-                    <button type="button" id="btn-tv-pair-disconnect" class="btn btn-danger-outline btn-sm">🔌 فصل الربط</button>
+                  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm" style="cursor:pointer;">↗️ فتح شاشة العرض (TV)</button>
+                    <button type="button" id="btn-tv-pair-test-sfx" class="btn btn-secondary btn-sm" style="cursor:pointer;">🔊 اختبار الصوت</button>
+                    <button type="button" id="btn-tv-pair-disconnect" class="btn btn-danger-outline btn-sm" style="cursor:pointer;">🔌 فصل الربط</button>
                   </div>
                 `
                 : `
-                  <div class="tv-pair-steps-note">
-                    افتح <strong>meedanplay.app/tv</strong> على التلفزيون الذكي، ثم أدخل الكود المكوّن من 4 أرقام الظاهر على الشاشة:
+                  <div style="padding:11px 14px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.34);color:#e0f2fe;font-size:0.88rem;line-height:1.55;text-align:center;">
+                    افتح <strong>meedanplay.app/tv</strong> على شاشة التلفزيون، ثم أدخل الكود المكوّن من 4 أرقام:
                   </div>
-                  <div class="tv-pair-input-group">
-                    <label for="tv-pair-code-input" class="ff-label">🔑 كود التلفزيون (4 أرقام أو كود الغرفة):</label>
+                  <div style="display:flex;flex-direction:column;gap:8px;">
+                    <label for="tv-pair-code-input" style="font-size:0.86rem;font-weight:800;color:#e2e8f0;">🔑 كود التلفزيون (4 أرقام):</label>
                     <input
                       type="text"
                       id="tv-pair-code-input"
-                      class="text-input ff-code-input"
                       maxlength="6"
                       value="${escapeHtml(initialCode)}"
                       placeholder="4829"
-                      inputmode="text"
+                      inputmode="numeric"
                       autocomplete="off"
                       autocapitalize="characters"
+                      style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:2px solid rgba(251,191,36,0.6);background:#020617;color:#fde047;font-size:1.65rem;font-weight:900;letter-spacing:0.35em;text-align:center;direction:ltr;outline:none;"
                     />
                   </div>
-                  <div class="tv-pair-actions-row">
-                    <button type="button" id="btn-tv-pair-connect" class="btn btn-primary btn-lg" ${busy ? "disabled" : ""}>
+                  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:4px;">
+                    <button type="button" id="btn-tv-pair-connect" class="btn btn-primary btn-lg" ${busy ? "disabled" : ""} style="min-width:160px;font-weight:900;cursor:pointer;">
                       ${busy ? "⏳ جاري الربط..." : "📺 ربط الآن"}
                     </button>
-                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm">
+                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm" style="cursor:pointer;">
                       ↗️ فتح شاشة العرض (TV)
                     </button>
                   </div>
                 `
             }
-            ${feedback ? `<div class="wireless-feedback-box is-${escapeHtml(kind)}" role="alert">${escapeHtml(feedback)}</div>` : ""}
+            ${feedback ? `<div role="alert" style="padding:10px 14px;border-radius:12px;font-size:0.88rem;font-weight:800;text-align:center;background:${fbBg};">${escapeHtml(feedback)}</div>` : ""}
           </div>
         `;
 
@@ -859,13 +885,17 @@
         const openTvBtn = document.getElementById("btn-tv-pair-open-tv");
         if (openTvBtn) {
           openTvBtn.addEventListener("click", () => {
-            const origin =
-              window.location && /^https?:$/i.test(window.location.protocol)
-                ? window.location.origin
-                : "https://meedanplay.app";
-            const opened = window.open(`${origin}/?mode=tv`, "_blank", "noopener");
-            if (!opened) {
-              this._toast("⚠️ يرجى السماح بفتح النوافذ المنبثقة لفتح شاشة العرض (TV).", "warning");
+            try {
+              const origin =
+                window.location && /^https?:$/i.test(window.location.protocol)
+                  ? window.location.origin
+                  : "https://meedanplay.app";
+              const opened = window.open(`${origin}/?mode=tv`, "_blank", "noopener");
+              if (!opened) {
+                this._toast("⚠️ يرجى السماح بفتح النوافذ المنبثقة لفتح شاشة العرض (TV).", "warning");
+              }
+            } catch (err) {
+              this._toast("❌ تعذّر فتح شاشة العرض التلفزيوني.", "error");
             }
           });
         }
@@ -886,12 +916,13 @@
             const okMsg = `تم الربط بنجاح مع التلفزيون: ${codeVal}`;
             this._toast(`📺 ${okMsg}`, "success");
             renderModal(`✅ ${okMsg}`, "success", false);
-            // بث فوري للحالة الحالية (لوحة/سؤال التحدي الثقافي أو تحدي الجمهور)
-            if (window.SeenJeemFamilyFeud && window.SeenJeemFamilyFeud.isOpen()) {
-              window.SeenJeemFamilyFeud._syncPublicState();
-            } else if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
-              window.SeenJeemHostBridge.broadcastTV();
-            }
+            try {
+              if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.isOpen === "function" && window.SeenJeemFamilyFeud.isOpen()) {
+                window.SeenJeemFamilyFeud._syncPublicState();
+              } else if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+                window.SeenJeemHostBridge.broadcastTV();
+              }
+            } catch (_syncErr) {}
           } catch (err) {
             const errText = (err && err.message) || "تعذّر الربط بالتلفزيون — تحقق من الاتصال أو كود التلفزيون.";
             this._toast(`❌ ${errText}`, "error");
@@ -946,17 +977,25 @@
         const testSfxBtn = document.getElementById("btn-tv-pair-test-sfx");
         if (testSfxBtn) {
           testSfxBtn.addEventListener("click", async () => {
-            await this.triggerSfx("buzzer");
-            renderModal("🔊 تم إرسال مؤثر صوتي تجريبي إلى التلفزيون!", "info", false);
+            try {
+              await this.triggerSfx("buzzer");
+              renderModal("🔊 تم إرسال مؤثر صوتي تجريبي إلى التلفزيون!", "info", false);
+            } catch (_e) {
+              renderModal("❌ تعذّر إرسال الصوت للتلفزيون.", "error", false);
+            }
           });
         }
 
         const discBtn = document.getElementById("btn-tv-pair-disconnect");
         if (discBtn) {
           discBtn.addEventListener("click", async () => {
-            await this.unpairPhone();
-            this._toast("🔌 تم فصل الربط عن التلفزيون.", "info");
-            renderModal("🔌 تم فصل التلفزيون بنجاح.", "info", false);
+            try {
+              await this.unpairPhone();
+              this._toast("🔌 تم فصل الربط عن التلفزيون.", "info");
+              renderModal("🔌 تم فصل التلفزيون بنجاح.", "info", false);
+            } catch (_e) {
+              renderModal("❌ تعذّر فصل التلفزيون.", "error", false);
+            }
           });
         }
 
@@ -964,6 +1003,7 @@
       };
 
       overlay.classList.add("open");
+      overlay.style.display = "flex";
       overlay.setAttribute("aria-hidden", "false");
       const { doPair } = renderModal();
       if (autoPair && initialCode.length >= 4 && !this.isPaired()) {
@@ -983,17 +1023,132 @@
   engine.mapFeudPublicToTvSession = mapFeudPublicToTvSession;
   engine.mapTriviaPublicToTvSession = mapTriviaPublicToTvSession;
 
-  // ربط تفويض نقر عام لجميع أزرار «عرض على التلفزيون» لضمان الاستجابة الفورية دائماً
-  if (typeof document !== "undefined") {
+  function openTvPairingModal(opts = {}) {
+    return engine.openPairModal(opts && typeof opts === "object" ? opts : {});
+  }
+
+  /* =========================================================
+     قائمة «⚙️ أدوات» العائمة على document.body (z-index: 2147483640; position: fixed)
+     لا يمكن قصها أو حجبها بواسطة Stage16x9 transform / overflow: hidden
+     ========================================================= */
+  function closeGameToolsPopover() {
+    const popover = document.getElementById("game-tools-popover");
+    const trigger = document.getElementById("btn-game-tools-menu");
+    if (popover) {
+      popover.hidden = true;
+      popover.style.display = "none";
+      popover.classList.remove("is-open");
+    }
+    if (trigger) {
+      trigger.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function toggleGameToolsPopover(triggerEl) {
+    const popover = document.getElementById("game-tools-popover");
+    const trigger = triggerEl || document.getElementById("btn-game-tools-menu");
+    if (!popover || !trigger) return;
+
+    const currentlyOpen = !popover.hidden && popover.style.display !== "none";
+    if (currentlyOpen) {
+      closeGameToolsPopover();
+      return;
+    }
+
+    // نقل القائمة مباشرة إلى document.body لمنع قصّها داخل Stage16x9 (transform / overflow: hidden)
+    if (popover.parentElement !== document.body) {
+      document.body.appendChild(popover);
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const popWidth = Math.min(336, Math.max(260, window.innerWidth - 20));
+    const leftPos = Math.max(10, Math.min(rect.left, window.innerWidth - popWidth - 10));
+    const topPos = Math.max(10, Math.min(rect.bottom + 8, window.innerHeight - 260));
+
+    popover.style.position = "fixed";
+    popover.style.zIndex = "2147483640";
+    popover.style.top = `${Math.round(topPos)}px`;
+    popover.style.left = `${Math.round(leftPos)}px`;
+    popover.style.right = "auto";
+    popover.style.width = `${Math.round(popWidth)}px`;
+    popover.style.maxHeight = `${Math.max(200, window.innerHeight - Math.round(topPos) - 14)}px`;
+    popover.style.overflowY = "auto";
+    popover.style.display = "flex";
+    popover.style.pointerEvents = "auto";
+    popover.hidden = false;
+    popover.classList.add("is-open");
+    trigger.setAttribute("aria-expanded", "true");
+  }
+
+  // تفويض أحداث عام محمي ضد التكرار (Bulletproof Event Delegation)
+  if (typeof document !== "undefined" && !window.__TAALEELAH_GLOBAL_ACTIONS_BOUND__) {
+    window.__TAALEELAH_GLOBAL_ACTIONS_BOUND__ = true;
+
     document.addEventListener("click", (ev) => {
-      const trigger = ev.target && ev.target.closest ? ev.target.closest("[data-tv-cast-trigger]") : null;
-      if (!trigger) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      const defaultGameId = trigger.getAttribute("data-tv-cast-trigger") || null;
-      engine.openPairModal({ defaultGameId });
+      const target = ev.target;
+      if (!target || typeof target.closest !== "function") return;
+
+      // 1) زر «عرض على التلفزيون» في أي شاشة (إعداد أو داخل اللعبة)
+      const tvTrigger = target.closest('[data-action="open-tv-pair"], [data-tv-cast-trigger]');
+      if (tvTrigger) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeGameToolsPopover();
+        const defaultGameId = tvTrigger.getAttribute("data-tv-cast-trigger") || null;
+        openTvPairingModal({ defaultGameId });
+        return;
+      }
+
+      // 2) زر «⚙️ أدوات» في الشريط العلوي للتحدي الثقافي
+      const toolsTrigger = target.closest('[data-action="toggle-game-tools"]');
+      if (toolsTrigger) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleGameToolsPopover(toolsTrigger);
+        return;
+      }
+
+      // 3) زر «🩺 تشخيص» داخل قائمة الأدوات
+      const diagTrigger = target.closest("#btn-game-diagnostics");
+      if (diagTrigger) {
+        ev.preventDefault();
+        closeGameToolsPopover();
+        const tvSt = engine.getPairedState();
+        const remEl = document.getElementById("board-remaining-pill");
+        const remTxt = remEl ? remEl.textContent.trim() : "";
+        const netTxt = typeof navigator !== "undefined" && navigator.onLine === false ? "أوفلاين" : "متصل بالإنترنت";
+        const msg = `🩺 التشخيص: ${netTxt} • التلفزيون: ${tvSt.paired ? `متصل (${tvSt.code})` : "غير مربوط"}${remTxt ? ` • ${remTxt}` : ""}`;
+        engine._toast(msg, "info");
+        return;
+      }
+
+      // 4) إغلاق قائمة «أدوات» عند النقر على أي زر داخلها أو النقر خارجها
+      const popover = document.getElementById("game-tools-popover");
+      if (popover && !popover.hidden && popover.style.display !== "none") {
+        if (popover.contains(target)) {
+          if (target.closest("button")) {
+            setTimeout(() => closeGameToolsPopover(), 0);
+          }
+        } else {
+          closeGameToolsPopover();
+        }
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        closeGameToolsPopover();
+        engine.closePairModal();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      closeGameToolsPopover();
     });
   }
 
+  window.openTvPairingModal = openTvPairingModal;
+  window.toggleGameToolsPopover = toggleGameToolsPopover;
+  window.closeGameToolsPopover = closeGameToolsPopover;
   window.TaaleelahTvSync = engine;
 })();

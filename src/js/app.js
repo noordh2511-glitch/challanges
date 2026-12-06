@@ -18302,36 +18302,6 @@
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
 
-    // قائمة «⚙️ أدوات» المنسدلة في الشريط العلوي للوحة «التحدي الثقافي»
-    const toolsBtn = document.getElementById("btn-game-tools-menu");
-    const toolsPopover = document.getElementById("game-tools-popover");
-    if (toolsBtn && toolsPopover) {
-      const setToolsOpen = (open) => {
-        toolsPopover.hidden = !open;
-        toolsBtn.setAttribute("aria-expanded", String(open));
-      };
-      toolsBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        setToolsOpen(toolsPopover.hidden);
-      });
-      toolsPopover.addEventListener("click", (ev) => {
-        const clickedBtn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-        if (clickedBtn) {
-          setToolsOpen(false);
-        }
-      });
-      document.addEventListener("click", (ev) => {
-        if (!toolsPopover.hidden && !toolsPopover.contains(ev.target) && !toolsBtn.contains(ev.target)) {
-          setToolsOpen(false);
-        }
-      });
-      document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape" && !toolsPopover.hidden) {
-          setToolsOpen(false);
-        }
-      });
-    }
-
     if (window.TaaleelahTvSync) {
       if (typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {
         window.TaaleelahTvSync._updateCastTriggerButtons();

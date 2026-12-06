@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v5.4.2";
+const CACHE_VERSION = "seen-jeem-v5.5.0";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -71,6 +71,7 @@ const APP_SHELL_URLS = [
   "./src/utils/quickGamesSync.js",
   "./src/utils/quizRaceSync.js",
   "./src/utils/familyFeudSync.js",
+  "./src/utils/tvSessionSync.js",
   "./src/utils/categoryThemes.js",
   "./src/utils/categoryBrowser.js",
   "./src/utils/backupManager.js",
@@ -89,6 +90,7 @@ const APP_SHELL_URLS = [
   "./src/js/audio.js",
   "./src/js/confetti.js",
   "./src/js/displayView.js",
+  "./src/js/taaleelahTvView.js",
   "./src/js/remoteHostView.js",
   "./src/js/playerView.js",
   "./src/js/baraSalfaMode.js",
@@ -364,14 +366,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 5) ملفات نفس الأصل (App Shell): CacheFirst مع تحديث بالخلفية / StaleWhileRevalidate
+  // 5) ملفات JS و CSS من نفس الأصل: NetworkFirst لضمان تطابق السكربتات مع index.html دائماً (مع fallback فوري للكاش عند انقطاع الإنترنت)
   if (url.origin === self.location.origin) {
+    if (/\.(js|css)$/i.test(url.pathname)) {
+      event.respondWith(networkFirst(request, APP_SHELL_CACHE, 5000));
+      return;
+    }
     event.respondWith(
       (async () => {
         const shellCache = await caches.open(APP_SHELL_CACHE);
         const exactCached = await shellCache.match(request, { ignoreSearch: true });
         if (exactCached) {
-          // تحديث صامت بالخلفية عند الاتصال
           fetch(request)
             .then((fresh) => {
               if (fresh && fresh.ok) {

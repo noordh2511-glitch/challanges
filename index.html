@@ -662,7 +662,7 @@
             <strong>إعداد جولة «التحدي الثقافي»</strong>
           </div>
           <div class="sj-subpage-actions">
-            <button type="button" id="btn-cast-tv-setup" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="trivia" title="ربط الهاتف بشاشة التلفزيون (تعليلة TV)">
+            <button type="button" id="btn-cast-tv-setup" class="btn btn-gold-outline btn-xs" data-action="open-tv-pair" data-tv-cast-trigger="trivia" title="ربط الهاتف بشاشة التلفزيون (تعليلة TV)">
               <span>📺</span>
               <span>عرض على التلفزيون</span>
             </button>
@@ -1236,6 +1236,7 @@
               type="button"
               id="btn-cast-tv-game"
               class="btn btn-gold-outline btn-xs game-cast-tv-btn"
+              data-action="open-tv-pair"
               data-tv-cast-trigger="trivia"
               title="ربط وعرض اللعبة على التلفزيون (تعليلة TV)"
             >
@@ -1259,10 +1260,11 @@
                 type="button"
                 id="btn-game-tools-menu"
                 class="btn btn-secondary btn-xs game-tools-trigger-btn"
+                data-action="toggle-game-tools"
                 aria-haspopup="true"
                 aria-expanded="false"
                 aria-controls="game-tools-popover"
-                title="أدوات التحكم الثانوية (تراجع، تبديل الدور، استراحة، إنهاء...)"
+                title="أدوات التحكم الثانوية (تراجع، تبديل الدور، استراحة، تشخيص، إنهاء...)"
               >
                 <span class="btn-icon">⚙️</span>
                 <span>أدوات</span>
@@ -1314,9 +1316,13 @@
                     <span class="btn-icon">⛶</span>
                     <span>ملء الشاشة</span>
                   </button>
-                  <button type="button" id="btn-return-setup" class="btn btn-ghost btn-xs" title="العودة لاختيار الفئات">
+                  <button type="button" id="btn-game-diagnostics" class="btn btn-ghost btn-xs" title="تشخيص حالة الاتصال والتلفزيون واللوحة">
+                    <span class="btn-icon">🩺</span>
+                    <span>تشخيص</span>
+                  </button>
+                  <button type="button" id="btn-return-setup" class="btn btn-ghost btn-xs" title="العودة لاختيار الفئات وتصفير الجولة">
                     <span class="btn-icon">↩️</span>
-                    <span>الفئات / تصفير</span>
+                    <span>تصفير / الفئات</span>
                   </button>
                   <button type="button" id="btn-end-round" class="btn btn-gold-outline btn-xs game-tools-full-btn" title="إنهاء الجولة وإعلان الفائز">
                     <span class="btn-icon">🏁</span>
@@ -3781,7 +3787,7 @@
           <button type="button" id="btn-feud-mute-toggle" class="btn btn-secondary btn-xs" aria-pressed="false" title="كتم أو تفعيل المؤثرات الصوتية">
             🔊 الصوت
           </button>
-          <button type="button" id="btn-feud-cast-tv" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="audience-challenge" title="ربط وعرض اللعبة على شاشة التلفزيون (تعليلة TV)">
+          <button type="button" id="btn-feud-cast-tv" class="btn btn-gold-outline btn-xs" data-action="open-tv-pair" data-tv-cast-trigger="audience-challenge" title="ربط وعرض اللعبة على شاشة التلفزيون (تعليلة TV)">
             📺 عرض على التلفزيون
           </button>
           <button type="button" id="btn-feud-full-display" class="btn btn-gold-outline btn-xs" title="وضع العرض الكامل للتلفزيون">
