@@ -34,6 +34,13 @@
       .join("");
   }
 
+  function formatTimerClock(secs) {
+    const s = Math.max(0, Math.floor(Number(secs) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
   function getGoldenCrescentLogoSvg() {
     return `
       <svg class="ttv-crescent-svg" viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
@@ -66,8 +73,10 @@
       this.keypadError = "";
 
       this.soundEnabled = false;
+      this.narratorVoiceEnabled = true;
       this._audioCtx = null;
       this._lastSfxTs = 0;
+      this._lastSpokenKey = "";
 
       this._strikeOverlayCount = 0;
       this._strikeOverlayTimer = null;
@@ -75,6 +84,10 @@
       this._prevRoundKey = "";
 
       this._timerRaf = null;
+      this._mafiaLastTickSec = null;
+      this._mafiaNightCueIdx = 0;
+      this._mafiaNightCueTimer = null;
+      this._mafiaNightKey = "";
       this._qrCache = new Map();
       this._keyListener = null;
       this._lastFocusedId = "";
@@ -122,6 +135,8 @@
       this._bindGlobalDpad();
       window.addEventListener("pagehide", () => {
         this._stopTimerLoop();
+        this._stopMafiaNightCycle();
+        this._stopNarratorSpeech();
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
       });
 
@@ -232,6 +247,8 @@
 
       this._render();
       this._syncTimerLoop();
+      this._syncMafiaNightCycle();
+      this._maybeSpeakMafiaNarrator(doc);
     }
 
     _flashStrikeOverlay(count) {
@@ -275,10 +292,123 @@
       if (this.soundEnabled) {
         this._ensureAudioUnlocked();
         this._playTvSfx("correct");
-      } else if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
-        window.SeenJeemAudio.setMuted(true, false);
+        if (this.narratorVoiceEnabled && this.session && this.session.gameId === "mafia") {
+          this._lastSpokenKey = "";
+          this._maybeSpeakMafiaNarrator(this.session);
+        }
+      } else {
+        this._stopNarratorSpeech();
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
+          window.SeenJeemAudio.setMuted(true, false);
+        }
       }
       this._render();
+    }
+
+    toggleNarratorVoice() {
+      this.narratorVoiceEnabled = !this.narratorVoiceEnabled;
+      if (!this.narratorVoiceEnabled) {
+        this._stopNarratorSpeech();
+      } else {
+        if (!this.soundEnabled) {
+          this.soundEnabled = true;
+          this._ensureAudioUnlocked();
+        }
+        this._lastSpokenKey = "";
+        if (this.session && this.session.gameId === "mafia") {
+          this._maybeSpeakMafiaNarrator(this.session);
+        }
+      }
+      this._render();
+    }
+
+    _stopNarratorSpeech() {
+      try {
+        if (typeof window !== "undefined" && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_err) {}
+    }
+
+    _speakNarratorText(text, speakKey) {
+      if (!this.soundEnabled || !this.narratorVoiceEnabled) return;
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      if (speakKey && speakKey === this._lastSpokenKey) return;
+      this._lastSpokenKey = speakKey || clean;
+
+      try {
+        if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function") {
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = "ar-SA";
+        utter.rate = 0.94;
+        utter.pitch = 0.95;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (Array.isArray(voices) && voices.length > 0) {
+          const arVoice =
+            voices.find((v) => v && /^ar[-_]SA/i.test(v.lang)) ||
+            voices.find((v) => v && /^ar/i.test(v.lang));
+          if (arVoice) utter.voice = arVoice;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (_err) {}
+    }
+
+    _maybeSpeakMafiaNarrator(doc) {
+      if (!doc || doc.gameId !== "mafia" || !doc.displayState) {
+        this._stopNarratorSpeech();
+        return;
+      }
+      const screen = doc.displayState.screen;
+      const p = doc.displayState.payload || {};
+      const roundNum = Number(p.roundNumber) || 1;
+
+      if (screen === "mafia-night") {
+        const sc = p.currentScenario || {};
+        const scText = sc.text ? `${sc.text}` : "";
+        const speech = `الليلة رقم ${roundNum}. المدينة تنام، أغلقوا أعينكم. ${scText || "المافيا تستيقظ الآن لاختيار الهدف، ثم يستيقظ الطبيب والمحقق."}`;
+        this._speakNarratorText(speech, `night|${roundNum}|${sc.id || ""}`);
+      } else if (screen === "mafia-morning") {
+        if (p.subPhase === "hunter_revenge" && p.hunterRevenge) {
+          const hName = p.hunterRevenge.hunterName || "الصياد";
+          this._speakNarratorText(
+            `انتباه! تم إقصاء الصياد ${hName}! أمامه الآن خمس عشرة ثانية لإطلاق رصاصته الأخيرة.`,
+            `hunter|${roundNum}|${hName}`
+          );
+          return;
+        }
+        const ds = p.dawnSummary || {};
+        const sc = ds.scenario || p.currentScenario || {};
+        const elimList = Array.isArray(ds.eliminatedList) && ds.eliminatedList.length > 0
+          ? ds.eliminatedList
+          : ds.eliminated
+            ? [ds.eliminated]
+            : [];
+        const outcomeSpeech =
+          elimList.length > 0
+            ? `تم إقصاء ${elimList.map((e) => e.name).filter(Boolean).join(" و")} هذه الليلة.`
+            : "لم يُقتل أحد الليلة، نجا الجميع!";
+        const speech = `أشرق الصباح في المدينة. ${sc.text || ""} ${outcomeSpeech}`;
+        this._speakNarratorText(speech, `morning|${roundNum}|${sc.id || ""}|${elimList.map((e) => e.uid).join(",")}`);
+      } else if (screen === "mafia-voting" && p.votingState && p.votingState.isResult && p.votingState.result) {
+        const res = p.votingState.result;
+        const speech = `${res.headline || "انتهى التصويت."} ${res.subtitle || ""}`;
+        this._speakNarratorText(speech, `voteres|${roundNum}|${res.outcome || ""}|${res.eliminated ? res.eliminated.uid : "none"}`);
+      } else if (screen === "mafia-winner" && p.winnerData) {
+        const wd = p.winnerData;
+        const winBanner =
+          wd.winnerFaction === "mafia"
+            ? "فازت المافيا!"
+            : wd.winnerFaction === "jester"
+              ? "فاز المهرج!"
+              : wd.winnerFaction === "serial_killer"
+                ? "فاز القاتل المتسلسل!"
+                : "فاز المواطنون!";
+        this._speakNarratorText(`${winBanner} ${wd.subtitle || ""}`, `winner|${wd.winnerFaction || ""}|${roundNum}`);
+      }
     }
 
     _playToneFallback(freq, duration = 0.18, type = "sine", vol = 0.16, delay = 0, freqEnd = null) {
@@ -316,6 +446,10 @@
         if (type === "tick" && typeof eng.playTick === "function") return eng.playTick(true);
         if (type === "win" && typeof eng.playVictory === "function") return eng.playVictory();
         if (type === "reveal" && typeof eng.playReveal === "function") return eng.playReveal();
+        if (type === "mafia-night" && typeof eng.playMafiaNight === "function") return eng.playMafiaNight();
+        if (type === "mafia-morning" && typeof eng.playMafiaDawn === "function") return eng.playMafiaDawn();
+        if (type === "mafia-elim" && typeof eng.playMafiaElimination === "function") return eng.playMafiaElimination();
+        if (type === "mafia-vote" && typeof eng.playMafiaVotePulse === "function") return eng.playMafiaVotePulse();
       }
       // بديل Web Audio فوري إذا لم تكن وحدة الصوت جاهزة
       if (type === "buzzer") {
@@ -329,6 +463,25 @@
         this._playToneFallback(880, 0.06, "triangle", 0.12, 0);
       } else if (type === "reveal") {
         this._playToneFallback(440, 0.15, "sine", 0.14, 0, 660);
+      } else if (type === "mafia-night") {
+        // رنين هبوط الليل الغامض (Night-fall chime)
+        this._playToneFallback(246.94, 0.85, "sine", 0.16, 0, 123.47);
+        this._playToneFallback(185.0, 0.95, "triangle", 0.12, 0.18, 98.0);
+        this._playToneFallback(369.99, 0.45, "sine", 0.08, 0.05, 293.66);
+      } else if (type === "mafia-morning") {
+        // جرس شروق الصباح المشرق (Morning bell / rooster rise)
+        this._playToneFallback(392.0, 0.18, "triangle", 0.15, 0);
+        this._playToneFallback(523.25, 0.18, "triangle", 0.16, 0.12);
+        this._playToneFallback(659.25, 0.22, "sine", 0.17, 0.24);
+        this._playToneFallback(783.99, 0.48, "sine", 0.18, 0.36);
+      } else if (type === "mafia-elim") {
+        // ضربة مطرقة الإقصاء الدرامية (Elimination gavel/boom)
+        this._playToneFallback(155.56, 0.58, "sawtooth", 0.15, 0, 58.0);
+        this._playToneFallback(110.0, 0.72, "triangle", 0.2, 0.06, 48.0);
+      } else if (type === "mafia-vote") {
+        // نبضة التصويت
+        this._playToneFallback(220.0, 0.14, "triangle", 0.14, 0, 150.0);
+        this._playToneFallback(293.66, 0.18, "sine", 0.13, 0.12, 220.0);
       } else if (type === "win") {
         this._playToneFallback(523.25, 0.16, "triangle", 0.18, 0);
         this._playToneFallback(659.25, 0.16, "triangle", 0.18, 0.12);
@@ -485,21 +638,123 @@
     }
 
     /* =========================================================
-       مؤقّت التحدي الثقافي البصري (محلي بدقة عالية بدون كتابات Firebase)
+       مؤقّت التحدي الثقافي والمافيا البصري (محلي بدقة عالية بدون كتابات Firebase)
        ========================================================= */
     _stopTimerLoop() {
       if (this._timerRaf) {
         cancelAnimationFrame(this._timerRaf);
         this._timerRaf = null;
       }
+      this._mafiaLastTickSec = null;
+    }
+
+    _stopMafiaNightCycle() {
+      if (this._mafiaNightCueTimer) {
+        clearInterval(this._mafiaNightCueTimer);
+        this._mafiaNightCueTimer = null;
+      }
+    }
+
+    _syncMafiaNightCycle() {
+      const s = this.session;
+      const isNight = Boolean(s && s.gameId === "mafia" && s.displayState && s.displayState.screen === "mafia-night");
+      if (!isNight) {
+        this._stopMafiaNightCycle();
+        this._mafiaNightKey = "";
+        this._mafiaNightCueIdx = 0;
+        return;
+      }
+      const p = s.displayState.payload || {};
+      const cues = Array.isArray(p.nightCues) && p.nightCues.length > 0 ? p.nightCues : [];
+      if (cues.length <= 1) {
+        this._stopMafiaNightCycle();
+        return;
+      }
+      const roundKey = `night_${p.roundNumber || 1}_${cues.length}`;
+      if (this._mafiaNightKey !== roundKey) {
+        this._mafiaNightKey = roundKey;
+        this._mafiaNightCueIdx = 0;
+      }
+      if (this._mafiaNightCueTimer) return;
+
+      this._mafiaNightCueTimer = setInterval(() => {
+        const curS = this.session;
+        if (!curS || curS.gameId !== "mafia" || !curS.displayState || curS.displayState.screen !== "mafia-night") {
+          this._stopMafiaNightCycle();
+          return;
+        }
+        const curP = curS.displayState.payload || {};
+        const curCues = Array.isArray(curP.nightCues) ? curP.nightCues : [];
+        if (curCues.length <= 1) return;
+        this._mafiaNightCueIdx = (this._mafiaNightCueIdx + 1) % curCues.length;
+        const activeCue = curCues[this._mafiaNightCueIdx];
+        if (!activeCue) return;
+        const icoEl = document.getElementById("ttv-mafia-night-cue-icon");
+        const titleEl = document.getElementById("ttv-mafia-night-cue-title");
+        const subEl = document.getElementById("ttv-mafia-night-cue-sub");
+        if (icoEl) icoEl.textContent = activeCue.icon || "🌙";
+        if (titleEl) titleEl.textContent = activeCue.title || "";
+        if (subEl) subEl.textContent = activeCue.subtitle || "";
+        this.root.querySelectorAll("[data-mafia-cue-step]").forEach((el) => {
+          el.classList.toggle("is-active", Number(el.dataset.mafiaCueStep) === this._mafiaNightCueIdx);
+        });
+      }, 6500);
     }
 
     _syncTimerLoop() {
       this._stopTimerLoop();
       const s = this.session;
-      if (!s || s.gameId !== "trivia" || !s.displayState) return;
+      if (!s || !s.displayState) return;
       const sc = s.displayState.screen;
       const p = s.displayState.payload || {};
+
+      if (s.gameId === "mafia") {
+        const timer = p.timer;
+        const isTimedScreen =
+          sc === "mafia-night" || sc === "mafia-day" || sc === "mafia-voting" || (sc === "mafia-morning" && p.subPhase === "hunter_revenge");
+        if (!isTimedScreen || !timer || timer.status !== "running" || !timer.endAtMs) return;
+
+        const offsetMs =
+          window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
+            ? window.TaaleelahTvSync.getServerTimeOffsetMs()
+            : 0;
+        const total = Math.max(1, Number(timer.totalSeconds) || 45);
+        const allowTickSfx = sc === "mafia-day" || sc === "mafia-voting" || (sc === "mafia-morning" && p.subPhase === "hunter_revenge");
+
+        const tickMafia = () => {
+          const valEl = document.getElementById("ttv-mafia-timer-val");
+          const barEl = document.getElementById("ttv-mafia-timer-fill");
+          if (!valEl) {
+            this._timerRaf = null;
+            return;
+          }
+          const nowServer = Date.now() + offsetMs;
+          const remMs = Math.max(0, Number(timer.endAtMs) - nowServer);
+          const remSec = Math.ceil(remMs / 1000);
+          const pct = Math.max(0, Math.min(100, (remMs / (total * 1000)) * 100));
+          const isUrgent = remSec > 0 && remSec <= 10;
+
+          valEl.textContent = formatTimerClock(remSec);
+          valEl.classList.toggle("is-urgent", isUrgent);
+          if (barEl) {
+            barEl.style.width = `${pct.toFixed(2)}%`;
+            barEl.classList.toggle("is-urgent", isUrgent);
+          }
+          if (allowTickSfx && isUrgent && remSec !== this._mafiaLastTickSec) {
+            this._mafiaLastTickSec = remSec;
+            this._playTvSfx("tick");
+          }
+          if (remMs > 0) {
+            this._timerRaf = requestAnimationFrame(tickMafia);
+          } else {
+            this._timerRaf = null;
+          }
+        };
+        this._timerRaf = requestAnimationFrame(tickMafia);
+        return;
+      }
+
+      if (s.gameId !== "trivia") return;
       const qv = p.questionView || p;
       const timer = qv && qv.timer;
       if ((sc !== "question" && sc !== "reveal") || !timer || timer.status !== "running" || !timer.endAtMs) {
@@ -576,6 +831,20 @@
             >
               ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 تفعيل الصوت للتلفزيون"}
             </button>
+            ${
+              s.gameId === "mafia" && (s.status === "playing" || s.status === "paired")
+                ? `<button
+                    type="button"
+                    id="ttv-btn-narrator-toggle"
+                    class="ttv-dpad-btn ttv-narrator-btn${this.narratorVoiceEnabled && this.soundEnabled ? " is-narrator-on" : ""}"
+                    data-tv-focusable="true"
+                    data-tv-focus-id="narrator-toggle"
+                    title="قراءة نصوص الراوي بالصوت العربي التلقائي على سماعات التلفزيون"
+                  >
+                    ${this.narratorVoiceEnabled ? "🔊 صوت الراوي التلقائي" : "🔇 صوت الراوي التلقائي"}
+                  </button>`
+                : ""
+            }
             ${
               s.status === "playing" || s.status === "paired"
                 ? `<button type="button" id="ttv-btn-new-session" class="ttv-dpad-btn ttv-ghost-btn" data-tv-focusable="true" data-tv-focus-id="new-session">🔄 شاشة جديدة</button>`
@@ -675,7 +944,8 @@
               </div>
               <div class="ttv-games-badges">
                 <span>🎤 تحدي الجمهور</span>
-                <span>🎯 التحدي الثقافي (سين جيم)</span>
+                <span>🎯 التحدي الثقافي</span>
+                <span>🕶️ المافيا</span>
               </div>
             </section>
           </div>
@@ -690,7 +960,9 @@
           ? "🎤 تحدي الجمهور"
           : session.gameId === "trivia"
             ? "🎯 التحدي الثقافي (سين جيم)"
-            : "جاري اختيار اللعبة من هاتف المقدم...";
+            : session.gameId === "mafia"
+              ? "🕶️ لعبة المافيا — الراوي الآلي"
+              : "جاري اختيار اللعبة من هاتف المقدم...";
 
       return `
         <main class="ttv-lobby-stage">
@@ -1040,6 +1312,526 @@
       `;
     }
 
+    /* =========================================================
+       3) مسرح لعبة «المافيا» السينمائي للتلفزيون (Cinematic Mafia TV Stage)
+       - جميع الأدوار السرية للأحياء وقرارات الليل محمية 100% ولا تظهر على التلفزيون
+       ========================================================= */
+    _computeMafiaRemainingSeconds(timerObj) {
+      if (!timerObj || typeof timerObj !== "object") return { isUnlimited: false, remSec: 0, totalSec: 45, pct: 0 };
+      if (timerObj.status === "unlimited") {
+        return { isUnlimited: true, remSec: 0, totalSec: 0, pct: 100 };
+      }
+      const totalSec = Math.max(1, Number(timerObj.totalSeconds) || 45);
+      if (timerObj.status === "running" && Number.isFinite(Number(timerObj.endAtMs))) {
+        const offsetMs =
+          window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
+            ? window.TaaleelahTvSync.getServerTimeOffsetMs()
+            : 0;
+        const remMs = Math.max(0, Number(timerObj.endAtMs) - (Date.now() + offsetMs));
+        const remSec = Math.ceil(remMs / 1000);
+        const pct = Math.max(0, Math.min(100, (remMs / (totalSec * 1000)) * 100));
+        return { isUnlimited: false, remSec, totalSec, pct };
+      }
+      const remSec = Math.max(0, Number(timerObj.remainingSeconds) || 0);
+      return {
+        isUnlimited: false,
+        remSec,
+        totalSec,
+        pct: Math.max(0, Math.min(100, Math.round((remSec / totalSec) * 100)))
+      };
+    }
+
+    _renderMafiaStage(session) {
+      const ds = session.displayState || {};
+      const screen = ds.screen || "mafia-lobby";
+      const p = ds.payload || {};
+      const players = Array.isArray(p.players) ? p.players : Array.isArray(p.playersRoster) ? p.playersRoster : [];
+      const roundNum = Number(p.roundNumber) || 1;
+      const prog = p.progressCounts || {};
+
+      /* ---------- 1) شاشة لوبي المافيا وتوزيع الأدوار (mafia-lobby) ---------- */
+      if (screen === "mafia-lobby") {
+        const isRoleReveal = p.subPhase === "role_reveal";
+        const qrSvg = p.playerUrl && p.showQrOnTv !== false ? this._getQrSvg(p.playerUrl, 230) : "";
+        const rolesBreakdown = Array.isArray(p.rolesBreakdown) ? p.rolesBreakdown : [];
+        const rolesSummaryText = String(p.rolesSummaryText || "");
+        const cols = players.length > 10 ? 4 : players.length > 6 ? 3 : 2;
+
+        return `
+          <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-lobby-stage">
+            <div class="ttv-mafia-lobby-top">
+              <div class="ttv-mafia-title-block">
+                <span class="ttv-mafia-badge">${isRoleReveal ? "🔐 توزيع الأدوار السرية" : "🕶️ لعبة المافيا — الراوي الآلي"}</span>
+                <h1 class="ttv-mafia-headline">
+                  ${isRoleReveal ? "تفقدوا هواتفكم الآن لمعرفة أدواركم سراً!" : "انضمّوا الآن إلى غرفة المافيا"}
+                </h1>
+              </div>
+              <div class="ttv-mafia-roles-ribbon" aria-label="ملخص الأدوار النشطة">
+                ${
+                  rolesBreakdown.length > 0
+                    ? rolesBreakdown
+                        .map(
+                          (r) =>
+                            `<span class="ttv-mafia-role-pill team-${escapeHtml(r.team || "citizens")}">${escapeHtml(r.icon || "🎭")} ${escapeHtml(r.label || "")} ×${Number(r.count) || 1}</span>`
+                        )
+                        .join("")
+                    : rolesSummaryText
+                      ? `<span class="ttv-mafia-role-pill">${escapeHtml(rolesSummaryText)}</span>`
+                      : `<span class="ttv-mafia-role-pill">🕵️ مافيا • 🩺 طبيب • 🔍 محقق • 🏘️ مواطنون</span>`
+                }
+              </div>
+            </div>
+
+            <div class="ttv-mafia-lobby-body${isRoleReveal ? " is-full-roster" : ""}">
+              ${
+                !isRoleReveal
+                  ? `
+                    <aside class="ttv-mafia-join-panel">
+                      <div class="ttv-mafia-room-code-box">
+                        <span>رمز غرفة المافيا</span>
+                        <strong>${escapeHtml(p.roomCode || "----")}</strong>
+                      </div>
+                      ${
+                        qrSvg
+                          ? `<div class="ttv-mafia-qr-card">${qrSvg}<span>📱 امسح الرمز للانضمام بهاتفك</span></div>`
+                          : `<div class="ttv-mafia-qr-empty">
+                              <span>📡</span>
+                              <strong>${p.roomActive ? "رمز QR مخفي من المقدم" : "افتح غرفة المافيا من هاتف المقدم"}</strong>
+                             </div>`
+                      }
+                    </aside>
+                  `
+                  : ""
+              }
+
+              <section class="ttv-mafia-players-panel">
+                <div class="ttv-mafia-panel-head">
+                  <strong>${isRoleReveal ? `✅ جاهزية اللاعبين (${Number(prog.readyCount) || 0} / ${players.length})` : `👥 اللاعبون المنضمّون (${players.length} / 16)`}</strong>
+                  <span>${isRoleReveal ? "اضغط مع الاستمرار على بطاقتك في هاتفك لكشف دورك سراً 🔒" : players.length < 4 ? `بانتظار ${4 - players.length} لاعبين على الأقل للبدء...` : "🟢 الغرفة جاهزة للانطلاق!"}</span>
+                </div>
+                ${
+                  players.length === 0
+                    ? `<div class="ttv-mafia-empty-wait"><span>🕶️</span><p>بانتظار انضمام اللاعبين عبر رمز QR أو كود الغرفة...</p></div>`
+                    : `<div class="ttv-mafia-lobby-players-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
+                        ${players
+                          .map(
+                            (pl) => `
+                          <div class="ttv-mafia-lobby-card${pl.isReady ? " is-ready" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
+                            <div class="ttv-mafia-avatar-circle">${escapeHtml(pl.avatar || "👤")}</div>
+                            <strong class="ttv-mafia-lobby-name">${escapeHtml(pl.name || "لاعب")}</strong>
+                            ${
+                              isRoleReveal
+                                ? `<span class="ttv-mafia-ready-chip ${pl.isReady ? "is-done" : ""}">${pl.isReady ? "✅ جاهز" : "⏳ يتفقد دوره"}</span>`
+                                : ""
+                            }
+                          </div>
+                        `
+                          )
+                          .join("")}
+                      </div>`
+                }
+              </section>
+            </div>
+          </main>
+        `;
+      }
+
+      /* ---------- 2) شاشة الليل السينمائية (mafia-night) ---------- */
+      if (screen === "mafia-night") {
+        const cues =
+          Array.isArray(p.nightCues) && p.nightCues.length > 0
+            ? p.nightCues
+            : [
+                { icon: "🌙", title: "المدينة تنام... أغلقوا أعينكم", subtitle: "تبدأ التحركات السرية في الظلام" },
+                { icon: "🕵️", title: "المافيا تستيقظ لاختيار الهدف", subtitle: "تختار المافيا هدفها سراً عبر الهواتف" },
+                { icon: "🩺", title: "الطبيب يستيقظ", subtitle: "يختار الطبيب لاعباً لحمايته هذه الليلة" },
+                { icon: "🔍", title: "المحقق يستيقظ", subtitle: "يفحص المحقق أحد المشتبه بهم سراً" }
+              ];
+        const activeIdx = this._mafiaNightCueIdx % cues.length;
+        const activeCue = cues[activeIdx] || cues[0];
+        const sc = p.currentScenario || null;
+        const tInfo = this._computeMafiaRemainingSeconds(p.timer);
+        const nightDone = Number(prog.nightDoneCount) || 0;
+        const aliveTotal = Number(prog.alive) || players.filter((x) => x.alive !== false).length;
+
+        return `
+          <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-night-stage">
+            <div class="ttv-mafia-starfield" aria-hidden="true">
+              <span class="ttv-star s1"></span><span class="ttv-star s2"></span><span class="ttv-star s3"></span>
+              <span class="ttv-star s4"></span><span class="ttv-star s5"></span><span class="ttv-star s6"></span>
+              <span class="ttv-star s7"></span><span class="ttv-star s8"></span><span class="ttv-star s9"></span>
+              <span class="ttv-star s10"></span><span class="ttv-star s11"></span><span class="ttv-star s12"></span>
+            </div>
+
+            <div class="ttv-mafia-night-hero">
+              <div class="ttv-mafia-moon-glow" aria-hidden="true">
+                <div class="ttv-mafia-moon-orb">🌙</div>
+              </div>
+
+              <div class="ttv-mafia-night-pill">🌙 الليلة ${roundNum}</div>
+
+              <div class="ttv-mafia-narrator-prompt-card">
+                <span id="ttv-mafia-night-cue-icon" class="ttv-mafia-cue-icon">${escapeHtml(activeCue.icon || "🌙")}</span>
+                <h1 id="ttv-mafia-night-cue-title" class="ttv-mafia-cue-title">${escapeHtml(activeCue.title || "المدينة تنام... أغلقوا أعينكم")}</h1>
+                <p id="ttv-mafia-night-cue-sub" class="ttv-mafia-cue-sub">${escapeHtml(activeCue.subtitle || "")}</p>
+              </div>
+
+              ${
+                sc && sc.text
+                  ? `<div class="ttv-mafia-scenario-quote is-night">
+                      <span>🎙️ ${escapeHtml(sc.title || "الراوي")}</span>
+                      <p>${escapeHtml(sc.text)}</p>
+                    </div>`
+                  : ""
+              }
+
+              <div class="ttv-mafia-cue-steps">
+                ${cues
+                  .map(
+                    (c, idx) =>
+                      `<span class="ttv-mafia-cue-pill${idx === activeIdx ? " is-active" : ""}" data-mafia-cue-step="${idx}">${escapeHtml(c.icon || "🌙")} ${escapeHtml(c.title || "")}</span>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+
+            <footer class="ttv-mafia-night-footer">
+              <div class="ttv-mafia-waiting-pill">
+                <span class="ttv-pulse-dot"></span>
+                <span>🔒 ${nightDone} / ${aliveTotal} أكملوا إجراء الليل على هواتفهم</span>
+              </div>
+              <div class="ttv-mafia-timer-wrap">
+                <div class="ttv-mafia-timer-track">
+                  <div id="ttv-mafia-timer-fill" class="ttv-mafia-timer-fill is-night${tInfo.remSec <= 10 && tInfo.remSec > 0 ? " is-urgent" : ""}" style="width:${tInfo.pct}%"></div>
+                </div>
+                <strong id="ttv-mafia-timer-val" class="ttv-mafia-timer-val${tInfo.remSec <= 10 && tInfo.remSec > 0 ? " is-urgent" : ""}">${formatTimerClock(tInfo.remSec)}</strong>
+              </div>
+            </footer>
+          </main>
+        `;
+      }
+
+      /* ---------- 3) شاشة الصباح وقصة الراوي (mafia-morning) ---------- */
+      if (screen === "mafia-morning") {
+        if (p.subPhase === "hunter_revenge" && p.hunterRevenge) {
+          const hr = p.hunterRevenge;
+          const tInfo = this._computeMafiaRemainingSeconds(p.timer);
+          return `
+            <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-morning-stage is-hunter-alert">
+              <div class="ttv-mafia-morning-pill is-danger">🏹 رصاصة الصياد الأخيرة!</div>
+              <div class="ttv-mafia-hunter-card">
+                <div class="ttv-mafia-hunter-ico">🏹</div>
+                <h1>تم إقصاء الصياد «${escapeHtml(hr.hunterName || "الصياد")}»!</h1>
+                <p>أمامه الآن 15 ثانية على هاتفه لاختيار لاعب واحد يأخذه معه خارج اللعبة فوراً!</p>
+                <div class="ttv-mafia-timer-huge">
+                  <strong id="ttv-mafia-timer-val" class="is-urgent">${formatTimerClock(tInfo.remSec)}</strong>
+                </div>
+              </div>
+            </main>
+          `;
+        }
+
+        const dawn = p.dawnSummary || {};
+        const sc = dawn.scenario || p.currentScenario || {};
+        const elimList =
+          Array.isArray(dawn.eliminatedList) && dawn.eliminatedList.length > 0
+            ? dawn.eliminatedList
+            : dawn.eliminated
+              ? [dawn.eliminated]
+              : [];
+        const nobodyDied = elimList.length === 0;
+        const playerByUid = new Map(players.map((pl) => [pl.uid, pl]));
+
+        return `
+          <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-morning-stage${nobodyDied ? " is-peaceful" : " is-dramatic-elim"}">
+            <div class="ttv-mafia-sun-horizon" aria-hidden="true"></div>
+
+            <div class="ttv-mafia-morning-top">
+              <span class="ttv-mafia-morning-pill">☀️ صباح اليوم ${roundNum} — تقرير الفجر</span>
+            </div>
+
+            ${
+              sc && (sc.title || sc.text)
+                ? `
+                  <section class="ttv-mafia-morning-story">
+                    <div class="ttv-mafia-story-eyebrow">🎙️ ${escapeHtml(sc.title || "حكاية الفجر")}</div>
+                    <p class="ttv-mafia-story-text">${escapeHtml(sc.text || "")}</p>
+                  </section>
+                `
+                : ""
+            }
+
+            <section class="ttv-mafia-morning-outcome${nobodyDied ? " is-saved" : " is-elim"}">
+              ${
+                nobodyDied
+                  ? `
+                    <div class="ttv-mafia-outcome-icon">${dawn.saved ? "🩺✨" : "☀️🕊️"}</div>
+                    <h1 class="ttv-mafia-outcome-title">لم يُقتل أحد الليلة — نجا الجميع!</h1>
+                    <p class="ttv-mafia-outcome-sub">${escapeHtml(dawn.subtitle || "أشرقت الشمس بسلام على جميع سكان المدينة.")}</p>
+                  `
+                  : `
+                    <div class="ttv-mafia-outcome-icon">${dawn.bodyguardSacrificed ? "🛡️💀" : "💀"}</div>
+                    <h1 class="ttv-mafia-outcome-title">${escapeHtml(dawn.headline || "فقدت المدينة أحد سكانها هذه الليلة!")}</h1>
+                    <div class="ttv-mafia-victims-row">
+                      ${elimList
+                        .map((ev) => {
+                          const pInfo = playerByUid.get(ev.uid) || {};
+                          const rr = ev.revealedRole || pInfo.revealedRole || null;
+                          return `
+                            <div class="ttv-mafia-victim-card" style="--pl-color:${escapeHtml(pInfo.color || "#f43f5e")}">
+                              <div class="ttv-mafia-avatar-circle is-victim">${escapeHtml(pInfo.avatar || "💀")}<span class="ttv-mafia-dead-x">✕</span></div>
+                              <div class="ttv-mafia-victim-meta">
+                                <strong>${escapeHtml(ev.name || pInfo.name || "لاعب")}</strong>
+                                ${
+                                  rr
+                                    ? `<span class="ttv-mafia-revealed-tag">${escapeHtml(rr.icon || "🎭")} كان دوره: ${escapeHtml(rr.label || "")}</span>`
+                                    : `<span class="ttv-mafia-hidden-tag">🔒 دوره مخفي حسب قواعد الجلسة</span>`
+                                }
+                              </div>
+                            </div>
+                          `;
+                        })
+                        .join("")}
+                    </div>
+                  `
+              }
+            </section>
+
+            <div class="ttv-mafia-morning-alerts">
+              ${
+                dawn.hunterShot && dawn.hunterShot.message
+                  ? `<div class="ttv-mafia-alert-pill is-hunter">${escapeHtml(dawn.hunterShot.message)}</div>`
+                  : ""
+              }
+              ${
+                p.silencedPlayer && p.silencedPlayer.name
+                  ? `<div class="ttv-mafia-alert-pill is-silenced">🤐 اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام ومسموح له بالتصويت فقط!</div>`
+                  : ""
+              }
+            </div>
+          </main>
+        `;
+      }
+
+      /* ---------- 4) شاشة نقاش النهار والتصويت المباشر (mafia-day / mafia-voting) ---------- */
+      if (screen === "mafia-day" || screen === "mafia-voting") {
+        const isVoting = screen === "mafia-voting";
+        const vs = p.votingState || {};
+        const isResult = Boolean(isVoting && vs.isResult && vs.result);
+        const res = isResult ? vs.result : null;
+        const tInfo = this._computeMafiaRemainingSeconds(p.timer);
+        const aliveCount = players.filter((pl) => pl.alive !== false).length;
+        const deadCount = Math.max(0, players.length - aliveCount);
+        const skipVotes = Number(vs.skipVotes) || 0;
+        const maxVoteBase = Math.max(
+          1,
+          aliveCount,
+          skipVotes,
+          ...players.map((pl) => Number(pl.votes) || 0)
+        );
+        const gridCols = players.length > 12 ? 4 : players.length > 6 ? 4 : players.length > 4 ? 3 : 2;
+        const sc = !isVoting && p.currentScenario ? p.currentScenario : null;
+
+        return `
+          <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-day-stage${isVoting ? " is-voting-mode" : ""}">
+            <header class="ttv-mafia-day-header">
+              <div class="ttv-mafia-day-title-wrap">
+                <span class="ttv-mafia-badge${isVoting ? " is-vote" : " is-day"}">
+                  ${isResult ? `⚖️ نتيجة تصويت اليوم ${roundNum}` : isVoting ? `🗳️ التصويت المباشر — اليوم ${roundNum}` : `💬 نقاش النهار — اليوم ${roundNum}`}
+                </span>
+                <div class="ttv-mafia-life-stats">
+                  <span class="is-alive">🟢 الأحياء: ${aliveCount}</span>
+                  <span class="is-dead">💀 المُقصَون: ${deadCount}</span>
+                  ${isVoting ? `<span class="is-voted">🗳️ صوّتوا: ${Number(vs.votedCount) || 0} / ${aliveCount}</span>` : ""}
+                </div>
+              </div>
+
+              ${
+                !isResult
+                  ? `
+                    <div class="ttv-mafia-day-timer-card">
+                      <span class="ttv-mafia-timer-lbl">${isVoting ? "⏱️ وقت التصويت" : "⏱️ وقت النقاش"}</span>
+                      <strong id="ttv-mafia-timer-val" class="ttv-mafia-day-timer-num${!tInfo.isUnlimited && tInfo.remSec <= 10 && tInfo.remSec > 0 ? " is-urgent" : ""}">
+                        ${tInfo.isUnlimited ? "∞" : formatTimerClock(tInfo.remSec)}
+                      </strong>
+                      ${
+                        !tInfo.isUnlimited
+                          ? `<div class="ttv-mafia-timer-track is-compact"><div id="ttv-mafia-timer-fill" class="ttv-mafia-timer-fill${tInfo.remSec <= 10 && tInfo.remSec > 0 ? " is-urgent" : ""}" style="width:${tInfo.pct}%"></div></div>`
+                          : ""
+                      }
+                    </div>
+                  `
+                  : ""
+              }
+            </header>
+
+            ${
+              p.mayorAnnouncement && p.mayorAnnouncement.message
+                ? `<div class="ttv-mafia-alert-pill is-mayor">${escapeHtml(p.mayorAnnouncement.message)}</div>`
+                : ""
+            }
+            ${
+              p.silencedPlayer && p.silencedPlayer.name && !isResult
+                ? `<div class="ttv-mafia-alert-pill is-silenced">🤐 اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام!</div>`
+                : ""
+            }
+            ${
+              sc && sc.text
+                ? `<div class="ttv-mafia-day-prompt-strip">🎙️ ${escapeHtml(sc.text)}</div>`
+                : ""
+            }
+
+            ${
+              isResult && res
+                ? `
+                  <section class="ttv-mafia-vote-result-banner${res.eliminated ? " is-elim" : " is-safe"}">
+                    <div class="ttv-mafia-vr-icon">${res.eliminated ? "⚖️💀" : "🕊️"}</div>
+                    <div class="ttv-mafia-vr-copy">
+                      <h2>${escapeHtml(res.headline || "انتهى التصويت!")}</h2>
+                      <p>${escapeHtml(res.subtitle || "")}</p>
+                      ${res.hunterShot && res.hunterShot.message ? `<span class="ttv-mafia-vr-hunter">${escapeHtml(res.hunterShot.message)}</span>` : ""}
+                    </div>
+                  </section>
+                `
+                : ""
+            }
+
+            <section class="ttv-mafia-roster-grid" style="grid-template-columns: repeat(${gridCols}, minmax(0, 1fr));">
+              ${players
+                .map((pl) => {
+                  const isAlive = pl.alive !== false;
+                  const votes = Number(pl.votes) || 0;
+                  const votePct = isVoting ? Math.min(100, Math.round((votes / maxVoteBase) * 100)) : 0;
+                  const isElimHighlight = Boolean(isResult && res && res.eliminated && res.eliminated.uid === pl.uid);
+                  const rr = pl.revealedRole || null;
+                  return `
+                    <div class="ttv-mafia-player-card ${isAlive ? "is-alive" : "is-eliminated"}${votes > 0 && isVoting ? " has-votes" : ""}${isElimHighlight ? " is-elim-target" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
+                      <div class="ttv-mafia-player-top">
+                        <div class="ttv-mafia-avatar-circle">
+                          ${escapeHtml(pl.avatar || "👤")}
+                          ${!isAlive ? `<span class="ttv-mafia-dead-x" aria-label="مُقصى">✕</span>` : ""}
+                        </div>
+                        <div class="ttv-mafia-player-info">
+                          <strong class="ttv-mafia-player-name">${escapeHtml(pl.name || "لاعب")}</strong>
+                          <div class="ttv-mafia-player-tags">
+                            ${
+                              !isAlive
+                                ? `<span class="ttv-mafia-tag is-dead-tag">✕ مُقصى${rr ? ` • ${escapeHtml(rr.icon || "")} ${escapeHtml(rr.label || "")}` : ""}</span>`
+                                : pl.isRevealedMayor
+                                  ? `<span class="ttv-mafia-tag is-mayor-tag">🎖️ العمدة ×2</span>`
+                                  : `<span class="ttv-mafia-tag is-alive-tag">🟢 على قيد الحياة</span>`
+                            }
+                            ${isAlive && pl.isSilenced ? `<span class="ttv-mafia-tag is-silenced-tag">🤐 مكمّم</span>` : ""}
+                            ${isAlive && isVoting && !isResult && pl.hasVoted ? `<span class="ttv-mafia-tag is-voted-tag">✓ صوّت</span>` : ""}
+                          </div>
+                        </div>
+                        ${
+                          isVoting && (isAlive || isElimHighlight)
+                            ? `<div class="ttv-mafia-vote-count-pill${votes > 0 ? " is-hot" : ""}"><strong>${votes}</strong><span>صوت</span></div>`
+                            : ""
+                        }
+                      </div>
+
+                      ${
+                        isVoting && (isAlive || isElimHighlight)
+                          ? `
+                            <div class="ttv-mafia-vote-bar-track">
+                              <div class="ttv-mafia-vote-bar-fill${votes > 0 ? " is-hot" : ""}" style="width:${votePct}%"></div>
+                            </div>
+                          `
+                          : ""
+                      }
+                    </div>
+                  `;
+                })
+                .join("")}
+            </section>
+
+            ${
+              isVoting
+                ? `
+                  <footer class="ttv-mafia-skip-bar-wrap">
+                    <span class="ttv-mafia-skip-label">⏭️ تخطي التصويت</span>
+                    <div class="ttv-mafia-vote-bar-track is-skip">
+                      <div class="ttv-mafia-vote-bar-fill is-skip" style="width:${Math.min(100, Math.round((skipVotes / maxVoteBase) * 100))}%"></div>
+                    </div>
+                    <strong class="ttv-mafia-skip-count">${skipVotes} صوت</strong>
+                  </footer>
+                `
+                : ""
+            }
+          </main>
+        `;
+      }
+
+      /* ---------- 5) شاشة الفوز والكشف الكامل للأدوار (mafia-winner) ---------- */
+      const wd = p.winnerData || {};
+      const faction = wd.winnerFaction || "citizens";
+      const isMafiaWin = faction === "mafia";
+      const isNeutralWin = faction === "jester" || faction === "serial_killer";
+      const bannerTitle = isMafiaWin
+        ? "فازت المافيا!"
+        : faction === "jester"
+          ? "فاز المهرج!"
+          : faction === "serial_killer"
+            ? "فاز القاتل المتسلسل!"
+            : "فاز المواطنون!";
+      const bannerIcon = isMafiaWin ? "🕵️🩸" : faction === "jester" ? "🃏👑" : faction === "serial_killer" ? "🔪👑" : "🏘️🏆";
+      const winnerThemeClass = isMafiaWin ? "is-win-mafia" : isNeutralWin ? "is-win-neutral" : "is-win-citizens";
+      const finalCols = players.length > 10 ? 4 : players.length > 6 ? 4 : players.length > 4 ? 3 : 2;
+
+      return `
+        <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-winner-stage ${winnerThemeClass}">
+          <section class="ttv-mafia-winner-banner">
+            <div class="ttv-mafia-winner-ico">${bannerIcon}</div>
+            <div class="ttv-mafia-winner-copy">
+              <span class="ttv-mafia-winner-eyebrow">🎭 نهاية لعبة المافيا — الكشف الكامل للأدوار</span>
+              <h1 class="ttv-mafia-winner-title">${escapeHtml(bannerTitle)}</h1>
+              <p class="ttv-mafia-winner-sub">${escapeHtml(wd.subtitle || "")}</p>
+            </div>
+          </section>
+
+          <section class="ttv-mafia-final-roster" style="grid-template-columns: repeat(${finalCols}, minmax(0, 1fr));">
+            ${players
+              .map(
+                (pl) => `
+              <div class="ttv-mafia-final-card team-${escapeHtml(pl.team || "citizens")}${pl.won ? " is-winner-card" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
+                <div class="ttv-mafia-final-head">
+                  <div class="ttv-mafia-avatar-circle is-sm">${escapeHtml(pl.avatar || "👤")}</div>
+                  <strong class="ttv-mafia-final-name">${pl.won ? "👑 " : ""}${escapeHtml(pl.name || "لاعب")}</strong>
+                  <span class="ttv-mafia-final-life ${pl.alive ? "is-alive" : "is-dead"}">${pl.alive ? "🟢 نجا" : "💀 أُقصي"}</span>
+                </div>
+                <div class="ttv-mafia-final-role">
+                  <span class="ttv-mafia-final-role-ico">${escapeHtml(pl.roleIcon || "🎭")}</span>
+                  <strong>${escapeHtml(pl.roleLabel || "مواطن")}</strong>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </section>
+        </main>
+      `;
+    }
+
+    _getViewportThemeClass(session) {
+      if (!session || session.gameId !== "mafia" || !session.displayState) return "";
+      const sc = session.displayState.screen || "";
+      const p = session.displayState.payload || {};
+      if (sc === "mafia-lobby") return "is-mafia-theme-lobby";
+      if (sc === "mafia-night") return "is-mafia-theme-night";
+      if (sc === "mafia-morning") return "is-mafia-theme-morning";
+      if (sc === "mafia-day") return "is-mafia-theme-day";
+      if (sc === "mafia-voting") return "is-mafia-theme-voting";
+      if (sc === "mafia-winner") {
+        const f = p.winnerData && p.winnerData.winnerFaction;
+        if (f === "mafia") return "is-mafia-theme-winner-mafia";
+        if (f === "jester" || f === "serial_killer") return "is-mafia-theme-winner-neutral";
+        return "is-mafia-theme-winner-citizens";
+      }
+      return "";
+    }
+
     _render() {
       if (!this.root) return;
       const s = this.session || {};
@@ -1055,12 +1847,16 @@
         contentHtml = this._renderAudienceChallengeStage(s);
       } else if (s.gameId === "trivia") {
         contentHtml = this._renderTriviaStage(s);
+      } else if (s.gameId === "mafia") {
+        contentHtml = this._renderMafiaStage(s);
       } else {
         contentHtml = this._renderPairedLobbyHtml(s);
       }
 
+      const themeClass = this._getViewportThemeClass(s);
+
       this.root.innerHTML = `
-        <div class="ttv-viewport-shell">
+        <div class="ttv-viewport-shell${themeClass ? ` ${themeClass}` : ""}">
           <div class="ttv-safe-stage">
             ${this._renderTopBarHtml()}
             ${contentHtml}
@@ -1076,6 +1872,9 @@
     _bindEvents() {
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) soundBtn.addEventListener("click", () => this.toggleTvSound());
+
+      const narratorBtn = document.getElementById("ttv-btn-narrator-toggle");
+      if (narratorBtn) narratorBtn.addEventListener("click", () => this.toggleNarratorVoice());
 
       const openKeypadBtn = document.getElementById("ttv-btn-open-keypad");
       if (openKeypadBtn) {

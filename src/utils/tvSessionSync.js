@@ -11,8 +11,19 @@
   const FIREBASE_SDK_VER = "10.14.1";
   const PENDING_PAIR_KEY = "taaleelah_pending_pair_tv_v1";
   const ACTIVE_PAIR_KEY = "taaleelah_active_pair_tv_v1";
-  const ALLOWED_SFX_TYPES = new Set(["buzzer", "correct", "wrong", "tick", "win", "reveal"]);
-  const ALLOWED_GAME_IDS = new Set(["audience-challenge", "trivia"]);
+  const ALLOWED_SFX_TYPES = new Set([
+    "buzzer",
+    "correct",
+    "wrong",
+    "tick",
+    "win",
+    "reveal",
+    "mafia-night",
+    "mafia-morning",
+    "mafia-elim",
+    "mafia-vote"
+  ]);
+  const ALLOWED_GAME_IDS = new Set(["audience-challenge", "trivia", "mafia"]);
   const ALLOWED_SCREENS = new Set([
     "lobby",
     "board",
@@ -21,12 +32,48 @@
     "reveal",
     "fast-money",
     "scoreboard",
-    "winner"
+    "winner",
+    "mafia-lobby",
+    "mafia-night",
+    "mafia-morning",
+    "mafia-day",
+    "mafia-voting",
+    "mafia-winner"
   ]);
   const FORBIDDEN_SECRET_KEYS = new Set([
     "secretRole",
+    "secretRoles",
+    "_secretRoles",
     "privateRoles",
     "privateIntel",
+    "_privateIntel",
+    "nightActions",
+    "_nightActions",
+    "roleMap",
+    "teammates",
+    "mafiaTeammates",
+    "mafiaPicks",
+    "mafiaTarget",
+    "mafiaTargetUid",
+    "doctorTarget",
+    "doctorTargetUid",
+    "doctorUid",
+    "detectiveUid",
+    "detectiveResult",
+    "investigationResult",
+    "investigations",
+    "lookoutUid",
+    "lookoutTargetUid",
+    "lookoutResult",
+    "lookoutReports",
+    "bodyguardUid",
+    "bodyguardTargetUid",
+    "silencerUid",
+    "framerUid",
+    "framedUid",
+    "serialKillerUid",
+    "serialKillerTarget",
+    "serialKillerTargetUid",
     "hostPrivate",
     "hostToken",
     "hostPin",
@@ -179,7 +226,104 @@
       }
     }
 
+    if (gameId === "mafia") {
+      const isGameOver = screen === "mafia-winner";
+      const sanitizePlayerEntry = (p) => {
+        if (!p || typeof p !== "object") return null;
+        const alive = p.alive !== false;
+        const isMayor = Boolean(p.isRevealedMayor);
+        const cleanBase = {
+          uid: String(p.uid || ""),
+          name: String(p.name || "لاعب"),
+          avatar: String(p.avatar || "👤"),
+          color: String(p.color || "#38bdf8"),
+          alive,
+          isRevealedMayor: isMayor,
+          isSilenced: Boolean(p.isSilenced && alive),
+          isReady: Boolean(p.isReady),
+          hasVoted: Boolean(p.hasVoted),
+          votes: Number.isFinite(Number(p.votes)) ? Number(p.votes) : 0,
+          eliminatedAtRound: p.eliminatedAtRound ? Number(p.eliminatedAtRound) : null
+        };
+        if (isGameOver) {
+          cleanBase.role = p.role ? String(p.role) : (p.revealedRole && p.revealedRole.role ? String(p.revealedRole.role) : null);
+          cleanBase.roleLabel = p.roleLabel ? String(p.roleLabel) : (p.revealedRole && p.revealedRole.label ? String(p.revealedRole.label) : null);
+          cleanBase.roleIcon = p.roleIcon ? String(p.roleIcon) : (p.revealedRole && p.revealedRole.icon ? String(p.revealedRole.icon) : null);
+          cleanBase.team = p.team ? String(p.team) : null;
+          cleanBase.won = Boolean(p.won);
+        } else {
+          // حماية صارمة: لا يُكشف أي دور سري للاعب حي إطلاقاً (إلا العمدة بعد إعلانه العلني)
+          const allowRevealed =
+            (!alive && p.revealedRole && typeof p.revealedRole === "object") ||
+            (isMayor && p.revealedRole && typeof p.revealedRole === "object" && p.revealedRole.role === "mayor");
+          cleanBase.revealedRole = allowRevealed
+            ? {
+                role: String(p.revealedRole.role || ""),
+                label: String(p.revealedRole.label || ""),
+                icon: String(p.revealedRole.icon || "🎭")
+              }
+            : null;
+        }
+        return cleanBase;
+      };
+
+      if (Array.isArray(base.players)) {
+        base.players = base.players.map(sanitizePlayerEntry).filter(Boolean);
+      }
+      if (Array.isArray(base.playersRoster)) {
+        base.playersRoster = base.playersRoster.map(sanitizePlayerEntry).filter(Boolean);
+      }
+      if (!isGameOver) {
+        delete base.gameOverData;
+        delete base.timeline;
+      } else if (base.gameOverData && typeof base.gameOverData === "object") {
+        if (Array.isArray(base.gameOverData.players)) {
+          base.gameOverData.players = base.gameOverData.players.map(sanitizePlayerEntry).filter(Boolean);
+        }
+      }
+    }
+
     return base;
+  }
+
+  function mapMafiaPublicToTvSession(code, pub) {
+    if (!pub || typeof pub !== "object") {
+      return {
+        code,
+        status: "waiting",
+        gameId: "mafia",
+        hostName: "غرفة المافيا",
+        updatedAt: Date.now(),
+        sfx: null,
+        displayState: { screen: "mafia-lobby", payload: { roomCode: code } }
+      };
+    }
+    const phase = String(pub.phase || "setup");
+    let screen = "mafia-lobby";
+    if (phase === "night") screen = "mafia-night";
+    else if (phase === "dawn_report" || phase === "hunter_revenge") screen = "mafia-morning";
+    else if (phase === "day_discussion") screen = "mafia-day";
+    else if (phase === "day_voting" || phase === "vote_result") screen = "mafia-voting";
+    else if (phase === "game_over") screen = "mafia-winner";
+
+    const mappedPayload = {
+      ...pub,
+      players: Array.isArray(pub.playersRoster) ? pub.playersRoster : [],
+      subPhase: phase
+    };
+
+    return {
+      code,
+      status: phase === "setup" ? "paired" : "playing",
+      gameId: "mafia",
+      hostName: `غرفة المافيا ${code}`,
+      updatedAt: Number(pub.updatedAt) || Date.now(),
+      sfx: null,
+      displayState: {
+        screen,
+        payload: sanitizeDisplayPayload("mafia", screen, mappedPayload)
+      }
+    };
   }
 
   function mapFeudPublicToTvSession(code, pub) {
@@ -258,7 +402,8 @@
       // حالة شاشة التلفزيون (Receiver)
       this._tvCode = "";
       this._tvUnsubs = [];
-      this._tvSourceMode = "tvSessions"; // "tvSessions" | "feudRooms" | "rooms"
+      this._tvSourceMode = "tvSessions"; // "tvSessions" | "feudRooms" | "rooms" | "mafiaRooms"
+      this._serverTimeOffsetMs = 0;
 
       // حالة هاتف المقدم (Host Sender)
       this._pairedCode = "";
@@ -352,6 +497,22 @@
       return this._tvCode;
     }
 
+    getServerTimeOffsetMs() {
+      return Number(this._serverTimeOffsetMs) || 0;
+    }
+
+    _watchServerTimeOffset(sdk, db) {
+      try {
+        const unsubOffset = sdk.dbMod.onValue(sdk.dbMod.ref(db, ".info/serverTimeOffset"), (snap) => {
+          const val = snap.val();
+          if (typeof val === "number" && Number.isFinite(val)) {
+            this._serverTimeOffsetMs = val;
+          }
+        });
+        this._tvUnsubs.push(unsubOffset);
+      } catch (_err) {}
+    }
+
     async createTvSession({ onSessionUpdate = null, onConnectionState = null } = {}) {
       this.disconnectTv();
       const { sdk, db } = await this._ensureDb({ requireAuth: false });
@@ -411,6 +572,7 @@
       });
 
       this._tvUnsubs.push(unsubSession, unsubConn);
+      this._watchServerTimeOffset(sdk, db);
       return {
         code: chosenCode,
         pairUrl: buildPairTvUrl(chosenCode),
@@ -443,6 +605,7 @@
           if (typeof onConnectionState === "function") onConnectionState(Boolean(snap.val()));
         });
         this._tvUnsubs.push(unsub, unsubConn);
+        this._watchServerTimeOffset(sdk, db);
         return { code, source: "tvSessions", pairUrl: buildPairTvUrl(code) };
       }
 
@@ -501,7 +664,44 @@
             if (typeof onConnectionState === "function") onConnectionState(Boolean(snap.val()));
           });
           this._tvUnsubs.push(unsubTrivia, unsubConn);
+          this._watchServerTimeOffset(sdk, db);
           return { code, source: "rooms", pairUrl: buildPairTvUrl(code) };
+        }
+
+        const mafiaPubRef = ref(db, `mafiaRooms/${code}/publicState`);
+        const mafiaSnap = await get(mafiaPubRef);
+        if (mafiaSnap.exists()) {
+          this._tvCode = code;
+          this._tvSourceMode = "mafiaRooms";
+          let prevPhase = "";
+          const unsubMafia = onValue(mafiaPubRef, (snap) => {
+            const pub = snap.val();
+            const mapped = mapMafiaPublicToTvSession(code, pub);
+            if (pub && typeof pub === "object") {
+              const nextPhase = String(pub.phase || "");
+              if (nextPhase && nextPhase !== prevPhase) {
+                if (nextPhase === "night") mapped.sfx = { type: "mafia-night", ts: Date.now() };
+                else if (nextPhase === "dawn_report") {
+                  const hasElim = Boolean(pub.dawnSummary && pub.dawnSummary.eliminated);
+                  mapped.sfx = { type: hasElim ? "mafia-elim" : "mafia-morning", ts: Date.now() };
+                } else if (nextPhase === "day_voting") mapped.sfx = { type: "mafia-vote", ts: Date.now() };
+                else if (nextPhase === "vote_result") {
+                  const hasElim = Boolean(pub.voteResult && pub.voteResult.eliminated);
+                  mapped.sfx = { type: hasElim ? "mafia-elim" : "mafia-morning", ts: Date.now() };
+                } else if (nextPhase === "game_over") mapped.sfx = { type: "win", ts: Date.now() };
+                prevPhase = nextPhase;
+              }
+            }
+            if (typeof onSessionUpdate === "function") {
+              onSessionUpdate(mapped, { source: "mafiaRooms" });
+            }
+          });
+          const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
+            if (typeof onConnectionState === "function") onConnectionState(Boolean(snap.val()));
+          });
+          this._tvUnsubs.push(unsubMafia, unsubConn);
+          this._watchServerTimeOffset(sdk, db);
+          return { code, source: "mafiaRooms", pairUrl: buildPairTvUrl(code) };
         }
       } catch (_err) {
         // إذا تعذّر فحص الغرف المؤمّنة، ننشئ/نفتح جلسة tvSessions بهذا الكود
@@ -833,12 +1033,15 @@
                       <span style="display:block;color:#a7f3d0;font-size:0.82rem;margin-top:2px;">المزامنة المباشرة نشطة والإجابات السرية محمية بالكامل.</span>
                     </div>
                   </div>
-                  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
-                    <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-sm" style="padding:10px 12px;font-weight:800;cursor:pointer;">
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+                    <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-sm" style="padding:10px 8px;font-weight:800;cursor:pointer;">
                       🎤 تحدي الجمهور
                     </button>
-                    <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-sm" style="padding:10px 12px;font-weight:800;cursor:pointer;">
+                    <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-sm" style="padding:10px 8px;font-weight:800;cursor:pointer;">
                       🎯 التحدي الثقافي
+                    </button>
+                    <button type="button" id="btn-tv-pair-launch-mafia" class="btn btn-secondary btn-sm" style="padding:10px 8px;font-weight:800;cursor:pointer;border:1.5px solid rgba(168,85,247,0.65);background:linear-gradient(135deg,rgba(88,28,135,0.85),rgba(15,23,42,0.95));color:#f3e8ff;">
+                      🕶️ المافيا
                     </button>
                   </div>
                   <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
@@ -917,7 +1120,13 @@
             this._toast(`📺 ${okMsg}`, "success");
             renderModal(`✅ ${okMsg}`, "success", false);
             try {
-              if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.isOpen === "function" && window.SeenJeemFamilyFeud.isOpen()) {
+              if (window.SeenJeemMafia && typeof window.SeenJeemMafia.isOpen === "function" && window.SeenJeemMafia.isOpen()) {
+                if (typeof window.SeenJeemMafia.publishTvSessionState === "function") {
+                  window.SeenJeemMafia.publishTvSessionState({ force: true });
+                } else if (typeof window.SeenJeemMafia._syncDisplayAndFirebase === "function") {
+                  window.SeenJeemMafia._syncDisplayAndFirebase();
+                }
+              } else if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.isOpen === "function" && window.SeenJeemFamilyFeud.isOpen()) {
                 window.SeenJeemFamilyFeud._syncPublicState();
               } else if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
                 window.SeenJeemHostBridge.broadcastTV();
@@ -974,6 +1183,19 @@
           });
         }
 
+        const mafiaBtn = document.getElementById("btn-tv-pair-launch-mafia");
+        if (mafiaBtn) {
+          mafiaBtn.addEventListener("click", () => {
+            this.closePairModal();
+            if (window.SeenJeemMafia && typeof window.SeenJeemMafia.open === "function") {
+              window.SeenJeemMafia.open();
+              if (typeof window.SeenJeemMafia.publishTvSessionState === "function") {
+                window.SeenJeemMafia.publishTvSessionState({ force: true });
+              }
+            }
+          });
+        }
+
         const testSfxBtn = document.getElementById("btn-tv-pair-test-sfx");
         if (testSfxBtn) {
           testSfxBtn.addEventListener("click", async () => {
@@ -1022,6 +1244,7 @@
   engine.sanitizeDisplayPayload = sanitizeDisplayPayload;
   engine.mapFeudPublicToTvSession = mapFeudPublicToTvSession;
   engine.mapTriviaPublicToTvSession = mapTriviaPublicToTvSession;
+  engine.mapMafiaPublicToTvSession = mapMafiaPublicToTvSession;
 
   function openTvPairingModal(opts = {}) {
     return engine.openPairModal(opts && typeof opts === "object" ? opts : {});

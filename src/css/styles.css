@@ -29278,3 +29278,1377 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   مسرح لعبة «المافيا» السينمائي للتلفزيون (Cinematic Mafia TV Stage)
+   ========================================================= */
+.ttv-viewport-shell {
+  transition: background 0.8s ease;
+}
+
+.ttv-viewport-shell.is-mafia-theme-lobby {
+  background: radial-gradient(circle at 20% 15%, rgba(124, 58, 237, 0.25), transparent 45%),
+              radial-gradient(circle at 85% 80%, rgba(225, 29, 72, 0.18), transparent 48%),
+              linear-gradient(160deg, #090d1f 0%, #050814 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-night {
+  background: radial-gradient(circle at 50% 18%, rgba(88, 28, 135, 0.45), transparent 55%),
+              radial-gradient(circle at 18% 82%, rgba(30, 58, 138, 0.38), transparent 55%),
+              linear-gradient(180deg, #040718 0%, #0b0724 55%, #03040f 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-morning {
+  background: radial-gradient(circle at 50% 108%, rgba(251, 146, 60, 0.48), transparent 58%),
+              radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.22), transparent 55%),
+              linear-gradient(180deg, #1b1226 0%, #3b1d1a 52%, #7c2d12 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-day {
+  background: radial-gradient(circle at 80% 15%, rgba(245, 158, 11, 0.2), transparent 48%),
+              radial-gradient(circle at 20% 85%, rgba(56, 189, 248, 0.16), transparent 48%),
+              linear-gradient(165deg, #10192e 0%, #0a1020 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-voting {
+  background: radial-gradient(circle at 50% 10%, rgba(225, 29, 72, 0.28), transparent 52%),
+              radial-gradient(circle at 85% 90%, rgba(245, 158, 11, 0.18), transparent 48%),
+              linear-gradient(165deg, #1a0b1a 0%, #090d1d 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-winner-mafia {
+  background: radial-gradient(circle at 50% 20%, rgba(225, 29, 72, 0.48), transparent 58%),
+              linear-gradient(165deg, #270710 0%, #0b040a 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-winner-citizens {
+  background: radial-gradient(circle at 50% 20%, rgba(16, 185, 129, 0.42), transparent 55%),
+              radial-gradient(circle at 80% 80%, rgba(251, 191, 36, 0.24), transparent 50%),
+              linear-gradient(165deg, #05251e 0%, #060f1d 100%);
+}
+
+.ttv-viewport-shell.is-mafia-theme-winner-neutral {
+  background: radial-gradient(circle at 50% 20%, rgba(168, 85, 247, 0.46), transparent 58%),
+              radial-gradient(circle at 20% 85%, rgba(251, 191, 36, 0.2), transparent 50%),
+              linear-gradient(165deg, #1e0b36 0%, #080518 100%);
+}
+
+.ttv-narrator-btn {
+  padding: 10px 18px;
+  font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(168, 85, 247, 0.45);
+  color: #e9d5ff;
+}
+
+.ttv-narrator-btn.is-narrator-on {
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.48), rgba(49, 46, 129, 0.78));
+  border-color: #c084fc;
+  color: #faf5ff;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);
+}
+
+.ttv-mafia-stage {
+  gap: clamp(10px, 1.5vh, 18px);
+}
+
+.ttv-mafia-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  color: #f3e8ff;
+  font-size: clamp(0.95rem, 1.2vw, 1.3rem);
+  font-weight: 900;
+}
+
+.ttv-mafia-badge.is-day {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.58);
+  color: #fef08a;
+}
+
+.ttv-mafia-badge.is-vote {
+  background: rgba(225, 29, 72, 0.24);
+  border-color: rgba(251, 113, 133, 0.62);
+  color: #ffe4e6;
+}
+
+/* ---------- 1) لوبي المافيا على التلفزيون ---------- */
+.ttv-mafia-lobby-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: clamp(12px, 1.5vh, 18px) clamp(18px, 2vw, 28px);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px solid rgba(168, 85, 247, 0.35);
+}
+
+.ttv-mafia-title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ttv-mafia-headline {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.3vw, 2.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ttv-mafia-roles-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ttv-mafia-role-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  color: #f1f5f9;
+  font-size: clamp(0.9rem, 1.12vw, 1.22rem);
+  font-weight: 800;
+}
+
+.ttv-mafia-role-pill.team-mafia {
+  background: rgba(225, 29, 72, 0.22);
+  border-color: rgba(251, 113, 133, 0.6);
+  color: #fecdd3;
+}
+
+.ttv-mafia-role-pill.team-citizens {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.52);
+  color: #d1fae5;
+}
+
+.ttv-mafia-role-pill.team-jester,
+.ttv-mafia-role-pill.team-neutral {
+  background: rgba(168, 85, 247, 0.24);
+  border-color: rgba(192, 132, 252, 0.6);
+  color: #f3e8ff;
+}
+
+.ttv-mafia-lobby-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 26px);
+}
+
+.ttv-mafia-lobby-body.is-full-roster {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ttv-mafia-join-panel {
+  border-radius: 26px;
+  padding: clamp(16px, 2vh, 26px);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 28, 0.96));
+  border: 2px solid rgba(251, 191, 36, 0.42);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.ttv-mafia-room-code-box {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ttv-mafia-room-code-box span {
+  font-size: clamp(0.88rem, 1.05vw, 1.12rem);
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ttv-mafia-room-code-box strong {
+  font-size: clamp(2rem, 3.1vw, 3.3rem);
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.24em;
+  direction: ltr;
+  text-shadow: 0 0 22px rgba(250, 204, 21, 0.48);
+}
+
+.ttv-mafia-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ttv-mafia-qr-card svg {
+  width: clamp(170px, 16.5vw, 240px);
+  height: clamp(170px, 16.5vw, 240px);
+  padding: 12px;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 0 32px rgba(251, 191, 36, 0.22);
+}
+
+.ttv-mafia-qr-card span {
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.ttv-mafia-qr-empty {
+  padding: 26px 18px;
+  border-radius: 20px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 2px dashed rgba(148, 163, 184, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: clamp(1rem, 1.2vw, 1.3rem);
+}
+
+.ttv-mafia-qr-empty span {
+  font-size: 2.8rem;
+}
+
+.ttv-mafia-players-panel {
+  border-radius: 26px;
+  padding: clamp(16px, 2vh, 26px);
+  background: rgba(15, 23, 42, 0.84);
+  border: 2px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ttv-mafia-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ttv-mafia-panel-head strong {
+  font-size: clamp(1.2rem, 1.65vw, 1.8rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-mafia-panel-head span {
+  font-size: clamp(0.95rem, 1.15vw, 1.25rem);
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.ttv-mafia-empty-wait {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #94a3b8;
+  font-size: clamp(1.2rem, 1.6vw, 1.7rem);
+  font-weight: 700;
+}
+
+.ttv-mafia-empty-wait span {
+  font-size: 4rem;
+  opacity: 0.8;
+}
+
+.ttv-mafia-lobby-players-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  gap: clamp(10px, 1.2vw, 16px);
+  align-content: start;
+}
+
+.ttv-mafia-lobby-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(12px, 1.4vh, 18px) clamp(14px, 1.5vw, 20px);
+  border-radius: 20px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--pl-color, #38bdf8) 18%, rgba(15, 23, 42, 0.94)), rgba(9, 14, 30, 0.96));
+  border: 2px solid color-mix(in srgb, var(--pl-color, #38bdf8) 55%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.ttv-mafia-lobby-card.is-ready {
+  border-color: #34d399;
+  box-shadow: 0 0 22px rgba(52, 211, 153, 0.3);
+}
+
+.ttv-mafia-avatar-circle {
+  position: relative;
+  width: clamp(50px, 4vw, 66px);
+  height: clamp(50px, 4vw, 66px);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pl-color, #38bdf8) 28%, #0f172a);
+  border: 2.5px solid var(--pl-color, #38bdf8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1.5rem, 2.2vw, 2.3rem);
+  flex-shrink: 0;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--pl-color, #38bdf8) 35%, transparent);
+}
+
+.ttv-mafia-avatar-circle.is-sm {
+  width: clamp(42px, 3.2vw, 52px);
+  height: clamp(42px, 3.2vw, 52px);
+  font-size: clamp(1.25rem, 1.7vw, 1.8rem);
+}
+
+.ttv-mafia-lobby-name {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.15rem, 1.55vw, 1.7rem);
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ttv-mafia-ready-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  font-size: clamp(0.82rem, 1vw, 1.05rem);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ttv-mafia-ready-chip.is-done {
+  background: rgba(16, 185, 129, 0.28);
+  color: #a7f3d0;
+}
+
+/* ---------- 2) شاشة الليل السينمائية (mafia-night) ---------- */
+.ttv-mafia-night-stage {
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  border-radius: 28px;
+  padding: clamp(18px, 2.6vh, 34px) clamp(24px, 3vw, 44px);
+  background: radial-gradient(circle at 50% 24%, rgba(109, 40, 217, 0.26), transparent 58%),
+              rgba(6, 9, 28, 0.72);
+  border: 2px solid rgba(139, 92, 246, 0.36);
+  box-shadow: inset 0 0 80px rgba(76, 29, 149, 0.28);
+}
+
+.ttv-mafia-starfield {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.ttv-star {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fef9c3;
+  box-shadow: 0 0 12px #fef08a;
+  opacity: 0.25;
+  animation: ttvStarTwinkle 3.4s ease-in-out infinite;
+}
+
+.ttv-star.s1 { top: 10%; left: 12%; animation-delay: 0s; }
+.ttv-star.s2 { top: 18%; left: 26%; animation-delay: 0.6s; width: 4px; height: 4px; }
+.ttv-star.s3 { top: 8%; left: 42%; animation-delay: 1.2s; }
+.ttv-star.s4 { top: 16%; left: 72%; animation-delay: 0.4s; width: 6px; height: 6px; }
+.ttv-star.s5 { top: 12%; left: 86%; animation-delay: 1.9s; }
+.ttv-star.s6 { top: 34%; left: 8%; animation-delay: 2.1s; width: 4px; height: 4px; }
+.ttv-star.s7 { top: 28%; left: 92%; animation-delay: 0.9s; }
+.ttv-star.s8 { top: 55%; left: 15%; animation-delay: 1.5s; width: 4px; height: 4px; }
+.ttv-star.s9 { top: 62%; left: 88%; animation-delay: 2.4s; }
+.ttv-star.s10 { top: 75%; left: 22%; animation-delay: 0.3s; width: 4px; height: 4px; }
+.ttv-star.s11 { top: 72%; left: 76%; animation-delay: 1.7s; }
+.ttv-star.s12 { top: 44%; left: 82%; animation-delay: 2.8s; width: 3px; height: 3px; }
+
+@keyframes ttvStarTwinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 0.95; transform: scale(1.35); }
+}
+
+.ttv-mafia-night-hero {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.8vh, 22px);
+}
+
+.ttv-mafia-moon-glow {
+  width: clamp(92px, 8.5vw, 132px);
+  height: clamp(92px, 8.5vw, 132px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.34), rgba(139, 92, 246, 0.14) 60%, transparent 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: ttvMoonFloat 4.6s ease-in-out infinite;
+}
+
+.ttv-mafia-moon-orb {
+  font-size: clamp(3.6rem, 5.5vw, 5.6rem);
+  line-height: 1;
+  filter: drop-shadow(0 0 28px rgba(254, 240, 138, 0.65));
+}
+
+@keyframes ttvMoonFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+.ttv-mafia-night-pill {
+  padding: 9px 28px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.26);
+  border: 2px solid rgba(165, 180, 252, 0.62);
+  color: #e0e7ff;
+  font-size: clamp(1.25rem, 1.85vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.ttv-mafia-narrator-prompt-card {
+  width: min(1240px, 96%);
+  padding: clamp(18px, 2.6vh, 32px) clamp(24px, 3vw, 44px);
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(30, 27, 75, 0.85), rgba(15, 23, 42, 0.92));
+  border: 2px solid rgba(192, 132, 252, 0.48);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), 0 0 36px rgba(139, 92, 246, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ttv-mafia-cue-icon {
+  font-size: clamp(2.2rem, 3.2vw, 3.4rem);
+  line-height: 1;
+}
+
+.ttv-mafia-cue-title {
+  margin: 0;
+  font-size: clamp(2rem, 3.5vw, 3.8rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  text-shadow: 0 4px 24px rgba(139, 92, 246, 0.45);
+}
+
+.ttv-mafia-cue-sub {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.55vw, 1.68rem);
+  color: #c4b5fd;
+  font-weight: 700;
+}
+
+.ttv-mafia-scenario-quote {
+  width: min(1160px, 94%);
+  padding: 12px 24px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(167, 139, 250, 0.35);
+  color: #e2e8f0;
+}
+
+.ttv-mafia-scenario-quote span {
+  display: block;
+  font-size: clamp(0.95rem, 1.15vw, 1.22rem);
+  font-weight: 900;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+
+.ttv-mafia-scenario-quote p {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.5rem);
+  line-height: 1.48;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.ttv-mafia-cue-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ttv-mafia-cue-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+  font-size: clamp(0.84rem, 1.02vw, 1.08rem);
+  font-weight: 700;
+  transition: all 0.3s ease;
+}
+
+.ttv-mafia-cue-pill.is-active {
+  background: rgba(139, 92, 246, 0.35);
+  border-color: #c084fc;
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+.ttv-mafia-night-footer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 22px;
+  border-radius: 20px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1.5px solid rgba(139, 92, 246, 0.35);
+}
+
+.ttv-mafia-waiting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(1.08rem, 1.45vw, 1.58rem);
+  font-weight: 800;
+  color: #e0e7ff;
+}
+
+.ttv-pulse-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #a855f7;
+  box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.75);
+  animation: ttvPulseDot 1.6s infinite;
+}
+
+@keyframes ttvPulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.75); }
+  70% { box-shadow: 0 0 0 14px rgba(168, 85, 247, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
+}
+
+.ttv-mafia-timer-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: min(360px, 42%);
+}
+
+.ttv-mafia-timer-track {
+  flex: 1;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.ttv-mafia-timer-track.is-compact {
+  width: clamp(140px, 12vw, 200px);
+  height: 10px;
+}
+
+.ttv-mafia-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  transition: width 0.2s linear;
+}
+
+.ttv-mafia-timer-fill.is-night {
+  background: linear-gradient(90deg, #6366f1, #c084fc);
+}
+
+.ttv-mafia-timer-fill.is-urgent {
+  background: linear-gradient(90deg, #f43f5e, #fb7185);
+}
+
+.ttv-mafia-timer-val {
+  font-size: clamp(1.7rem, 2.5vw, 2.7rem);
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  min-width: 96px;
+  text-align: center;
+}
+
+.ttv-mafia-timer-val.is-urgent,
+.ttv-mafia-day-timer-num.is-urgent {
+  color: #fb7185;
+  text-shadow: 0 0 22px rgba(244, 63, 94, 0.65);
+  animation: ttvUrgentPulse 0.75s ease-in-out infinite;
+}
+
+@keyframes ttvUrgentPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+/* ---------- 3) شاشة الصباح وقصة الراوي (mafia-morning) ---------- */
+.ttv-mafia-morning-stage {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: clamp(18px, 2.4vh, 32px) clamp(24px, 3vw, 44px);
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(30, 18, 36, 0.72), rgba(124, 45, 18, 0.56));
+  border: 2px solid rgba(251, 191, 36, 0.45);
+  animation: ttvMorningRise 0.65s ease-out;
+}
+
+@keyframes ttvMorningRise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ttv-mafia-sun-horizon {
+  position: absolute;
+  bottom: -140px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68%;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.48), rgba(249, 115, 22, 0.16) 58%, transparent 76%);
+  pointer-events: none;
+}
+
+.ttv-mafia-morning-top,
+.ttv-mafia-morning-story,
+.ttv-mafia-morning-outcome,
+.ttv-mafia-morning-alerts {
+  position: relative;
+  z-index: 2;
+}
+
+.ttv-mafia-morning-pill {
+  display: inline-block;
+  padding: 9px 26px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.24);
+  border: 2px solid #fbbf24;
+  color: #fef08a;
+  font-size: clamp(1.15rem, 1.6vw, 1.75rem);
+  font-weight: 900;
+}
+
+.ttv-mafia-morning-pill.is-danger {
+  background: rgba(225, 29, 72, 0.34);
+  border-color: #fb7185;
+  color: #ffe4e6;
+}
+
+.ttv-mafia-morning-story {
+  width: min(1320px, 96%);
+  padding: clamp(18px, 2.4vh, 30px) clamp(24px, 3vw, 44px);
+  border-radius: 24px;
+  background: rgba(15, 10, 24, 0.78);
+  border: 2px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+}
+
+.ttv-mafia-story-eyebrow {
+  font-size: clamp(1.1rem, 1.45vw, 1.55rem);
+  font-weight: 900;
+  color: #fbbf24;
+  margin-bottom: 8px;
+}
+
+.ttv-mafia-story-text {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.55vw, 2.85rem);
+  font-weight: 900;
+  color: #fffbeb;
+  line-height: 1.45;
+}
+
+.ttv-mafia-morning-outcome {
+  width: min(1240px, 96%);
+  padding: clamp(18px, 2.4vh, 30px) clamp(22px, 2.6vw, 38px);
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ttv-mafia-morning-outcome.is-saved {
+  background: linear-gradient(145deg, rgba(6, 95, 70, 0.8), rgba(15, 23, 42, 0.94));
+  border: 2.5px solid #34d399;
+  box-shadow: 0 0 42px rgba(16, 185, 129, 0.35);
+}
+
+.ttv-mafia-morning-outcome.is-elim {
+  background: linear-gradient(145deg, rgba(136, 19, 55, 0.82), rgba(15, 23, 42, 0.95));
+  border: 2.5px solid #fb7185;
+  box-shadow: 0 0 44px rgba(244, 63, 94, 0.38);
+}
+
+.ttv-mafia-outcome-icon {
+  font-size: clamp(2.8rem, 4.4vw, 4.6rem);
+  line-height: 1;
+}
+
+.ttv-mafia-outcome-title {
+  margin: 0;
+  font-size: clamp(1.8rem, 2.9vw, 3.2rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-mafia-outcome-sub {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.5vw, 1.65rem);
+  color: #d1fae5;
+  font-weight: 700;
+}
+
+.ttv-mafia-victims-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.ttv-mafia-victim-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  border-radius: 20px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 2px solid rgba(251, 113, 133, 0.65);
+  text-align: right;
+}
+
+.ttv-mafia-victim-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ttv-mafia-victim-meta strong {
+  font-size: clamp(1.5rem, 2.2vw, 2.4rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-mafia-revealed-tag {
+  font-size: clamp(1.05rem, 1.4vw, 1.5rem);
+  color: #fde047;
+  font-weight: 800;
+}
+
+.ttv-mafia-hidden-tag {
+  font-size: clamp(0.95rem, 1.2vw, 1.3rem);
+  color: #fda4af;
+  font-weight: 700;
+}
+
+.ttv-mafia-hunter-card {
+  width: min(1080px, 95%);
+  padding: clamp(28px, 4vh, 48px);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(136, 19, 55, 0.85), rgba(15, 23, 42, 0.96));
+  border: 3px solid #fb7185;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ttv-mafia-hunter-ico {
+  font-size: clamp(4rem, 6.5vw, 6.5rem);
+}
+
+.ttv-mafia-hunter-card h1 {
+  margin: 0;
+  font-size: clamp(2rem, 3.2vw, 3.4rem);
+  color: #ffffff;
+}
+
+.ttv-mafia-hunter-card p {
+  margin: 0;
+  font-size: clamp(1.2rem, 1.65vw, 1.8rem);
+  color: #ffe4e6;
+}
+
+.ttv-mafia-timer-huge strong {
+  font-size: clamp(3.6rem, 6vw, 6.4rem);
+  font-weight: 900;
+  direction: ltr;
+  display: inline-block;
+}
+
+.ttv-mafia-morning-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(1240px, 96%);
+}
+
+.ttv-mafia-alert-pill {
+  padding: 10px 22px;
+  border-radius: 16px;
+  font-size: clamp(1rem, 1.35vw, 1.48rem);
+  font-weight: 800;
+  text-align: center;
+}
+
+.ttv-mafia-alert-pill.is-silenced {
+  background: rgba(168, 85, 247, 0.24);
+  border: 1.5px solid #c084fc;
+  color: #f3e8ff;
+}
+
+.ttv-mafia-alert-pill.is-mayor {
+  background: rgba(251, 191, 36, 0.22);
+  border: 1.5px solid #fbbf24;
+  color: #fef08a;
+}
+
+.ttv-mafia-alert-pill.is-hunter {
+  background: rgba(225, 29, 72, 0.28);
+  border: 1.5px solid #fb7185;
+  color: #ffe4e6;
+}
+
+/* ---------- 4) شاشة نقاش النهار والتصويت المباشر (mafia-day / mafia-voting) ---------- */
+.ttv-mafia-day-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(10px, 1.4vh, 16px) clamp(18px, 2vw, 28px);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(251, 191, 36, 0.34);
+}
+
+.ttv-mafia-day-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ttv-mafia-life-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: clamp(0.95rem, 1.2vw, 1.32rem);
+  font-weight: 800;
+}
+
+.ttv-mafia-life-stats .is-alive { color: #6ee7b7; }
+.ttv-mafia-life-stats .is-dead { color: #fda4af; }
+.ttv-mafia-life-stats .is-voted { color: #fde047; }
+
+.ttv-mafia-day-timer-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 22px;
+  border-radius: 20px;
+  background: rgba(2, 6, 23, 0.88);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.18);
+}
+
+.ttv-mafia-timer-lbl {
+  font-size: clamp(0.95rem, 1.18vw, 1.28rem);
+  color: #cbd5e1;
+  font-weight: 800;
+}
+
+.ttv-mafia-day-timer-num {
+  font-size: clamp(2.1rem, 3.3vw, 3.6rem);
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  direction: ltr;
+}
+
+.ttv-mafia-day-prompt-strip {
+  flex: 0 0 auto;
+  padding: 10px 22px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  color: #e0f2fe;
+  font-size: clamp(1rem, 1.35vw, 1.48rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.ttv-mafia-vote-result-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: clamp(12px, 1.6vh, 20px) 28px;
+  border-radius: 22px;
+  animation: ttvStrikePop 0.35s ease-out;
+}
+
+.ttv-mafia-vote-result-banner.is-elim {
+  background: linear-gradient(135deg, rgba(190, 18, 60, 0.85), rgba(15, 23, 42, 0.96));
+  border: 2.5px solid #fb7185;
+  box-shadow: 0 0 38px rgba(244, 63, 94, 0.45);
+}
+
+.ttv-mafia-vote-result-banner.is-safe {
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.8), rgba(15, 23, 42, 0.96));
+  border: 2.5px solid #34d399;
+}
+
+.ttv-mafia-vr-icon {
+  font-size: clamp(2.2rem, 3.4vw, 3.6rem);
+}
+
+.ttv-mafia-vr-copy h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.2vw, 2.4rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-mafia-vr-copy p {
+  margin: 4px 0 0;
+  font-size: clamp(1rem, 1.35vw, 1.45rem);
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.ttv-mafia-vr-hunter {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: clamp(0.95rem, 1.2vw, 1.3rem);
+  color: #fecdd3;
+  font-weight: 800;
+}
+
+.ttv-mafia-roster-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  gap: clamp(10px, 1.2vw, 16px);
+  align-content: center;
+}
+
+.ttv-mafia-player-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: clamp(12px, 1.5vh, 18px) clamp(14px, 1.5vw, 20px);
+  border-radius: 20px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--pl-color, #38bdf8) 16%, rgba(15, 23, 42, 0.94)), rgba(8, 13, 28, 0.96));
+  border: 2px solid color-mix(in srgb, var(--pl-color, #38bdf8) 48%, transparent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+  min-width: 0;
+}
+
+.ttv-mafia-player-card.has-votes {
+  border-color: #fb7185;
+  box-shadow: 0 0 26px rgba(244, 63, 94, 0.35);
+}
+
+.ttv-mafia-player-card.is-elim-target {
+  border-color: #ff2d55;
+  background: linear-gradient(155deg, rgba(159, 18, 57, 0.72), rgba(15, 23, 42, 0.96));
+  box-shadow: 0 0 36px rgba(255, 45, 85, 0.55);
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.ttv-mafia-player-card.is-eliminated {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+  border-color: rgba(244, 63, 94, 0.42);
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.ttv-mafia-dead-x {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: rgba(225, 29, 72, 0.82);
+  border: 2.5px solid #fecdd3;
+  color: #ffffff;
+  font-size: clamp(1.3rem, 1.9vw, 2rem);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(225, 29, 72, 0.75);
+}
+
+.ttv-mafia-player-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ttv-mafia-player-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ttv-mafia-player-name {
+  font-size: clamp(1.15rem, 1.55vw, 1.7rem);
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ttv-mafia-player-card.is-eliminated .ttv-mafia-player-name {
+  text-decoration: line-through;
+  color: #cbd5e1;
+}
+
+.ttv-mafia-player-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ttv-mafia-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: clamp(0.76rem, 0.95vw, 1rem);
+  font-weight: 800;
+}
+
+.ttv-mafia-tag.is-alive-tag {
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+}
+
+.ttv-mafia-tag.is-dead-tag {
+  background: rgba(225, 29, 72, 0.28);
+  color: #fecdd3;
+}
+
+.ttv-mafia-tag.is-mayor-tag {
+  background: rgba(251, 191, 36, 0.24);
+  color: #fef08a;
+}
+
+.ttv-mafia-tag.is-silenced-tag {
+  background: rgba(168, 85, 247, 0.28);
+  color: #f3e8ff;
+}
+
+.ttv-mafia-tag.is-voted-tag {
+  background: rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+}
+
+.ttv-mafia-vote-count-pill {
+  min-width: 58px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.ttv-mafia-vote-count-pill strong {
+  font-size: clamp(1.35rem, 1.9vw, 2.05rem);
+  font-weight: 900;
+  color: #e2e8f0;
+}
+
+.ttv-mafia-vote-count-pill span {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ttv-mafia-vote-count-pill.is-hot {
+  background: linear-gradient(135deg, #e11d48, #be123c);
+  border-color: #fda4af;
+  box-shadow: 0 0 18px rgba(225, 29, 72, 0.55);
+}
+
+.ttv-mafia-vote-count-pill.is-hot strong,
+.ttv-mafia-vote-count-pill.is-hot span {
+  color: #ffffff;
+}
+
+.ttv-mafia-vote-bar-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.ttv-mafia-vote-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ttv-mafia-vote-bar-fill.is-hot {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.65);
+}
+
+.ttv-mafia-skip-bar-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 22px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+}
+
+.ttv-mafia-skip-label {
+  font-size: clamp(1rem, 1.3vw, 1.4rem);
+  font-weight: 800;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.ttv-mafia-vote-bar-track.is-skip {
+  flex: 1;
+}
+
+.ttv-mafia-vote-bar-fill.is-skip {
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+}
+
+.ttv-mafia-skip-count {
+  font-size: clamp(1.1rem, 1.45vw, 1.55rem);
+  font-weight: 900;
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+/* ---------- 5) شاشة الفوز والكشف الكامل للأدوار (mafia-winner) ---------- */
+.ttv-mafia-winner-stage {
+  justify-content: center;
+}
+
+.ttv-mafia-winner-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: clamp(18px, 2.5vh, 30px) clamp(26px, 3vw, 44px);
+  border-radius: 28px;
+  text-align: right;
+  animation: ttvStrikePop 0.45s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.ttv-mafia-winner-stage.is-win-mafia .ttv-mafia-winner-banner {
+  background: linear-gradient(135deg, rgba(190, 18, 60, 0.88), rgba(69, 10, 10, 0.94));
+  border: 3px solid #fb7185;
+  box-shadow: 0 0 60px rgba(225, 29, 72, 0.52);
+}
+
+.ttv-mafia-winner-stage.is-win-citizens .ttv-mafia-winner-banner {
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.86), rgba(6, 78, 59, 0.94));
+  border: 3px solid #fbbf24;
+  box-shadow: 0 0 60px rgba(16, 185, 129, 0.45);
+}
+
+.ttv-mafia-winner-stage.is-win-neutral .ttv-mafia-winner-banner {
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.88), rgba(49, 46, 129, 0.94));
+  border: 3px solid #d8b4fe;
+  box-shadow: 0 0 60px rgba(168, 85, 247, 0.52);
+}
+
+.ttv-mafia-winner-ico {
+  font-size: clamp(3.4rem, 5.6vw, 5.8rem);
+  line-height: 1;
+  filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.35));
+}
+
+.ttv-mafia-winner-eyebrow {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  color: #fef08a;
+  font-size: clamp(0.92rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.ttv-mafia-winner-title {
+  margin: 0;
+  font-size: clamp(2.2rem, 4vw, 4.4rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.12;
+}
+
+.ttv-mafia-winner-sub {
+  margin: 6px 0 0;
+  font-size: clamp(1.08rem, 1.48vw, 1.62rem);
+  color: #f8fafc;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.ttv-mafia-final-roster {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  gap: clamp(10px, 1.2vw, 16px);
+  align-content: center;
+}
+
+.ttv-mafia-final-card {
+  padding: clamp(12px, 1.5vh, 18px) clamp(14px, 1.5vw, 20px);
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ttv-mafia-final-card.team-mafia {
+  border-color: rgba(251, 113, 133, 0.65);
+  background: linear-gradient(155deg, rgba(136, 19, 55, 0.45), rgba(15, 23, 42, 0.94));
+}
+
+.ttv-mafia-final-card.team-citizens {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: linear-gradient(155deg, rgba(6, 95, 70, 0.38), rgba(15, 23, 42, 0.94));
+}
+
+.ttv-mafia-final-card.team-jester,
+.ttv-mafia-final-card.team-neutral {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: linear-gradient(155deg, rgba(107, 33, 168, 0.46), rgba(15, 23, 42, 0.94));
+}
+
+.ttv-mafia-final-card.is-winner-card {
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.35);
+  border-color: #fbbf24;
+}
+
+.ttv-mafia-final-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ttv-mafia-final-name {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.1rem, 1.45vw, 1.6rem);
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ttv-mafia-final-life {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: clamp(0.78rem, 0.95vw, 1.02rem);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ttv-mafia-final-life.is-alive {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.ttv-mafia-final-life.is-dead {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fecdd3;
+}
+
+.ttv-mafia-final-role {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.65);
+  font-size: clamp(1.1rem, 1.5vw, 1.65rem);
+  font-weight: 900;
+  color: #fde047;
+}
+
+.ttv-mafia-final-role-ico {
+  font-size: clamp(1.4rem, 1.9vw, 2.1rem);
+  line-height: 1;
+}
