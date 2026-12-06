@@ -184,7 +184,8 @@
       "profile-modal",
       "hall-of-fame-modal",
       "bank-manager-modal",
-      "custom-pack-builder-modal"
+      "custom-pack-builder-modal",
+      "taaleelah-tv-pair-modal"
     ];
     for (var i = 0; i < excludedModalIds.length; i++) {
       var el = document.getElementById(excludedModalIds[i]);

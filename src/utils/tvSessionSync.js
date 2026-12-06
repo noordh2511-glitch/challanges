@@ -745,11 +745,20 @@
     /* =========================================================
        نافذة ربط الهاتف بالتلفزيون (Phone Host Pairing Modal)
        ========================================================= */
+    _toast(msg, kind = "info") {
+      try {
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.showToast === "function") {
+          window.SeenJeemHostBridge.showToast(msg, kind);
+        }
+      } catch (_err) {}
+    }
+
     _ensurePairModal() {
       if (this._pairModalEl && document.body.contains(this._pairModalEl)) return this._pairModalEl;
       const overlay = document.createElement("div");
       overlay.id = "taaleelah-tv-pair-modal";
       overlay.className = "modal-overlay tv-pair-modal-overlay";
+      overlay.style.zIndex = "19999";
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-hidden", "true");
@@ -788,32 +797,33 @@
             ${
               st.paired
                 ? `
-                  <div class="tv-pair-connected-banner">
+                  <div class="tv-pair-connected-banner" role="status">
                     <div class="tv-pair-connected-dot">🟢</div>
                     <div>
-                      <strong>متصل الآن بشاشة التلفزيون (${escapeHtml(st.code)})</strong>
+                      <strong>متصل بالتلفزيون: ${escapeHtml(st.code)}</strong>
                       <span>كل خطوة في اللعب ستظهر مباشرة على التلفزيون بدون كشف الإجابات السرية.</span>
                     </div>
                   </div>
                   <div class="tv-pair-game-picker">
-                    <p class="tv-pair-picker-label">اختر اللعبة للعرض على التلفزيون الآن:</p>
+                    <p class="tv-pair-picker-label">التبديل أو البث المباشر على التلفزيون:</p>
                     <div class="tv-pair-game-btns">
-                      <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-lg">
+                      <button type="button" id="btn-tv-pair-launch-feud" class="btn btn-amber btn-sm">
                         🎤 تحدي الجمهور
                       </button>
-                      <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-lg">
+                      <button type="button" id="btn-tv-pair-launch-trivia" class="btn btn-primary btn-sm">
                         🎯 التحدي الثقافي (سين جيم)
                       </button>
                     </div>
                   </div>
                   <div class="tv-pair-actions-row">
-                    <button type="button" id="btn-tv-pair-test-sfx" class="btn btn-secondary btn-sm">🔊 اختبار صوت التلفزيون</button>
-                    <button type="button" id="btn-tv-pair-disconnect" class="btn btn-danger-outline btn-sm">🔌 فصل التلفزيون</button>
+                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm">📺 فتح شاشة العرض (TV)</button>
+                    <button type="button" id="btn-tv-pair-test-sfx" class="btn btn-secondary btn-sm">🔊 اختبار الصوت</button>
+                    <button type="button" id="btn-tv-pair-disconnect" class="btn btn-danger-outline btn-sm">🔌 فصل الربط</button>
                   </div>
                 `
                 : `
                   <div class="tv-pair-steps-note">
-                    افتح <strong>meedanplay.app/tv</strong> على التلفزيون الذكي، ثم أدخل الكود الظاهر على الشاشة:
+                    افتح <strong>meedanplay.app/tv</strong> على التلفزيون الذكي، ثم أدخل الكود المكوّن من 4 أرقام الظاهر على الشاشة:
                   </div>
                   <div class="tv-pair-input-group">
                     <label for="tv-pair-code-input" class="ff-label">🔑 كود التلفزيون (4 أرقام أو كود الغرفة):</label>
@@ -824,45 +834,68 @@
                       maxlength="6"
                       value="${escapeHtml(initialCode)}"
                       placeholder="4829"
+                      inputmode="text"
                       autocomplete="off"
                       autocapitalize="characters"
                     />
                   </div>
                   <div class="tv-pair-actions-row">
                     <button type="button" id="btn-tv-pair-connect" class="btn btn-primary btn-lg" ${busy ? "disabled" : ""}>
-                      ${busy ? "⏳ جاري الربط..." : "📺 ربط التلفزيون الآن"}
+                      ${busy ? "⏳ جاري الربط..." : "📺 ربط الآن"}
                     </button>
-                    <a href="?mode=tv" target="_blank" rel="noopener" class="btn btn-gold-outline btn-sm">↗️ فتح شاشة التلفزيون هنا</a>
+                    <button type="button" id="btn-tv-pair-open-tv" class="btn btn-gold-outline btn-sm">
+                      ↗️ فتح شاشة العرض (TV)
+                    </button>
                   </div>
                 `
             }
-            ${feedback ? `<div class="wireless-feedback-box is-${escapeHtml(kind)}">${escapeHtml(feedback)}</div>` : ""}
+            ${feedback ? `<div class="wireless-feedback-box is-${escapeHtml(kind)}" role="alert">${escapeHtml(feedback)}</div>` : ""}
           </div>
         `;
 
         const closeBtn = document.getElementById("btn-close-tv-pair-modal");
         if (closeBtn) closeBtn.addEventListener("click", () => this.closePairModal());
 
+        const openTvBtn = document.getElementById("btn-tv-pair-open-tv");
+        if (openTvBtn) {
+          openTvBtn.addEventListener("click", () => {
+            const origin =
+              window.location && /^https?:$/i.test(window.location.protocol)
+                ? window.location.origin
+                : "https://meedanplay.app";
+            const opened = window.open(`${origin}/?mode=tv`, "_blank", "noopener");
+            if (!opened) {
+              this._toast("⚠️ يرجى السماح بفتح النوافذ المنبثقة لفتح شاشة العرض (TV).", "warning");
+            }
+          });
+        }
+
         const connectBtn = document.getElementById("btn-tv-pair-connect");
         const codeInp = document.getElementById("tv-pair-code-input");
         const doPair = async (codeOverride = null) => {
           const codeVal = normalizeSessionCode(codeOverride || (codeInp ? codeInp.value : initialCode));
           if (codeVal.length < 4) {
-            renderModal("⚠️ يرجى إدخال كود صحيح من 4 أرقام أو أحرف.", "warning", false);
+            const errMsg = "يرجى إدخال كود تلفزيون صحيح مكوّن من 4 أرقام أو أحرف.";
+            this._toast(`⚠️ ${errMsg}`, "warning");
+            renderModal(`⚠️ ${errMsg}`, "warning", false);
             return;
           }
           renderModal("⏳ جاري ربط هاتفك بشاشة التلفزيون...", "info", true);
           try {
             await this.pairPhoneWithTv(codeVal, { gameId: defaultGameId });
-            renderModal(`✅ تم الربط بنجاح مع التلفزيون (${codeVal})!`, "success", false);
-            // بث فوري للحالة الحالية إن كانت إحدى اللعبتين مفتوحة
+            const okMsg = `تم الربط بنجاح مع التلفزيون: ${codeVal}`;
+            this._toast(`📺 ${okMsg}`, "success");
+            renderModal(`✅ ${okMsg}`, "success", false);
+            // بث فوري للحالة الحالية (لوحة/سؤال التحدي الثقافي أو تحدي الجمهور)
             if (window.SeenJeemFamilyFeud && window.SeenJeemFamilyFeud.isOpen()) {
               window.SeenJeemFamilyFeud._syncPublicState();
             } else if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
               window.SeenJeemHostBridge.broadcastTV();
             }
           } catch (err) {
-            renderModal(`❌ ${(err && err.message) || "تعذّر الربط بالتلفزيون حالياً."}`, "error", false);
+            const errText = (err && err.message) || "تعذّر الربط بالتلفزيون — تحقق من الاتصال أو كود التلفزيون.";
+            this._toast(`❌ ${errText}`, "error");
+            renderModal(`❌ ${errText}`, "error", false);
           }
         };
 
@@ -891,6 +924,13 @@
         if (triviaBtn) {
           triviaBtn.addEventListener("click", () => {
             this.closePairModal();
+            const gs = document.getElementById("game-screen");
+            if (gs && gs.classList.contains("active")) {
+              if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+                window.SeenJeemHostBridge.broadcastTV();
+              }
+              return;
+            }
             if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.openTriviaSetup === "function") {
               window.SeenJeemHostBridge.openTriviaSetup();
             }
@@ -915,6 +955,7 @@
         if (discBtn) {
           discBtn.addEventListener("click", async () => {
             await this.unpairPhone();
+            this._toast("🔌 تم فصل الربط عن التلفزيون.", "info");
             renderModal("🔌 تم فصل التلفزيون بنجاح.", "info", false);
           });
         }
@@ -927,6 +968,9 @@
       const { doPair } = renderModal();
       if (autoPair && initialCode.length >= 4 && !this.isPaired()) {
         doPair(initialCode);
+      } else if (!this.isPaired()) {
+        const inp = document.getElementById("tv-pair-code-input");
+        if (inp) setTimeout(() => inp.focus(), 60);
       }
     }
   }
@@ -938,6 +982,18 @@
   engine.sanitizeDisplayPayload = sanitizeDisplayPayload;
   engine.mapFeudPublicToTvSession = mapFeudPublicToTvSession;
   engine.mapTriviaPublicToTvSession = mapTriviaPublicToTvSession;
+
+  // ربط تفويض نقر عام لجميع أزرار «عرض على التلفزيون» لضمان الاستجابة الفورية دائماً
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", (ev) => {
+      const trigger = ev.target && ev.target.closest ? ev.target.closest("[data-tv-cast-trigger]") : null;
+      if (!trigger) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const defaultGameId = trigger.getAttribute("data-tv-cast-trigger") || null;
+      engine.openPairModal({ defaultGameId });
+    });
+  }
 
   window.TaaleelahTvSync = engine;
 })();

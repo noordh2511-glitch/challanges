@@ -5192,14 +5192,13 @@
         const teamColor = team.color || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length];
         if (teamColor) card.style.setProperty("--team-accent", teamColor);
         card.innerHTML = `
-          ${isActive ? `<div class="active-turn-pointer">🎯 الدور الآن</div>` : ""}
           <div class="score-team-top">
             <div class="score-team-identity">
               <span class="team-badge-dot team-${idx + 1}-dot" style="background:${escapeHtml(teamColor)};box-shadow:0 0 10px ${escapeHtml(teamColor)};"></span>
               <h2 class="score-team-name" title="${escapeHtml(team.name)}">${escapeHtml(team.name)}</h2>
             </div>
             <div class="score-team-top-actions">
-              <span class="turn-pill">🎯 الدور الآن</span>
+              ${isActive ? `<span class="turn-pill">🎯 الدور الآن</span>` : ""}
               <button
                 type="button"
                 class="team-mini-action-btn btn-set-turn-direct"
@@ -18302,8 +18301,36 @@
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
-    bindModalTrigger("btn-cast-tv-setup", () => window.TaaleelahTvSync && window.TaaleelahTvSync.openPairModal({ defaultGameId: "trivia" }));
-    bindModalTrigger("btn-cast-tv-game", () => window.TaaleelahTvSync && window.TaaleelahTvSync.openPairModal({ defaultGameId: "trivia" }));
+
+    // قائمة «⚙️ أدوات» المنسدلة في الشريط العلوي للوحة «التحدي الثقافي»
+    const toolsBtn = document.getElementById("btn-game-tools-menu");
+    const toolsPopover = document.getElementById("game-tools-popover");
+    if (toolsBtn && toolsPopover) {
+      const setToolsOpen = (open) => {
+        toolsPopover.hidden = !open;
+        toolsBtn.setAttribute("aria-expanded", String(open));
+      };
+      toolsBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        setToolsOpen(toolsPopover.hidden);
+      });
+      toolsPopover.addEventListener("click", (ev) => {
+        const clickedBtn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+        if (clickedBtn) {
+          setToolsOpen(false);
+        }
+      });
+      document.addEventListener("click", (ev) => {
+        if (!toolsPopover.hidden && !toolsPopover.contains(ev.target) && !toolsBtn.contains(ev.target)) {
+          setToolsOpen(false);
+        }
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && !toolsPopover.hidden) {
+          setToolsOpen(false);
+        }
+      });
+    }
 
     if (window.TaaleelahTvSync) {
       if (typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {

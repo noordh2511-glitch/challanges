@@ -102,18 +102,10 @@
       const fullBtn = document.getElementById("btn-feud-full-display");
       const exitFullBtn = document.getElementById("btn-feud-exit-full-display");
       const muteBtn = document.getElementById("btn-feud-mute-toggle");
-      const castTvBtn = document.getElementById("btn-feud-cast-tv");
 
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
       if (fullBtn) fullBtn.addEventListener("click", () => this.toggleFullDisplay(true));
       if (exitFullBtn) exitFullBtn.addEventListener("click", () => this.toggleFullDisplay(false));
-      if (castTvBtn) {
-        castTvBtn.addEventListener("click", () => {
-          if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.openPairModal === "function") {
-            window.TaaleelahTvSync.openPairModal({ defaultGameId: "audience-challenge" });
-          }
-        });
-      }
       if (muteBtn) {
         muteBtn.addEventListener("click", () => {
           if (window.SeenJeemAudio) {

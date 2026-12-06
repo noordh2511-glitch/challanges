@@ -1221,7 +1221,7 @@
     <!-- الشريط العلوي للنقاط (Scoreboard — يدعم 2 إلى 4 فرق + التحكم التحكيمي السريع) -->
     <header class="scoreboard-bar">
       <div class="scoreboard-shell">
-        <!-- أدوات التحكم المركزية للمقدّم -->
+        <!-- أدوات التحكم المركزية للمقدّم (شريط علوي نظيف ومرتب بدون قص أو تداخل) -->
         <div class="scoreboard-center scoreboard-top-controls">
           <div class="mini-brand">
             <span class="mini-brand-title"><span>تعليلة</span></span>
@@ -1230,77 +1230,115 @@
               📡 أوفلاين
             </span>
           </div>
-          <div class="center-controls">
+
+          <div class="center-controls game-primary-controls">
             <button
               type="button"
-              id="btn-undo-action"
-              class="btn btn-secondary btn-xs btn-undo-action"
-              disabled
-              title="لا توجد إجراءات للتراجع عنها (Ctrl+Z)"
-              aria-label="تراجع عن آخر إجراء"
+              id="btn-cast-tv-game"
+              class="btn btn-gold-outline btn-xs game-cast-tv-btn"
+              data-tv-cast-trigger="trivia"
+              title="ربط وعرض اللعبة على التلفزيون (تعليلة TV)"
             >
-              <span class="btn-icon">↶</span>
-              <span>تراجع</span>
-              <span id="undo-steps-badge" class="undo-steps-badge" hidden>0</span>
-            </button>
-            <button type="button" id="btn-switch-turn" class="btn btn-secondary btn-xs" title="تبديل الدور للدور التالي">
-              <span class="btn-icon">🔁</span>
-              <span>تبديل الدور</span>
-            </button>
-            <button type="button" id="btn-end-round" class="btn btn-gold-outline btn-xs" title="إنهاء الجولة وإعلان الفائز">
-              <span class="btn-icon">🏁</span>
-              <span>إنهاء</span>
-            </button>
-            <button type="button" id="btn-return-setup" class="btn btn-ghost btn-xs" title="العودة لاختيار الفئات">
-              <span class="btn-icon">↩️</span>
-              <span>الفئات</span>
-            </button>
-            <div class="inline-volume-control inline-volume-compact" title="التحكم بمستوى الصوت (يُزامَن مع شاشة التلفزيون)">
-              <button type="button" id="btn-toggle-sound" class="btn btn-icon-only btn-xs" title="كتم / تشغيل الصوت" aria-label="كتم أو تشغيل الصوت" aria-pressed="false">
-                🔊
-              </button>
-              <input
-                type="range"
-                id="game-volume-slider"
-                class="inline-volume-slider inline-volume-slider-sm"
-                min="0"
-                max="100"
-                step="5"
-                value="75"
-                aria-label="مستوى الصوت في لوحة اللعب"
-              />
-              <span id="game-volume-pct" class="inline-volume-pct">75%</span>
-            </div>
-            <button type="button" id="btn-audio-mixer-game" class="btn btn-icon-only btn-xs" title="تخصيص فئات المؤثرات الصوتية" aria-label="فتح إعدادات الصوت" aria-expanded="false">
-              🎚️
-            </button>
-            <button type="button" id="btn-toggle-fullscreen" class="btn btn-icon-only btn-xs" title="ملء الشاشة" aria-label="تبديل وضع ملء الشاشة" aria-pressed="false">
-              ⛶
-            </button>
-            <button type="button" id="btn-open-soundboard" class="btn btn-secondary btn-xs" title="لوحة المؤثرات الصوتية للمقدّم (Alt+1..5)" aria-expanded="false">
-              <span class="btn-icon">🎛️</span>
-              <span>مؤثرات</span>
-            </button>
-            <button type="button" id="btn-open-intermission" class="btn btn-secondary btn-xs" title="تفعيل شاشة الاستراحة التلفزيونية مع إيقاف المؤقت" aria-expanded="false">
-              <span class="btn-icon">☕</span>
-              <span>استراحة</span>
-            </button>
-            <button type="button" id="btn-open-display-prefs" class="btn btn-ghost btn-xs" title="تبديل الثيم وحجم خط شاشة التلفزيون" aria-expanded="false">
-              <span class="btn-icon">🎨</span>
-              <span>مظهر</span>
-            </button>
-            <button type="button" id="btn-open-wireless-game" class="btn btn-secondary btn-xs" title="الغرفة اللاسلكية (QR ريموت المقدّم وجرس الفرق)">
-              <span class="btn-icon">📡</span>
-              <span id="btn-open-wireless-game-label">لاسلكي</span>
-            </button>
-            <button type="button" id="btn-cast-tv-game" class="btn btn-gold-outline btn-xs" data-tv-cast-trigger="trivia" title="ربط وعرض اللعبة على التلفزيون (تعليلة TV)">
               <span class="btn-icon">📺</span>
               <span>عرض على التلفزيون</span>
             </button>
-            <button type="button" id="btn-open-tv-display" class="btn btn-tv-open btn-xs" title="فتح شاشة العرض التلفزيوني للجمهور في نافذة مستقلة">
-              <span class="btn-icon">📺</span>
-              <span>فتح شاشة العرض (TV)</span>
+
+            <button
+              type="button"
+              id="btn-toggle-sound"
+              class="btn btn-icon-only btn-xs"
+              title="كتم / تشغيل الصوت"
+              aria-label="كتم أو تشغيل الصوت"
+              aria-pressed="false"
+            >
+              🔊
             </button>
+
+            <div class="game-tools-menu-wrap">
+              <button
+                type="button"
+                id="btn-game-tools-menu"
+                class="btn btn-secondary btn-xs game-tools-trigger-btn"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="game-tools-popover"
+                title="أدوات التحكم الثانوية (تراجع، تبديل الدور، استراحة، إنهاء...)"
+              >
+                <span class="btn-icon">⚙️</span>
+                <span>أدوات</span>
+              </button>
+
+              <div id="game-tools-popover" class="game-tools-popover" hidden role="menu" aria-label="أدوات التحكم في الجولة">
+                <div class="game-tools-popover-grid">
+                  <button
+                    type="button"
+                    id="btn-undo-action"
+                    class="btn btn-secondary btn-xs btn-undo-action"
+                    disabled
+                    title="لا توجد إجراءات للتراجع عنها (Ctrl+Z)"
+                    aria-label="تراجع عن آخر إجراء"
+                  >
+                    <span class="btn-icon">↶</span>
+                    <span>تراجع</span>
+                    <span id="undo-steps-badge" class="undo-steps-badge" hidden>0</span>
+                  </button>
+                  <button type="button" id="btn-switch-turn" class="btn btn-secondary btn-xs" title="تبديل الدور للدور التالي">
+                    <span class="btn-icon">🔁</span>
+                    <span>تبديل الدور</span>
+                  </button>
+                  <button type="button" id="btn-open-intermission" class="btn btn-secondary btn-xs" title="تفعيل شاشة الاستراحة التلفزيونية مع إيقاف المؤقت" aria-expanded="false">
+                    <span class="btn-icon">☕</span>
+                    <span>استراحة</span>
+                  </button>
+                  <button type="button" id="btn-open-soundboard" class="btn btn-secondary btn-xs" title="لوحة المؤثرات الصوتية للمقدّم (Alt+1..5)" aria-expanded="false">
+                    <span class="btn-icon">🎛️</span>
+                    <span>مؤثرات</span>
+                  </button>
+                  <button type="button" id="btn-open-wireless-game" class="btn btn-secondary btn-xs" title="الغرفة اللاسلكية (QR ريموت المقدّم وجرس الفرق)">
+                    <span class="btn-icon">📡</span>
+                    <span id="btn-open-wireless-game-label">لاسلكي</span>
+                  </button>
+                  <button type="button" id="btn-open-tv-display" class="btn btn-tv-open btn-xs" title="فتح شاشة العرض التلفزيوني للجمهور في نافذة مستقلة">
+                    <span class="btn-icon">📺</span>
+                    <span>شاشة العرض</span>
+                  </button>
+                  <button type="button" id="btn-open-display-prefs" class="btn btn-ghost btn-xs" title="تبديل الثيم وحجم خط شاشة التلفزيون" aria-expanded="false">
+                    <span class="btn-icon">🎨</span>
+                    <span>مظهر</span>
+                  </button>
+                  <button type="button" id="btn-audio-mixer-game" class="btn btn-ghost btn-xs" title="تخصيص فئات المؤثرات الصوتية" aria-label="فتح إعدادات الصوت" aria-expanded="false">
+                    <span class="btn-icon">🎚️</span>
+                    <span>تخصيص الصوت</span>
+                  </button>
+                  <button type="button" id="btn-toggle-fullscreen" class="btn btn-ghost btn-xs" title="ملء الشاشة" aria-label="تبديل وضع ملء الشاشة" aria-pressed="false">
+                    <span class="btn-icon">⛶</span>
+                    <span>ملء الشاشة</span>
+                  </button>
+                  <button type="button" id="btn-return-setup" class="btn btn-ghost btn-xs" title="العودة لاختيار الفئات">
+                    <span class="btn-icon">↩️</span>
+                    <span>الفئات / تصفير</span>
+                  </button>
+                  <button type="button" id="btn-end-round" class="btn btn-gold-outline btn-xs game-tools-full-btn" title="إنهاء الجولة وإعلان الفائز">
+                    <span class="btn-icon">🏁</span>
+                    <span>إنهاء الجولة وإعلان الفائز</span>
+                  </button>
+                </div>
+                <div class="inline-volume-control inline-volume-compact game-tools-volume-row" title="التحكم بمستوى الصوت (يُزامَن مع شاشة التلفزيون)">
+                  <span class="game-tools-vol-label">🔊 مستوى الصوت</span>
+                  <input
+                    type="range"
+                    id="game-volume-slider"
+                    class="inline-volume-slider inline-volume-slider-sm"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="75"
+                    aria-label="مستوى الصوت في لوحة اللعب"
+                  />
+                  <span id="game-volume-pct" class="inline-volume-pct">75%</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- شريط حالة وضع الشاشتين وتوجيه الصوت (Phase 4 Pack 3) -->
