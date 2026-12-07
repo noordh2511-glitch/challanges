@@ -1643,16 +1643,51 @@
 
         const hints = extractRevealedHints(qv, p);
         const mediaHtml = this._renderTriviaQuestionMediaHtml(qv, isRevealed);
+        const visualType = String((qv && (qv.visualType || qv.type)) || "normal")
+          .trim()
+          .toLowerCase();
+        const vs = qv && (qv.videoScene || (visualType === "video" ? qv : null));
+        const isVideoQuestion = Boolean(visualType === "video" && vs && (vs.videoId || vs.videoUrl));
+        const isCompleteScene = String((vs && vs.videoMode) || qv.videoMode || "").trim().toLowerCase() === "complete-scene";
+        const videoModeLabel = isCompleteScene ? "🎬 أكمل المشهد" : "🎥 سؤال على المشهد";
         const ansImgInBox =
           isRevealed && qv.answerImage && extractQuestionImages(qv).length >= 2
             ? `<div class="ttv-answer-img-wrap"><img src="${escapeHtml(normalizeMediaUrl(qv.answerImage))}" alt="صورة الإجابة" class="ttv-answer-img ttv-managed-img" referrerpolicy="no-referrer" decoding="async" /></div>`
             : "";
 
+        const hintsHtml =
+          hints.length > 0
+            ? `<div id="ttv-clues-list" class="ttv-clues-list${!isVideoQuestion && hints.length >= 2 ? " is-multi-grid" : ""}" aria-live="polite">
+                ${hints
+                  .map(
+                    (hintStr, idx) => `
+                      <div class="ttv-clue-card">
+                        <span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span>
+                        <span class="ttv-clue-text">${escapeHtml(hintStr)}</span>
+                      </div>
+                    `
+                  )
+                  .join("")}
+              </div>`
+            : "";
+
+        const revealBoxHtml =
+          isRevealed && (qv.answerText || ansImgInBox)
+            ? `
+              <div class="ttv-answer-reveal-box${isVideoQuestion ? " is-side-reveal" : ""}">
+                <span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span>
+                ${qv.answerText ? `<strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>` : ""}
+                ${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}
+                ${ansImgInBox}
+              </div>
+            `
+            : "";
+
         return `
-          <main class="ttv-game-stage ttv-trivia-q-stage">
+          <main class="ttv-game-stage ttv-trivia-q-stage${isVideoQuestion ? " is-video-q-stage" : ""}">
             ${this._renderTriviaScoreboard(teams, activeTurn, doubleArmed)}
 
-            <section class="ttv-trivia-q-card">
+            <section class="ttv-trivia-q-card${isVideoQuestion ? " is-video-q-card" : ""}">
               <div class="ttv-trivia-q-meta">
                 <span class="ttv-cat-badge">${escapeHtml(qv.categoryIcon || "🎯")} ${escapeHtml(qv.categoryName || "التحدي الثقافي")}</span>
                 <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points || qv.basePoints) || 200} نقطة${qv.doubleActive ? " • ⚡ 2×" : ""}</span>
@@ -1667,44 +1702,39 @@
                 <div id="ttv-trivia-timer-fill" class="ttv-trivia-timer-fill${!isUnlimited && remSec <= 10 && remSec > 0 ? " is-urgent" : ""}" style="width:${pct}%"></div>
               </div>
 
-              <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
-                ${
-                  qv.questionText || qv.isCharades
-                    ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
-                        ${escapeHtml(qv.questionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
-                       </h1>`
-                    : ""
-                }
-                ${mediaHtml}
-                ${
-                  hints.length > 0
-                    ? `<div id="ttv-clues-list" class="ttv-clues-list${hints.length >= 2 ? " is-multi-grid" : ""}" aria-live="polite">
-                        ${hints
-                          .map(
-                            (hintStr, idx) => `
-                              <div class="ttv-clue-card">
-                                <span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span>
-                                <span class="ttv-clue-text">${escapeHtml(hintStr)}</span>
-                              </div>
-                            `
-                          )
-                          .join("")}
-                      </div>`
-                    : ""
-                }
-              </div>
-
               ${
-                isRevealed && (qv.answerText || ansImgInBox)
+                isVideoQuestion
                   ? `
-                    <div class="ttv-answer-reveal-box">
-                      <span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span>
-                      ${qv.answerText ? `<strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>` : ""}
-                      ${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}
-                      ${ansImgInBox}
+                    <div class="ttv-trivia-q-body is-video-split${hints.length > 0 ? " has-hints" : ""}${isRevealed ? " is-revealed" : ""}">
+                      <div class="ttv-video-col">
+                        ${mediaHtml}
+                      </div>
+                      <div class="ttv-video-text-col">
+                        <span class="ttv-video-mode-pill ${isCompleteScene ? "is-complete" : "is-question"}">${videoModeLabel}</span>
+                        ${
+                          qv.questionText
+                            ? `<h1 class="ttv-trivia-q-text is-video-side">${escapeHtml(qv.questionText)}</h1>`
+                            : ""
+                        }
+                        ${hintsHtml}
+                        ${revealBoxHtml}
+                      </div>
                     </div>
                   `
-                  : ""
+                  : `
+                    <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
+                      ${
+                        qv.questionText || qv.isCharades
+                          ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
+                              ${escapeHtml(qv.questionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
+                             </h1>`
+                          : ""
+                      }
+                      ${mediaHtml}
+                      ${hintsHtml}
+                    </div>
+                    ${revealBoxHtml}
+                  `
               }
             </section>
           </main>
@@ -2260,9 +2290,19 @@
     }
 
     _getViewportThemeClass(session) {
-      if (!session || session.gameId !== "mafia" || !session.displayState) return "";
+      if (!session || !session.displayState) return "";
       const sc = session.displayState.screen || "";
       const p = session.displayState.payload || {};
+      if (session.gameId === "trivia" && (sc === "question" || sc === "reveal")) {
+        const qv = p.questionView || p.currentQuestion || p;
+        const vt = String((qv && (qv.visualType || qv.type)) || "").trim().toLowerCase();
+        const vs = qv && (qv.videoScene || (vt === "video" ? qv : null));
+        if (vt === "video" && vs && (vs.videoId || vs.videoUrl)) {
+          return "is-tv-compact-video";
+        }
+        return "";
+      }
+      if (session.gameId !== "mafia") return "";
       if (sc === "mafia-lobby") return "is-mafia-theme-lobby";
       if (sc === "mafia-night") return "is-mafia-theme-night";
       if (sc === "mafia-morning") return "is-mafia-theme-morning";

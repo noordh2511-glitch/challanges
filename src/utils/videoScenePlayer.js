@@ -227,6 +227,7 @@
       <div class="vsp-shell${isTvMode ? " is-tv-mode" : ""}${isPreview ? " is-preview-mode" : ""}" data-vsp-id="${uid}">
         <div class="vsp-viewport">
           <div class="vsp-media-slot" id="${uid}-media"></div>
+          <div class="vsp-top-spoiler-mask" aria-hidden="true"></div>
           <div class="vsp-click-shield" id="${uid}-shield" aria-hidden="true"></div>
 
           <div class="vsp-top-badges">
@@ -297,6 +298,9 @@
           ${
             !isTvMode
               ? `<div class="vsp-bar-actions">
+                   <button type="button" class="btn btn-primary btn-xxs vsp-bar-play-btn" id="${uid}-btn-bar-play" hidden>
+                     ▶ تشغيل المشهد
+                   </button>
                    <button type="button" class="btn btn-amber btn-xxs vsp-bar-replay-btn" id="${uid}-btn-bar-replay" hidden>
                      🔄 إعادة المشهد
                    </button>
@@ -333,6 +337,7 @@
       endedOverlay: $("ended-overlay"),
       endedTitle: $("ended-title"),
       btnReplay: $("btn-replay"),
+      btnBarPlay: $("btn-bar-play"),
       btnBarReplay: $("btn-bar-replay"),
       btnMuteEnded: $("btn-mute-ended"),
       replayHint: $("replay-hint"),
@@ -409,6 +414,20 @@
       if (els.mediaSlot) {
         els.mediaSlot.querySelectorAll("iframe, video, .vsp-yt-host").forEach(clearFilter);
       }
+      enforceYoutubeAntiSpoilerCrop();
+    }
+
+    function enforceYoutubeAntiSpoilerCrop() {
+      if (cfg.videoType !== "youtube" || !els.mediaSlot) return;
+      const iframes = els.mediaSlot.querySelectorAll("iframe");
+      iframes.forEach((frame) => {
+        frame.classList.add("vsp-yt-iframe-cropped");
+        frame.setAttribute("tabindex", "-1");
+        frame.style.setProperty("width", "100%", "important");
+        frame.style.setProperty("height", "calc(100% + 130px)", "important");
+        frame.style.setProperty("margin-top", "-65px", "important");
+        frame.style.setProperty("pointer-events", "none", "important");
+      });
     }
 
     function hidePlayOverlayImmediately() {
@@ -448,6 +467,9 @@
       if (els.btnReplay) {
         els.btnReplay.disabled = left <= 0;
         els.btnReplay.textContent = replayLabel;
+      }
+      if (els.btnBarPlay) {
+        els.btnBarPlay.hidden = !(state.status === "awaiting-play" || state.status === "paused");
       }
       if (els.btnBarReplay) {
         els.btnBarReplay.hidden = state.status !== "ended";
@@ -670,9 +692,10 @@
       }
       if (state.muted) params.set("mute", "1");
 
-      els.mediaSlot.innerHTML = `<iframe class="vsp-yt-fallback-iframe" src="https://www.youtube.com/embed/${encodeURIComponent(
+      els.mediaSlot.innerHTML = `<iframe class="vsp-yt-fallback-iframe vsp-yt-iframe-cropped" tabindex="-1" src="https://www.youtube.com/embed/${encodeURIComponent(
         cfg.videoId
       )}?${params.toString()}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="مشهد الفيديو"></iframe>`;
+      enforceYoutubeAntiSpoilerCrop();
       state.status = "playing";
       hidePlayOverlayImmediately();
       forceUnblurMedia();
@@ -970,6 +993,7 @@
                 if (state.destroyed) return;
                 clearTimeout(ytInitTimeoutId);
                 ytReady = true;
+                enforceYoutubeAntiSpoilerCrop();
                 try {
                   const d = Number(ytPlayer.getDuration && ytPlayer.getDuration());
                   if (Number.isFinite(d) && d > 0) state.duration = d;
@@ -1006,6 +1030,10 @@
                   forceUnblurMedia();
                   return;
                 }
+                // YT.PlayerState.PAUSED === 2
+                if (ev.data === 2) {
+                  enforceYoutubeAntiSpoilerCrop();
+                }
                 // YT.PlayerState.ENDED === 0
                 if (ev.data === 0 && state.status === "playing") {
                   handleSegmentReachedEnd();
@@ -1021,6 +1049,7 @@
               }
             }
           });
+          enforceYoutubeAntiSpoilerCrop();
         })
         .catch((err) => {
           if (state.destroyed) return;
@@ -1049,6 +1078,7 @@
       playSegment(state.segment, { fromUserGesture: true });
     };
     els.btnStart?.addEventListener("click", handleStartTap);
+    els.btnBarPlay?.addEventListener("click", handleStartTap);
     els.startOverlay?.addEventListener("click", handleStartTap);
     const handleReplayTap = (e) => {
       if (e) {
