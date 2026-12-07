@@ -646,6 +646,7 @@
       this._initialBankVersionChecked = false;
       this._bankSyncPromise = null;
       this._bankSyncInFlight = false;
+      this._isAdminUploading = false;
       this._idbHydrationPromise = null;
       this.heroPromoSlide = {
         isActive: false,
@@ -766,85 +767,149 @@
       return this.bankVersion || 0;
     }
 
-    _loadCachedLiveOverrides() {
+    async readBankOverridesCache() {
+      const idbData = await idbGetOverrides("liveOverridesPayload");
+      if (idbData && typeof idbData === "object") {
+        return {
+          storage: "indexeddb",
+          bankVersion: Number(idbData.bankVersion) || 0,
+          categoryOverrides: idbData.categoryOverrides && typeof idbData.categoryOverrides === "object" ? idbData.categoryOverrides : {},
+          questionOverrides: idbData.questionOverrides && typeof idbData.questionOverrides === "object" ? idbData.questionOverrides : {},
+          syncedAt: Number(idbData.syncedAt) || 0
+        };
+      }
+      // Fallback آمن من localStorage فقط عند عدم توفر IndexedDB أو لترحيل نسخة قديمة
       try {
         const raw = localStorage.getItem(LIVE_OVERRIDES_CACHE_KEY);
-        if (!raw) return;
+        if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed._storedInIdb === true) {
-          if (parsed.heroPromoSlide && typeof parsed.heroPromoSlide === "object") {
-            this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
-          }
-          // استرجاع التعديلات الكبيرة من IndexedDB فور التشغيل
-          this._idbHydrationPromise = idbGetOverrides("liveOverridesPayload")
-            .then((idbData) => {
-              if (idbData && typeof idbData === "object") {
-                if (idbData.categoryOverrides && typeof idbData.categoryOverrides === "object") {
-                  this.adminCategoryOverrides = idbData.categoryOverrides;
-                }
-                if (idbData.questionOverrides && typeof idbData.questionOverrides === "object") {
-                  this.adminQuestionOverrides = idbData.questionOverrides;
-                }
-                this._hasCachedOverrides = true;
-                this._emit("liveOverrides", {
-                  categoryOverrides: this.adminCategoryOverrides,
-                  questionOverrides: this.adminQuestionOverrides
-                });
-                if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
-                  try {
-                    window.SeenJeemHostBridge.refreshCustomPacks();
-                  } catch (_e) {}
-                }
-              }
+        if (!parsed || typeof parsed !== "object" || parsed._storedInIdb === true) return null;
+        return {
+          storage: "localstorage",
+          bankVersion: Number(parsed.bankVersion) || 0,
+          categoryOverrides: parsed.categoryOverrides && typeof parsed.categoryOverrides === "object" ? parsed.categoryOverrides : {},
+          questionOverrides: parsed.questionOverrides && typeof parsed.questionOverrides === "object" ? parsed.questionOverrides : {},
+          syncedAt: Number(parsed.syncedAt) || 0
+        };
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async writeBankOverridesCache(payload) {
+      const safe = payload && typeof payload === "object" ? payload : {};
+      const idbPayload = {
+        bankVersion: Number(safe.bankVersion) || 0,
+        categoryOverrides: safe.categoryOverrides && typeof safe.categoryOverrides === "object" ? safe.categoryOverrides : {},
+        questionOverrides: safe.questionOverrides && typeof safe.questionOverrides === "object" ? safe.questionOverrides : {},
+        syncedAt: Number(safe.syncedAt) || Date.now()
+      };
+      const metaPointer = {
+        _storedInIdb: true,
+        bankVersion: idbPayload.bankVersion,
+        heroPromoSlide: safe.heroPromoSlide && typeof safe.heroPromoSlide === "object" ? safe.heroPromoSlide : {},
+        syncedAt: idbPayload.syncedAt
+      };
+
+      // التخزين الأساسي والموحّد في IndexedDB مباشرة (بدون JSON.stringify ثقيل على localStorage بسعة 5MB)
+      const savedToIdb = await idbSetOverrides("liveOverridesPayload", idbPayload);
+      if (savedToIdb) {
+        try {
+          localStorage.setItem(LIVE_OVERRIDES_CACHE_KEY, JSON.stringify(metaPointer));
+        } catch (_e) {}
+        return { ok: true, storage: "indexeddb" };
+      }
+
+      // Fallback آمن إلى localStorage فقط عند غياب IndexedDB وبحجم محدود
+      const totalKeys =
+        Object.keys(idbPayload.categoryOverrides).length + Object.keys(idbPayload.questionOverrides).length;
+      if (totalKeys <= 1200) {
+        try {
+          localStorage.setItem(
+            LIVE_OVERRIDES_CACHE_KEY,
+            JSON.stringify({
+              ...idbPayload,
+              heroPromoSlide: metaPointer.heroPromoSlide
             })
-            .catch(() => {});
-          return;
-        }
-        if (parsed && typeof parsed.categoryOverrides === "object" && parsed.categoryOverrides) {
-          this.adminCategoryOverrides = parsed.categoryOverrides;
-          this._hasCachedOverrides = true;
-        }
-        if (parsed && typeof parsed.questionOverrides === "object" && parsed.questionOverrides) {
-          this.adminQuestionOverrides = parsed.questionOverrides;
-          this._hasCachedOverrides = true;
-        }
-        if (parsed && typeof parsed.heroPromoSlide === "object" && parsed.heroPromoSlide) {
-          this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
+          );
+          return { ok: true, storage: "localstorage" };
+        } catch (_err) {}
+      }
+      try {
+        localStorage.setItem(LIVE_OVERRIDES_CACHE_KEY, JSON.stringify(metaPointer));
+      } catch (_e2) {}
+      return { ok: false, storage: "none" };
+    }
+
+    _loadCachedLiveOverrides() {
+      // 1) قراءة المؤشر الخفيف من localStorage (للشريحة الترويجية وترحيل الكاش القديم إن وُجد)
+      let legacyLocalPayload = null;
+      try {
+        const raw = localStorage.getItem(LIVE_OVERRIDES_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            if (parsed.heroPromoSlide && typeof parsed.heroPromoSlide === "object") {
+              this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
+            }
+            if (parsed._storedInIdb !== true) {
+              legacyLocalPayload = parsed;
+              if (parsed.categoryOverrides && typeof parsed.categoryOverrides === "object") {
+                this.adminCategoryOverrides = parsed.categoryOverrides;
+                this._hasCachedOverrides = true;
+              }
+              if (parsed.questionOverrides && typeof parsed.questionOverrides === "object") {
+                this.adminQuestionOverrides = parsed.questionOverrides;
+                this._hasCachedOverrides = true;
+              }
+            }
+          }
         }
       } catch (_err) {}
+
+      // 2) القراءة الموحّدة من IndexedDB (المصدر الأساسي لجميع الشاشات) + ترحيل أي كاش localStorage قديم تلقائياً
+      this._idbHydrationPromise = idbGetOverrides("liveOverridesPayload")
+        .then((idbData) => {
+          if (idbData && typeof idbData === "object") {
+            if (idbData.categoryOverrides && typeof idbData.categoryOverrides === "object") {
+              this.adminCategoryOverrides = idbData.categoryOverrides;
+            }
+            if (idbData.questionOverrides && typeof idbData.questionOverrides === "object") {
+              this.adminQuestionOverrides = idbData.questionOverrides;
+            }
+            this._hasCachedOverrides = true;
+            this._emit("liveOverrides", {
+              categoryOverrides: this.adminCategoryOverrides,
+              questionOverrides: this.adminQuestionOverrides
+            });
+            if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+              try {
+                window.SeenJeemHostBridge.refreshCustomPacks();
+              } catch (_e) {}
+            }
+          } else if (legacyLocalPayload) {
+            // ترحيل الكاش القديم من localStorage إلى IndexedDB لتفريغ حصة 5MB
+            this.writeBankOverridesCache({
+              bankVersion: legacyLocalPayload.bankVersion || this.bankVersion || 0,
+              categoryOverrides: legacyLocalPayload.categoryOverrides || {},
+              questionOverrides: legacyLocalPayload.questionOverrides || {},
+              heroPromoSlide: this.heroPromoSlide || {},
+              syncedAt: legacyLocalPayload.syncedAt || Date.now()
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {});
     }
 
     _saveCachedLiveOverrides() {
-      const payload = {
+      this._hasCachedOverrides = true;
+      this.writeBankOverridesCache({
         bankVersion: this.bankVersion || 0,
         categoryOverrides: this.adminCategoryOverrides || {},
         questionOverrides: this.adminQuestionOverrides || {},
         heroPromoSlide: this.heroPromoSlide || {},
         syncedAt: Date.now()
-      };
-      this._hasCachedOverrides = true;
-      try {
-        localStorage.setItem(LIVE_OVERRIDES_CACHE_KEY, JSON.stringify(payload));
-      } catch (_err) {
-        // إذا تجاوز حجم التعديلات سعة localStorage نحفظها في IndexedDB ونترك مؤشراً خفيفاً في localStorage
-        idbSetOverrides("liveOverridesPayload", {
-          bankVersion: payload.bankVersion,
-          categoryOverrides: payload.categoryOverrides,
-          questionOverrides: payload.questionOverrides,
-          syncedAt: payload.syncedAt
-        }).catch(() => {});
-        try {
-          localStorage.setItem(
-            LIVE_OVERRIDES_CACHE_KEY,
-            JSON.stringify({
-              _storedInIdb: true,
-              bankVersion: payload.bankVersion,
-              heroPromoSlide: payload.heroPromoSlide,
-              syncedAt: payload.syncedAt
-            })
-          );
-        } catch (_e2) {}
-      }
+      }).catch(() => {});
     }
 
     _loadLocalCredits() {
@@ -1108,6 +1173,8 @@
           onValue(
             ref(db, "config/bankVersion"),
             (snap) => {
+              // منع إعادة الجلب التلقائي للبنك الكامل أثناء قيام الأدمن بالرفع أو تحديث bankVersion
+              if (this._isAdminUploading) return;
               const rawVal = snap.val();
               const remoteVer = Number.isFinite(Number(rawVal)) && Number(rawVal) > 0 ? Math.floor(Number(rawVal)) : 0;
               const localVer = this._loadLocalBankVersion();
@@ -2735,7 +2802,16 @@
      * رفع الفروقات فقط (Diff) إلى Firebase Realtime Database على دفعات صغيرة (50-100 عنصر لكل دفعة)
      * باستخدام update() مع شريط تقدّم وتحديث config/bankVersion فور النجاح
      */
-    async publishSmartBankDiff(diff, { batchSize = DEFAULT_SYNC_BATCH_SIZE, onProgress = null, forceBumpVersion = false } = {}) {
+    async publishSmartBankDiff(
+      diff,
+      {
+        batchSize = DEFAULT_SYNC_BATCH_SIZE,
+        onProgress = null,
+        forceBumpVersion = false,
+        onBeforeBumpVersion = null,
+        skipHostRefresh = false
+      } = {}
+    ) {
       this._assertAdmin();
       if (!diff || typeof diff !== "object") {
         throw new Error("لا توجد بيانات فروقات صالحة للرفع.");
@@ -2747,6 +2823,7 @@
       const catKeys = Object.keys(catUpdates);
       const qKeys = Object.keys(qUpdates);
       const totalItems = catKeys.length + qKeys.length;
+      const finalSummary = diff.summary && typeof diff.summary === "object" ? { ...diff.summary } : null;
 
       const emitProgress = (info) => {
         if (typeof onProgress === "function") {
@@ -2763,7 +2840,7 @@
           bankVersion: this.bankVersion || 0,
           totalBatches: 0,
           totalUploadedItems: 0,
-          summary: diff.summary
+          summary: finalSummary
         };
       }
 
@@ -2785,27 +2862,16 @@
         );
       }
 
-      const catBatches = [];
-      for (let i = 0; i < catKeys.length; i += safeBatchSize) {
-        const chunk = {};
-        catKeys.slice(i, i + safeBatchSize).forEach((k) => {
-          chunk[k] = catUpdates[k];
-        });
-        catBatches.push(chunk);
-      }
-
-      const qBatches = [];
-      for (let i = 0; i < qKeys.length; i += safeBatchSize) {
-        const chunk = {};
-        qKeys.slice(i, i + safeBatchSize).forEach((k) => {
-          chunk[k] = qUpdates[k];
-        });
-        qBatches.push(chunk);
-      }
-
-      const totalBatches = catBatches.length + qBatches.length;
+      const catBatchCount = Math.ceil(catKeys.length / safeBatchSize);
+      const qBatchCount = Math.ceil(qKeys.length / safeBatchSize);
+      const totalBatches = catBatchCount + qBatchCount;
       let completedBatches = 0;
       let completedItems = 0;
+
+      const shouldEmitBatchProgress = () =>
+        completedBatches === 1 || completedBatches === totalBatches || completedBatches % 3 === 0;
+
+      this._isAdminUploading = true;
 
       emitProgress({
         phase: "starting",
@@ -2818,59 +2884,91 @@
       });
 
       try {
-        // 1) رفع الفئات المعدّلة أو الجديدة على دفعات
-        for (let bIdx = 0; bIdx < catBatches.length; bIdx++) {
-          const batchPayload = catBatches[bIdx];
-          const batchCount = Object.keys(batchPayload).length;
+        // 1) رفع الفئات المعدّلة أو الجديدة على دفعات مباشرة دون مضاعفة الكائنات في الذاكرة
+        for (let offset = 0; offset < catKeys.length; offset += safeBatchSize) {
+          const sliceKeys = catKeys.slice(offset, offset + safeBatchSize);
+          const batchPayload = {};
+          for (let j = 0; j < sliceKeys.length; j++) {
+            const k = sliceKeys[j];
+            batchPayload[k] = catUpdates[k];
+          }
+          const batchCount = sliceKeys.length;
           await sdk.dbMod.update(sdk.dbMod.ref(db, "admin/categoryOverrides"), batchPayload);
-          Object.keys(batchPayload).forEach((k) => {
+          for (let j = 0; j < sliceKeys.length; j++) {
+            const k = sliceKeys[j];
             if (batchPayload[k] === null) {
               delete this.adminCategoryOverrides[k];
             } else {
               this.adminCategoryOverrides[k] = batchPayload[k];
             }
-          });
+            delete catUpdates[k];
+          }
           completedBatches++;
           completedItems += batchCount;
-          const percent = Math.min(92, Math.max(5, Math.round((completedItems / Math.max(1, totalItems)) * 90)));
-          emitProgress({
-            phase: "categories",
-            completedItems,
-            totalItems,
-            completedBatches,
-            totalBatches,
-            percent,
-            label: `📂 جاري رفع الفئات (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
-          });
+          if (shouldEmitBatchProgress()) {
+            const percent = Math.min(92, Math.max(5, Math.round((completedItems / Math.max(1, totalItems)) * 90)));
+            emitProgress({
+              phase: "categories",
+              completedItems,
+              totalItems,
+              completedBatches,
+              totalBatches,
+              percent,
+              label: `📂 جاري رفع الفئات (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
+            });
+          }
         }
 
-        // 2) رفع الأسئلة المعدّلة أو الجديدة على دفعات
-        for (let bIdx = 0; bIdx < qBatches.length; bIdx++) {
-          const batchPayload = qBatches[bIdx];
-          const batchCount = Object.keys(batchPayload).length;
+        // 2) رفع الأسئلة المعدّلة أو الجديدة على دفعات مع تحديث شريط التقدّم كل 3 دفعات (والأولى والأخيرة)
+        for (let offset = 0; offset < qKeys.length; offset += safeBatchSize) {
+          const sliceKeys = qKeys.slice(offset, offset + safeBatchSize);
+          const batchPayload = {};
+          for (let j = 0; j < sliceKeys.length; j++) {
+            const k = sliceKeys[j];
+            batchPayload[k] = qUpdates[k];
+          }
+          const batchCount = sliceKeys.length;
           await sdk.dbMod.update(sdk.dbMod.ref(db, "admin/questionOverrides"), batchPayload);
-          Object.keys(batchPayload).forEach((k) => {
+          for (let j = 0; j < sliceKeys.length; j++) {
+            const k = sliceKeys[j];
             if (batchPayload[k] === null) {
               delete this.adminQuestionOverrides[k];
             } else {
               this.adminQuestionOverrides[k] = batchPayload[k];
             }
-          });
+            delete qUpdates[k];
+          }
           completedBatches++;
           completedItems += batchCount;
-          const percent = Math.min(94, Math.max(8, Math.round((completedItems / Math.max(1, totalItems)) * 92)));
-          emitProgress({
-            phase: "questions",
-            completedItems,
-            totalItems,
-            completedBatches,
-            totalBatches,
-            percent,
-            label: `📝 جاري رفع الأسئلة (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
-          });
+          if (shouldEmitBatchProgress()) {
+            const percent = Math.min(94, Math.max(8, Math.round((completedItems / Math.max(1, totalItems)) * 92)));
+            emitProgress({
+              phase: "questions",
+              completedItems,
+              totalItems,
+              completedBatches,
+              totalBatches,
+              percent,
+              label: `📝 جاري رفع الأسئلة (دفعة ${completedBatches} من ${totalBatches} — ${completedItems} / ${totalItems} عنصر)...`
+            });
+          }
         }
 
-        // 3) تحديث config/bankVersion فوراً لكسر الكاش عند جميع اللاعبين
+        // 3) تفريغ جميع المراجع الثقيلة قبل تحديث config/bankVersion ومنح المتصفح فرصة لتحرير الذاكرة
+        catKeys.length = 0;
+        qKeys.length = 0;
+        try {
+          diff.categoryUpdates = null;
+          diff.questionUpdates = null;
+        } catch (_e) {}
+        if (typeof onBeforeBumpVersion === "function") {
+          try {
+            onBeforeBumpVersion();
+          } catch (_e2) {}
+        }
+        await new Promise((r) => setTimeout(r, 0));
+
+        // 4) تحديث config/bankVersion فوراً لكسر الكاش عند جميع اللاعبين
         emitProgress({
           phase: "version",
           completedItems: totalItems,
@@ -2881,9 +2979,18 @@
           label: "🚀 جاري تحديث إصدار البنك (config/bankVersion) لإجبار التحديث لدى جميع اللاعبين..."
         });
 
+        const prevBankVersion = this._loadLocalBankVersion();
         const newBankVersion = Date.now();
-        await sdk.dbMod.set(sdk.dbMod.ref(db, "config/bankVersion"), newBankVersion);
+        // حفظ الإصدار محلياً قبل set() لمنع مستمع onValue المحلي من سحب 33,000 سؤال تلقائياً على جهاز الأدمن
         this._saveLocalBankVersion(newBankVersion);
+        try {
+          await sdk.dbMod.set(sdk.dbMod.ref(db, "config/bankVersion"), newBankVersion);
+        } catch (verErr) {
+          this._saveLocalBankVersion(prevBankVersion);
+          throw verErr;
+        }
+
+        // حفظ الكاش الموحّد في IndexedDB بدون تجميد localStorage
         this._saveCachedLiveOverrides();
 
         // تحديث dataVersion كذلك للتوافق مع النظام السابق
@@ -2893,27 +3000,29 @@
           } catch (_e) {}
         }
 
-        this._emit("liveOverrides", {
-          categoryOverrides: this.adminCategoryOverrides,
-          questionOverrides: this.adminQuestionOverrides,
-          bankVersion: newBankVersion
-        });
-        this._emit("bankVersion", {
-          version: newBankVersion,
-          updated: true,
-          notifyPlayer: false,
-          source: "admin-smart-diff"
-        });
+        if (!skipHostRefresh) {
+          this._emit("liveOverrides", {
+            categoryOverrides: this.adminCategoryOverrides,
+            questionOverrides: this.adminQuestionOverrides,
+            bankVersion: newBankVersion
+          });
+          this._emit("bankVersion", {
+            version: newBankVersion,
+            updated: true,
+            notifyPlayer: false,
+            source: "admin-smart-diff"
+          });
 
-        if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
-          try {
-            window.SeenJeemCategoryBrowser.clearCoverCache();
-          } catch (_e) {}
-        }
-        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
-          try {
-            window.SeenJeemHostBridge.refreshCustomPacks();
-          } catch (_err) {}
+          if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+            try {
+              window.SeenJeemCategoryBrowser.clearCoverCache();
+            } catch (_e) {}
+          }
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+            try {
+              window.SeenJeemHostBridge.refreshCustomPacks();
+            } catch (_err) {}
+          }
         }
 
         emitProgress({
@@ -2932,10 +3041,12 @@
           bankVersion: newBankVersion,
           totalBatches,
           totalUploadedItems: totalItems,
-          summary: diff.summary
+          summary: finalSummary
         };
       } catch (err) {
         throw new Error(formatFirebaseSyncError(err));
+      } finally {
+        this._isAdminUploading = false;
       }
     }
 
@@ -3072,7 +3183,14 @@
       return { ok: true };
     }
 
-    async batchSaveAdminOverrides({ categoryUpdates = {}, questionUpdates = {}, bumpVersion = true, onProgress = null } = {}) {
+    async batchSaveAdminOverrides({
+      categoryUpdates = {},
+      questionUpdates = {},
+      bumpVersion = true,
+      onProgress = null,
+      onBeforeBumpVersion = null,
+      skipHostRefresh = false
+    } = {}) {
       this._assertAdmin();
       const diff = {
         categoryUpdates: categoryUpdates && typeof categoryUpdates === "object" ? categoryUpdates : {},
@@ -3085,6 +3203,8 @@
       return this.publishSmartBankDiff(diff, {
         batchSize: 75,
         onProgress,
+        onBeforeBumpVersion,
+        skipHostRefresh,
         forceBumpVersion: Boolean(bumpVersion)
       });
     }

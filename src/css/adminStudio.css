@@ -1141,6 +1141,50 @@
 
 /* الدمج الذكي وتقرير التطابق */
 .aqs-import-file-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.aqs-file-preview-card {
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.88);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aqs-file-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aqs-file-preview-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #f8fafc;
+  font-size: 0.86rem;
+}
+
+.aqs-file-preview-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(2, 6, 23, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  max-height: 155px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+}
 .aqs-import-mode-box {
   margin-top: 12px;
   display: flex;

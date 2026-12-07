@@ -3496,7 +3496,12 @@
       0
     );
     if (sheetsCats.length === 0 && baseQCount < 500) {
-      if (sanitizer && typeof sanitizer.loadCachedSheetsBank === "function") {
+      if (sanitizer && typeof sanitizer.loadCachedSheetsBankAsync === "function") {
+        const cached = await sanitizer.loadCachedSheetsBankAsync();
+        if (cached && Array.isArray(cached.categories) && cached.categories.length > 0) {
+          sheetsCats = cached.categories;
+        }
+      } else if (sanitizer && typeof sanitizer.loadCachedSheetsBank === "function") {
         const cached = sanitizer.loadCachedSheetsBank();
         if (cached && Array.isArray(cached.categories) && cached.categories.length > 0) {
           sheetsCats = cached.categories;
@@ -18278,13 +18283,26 @@
       ]
     };
 
-    // 2) الإقلاع الفوري من الكاش المحلي المنقّى إن وُجد (Stale-While-Revalidate)
+    // 2) الإقلاع الفوري من الكاش المحلي المنقّى إن وُجد (IndexedDB الموحّد + fallback)
     const cachedSheets = sanitizer.loadCachedSheetsBank();
     if (cachedSheets && cachedSheets.categories.length > 0) {
       state.sheetsCategories = cachedSheets.categories;
       state.sheetsDiagnostics = cachedSheets.diagnostics;
       state.lastSheetsSyncAt = cachedSheets.syncedAt;
       state.sheetsSourceState = "cache";
+    } else if (typeof sanitizer.loadCachedSheetsBankAsync === "function") {
+      sanitizer
+        .loadCachedSheetsBankAsync()
+        .then((idbCached) => {
+          if (idbCached && Array.isArray(idbCached.categories) && idbCached.categories.length > 0 && state.sheetsCategories.length === 0) {
+            state.sheetsCategories = idbCached.categories;
+            state.sheetsDiagnostics = idbCached.diagnostics;
+            state.lastSheetsSyncAt = idbCached.syncedAt;
+            state.sheetsSourceState = "cache";
+            rebuildMergedCategories();
+          }
+        })
+        .catch(() => {});
     }
 
     // 3) تهيئة قناة المزامنة الفورية وموجّه الصوت لوضع الشاشتين

@@ -1718,7 +1718,7 @@
     const updatedCategories = [];
     const addedItems = [];
     const updatedItems = [];
-    const skippedIdenticalItems = [];
+    let skippedIdenticalCount = 0;
     const invalidRows = [];
     const uploadedCatIds = new Set();
     const uploadedItemIdsByCat = new Map();
@@ -1812,15 +1812,15 @@
             };
             if (target) {
               if (target.wordA === cleanPair.wordA && target.wordB === cleanPair.wordB && target.pairCategoryId === cleanPair.pairCategoryId) {
-                skippedIdenticalItems.push({ catId: cid, item: cleanPair });
+                skippedIdenticalCount++;
               } else {
-                updatedItems.push({ catId: cid, item: cleanPair, prevItem: target });
+                updatedItems.push({ catId: cid, item: cleanPair });
               }
             } else if (!batchNormSet.has(normKey)) {
               batchNormSet.add(normKey);
               addedItems.push({ catId: cid, item: cleanPair });
             } else {
-              skippedIdenticalItems.push({ catId: cid, item: cleanPair });
+              skippedIdenticalCount++;
             }
             return;
           }
@@ -1844,15 +1844,15 @@
           uploadedIdsSet.add(target ? target.id : id);
           if (target) {
             if (normalizeArabic(target.word) === nk && target.word === wordText) {
-              skippedIdenticalItems.push({ catId: cid, item: { id: target.id, word: wordText } });
+              skippedIdenticalCount++;
             } else {
-              updatedItems.push({ catId: cid, item: { id: target.id, word: wordText }, prevItem: target });
+              updatedItems.push({ catId: cid, item: { id: target.id, word: wordText } });
             }
           } else if (!batchNormSet.has(nk)) {
             batchNormSet.add(nk);
             addedItems.push({ catId: cid, item: { id, word: wordText } });
           } else {
-            skippedIdenticalItems.push({ catId: cid, item: { id, word: wordText } });
+            skippedIdenticalCount++;
           }
           return;
         }
@@ -1884,15 +1884,15 @@
           const cleanFeud = { id: qid, pack: cid, categoryId: cid, question: qText, answers };
           if (target) {
             if (feudItemSignature(target) === feudItemSignature(cleanFeud)) {
-              skippedIdenticalItems.push({ catId: cid, item: cleanFeud });
+              skippedIdenticalCount++;
             } else {
-              updatedItems.push({ catId: cid, item: { ...cleanFeud, id: target.id }, prevItem: target });
+              updatedItems.push({ catId: cid, item: { ...cleanFeud, id: target.id } });
             }
           } else if (!batchNormSet.has(nk)) {
             batchNormSet.add(nk);
             addedItems.push({ catId: cid, item: cleanFeud });
           } else {
-            skippedIdenticalItems.push({ catId: cid, item: cleanFeud });
+            skippedIdenticalCount++;
           }
           return;
         }
@@ -1919,9 +1919,9 @@
             uploadedIdsSet.add(id);
             if (hit && hit.item) {
               if (hit.item.label === cleanRole.label && hit.item.icon === cleanRole.icon && hit.item.team === cleanRole.team && hit.item.description === cleanRole.description) {
-                skippedIdenticalItems.push({ catId: cid, item: cleanRole });
+                skippedIdenticalCount++;
               } else {
-                updatedItems.push({ catId: cid, item: cleanRole, prevItem: hit.item });
+                updatedItems.push({ catId: cid, item: cleanRole });
               }
             } else {
               addedItems.push({ catId: cid, item: cleanRole });
@@ -1948,9 +1948,9 @@
             uploadedIdsSet.add(id);
             if (hit && hit.item) {
               if (hit.item.title === cleanSc.title && hit.item.text === cleanSc.text && hit.item.phase === cleanSc.phase) {
-                skippedIdenticalItems.push({ catId: cid, item: cleanSc });
+                skippedIdenticalCount++;
               } else {
-                updatedItems.push({ catId: cid, item: cleanSc, prevItem: hit.item });
+                updatedItems.push({ catId: cid, item: cleanSc });
               }
             } else {
               addedItems.push({ catId: cid, item: cleanSc });
@@ -2028,15 +2028,15 @@
           const prevSig = standardItemSignature(target, cid);
           const nextSig = standardItemSignature(cleanQ, cid);
           if (prevSig === nextSig) {
-            skippedIdenticalItems.push({ catId: cid, item: cleanQ });
+            skippedIdenticalCount++;
           } else {
-            updatedItems.push({ catId: cid, item: cleanQ, prevItem: target });
+            updatedItems.push({ catId: cid, item: cleanQ });
           }
         } else if (!batchNormSet.has(nk)) {
           batchNormSet.add(nk);
           addedItems.push({ catId: cid, item: cleanQ });
         } else {
-          skippedIdenticalItems.push({ catId: cid, item: cleanQ });
+          skippedIdenticalCount++;
         }
       });
     });
@@ -2046,12 +2046,20 @@
     const replaceRemovedItems = [];
     current.categories.forEach((c) => {
       if (!uploadedCatIds.has(c.id)) {
-        replaceRemovedCategories.push(c);
+        replaceRemovedCategories.push({
+          id: c.id,
+          name: c.name,
+          description: c.description || "",
+          icon: c.icon || "",
+          color: c.color || "",
+          group: c.group || "",
+          coverPhoto: c.coverPhoto || ""
+        });
       } else {
         const keepIds = uploadedItemIdsByCat.get(c.id) || new Set();
         (c.questions || []).forEach((it) => {
           if (it && it.id && !keepIds.has(it.id)) {
-            replaceRemovedItems.push({ catId: c.id, item: it });
+            replaceRemovedItems.push({ catId: c.id, item: { id: it.id } });
           }
         });
       }
@@ -2064,24 +2072,45 @@
       updatedCategories,
       addedItems,
       updatedItems,
-      skippedIdenticalItems,
-      invalidRows,
+      skippedIdenticalCount,
+      skippedIdenticalItems: [],
+      invalidRows: invalidRows.slice(0, 100),
+      invalidRowsCount: invalidRows.length,
       replaceRemovedCategories,
       replaceRemovedItems,
       totalIncomingCategories: incomingCategories.length
     };
   }
 
-  async function executeGameSmartImport(gameId, analysis, { mode = "merge", onProgress = null } = {}) {
+  async function executeGameSmartImport(
+    gameId,
+    analysis,
+    { mode = "merge", onProgress = null, onBeforeBumpVersion = null, skipHostRefresh = false } = {}
+  ) {
     const platform = window.AlMaidanPlatform;
     const utils = window.AlMaidanPlatformUtils;
     if (!platform || typeof platform.batchSaveAdminOverrides !== "function") {
       throw new Error("خدمة المزامنة (AlMaidanPlatform) غير جاهزة.");
     }
     const game = STUDIO_GAME_MAP.get(gameId) || STUDIO_GAMES[0];
-    const current = loadGameCatalog(game.id);
+    let current = loadGameCatalog(game.id);
     const now = Date.now();
     const isReplace = mode === "replace";
+
+    // الاحتفاظ بأرقام الملخص النهائية فقط قبل تفريغ المصفوفات الثقيلة من الذاكرة
+    const finalSummary = {
+      newCategories: Array.isArray(analysis.newCategories) ? analysis.newCategories.length : 0,
+      updatedCategories: Array.isArray(analysis.updatedCategories) ? analysis.updatedCategories.length : 0,
+      addedItems: Array.isArray(analysis.addedItems) ? analysis.addedItems.length : 0,
+      updatedItems: Array.isArray(analysis.updatedItems) ? analysis.updatedItems.length : 0,
+      skippedItems: Number(
+        analysis.skippedIdenticalCount !== undefined
+          ? analysis.skippedIdenticalCount
+          : analysis.skippedIdenticalItems && analysis.skippedIdenticalItems.length
+            ? analysis.skippedIdenticalItems.length
+            : 0
+      )
+    };
 
     const categoryUpdates = {};
     const questionUpdates = {};
@@ -2212,21 +2241,42 @@
       });
     }
 
-    await platform.batchSaveAdminOverrides({
+    // تحرير نسخة الكتالوج المحلية قبل بدء الرفع الدفعي
+    current = null;
+
+    const releaseHeavyDiff = () => {
+      try {
+        if (analysis && typeof analysis === "object") {
+          if (Array.isArray(analysis.newCategories)) analysis.newCategories.length = 0;
+          if (Array.isArray(analysis.updatedCategories)) analysis.updatedCategories.length = 0;
+          if (Array.isArray(analysis.addedItems)) analysis.addedItems.length = 0;
+          if (Array.isArray(analysis.updatedItems)) analysis.updatedItems.length = 0;
+          if (Array.isArray(analysis.skippedIdenticalItems)) analysis.skippedIdenticalItems.length = 0;
+          if (Array.isArray(analysis.replaceRemovedCategories)) analysis.replaceRemovedCategories.length = 0;
+          if (Array.isArray(analysis.replaceRemovedItems)) analysis.replaceRemovedItems.length = 0;
+        }
+      } catch (_e) {}
+      if (typeof onBeforeBumpVersion === "function") {
+        try {
+          onBeforeBumpVersion();
+        } catch (_e2) {}
+      }
+    };
+
+    const batchRes = await platform.batchSaveAdminOverrides({
       categoryUpdates,
       questionUpdates,
       bumpVersion: true,
+      skipHostRefresh,
+      onBeforeBumpVersion: releaseHeavyDiff,
       onProgress
     });
 
     return {
       ok: true,
       mode: isReplace ? "replace" : "merge",
-      newCategories: analysis.newCategories.length,
-      updatedCategories: analysis.updatedCategories.length,
-      addedItems: analysis.addedItems.length,
-      updatedItems: analysis.updatedItems.length,
-      skippedItems: analysis.skippedIdenticalItems.length
+      bankVersion: batchRes && batchRes.bankVersion ? batchRes.bankVersion : 0,
+      ...finalSummary
     };
   }
 

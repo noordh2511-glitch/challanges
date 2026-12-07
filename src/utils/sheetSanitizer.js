@@ -1165,66 +1165,192 @@
     };
   }
 
+  const SHEETS_CACHE_IDB_NAME = "taaleelah_sheets_bank_cache_db_v1";
+  const SHEETS_CACHE_IDB_STORE = "kv";
+  const SHEETS_CACHE_IDB_KEY = "sheetsBankPayload";
+  let _pendingSheetsIdbWrite = null;
+
+  function openSheetsCacheIdb() {
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(SHEETS_CACHE_IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(SHEETS_CACHE_IDB_STORE)) {
+            db.createObjectStore(SHEETS_CACHE_IDB_STORE);
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = () => resolve(null);
+      } catch (_err) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbGetSheetsCache() {
+    const db = await openSheetsCacheIdb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(SHEETS_CACHE_IDB_STORE, "readonly");
+        const req = tx.objectStore(SHEETS_CACHE_IDB_STORE).get(SHEETS_CACHE_IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_err) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbSetSheetsCache(value) {
+    const db = await openSheetsCacheIdb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(SHEETS_CACHE_IDB_STORE, "readwrite");
+        tx.objectStore(SHEETS_CACHE_IDB_STORE).put(value, SHEETS_CACHE_IDB_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_err) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function idbDeleteSheetsCache() {
+    const db = await openSheetsCacheIdb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(SHEETS_CACHE_IDB_STORE, "readwrite");
+        tx.objectStore(SHEETS_CACHE_IDB_STORE).delete(SHEETS_CACHE_IDB_KEY);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_err) {
+        resolve(false);
+      }
+    });
+  }
+
+  function hydrateValidatedSheetsCache(parsed) {
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      parsed.schemaVersion !== CACHE_SCHEMA_VERSION ||
+      !Array.isArray(parsed.categories)
+    ) {
+      return null;
+    }
+    const syncedAt = Number(parsed.syncedAt);
+    const revalidated = sanitizeCategoriesTree(parsed.categories, {
+      allowLegacyLocalVisuals: false
+    });
+    return {
+      syncedAt: Number.isFinite(syncedAt) && syncedAt > 0 ? syncedAt : null,
+      categories: revalidated.categories,
+      diagnostics: parsed.diagnostics && typeof parsed.diagnostics === "object"
+        ? {
+            totalRawRows: Number(parsed.diagnostics.totalRawRows) || 0,
+            validQuestionsCount: Number(parsed.diagnostics.validQuestionsCount) || revalidated.diagnostics.validQuestionsCount,
+            cleanedRowsCount: Number(parsed.diagnostics.cleanedRowsCount) || 0,
+            rejectedRowsCount: Number(parsed.diagnostics.rejectedRowsCount) || 0,
+            duplicateCount: Number(parsed.diagnostics.duplicateCount) || 0,
+            duplicateIds: Array.isArray(parsed.diagnostics.duplicateIds)
+              ? parsed.diagnostics.duplicateIds.slice(0, 50)
+              : []
+          }
+        : revalidated.diagnostics
+    };
+  }
+
   /**
-   * تحميل آخر نسخة صالحة ومنقّاة من الشيت من الكاش المحلي (Stale-While-Revalidate)
+   * تحميل الكاش المتزامن (يرحّل أي كاش localStorage قديم تلقائياً إلى IndexedDB)
    */
   function loadCachedSheetsBank() {
     try {
       const raw = localStorage.getItem(CACHE_STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        parsed.schemaVersion !== CACHE_SCHEMA_VERSION ||
-        !Array.isArray(parsed.categories)
-      ) {
+      if (!parsed || typeof parsed !== "object" || parsed._storedInIdb === true) {
         return null;
       }
-      const syncedAt = Number(parsed.syncedAt);
-      // إعادة التحقق السريع من نظافة الكاش عند قراءته
-      const revalidated = sanitizeCategoriesTree(parsed.categories, {
-        allowLegacyLocalVisuals: false
-      });
-      return {
-        syncedAt: Number.isFinite(syncedAt) && syncedAt > 0 ? syncedAt : null,
-        categories: revalidated.categories,
-        diagnostics: parsed.diagnostics && typeof parsed.diagnostics === "object"
-          ? {
-              totalRawRows: Number(parsed.diagnostics.totalRawRows) || 0,
-              validQuestionsCount: Number(parsed.diagnostics.validQuestionsCount) || revalidated.diagnostics.validQuestionsCount,
-              cleanedRowsCount: Number(parsed.diagnostics.cleanedRowsCount) || 0,
-              rejectedRowsCount: Number(parsed.diagnostics.rejectedRowsCount) || 0,
-              duplicateCount: Number(parsed.diagnostics.duplicateCount) || 0,
-              duplicateIds: Array.isArray(parsed.diagnostics.duplicateIds)
-                ? parsed.diagnostics.duplicateIds.slice(0, 50)
-                : []
+      const hydrated = hydrateValidatedSheetsCache(parsed);
+      if (hydrated) {
+        idbSetSheetsCache(parsed)
+          .then((saved) => {
+            if (saved) {
+              try {
+                localStorage.setItem(
+                  CACHE_STORAGE_KEY,
+                  JSON.stringify({ _storedInIdb: true, schemaVersion: CACHE_SCHEMA_VERSION, syncedAt: hydrated.syncedAt })
+                );
+              } catch (_e) {}
             }
-          : revalidated.diagnostics
-      };
+          })
+          .catch(() => {});
+      }
+      return hydrated;
     } catch (_err) {
       return null;
     }
   }
 
   /**
-   * حفظ النسخة الصالحة والمنقّاة من الشيت في الكاش المحلي
+   * القراءة الموحّدة من IndexedDB (مع fallback آمن من localStorage)
+   */
+  async function loadCachedSheetsBankAsync() {
+    if (_pendingSheetsIdbWrite) {
+      try {
+        await _pendingSheetsIdbWrite;
+      } catch (_e) {}
+    }
+    try {
+      const idbParsed = await idbGetSheetsCache();
+      if (idbParsed) {
+        return hydrateValidatedSheetsCache(idbParsed);
+      }
+    } catch (_err) {}
+    return loadCachedSheetsBank();
+  }
+
+  /**
+   * حفظ النسخة الصالحة والمنقّاة من الشيت في IndexedDB مباشرة (تجنباً لحد 5MB في localStorage)
    */
   function saveCachedSheetsBank(categories, diagnostics, syncedAt = Date.now()) {
+    const payload = {
+      schemaVersion: CACHE_SCHEMA_VERSION,
+      syncedAt,
+      categories: Array.isArray(categories) ? categories : [],
+      diagnostics: diagnostics
+        ? {
+            ...diagnostics,
+            duplicateIds: Array.isArray(diagnostics.duplicateIds)
+              ? diagnostics.duplicateIds.slice(0, 50)
+              : []
+          }
+        : null
+    };
+
+    if (typeof indexedDB !== "undefined") {
+      _pendingSheetsIdbWrite = idbSetSheetsCache(payload)
+        .then((saved) => {
+          if (saved) {
+            try {
+              localStorage.setItem(
+                CACHE_STORAGE_KEY,
+                JSON.stringify({ _storedInIdb: true, schemaVersion: CACHE_SCHEMA_VERSION, syncedAt })
+              );
+            } catch (_e) {}
+          }
+          return saved;
+        })
+        .catch(() => false);
+      return true;
+    }
+
     try {
-      const payload = {
-        schemaVersion: CACHE_SCHEMA_VERSION,
-        syncedAt,
-        categories: Array.isArray(categories) ? categories : [],
-        diagnostics: diagnostics
-          ? {
-              ...diagnostics,
-              duplicateIds: Array.isArray(diagnostics.duplicateIds)
-                ? diagnostics.duplicateIds.slice(0, 50)
-                : []
-            }
-          : null
-      };
       localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(payload));
       return true;
     } catch (_err) {
@@ -1233,6 +1359,7 @@
   }
 
   function clearCachedSheetsBank() {
+    idbDeleteSheetsCache().catch(() => {});
     try {
       localStorage.removeItem(CACHE_STORAGE_KEY);
       return true;
@@ -1254,6 +1381,7 @@
     sanitizeCategoriesTree,
     sanitizeSheetsCsvToCategories,
     loadCachedSheetsBank,
+    loadCachedSheetsBankAsync,
     saveCachedSheetsBank,
     clearCachedSheetsBank
   };

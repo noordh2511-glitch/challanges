@@ -1844,6 +1844,13 @@
                          : `تم النشر لجميع اللاعبين بنجاح (إصدار #${escapeHtml(String(pubRes.bankVersion))}) — سيقوم التطبيق تلقائياً بكسر الكاش وتحديث الأسئلة عند فتح اللعبة أو قبل بدء الجولة.`
                      }
                    </div>
+                   ${
+                     !pubRes.noChanges
+                       ? `<div style="margin-top:12px;">
+                            <button type="button" id="cap-banksync-btn-refresh-cats" class="btn btn-primary btn-sm">🔄 تحديث قائمة الفئات</button>
+                          </div>`
+                       : ""
+                   }
                  </div>`
               : ""
           }
@@ -2002,24 +2009,42 @@
         this._render();
       });
 
+      this._el.querySelector("#cap-banksync-btn-refresh-cats")?.addEventListener("click", () => {
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+          try {
+            window.SeenJeemHostBridge.refreshCustomPacks();
+          } catch (_e) {}
+        }
+        this._official = collectOfficialCategoriesSnapshot();
+        showToast("🔄 تم تحديث قائمة الفئات بنجاح!", "success");
+        this._render();
+      });
+
       this._el.querySelector("#cap-banksync-btn-publish")?.addEventListener("click", async () => {
         if (!bs.diff || bs.uploading) return;
+        const diffRef = bs.diff;
+        const finalSummary = diffRef.summary ? { ...diffRef.summary } : {};
         bs.uploading = true;
         bs.error = "";
         bs.publishResult = null;
         bs.progress = {
           percent: 3,
           completedItems: 0,
-          totalItems: bs.diff.summary.totalUploadItems,
+          totalItems: finalSummary.totalUploadItems || 0,
           completedBatches: 0,
-          totalBatches: Math.max(1, Math.ceil(bs.diff.summary.totalUploadItems / 75)),
+          totalBatches: Math.max(1, Math.ceil((finalSummary.totalUploadItems || 0) / 75)),
           label: "⏳ جاري الاتصال بـ Firebase وبدء رفع الفروقات..."
         };
         this._render();
 
         try {
-          const res = await p.publishSmartBankDiff(bs.diff, {
+          const res = await p.publishSmartBankDiff(diffRef, {
             batchSize: 75,
+            skipHostRefresh: true,
+            onBeforeBumpVersion: () => {
+              // تفريغ مصفوفات الـ diff الثقيلة من الذاكرة قبل تحديث config/bankVersion
+              bs.diff = null;
+            },
             onProgress: (prog) => {
               bs.progress = prog;
               // تحديث شريط التقدّم مباشرة في الـ DOM بسلاسة دون إعادة رسم كامل الصفحة
@@ -2041,10 +2066,10 @@
           bs.progress = null;
           bs.publishResult = {
             ...res,
+            summary: res.summary || finalSummary,
             fileNames: bs.fileNames,
             publishedAt: Date.now()
           };
-          this._official = collectOfficialCategoriesSnapshot();
           showToast(
             res.noChanges
               ? "✅ لا توجد فروقات للرفع — البنك محدّث بالفعل."

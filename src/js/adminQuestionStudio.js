@@ -313,12 +313,15 @@
 
       // حالة محرك الرفع والدمج الذكي (Smart Upsert & Merge)
       this._importModalOpen = false;
-      this._importRawText = "";
-      this._importFileName = "";
+      this._uploadedFileDataRef = { current: null }; // مرجع خارج DOM لتفادي انهيار Chrome OOM مع الملفات الضخمة (24MB+)
+      this._uploadedFileMeta = null; // { name, sizeBytes, sizeMB, previewText, truncated }
+      this._importManualText = ""; // للصق اليدوي الصغير في textarea فقط
       this._importAnalysis = null;
       this._importMode = "merge"; // merge | replace
       this._importReplaceConfirmed = false;
       this._importProgress = null;
+      this._isUploading = false;
+      this._needsManualRefresh = false;
 
       // نوافذ منبثقة داخلية
       this._catModal = null;
@@ -492,6 +495,10 @@
     }
 
     onBankUpdated() {
+      // منع إعادة جلب وتحميل آلاف الأسئلة تلقائياً أثناء عملية الرفع أو مباشرة بعد تحديث bankVersion داخل صفحة الأدمن
+      if (this._isUploading || this._syncState === "saving" || this._needsManualRefresh) {
+        return;
+      }
       const prevCount = this._catalog.length;
       this._reloadActiveData();
       if (!this._open || !this._el) return;
@@ -503,6 +510,19 @@
       if (!isTyping || this._catalog.length !== prevCount) {
         this._render();
       }
+    }
+
+    _manualRefreshCategoriesList() {
+      this._needsManualRefresh = false;
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        try {
+          window.SeenJeemHostBridge.refreshCustomPacks();
+        } catch (_e) {}
+      }
+      this._reloadActiveData();
+      this._setBanner("success", "🔄 تم تحديث قائمة الفئات والأسئلة بنجاح.");
+      showToast("🔄 تم تحديث قائمة الفئات بنجاح", "success");
+      this._render();
     }
 
     _reloadActiveData() {
@@ -641,6 +661,13 @@
     /* =========================================================
        محرك الرفع والدمج الذكي (Smart Upsert & Merge)
        ========================================================= */
+    _clearUploadedFileRef() {
+      this._uploadedFileDataRef.current = null;
+      this._uploadedFileMeta = null;
+      this._importAnalysis = null;
+      this._importReplaceConfirmed = false;
+    }
+
     _openImportModal({ skipRender = false } = {}) {
       this._importModalOpen = true;
       this._importAnalysis = null;
@@ -655,13 +682,25 @@
       if (!ad) return;
       try {
         const selectedCat = this._viewLevel === "category" ? this._getSelectedCategory() : null;
-        const analysis = ad.analyzeGameSmartImport(this._activeGameId, this._importRawText, { selectedCat });
+        // القراءة أولاً من مرجع الملف المرفوع (خارج DOM)، وإذا كان فارغاً نقرأ من نص اللصق اليدوي
+        const sourceText =
+          typeof this._uploadedFileDataRef.current === "string" && this._uploadedFileDataRef.current.trim()
+            ? this._uploadedFileDataRef.current
+            : this._importManualText;
+        const analysis = ad.analyzeGameSmartImport(this._activeGameId, sourceText, { selectedCat });
         this._importAnalysis = analysis;
         this._importMode = "merge";
         this._importReplaceConfirmed = false;
+        const skippedCount = Number(
+          analysis.skippedIdenticalCount !== undefined
+            ? analysis.skippedIdenticalCount
+            : analysis.skippedIdenticalItems && analysis.skippedIdenticalItems.length
+              ? analysis.skippedIdenticalItems.length
+              : 0
+        );
         this._setBanner(
           "info",
-          `🔍 اكتمل تحليل الملف: +${analysis.addedItems.length} جديد • ✏️ ${analysis.updatedItems.length} تحديث • ⏭️ ${analysis.skippedIdenticalItems.length} متطابق (سيُتخطى).`
+          `🔍 اكتمل تحليل الملف: +${analysis.addedItems.length} جديد • ✏️ ${analysis.updatedItems.length} تحديث • ⏭️ ${skippedCount} متطابق (سيُتخطى).`
         );
       } catch (err) {
         this._importAnalysis = null;
@@ -671,7 +710,7 @@
     }
 
     async _executeSmartImport() {
-      if (!isAdmin() || !this._importAnalysis) return;
+      if (!isAdmin() || !this._importAnalysis || this._isUploading) return;
       const ad = getAdapters();
       if (!ad) return;
       const a = this._importAnalysis;
@@ -689,11 +728,22 @@
         if (!ok) return;
       }
 
+      // الاحتفاظ بأرقام الملخص النهائية فقط قبل تفريغ المراجع الثقيلة من الذاكرة
+      const addedCount = a.addedItems.length;
+      const updatedCount = a.updatedItems.length;
+      const skippedCount = Number(
+        a.skippedIdenticalCount !== undefined
+          ? a.skippedIdenticalCount
+          : a.skippedIdenticalItems && a.skippedIdenticalItems.length
+            ? a.skippedIdenticalItems.length
+            : 0
+      );
+
       const totalChanges =
         a.newCategories.length +
         a.updatedCategories.length +
-        a.addedItems.length +
-        a.updatedItems.length +
+        addedCount +
+        updatedCount +
         (isReplace ? a.replaceRemovedCategories.length + a.replaceRemovedItems.length : 0);
 
       if (totalChanges === 0) {
@@ -702,13 +752,24 @@
         return;
       }
 
+      // تحرير نص الملف الخام فوراً قبل بدء الرفع لأن الفروقات جاهزة داخل analysis
+      this._uploadedFileDataRef.current = null;
+      this._isUploading = true;
       this._syncState = "saving";
       this._importProgress = { percent: 8, label: "⏳ جاري الدمج والنشر الفوري في Firebase..." };
       this._render();
 
       try {
-        const res = await ad.executeGameSmartImport(this._activeGameId, a, {
+        await ad.executeGameSmartImport(this._activeGameId, a, {
           mode: isReplace ? "replace" : "merge",
+          skipHostRefresh: true,
+          onBeforeBumpVersion: () => {
+            // تفريغ جميع المراجع الثقيلة ومصفوفات الـ diff من الذاكرة قبل تحديث config/bankVersion
+            this._uploadedFileDataRef.current = null;
+            this._uploadedFileMeta = null;
+            this._importManualText = "";
+            this._importAnalysis = null;
+          },
           onProgress: (info) => {
             this._importProgress = { percent: info.percent || 50, label: info.label || "" };
             const bar = this._el && this._el.querySelector("#aqs-smart-import-bar");
@@ -717,17 +778,21 @@
             if (lbl) lbl.textContent = this._importProgress.label;
           }
         });
+        this._isUploading = false;
         this._syncState = "idle";
         this._importProgress = null;
         this._importAnalysis = null;
-        this._importRawText = "";
-        this._importFileName = "";
+        this._uploadedFileDataRef.current = null;
+        this._uploadedFileMeta = null;
+        this._importManualText = "";
         this._importModalOpen = false;
-        this._reloadActiveData();
-        const summaryMsg = `🚀 تم ${isReplace ? "الاستبدال الكامل" : "الدمج الذكي"} والنشر فوراً في Firebase: +${res.addedItems} جديد • ✏️ ${res.updatedItems} محدّث • ⏭️ ${res.skippedItems} متطابق تم تخطيه.`;
+        // لا نعيد جلب 33,000+ سؤال تلقائياً؛ نتيح للأدمن زر «تحديث قائمة الفئات» يدوياً عند الحاجة
+        this._needsManualRefresh = true;
+        const summaryMsg = `🚀 تم ${isReplace ? "الاستبدال الكامل" : "الدمج الذكي"} والنشر فوراً في Firebase: +${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق تم تخطيه.`;
         this._setBanner("success", summaryMsg);
         showToast("🚀 تم الدمج والنشر فوراً في Firebase!", "success");
       } catch (err) {
+        this._isUploading = false;
         this._syncState = "error";
         this._importProgress = null;
         this._setBanner("error", err && err.message ? err.message : "فشل الدمج والنشر في Firebase.");
@@ -1709,9 +1774,21 @@
             this._banner
               ? `<div class="aqs-banner is-${escapeHtml(this._banner.kind)}">
                   <span>${escapeHtml(this._banner.text)}</span>
-                  <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="dismiss-banner">إخفاء</button>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    ${
+                      this._needsManualRefresh
+                        ? `<button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" data-aqs-action="manual-refresh-catalog">🔄 تحديث قائمة الفئات</button>`
+                        : ""
+                    }
+                    <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="dismiss-banner">إخفاء</button>
+                  </div>
                 </div>`
-              : ""
+              : this._needsManualRefresh
+                ? `<div class="aqs-banner is-info">
+                    <span>✅ تم نشر التحديثات — يمكنك تحديث قائمة الفئات عند الحاجة.</span>
+                    <button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" data-aqs-action="manual-refresh-catalog">🔄 تحديث قائمة الفئات</button>
+                  </div>`
+                : ""
           }
 
           <main class="aqs-stage">
@@ -2653,12 +2730,22 @@
        ========================================================= */
     _renderSmartImportModal(game) {
       const a = this._importAnalysis;
+      const meta = this._uploadedFileMeta;
+      const skippedDisplayCount = a
+        ? Number(
+            a.skippedIdenticalCount !== undefined
+              ? a.skippedIdenticalCount
+              : a.skippedIdenticalItems && a.skippedIdenticalItems.length
+                ? a.skippedIdenticalItems.length
+                : 0
+          )
+        : 0;
       return `
         <div class="aqs-modal-backdrop" data-close-modal="import">
           <div class="aqs-modal-card aqs-parity-card" data-stop-prop="1">
             <div class="aqs-modal-head">
               <strong>📤 رفع وتحديث بالدمج الذكي — ${game.icon} ${escapeHtml(game.name)}</strong>
-              <button type="button" class="aqs-btn aqs-btn-xs" data-close-modal="import">✕ إغلاق</button>
+              <button type="button" class="aqs-btn aqs-btn-xs" data-close-modal="import" ${this._isUploading ? "disabled" : ""}>✕ إغلاق</button>
             </div>
             <div class="aqs-modal-body">
               <p class="aqs-hint-note" style="margin-top:0;">
@@ -2669,16 +2756,32 @@
               <div class="aqs-import-file-row">
                 <label class="aqs-btn aqs-btn-primary" style="cursor:pointer;">
                   📂 اختيار ملف من الجهاز (.json / .js)
-                  <input type="file" accept=".json,.js,application/json,text/javascript" hidden id="aqs-smart-file-input" />
+                  <input type="file" accept=".json,.js,application/json,text/javascript" hidden id="aqs-smart-file-input" ${this._isUploading ? "disabled" : ""} />
                 </label>
-                ${this._importFileName ? `<span class="aqs-badge aqs-badge-pub">📄 ${escapeHtml(this._importFileName)}</span>` : ""}
+                ${meta ? `<span class="aqs-badge aqs-badge-pub">📄 ${escapeHtml(meta.name)} (${escapeHtml(meta.sizeMB)} MB)</span>` : ""}
               </div>
 
-              <div class="aqs-field" style="margin-top:10px;">
-                <textarea id="aqs-smart-import-ta" class="aqs-textarea" style="min-height:150px;direction:ltr;text-align:left;font-family:monospace;font-size:0.8rem;" placeholder='{"categories": [{"id": "...", "name": "...", "questions": [...]}]}'>${escapeHtml(this._importRawText)}</textarea>
-              </div>
+              ${
+                meta
+                  ? `<div class="aqs-file-preview-card" style="margin-top:10px;">
+                      <div class="aqs-file-preview-head">
+                        <div class="aqs-file-preview-info">
+                          <strong>📄 ${escapeHtml(meta.name)}</strong>
+                          <span class="aqs-badge aqs-badge-pub">📦 ${escapeHtml(meta.sizeMB)} MB</span>
+                          <span class="aqs-hint-note" style="margin:0;">محفوظ بالذاكرة خارج DOM لحماية المتصفح من التجمّد</span>
+                        </div>
+                        <button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="clear-uploaded-file" ${this._isUploading ? "disabled" : ""}>
+                          ✕ إلغاء الملف والعودة للصق اليدوي
+                        </button>
+                      </div>
+                      <pre class="aqs-file-preview-snippet" dir="ltr">${escapeHtml(meta.previewText)}${meta.truncated ? "\n... (يتم عرض أول 500 حرف فقط كمعاينة خفيفة)" : ""}</pre>
+                    </div>`
+                  : `<div class="aqs-field" style="margin-top:10px;">
+                      <textarea id="aqs-smart-import-ta" class="aqs-textarea" style="min-height:150px;direction:ltr;text-align:left;font-family:monospace;font-size:0.8rem;" placeholder='{"categories": [{"id": "...", "name": "...", "questions": [...]}]}'>${escapeHtml(this._importManualText)}</textarea>
+                    </div>`
+              }
 
-              <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="analyze-smart-import">🔍 فحص ومعاينة الفروقات قبل الدمج</button>
+              <button type="button" class="aqs-btn aqs-btn-primary" style="margin-top:10px;" data-aqs-action="analyze-smart-import" ${this._isUploading ? "disabled" : ""}>🔍 فحص ومعاينة الفروقات قبل الدمج</button>
 
               ${
                 this._importProgress
@@ -2711,7 +2814,7 @@
                         </div>
                         <div class="aqs-parity-stat">
                           <span class="aqs-parity-stat-label">متطابقة (سيتم تخطيها)</span>
-                          <strong style="color:#94a3b8;">⏭️ ${a.skippedIdenticalItems.length.toLocaleString("ar-EG")}</strong>
+                          <strong style="color:#94a3b8;">⏭️ ${skippedDisplayCount.toLocaleString("ar-EG")}</strong>
                           <span class="aqs-hint-note">منع التكرار والرفع الزائد</span>
                         </div>
                       </div>
@@ -3061,6 +3164,11 @@
             this._banner = null;
             this._render();
           } else if (act === "refresh-fb") this._refreshFromFirebase();
+          else if (act === "manual-refresh-catalog") this._manualRefreshCategoriesList();
+          else if (act === "clear-uploaded-file") {
+            this._clearUploadedFileRef();
+            this._render();
+          }
           else if (act === "export-master") this._exportMasterBackupJson();
           else if (act === "parity-check") this.runParityCheck({ openModal: true, logToConsole: true });
           else if (act === "open-smart-import") this._openImportModal();
@@ -3146,7 +3254,10 @@
           else if (m === "preview") this._previewModal = null;
           else if (m === "moveQ") this._moveQModal = null;
           else if (m === "parity") this._parityModal = null;
-          else if (m === "import") this._importModalOpen = false;
+          else if (m === "import" && !this._isUploading) {
+            this._importModalOpen = false;
+            this._clearUploadedFileRef();
+          }
           this._render();
         });
       });
@@ -3415,20 +3526,41 @@
 
       // أحداث نافذة الرفع والدمج الذكي
       const smartTa = root.querySelector("#aqs-smart-import-ta");
-      if (smartTa) smartTa.addEventListener("input", () => { this._importRawText = smartTa.value; });
+      if (smartTa) smartTa.addEventListener("input", () => { this._importManualText = smartTa.value; });
 
       const smartFile = root.querySelector("#aqs-smart-file-input");
       if (smartFile) {
-        smartFile.addEventListener("change", () => {
+        smartFile.addEventListener("change", async () => {
           const file = smartFile.files && smartFile.files[0];
           if (!file) return;
-          this._importFileName = file.name;
-          const reader = new FileReader();
-          reader.onload = () => {
-            this._importRawText = String(reader.result || "");
-            this._runSmartImportAnalysis();
-          };
-          reader.readAsText(file, "utf-8");
+          try {
+            const rawStr = typeof file.text === "function"
+              ? await file.text()
+              : await new Promise((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(String(reader.result || ""));
+                  reader.onerror = () => reject(new Error("تعذّر قراءة الملف المحدد."));
+                  reader.readAsText(file, "utf-8");
+                });
+            // حفظ نص الملف الكامل داخل المرجع غير المرتبط بـ DOM فقط، وعرض بطاقة معاينة خفيفة (أول 500 حرف)
+            this._uploadedFileDataRef.current = rawStr;
+            this._uploadedFileMeta = {
+              name: file.name,
+              sizeBytes: file.size,
+              sizeMB: (file.size / (1024 * 1024)).toFixed(2),
+              previewText: rawStr.slice(0, 500),
+              truncated: rawStr.length > 500
+            };
+            this._importAnalysis = null;
+            this._importReplaceConfirmed = false;
+            this._setBanner("info", `📄 تم تحميل «${file.name}» (${this._uploadedFileMeta.sizeMB} MB) — اضغط «فحص ومعاينة الفروقات قبل الدمج» للمتابعة.`);
+          } catch (err) {
+            this._clearUploadedFileRef();
+            this._setBanner("error", err && err.message ? err.message : "فشل قراءة الملف المرفوع.");
+          } finally {
+            smartFile.value = "";
+            this._render();
+          }
         });
       }
 
