@@ -193,36 +193,115 @@
     }
 
     if (gameId === "trivia") {
+      const toCleanStringList = (raw) => {
+        if (Array.isArray(raw)) {
+          return raw.map((x) => String(x || "").trim()).filter(Boolean);
+        }
+        if (raw && typeof raw === "object") {
+          return Object.keys(raw)
+            .sort((a, b) => Number(a) - Number(b))
+            .map((k) => String(raw[k] || "").trim())
+            .filter(Boolean);
+        }
+        return [];
+      };
+
       const sanitizeQuestionObj = (qv) => {
         if (!qv || typeof qv !== "object") return null;
         const allowAnswer = Boolean(qv.answerRevealed || screen === "reveal");
-        const allowHint = Boolean(qv.hintRevealed);
+        const rawRevealedHints = toCleanStringList(qv.revealedHints || qv.whoAmIRevealedClues);
+        const explicitCount = Number.isFinite(Number(qv.revealedHintsCount))
+          ? Math.max(0, Math.floor(Number(qv.revealedHintsCount)))
+          : rawRevealedHints.length;
+        const slicedHints =
+          explicitCount > 0
+            ? rawRevealedHints.slice(0, explicitCount)
+            : [];
+        const allowHint = Boolean(qv.hintRevealed || qv.hintShown || slicedHints.length > 0);
+
         const cleanQ = { ...qv };
+        // حذف أي حقول أسرار غير مكشوفة (إجابات أو قوائم تلميحات كاملة)
         delete cleanQ.answer;
         delete cleanQ.explanation;
-        delete cleanQ.hint;
+        delete cleanQ.clues;
+        delete cleanQ.hints;
+
         cleanQ.answerRevealed = allowAnswer;
         cleanQ.hintRevealed = allowHint;
+        cleanQ.hintShown = allowHint;
+        cleanQ.revealedHintsCount = slicedHints.length > 0 ? slicedHints.length : (allowHint && (qv.hintText || qv.hint) ? 1 : 0);
+        cleanQ.revealedHints =
+          slicedHints.length > 0
+            ? slicedHints
+            : allowHint && (qv.hintText || qv.hint)
+              ? [String(qv.hintText || qv.hint)]
+              : null;
+        cleanQ.whoAmIRevealedClues = slicedHints.length > 0 ? slicedHints : null;
+        cleanQ.hintUpdatedAt = qv.hintUpdatedAt ? Number(qv.hintUpdatedAt) : null;
+
+        const safeHintSingle =
+          allowHint && (qv.hintText || qv.hint)
+            ? String(qv.hintText || qv.hint)
+            : slicedHints.length > 0
+              ? slicedHints[slicedHints.length - 1]
+              : null;
+        cleanQ.hintText = safeHintSingle;
+        cleanQ.hint = safeHintSingle;
+
         cleanQ.answerText = allowAnswer && qv.answerText ? String(qv.answerText) : null;
         cleanQ.explanationText = allowAnswer && qv.explanationText ? String(qv.explanationText) : null;
         cleanQ.answerImage = allowAnswer && qv.answerImage ? String(qv.answerImage) : null;
-        cleanQ.hintText = allowHint && qv.hintText ? String(qv.hintText) : null;
+
+        // حماية revealEndTime للفيديو حتى لحظة كشف الإجابة فقط
+        if (!allowAnswer) {
+          cleanQ.revealEndTime = null;
+          if (cleanQ.videoScene && typeof cleanQ.videoScene === "object") {
+            cleanQ.videoScene = {
+              ...cleanQ.videoScene,
+              revealEndTime: null,
+              hasRevealSegment: false
+            };
+          }
+        }
         return cleanQ;
       };
 
-      if (base.questionView) {
-        base.questionView = sanitizeQuestionObj(base.questionView);
-      }
-      if (screen === "question" || screen === "reveal") {
-        const allowAnswer = Boolean(base.answerRevealed || screen === "reveal");
-        const allowHint = Boolean(base.hintRevealed);
+      if (screen !== "question" && screen !== "reveal") {
+        // تنظيف كامل لبيانات السؤال السابق عند العودة للوحة أو شاشة الفوز أو اللوبي
+        base.questionView = null;
+        base.currentQuestion = null;
+        base.revealedHints = null;
+        base.revealedHintsCount = 0;
+        base.answerRevealed = false;
+      } else {
+        if (base.questionView) {
+          base.questionView = sanitizeQuestionObj(base.questionView);
+        }
+        if (base.currentQuestion) {
+          base.currentQuestion = sanitizeQuestionObj(base.currentQuestion);
+        }
+        if (!base.questionView && base.currentQuestion) {
+          base.questionView = base.currentQuestion;
+        }
+        if (!base.currentQuestion && base.questionView) {
+          base.currentQuestion = base.questionView;
+        }
+        const allowAnswer = Boolean(base.answerRevealed || screen === "reveal" || (base.questionView && base.questionView.answerRevealed));
+        const qvRef = base.questionView || base;
+        const topHints = toCleanStringList(qvRef.revealedHints || qvRef.whoAmIRevealedClues || base.revealedHints);
+        const allowHint = Boolean(base.hintRevealed || base.hintShown || qvRef.hintShown || topHints.length > 0);
         delete base.answer;
         delete base.explanation;
-        delete base.hint;
+        delete base.clues;
+        delete base.hints;
+        base.answerRevealed = allowAnswer;
+        base.revealedHintsCount = topHints.length > 0 ? topHints.length : (qvRef.revealedHintsCount || 0);
+        base.revealedHints = topHints.length > 0 ? topHints : null;
         if ("answerText" in base) base.answerText = allowAnswer && base.answerText ? String(base.answerText) : null;
         if ("explanationText" in base) base.explanationText = allowAnswer && base.explanationText ? String(base.explanationText) : null;
         if ("answerImage" in base) base.answerImage = allowAnswer && base.answerImage ? String(base.answerImage) : null;
         if ("hintText" in base) base.hintText = allowHint && base.hintText ? String(base.hintText) : null;
+        if ("hint" in base) base.hint = allowHint && base.hint ? String(base.hint) : null;
       }
     }
 

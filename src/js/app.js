@@ -6282,16 +6282,25 @@
   /* =========================================================
      فئة «من أنا؟» (تحدي الـ 600 نقطة والتلميحات المتدرجة)
      ========================================================= */
+  function isAnyTvConnected() {
+    return Boolean(
+      (state.dualScreen && state.dualScreen.connected) ||
+        (window.TaaleelahTvSync &&
+          typeof window.TaaleelahTvSync.isPaired === "function" &&
+          window.TaaleelahTvSync.isPaired())
+    );
+  }
+
   function isWhoAmIQuestion(q, cat = null) {
     if (!q && !cat) return false;
     if (q && typeof q.visualType === "string" && q.visualType.trim().toLowerCase() === "who-am-i") {
       return true;
     }
-    if (q && normalizeCluesArray(q.clues).length > 0) {
+    if (q && (normalizeCluesArray(q.clues).length > 0 || normalizeCluesArray(q.hints).length > 0)) {
       return true;
     }
     const catId = String((cat && cat.id) || (q && q.categoryId) || "").trim().toLowerCase();
-    if (catId === "fb-who-am-i-pro") {
+    if (catId === "fb-who-am-i-pro" || catId === "sh11-who" || catId.includes("whoami") || catId.includes("who-am-i")) {
       return true;
     }
     if (cat && typeof cat.visualType === "string" && cat.visualType.trim().toLowerCase() === "who-am-i") {
@@ -6346,6 +6355,8 @@
     if (!q || typeof q !== "object") return [];
     const direct = normalizeCluesArray(q.clues);
     if (direct.length > 0) return direct;
+    const hintsArr = normalizeCluesArray(q.hints);
+    if (hintsArr.length > 0) return hintsArr;
     // توافق مع الأسئلة القديمة التي وُضعت تلميحاتها داخل حقل hint مفصولة بـ | أو • أو سطر جديد
     if (typeof q.hint === "string" && q.hint.trim()) {
       const parts = q.hint
@@ -6532,11 +6543,13 @@
 
     state.currentQ.inModalSnapshots.push(captureInModalSnapshot("hint"));
     state.currentQ.hintUsed = true;
+    state.currentQ.hintUpdatedAt = Date.now();
 
     updateQuestionPointsAndBanners();
     updateTacticalControlsUI();
     updateModalPhaseUI();
     persistActiveMatch();
+    broadcastLiveDisplayState();
 
     if (window.SeenJeemAudio) {
       if (typeof window.SeenJeemAudio.playHint === "function") {
@@ -6567,11 +6580,13 @@
 
     cq.inModalSnapshots.push(captureInModalSnapshot("who-am-i-clue"));
     cq.whoAmICluesRevealed = currentCount + 1;
+    cq.hintUpdatedAt = Date.now();
 
     updateQuestionPointsAndBanners();
     updateTacticalControlsUI();
     updateModalPhaseUI();
     persistActiveMatch();
+    broadcastLiveDisplayState();
 
     if (window.SeenJeemAudio) {
       if (typeof window.SeenJeemAudio.playHint === "function") {
@@ -6803,7 +6818,7 @@
         updateSingleImageZoomability();
         renderTimerUI();
         renderMemoryCountdownUI(false);
-        if (state.dualScreen.connected || state.wireless.active) {
+        if (isAnyTvConnected() || state.wireless.active) {
           broadcastLiveDisplayState();
         }
         persistActiveMatch();
@@ -7658,6 +7673,8 @@
     if (dom.questionTacticalBar) {
       const nothingToShow =
         dom.questionHintWrap.hidden &&
+        (!dom.whoAmIClueWrap || dom.whoAmIClueWrap.hidden) &&
+        (!dom.whoAmICluesList || dom.whoAmICluesList.hidden) &&
         (!dom.questionSwapWrap || dom.questionSwapWrap.hidden) &&
         dom.questionHintBox.hidden;
       dom.questionTacticalBar.hidden = nothingToShow;
@@ -8191,6 +8208,7 @@
     if (state.videoScene) {
       state.videoScene.hasError = false;
       state.videoScene.timerPendingVideoEnd = false;
+      state.videoScene.lastAction = null;
     }
     if (dom.videoSceneStage) {
       dom.videoSceneStage.hidden = true;
@@ -8217,17 +8235,23 @@
       dom.questionModal.classList.add("has-video-question", "has-question-media");
     }
 
-    const tvConnected = Boolean(state.dualScreen && state.dualScreen.connected);
+    const tvConnected = isAnyTvConnected();
+    state.videoScene.lastAction = autoPlay ? { type: "play", ts: Date.now() } : null;
     state.videoScene.controller = window.AlMaidanVideoScenePlayer.mount(dom.videoSceneStage, {
       ...q,
       maxReplays: 2,
       autoplay: autoPlay,
       muted: tvConnected,
       onClipStart: (segment) => {
+        const actType = segment === "reveal" ? "reveal" : "play";
+        state.videoScene.lastAction = { type: actType, ts: Date.now() };
         if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
           liveSync.broadcastVideoControl(segment === "reveal" ? "play-reveal" : "play", {
             questionId: q.id || ""
           });
+        }
+        if (isAnyTvConnected()) {
+          broadcastLiveDisplayState();
         }
       },
       onClipEnd: (segment, meta) => {
@@ -8246,8 +8270,12 @@
         }
       },
       onReplay: () => {
+        state.videoScene.lastAction = { type: "replay", ts: Date.now() };
         if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
           liveSync.broadcastVideoControl("replay", { questionId: q.id || "" });
+        }
+        if (isAnyTvConnected()) {
+          broadcastLiveDisplayState();
         }
       },
       onError: (errInfo) => {
@@ -8744,7 +8772,7 @@
     state.timerRemainingMs = cleanSecs * 1000;
     state.timerEndAtMs = cleanSecs > 0 ? getWirelessServerNowMs() + cleanSecs * 1000 : null;
     renderTimerUI();
-    if (state.dualScreen.connected || state.wireless.active) {
+    if (isAnyTvConnected() || state.wireless.active) {
       broadcastLiveDisplayState();
     }
 
@@ -8760,7 +8788,7 @@
     state.timerRemainingMs = Math.max(0, state.timerRemaining) * 1000;
     state.timerEndAtMs = null;
     renderTimerUI();
-    if (state.dualScreen.connected || state.wireless.active) {
+    if (isAnyTvConnected() || state.wireless.active) {
       broadcastLiveDisplayState();
     }
   }
@@ -8780,7 +8808,7 @@
     state.timerRemainingMs = state.timerRemaining * 1000;
     state.timerEndAtMs = getWirelessServerNowMs() + state.timerRemaining * 1000;
     renderTimerUI();
-    if (state.dualScreen.connected || state.wireless.active) {
+    if (isAnyTvConnected() || state.wireless.active) {
       broadcastLiveDisplayState();
     }
     state.timerInterval = setInterval(onTimerTick, 1000);
@@ -8815,7 +8843,7 @@
     state.timerRemainingMs = validSecs * 1000;
     state.timerEndAtMs = null;
     renderTimerUI();
-    if (state.dualScreen.connected || state.wireless.active) {
+    if (isAnyTvConnected() || state.wireless.active) {
       broadcastLiveDisplayState();
     }
     persistActiveMatch();
@@ -9421,12 +9449,74 @@
               ? "paused"
               : "idle";
 
+    const whoAmIActive = isWhoAmIQuestion(q, cq.category);
+    const whoAmIAllClues = whoAmIActive ? getWhoAmICluesList(q) : [];
+    const whoAmIRevealedCount = whoAmIActive
+      ? Math.max(0, Math.min(whoAmIAllClues.length, Math.floor(Number(cq.whoAmICluesRevealed) || 0)))
+      : 0;
+    const whoAmIRevealedList = whoAmIActive ? whoAmIAllClues.slice(0, whoAmIRevealedCount) : [];
+
+    const singleHintClean = typeof q.hint === "string" ? q.hint.trim() : "";
+    const revealedHints = whoAmIActive
+      ? whoAmIRevealedList.slice()
+      : allowHint && singleHintClean
+        ? [singleHintClean]
+        : [];
+    const revealedHintsCount = revealedHints.length;
+    const hintShown = Boolean(allowHint || revealedHintsCount > 0);
+    const effectiveHintText = revealedHintsCount > 0
+      ? revealedHints[revealedHintsCount - 1]
+      : allowHint && singleHintClean
+        ? singleHintClean
+        : null;
+
+    const rawImagesList = Array.isArray(q.images)
+      ? q.images.filter((item) => item !== undefined && item !== null && item !== "")
+      : q.images && typeof q.images === "object"
+        ? Object.keys(q.images)
+            .sort((a, b) => Number(a) - Number(b))
+            .map((k) => q.images[k])
+            .filter((item) => item !== undefined && item !== null && item !== "")
+        : null;
+
+    const rawItemsWithImages = Array.isArray(q.items)
+      ? q.items
+          .filter((it) => it && (typeof it === "string" || it.image || it.imageUrl || it.img || it.url || it.src))
+          .map((it) =>
+            typeof it === "string"
+              ? it
+              : {
+                  url: it.url || it.src || it.image || it.imageUrl || it.img || "",
+                  label: it.label || it.title || it.name || ""
+                }
+          )
+      : null;
+
+    const resolvedVideoScene =
+      cq.visualType === "video" && window.AlMaidanVideoScenePlayer
+        ? (() => {
+            const vc = window.AlMaidanVideoScenePlayer.resolveVideoConfig(q);
+            return {
+              videoType: vc.videoType,
+              videoUrl: vc.videoUrl || null,
+              videoId: vc.videoId || null,
+              videoMode: vc.videoMode,
+              startTime: Number(vc.startTime) || 0,
+              endTime: vc.endTime !== null && vc.endTime !== undefined ? Number(vc.endTime) : null,
+              revealEndTime: allowAnswer && vc.revealEndTime !== null && vc.revealEndTime !== undefined ? Number(vc.revealEndTime) : null,
+              hasRevealSegment: Boolean(allowAnswer && vc.hasRevealSegment),
+              videoAction: state.videoScene && state.videoScene.lastAction ? { ...state.videoScene.lastAction } : null
+            };
+          })()
+        : null;
+
     return {
       questionId: q.id || "",
       categoryId: cq.category.id,
       categoryName: cq.category.name,
       categoryIcon: cq.category.icon || "🎯",
       categoryColor: getCategoryAccentColor(cq.category),
+      type: q.type || cq.visualType || "normal",
       basePoints: Number(q.points) || 200,
       discountedBasePoints: computeDiscountedBasePoints(cq),
       effectivePoints: computeEffectiveQuestionPoints(cq),
@@ -9445,15 +9535,32 @@
       activeTeamAtOpen: cq.activeTeamAtOpen,
       stealingTeamIdx: cq.stealingTeamIdx,
       doubleActive: Boolean(cq.doubleActive),
-      hintRevealed: allowHint,
+      hintRevealed: hintShown,
+      hintShown,
+      revealedHintsCount,
+      revealedHints,
+      hintUpdatedAt: cq.hintUpdatedAt || null,
       answerRevealed: allowAnswer,
       questionText: cq.isCharades
         ? null
-        : isWhoAmIQuestion(q, cq.category)
+        : whoAmIActive
           ? cleanWhoAmIQuestionText(q.question)
           : q.question,
-      questionImage: q.questionImage || null,
-      images: Array.isArray(q.images) ? q.images.slice() : null,
+      // جميع حقول الصور المفردة والمتعددة (لـ اربط بين الصورتين وجميع الفئات البصرية)
+      questionImage: q.questionImage || q.image || q.imageUrl || q.img || q.mediaUrl || q.photo || null,
+      image: q.image || null,
+      imageUrl: q.imageUrl || null,
+      img: q.img || null,
+      mediaUrl: q.mediaUrl || null,
+      photo: q.photo || null,
+      images: rawImagesList && rawImagesList.length > 0 ? rawImagesList : null,
+      image1: q.image1 || null,
+      image2: q.image2 || null,
+      leftImage: q.leftImage || null,
+      rightImage: q.rightImage || null,
+      firstImage: q.firstImage || null,
+      secondImage: q.secondImage || null,
+      items: rawItemsWithImages && rawItemsWithImages.length > 0 ? rawItemsWithImages : null,
       showPlus: Boolean(q.showPlus),
       differencesCount: q.differencesCount || null,
       differencesFound: Math.max(0, Math.floor(Number(cq.differencesFound) || 0)),
@@ -9476,29 +9583,23 @@
               route: getEffectiveAudioChallengeRoute()
             }
           : null,
-      videoScene:
-        cq.visualType === "video" && window.AlMaidanVideoScenePlayer
-          ? (() => {
-              const vc = window.AlMaidanVideoScenePlayer.resolveVideoConfig(q);
-              return {
-                videoType: vc.videoType,
-                videoUrl: vc.videoUrl,
-                videoId: vc.videoId,
-                videoMode: vc.videoMode,
-                startTime: vc.startTime,
-                endTime: vc.endTime,
-                revealEndTime: allowAnswer ? vc.revealEndTime : null,
-                hasRevealSegment: Boolean(allowAnswer && vc.hasRevealSegment)
-              };
-            })()
-          : null,
-      blurLevel: cq.blurLevel,
-      halfBlur: cq.halfBlur,
+      videoScene: resolvedVideoScene,
+      videoType: resolvedVideoScene ? resolvedVideoScene.videoType : null,
+      videoId: resolvedVideoScene ? resolvedVideoScene.videoId : null,
+      videoMode: resolvedVideoScene ? resolvedVideoScene.videoMode : null,
+      startTime: resolvedVideoScene ? resolvedVideoScene.startTime : null,
+      endTime: resolvedVideoScene ? resolvedVideoScene.endTime : null,
+      revealEndTime: resolvedVideoScene ? resolvedVideoScene.revealEndTime : null,
+      videoAction: resolvedVideoScene ? resolvedVideoScene.videoAction : null,
+      blurLevel: cq.blurLevel !== undefined ? cq.blurLevel : null,
+      halfBlur: cq.halfBlur !== undefined ? cq.halfBlur : null,
       blurReduced: Boolean(cq.blurReduced),
-      zoomLevel: cq.zoomLevel,
-      halfZoom: cq.halfZoom,
-      zoomOrigin: cq.zoomOrigin || "center",
+      isBlurred: Boolean(cq.visualType === "blur" || q.isBlurred),
+      zoomLevel: cq.zoomLevel !== undefined ? cq.zoomLevel : null,
+      halfZoom: cq.halfZoom !== undefined ? cq.halfZoom : null,
+      zoomOrigin: cq.zoomOrigin || "center center",
       zoomReduced: Boolean(cq.zoomReduced),
+      crop: q.crop || null,
       timerRemaining: state.timerRemaining,
       timerMax: state.timerMax,
       timerMode: state.timerMode,
@@ -9511,7 +9612,7 @@
       ),
       charadesDuration: cq.charadesDuration || 60,
       charadesTimerStarted: Boolean(cq.charadesTimerStarted),
-      memoryPhase: state.memoryPhase,
+      memoryPhase: state.memoryPhase || null,
       memoryRemaining: state.memoryRemaining,
       memoryTotal: state.memoryTotal,
       memoryTimer:
@@ -9524,11 +9625,10 @@
             )
           : null,
       // بروتوكول منع تسريب الإجابات: لا نمرر التلميح أو الإجابة أو الشرح إلا عند كشفها صراحةً
-      hintText: allowHint ? q.hint || null : null,
-      whoAmIRevealedClues: isWhoAmIQuestion(q, cq.category)
-        ? getWhoAmICluesList(q).slice(0, Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0)))
-        : null,
-      whoAmICluePenalty: isWhoAmIQuestion(q, cq.category) ? getWhoAmICluePenalty(q) : 0,
+      hintText: effectiveHintText,
+      hint: effectiveHintText,
+      whoAmIRevealedClues: whoAmIActive ? whoAmIRevealedList : null,
+      whoAmICluePenalty: whoAmIActive ? getWhoAmICluePenalty(q) : 0,
       answerText: allowAnswer ? q.answer || null : null,
       explanationText: allowAnswer ? q.explanation || null : null,
       answerImage: allowAnswer ? answerImgSrc : null
@@ -9823,6 +9923,8 @@
         } else if (screen === "winner") {
           tvScreen = "winner";
         }
+        const isQScreen = tvScreen === "question" || tvScreen === "reveal";
+        const qv = isQScreen ? snapshot.questionView : null;
         window.TaaleelahTvSync.publishDisplayState({
           gameId: "trivia",
           screen: tvScreen,
@@ -9830,10 +9932,14 @@
           payload: {
             teams: snapshot.teams,
             activeTurn: snapshot.activeTurn,
-            doubleArmed: snapshot.doubleArmed,
+            doubleArmed: Boolean(snapshot.doubleArmed),
             board: snapshot.board,
-            questionView: snapshot.questionView,
-            winnerView: snapshot.winnerView
+            questionView: qv,
+            currentQuestion: qv,
+            revealedHints: qv && Array.isArray(qv.revealedHints) ? qv.revealedHints : null,
+            revealedHintsCount: qv ? Number(qv.revealedHintsCount) || 0 : 0,
+            answerRevealed: Boolean(qv && qv.answerRevealed),
+            winnerView: tvScreen === "winner" ? snapshot.winnerView : null
           }
         });
       }
@@ -16363,16 +16469,22 @@
     }
     if (dom.btnVideoPlayReveal) {
       dom.btnVideoPlayReveal.addEventListener("click", () => {
-        if (state.videoScene && state.videoScene.controller) {
-          state.videoScene.controller.playReveal({ fromUserGesture: true });
-          if (dom.videoSceneStage) {
-            dom.videoSceneStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (state.videoScene) {
+          state.videoScene.lastAction = { type: "reveal", ts: Date.now() };
+          if (state.videoScene.controller) {
+            state.videoScene.controller.playReveal({ fromUserGesture: true });
+            if (dom.videoSceneStage) {
+              dom.videoSceneStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
           }
         }
         if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
           liveSync.broadcastVideoControl("play-reveal", {
             questionId: state.currentQ && state.currentQ.question ? state.currentQ.question.id : ""
           });
+        }
+        if (isAnyTvConnected()) {
+          broadcastLiveDisplayState();
         }
       });
     }

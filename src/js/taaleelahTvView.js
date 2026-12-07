@@ -41,6 +41,116 @@
     return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
   }
 
+  function toOrderedList(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (raw && typeof raw === "object") {
+      return Object.keys(raw)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => raw[k]);
+    }
+    return [];
+  }
+
+  function normalizeMediaUrl(rawSrc) {
+    if (typeof rawSrc !== "string") return "";
+    const clean = rawSrc.trim();
+    if (!clean) return "";
+    if (/^(?:https?:|data:|blob:)/i.test(clean)) return clean;
+    if (clean.startsWith("//")) return `https:${clean}`;
+    try {
+      const origin =
+        typeof window !== "undefined" &&
+        window.location &&
+        /^https?:$/i.test(window.location.protocol) &&
+        window.location.origin &&
+        window.location.origin !== "null"
+          ? window.location.origin
+          : "https://meedanplay.app";
+      const rel = clean.replace(/^\.\//, "");
+      return new URL(rel, `${origin}/`).href;
+    } catch (_err) {
+      return clean;
+    }
+  }
+
+  function extractQuestionImages(q) {
+    if (!q || typeof q !== "object") return [];
+    const results = [];
+    const seen = new Set();
+    const pushImg = (rawUrl, label = "") => {
+      const normalized = normalizeMediaUrl(rawUrl);
+      if (!normalized || seen.has(normalized)) return;
+      seen.add(normalized);
+      results.push({ url: normalized, label: String(label || "").trim() });
+    };
+
+    // 1) مصفوفة images (تدعم نصوصاً أو كائنات {url/src/image/label} أو خريطة Firebase رقمية)
+    const imgArr = toOrderedList(q.images);
+    imgArr.forEach((entry) => {
+      if (!entry) return;
+      if (typeof entry === "string") {
+        pushImg(entry);
+      } else if (typeof entry === "object") {
+        pushImg(entry.url || entry.src || entry.image || entry.imageUrl || entry.img || "", entry.label || entry.title || "");
+      }
+    });
+
+    // 2) الحقول الثنائية البديلة (اربط بين الصورتين / أعلام / مقارنات)
+    [
+      [q.image1, q.image2],
+      [q.leftImage, q.rightImage],
+      [q.firstImage, q.secondImage]
+    ].forEach(([a, b]) => {
+      if (a) pushImg(typeof a === "string" ? a : a.url || a.src || "");
+      if (b) pushImg(typeof b === "string" ? b : b.url || b.src || "");
+    });
+
+    // 3) items إن كانت تحتوي على روابط صور
+    const itemsArr = toOrderedList(q.items);
+    itemsArr.forEach((it) => {
+      if (!it) return;
+      if (typeof it === "string" && (/\.(?:png|jpe?g|webp|gif|svg)(?:\?|$)/i.test(it) || /^https?:|^data:image\/|^images\/|^assets\//i.test(it))) {
+        pushImg(it);
+      } else if (typeof it === "object") {
+        const u = it.url || it.src || it.image || it.imageUrl || it.img || "";
+        if (u) pushImg(u, it.label || it.title || it.name || "");
+      }
+    });
+
+    // 4) حقول الصورة المفردة (إذا لم توجد صور متعددة)
+    if (results.length === 0) {
+      const single = q.questionImage || q.image || q.imageUrl || q.img || q.mediaUrl || q.photo || "";
+      if (single) pushImg(single);
+    }
+
+    return results;
+  }
+
+  function extractRevealedHints(qv, payload = {}) {
+    const q = qv && typeof qv === "object" ? qv : {};
+    const p = payload && typeof payload === "object" ? payload : {};
+    const rawList = toOrderedList(q.revealedHints || q.whoAmIRevealedClues || p.revealedHints)
+      .map((s) => String(s || "").trim())
+      .filter(Boolean);
+
+    const explicitCount = Number.isFinite(Number(q.revealedHintsCount))
+      ? Math.max(0, Math.floor(Number(q.revealedHintsCount)))
+      : Number.isFinite(Number(p.revealedHintsCount))
+        ? Math.max(0, Math.floor(Number(p.revealedHintsCount)))
+        : null;
+
+    if (rawList.length > 0) {
+      return explicitCount !== null ? rawList.slice(0, explicitCount) : rawList;
+    }
+
+    const hintShown = Boolean(q.hintShown || q.hintRevealed || p.hintShown || p.hintRevealed);
+    const single = String(q.hintText || q.hint || p.hintText || p.hint || "").trim();
+    if (hintShown && single) {
+      return [single];
+    }
+    return [];
+  }
+
   function getGoldenCrescentLogoSvg() {
     return `
       <svg class="ttv-crescent-svg" viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
@@ -88,6 +198,13 @@
       this._mafiaNightCueIdx = 0;
       this._mafiaNightCueTimer = null;
       this._mafiaNightKey = "";
+      this._tvVideoController = null;
+      this._tvVideoDomEl = null;
+      this._tvVideoKey = "";
+      this._tvVideoLastActionTs = 0;
+      this._prevHintQuestionId = "";
+      this._prevHintCount = 0;
+      this._lastRenderedHtml = "";
       this._qrCache = new Map();
       this._keyListener = null;
       this._lastFocusedId = "";
@@ -137,6 +254,7 @@
         this._stopTimerLoop();
         this._stopMafiaNightCycle();
         this._stopNarratorSpeech();
+        this._destroyTriviaVideoPlayer();
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
       });
 
@@ -248,6 +366,8 @@
       this._render();
       this._syncTimerLoop();
       this._syncMafiaNightCycle();
+      this._syncTriviaVideoPlayer();
+      this._syncHintScrollAndAnimation();
       this._maybeSpeakMafiaNarrator(doc);
     }
 
@@ -289,6 +409,9 @@
 
     toggleTvSound() {
       this.soundEnabled = !this.soundEnabled;
+      if (this._tvVideoController && typeof this._tvVideoController.setMuted === "function") {
+        this._tvVideoController.setMuted(!this.soundEnabled);
+      }
       if (this.soundEnabled) {
         this._ensureAudioUnlocked();
         this._playTvSfx("correct");
@@ -303,6 +426,7 @@
         }
       }
       this._render();
+      this._syncTriviaVideoPlayer();
     }
 
     toggleNarratorVoice() {
@@ -755,11 +879,16 @@
       }
 
       if (s.gameId !== "trivia") return;
-      const qv = p.questionView || p;
+      const qv = p.questionView || p.currentQuestion || p;
       const timer = qv && qv.timer;
       if ((sc !== "question" && sc !== "reveal") || !timer || timer.status !== "running" || !timer.endAtMs) {
         return;
       }
+
+      const offsetMs =
+        window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
+          ? window.TaaleelahTvSync.getServerTimeOffsetMs()
+          : 0;
 
       const tick = () => {
         const barEl = document.getElementById("ttv-trivia-timer-fill");
@@ -769,13 +898,13 @@
           return;
         }
         const total = Math.max(1, Number(timer.totalSeconds) || 60);
-        const remMs = Math.max(0, Number(timer.endAtMs) - Date.now());
+        const remMs = Math.max(0, Number(timer.endAtMs) - (Date.now() + offsetMs));
         const remSec = Math.ceil(remMs / 1000);
         const pct = Math.max(0, Math.min(100, (remMs / (total * 1000)) * 100));
         barEl.style.width = `${pct.toFixed(2)}%`;
-        barEl.classList.toggle("is-urgent", remSec <= 10);
+        barEl.classList.toggle("is-urgent", remSec <= 10 && remSec > 0);
         numEl.textContent = `${remSec}`;
-        numEl.classList.toggle("is-urgent", remSec <= 10);
+        numEl.classList.toggle("is-urgent", remSec <= 10 && remSec > 0);
         if (remMs > 0) {
           this._timerRaf = requestAnimationFrame(tick);
         } else {
@@ -783,6 +912,142 @@
         }
       };
       this._timerRaf = requestAnimationFrame(tick);
+    }
+
+    _destroyTriviaVideoPlayer() {
+      if (this._tvVideoController) {
+        try {
+          if (typeof this._tvVideoController.destroy === "function") {
+            this._tvVideoController.destroy();
+          }
+        } catch (_e) {}
+        this._tvVideoController = null;
+      }
+      if (this._tvVideoDomEl && this._tvVideoDomEl.parentElement) {
+        this._tvVideoDomEl.parentElement.removeChild(this._tvVideoDomEl);
+      }
+      this._tvVideoDomEl = null;
+      this._tvVideoKey = "";
+      this._tvVideoLastActionTs = 0;
+    }
+
+    _syncTriviaVideoPlayer() {
+      const s = this.session;
+      const ds = s && s.displayState;
+      const sc = ds && ds.screen;
+      const p = (ds && ds.payload) || {};
+      const qv = p.questionView || p.currentQuestion || null;
+      const vs = qv && (qv.videoScene || (qv.visualType === "video" ? qv : null));
+      const isVideoActive = Boolean(
+        s &&
+          s.gameId === "trivia" &&
+          (sc === "question" || sc === "reveal") &&
+          vs &&
+          (vs.videoId || vs.videoUrl)
+      );
+
+      if (!isVideoActive) {
+        this._destroyTriviaVideoPlayer();
+        return;
+      }
+
+      const slot = document.getElementById("ttv-trivia-video-slot");
+      if (!slot || !window.AlMaidanVideoScenePlayer) return;
+
+      const vKey = `${qv.questionId || ""}|${vs.videoType || ""}|${vs.videoId || ""}|${vs.videoUrl || ""}|${vs.startTime || 0}|${vs.endTime || ""}`;
+      if (this._tvVideoKey !== vKey || !this._tvVideoController || !this._tvVideoDomEl) {
+        this._destroyTriviaVideoPlayer();
+        this._tvVideoDomEl = document.createElement("div");
+        this._tvVideoDomEl.className = "ttv-video-player-inner";
+        slot.innerHTML = "";
+        slot.appendChild(this._tvVideoDomEl);
+        this._tvVideoKey = vKey;
+        this._tvVideoController = window.AlMaidanVideoScenePlayer.mount(this._tvVideoDomEl, {
+          videoType: vs.videoType,
+          videoUrl: vs.videoUrl,
+          videoId: vs.videoId,
+          videoMode: vs.videoMode,
+          startTime: vs.startTime,
+          endTime: vs.endTime,
+          revealEndTime: vs.revealEndTime || qv.revealEndTime || null,
+          isTvMode: true,
+          autoplay: true,
+          muted: !this.soundEnabled,
+          maxReplays: Infinity
+        });
+      } else if (this._tvVideoDomEl.parentElement !== slot) {
+        // إعادة إلحاق عنصر الفيديو المستمر بدون تدمير أو وميض أثناء تحديثات التلميحات أو المؤقت
+        slot.innerHTML = "";
+        slot.appendChild(this._tvVideoDomEl);
+      }
+
+      const act = vs.videoAction || qv.videoAction || null;
+      if (act && act.type && Number(act.ts) > this._tvVideoLastActionTs && this._tvVideoController) {
+        this._tvVideoLastActionTs = Number(act.ts);
+        if (act.type === "play") {
+          this._tvVideoController.playMain({ isReplay: false, fromUserGesture: true });
+        } else if (act.type === "replay") {
+          this._tvVideoController.replay({ fromUserGesture: true });
+        } else if (act.type === "reveal") {
+          this._tvVideoController.playReveal({ fromUserGesture: true });
+        } else if (act.type === "pause") {
+          this._tvVideoController.pause();
+        }
+      }
+    }
+
+    _syncHintScrollAndAnimation() {
+      const s = this.session;
+      if (!s || s.gameId !== "trivia" || !s.displayState) return;
+      const sc = s.displayState.screen;
+      const p = s.displayState.payload || {};
+      const qv = p.questionView || p.currentQuestion || null;
+      if ((sc !== "question" && sc !== "reveal") || !qv) {
+        this._prevHintQuestionId = "";
+        this._prevHintCount = 0;
+        return;
+      }
+      const qid = String(qv.questionId || qv.id || qv.questionText || "");
+      const hints = extractRevealedHints(qv, p);
+      const isSameQ = qid === this._prevHintQuestionId;
+      const increased = (isSameQ && hints.length > this._prevHintCount) || (!isSameQ && hints.length > 0);
+
+      if (hints.length > 0 && increased) {
+        const listEl = document.getElementById("ttv-clues-list");
+        const lastCard = listEl ? listEl.lastElementChild : null;
+        if (lastCard) {
+          lastCard.classList.add("is-new-hint");
+          try {
+            lastCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } catch (_e) {}
+        }
+      }
+      this._prevHintQuestionId = qid;
+      this._prevHintCount = hints.length;
+    }
+
+    _bindTvImageFallbacks() {
+      if (!this.root) return;
+      this.root.querySelectorAll("img.ttv-managed-img").forEach((img) => {
+        img.addEventListener("error", () => {
+          const retried = img.dataset.ttvRetried === "1";
+          const origSrc = img.getAttribute("src") || "";
+          if (!retried && origSrc && !origSrc.startsWith("data:")) {
+            img.dataset.ttvRetried = "1";
+            const sep = origSrc.includes("?") ? "&" : "?";
+            img.src = `${origSrc}${sep}tvretry=${Date.now()}`;
+            return;
+          }
+          const box = img.closest(".ttv-multi-img-card, .ttv-media-box, .ttv-answer-img-wrap");
+          img.hidden = true;
+          if (box && !box.querySelector(".ttv-img-fallback-box")) {
+            const fb = document.createElement("div");
+            fb.className = "ttv-img-fallback-box";
+            fb.innerHTML = `<span>🖼️</span><strong>تعذّر تحميل الصورة</strong>`;
+            box.appendChild(fb);
+          }
+        });
+      });
     }
 
     _getQrSvg(url, size = 270) {
@@ -1148,23 +1413,182 @@
     /* =========================================================
        2) مسرح «التحدي الثقافي / سين جيم» للتلفزيون (Trivia TV Stage)
        ========================================================= */
-    _renderTriviaScoreboard(teams, activeTurn) {
-      const list = Array.isArray(teams) && teams.length > 0 ? teams : [{ name: "الفريق الأول", score: 0 }, { name: "الفريق الثاني", score: 0 }];
+    _renderTriviaScoreboard(teams, activeTurn, doubleArmed = false) {
+      const list =
+        Array.isArray(teams) && teams.length > 0
+          ? teams
+          : [
+              { name: "الفريق الأول", score: 0 },
+              { name: "الفريق الثاني", score: 0 }
+            ];
       return `
         <section class="ttv-trivia-scoreboard" style="grid-template-columns: repeat(${Math.min(4, list.length)}, minmax(0, 1fr));">
           ${list
-            .map(
-              (t, idx) => `
-            <div class="ttv-trivia-team-card is-team-${idx % 4}${activeTurn === idx ? " is-active-turn" : ""}">
-              <span class="ttv-trivia-team-name">${escapeHtml(t.name || `الفريق ${idx + 1}`)}</span>
-              <strong class="ttv-trivia-team-score">${Number(t.score) || 0}</strong>
-              ${activeTurn === idx ? `<span class="ttv-turn-chip">🔦 الدور الآن</span>` : ""}
-            </div>
-          `
-            )
+            .map((t, idx) => {
+              const pu = t && t.powerups ? t.powerups : null;
+              const doubleLeft = pu && Number.isFinite(Number(pu.doubleLeft)) ? Number(pu.doubleLeft) : null;
+              const swapLeft = pu && Number.isFinite(Number(pu.swapLeft)) ? Number(pu.swapLeft) : null;
+              const isActive = activeTurn === idx;
+              return `
+                <div class="ttv-trivia-team-card is-team-${idx % 4}${isActive ? " is-active-turn" : ""}${isActive && doubleArmed ? " is-double-armed" : ""}">
+                  <div class="ttv-trivia-team-meta">
+                    <span class="ttv-trivia-team-name">${escapeHtml((t && t.name) || `الفريق ${idx + 1}`)}</span>
+                    ${
+                      pu
+                        ? `<div class="ttv-team-powerups">
+                            ${doubleLeft !== null ? `<span class="ttv-pu-chip${doubleLeft <= 0 ? " is-used" : ""}${isActive && doubleArmed ? " is-armed" : ""}">⚡ 2× (${doubleLeft})</span>` : ""}
+                            ${swapLeft !== null ? `<span class="ttv-pu-chip${swapLeft <= 0 ? " is-used" : ""}">🔄 تبديل (${swapLeft})</span>` : ""}
+                           </div>`
+                        : ""
+                    }
+                  </div>
+                  <div class="ttv-trivia-team-right">
+                    <strong class="ttv-trivia-team-score">${Number(t && t.score) || 0}</strong>
+                    ${isActive ? `<span class="ttv-turn-chip">${doubleArmed ? "⚡ 2× نشطة" : "🔦 الدور الآن"}</span>` : ""}
+                  </div>
+                </div>
+              `;
+            })
             .join("")}
         </section>
       `;
+    }
+
+    _renderTriviaQuestionMediaHtml(qv, isRevealed) {
+      const visualType = String((qv && (qv.visualType || qv.type)) || "normal")
+        .trim()
+        .toLowerCase();
+      const vs = qv && (qv.videoScene || (visualType === "video" ? qv : null));
+
+      // 1) أسئلة الفيديو (YouTube / MP4)
+      if (visualType === "video" && vs && (vs.videoId || vs.videoUrl)) {
+        return `
+          <div class="ttv-media-box ttv-video-media-box">
+            <div id="ttv-trivia-video-slot" class="ttv-trivia-video-slot"></div>
+          </div>
+        `;
+      }
+
+      // 2) وضع الذاكرة عند إخفاء الصورة قبل الكشف
+      if (visualType === "memory" && !isRevealed && qv.memoryPhase === "question") {
+        return `
+          <div class="ttv-memory-hidden-banner">
+            <span>🧠</span>
+            <strong>اختفت الصورة — أجب من ذاكرتك الآن!</strong>
+          </div>
+        `;
+      }
+
+      // 3) استخراج جميع الصور من كل الحقول الممكنة (images[], image1/image2, leftImage/rightImage, questionImage...)
+      const imgs = extractQuestionImages(qv);
+      const ansImgUrl = isRevealed && qv.answerImage ? normalizeMediaUrl(qv.answerImage) : "";
+
+      if (imgs.length >= 2) {
+        const isPair = imgs.length === 2;
+        const isSpotDiff = visualType === "spot-diff";
+        const connectorIcon = qv.showPlus ? "+" : "🔗";
+        return `
+          <div class="ttv-multi-media-wrap${isPair ? " is-pair" : ""}${isSpotDiff ? " is-spot-diff" : ""}" style="--ttv-img-cols:${isPair ? 2 : Math.min(4, imgs.length)}">
+            ${imgs
+              .map(
+                (item, idx) => `
+                  ${isPair && idx === 1 && !isSpotDiff ? `<div class="ttv-img-connector" aria-hidden="true">${connectorIcon}</div>` : ""}
+                  <div class="ttv-multi-img-card">
+                    ${isSpotDiff ? `<span class="ttv-img-card-label">الصورة ${idx + 1}</span>` : item.label ? `<span class="ttv-img-card-label">${escapeHtml(item.label)}</span>` : ""}
+                    <img
+                      src="${escapeHtml(item.url)}"
+                      alt="${escapeHtml(item.label || `صورة ${idx + 1}`)}"
+                      class="ttv-multi-img ttv-managed-img"
+                      referrerpolicy="no-referrer"
+                      decoding="async"
+                    />
+                  </div>
+                `
+              )
+              .join("")}
+          </div>
+        `;
+      }
+
+      if (imgs.length === 1) {
+        const img = imgs[0];
+        const isBlur = visualType === "blur" || Boolean(qv.isBlurred);
+        const isZoom = visualType === "zoom";
+        const isInvert = visualType === "invert";
+        const isSilhouette = visualType === "silhouette";
+
+        let imgStyle = "";
+        let fxClass = "";
+        if (!isRevealed) {
+          if (isBlur) {
+            const blurPx = qv.blurReduced
+              ? Number(qv.halfBlur) || Math.max(4, Math.round((Number(qv.blurLevel) || 18) / 2))
+              : Number(qv.blurLevel) || 18;
+            imgStyle = `filter: blur(${blurPx}px);`;
+            fxClass = " is-fx-blur";
+          } else if (isZoom) {
+            const zoomVal = qv.zoomReduced
+              ? Number(qv.halfZoom) || Math.max(1.5, Number(((Number(qv.zoomLevel) || 3.8) / 2).toFixed(2)))
+              : Number(qv.zoomLevel) || 3.8;
+            const origin = String(qv.zoomOrigin || "center center");
+            imgStyle = `transform: scale(${zoomVal}); transform-origin: ${escapeHtml(origin)};`;
+            fxClass = " is-fx-zoom";
+          } else if (isInvert) {
+            imgStyle = "filter: invert(1);";
+            fxClass = " is-fx-invert";
+          } else if (isSilhouette) {
+            imgStyle = "filter: brightness(0);";
+            fxClass = " is-fx-silhouette";
+          }
+        } else {
+          // عند كشف الإجابة: إزالة التغبيش/الزوم/الفلتر بسلاسة تامة
+          imgStyle = "filter: none; transform: scale(1);";
+          const fromFx = isBlur
+            ? " is-fx-from-blur"
+            : isZoom
+              ? " is-fx-from-zoom"
+              : isInvert
+                ? " is-fx-from-invert"
+                : isSilhouette
+                  ? " is-fx-from-silhouette"
+                  : "";
+          fxClass = ` is-fx-cleared${fromFx}`;
+        }
+
+        const displayUrl = isRevealed && ansImgUrl ? ansImgUrl : img.url;
+        return `
+          <div class="ttv-media-box${fxClass}">
+            <div class="ttv-single-img-frame${isZoom ? " is-zoom-frame" : ""}">
+              <img
+                src="${escapeHtml(displayUrl)}"
+                alt="${escapeHtml(img.label || "صورة السؤال")}"
+                class="ttv-question-img ttv-managed-img"
+                style="${imgStyle}"
+                referrerpolicy="no-referrer"
+                decoding="async"
+              />
+            </div>
+          </div>
+        `;
+      }
+
+      if (ansImgUrl) {
+        return `
+          <div class="ttv-media-box is-fx-cleared">
+            <div class="ttv-single-img-frame">
+              <img
+                src="${escapeHtml(ansImgUrl)}"
+                alt="صورة الإجابة"
+                class="ttv-question-img ttv-managed-img"
+                referrerpolicy="no-referrer"
+                decoding="async"
+              />
+            </div>
+          </div>
+        `;
+      }
+
+      return "";
     }
 
     _renderTriviaStage(session) {
@@ -1173,6 +1597,7 @@
       const p = ds.payload || {};
       const teams = Array.isArray(p.teams) ? p.teams : [];
       const activeTurn = Number.isInteger(p.activeTurn) ? p.activeTurn : 0;
+      const doubleArmed = Boolean(p.doubleArmed);
 
       if (screen === "winner") {
         const w = p.winnerView || p;
@@ -1199,64 +1624,84 @@
       }
 
       if (screen === "question" || screen === "reveal") {
-        const qv = p.questionView || p;
-        const isRevealed = Boolean(screen === "reveal" || qv.answerRevealed);
+        const qv = p.questionView || p.currentQuestion || p;
+        const isRevealed = Boolean(screen === "reveal" || qv.answerRevealed || p.answerRevealed);
         const timer = qv.timer || {};
+        const isUnlimited = timer.status === "unlimited";
+        const isPaused = timer.status === "paused";
         const totalSec = Math.max(1, Number(timer.totalSeconds || qv.timerMax) || 60);
-        const remSec =
-          timer.status === "running" && timer.endAtMs
-            ? Math.max(0, Math.ceil((Number(timer.endAtMs) - Date.now()) / 1000))
+        const offsetMs =
+          window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
+            ? window.TaaleelahTvSync.getServerTimeOffsetMs()
+            : 0;
+        const remSec = isUnlimited
+          ? 0
+          : timer.status === "running" && timer.endAtMs
+            ? Math.max(0, Math.ceil((Number(timer.endAtMs) - (Date.now() + offsetMs)) / 1000))
             : Math.max(0, Number(timer.remainingSeconds ?? qv.timerRemaining ?? totalSec));
-        const pct = Math.max(0, Math.min(100, Math.round((remSec / totalSec) * 100)));
-        const clues = Array.isArray(qv.whoAmIRevealedClues) ? qv.whoAmIRevealedClues : [];
+        const pct = isUnlimited ? 100 : Math.max(0, Math.min(100, Math.round((remSec / totalSec) * 100)));
+
+        const hints = extractRevealedHints(qv, p);
+        const mediaHtml = this._renderTriviaQuestionMediaHtml(qv, isRevealed);
+        const ansImgInBox =
+          isRevealed && qv.answerImage && extractQuestionImages(qv).length >= 2
+            ? `<div class="ttv-answer-img-wrap"><img src="${escapeHtml(normalizeMediaUrl(qv.answerImage))}" alt="صورة الإجابة" class="ttv-answer-img ttv-managed-img" referrerpolicy="no-referrer" decoding="async" /></div>`
+            : "";
 
         return `
           <main class="ttv-game-stage ttv-trivia-q-stage">
-            ${this._renderTriviaScoreboard(teams, activeTurn)}
+            ${this._renderTriviaScoreboard(teams, activeTurn, doubleArmed)}
 
             <section class="ttv-trivia-q-card">
               <div class="ttv-trivia-q-meta">
                 <span class="ttv-cat-badge">${escapeHtml(qv.categoryIcon || "🎯")} ${escapeHtml(qv.categoryName || "التحدي الثقافي")}</span>
-                <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points) || 200} نقطة${qv.doubleActive ? " • ⚡ 2×" : ""}</span>
-                <div class="ttv-trivia-timer-pill">
-                  <span>⏱️</span>
-                  <strong id="ttv-trivia-timer-num" class="${remSec <= 10 ? "is-urgent" : ""}">${remSec}</strong>
-                  <span>ث</span>
+                <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points || qv.basePoints) || 200} نقطة${qv.doubleActive ? " • ⚡ 2×" : ""}</span>
+                <div class="ttv-trivia-timer-pill${isPaused ? " is-paused" : ""}">
+                  <span>${isPaused ? "⏸️" : "⏱️"}</span>
+                  <strong id="ttv-trivia-timer-num" class="${!isUnlimited && remSec <= 10 && remSec > 0 ? "is-urgent" : ""}">${isUnlimited ? "∞" : remSec}</strong>
+                  ${isUnlimited ? "" : `<span>${isPaused ? "متوقف" : "ث"}</span>`}
                 </div>
               </div>
 
               <div class="ttv-trivia-timer-track">
-                <div id="ttv-trivia-timer-fill" class="ttv-trivia-timer-fill${remSec <= 10 ? " is-urgent" : ""}" style="width:${pct}%"></div>
+                <div id="ttv-trivia-timer-fill" class="ttv-trivia-timer-fill${!isUnlimited && remSec <= 10 && remSec > 0 ? " is-urgent" : ""}" style="width:${pct}%"></div>
               </div>
 
-              <div class="ttv-trivia-q-body">
+              <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
                 ${
-                  qv.questionImage && !isRevealed
-                    ? `<div class="ttv-media-box"><img src="${escapeHtml(qv.questionImage)}" alt="" class="ttv-question-img" /></div>`
+                  qv.questionText || qv.isCharades
+                    ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
+                        ${escapeHtml(qv.questionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
+                       </h1>`
                     : ""
                 }
-                <h1 class="ttv-trivia-q-text">
-                  ${escapeHtml(qv.questionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
-                </h1>
+                ${mediaHtml}
                 ${
-                  clues.length > 0
-                    ? `<div class="ttv-clues-list">${clues.map((c, i) => `<div class="ttv-clue-item">💡 تلميح ${i + 1}: ${escapeHtml(c)}</div>`).join("")}</div>`
-                    : ""
-                }
-                ${
-                  qv.hintRevealed && qv.hintText
-                    ? `<div class="ttv-hint-pill">💡 تلميح: ${escapeHtml(qv.hintText)}</div>`
+                  hints.length > 0
+                    ? `<div id="ttv-clues-list" class="ttv-clues-list${hints.length >= 2 ? " is-multi-grid" : ""}" aria-live="polite">
+                        ${hints
+                          .map(
+                            (hintStr, idx) => `
+                              <div class="ttv-clue-card">
+                                <span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span>
+                                <span class="ttv-clue-text">${escapeHtml(hintStr)}</span>
+                              </div>
+                            `
+                          )
+                          .join("")}
+                      </div>`
                     : ""
                 }
               </div>
 
               ${
-                isRevealed && qv.answerText
+                isRevealed && (qv.answerText || ansImgInBox)
                   ? `
                     <div class="ttv-answer-reveal-box">
                       <span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span>
-                      <strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>
+                      ${qv.answerText ? `<strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>` : ""}
                       ${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}
+                      ${ansImgInBox}
                     </div>
                   `
                   : ""
@@ -1271,7 +1716,7 @@
       const colsCount = Math.max(1, Math.min(6, board.length || 6));
       return `
         <main class="ttv-game-stage ttv-trivia-board-stage">
-          ${this._renderTriviaScoreboard(teams, activeTurn)}
+          ${this._renderTriviaScoreboard(teams, activeTurn, doubleArmed)}
 
           <section class="ttv-trivia-board-grid" style="grid-template-columns: repeat(${colsCount}, minmax(0, 1fr));">
             ${board
@@ -1854,8 +2299,7 @@
       }
 
       const themeClass = this._getViewportThemeClass(s);
-
-      this.root.innerHTML = `
+      const nextHtml = `
         <div class="ttv-viewport-shell${themeClass ? ` ${themeClass}` : ""}">
           <div class="ttv-safe-stage">
             ${this._renderTopBarHtml()}
@@ -1865,7 +2309,14 @@
         </div>
       `;
 
+      if (nextHtml === this._lastRenderedHtml) {
+        return;
+      }
+      this._lastRenderedHtml = nextHtml;
+      this.root.innerHTML = nextHtml;
+
       this._bindEvents();
+      this._bindTvImageFallbacks();
       this._ensureInitialFocus();
     }
 
