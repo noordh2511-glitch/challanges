@@ -42,9 +42,9 @@
   --violet: #8b5cf6;
 
   /* فئات النقاط (200 / 400 / 600) */
-  --pts-200-bg: linear-gradient(135deg, #0d9488 0%, #06b6d4 100%);
-  --pts-400-bg: linear-gradient(135deg, #D97706 0%, #F59E0B 100%);
-  --pts-600-bg: linear-gradient(135deg, #be123c 0%, #e11d48 55%, #a21caf 100%);
+  --pts-200-bg: linear-gradient(145deg, #0f766e 0%, #0d9488 52%, #0891b2 100%);
+  --pts-400-bg: linear-gradient(145deg, #b45309 0%, #d97706 50%, #f59e0b 100%);
+  --pts-600-bg: linear-gradient(145deg, #881337 0%, #be123c 50%, #7e22ce 100%);
 
   /* ظلال وأنصاف أقطار */
   --radius-sm: 10px;
@@ -32175,4 +32175,437 @@ html[data-theme="dark-glass"] .sj-wizard-card {
   background: rgba(244, 63, 94, 0.2);
   color: #fda4af;
   border: 1px solid rgba(244, 63, 94, 0.4);
+}
+
+/* =====================================================================
+   المرحلة الثانية: ترقية شاشات اللعب الفعلية (In-Game UI — التحدي الثقافي)
+   ===================================================================== */
+
+/* 1. إخفاء شارات اختصارات الكيبورد تلقائياً على أجهزة اللمس */
+@media (pointer: coarse), (hover: none) {
+  .kbd-hint,
+  kbd.kbd-hint {
+    display: none !important;
+  }
+}
+
+/* 2. ترقية بطاقات النقاط (200 / 400 / 600) وترويسة الأعمدة على اللوحة */
+.q-point-btn {
+  font-weight: 800 !important;
+  font-size: clamp(1.18rem, 1.55vw, 1.5rem) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow:
+    0 6px 18px rgba(2, 6, 23, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  text-shadow: 0 2px 6px rgba(2, 6, 23, 0.45);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.q-point-btn.pts-200 {
+  background: var(--pts-200-bg) !important;
+  border-color: rgba(45, 212, 191, 0.45) !important;
+}
+
+.q-point-btn.pts-400 {
+  background: var(--pts-400-bg) !important;
+  border-color: rgba(253, 230, 138, 0.48) !important;
+}
+
+.q-point-btn.pts-600 {
+  background: var(--pts-600-bg) !important;
+  border-color: rgba(244, 114, 182, 0.48) !important;
+}
+
+.q-point-btn:active:not(:disabled) {
+  transform: scale(0.95) !important;
+}
+
+.board-cat-header {
+  overflow: hidden !important;
+  position: relative;
+}
+
+.board-cat-header > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(9, 14, 28, 0.96) 16%,
+    rgba(9, 14, 28, 0.68) 64%,
+    rgba(9, 14, 28, 0.34) 100%
+  ) !important;
+  opacity: 1 !important;
+}
+
+.board-cat-header-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.board-cat-title {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.board-cat-progress {
+  color: #f8fafc !important;
+  background: rgba(9, 14, 28, 0.84) !important;
+  border: 1px solid rgba(245, 185, 66, 0.45) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* 3. تعظيم لوحة الأسئلة لملء الشاشة بالكامل (100vw × 100dvh) في الوضع الأفقي على الموبايل */
+@media (max-height: 560px) and (orientation: landscape) {
+  #game-screen.game-screen.active {
+    width: 100vw !important;
+    width: 100dvw !important;
+    height: 100dvh !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  #game-screen.game-screen.active > .stage16x9-canvas {
+    width: 100vw !important;
+    width: 100dvw !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    transform: none !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+
+  #game-screen.game-screen.active .scoreboard-bar {
+    padding: 2px 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #game-screen.game-screen.active .scoreboard-shell {
+    gap: 3px !important;
+  }
+
+  #game-screen.game-screen.active .scoreboard-top-controls {
+    min-height: 30px !important;
+    height: 36px !important;
+    max-height: 44px !important;
+    padding: 2px 8px !important;
+    gap: 6px !important;
+  }
+
+  #game-screen.game-screen.active .mini-brand-title {
+    font-size: 0.85rem !important;
+  }
+
+  #game-screen.game-screen.active .remaining-pill {
+    font-size: 0.7rem !important;
+    padding: 2px 7px !important;
+  }
+
+  #game-screen.game-screen.active .game-primary-controls .btn {
+    padding: 3px 8px !important;
+    font-size: 0.72rem !important;
+    min-height: 26px !important;
+  }
+
+  #game-screen.game-screen.active .scoreboard-teams-grid {
+    gap: 5px !important;
+  }
+
+  #game-screen.game-screen.active .team-card {
+    min-height: 30px !important;
+    padding: 2px 8px !important;
+  }
+
+  #game-screen.game-screen.active .team-card .team-name {
+    font-size: 0.78rem !important;
+  }
+
+  #game-screen.game-screen.active .team-card .team-score {
+    font-size: 0.95rem !important;
+  }
+
+  #game-screen.game-screen.active .board-wrapper {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    padding: 3px 6px 5px !important;
+    overflow: hidden !important;
+  }
+
+  #game-screen.game-screen.active .game-board-grid {
+    gap: 5px !important;
+    height: 100% !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-card {
+    padding: 5px 4px 5px !important;
+    gap: 4px !important;
+    border-radius: 12px !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-header {
+    min-height: 46px !important;
+    max-height: 54px !important;
+    padding: 4px 5px !important;
+    gap: 2px !important;
+    border-radius: 9px !important;
+    justify-content: center !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-icon-badge {
+    display: none !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-header-content {
+    gap: 3px !important;
+    justify-content: center !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-title {
+    font-size: 0.72rem !important;
+    line-height: 1.15 !important;
+  }
+
+  #game-screen.game-screen.active .board-cat-progress {
+    font-size: 0.62rem !important;
+    line-height: 1.1 !important;
+    padding: 1px 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #game-screen.game-screen.active .board-tiles-grid {
+    gap: 4px !important;
+  }
+
+  #game-screen.game-screen.active .q-point-btn {
+    font-size: clamp(0.95rem, 2.2vw, 1.25rem) !important;
+    font-weight: 800 !important;
+    border-radius: 9px !important;
+  }
+}
+
+/* 4. ترقية شاشة السؤال النصي وزر «العودة للوحة» */
+.q-modal-close-btn.q-modal-back-btn {
+  width: auto !important;
+  height: auto !important;
+  min-height: 32px;
+  padding: 5px 11px !important;
+  gap: 5px;
+  font-size: 0.8rem !important;
+  white-space: nowrap !important;
+  border-radius: 10px !important;
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  #question-modal.open .q-modal-close-btn.q-modal-back-btn {
+    width: auto !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 3px 9px !important;
+    font-size: 0.74rem !important;
+  }
+}
+
+#question-modal.open:not(.has-question-media):not(.has-video-question) #q-modal-scroll-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+#question-modal.open:not(.has-question-media):not(.has-video-question) #question-body-box {
+  margin-block: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#question-modal.open:not(.has-question-media):not(.has-video-question) #modal-question-text.question-text {
+  width: min(100%, 760px);
+  font-size: clamp(1.2rem, 2.6vw, 2rem) !important;
+  line-height: 1.6 !important;
+  text-align: center !important;
+  padding: clamp(16px, 2.8vw, 30px) clamp(18px, 3.2vw, 34px) !important;
+  margin-inline: auto !important;
+  border-radius: 18px !important;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.84), rgba(9, 14, 28, 0.94)) !important;
+  border: 1px solid rgba(245, 185, 66, 0.28) !important;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  #question-modal.open:not(.has-question-media):not(.has-video-question) #q-modal-scroll-body {
+    padding: 4px 12px !important;
+    gap: 4px !important;
+  }
+
+  #question-modal.open:not(.has-question-media):not(.has-video-question) #question-body-box {
+    padding: 2px 0 !important;
+    margin-block: 0 !important;
+  }
+
+  #question-modal.open:not(.has-question-media):not(.has-video-question) #modal-question-text.question-text {
+    font-size: clamp(1.18rem, 2.35vw, 1.85rem) !important;
+    line-height: 1.5 !important;
+    padding: 10px 16px !important;
+  }
+
+  #question-modal.open:not(.has-question-media):not(.has-video-question) #question-tactical-bar {
+    margin-top: 4px !important;
+  }
+
+  #question-modal.open.has-video-question .video-scene-stage .vsp-viewport {
+    max-height: 45dvh !important;
+  }
+
+  #question-modal.open .vsp-ended-overlay {
+    padding: 8px !important;
+  }
+
+  #question-modal.open .vsp-ended-card {
+    padding: 8px 12px !important;
+    gap: 6px !important;
+    border-radius: 14px !important;
+  }
+
+  #question-modal.open .vsp-ended-icon {
+    display: none !important;
+  }
+
+  #question-modal.open .vsp-ended-actions .btn {
+    padding: 5px 10px !important;
+    font-size: 0.76rem !important;
+  }
+}
+
+/* 5. سؤال الفيديو: نقل الشارة للترويسة وترقية طبقة النهاية (End Overlay) */
+#question-modal .vsp-viewport .vsp-top-badges .vsp-mode-badge {
+  display: none !important;
+}
+
+.vsp-ended-overlay {
+  inset: 0 !important;
+  justify-content: center !important;
+  align-items: center !important;
+  padding: 16px !important;
+  background: linear-gradient(160deg, rgba(9, 14, 28, 0.9), rgba(15, 23, 42, 0.94)) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  pointer-events: auto !important;
+}
+
+.vsp-shell.is-tv-mode .vsp-ended-overlay {
+  inset: auto 10px 10px 10px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+.vsp-ended-card {
+  width: min(100%, 410px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.65);
+  text-align: center;
+}
+
+.vsp-ended-icon {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.vsp-ended-card .vsp-ended-title {
+  font-size: 0.98rem !important;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.vsp-ended-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.vsp-ended-actions .btn {
+  pointer-events: auto;
+}
+
+/* 6. وسائل المساعدة وقواعد الجلسة (شبكة 2 أعمدة + تمييز لوني واضح) ووصف الشاشات في المراجعة */
+.tactical-summary-pills {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100%;
+}
+
+.tactical-summary-pill {
+  justify-content: flex-start;
+  padding: 6px 10px !important;
+  border-radius: 11px !important;
+  font-size: 0.77rem !important;
+}
+
+.tactical-summary-pill.is-active {
+  background: rgba(45, 212, 191, 0.14) !important;
+  border: 1px solid rgba(45, 212, 191, 0.48) !important;
+  color: #99f6e4 !important;
+  box-shadow: 0 4px 12px rgba(45, 212, 191, 0.12);
+}
+
+.tactical-summary-pill.is-off {
+  opacity: 0.68 !important;
+  text-decoration: none !important;
+  background: rgba(15, 23, 42, 0.52) !important;
+  border: 1px dashed rgba(148, 163, 184, 0.34) !important;
+  color: #94a3b8 !important;
+}
+
+.sj-review-companions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  align-items: start !important;
+}
+
+.sj-companion-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.sj-companion-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
+  padding-inline: 4px;
+}
+
+@media (max-width: 640px) {
+  .sj-review-companions {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }

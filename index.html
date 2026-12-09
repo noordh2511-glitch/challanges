@@ -1160,12 +1160,18 @@
             <div id="sj-review-summary" class="sj-review-summary"></div>
 
             <div class="sj-review-companions">
-              <button type="button" id="btn-step3-open-wireless" class="btn btn-secondary btn-md">
-                📱 فتح غرفة الهواتف (رمز QR للفرق والريموت)
-              </button>
-              <button type="button" id="btn-step3-open-tv" class="btn btn-gold-outline btn-md">
-                📺 فتح شاشة العرض المزدوجة (تلفزيون)
-              </button>
+              <div class="sj-companion-option">
+                <button type="button" id="btn-step3-open-wireless" class="btn btn-secondary btn-md">
+                  📱 فتح غرفة الهواتف (رمز QR للفرق والريموت)
+                </button>
+                <p class="sj-companion-desc">لانضمام الفرق بهواتفهم كجرس إجابة واستخدام هاتف المقدّم كريموت تحكم.</p>
+              </div>
+              <div class="sj-companion-option">
+                <button type="button" id="btn-step3-open-tv" class="btn btn-gold-outline btn-md">
+                  📺 فتح شاشة العرض المزدوجة (تلفزيون)
+                </button>
+                <p class="sj-companion-desc">لعرض اللوحة والأسئلة للجمهور على التلفزيون مع إبقاء الإجابات سرية لديك.</p>
+              </div>
             </div>
 
             <div class="sj-step-nav-footer sj-launch-footer">
@@ -1440,11 +1446,12 @@
           <button
             type="button"
             id="btn-cancel-question"
-            class="q-modal-close-btn"
-            title="إلغاء والعودة للوحة (Esc)"
-            aria-label="إغلاق السؤال والعودة للوحة"
+            class="q-modal-close-btn q-modal-back-btn"
+            title="العودة للوحة (Esc)"
+            aria-label="العودة للوحة"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
+            <span>العودة للوحة</span>
           </button>
         </div>
       </div>

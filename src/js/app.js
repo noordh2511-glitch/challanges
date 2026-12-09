@@ -1624,7 +1624,7 @@
       const ddLabel = ddCount > 0 ? `🌟 ذهبي (${ddCount})` : "🌟 ذهبي (معطّل)";
 
       dom.tacticalSummaryPills.innerHTML = `
-        <span class="tactical-summary-pill is-active">${timerLabel}</span>
+        <span class="tactical-summary-pill ${mainTimerSec > 0 ? "is-active" : "is-off"}">${timerLabel}</span>
         <span class="tactical-summary-pill ${ddCount > 0 ? "is-active" : "is-off"}">${ddLabel}</span>
         <span class="tactical-summary-pill ${cfg.finalRoundMode !== "off" ? "is-active" : "is-off"}">${finalLabel}</span>
         <span class="tactical-summary-pill ${cfg.hintEnabled ? "is-active" : "is-off"}">${hintLabel}</span>
@@ -6446,6 +6446,9 @@
     stopMemoryInterval();
     if (state.videoScene && state.videoScene.controller) {
       state.videoScene.controller.pause();
+      if (typeof state.videoScene.controller.setAnswerRevealed === "function") {
+        state.videoScene.controller.setAnswerRevealed(Boolean(snap.revealed));
+      }
     }
     hideCharadesSecret();
 
@@ -6995,15 +6998,19 @@
     dom.modalCategoryIcon.textContent = cq.category.icon || "🎯";
     dom.modalCategoryName.textContent = cq.category.name;
 
+    const isVideoQ =
+      visualType === "video" ||
+      Boolean((q.videoId && String(q.videoId).trim()) || (q.videoUrl && String(q.videoUrl).trim()));
     if (cq.isCharades) {
       dom.modalVisualTypePill.textContent = "🎭 وضع التمثيل الصامت";
       dom.modalVisualTypePill.hidden = false;
-    } else if (visualType === "video") {
+    } else if (isVideoQ) {
       const vCfg =
         window.AlMaidanVideoScenePlayer && typeof window.AlMaidanVideoScenePlayer.resolveVideoConfig === "function"
           ? window.AlMaidanVideoScenePlayer.resolveVideoConfig(q)
-          : { badgeIcon: "🎬", badgeLabel: q.videoMode === "complete-scene" ? "أكمل المشهد" : "سؤال على المشهد" };
-      dom.modalVisualTypePill.textContent = `${vCfg.badgeIcon} ${vCfg.badgeLabel}`;
+          : { badgeIcon: "🎬", badgeLabel: q.videoMode === "complete-scene" ? "أكمل المشهد" : "سؤال فيديو" };
+      const headerLabel = vCfg.badgeLabel === "سؤال على المشهد" ? "سؤال فيديو" : vCfg.badgeLabel;
+      dom.modalVisualTypePill.textContent = `${vCfg.badgeIcon || "🎬"} ${headerLabel}`;
       dom.modalVisualTypePill.hidden = false;
     } else {
       const visualMeta = VISUAL_TYPE_META[visualType];
@@ -8234,6 +8241,13 @@
       maxReplays: 2,
       autoplay: autoPlay,
       muted: tvConnected,
+      hideOverlayModeBadge: true,
+      answerRevealed: Boolean(state.currentQ && state.currentQ.revealed),
+      onRevealAnswerClick: () => {
+        if (state.currentQ && !state.currentQ.revealed) {
+          revealAnswer();
+        }
+      },
       onClipStart: (segment) => {
         const actType = segment === "reveal" ? "reveal" : "play";
         state.videoScene.lastAction = { type: actType, ts: Date.now() };
@@ -9114,6 +9128,9 @@
     stopMemoryInterval();
     if (state.videoScene && state.videoScene.controller) {
       state.videoScene.controller.pause();
+      if (typeof state.videoScene.controller.setAnswerRevealed === "function") {
+        state.videoScene.controller.setAnswerRevealed(true);
+      }
     }
     hideCharadesSecret();
     state.timerRunning = false;

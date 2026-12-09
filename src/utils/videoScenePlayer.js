@@ -204,6 +204,8 @@
           : DEFAULT_MAX_REPLAYS;
     const isPreview = Boolean(options.isPreview);
     const isTvMode = Boolean(options.isTvMode);
+    const hideOverlayModeBadge = Boolean(options.hideOverlayModeBadge);
+    const hasRevealAnswerAction = !isTvMode && typeof options.onRevealAnswerClick === "function";
     const autoplay = options.autoplay !== false;
 
     const state = {
@@ -213,6 +215,7 @@
       muted: Boolean(options.muted),
       replaysUsed: 0,
       hasEndedOnce: false,
+      answerRevealed: Boolean(options.answerRevealed),
       hasError: false,
       errorMessage: "",
       currentTime: cfg.startTime,
@@ -231,9 +234,13 @@
           <div class="vsp-click-shield" id="${uid}-shield" aria-hidden="true"></div>
 
           <div class="vsp-top-badges">
-            <span class="vsp-mode-badge ${cfg.videoMode === "complete-scene" ? "is-complete" : "is-question"}">
-              ${cfg.badgeIcon} ${cfg.badgeLabel}
-            </span>
+            ${
+              !hideOverlayModeBadge
+                ? `<span class="vsp-mode-badge ${cfg.videoMode === "complete-scene" ? "is-complete" : "is-question"}">
+                     ${cfg.badgeIcon} ${cfg.badgeLabel}
+                   </span>`
+                : ""
+            }
             <span class="vsp-segment-badge" id="${uid}-seg-badge" hidden>🎬 تكملة المشهد</span>
           </div>
 
@@ -249,22 +256,32 @@
           </div>
 
           <div class="vsp-ended-overlay" id="${uid}-ended-overlay" hidden>
-            <div class="vsp-ended-pill">
+            <div class="vsp-ended-card">
+              <div class="vsp-ended-icon" aria-hidden="true">${cfg.videoMode === "complete-scene" ? "🎬" : "🎥"}</div>
               <span class="vsp-ended-title" id="${uid}-ended-title">
-                ${cfg.videoMode === "complete-scene" ? "🎬 توقّف المشهد" : "🎥 انتهى المقطع"}
+                ${cfg.videoMode === "complete-scene" ? "توقّف المشهد — ما التكملة؟" : "انتهى المقطع"}
               </span>
               ${
                 !isTvMode
-                  ? `<button type="button" class="btn btn-amber btn-xs vsp-replay-btn" id="${uid}-btn-replay">
-                       🔄 إعادة المشهد
-                     </button>
-                     <button type="button" class="btn btn-secondary btn-xxs vsp-mute-overlay-btn" id="${uid}-btn-mute-ended" title="كتم أو تشغيل الصوت">
-                       ${state.muted ? "🔇" : "🔊"}
-                     </button>`
+                  ? `<div class="vsp-ended-actions">
+                       <button type="button" class="btn btn-amber btn-sm vsp-replay-btn" id="${uid}-btn-replay">
+                         🔄 إعادة تشغيل المقطع
+                       </button>
+                       ${
+                         hasRevealAnswerAction
+                           ? `<button type="button" class="btn btn-primary btn-sm vsp-reveal-answer-btn" id="${uid}-btn-reveal-answer"${state.answerRevealed ? " hidden" : ""}>
+                                👁️ إظهار الإجابة
+                              </button>`
+                           : ""
+                       }
+                       <button type="button" class="btn btn-secondary btn-xs vsp-mute-overlay-btn" id="${uid}-btn-mute-ended" title="كتم أو تشغيل الصوت">
+                         ${state.muted ? "🔇" : "🔊"}
+                       </button>
+                     </div>`
                   : `<span class="vsp-replay-hint" id="${uid}-replay-hint">⏱️ بدأ العدّ التنازلي للإجابة</span>`
               }
+              ${!isTvMode ? `<span class="vsp-replay-hint" id="${uid}-replay-hint"></span>` : ""}
             </div>
-            ${!isTvMode ? `<span class="vsp-replay-hint" id="${uid}-replay-hint"></span>` : ""}
           </div>
 
           <div class="vsp-error-overlay" id="${uid}-error-overlay" hidden role="alert">
@@ -337,6 +354,7 @@
       endedOverlay: $("ended-overlay"),
       endedTitle: $("ended-title"),
       btnReplay: $("btn-replay"),
+      btnRevealAnswer: $("btn-reveal-answer"),
       btnBarPlay: $("btn-bar-play"),
       btnBarReplay: $("btn-bar-replay"),
       btnMuteEnded: $("btn-mute-ended"),
@@ -460,13 +478,16 @@
       const left = maxReplays === Infinity ? Infinity : Math.max(0, maxReplays - state.replaysUsed);
       const replayLabel =
         maxReplays === Infinity
-          ? "🔄 إعادة المشهد"
+          ? "🔄 إعادة تشغيل المقطع"
           : left > 0
-            ? `🔄 إعادة المشهد (${left}/${maxReplays})`
+            ? `🔄 إعادة تشغيل المقطع (${left}/${maxReplays})`
             : "🔄 انتهت الإعادات";
       if (els.btnReplay) {
         els.btnReplay.disabled = left <= 0;
         els.btnReplay.textContent = replayLabel;
+      }
+      if (els.btnRevealAnswer) {
+        els.btnRevealAnswer.hidden = Boolean(state.answerRevealed || state.segment === "reveal");
       }
       if (els.btnBarPlay) {
         els.btnBarPlay.hidden = !(state.status === "awaiting-play" || state.status === "paused");
@@ -1035,7 +1056,7 @@
                   enforceYoutubeAntiSpoilerCrop();
                 }
                 // YT.PlayerState.ENDED === 0
-                if (ev.data === 0 && state.status === "playing") {
+                if (ev.data === 0 && state.status !== "ended") {
                   handleSegmentReachedEnd();
                 }
               },
@@ -1090,6 +1111,17 @@
     };
     els.btnReplay?.addEventListener("click", handleReplayTap);
     els.btnBarReplay?.addEventListener("click", handleReplayTap);
+    els.btnRevealAnswer?.addEventListener("click", (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (typeof options.onRevealAnswerClick === "function") {
+        state.answerRevealed = true;
+        if (els.btnRevealAnswer) els.btnRevealAnswer.hidden = true;
+        options.onRevealAnswerClick();
+      }
+    });
     els.btnMute?.addEventListener("click", toggleMute);
     els.btnMuteEnded?.addEventListener("click", toggleMute);
     els.btnRetry?.addEventListener("click", () => {
@@ -1131,6 +1163,11 @@
       if (containerEl) containerEl.innerHTML = "";
     }
 
+    function setAnswerRevealed(revealed) {
+      state.answerRevealed = Boolean(revealed);
+      updateReplayUI();
+    }
+
     return {
       config: cfg,
       playMain,
@@ -1139,6 +1176,7 @@
       pause,
       setMuted,
       toggleMute,
+      setAnswerRevealed,
       getState: () => ({ ...state, maxReplays }),
       destroy
     };
