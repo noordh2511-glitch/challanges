@@ -479,7 +479,7 @@
       const gameCounts = [
         { id: "classic", name: "التحدي الثقافي", icon: "🎯", count: sjClassic.matches },
         { id: "feud", name: "تحدي الجمهور", icon: "👥", count: feudStats.matches },
-        { id: "bara", name: "مين برا السالفة", icon: "🕵️", count: baraHof.totalRounds },
+        { id: "bara", name: "برا السالفة", icon: "🕵️", count: baraHof.totalRounds },
         { id: "blitz", name: "جولة البرق", icon: "⚡", count: blitzStats.matches },
         { id: "mafia", name: "المافيا", icon: "🕶️", count: mafiaHof.totalSessions },
         { id: "quiz_race", name: "تحدي الكل", icon: "🏁", count: qrHof.totalRaces },
@@ -587,7 +587,7 @@
         recentFeed.push({
           id: r.roundId,
           gameId: "bara",
-          gameName: "مين برا السالفة",
+          gameName: "برا السالفة",
           gameIcon: "🕵️",
           playedAt: Number(r.playedAt) || 0,
           scoreText,
@@ -662,7 +662,7 @@
         .sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0))
         .slice(0, 10);
 
-      // الأوسمة التحفيزية الـ 6 المطلوبة (تُفتح تلقائياً)
+      // الأوسمة التحفيزية الـ 6 المطلوبة (تُفتح تلقائياً) — بصيغة «من» لتفادي انقلاب الكسور في RTL
       const badges = [
         {
           id: "first-step",
@@ -670,7 +670,7 @@
           name: "أول خطوة",
           desc: "لعب أول جولة في منصة تعليلة",
           unlocked: totalSessions >= 1,
-          progressText: `${Math.min(1, totalSessions)} / 1`
+          progressText: `${Math.min(1, totalSessions)} من 1`
         },
         {
           id: "round-champion",
@@ -678,7 +678,7 @@
           name: "بطل الجولة",
           desc: "تحقيق أول فوز في أي لعبة",
           unlocked: totalWins >= 1,
-          progressText: `${Math.min(1, totalWins)} / 1`
+          progressText: `${Math.min(1, totalWins)} من 1`
         },
         {
           id: "challenge-addict",
@@ -686,7 +686,7 @@
           name: "مدمن تحديات",
           desc: "إكمال 10 جولات عبر ألعاب تعليلة",
           unlocked: totalSessions >= 10,
-          progressText: `${Math.min(10, totalSessions)} / 10`
+          progressText: `${Math.min(10, totalSessions)} من 10`
         },
         {
           id: "content-creator",
@@ -694,7 +694,7 @@
           name: "صانع محتوى",
           desc: "قبول ونشر أول فئة مقترحة للجميع",
           unlocked: approvedSubmissionsCount >= 1,
-          progressText: `${Math.min(1, approvedSubmissionsCount)} / 1`
+          progressText: `${Math.min(1, approvedSubmissionsCount)} من 1`
         },
         {
           id: "feud-expert",
@@ -702,7 +702,7 @@
           name: "خبير تحدي الجمهور",
           desc: "لعب 5 جولات في تحدي الجمهور",
           unlocked: feudStats.matches >= 5,
-          progressText: `${Math.min(5, feudStats.matches)} / 5`
+          progressText: `${Math.min(5, feudStats.matches)} من 5`
         },
         {
           id: "multi-talented",
@@ -710,7 +710,7 @@
           name: "متعدد المواهب",
           desc: "تجربة 3 ألعاب مختلفة على الأقل",
           unlocked: distinctGamesPlayed >= 3,
-          progressText: `${Math.min(3, distinctGamesPlayed)} / 3`
+          progressText: `${Math.min(3, distinctGamesPlayed)} من 3`
         }
       ];
 

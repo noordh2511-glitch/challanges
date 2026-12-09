@@ -26,6 +26,7 @@
     { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
     { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
     { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
+    { id: "audio_challenge", label: "تحديات صوتية", icon: "🎵", color: "#06b6d4", image: "images/games/audio-challenge.webp" },
     { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316" },
     { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8" }
   ]);

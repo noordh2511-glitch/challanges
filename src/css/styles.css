@@ -3,14 +3,16 @@
    ========================================================= */
 
 :root {
-  /* ألوان الخلفية الكحلية الليلية */
-  --bg-deep: #111322;
-  --bg-mid: #16192C;
-  --bg-surface: rgba(26, 29, 50, 0.86);
-  --bg-surface-solid: #1A1D32;
-  --bg-surface-elevated: rgba(34, 38, 66, 0.92);
-  --border-subtle: rgba(252, 211, 77, 0.18);
-  --border-bright: rgba(252, 211, 77, 0.36);
+  /* ثيم سهرة تعليلة الافتراضي (Deep Midnight Navy + Warm Gold + Teal) */
+  --bg-deep: #090E1C;
+  --bg-mid: #0F172A;
+  --bg-surface: rgba(15, 23, 42, 0.72);
+  --bg-surface-solid: #0F172A;
+  --bg-surface-elevated: rgba(24, 34, 58, 0.86);
+  --border-subtle: rgba(245, 185, 66, 0.18);
+  --border-bright: rgba(45, 212, 191, 0.42);
+  --theme-glow: rgba(45, 212, 191, 0.24);
+  --glass-blur: blur(14px);
 
   /* ألوان النصوص */
   --text-primary: #F8FAFC;
@@ -18,24 +20,24 @@
   --text-muted: #94A3B8;
 
   /* ألوان الفريقين */
-  --team1: #22d3ee;
-  --team1-strong: #06b6d4;
-  --team1-bg: rgba(6, 182, 212, 0.14);
-  --team1-glow: rgba(34, 211, 238, 0.42);
+  --team1: #2DD4BF;
+  --team1-strong: #14B8A6;
+  --team1-bg: rgba(45, 212, 191, 0.14);
+  --team1-glow: rgba(45, 212, 191, 0.42);
 
   --team2: #fb923c;
   --team2-strong: #f97316;
   --team2-bg: rgba(249, 115, 22, 0.14);
   --team2-glow: rgba(251, 146, 60, 0.42);
 
-  /* ألوان الهوية الذهبية الدافئة والأزرار */
-  --primary: #F59E0B;
+  /* ألوان الهوية الذهبية الدافئة والفيروزي */
+  --primary: #F5B942;
   --primary-deep: #D97706;
-  --primary-gradient: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-  --gold: #F59E0B;
+  --primary-gradient: linear-gradient(135deg, #F5B942 0%, #D97706 100%);
+  --gold: #F5B942;
   --gold-deep: #D97706;
-  --gold-light: #FCD34D;
-  --emerald: #10b981;
+  --gold-light: #FDE68A;
+  --emerald: #2DD4BF;
   --rose: #f43f5e;
   --violet: #8b5cf6;
 
@@ -359,7 +361,7 @@ button:disabled {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  background: var(--primary-gradient);
   color: #111322;
   font-weight: 800;
   box-shadow: var(--shadow-glow-primary);
@@ -9017,67 +9019,123 @@ body.display-tv-mode {
 
 /* 1) نظام الثيمات عبر data-theme على العنصر الجذري */
 html[data-theme="royal-gold"] {
-  --bg-deep: #090b1a;
-  --bg-mid: #14142b;
-  --bg-surface: rgba(27, 24, 52, 0.84);
-  --bg-surface-solid: #1a1834;
-  --bg-surface-elevated: rgba(39, 31, 62, 0.92);
-  --border-subtle: rgba(251, 191, 36, 0.22);
-  --border-bright: rgba(251, 191, 36, 0.48);
-  --text-primary: #fefce8;
-  --text-secondary: #fde68a;
-  --text-muted: #d6c598;
-  --shadow-glow-primary: 0 10px 32px rgba(245, 158, 11, 0.36);
+  --bg-deep: #0C1110;
+  --bg-mid: #131B19;
+  --bg-surface: rgba(16, 24, 22, 0.84);
+  --bg-surface-solid: #101816;
+  --bg-surface-elevated: rgba(23, 34, 31, 0.92);
+  --border-subtle: rgba(217, 119, 6, 0.28);
+  --border-bright: rgba(253, 230, 138, 0.56);
+  --theme-glow: rgba(217, 119, 6, 0.34);
+  --primary: #F59E0B;
+  --primary-deep: #D97706;
+  --primary-gradient: linear-gradient(135deg, #FDE68A 0%, #D97706 100%);
+  --gold: #FDE68A;
+  --gold-deep: #D97706;
+  --gold-light: #FEF3C7;
+  --text-primary: #FEFCE8;
+  --text-secondary: #FDE68A;
+  --text-muted: #C7B99B;
+  --shadow-glow-primary: 0 10px 32px rgba(217, 119, 6, 0.36);
 }
 
 html[data-theme="royal-gold"] body {
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(217, 119, 6, 0.3) 0%, transparent 65%),
-    radial-gradient(ellipse 65% 45% at 88% 12%, rgba(245, 158, 11, 0.2) 0%, transparent 60%),
-    linear-gradient(180deg, #090b1a 0%, #14142b 55%, #090a18 100%);
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(217, 119, 6, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 65% 45% at 88% 12%, rgba(253, 230, 138, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #0C1110 0%, #121A18 55%, #0A0F0E 100%);
+}
+
+html[data-theme="royal-gold"] .studio-bg::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23FDE68A' stroke-width='1.2'%3E%3Cpolygon points='48,6 60,36 90,48 60,60 48,90 36,60 6,48 36,36'/%3E%3Cpolygon points='48,20 56,40 76,48 56,56 48,76 40,56 20,48 40,40'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
 }
 
 html[data-theme="royal-gold"] .studio-orb-1 {
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.32), transparent 65%);
+  background: radial-gradient(circle, rgba(253, 230, 138, 0.26), transparent 65%);
 }
 html[data-theme="royal-gold"] .studio-orb-2 {
-  background: radial-gradient(circle, rgba(217, 119, 6, 0.26), transparent 65%);
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.24), transparent 65%);
 }
 
+html[data-theme="neon-studio"],
 html[data-theme="high-contrast"] {
-  --bg-deep: #000000;
-  --bg-mid: #080c16;
-  --bg-surface: #0f172a;
-  --bg-surface-solid: #0f172a;
-  --bg-surface-elevated: #1e293b;
-  --border-subtle: rgba(255, 255, 255, 0.42);
-  --border-bright: rgba(255, 255, 255, 0.78);
-  --text-primary: #ffffff;
-  --text-secondary: #f8fafc;
-  --text-muted: #e2e8f0;
-  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  --bg-deep: #080614;
+  --bg-mid: #100B26;
+  --bg-surface: rgba(16, 11, 38, 0.8);
+  --bg-surface-solid: #100B26;
+  --bg-surface-elevated: rgba(24, 16, 56, 0.9);
+  --border-subtle: rgba(168, 85, 247, 0.42);
+  --border-bright: rgba(34, 211, 238, 0.68);
+  --theme-glow: rgba(168, 85, 247, 0.38);
+  --primary: #A855F7;
+  --primary-deep: #7E22CE;
+  --primary-gradient: linear-gradient(135deg, #A855F7 0%, #22D3EE 100%);
+  --gold: #22D3EE;
+  --gold-light: #67E8F9;
+  --emerald: #22D3EE;
+  --text-primary: #F8FAFC;
+  --text-secondary: #E2D9F3;
+  --text-muted: #A5B4FC;
+  --shadow-card: 0 14px 40px rgba(8, 6, 20, 0.72), 0 0 22px rgba(168, 85, 247, 0.16);
+  --shadow-glow-primary: 0 10px 30px rgba(168, 85, 247, 0.42);
 }
 
+html[data-theme="neon-studio"] body,
 html[data-theme="high-contrast"] body {
-  background: #000000;
+  background:
+    radial-gradient(ellipse 75% 48% at 18% 8%, rgba(168, 85, 247, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 70% 45% at 86% 14%, rgba(34, 211, 238, 0.18) 0%, transparent 60%),
+    linear-gradient(180deg, #080614 0%, #0E0922 55%, #070512 100%);
 }
 
-html[data-theme="high-contrast"] .studio-orb,
-html[data-theme="high-contrast"] .studio-grid {
-  opacity: 0.08;
+html[data-theme="neon-studio"] .studio-orb-1,
+html[data-theme="high-contrast"] .studio-orb-1 {
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.34), transparent 65%);
 }
 
+html[data-theme="neon-studio"] .studio-orb-2,
+html[data-theme="high-contrast"] .studio-orb-2 {
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.28), transparent 65%);
+}
+
+html[data-theme="neon-studio"] .panel,
+html[data-theme="neon-studio"] .modal-card,
+html[data-theme="neon-studio"] .score-team-card,
+html[data-theme="neon-studio"] .tv-team-card,
+html[data-theme="neon-studio"] .board-cat-card,
+html[data-theme="neon-studio"] .tv-board-cat-card,
+html[data-theme="neon-studio"] .hub-game-card,
+html[data-theme="neon-studio"] .hub-top-row,
+html[data-theme="neon-studio"] .hc-slide,
+html[data-theme="neon-studio"] .hub-invite-card,
+html[data-theme="neon-studio"] .hub-quick-card,
 html[data-theme="high-contrast"] .panel,
 html[data-theme="high-contrast"] .modal-card,
 html[data-theme="high-contrast"] .score-team-card,
 html[data-theme="high-contrast"] .tv-team-card,
 html[data-theme="high-contrast"] .board-cat-card,
-html[data-theme="high-contrast"] .tv-board-cat-card {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: #0f172a;
-  border-width: 2px;
-  border-color: rgba(255, 255, 255, 0.45);
+html[data-theme="high-contrast"] .tv-board-cat-card,
+html[data-theme="high-contrast"] .hub-game-card,
+html[data-theme="high-contrast"] .hub-top-row,
+html[data-theme="high-contrast"] .hc-slide,
+html[data-theme="high-contrast"] .hub-invite-card,
+html[data-theme="high-contrast"] .hub-quick-card {
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow: 0 12px 32px rgba(8, 6, 20, 0.65), 0 0 22px rgba(168, 85, 247, 0.14), inset 0 0 0 1px rgba(34, 211, 238, 0.14);
+}
+
+html[data-theme="neon-studio"] .btn-primary,
+html[data-theme="high-contrast"] .btn-primary {
+  background: var(--primary-gradient);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* أزرار اختيار الثيم ومنزلق مقياس التلفزيون */
@@ -18600,10 +18658,9 @@ body.quick-player-mode {
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(2, 6, 23, 0.96) 0%,
-    rgba(2, 6, 23, 0.8) 42%,
-    rgba(2, 6, 23, 0.32) 74%,
-    rgba(2, 6, 23, 0.14) 100%
+    rgba(9, 14, 28, 0.95) 35%,
+    rgba(9, 14, 28, 0.4) 75%,
+    transparent
   );
   transition: opacity 0.28s ease;
 }
@@ -31674,4 +31731,448 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
     font-size: clamp(12px, 1.7vw, 14px) !important;
     line-height: 1.45 !important;
   }
+}
+
+/* =====================================================================
+   حزمة الإصلاحات الحرجة + الترقية البصرية الشاملة (Phase 1 & Phase 2)
+   ===================================================================== */
+
+/* 1. منع الانزياح الأفقي نهائياً مع إبقاء position: sticky عاملاً */
+html,
+body,
+.screen,
+#setup-screen,
+.setup-container,
+.game-hub-view,
+.game-hub-inner {
+  overflow-x: clip !important;
+  max-width: 100%;
+}
+
+/* 2. تأثير الزجاج المصقول في ثيم سهرة تعليلة الافتراضي */
+html:not([data-theme]) .panel,
+html[data-theme="dark-glass"] .panel,
+html:not([data-theme]) .modal-card,
+html[data-theme="dark-glass"] .modal-card,
+html:not([data-theme]) .hub-game-card,
+html[data-theme="dark-glass"] .hub-game-card,
+html:not([data-theme]) .hub-quick-card,
+html[data-theme="dark-glass"] .hub-quick-card,
+html:not([data-theme]) .sj-wizard-card,
+html[data-theme="dark-glass"] .sj-wizard-card {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: var(--border-subtle);
+}
+
+/* 3. توحيد وتنظيف شاشة التحميل وإزالة الإطار المربع والشعار الباهت */
+.auth-gate-screen[data-state="loading"] .auth-gate-bg,
+.auth-gate-screen[data-state="loading"] .auth-gate-orb {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+.intro-logo-ring,
+.auth-gate-logo-ring {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+.intro-logo-img,
+.auth-gate-logo-img,
+.intro-logo-ring img,
+.auth-gate-logo-ring img {
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 28px rgba(245, 185, 66, 0.22) !important;
+}
+
+/* 4. إصلاح نصوص الكاروسيل الرئيسي ومنع قصّها عند الأسهم */
+.hc-slide-content {
+  padding-inline: 44px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+}
+
+.hc-slide-inner {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.hc-title,
+.hc-subtitle,
+.hc-eyebrow,
+.brand-title,
+.brand-subtitle {
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}
+
+@media (max-width: 640px) {
+  .hc-slide-content {
+    padding-inline: 44px !important;
+  }
+}
+
+/* 5. خلفية معتمة 100% لشاشة جولة البرق السريعة لمنع تسرب الصفحة الرئيسية */
+#blitz-modal.side-mode-overlay {
+  background: var(--bg-deep) !important;
+  background-color: var(--bg-deep) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#blitz-modal .side-mode-card {
+  background: var(--bg-surface-solid, #0F172A) !important;
+  border-color: var(--border-bright);
+}
+
+/* 6. إعادة ترتيب الترويسة العلوية على الموبايل في المافيا وجولة البرق */
+@media (max-width: 768px) {
+  #mafia-modal .bank-modal-header {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  #mafia-modal .bank-modal-title-group {
+    order: 1;
+    flex: 1 1 180px !important;
+    min-width: 0 !important;
+  }
+
+  #mafia-modal .bank-modal-title,
+  #mafia-modal #mafia-modal-title {
+    white-space: normal !important;
+    word-break: keep-all !important;
+    font-size: 0.98rem !important;
+    line-height: 1.35 !important;
+  }
+
+  #mafia-modal .bank-sources-summary {
+    font-size: 0.76rem !important;
+    line-height: 1.35 !important;
+  }
+
+  #mafia-modal .bara-header-actions {
+    display: contents !important;
+  }
+
+  #mafia-modal #btn-close-mafia {
+    order: 2;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+  }
+
+  #mafia-modal #btn-mafia-cast-tv,
+  #mafia-modal #btn-mafia-clean-tv,
+  #mafia-modal #btn-mafia-open-tv {
+    order: 3;
+    flex: 1 1 auto !important;
+    white-space: nowrap !important;
+    font-size: 0.72rem !important;
+    padding: 5px 6px !important;
+  }
+
+  #blitz-modal .side-mode-header {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  #blitz-modal .side-mode-header > div:first-child {
+    order: 1;
+    flex: 1 1 140px !important;
+    min-width: 0 !important;
+  }
+
+  #blitz-modal .side-mode-header h2,
+  #blitz-modal #blitz-modal-title {
+    font-size: 0.96rem !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  #blitz-modal .side-mode-header-actions {
+    display: contents !important;
+  }
+
+  #blitz-modal #btn-close-blitz {
+    order: 2;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 6px 8px !important;
+    font-size: 0.74rem !important;
+  }
+
+  #blitz-modal #btn-blitz-toggle-qr,
+  #blitz-modal #btn-blitz-full-display {
+    order: 3;
+    flex: 1 1 42% !important;
+    white-space: nowrap !important;
+    font-size: 0.75rem !important;
+    padding: 6px 8px !important;
+  }
+}
+
+/* 7. صناديق الكود والـ JSON في نافذة فئاتي الخاصة بالاتجاه الصحيح LTR */
+#cpb-ai-prompt-out,
+#cpb-ai-json-input,
+.cpb-ai-prompt-ta,
+.cpb-ai-json-ta {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: plaintext !important;
+}
+
+/* 8. تبسيط الترويسة العلوية على الموبايل في صف واحد نظيف */
+@media (max-width: 640px) {
+  .hub-top-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 8px 10px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .hub-top-row .hero-badges-group {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  .hub-top-row .hub-brand-lockup {
+    gap: 6px !important;
+  }
+
+  .hub-top-row .hub-logo-brand-img {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+  }
+
+  .hub-top-row .hub-logo-name {
+    font-size: 1rem !important;
+    white-space: nowrap !important;
+  }
+
+  .hub-top-row .hero-utility-actions {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }
+
+  .hub-top-row .header-how-to-play-btn,
+  .hub-top-row .pwa-install-btn {
+    display: none !important;
+  }
+
+  .hub-top-row .credits-header-pill {
+    padding: 4px 7px !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  .hub-top-row .notif-bell-btn,
+  .hub-top-row .hub-settings-trigger {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .hub-top-row .hub-account-btn {
+    padding: 4px 8px !important;
+    max-width: 112px !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
+  }
+
+  .hub-top-row #cloud-pill-label {
+    max-width: 68px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 0.74rem !important;
+  }
+
+  .hub-settings-dropdown {
+    left: 0 !important;
+    right: auto !important;
+    min-width: min(260px, calc(100vw - 24px)) !important;
+  }
+}
+
+/* 9. تحويل Stepper التحدي الثقافي على الموبايل إلى 3 أعمدة أفقية بدون أسهم نصية عائمة */
+@media (max-width: 768px) {
+  .sj-wizard-stepper {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+
+  .sj-step-arrow {
+    display: none !important;
+  }
+
+  .sj-step-pill {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 8px 4px !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+    border-radius: 12px !important;
+  }
+
+  .sj-step-num {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.76rem !important;
+  }
+
+  .sj-step-text {
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+  }
+}
+
+/* 10. شريط التبويبات القابل للتمرير في الملف الشخصي مع قناع تلاشي (Fade Mask) */
+.pf-tabs-bar {
+  -webkit-mask-image: linear-gradient(to left, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to left, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  padding-inline: 18px !important;
+}
+
+/* 11. توهج حافة مميز لكل لعبة (Signature Accent Edge Glow) */
+.hub-game-card.mode-seen-jeem { --game-accent: #f5b942; }
+.hub-game-card.mode-blitz { --game-accent: #f97316; }
+.hub-game-card.mode-charades { --game-accent: #2dd4bf; }
+.hub-game-card.mode-audio-challenge { --game-accent: #38bdf8; }
+.hub-game-card.mode-bara-salfa { --game-accent: #10b981; }
+.hub-game-card.mode-mafia { --game-accent: #f43f5e; }
+.hub-game-card.mode-quiz-race { --game-accent: #06b6d4; }
+.hub-game-card.mode-family-feud { --game-accent: #fbbf24; }
+.hub-game-card.mode-tournament { --game-accent: #a855f7; }
+
+.hub-game-card {
+  border: 1px solid color-mix(in srgb, var(--game-accent, #f5b942) 34%, rgba(255, 255, 255, 0.1)) !important;
+  box-shadow: 0 12px 30px rgba(4, 7, 18, 0.55), 0 0 20px color-mix(in srgb, var(--game-accent, #f5b942) 14%, transparent) !important;
+}
+
+.hub-game-card:hover {
+  border-color: color-mix(in srgb, var(--game-accent, #f5b942) 72%, #fff) !important;
+  box-shadow: 0 16px 36px rgba(4, 7, 18, 0.68), 0 0 28px color-mix(in srgb, var(--game-accent, #f5b942) 28%, transparent) !important;
+}
+
+/* 12. تأثيرات لمس خفيفة active:scale-[0.97] ولمعان Shimmer هادئ لزر جولة سريعة */
+.btn:active,
+.hub-game-card:active,
+.hub-quick-card:active,
+.main-cat-card:active,
+.cat-card:active,
+.sj-preset-pill:active,
+.sj-step-pill:active,
+.theme-choice-btn:active,
+.pf-tab-btn:active,
+.pf-theme-pill:active,
+.hub-settings-item:active {
+  transform: scale(0.97) !important;
+}
+
+.hc-quick-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hc-quick-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 45%;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: sjQuickShimmer 4.2s ease-in-out infinite;
+}
+
+@keyframes sjQuickShimmer {
+  0%, 58% {
+    left: -65%;
+    opacity: 0;
+  }
+  66% {
+    opacity: 0.9;
+  }
+  100% {
+    left: 135%;
+    opacity: 0;
+  }
+}
+
+/* 13. شاشة اختصارات الأدمن داخل قائمة الملف الشخصي */
+.pf-admin-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(245, 185, 66, 0.08);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  margin-bottom: 12px;
+}
+
+.pf-admin-shortcuts-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--gold-light, #fde68a);
+}
+
+.pf-admin-shortcuts-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-settings-admin-badge {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.4);
 }

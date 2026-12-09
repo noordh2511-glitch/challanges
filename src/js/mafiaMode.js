@@ -2802,9 +2802,6 @@
             </div>
             <div class="mafia-intro-actions">
               <span class="mafia-ideal-badge">👥 4–16 لاعباً • المثالي 5+</span>
-              <button type="button" id="btn-mafia-setup-cast-tv" class="btn btn-gold-outline btn-xs" data-action="open-tv-pair" data-tv-cast-trigger="mafia" title="ربط غرفة المافيا بشاشة التلفزيون (تعليلة TV)">
-                <span>📺</span><span>عرض على التلفزيون</span>
-              </button>
               <button type="button" class="btn btn-gold-outline btn-xs" data-mafia-act="toggle-rules-guide">
                 📖 شرح الأدوار والقواعد
               </button>

@@ -118,8 +118,8 @@
     {
       id: "seen-jeem",
       firebaseMode: "jeopardy",
-      name: "سين جيم / التحدي الثقافي",
-      shortName: "سين جيم",
+      name: "التحدي الثقافي",
+      shortName: "التحدي الثقافي",
       icon: "🎯",
       color: "#06b6d4",
       exportFile: "taaleelah-seen-jeem.json",
@@ -146,7 +146,7 @@
     {
       id: "out-of-loop",
       firebaseMode: "bara_salfa",
-      name: "مين برا السالفة",
+      name: "برا السالفة",
       shortName: "برا السالفة",
       icon: "🕵️",
       color: "#a855f7",

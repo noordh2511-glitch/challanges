@@ -15,7 +15,11 @@
   const SCHEMA_VERSION = 1;
   const MAX_UNDO_STEPS = 15;
 
-  const VALID_THEMES = new Set(["dark-glass", "royal-gold", "high-contrast"]);
+  const VALID_THEMES = new Set(["dark-glass", "neon-studio", "royal-gold"]);
+  function normalizeThemeKey(theme) {
+    if (theme === "high-contrast") return "neon-studio";
+    return VALID_THEMES.has(theme) ? theme : "dark-glass";
+  }
   const DEFAULT_INTERMISSION_MESSAGE = "استراحة قصيرة — نعود بعد قليل";
 
   const DEFAULT_MATCH_SETTINGS = Object.freeze({
@@ -737,14 +741,14 @@
     loadTheme() {
       try {
         const raw = localStorage.getItem(THEME_STORAGE_KEY);
-        return VALID_THEMES.has(raw) ? raw : "dark-glass";
+        return normalizeThemeKey(raw);
       } catch (_err) {
         return "dark-glass";
       }
     }
 
     saveTheme(theme) {
-      const clean = VALID_THEMES.has(theme) ? theme : "dark-glass";
+      const clean = normalizeThemeKey(theme);
       try {
         localStorage.setItem(THEME_STORAGE_KEY, clean);
       } catch (_err) {}

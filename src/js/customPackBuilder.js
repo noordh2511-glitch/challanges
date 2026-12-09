@@ -936,8 +936,8 @@
           <div class="cpb-ai-step-title">
             <span class="cpb-ai-step-num">1</span>
             <div>
-              <strong>مولّد البرومبت الجاهز للنسخ (Dynamic Prompt Builder)</strong>
-              <p class="platform-muted-note" style="margin:2px 0 0;">اختر اللعبة ونوع الإضافة ثم انسخ البرومبت والصقه في Gemini أو ChatGPT أو Claude.</p>
+              <strong>مولّد أمر الذكاء الاصطناعي الجاهز للنسخ</strong>
+              <p class="platform-muted-note" style="margin:2px 0 0;">اختر اللعبة ونوع الإضافة ثم انسخ الأمر الجاهز والصقه في Gemini أو ChatGPT أو Claude.</p>
             </div>
           </div>
 
@@ -998,10 +998,10 @@
 
           <div class="cpb-ai-prompt-wrap">
             <div class="cpb-ai-prompt-bar">
-              <span>📋 البرومبت الجاهز (يُلزم الذكاء الاصطناعي بـ JSON صارم مطابق لبنية اللعبة)</span>
-              <button type="button" id="cpb-ai-copy-prompt" class="btn btn-primary btn-xs">📋 نسخ البرومبت</button>
+              <span>📋 الأمر الجاهز للنسخ (يُلزم الذكاء الاصطناعي ببنية مطابقة للعبة)</span>
+              <button type="button" id="cpb-ai-copy-prompt" class="btn btn-primary btn-xs">📋 نسخ الأمر</button>
             </div>
-            <textarea id="cpb-ai-prompt-out" class="text-input cpb-ai-prompt-ta" rows="7" readonly>${escapeHtml(generatedPrompt)}</textarea>
+            <textarea id="cpb-ai-prompt-out" class="text-input cpb-ai-prompt-ta" rows="7" dir="ltr" style="text-align:left;" readonly>${escapeHtml(generatedPrompt)}</textarea>
           </div>
         </div>
 
@@ -1009,19 +1009,19 @@
           <div class="cpb-ai-step-title">
             <span class="cpb-ai-step-num">2</span>
             <div>
-              <strong>لصق ورفع الأسئلة بدون أخطاء (Smart Import & Validator)</strong>
-              <p class="platform-muted-note" style="margin:2px 0 0;">الصق رد الذكاء الاصطناعي كما هو (حتى لو احتوى على \`\`\`json أو مقدمة) أو ارفع ملف <code>.json</code>.</p>
+              <strong>لصق واستيراد الأسئلة مع فحص تلقائي</strong>
+              <p class="platform-muted-note" style="margin:2px 0 0;">الصق رد الذكاء الاصطناعي كما هو أو ارفع ملف <bdi dir="ltr">.json</bdi> من جهازك.</p>
             </div>
           </div>
 
           <div class="cpb-ai-import-bar">
-            <label for="cpb-ai-json-file" class="btn btn-secondary btn-xs cpb-file-label">📂 رفع ملف .json</label>
+            <label for="cpb-ai-json-file" class="btn btn-secondary btn-xs cpb-file-label">📂 رفع ملف <bdi dir="ltr">.json</bdi></label>
             <input type="file" id="cpb-ai-json-file" accept=".json,application/json,text/plain" hidden />
-            <button type="button" id="cpb-ai-validate-btn" class="btn btn-amber btn-xs">🔍 فحص ومعاينة الـ JSON</button>
+            <button type="button" id="cpb-ai-validate-btn" class="btn btn-amber btn-xs">🔍 فحص ومعاينة الأسئلة</button>
             ${st.rawJson ? `<button type="button" id="cpb-ai-clear-json" class="btn btn-ghost btn-xs">مسح النص</button>` : ""}
           </div>
 
-          <textarea id="cpb-ai-json-input" class="text-input cpb-ai-json-ta" rows="8" dir="ltr" placeholder='الصق رد الذكاء الاصطناعي هنا... مثال: { "meta": { ... }, "questions": [ ... ] }'>${escapeHtml(st.rawJson)}</textarea>
+          <textarea id="cpb-ai-json-input" class="text-input cpb-ai-json-ta" rows="8" dir="ltr" style="text-align:left;" placeholder='Paste AI JSON response here... { "meta": { ... }, "questions": [ ... ] }'>${escapeHtml(st.rawJson)}</textarea>
 
           ${validationHtml}
 

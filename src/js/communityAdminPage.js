@@ -314,7 +314,7 @@
           id: cat.id,
           gameMode: "bara_salfa",
           categoryName: (cOv && cOv.name) || cat.name || cat.id,
-          description: (cOv && cOv.description) || "فئة كلمات رسمية في لعبة مين برا السالفة",
+          description: (cOv && cOv.description) || "فئة كلمات رسمية في لعبة برا السالفة",
           icon: (cOv && cOv.icon) || cat.icon || "🕵️",
           groupId: (cOv && cOv.groupId) || "general-misc",
           coverPhoto: (cOv && cOv.coverPhoto) || DEFAULT_COVER,

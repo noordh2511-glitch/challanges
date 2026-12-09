@@ -335,6 +335,30 @@
                   <span class="hub-settings-row-icon" aria-hidden="true">🎚️</span>
                   <span class="hub-settings-row-label">مكسر الصوت المتقدم</span>
                 </button>
+                <div class="hub-settings-divider admin-only-el" aria-hidden="true" hidden></div>
+                <button
+                  type="button"
+                  id="btn-open-admin-studio"
+                  class="hub-settings-row-btn admin-header-btn admin-studio-header-btn"
+                  role="menuitem"
+                  hidden
+                  title="استوديو إدارة وبناء الأسئلة الذكي (للمشرفين فقط)"
+                >
+                  <span class="hub-settings-row-icon" aria-hidden="true">🎛️</span>
+                  <span class="hub-settings-row-label">استوديو الأسئلة</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-open-admin-panel"
+                  class="hub-settings-row-btn admin-header-btn"
+                  role="menuitem"
+                  hidden
+                  title="لوحة إدارة المنصة (للمشرفين فقط)"
+                >
+                  <span class="hub-settings-row-icon" aria-hidden="true">🛡️</span>
+                  <span class="hub-settings-row-label">لوحة الإدارة</span>
+                  <span id="admin-pending-badge" class="admin-notif-badge" hidden>0</span>
+                </button>
               </div>
             </div>
             <button
@@ -356,27 +380,6 @@
             >
               <span>🔔</span>
               <span id="notif-unread-badge" class="notif-unread-badge" hidden>0</span>
-            </button>
-            <button
-              type="button"
-              id="btn-open-admin-studio"
-              class="btn btn-gold-outline btn-xs admin-header-btn admin-studio-header-btn"
-              hidden
-              title="استوديو إدارة وبناء الأسئلة الذكي (للمالك فقط)"
-            >
-              <span>🎛️</span>
-              <span>استوديو الأسئلة</span>
-            </button>
-            <button
-              type="button"
-              id="btn-open-admin-panel"
-              class="btn btn-gold-outline btn-xs admin-header-btn"
-              hidden
-              title="لوحة إدارة المنصة (للمالك فقط)"
-            >
-              <span>🛡️</span>
-              <span>لوحة الإدارة</span>
-              <span id="admin-pending-badge" class="admin-notif-badge" hidden>0</span>
             </button>
             <button
               type="button"
@@ -506,7 +509,7 @@
           <button type="button" id="btn-launch-mafia" class="hub-game-card mode-mafia has-game-cover">
             <img src="images/games/mafia.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
-            <span class="hub-card-badge hub-card-badge-popular">الأكثر لعباً 🔥</span>
+            <span class="hub-card-badge">غموض وإثارة 🕶️</span>
             <span class="hub-card-icon" aria-hidden="true">🕶️</span>
             <strong class="hub-card-title">المافيا</strong>
             <span class="hub-card-desc">لعبة الغموض والليل والنهار بالهواتف</span>
@@ -634,7 +637,7 @@
             <span class="hub-footer-sep" aria-hidden="true">•</span>
             <a href="/contact" class="hub-footer-link">اتصل بنا</a>
           </div>
-          <div class="hub-footer-copy">© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</div>
+          <div class="hub-footer-copy">© 2026 تعليلة — منصة ألعاب الجمعات والتحدي</div>
         </footer>
       </section>
 
@@ -698,7 +701,7 @@
         <!-- الخطوة 1: أوضاع البدء السريع + بطاقات الفئات الرئيسية والفرعية -->
         <div id="sj-step-1" class="sj-wizard-step">
           <div id="sj-presets-bar" class="sj-presets-bar" role="group" aria-label="أوضاع البدء السريع">
-            <button type="button" id="btn-preset-quick-4" class="sj-preset-btn" data-preset-mode="quick-4">
+            <button type="button" id="btn-preset-quick-4" class="sj-preset-btn hc-quick-shimmer" data-preset-mode="quick-4">
               <span class="sj-preset-ico">⚡</span>
               <span class="sj-preset-text"><strong>جولة سريعة</strong><small>4 فئات</small></span>
             </button>
@@ -783,26 +786,8 @@
             <!-- شريط تبويبات المجموعات الفرعية (مثل الفن المصري / الفن السوري / مسلسلات وأفلام أجنبية داخل أفلام ومسلسلات) -->
             <div id="category-subgroup-tabs" class="category-subgroup-tabs" role="tablist" aria-label="تبويبات المجموعة الفرعية" hidden></div>
 
-            <!-- شريط البحث والتصفية المدمج داخل الفئة الرئيسية المفتوحة (Pack 20) -->
-            <div id="category-sub-toolbar" class="category-sub-toolbar" hidden role="search" aria-label="بحث وتصفية الفئات الفرعية">
-              <div class="category-search-wrap subcat-search-wrap">
-                <span class="category-search-icon" aria-hidden="true">🔍</span>
-                <input
-                  type="search"
-                  id="subcat-search-input"
-                  class="category-search-input"
-                  placeholder="ابحث داخل هذه الفئة..."
-                  autocomplete="off"
-                  aria-label="ابحث داخل الفئات الفرعية"
-                />
-                <button type="button" id="btn-clear-subcat-search" class="category-search-clear" aria-label="مسح البحث" title="مسح البحث" hidden>×</button>
-              </div>
-              <div id="subcat-quick-filters" class="category-quick-filters subcat-quick-filters" role="tablist" aria-label="فلاتر الفئات الفرعية">
-                <button type="button" class="quick-filter-chip active" data-sub-filter="all" aria-pressed="true">الكل</button>
-                <button type="button" class="quick-filter-chip" data-sub-filter="new" aria-pressed="false">🟢 جديد لم يُلعب</button>
-                <button type="button" class="quick-filter-chip" data-sub-filter="media" aria-pressed="false">🖼️ صور وصوت</button>
-                <button type="button" class="quick-filter-chip" data-sub-filter="favorites" aria-pressed="false">⭐ المفضلة</button>
-              </div>
+            <!-- أدوات فرز وتصفية الدول العربية داخل الفئة المفتوحة (يعتمد البحث والفلتر العام على الشريط الذكي الموحد أعلاه) -->
+            <div id="category-sub-toolbar" class="category-sub-toolbar" hidden role="region" aria-label="فرز وتصفية الدول العربية">
               <div id="arab-countries-controls" class="arab-countries-controls" hidden aria-label="فرز وتصفية الدول العربية">
                 <div class="arab-sort-group" role="group" aria-label="ترتيب الدول العربية">
                   <span class="arab-controls-label">ترتيب الدول:</span>
@@ -1132,9 +1117,9 @@
                     <div class="tactical-subrow">
                       <span class="tactical-opt-label">ثيم المظهر العام:</span>
                       <div class="tactical-pills-row theme-pills-group" role="group" aria-label="اختيار الثيم">
-                        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌌 زجاجي داكن</button>
-                        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 ملكي ذهبي</button>
-                        <button type="button" class="theme-choice-btn" data-theme-choice="high-contrast" aria-pressed="false">🔆 تباين عالٍ</button>
+                        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌙 سهرة تعليلة</button>
+                        <button type="button" class="theme-choice-btn" data-theme-choice="neon-studio" aria-pressed="false">⚡ استوديو النيون</button>
+                        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 الديوان الملكي</button>
                       </div>
                     </div>
                     <div class="tactical-subrow tv-scale-setup-row">
@@ -3451,9 +3436,9 @@
     <div class="referee-section">
       <span class="referee-section-label">اختر ثيم المظهر (يتزامن مع التلفزيون):</span>
       <div class="theme-pills-stack" role="group" aria-label="اختيار الثيم السريع">
-        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌌 زجاجي داكن (افتراضي)</button>
-        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 ملكي ذهبي (رمضاني)</button>
-        <button type="button" class="theme-choice-btn" data-theme-choice="high-contrast" aria-pressed="false">🔆 تباين عالٍ (غرف مضيئة)</button>
+        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌙 سهرة تعليلة (افتراضي)</button>
+        <button type="button" class="theme-choice-btn" data-theme-choice="neon-studio" aria-pressed="false">⚡ استوديو النيون</button>
+        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 الديوان الملكي</button>
       </div>
     </div>
     <div class="referee-section">

@@ -35,6 +35,14 @@
     return "";
   }
 
+  function formatRoundsAr(count) {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (n === 1) return "جولة واحدة";
+    if (n === 2) return "جولتان";
+    if (n >= 3 && n <= 10) return `<bdi>${n}</bdi> جولات`;
+    return `<bdi>${n}</bdi> جولة`;
+  }
+
   class AlMaidanHeroCarousel {
     constructor() {
       this.root = null;
@@ -108,7 +116,7 @@
               <h1 class="brand-title"><span class="brand-highlight">تعليلة</span></h1>
               <p class="brand-subtitle">اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد</p>
               <div class="hc-cta-row">
-                <button type="button" class="btn btn-primary btn-sm hc-cta-btn" data-hc-action="quick_round">
+                <button type="button" class="btn btn-primary btn-sm hc-cta-btn hc-quick-shimmer" data-hc-action="quick_round">
                   ⚡ جولة سريعة
                 </button>
               </div>
@@ -130,7 +138,7 @@
                     (t) => `
                   <button type="button" class="hc-trend-chip" data-hc-trend-id="${escapeHtml(t.id)}" data-hc-trend-mode="${escapeHtml(t.gameMode || "jeopardy")}">
                     <span>${escapeHtml(t.name)}</span>
-                    ${t.count ? `<small>${t.count} جولة</small>` : `<small>رائج 🔥</small>`}
+                    ${t.count ? `<small>${formatRoundsAr(t.count)}</small>` : `<small>رائج 🔥</small>`}
                   </button>
                 `
                   )
@@ -146,8 +154,8 @@
           html: `
             <div class="hc-slide-inner">
               <span class="hc-pill is-cyan">🆕 جديد تعليلة</span>
-              <h2 class="hc-title">تحدي الجمهور — 14 فئة و420 سؤالاً جديداً!</h2>
-              <p class="hc-subtitle">سألنا 100 شخص في الشغل، الكافيهات، الأعراس، الطفولة، الكرة والدراما — خمّن إجابات الجمهور الآن!</p>
+              <h2 class="hc-title">تحدي الجمهور — <bdi>14</bdi> فئة و<bdi>420</bdi> سؤالاً جديداً!</h2>
+              <p class="hc-subtitle">سألنا <bdi>100</bdi> شخص في الشغل، الكافيهات، الأعراس، الطفولة، الكرة والدراما — خمّن إجابات الجمهور الآن!</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-primary btn-sm hc-cta-btn" data-hc-action="family_feud">
                   👥 العب تحدي الجمهور الآن

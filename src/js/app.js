@@ -2021,10 +2021,7 @@
     const breadcrumbCurrent = document.getElementById("category-breadcrumb-current");
     const subGroupTabsBar = document.getElementById("category-subgroup-tabs");
     const subToolbar = document.getElementById("category-sub-toolbar");
-    const subSearchInput = document.getElementById("subcat-search-input");
-    const btnClearSubSearch = document.getElementById("btn-clear-subcat-search");
-    const subQuickFiltersBar = document.getElementById("subcat-quick-filters");
-    const isGlobalFlatView = Boolean(trimmedSearch) || state.quickFilter !== "all";
+    const isGlobalFlatView = !state.activeMainCategoryId && (Boolean(trimmedSearch) || state.quickFilter !== "all");
     const mainGroups = browser
       ? browser.buildMainCategoryGroups(state.allCategories, {
           resolveGroupFn: resolveCategoryGroup,
@@ -2038,14 +2035,15 @@
     if (state.activeMainCategoryId && !mainGroups.some((g) => g.id === state.activeMainCategoryId)) {
       state.activeMainCategoryId = null;
       state.activeSubGroupTab = "all";
-      state.subSearchQuery = "";
-      state.subQuickFilter = "all";
     }
 
     dom.setupCategoriesGrid.innerHTML = "";
 
     // المستوى الأول: بطاقات الفئات الرئيسية والدول العربية (عند عدم البحث الشامل وعدم تفعيل فلتر وعدم الدخول لفئة رئيسية)
     if (!isGlobalFlatView && !state.activeMainCategoryId && browser) {
+      if (dom.categorySearchInput) {
+        dom.categorySearchInput.placeholder = "ابحث عن فئة أو موضوع... (أو استخدم الفلاتر السريعة)";
+      }
       if (breadcrumbBar) breadcrumbBar.hidden = true;
       if (subGroupTabsBar) {
         subGroupTabsBar.hidden = true;
@@ -2098,9 +2096,9 @@
         card.addEventListener("click", () => {
           state.activeMainCategoryId = group.id;
           state.activeSubGroupTab = "all";
-          state.subSearchQuery = "";
-          state.subQuickFilter = "all";
-          if (subSearchInput) subSearchInput.value = "";
+          state.searchQuery = "";
+          state.quickFilter = "all";
+          if (dom.categorySearchInput) dom.categorySearchInput.value = "";
           renderSetupScreen();
         });
         dom.setupCategoriesGrid.appendChild(card);
@@ -2117,6 +2115,16 @@
     dom.setupCategoriesGrid.classList.remove("is-main-level");
     const isInSubScope = Boolean(!isGlobalFlatView && state.activeMainCategoryId);
     const activeGroupObj = isInSubScope ? mainGroups.find((g) => g.id === state.activeMainCategoryId) : null;
+
+    if (dom.categorySearchInput) {
+      if (isInSubScope && state.activeMainCategoryId === "arab-countries") {
+        dom.categorySearchInput.placeholder = "ابحث عن دولة عربية (مثل: الأردن، فلسطين، السعودية، مصر)...";
+      } else if (isInSubScope && activeGroupObj) {
+        dom.categorySearchInput.placeholder = `ابحث داخل «${activeGroupObj.label}»...`;
+      } else {
+        dom.categorySearchInput.placeholder = "ابحث عن فئة أو موضوع... (أو استخدم الفلاتر السريعة)";
+      }
+    }
 
     if (breadcrumbBar) {
       if (isInSubScope) {
@@ -2191,28 +2199,7 @@
     const btnToggleHideComingSoon = document.getElementById("btn-toggle-hide-coming-soon");
 
     if (subToolbar) {
-      subToolbar.hidden = !isInSubScope;
-      if (isInSubScope) {
-        const rawSub = typeof state.subSearchQuery === "string" ? state.subSearchQuery : "";
-        if (subSearchInput) {
-          subSearchInput.placeholder = isInArabCountries
-            ? "ابحث عن دولة عربية (مثل: الأردن، فلسطين، السعودية، مصر)..."
-            : "ابحث داخل هذه الفئة...";
-          if (subSearchInput.value !== rawSub) {
-            subSearchInput.value = rawSub;
-          }
-        }
-        if (btnClearSubSearch) {
-          btnClearSubSearch.hidden = rawSub.trim().length === 0;
-        }
-        if (subQuickFiltersBar) {
-          subQuickFiltersBar.querySelectorAll("[data-sub-filter]").forEach((chip) => {
-            const isAct = chip.dataset.subFilter === (state.subQuickFilter || "all");
-            chip.classList.toggle("active", isAct);
-            chip.setAttribute("aria-pressed", String(isAct));
-          });
-        }
-      }
+      subToolbar.hidden = !isInArabCountries;
     }
 
     if (arabControlsBar) {
@@ -2235,8 +2222,8 @@
 
     const filteredItems = browser
       ? browser.filterSubcategories(state.allCategories, {
-          query: isInSubScope ? state.subSearchQuery : rawSearch,
-          quickFilter: isInSubScope ? state.subQuickFilter || "all" : state.quickFilter,
+          query: rawSearch,
+          quickFilter: state.quickFilter || "all",
           activeMainId: isInSubScope ? state.activeMainCategoryId : null,
           activeSubGroupId: isInSubScope && activeSubGroups.length > 0 ? state.activeSubGroupTab || "all" : "all",
           scopeToActiveMain: isInSubScope,
@@ -2270,10 +2257,10 @@
       resetBtn.addEventListener("click", () => {
         if (isInSubScope) {
           state.activeSubGroupTab = "all";
-          state.subSearchQuery = "";
-          state.subQuickFilter = "all";
+          state.searchQuery = "";
+          state.quickFilter = "all";
           state.arabHideComingSoon = false;
-          if (subSearchInput) subSearchInput.value = "";
+          if (dom.categorySearchInput) dom.categorySearchInput.value = "";
         } else {
           state.searchQuery = "";
           state.quickFilter = "all";
@@ -12262,11 +12249,12 @@
   }
 
   function applyTheme(themeName, shouldPersistAndSync = true) {
+    const normalized = themeName === "high-contrast" ? "neon-studio" : themeName;
     const clean =
       shouldPersistAndSync && matchStore
-        ? matchStore.saveTheme(themeName)
-        : themeName === "royal-gold" || themeName === "high-contrast"
-          ? themeName
+        ? matchStore.saveTheme(normalized)
+        : normalized === "royal-gold" || normalized === "neon-studio"
+          ? normalized
           : "dark-glass";
     state.theme = clean;
     document.documentElement.dataset.theme = clean;
@@ -16157,41 +16145,10 @@
       btnBackToMainCats.addEventListener("click", () => {
         state.activeMainCategoryId = null;
         state.activeSubGroupTab = "all";
-        state.subSearchQuery = "";
-        state.subQuickFilter = "all";
-        const subInp = document.getElementById("subcat-search-input");
-        if (subInp) subInp.value = "";
+        state.searchQuery = "";
+        state.quickFilter = "all";
+        if (dom.categorySearchInput) dom.categorySearchInput.value = "";
         renderSetupScreen();
-      });
-    }
-
-    const subSearchInput = document.getElementById("subcat-search-input");
-    if (subSearchInput) {
-      subSearchInput.addEventListener("input", (e) => {
-        state.subSearchQuery = e.target.value || "";
-        renderSetupScreen();
-      });
-    }
-
-    const btnClearSubSearch = document.getElementById("btn-clear-subcat-search");
-    if (btnClearSubSearch) {
-      btnClearSubSearch.addEventListener("click", () => {
-        state.subSearchQuery = "";
-        if (subSearchInput) {
-          subSearchInput.value = "";
-          subSearchInput.focus();
-        }
-        renderSetupScreen();
-      });
-    }
-
-    const subQuickFiltersBar = document.getElementById("subcat-quick-filters");
-    if (subQuickFiltersBar) {
-      subQuickFiltersBar.querySelectorAll("[data-sub-filter]").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          state.subQuickFilter = chip.dataset.subFilter || "all";
-          renderSetupScreen();
-        });
       });
     }
 
@@ -16940,12 +16897,14 @@
     // أحداث الحزمة السادسة: بطاقة النتيجة، لوحة المؤثرات، شاشة الاستراحة، الثيمات ومقياس التلفزيون
     document.querySelectorAll(".theme-choice-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const chosen = btn.dataset.themeChoice || "dark-glass";
+        const rawChosen = btn.dataset.themeChoice || "dark-glass";
+        const chosen = rawChosen === "high-contrast" ? "neon-studio" : rawChosen;
         applyTheme(chosen, true);
+        if (window.SeenJeemProfile) window.SeenJeemProfile.updateProfile({ preferredTheme: chosen });
         const labels = {
-          "dark-glass": "🌌 زجاجي داكن",
-          "royal-gold": "👑 ملكي ذهبي",
-          "high-contrast": "🔆 تباين عالٍ"
+          "dark-glass": "🌙 سهرة تعليلة",
+          "neon-studio": "⚡ استوديو النيون",
+          "royal-gold": "👑 الديوان الملكي"
         };
         showToast(`🎨 تم تطبيق ثيم «${labels[chosen] || chosen}»`, "info");
       });
@@ -17502,10 +17461,10 @@
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && !hubSettingsDropdown.hidden) closeSettingsMenu();
       });
-      const mixerBtnInMenu = document.getElementById("btn-audio-mixer-setup");
-      if (mixerBtnInMenu) {
-        mixerBtnInMenu.addEventListener("click", () => closeSettingsMenu());
-      }
+      ["btn-audio-mixer-setup", "btn-open-admin-studio", "btn-open-admin-panel"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("click", () => closeSettingsMenu());
+      });
     }
 
     const btnInviteFriends = document.getElementById("btn-invite-friends");
@@ -17551,15 +17510,16 @@
     const btnHubCycleTheme = document.getElementById("btn-hub-cycle-theme");
     if (btnHubCycleTheme) {
       btnHubCycleTheme.addEventListener("click", () => {
-        const order = ["dark-glass", "royal-gold", "high-contrast"];
-        const idx = order.indexOf(state.theme);
+        const order = ["dark-glass", "neon-studio", "royal-gold"];
+        const current = state.theme === "high-contrast" ? "neon-studio" : state.theme;
+        const idx = order.indexOf(current);
         const next = order[(idx + 1) % order.length];
         applyTheme(next, true);
         if (window.SeenJeemProfile) window.SeenJeemProfile.updateProfile({ preferredTheme: next });
         const labels = {
-          "dark-glass": "🌌 زجاجي داكن",
-          "royal-gold": "👑 ملكي ذهبي",
-          "high-contrast": "🔆 تباين عالٍ"
+          "dark-glass": "🌙 سهرة تعليلة",
+          "neon-studio": "⚡ استوديو النيون",
+          "royal-gold": "👑 الديوان الملكي"
         };
         showToast(`🎨 تم تبديل المظهر إلى «${labels[next] || next}»`, "info");
       });

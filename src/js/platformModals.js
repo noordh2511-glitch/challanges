@@ -1391,7 +1391,7 @@
                       <option value="family_feud"${promo.ctaAction === "family_feud" ? " selected" : ""}>👥 فتح طور تحدي الجمهور</option>
                       <option value="seen_jeem"${promo.ctaAction === "seen_jeem" ? " selected" : ""}>🎯 فتح سين جيم</option>
                       <option value="quick_round"${promo.ctaAction === "quick_round" ? " selected" : ""}>⚡ بدء جولة سريعة</option>
-                      <option value="bara_salfa"${promo.ctaAction === "bara_salfa" ? " selected" : ""}>🕵️ فتح مين برا السالفة</option>
+                      <option value="bara_salfa"${promo.ctaAction === "bara_salfa" ? " selected" : ""}>🕵️ فتح برا السالفة</option>
                       <option value="mafia"${promo.ctaAction === "mafia" ? " selected" : ""}>🎭 فتح لعبة المافيا</option>
                       <option value="blitz"${promo.ctaAction === "blitz" ? " selected" : ""}>⚡ فتح البرق السريع</option>
                       <option value="custom_categories_ai"${promo.ctaAction === "custom_categories_ai" ? " selected" : ""}>🤖 فتح نافذة فئاتي الخاصة (AI)</option>

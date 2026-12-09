@@ -505,6 +505,17 @@
       { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", accent: "#06b6d4", order: 51, aliases: ["ثقافة وجغرافيا وتاريخ", "ثقافه وجغرافيا وتاريخ"] },
       { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", accent: "#8b5cf6", order: 52, aliases: ["علوم وتقنية وطب", "علوم وتقنيه وطب"] },
       { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", accent: "#ec4899", order: 53, aliases: ["فنون وترفيه وذكريات"] },
+      {
+        id: "audio_challenge",
+        label: "تحديات صوتية",
+        icon: "🎵",
+        accent: "#06b6d4",
+        order: 54,
+        image: "images/games/audio-challenge.webp",
+        coverImage: "images/games/audio-challenge.webp",
+        coverFallback: "images/games/audio-challenge.webp",
+        aliases: ["audio_challenge", "audio-challenge", "audio", "تحديات صوتية", "تحديات صوتيه", "تحدي الصوت", "التحدي الصوتي"]
+      },
       { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", accent: "#f59e0b", order: 55, aliases: ["ألغاز وتحديات ذكاء", "الغاز وتحديات ذكاء"] },
       { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", accent: "#6366f1", order: 56, aliases: ["تحديات بصرية وصور", "تحديات بصريه وصور"] },
       { id: "charades", label: "من غير كلام", icon: "🎭", accent: "#f97316", order: 57, aliases: ["من غير كلام", "تمثيل صامت"] },

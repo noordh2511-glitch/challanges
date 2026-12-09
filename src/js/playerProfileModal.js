@@ -45,13 +45,23 @@
     }
   }
 
+  function formatRoundsLabel(num, suffix = "") {
+    const n = Math.max(0, Math.floor(Number(num) || 0));
+    let base = `${n} جولة`;
+    if (n === 0) base = "0 جولات";
+    else if (n === 1) base = "جولة واحدة";
+    else if (n === 2) base = "جولتان";
+    else if (n >= 3 && n <= 10) base = `${n} جولات`;
+    return suffix ? `${base} ${suffix}` : base;
+  }
+
   function getGameModeLabel(modeId) {
     if (window.AlMaidanAICategoryStudio && typeof window.AlMaidanAICategoryStudio.getGameModeMeta === "function") {
       const m = window.AlMaidanAICategoryStudio.getGameModeMeta(modeId);
       if (m) return `${m.icon || "🎯"} ${m.shortLabel || m.label}`;
     }
     const map = {
-      jeopardy: "🎯 سين جيم",
+      jeopardy: "🎯 التحدي الثقافي",
       feud: "👥 تحدي الجمهور",
       bara_salfa: "🕵️ برا السالفة",
       blitz: "⚡ البرق السريع"
@@ -321,9 +331,9 @@
               <div class="pf-kpi-lbl">عدد الانتصارات</div>
             </div>
             <div class="pf-kpi-card">
-              <span class="pf-kpi-ico" aria-hidden="true">💎</span>
-              <div class="pf-kpi-val">${formatNumberCompact(stats.totalPoints)}${stats.diamonds > 0 ? ` <small class="pf-kpi-sub">• ${stats.diamonds}💎</small>` : ""}</div>
-              <div class="pf-kpi-lbl">النقاط${stats.diamonds > 0 ? " / الألماس" : " المكتسبة"}</div>
+              <span class="pf-kpi-ico" aria-hidden="true">⭐</span>
+              <div class="pf-kpi-val">${formatNumberCompact(stats.totalPoints)}${stats.diamonds > 0 ? ` <small class="pf-kpi-sub" title="رصيد الألعاب بدون إعلانات">• <bdi dir="ltr">${stats.diamonds}</bdi> 💎</small>` : ""}</div>
+              <div class="pf-kpi-lbl">النقاط المكتسبة</div>
             </div>
             <div class="pf-kpi-card">
               <span class="pf-kpi-ico" aria-hidden="true">${escapeHtml((stats.mostPlayedGame && stats.mostPlayedGame.icon) || "🔥")}</span>
@@ -348,7 +358,7 @@
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "badges" ? " active" : ""}" aria-selected="${this._activeTab === "badges"}" data-pf-tab="badges">
             <span>🏆</span>
             <span>الإنجازات والأوسمة</span>
-            <span class="pf-tab-count">${unlockedBadgesCount}/${totalBadgesCount}</span>
+            <span class="pf-tab-count" dir="ltr">${unlockedBadgesCount}/${totalBadgesCount}</span>
           </button>
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "settings" ? " active" : ""}" aria-selected="${this._activeTab === "settings"}" data-pf-tab="settings">
             <span>⚙️</span>
@@ -391,12 +401,12 @@
 
       return `
         <div class="pf-section-card">
-          <h4 class="pf-section-heading">🎯 أدائك في ألعاب تعليلة</h4>
+          <h4 class="pf-section-heading">🎯 أداؤك في ألعاب تعليلة</h4>
           <div class="pf-games-grid">
             <div class="pf-game-mini">
               <div class="pf-game-mini-head"><span>🎯</span><strong>التحدي الثقافي</strong></div>
               <div class="pf-game-mini-nums">
-                <span><strong>${sj.matches}</strong> جولة</span>
+                <span>${formatRoundsLabel(sj.matches)}</span>
                 <span><strong>${sj.wins}</strong> فوز</span>
                 <span>أعلى: <strong>${formatNumberCompact(sj.topScore)}</strong></span>
               </div>
@@ -404,15 +414,15 @@
             <div class="pf-game-mini">
               <div class="pf-game-mini-head"><span>👥</span><strong>تحدي الجمهور</strong></div>
               <div class="pf-game-mini-nums">
-                <span><strong>${feud.matches}</strong> جولة</span>
+                <span>${formatRoundsLabel(feud.matches)}</span>
                 <span><strong>${feud.wins}</strong> فوز</span>
                 <span>أعلى: <strong>${formatNumberCompact(feud.topScore)}</strong></span>
               </div>
             </div>
             <div class="pf-game-mini">
-              <div class="pf-game-mini-head"><span>🕵️</span><strong>مين برا السالفة</strong></div>
+              <div class="pf-game-mini-head"><span>🕵️</span><strong>برا السالفة</strong></div>
               <div class="pf-game-mini-nums">
-                <span><strong>${bara.rounds}</strong> جولة</span>
+                <span>${formatRoundsLabel(bara.rounds)}</span>
                 <span>كشف: <strong>${bara.detectRate}%</strong></span>
                 <span>تمويه: <strong>${bara.guessRate}%</strong></span>
               </div>
@@ -420,7 +430,7 @@
             <div class="pf-game-mini">
               <div class="pf-game-mini-head"><span>⚡</span><strong>جولة البرق</strong></div>
               <div class="pf-game-mini-nums">
-                <span><strong>${blitz.matches}</strong> جولة</span>
+                <span>${formatRoundsLabel(blitz.matches)}</span>
                 <span><strong>${blitz.wins}</strong> فوز</span>
                 <span>أعلى: <strong>${formatNumberCompact(blitz.topScore)}</strong></span>
               </div>
@@ -431,7 +441,7 @@
         <div class="pf-section-card">
           <div class="pf-section-head-row">
             <h4 class="pf-section-heading">🕒 آخر 10 جولات</h4>
-            ${recent.length > 0 ? `<span class="pf-muted-pill">${recent.length} جولة مسجّلة</span>` : ""}
+            ${recent.length > 0 ? `<span class="pf-muted-pill">${formatRoundsLabel(recent.length, "مسجّلة")}</span>` : ""}
           </div>
           ${
             recent.length === 0
@@ -569,7 +579,7 @@
                 <div class="pf-badge-body">
                   <div class="pf-badge-head">
                     <strong>${escapeHtml(b.name)}</strong>
-                    <span class="pf-badge-pill">${b.unlocked ? "✅ مفتوح" : `🔒 ${escapeHtml(b.progressText || "")}`}</span>
+                    <span class="pf-badge-pill">${b.unlocked ? "✅ مفتوح" : `🔒 <bdi>${escapeHtml(String(b.progressText || "").replace(/\s*\/\s*/g, " من "))}</bdi>`}</span>
                   </div>
                   <p>${escapeHtml(b.desc)}</p>
                 </div>
@@ -585,10 +595,11 @@
     _renderSettingsTab(profile, cloudSt) {
       const isSoundOn = window.SeenJeemAudio ? !window.SeenJeemAudio.isMuted() : profile.soundEnabled !== false;
       const isHapticsOn = window.AlMaidanHaptics ? window.AlMaidanHaptics.isEnabled() : profile.hapticsEnabled !== false;
-      const activeTheme =
+      const rawActiveTheme =
         (typeof this._hooks.getActiveTheme === "function" ? this._hooks.getActiveTheme() : null) ||
         profile.preferredTheme ||
         "dark-glass";
+      const activeTheme = rawActiveTheme === "high-contrast" ? "neon-studio" : rawActiveTheme;
       const favorites = this._resolveFavoritesList();
       const rememberMe = Boolean(cloudSt.rememberMe !== false);
       const isAdmin =
@@ -629,9 +640,9 @@
                 <small>يتزامن فوراً مع الواجهة ويُحفظ في حسابك</small>
               </div>
               <div class="pf-theme-pills">
-                <button type="button" class="profile-chip-btn${activeTheme === "dark-glass" ? " active" : ""}" data-pf-theme="dark-glass">🌌 زجاجي داكن</button>
-                <button type="button" class="profile-chip-btn${activeTheme === "royal-gold" ? " active" : ""}" data-pf-theme="royal-gold">👑 ملكي ذهبي</button>
-                <button type="button" class="profile-chip-btn${activeTheme === "high-contrast" ? " active" : ""}" data-pf-theme="high-contrast">🔆 تباين عالٍ</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "dark-glass" ? " active" : ""}" data-pf-theme="dark-glass">🌙 سهرة تعليلة</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "neon-studio" ? " active" : ""}" data-pf-theme="neon-studio">⚡ استوديو النيون</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "royal-gold" ? " active" : ""}" data-pf-theme="royal-gold">👑 الديوان الملكي</button>
               </div>
             </div>
           </div>
@@ -704,10 +715,12 @@
           isAdmin
             ? `
           <div class="pf-section-card pf-admin-card">
-            <h4 class="pf-section-heading">🛡️ اختصارات الأدمن</h4>
+            <h4 class="pf-section-heading">🛡️ إدارة المنصة والأسئلة (للمشرفين)</h4>
             <div class="profile-admin-btns">
+              <button type="button" class="btn btn-gold-outline btn-xs" id="pf-btn-open-admin-studio">🎛️ استوديو الأسئلة</button>
+              <button type="button" class="btn btn-gold-outline btn-xs" id="pf-btn-open-admin-panel">🛡️ لوحة الإدارة</button>
               <button type="button" class="btn btn-primary btn-xs" data-pf-admin-dash="payments">💳 طلبات الدفع</button>
-              <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="controls">🎛️ التحكم والإعلانات</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="controls">⚙️ التحكم والإعلانات</button>
               <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="community">💡 الاقتراحات والبلاغات</button>
               <button type="button" class="btn btn-secondary btn-xs" data-pf-admin-dash="siteInfo">🌐 معلومات الموقع</button>
             </div>
@@ -958,6 +971,26 @@
           if (window.AlMaidanAdminDashboard) window.AlMaidanAdminDashboard.open(tab);
         });
       });
+
+      const btnOpenAdminStudioPf = body.querySelector("#pf-btn-open-admin-studio");
+      if (btnOpenAdminStudioPf) {
+        btnOpenAdminStudioPf.addEventListener("click", () => {
+          this._close();
+          if (window.AlMaidanAdminQuestionStudio && typeof window.AlMaidanAdminQuestionStudio.open === "function") {
+            window.AlMaidanAdminQuestionStudio.open();
+          }
+        });
+      }
+
+      const btnOpenAdminPanelPf = body.querySelector("#pf-btn-open-admin-panel");
+      if (btnOpenAdminPanelPf) {
+        btnOpenAdminPanelPf.addEventListener("click", () => {
+          this._close();
+          if (window.AlMaidanAdminDashboard && typeof window.AlMaidanAdminDashboard.open === "function") {
+            window.AlMaidanAdminDashboard.open("payments");
+          }
+        });
+      }
     }
   }
 
