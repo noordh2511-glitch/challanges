@@ -37,6 +37,12 @@
   const CLOSING_REVEAL_DELAY_MS = 1350;
   const POINT_TIERS = [200, 400, 600];
 
+  const UI_SVG_VOLUME_ON = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+  const UI_SVG_VOLUME_OFF = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+  const UI_SVG_USER = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+  const UI_SVG_TROPHY = '<svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>';
+  const UI_SVG_HANDSHAKE = '<svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"></path><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"></path><path d="m21 3 1 11h-2"></path><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"></path><path d="M3 4h8"></path></svg>';
+
   const VISUAL_TYPE_META = {
     normal: null,
     blur: { icon: "🌫️", label: "صورة مغبّشة" },
@@ -3825,6 +3831,39 @@
     }
   }
 
+  function syncMobileBottomNav(activeKey = "home") {
+    const nav = document.getElementById("mobile-bottom-nav");
+    if (!nav) return;
+    nav.querySelectorAll("[data-bnav]").forEach((btn) => {
+      const isMatch = btn.dataset.bnav === activeKey;
+      btn.classList.toggle("active", isMatch);
+      if (isMatch) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+  }
+
+  function syncInGameModeClass() {
+    if (typeof document === "undefined" || !document.body) return;
+    const gameActive = Boolean(dom.gameScreen && dom.gameScreen.classList.contains("active"));
+    const modalIds = [
+      "question-modal",
+      "winner-modal",
+      "final-round-modal",
+      "blitz-modal",
+      "mafia-modal",
+      "bara-salfa-modal",
+      "quiz-race-modal",
+      "family-feud-modal",
+      "audio-challenge-modal",
+      "tournament-modal"
+    ];
+    const anyPlayModalOpen = modalIds.some((id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && el.classList.contains("open"));
+    });
+    document.body.classList.toggle("is-in-game-mode", gameActive || anyPlayModalOpen);
+  }
+
   function showGameHub() {
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
@@ -3837,6 +3876,8 @@
     if (window.AlMaidanHowToPlay && typeof window.AlMaidanHowToPlay.isOpen === "function" && window.AlMaidanHowToPlay.isOpen()) {
       window.AlMaidanHowToPlay.close({ scrollTop: false });
     }
+    syncMobileBottomNav("home");
+    syncInGameModeClass();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -5206,6 +5247,7 @@
     updateUndoButtonUI();
     persistActiveMatch();
     syncWakeLockForCurrentScreen();
+    syncInGameModeClass();
     window.scrollTo({ top: 0, behavior: "smooth" });
 
     // التحميل المسبق لصور التحديات البصرية في الخلفية فور بدء المباراة
@@ -5266,6 +5308,37 @@
     }
   }
 
+  function animateScoreCountUp(el, fromVal, toVal, durationMs = 480) {
+    if (!el) return;
+    const startVal = Number(fromVal) || 0;
+    const endVal = Number(toVal) || 0;
+    if (startVal === endVal) {
+      el.textContent = String(endVal);
+      return;
+    }
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        el.textContent = String(endVal);
+        return;
+      }
+    } catch (_err) {}
+    const t0 = performance.now();
+    const step = (now) => {
+      if (!el.isConnected) return;
+      const elapsed = now - t0;
+      const p = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = Math.round(startVal + (endVal - startVal) * eased);
+      el.textContent = String(cur);
+      if (p < 1) {
+        requestAnimationFrame(step);
+      } else {
+        el.textContent = String(endVal);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
   function renderScoreboard() {
     if (dom.scoreboardTeamsGrid) {
       dom.scoreboardTeamsGrid.dataset.teamCount = String(state.teams.length);
@@ -5275,11 +5348,12 @@
         const isActive = state.activeTurn === idx;
         const prevScore = state.lastRenderedScores[idx];
         const didPop = prevScore !== undefined && prevScore !== team.score;
+        const didGain = prevScore !== undefined && team.score > prevScore;
         state.lastRenderedScores[idx] = team.score;
 
         const card = document.createElement("div");
         card.id = `scoreboard-team-${idx + 1}`;
-        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}`;
+        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}${didGain ? " score-flash-gain" : ""}`;
         const teamColor = team.color || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length];
         if (teamColor) card.style.setProperty("--team-accent", teamColor);
         card.innerHTML = `
@@ -5324,7 +5398,7 @@
               >
                 -100
               </button>
-              <div class="score-number${didPop ? " score-pop" : ""}">${team.score}</div>
+              <div class="score-number${didPop ? " score-pop" : ""}">${didGain ? prevScore : team.score}</div>
               <button
                 type="button"
                 class="score-adjust-btn plus"
@@ -5364,6 +5438,14 @@
         renderTeamPowerupsChips(lifeRow, idx);
 
         dom.scoreboardTeamsGrid.appendChild(card);
+
+        if (didGain) {
+          const scoreNumEl = card.querySelector(".score-number");
+          animateScoreCountUp(scoreNumEl, prevScore, team.score, 480);
+          setTimeout(() => {
+            if (card.isConnected) card.classList.remove("score-flash-gain");
+          }, 1000);
+        }
       });
     }
 
@@ -7225,11 +7307,11 @@
 
     if (dom.btnRevealAnswerLabel) {
       dom.btnRevealAnswerLabel.textContent = cq.isCharades
-        ? "👁️ إظهار الإجابة للجميع"
-        : "👁️ إظهار الإجابة";
+        ? "إظهار الإجابة للجميع"
+        : "إظهار الإجابة";
     }
     if (dom.btnWrongAnswerLabel) {
-      dom.btnWrongAnswerLabel.textContent = `❌ إجابة خاطئة (${ownerTeam.name})`;
+      dom.btnWrongAnswerLabel.textContent = `إجابة خاطئة (${ownerTeam.name})`;
     }
 
     if (restoredState && restoredState.revealed) {
@@ -7708,7 +7790,7 @@
           dom.btnShowHint.disabled = !isAnswering;
           if (dom.btnShowHintText) {
             dom.btnShowHintText.textContent =
-              penaltyPct > 0 ? `💡 كشف التلميح (-${penaltyPct}%)` : "💡 كشف التلميح (مجاني)";
+              penaltyPct > 0 ? `كشف التلميح (-${penaltyPct}%)` : "كشف التلميح (مجاني)";
           }
           dom.questionHintBox.hidden = true;
           dom.questionHintBox.textContent = "";
@@ -7744,25 +7826,25 @@
 
         if (isFreeVideoSwap) {
           dom.btnSwapQuestion.disabled = !hasAlternatives;
-          dom.btnSwapQuestionText.textContent = "🔄 تبديل السؤال مجاناً (بدون خصم)";
+          dom.btnSwapQuestionText.textContent = "تبديل السؤال مجاناً (بدون خصم)";
           if (dom.swapUnavailableNote) {
             dom.swapUnavailableNote.textContent = "لا توجد أسئلة بديلة متاحة";
             dom.swapUnavailableNote.hidden = hasAlternatives;
           }
         } else if (swapLeft <= 0) {
           dom.btnSwapQuestion.disabled = true;
-          dom.btnSwapQuestionText.textContent = "🔄 تبديل السؤال (0 متبقي)";
+          dom.btnSwapQuestionText.textContent = "تبديل السؤال (0 متبقي)";
           if (dom.swapUnavailableNote) dom.swapUnavailableNote.hidden = true;
         } else if (!hasAlternatives) {
           dom.btnSwapQuestion.disabled = true;
-          dom.btnSwapQuestionText.textContent = `🔄 تبديل السؤال (متبقي ${swapLeft})`;
+          dom.btnSwapQuestionText.textContent = `تبديل السؤال (متبقي ${swapLeft})`;
           if (dom.swapUnavailableNote) {
             dom.swapUnavailableNote.textContent = "لا توجد أسئلة بديلة متاحة";
             dom.swapUnavailableNote.hidden = false;
           }
         } else {
           dom.btnSwapQuestion.disabled = memoryLocked;
-          dom.btnSwapQuestionText.textContent = `🔄 تبديل السؤال (متبقي ${swapLeft})`;
+          dom.btnSwapQuestionText.textContent = `تبديل السؤال (متبقي ${swapLeft})`;
           if (dom.swapUnavailableNote) dom.swapUnavailableNote.hidden = true;
         }
       }
@@ -7903,11 +7985,11 @@
     // تحديث تسمية زر كشف الإجابة عند اتصال شاشة التلفزيون
     if (dom.btnRevealAnswerLabel) {
       if (state.dualScreen.connected) {
-        dom.btnRevealAnswerLabel.textContent = "📺 إظهار الإجابة على التلفزيون";
+        dom.btnRevealAnswerLabel.textContent = "إظهار الإجابة على التلفزيون";
       } else {
         dom.btnRevealAnswerLabel.textContent = cq.isCharades
-          ? "👁️ إظهار الإجابة للجميع"
-          : "👁️ إظهار الإجابة";
+          ? "إظهار الإجابة للجميع"
+          : "إظهار الإجابة";
       }
     }
 
@@ -9058,19 +9140,23 @@
 
     const isDanger = !isUnlimited && state.timerRemaining <= 10 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
     const isWarning = !isUnlimited && !isDanger && !isSteal && state.timerRemaining <= 15 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
+    const isUrgent5s = !isUnlimited && state.timerRunning && state.timerRemaining > 0 && state.timerRemaining <= 5 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
 
     if (dom.timerSection) {
       dom.timerSection.classList.toggle("steal-active", isSteal && !isDanger);
+      dom.timerSection.classList.toggle("timer-urgent-5s", isUrgent5s);
     }
 
     dom.timerDisplay.classList.toggle("danger", isDanger);
     dom.timerDisplay.classList.toggle("warning", isWarning);
     dom.timerDisplay.classList.toggle("steal", isSteal && !isDanger);
     dom.timerDisplay.classList.toggle("paused", !isUnlimited && !state.timerRunning && state.timerRemaining > 0);
+    dom.timerDisplay.classList.toggle("timer-urgent-5s", isUrgent5s);
 
     dom.timerProgressBar.classList.toggle("danger", isDanger);
     dom.timerProgressBar.classList.toggle("warning", isWarning);
     dom.timerProgressBar.classList.toggle("steal", isSteal && !isDanger);
+    dom.timerProgressBar.classList.toggle("timer-urgent-5s", isUrgent5s);
 
     dom.timerModeLabel.classList.remove("steal-mode", "ended-mode");
     if (state.timerMode === "waiting-memory") {
@@ -9297,6 +9383,11 @@
 
     dom.btnCancelQuestion.hidden = true;
     dom.answerSection.hidden = false;
+    if (!isSilentRestore) {
+      dom.answerSection.classList.remove("is-pop-in");
+      void dom.answerSection.offsetWidth;
+      dom.answerSection.classList.add("is-pop-in");
+    }
     updateQuestionPointsAndBanners();
     updateTacticalControlsUI();
     updateModalPhaseUI();
@@ -10435,12 +10526,12 @@
 
     let confettiTheme = null;
     if (!isDraw && winnerIdx !== null && state.teams[winnerIdx]) {
-      dom.winnerTrophy.textContent = "🏆";
+      if (dom.winnerTrophy) dom.winnerTrophy.innerHTML = UI_SVG_TROPHY;
       dom.winnerSubtitle.textContent = "مبروك الفوز!";
       dom.winnerTitle.textContent = `الفائز: ${state.teams[winnerIdx].name}`;
       confettiTheme = winnerIdx === 0 ? "team1" : winnerIdx === 1 ? "team2" : "default";
     } else {
-      dom.winnerTrophy.textContent = "🤝";
+      if (dom.winnerTrophy) dom.winnerTrophy.innerHTML = UI_SVG_HANDSHAKE;
       dom.winnerSubtitle.textContent = "منافسة متكافئة!";
       dom.winnerTitle.textContent =
         leaderIndices.length === 2
@@ -10583,6 +10674,7 @@
 
     renderSetupScreen();
     syncWakeLockForCurrentScreen();
+    syncInGameModeClass();
     broadcastLiveDisplayState();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -10627,11 +10719,11 @@
      ========================================================= */
   function syncSoundButtonsUI() {
     const isMuted = Boolean(window.SeenJeemAudio && window.SeenJeemAudio.isMuted());
-    const icon = isMuted ? "🔇" : "🔊";
+    const iconSvg = isMuted ? UI_SVG_VOLUME_OFF : UI_SVG_VOLUME_ON;
     const label = isMuted ? "تشغيل الصوت (مكتوم حالياً)" : "كتم الصوت";
     [dom.btnToggleSoundSetup, dom.btnToggleSound].forEach((btn) => {
       if (!btn) return;
-      btn.textContent = icon;
+      btn.innerHTML = iconSvg;
       btn.title = label;
       btn.setAttribute("aria-pressed", String(isMuted));
     });
@@ -11500,7 +11592,7 @@
       if (avatarImg) avatarImg.hidden = true;
       if (dom.cloudPillIcon) {
         dom.cloudPillIcon.hidden = false;
-        dom.cloudPillIcon.textContent = "👤";
+        dom.cloudPillIcon.innerHTML = UI_SVG_USER;
       }
       if (dom.cloudPillLabel) dom.cloudPillLabel.textContent = "تسجيل الدخول";
       if (onlineDot) onlineDot.hidden = true;
@@ -13658,14 +13750,19 @@
     const max = Math.max(1, Number(s.durationSeconds) || 60);
     const pct = Math.min(100, (rem / max) * 100);
     const isDanger = s.phase === "playing" && rem > 0 && rem <= 10;
+    const isUrgent5s = s.phase === "playing" && s.timerRunning && rem > 0 && rem <= 5;
 
     if (dom.blitzTimerDisplay) {
       dom.blitzTimerDisplay.textContent = formatTime(rem);
       dom.blitzTimerDisplay.classList.toggle("danger", isDanger);
+      dom.blitzTimerDisplay.classList.toggle("timer-urgent-5s", isUrgent5s);
+      const wrap = dom.blitzTimerDisplay.closest(".blitz-timer-box, .blitz-timer-card, .timer-section");
+      if (wrap) wrap.classList.toggle("timer-urgent-5s", isUrgent5s);
     }
     if (dom.blitzTimerProgress) {
       dom.blitzTimerProgress.style.width = `${pct}%`;
       dom.blitzTimerProgress.classList.toggle("danger", isDanger);
+      dom.blitzTimerProgress.classList.toggle("timer-urgent-5s", isUrgent5s);
     }
     if (dom.btnBlitzPause) {
       dom.btnBlitzPause.innerHTML = s.timerRunning
@@ -16818,6 +16915,10 @@
     if (dom.btnRematchRound) {
       dom.btnRematchRound.addEventListener("click", startNewGame);
     }
+    const btnWinnerHome = document.getElementById("btn-winner-home");
+    if (btnWinnerHome) {
+      btnWinnerHome.addEventListener("click", exitActiveGameToHomeScreen);
+    }
     dom.btnNewRound.addEventListener("click", returnToSetupScreen);
     dom.btnResumeRound.addEventListener("click", () => {
       stopVictoryConfetti();
@@ -18517,6 +18618,52 @@
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
+
+    const mobileNavEl = document.getElementById("mobile-bottom-nav");
+    if (mobileNavEl) {
+      mobileNavEl.querySelectorAll("[data-bnav]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.bnav;
+          if (action === "home") {
+            showGameHub();
+            syncMobileBottomNav("home");
+          } else if (action === "quick") {
+            if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.launchQuickRound === "function") {
+              window.SeenJeemHostBridge.launchQuickRound();
+            }
+          } else if (action === "packs") {
+            syncMobileBottomNav("packs");
+            const packsBtn = document.getElementById("btn-open-custom-pack-builder");
+            if (packsBtn) packsBtn.click();
+          } else if (action === "profile") {
+            syncMobileBottomNav("profile");
+            openProfileModal();
+          }
+        });
+      });
+    }
+
+    syncInGameModeClass();
+    if (typeof MutationObserver === "function") {
+      const watchIds = [
+        "game-screen",
+        "question-modal",
+        "winner-modal",
+        "final-round-modal",
+        "blitz-modal",
+        "mafia-modal",
+        "bara-salfa-modal",
+        "quiz-race-modal",
+        "family-feud-modal",
+        "audio-challenge-modal",
+        "tournament-modal"
+      ];
+      const obs = new MutationObserver(() => syncInGameModeClass());
+      watchIds.forEach((id) => {
+        const targetEl = document.getElementById(id);
+        if (targetEl) obs.observe(targetEl, { attributes: true, attributeFilter: ["class"] });
+      });
+    }
 
     if (window.TaaleelahTvSync) {
       if (typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {

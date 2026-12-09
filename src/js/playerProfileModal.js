@@ -347,21 +347,21 @@
       const tabsNavHtml = `
         <nav class="pf-tabs-bar" role="tablist" aria-label="أقسام الملف الشخصي">
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "stats" ? " active" : ""}" aria-selected="${this._activeTab === "stats"}" data-pf-tab="stats">
-            <span>📊</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
             <span>الإحصائيات والسجل</span>
           </button>
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "contributions" ? " active" : ""}" aria-selected="${this._activeTab === "contributions"}" data-pf-tab="contributions">
-            <span>✨</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path><path d="M5 3v4"></path><path d="M19 17v4"></path><path d="M3 5h4"></path><path d="M17 19h4"></path></svg>
             <span>فئاتي ومساهماتي</span>
             ${contributions.length > 0 ? `<span class="pf-tab-count">${contributions.length}</span>` : ""}
           </button>
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "badges" ? " active" : ""}" aria-selected="${this._activeTab === "badges"}" data-pf-tab="badges">
-            <span>🏆</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
             <span>الإنجازات والأوسمة</span>
             <span class="pf-tab-count" dir="ltr">${unlockedBadgesCount}/${totalBadgesCount}</span>
           </button>
           <button type="button" role="tab" class="pf-tab-btn${this._activeTab === "settings" ? " active" : ""}" aria-selected="${this._activeTab === "settings"}" data-pf-tab="settings">
-            <span>⚙️</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
             <span>إعدادات الحساب</span>
           </button>
         </nav>

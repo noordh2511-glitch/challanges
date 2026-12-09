@@ -32715,3 +32715,265 @@ html[data-theme="dark-glass"] .sj-wizard-card {
     text-align: right !important;
   }
 }
+
+/* =========================================================
+   المرحلة الثالثة (Phase 3 Polish):
+   1) أيقونات SVG الموحّدة (.ui-icon)
+   2) شريط التنقل السفلي الزجاجي للموبايل (#mobile-bottom-nav)
+   3) ترقية الـ Game Juice (نبض الـ 5 ثوانٍ، دخول الإجابة، ومضة النقاط، تتويج الفوز)
+   ========================================================= */
+.ui-icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+  vertical-align: -0.18em;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 950;
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: rgba(9, 14, 28, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  [data-theme="neon-studio"] .mobile-bottom-nav,
+  [data-theme="neon"] .mobile-bottom-nav {
+    background: rgba(8, 6, 20, 0.9);
+    border-top-color: rgba(168, 85, 247, 0.35);
+    box-shadow: 0 -10px 30px rgba(168, 85, 247, 0.18);
+  }
+
+  [data-theme="royal-gold"] .mobile-bottom-nav,
+  [data-theme="royal"] .mobile-bottom-nav {
+    background: rgba(12, 17, 16, 0.9);
+    border-top-color: rgba(245, 185, 66, 0.32);
+    box-shadow: 0 -10px 30px rgba(217, 119, 6, 0.16);
+  }
+
+  .mnav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: rgba(226, 232, 240, 0.72);
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.14s ease, color 0.18s ease, background-color 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mnav-item:active {
+    transform: scale(0.94);
+  }
+
+  .mnav-icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .mnav-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .mnav-item.active {
+    color: #f5b942;
+    background: rgba(245, 185, 66, 0.1);
+  }
+
+  [data-theme="neon-studio"] .mnav-item.active,
+  [data-theme="neon"] .mnav-item.active {
+    color: #22d3ee;
+    background: rgba(34, 211, 238, 0.12);
+  }
+
+  .mnav-item-quick {
+    color: #fde68a;
+  }
+
+  .mnav-quick-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 28px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f5b942 0%, #d97706 100%);
+    color: #090e1c;
+    box-shadow: 0 4px 14px rgba(245, 185, 66, 0.42);
+  }
+
+  .mnav-quick-pill .mnav-icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  #setup-screen.active {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .floating-bug-btn {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #setup-action-dock:not([hidden]) {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* إخفاء شريط التنقل السفلي تماماً أثناء اللعب الفعلي، في الوضع الأفقي 16:9، وعلى الشاشات الكبيرة */
+body.is-in-game-mode #mobile-bottom-nav,
+body.is-in-game-mode .mobile-bottom-nav,
+html.auth-gate-locked #mobile-bottom-nav,
+html.is-tv-route #mobile-bottom-nav {
+  display: none !important;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #mobile-bottom-nav,
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
+  #mobile-bottom-nav,
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+/* --- Game Juice: نبض آخر 5 ثوانٍ من المؤقت --- */
+@keyframes timerUrgencyPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+  }
+  50% {
+    transform: scale(1.045);
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0), 0 0 22px rgba(245, 158, 11, 0.45);
+  }
+}
+
+.timer-section.timer-urgent-5s {
+  border-color: rgba(239, 68, 68, 0.85) !important;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.28) !important;
+}
+
+.timer-display.timer-urgent-5s,
+.blitz-timer-display.timer-urgent-5s {
+  color: #f87171 !important;
+  text-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+  border-radius: 10px;
+  padding-inline: 8px;
+  animation: timerUrgencyPulse 0.72s ease-in-out infinite;
+}
+
+.timer-progress-bar.timer-urgent-5s {
+  background: linear-gradient(90deg, #ef4444 0%, #f59e0b 100%) !important;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+}
+
+/* --- Game Juice: دخول سلس لبطاقة الإجابة --- */
+@keyframes answerCardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.answer-section.is-pop-in .answer-card {
+  animation: answerCardPopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* --- Game Juice: ومضة خضراء خفيفة عند إضافة النقاط للفريق --- */
+@keyframes teamScoreGainFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65), 0 0 22px rgba(16, 185, 129, 0.35);
+    border-color: #34d399;
+    background-color: rgba(16, 185, 129, 0.16);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+.score-team-card.score-flash-gain {
+  border-color: rgba(52, 211, 153, 0.85) !important;
+  animation: teamScoreGainFlash 0.95s ease-out;
+}
+
+/* --- Game Juice: كأس متوهج في شاشة الفوز --- */
+.winner-trophy-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(245, 185, 66, 0.28) 0%, rgba(245, 185, 66, 0.04) 70%, transparent 100%);
+  border: 1.5px solid rgba(245, 185, 66, 0.48);
+  box-shadow: 0 0 34px rgba(245, 185, 66, 0.35), inset 0 0 18px rgba(253, 230, 138, 0.16);
+}
+
+.winner-trophy-emblem .winner-trophy {
+  margin-bottom: 0;
+  color: #f5b942;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.winner-trophy-svg {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-display.timer-urgent-5s,
+  .blitz-timer-display.timer-urgent-5s,
+  .answer-section.is-pop-in .answer-card,
+  .score-team-card.score-flash-gain,
+  .winner-trophy {
+    animation: none !important;
+  }
+}

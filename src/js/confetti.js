@@ -13,7 +13,7 @@
     default: ["#22d3ee", "#f59e0b", "#fb923c", "#10b981", "#a78bfa", "#fde047"]
   };
 
-  const DEFAULT_DURATION_MS = 4500;
+  const DEFAULT_DURATION_MS = 3800;
   const DEFAULT_PARTICLE_COUNT = 95;
 
   class ConfettiOverlay {
