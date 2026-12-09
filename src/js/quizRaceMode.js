@@ -159,6 +159,14 @@
     const ans = typeof q.answer === "string" ? q.answer.trim() : "";
     if (!prompt || !ans || ans.length > MAX_ANSWER_LEN) return false;
     if (!normalizeArabicAnswer(ans)) return false;
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.isQuestionVisualAssetReady === "function" &&
+      !window.AlMaidanSmartImage.isQuestionVisualAssetReady(q)
+    ) {
+      return false;
+    }
     return true;
   }
 

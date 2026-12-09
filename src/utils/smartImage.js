@@ -43,23 +43,49 @@
     silhouette: true
   };
 
-  function isVerifiedLocalAsset(rawPath) {
-    if (typeof rawPath !== "string") return false;
-    var p = rawPath.trim();
-    if (!p || /^(https?:|data:|blob:|file:)/i.test(p)) return false;
-    var key = "/" + p.replace(/^(\.\/|\/)+/, "");
+  function getVerifiedManifestLookup() {
+    var verifiedSet = null;
+    var verifiedList = null;
     try {
-      var verifiedSet = typeof window !== "undefined" ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS : null;
-      if (verifiedSet && typeof verifiedSet.has === "function") {
-        return verifiedSet.has(key);
-      }
-      var verifiedList = typeof window !== "undefined" ? window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST : null;
-      if (Array.isArray(verifiedList)) {
-        return verifiedList.indexOf(key) !== -1;
+      if (typeof window !== "undefined") {
+        if (window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS && typeof window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS.has === "function") {
+          verifiedSet = window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS;
+        }
+        if (Array.isArray(window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST)) {
+          verifiedList = window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST;
+        }
       }
     } catch (_err) {}
-    // إذا لم تُحمَّل القائمة المرجعية بعد، نرفض مسارات /assets/ غير الموجودة ونسمح فقط بالمسارات المحلية الأساسية
-    return !/^\/assets\//i.test(key);
+    return { verifiedSet: verifiedSet, verifiedList: verifiedList };
+  }
+
+  function hasExactVerifiedPath(lookup, candidateKey) {
+    if (!candidateKey) return false;
+    if (lookup.verifiedSet) return lookup.verifiedSet.has(candidateKey);
+    if (lookup.verifiedList) return lookup.verifiedList.indexOf(candidateKey) !== -1;
+    return false;
+  }
+
+  function resolveVerifiedLocalPath(rawPath) {
+    if (typeof rawPath !== "string") return "";
+    var p = rawPath.trim();
+    if (!p || /^(https?:|data:|blob:|file:)/i.test(p)) return "";
+    var key = "/" + p.replace(/^(\.\/|\/)+/, "");
+    var lookup = getVerifiedManifestLookup();
+    if (!lookup.verifiedSet && !lookup.verifiedList) {
+      // إذا لم تُحمَّل القائمة المرجعية بعد، نرفض مسارات /assets/ غير الموجودة ونسمح فقط بالمسارات المحلية الأساسية
+      return !/^\/assets\//i.test(key) ? key : "";
+    }
+    if (hasExactVerifiedPath(lookup, key)) return key;
+    if (/^\/assets\/visuals\//i.test(key)) {
+      var altKey = "/src" + key;
+      if (hasExactVerifiedPath(lookup, altKey)) return altKey;
+    }
+    return "";
+  }
+
+  function isVerifiedLocalAsset(rawPath) {
+    return Boolean(resolveVerifiedLocalPath(rawPath));
   }
 
   function isVerifiedImageUrl(rawPath) {
@@ -70,24 +96,61 @@
     return isVerifiedLocalAsset(clean);
   }
 
-  function getQuestionRequiredImages(question) {
-    if (!question || typeof question !== "object") return [];
-    var vt = typeof question.visualType === "string" ? question.visualType.trim().toLowerCase() : "normal";
-    if (vt === "multi-image" || vt === "spot-diff") {
-      var list = Array.isArray(question.images)
-        ? question.images
-        : typeof question.images === "string"
-          ? question.images.split("|")
-          : [];
-      var out = [];
-      for (var i = 0; i < list.length; i++) {
-        var norm = normalizeUrl(typeof list[i] === "string" ? list[i] : "");
-        if (norm) out.push(norm);
-      }
-      return out;
+  function extractRawImageValue(entry) {
+    if (typeof entry === "string") return entry.trim();
+    if (entry && typeof entry === "object") {
+      return String(entry.url || entry.src || entry.image || "").trim();
     }
-    var single = normalizeUrl(typeof question.questionImage === "string" ? question.questionImage : "");
-    return single ? [single] : [];
+    return "";
+  }
+
+  function collectQuestionRawImages(question) {
+    if (!question || typeof question !== "object") return [];
+    var raw = [];
+    var seen = {};
+    function pushRaw(val) {
+      var s = extractRawImageValue(val);
+      if (!s || seen[s]) return;
+      seen[s] = true;
+      raw.push(s);
+    }
+
+    var multiSource = question.images;
+    if (Array.isArray(multiSource)) {
+      for (var i = 0; i < multiSource.length; i++) {
+        pushRaw(multiSource[i]);
+      }
+    } else if (typeof multiSource === "string" && multiSource.trim()) {
+      var parts = multiSource.split("|");
+      for (var j = 0; j < parts.length; j++) {
+        pushRaw(parts[j]);
+      }
+    }
+
+    pushRaw(question.questionImage);
+    pushRaw(question.image);
+    pushRaw(question.imageUrl);
+    pushRaw(question.img);
+
+    var ansImg = extractRawImageValue(question.answerImage);
+    if (ansImg && (/^https?:\/\//i.test(ansImg) || ansImg.includes("/") || IMAGE_EXT_RE.test(ansImg))) {
+      pushRaw(ansImg);
+    }
+    return raw;
+  }
+
+  function getQuestionRequiredImages(question) {
+    var rawList = collectQuestionRawImages(question);
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < rawList.length; i++) {
+      var norm = normalizeUrl(rawList[i]);
+      if (norm && !seen[norm]) {
+        seen[norm] = true;
+        out.push(norm);
+      }
+    }
+    return out;
   }
 
   function isQuestionVisualAssetReady(question) {
@@ -97,15 +160,10 @@
 
     var isMulti = vt === "multi-image" || vt === "spot-diff";
     var isVisualType = Boolean(VISUAL_IMAGE_TYPES[vt]);
-    var rawSingle = typeof question.questionImage === "string" ? question.questionImage.trim() : "";
-    var rawMulti = Array.isArray(question.images)
-      ? question.images.filter(function (x) { return typeof x === "string" && x.trim(); })
-      : typeof question.images === "string" && question.images.trim()
-        ? question.images.split("|").map(function (s) { return s.trim(); }).filter(Boolean)
-        : [];
+    var rawImgs = collectQuestionRawImages(question);
 
     // سؤال نصي عادي بدون أي صور -> صالح دائماً
-    if (!isVisualType && !rawSingle && rawMulti.length === 0) {
+    if (!isVisualType && rawImgs.length === 0) {
       return true;
     }
 
@@ -158,9 +216,17 @@
       return p;
     }
 
-    // توحيد المسارات المحلية لتبدأ بـ /images/... أو /src/... على HTTP/HTTPS
+    // توحيد المسارات المحلية لتبدأ بـ /images/... أو /src/... على HTTP/HTTPS مع حل /assets/visuals/
     var stripped = p.replace(/^(\.\/|\/)+/, "");
     if (!stripped) return "";
+    if (/^assets\/visuals\//i.test(stripped)) {
+      var lookup = getVerifiedManifestLookup();
+      var directKey = "/" + stripped;
+      var srcAltKey = "/src/" + stripped;
+      if (!hasExactVerifiedPath(lookup, directKey) && hasExactVerifiedPath(lookup, srcAltKey)) {
+        stripped = "src/" + stripped;
+      }
+    }
     return isFileProtocol() ? stripped : "/" + stripped;
   }
 
@@ -284,6 +350,7 @@
     extractGoogleDriveId: extractGoogleDriveId,
     normalizeUrl: normalizeUrl,
     isExternalHttpUrl: isExternalHttpUrl,
+    resolveVerifiedLocalPath: resolveVerifiedLocalPath,
     isVerifiedLocalAsset: isVerifiedLocalAsset,
     isVerifiedImageUrl: isVerifiedImageUrl,
     getQuestionRequiredImages: getQuestionRequiredImages,

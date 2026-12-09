@@ -2289,6 +2289,7 @@
       );
       const isSelected = !isComingSoon && state.selectedCategoryIds.includes(cat.id);
       const isFav = favSet.has(cat.id);
+      const rawTotalCount = Array.isArray(cat.questions) ? cat.questions.length : 0;
       const totalCount = getPlayableCategoryQuestions(cat).length;
       const newCount = isComingSoon ? 0 : getCategoryNewCount(cat);
       const isCompleted = !isComingSoon && newCount === 0 && totalCount > 0;
@@ -2311,7 +2312,11 @@
       card.dataset.categoryId = cat.id;
 
       const countClass = isCompleted ? "empty" : newCount < totalCount ? "low" : "";
-      const countText = isCompleted ? "مكتملة ✓" : `🟢 ${newCount} سؤال جديد`;
+      const countText = isCompleted
+        ? `مكتملة ✓${totalCount < rawTotalCount ? ` (${totalCount} صالح)` : ""}`
+        : totalCount < rawTotalCount
+          ? `🟢 ${newCount} سؤال صالح للعب`
+          : `🟢 ${newCount} سؤال جديد`;
 
       const parentTagHtml =
         isGlobalFlatView && mainMeta && mainMeta.label
@@ -2330,8 +2335,8 @@
           : "";
 
       const comingSoonReason = isArabCountryCard
-        ? `⏳ قريباً — جاري إضافة أسئلة هذه الدولة${totalCount > 0 ? ` (${totalCount}/6)` : ""}`
-        : `⏳ قريباً — جاري تجهيز الصور الموثّقة لهذه الفئة${totalCount > 0 ? ` (${totalCount}/6)` : ""}`;
+        ? `⏳ قريباً — جاري إضافة أسئلة هذه الدولة${totalCount > 0 ? ` (<bdi dir="ltr">${totalCount} / 6</bdi>)` : ""}`
+        : `⏳ قريباً — جاري تجهيز الصور الموثّقة لهذه الفئة${totalCount > 0 ? ` (<bdi dir="ltr">${totalCount} / 6</bdi>)` : ""}`;
 
       const statusBodyHtml = isComingSoon
         ? `<div class="setup-cat-coming-soon-msg">${comingSoonReason}</div>`
@@ -2527,7 +2532,11 @@
     if (browser && typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(cat)) {
       return false;
     }
-    return getPlayableCategoryQuestions(cat).length > 0;
+    const playableCount = getPlayableCategoryQuestions(cat).length;
+    if (browser && typeof browser.isVisualCategory === "function" && browser.isVisualCategory(cat)) {
+      return playableCount >= 6;
+    }
+    return playableCount > 0;
   }
 
   function selectRandomCategories() {
@@ -6663,7 +6672,7 @@
       const bankCat = state.allCategories.find((c) => c.id === mappedCatId || c.id === rawCatId) || cq.category;
       const excludedIds = collectCurrentBoardQuestionIds(cq.swappedOutIds || []);
       if (bankCat && Array.isArray(bankCat.questions)) {
-        candidates = bankCat.questions.filter((q) => q && !excludedIds.has(q.id));
+        candidates = getPlayableCategoryQuestions(bankCat).filter((q) => q && !excludedIds.has(q.id));
       }
     }
     if (candidates.length === 0) {
@@ -7638,7 +7647,7 @@
           const bankCat = state.allCategories.find((c) => c.id === mappedCatId || c.id === rawCatId) || cq.category;
           const excludedIds = collectCurrentBoardQuestionIds(cq.swappedOutIds || []);
           if (bankCat && Array.isArray(bankCat.questions)) {
-            candidates = bankCat.questions.filter((q) => q && !excludedIds.has(q.id));
+            candidates = getPlayableCategoryQuestions(bankCat).filter((q) => q && !excludedIds.has(q.id));
           }
         }
         const hasAlternatives = candidates.length > 0;

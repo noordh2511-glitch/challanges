@@ -791,23 +791,37 @@
       const VISUAL_TYPES = new Set(["blur", "zoom", "memory", "multi-image", "spot-diff", "differences", "invert", "silhouette"]);
 
       const rows = [];
+      const missingEntries = [];
       let totalVerifiedFilesCount = verifiedSet.size;
       let totalMissingFiles = 0;
 
       allCats.forEach((cat) => {
         if (!cat || !cat.id) return;
         const idLower = String(cat.id).toLowerCase();
-        const isShVisual = idLower.startsWith("sh16-") || idLower.startsWith("sh5-flags-");
+        const isShVisual =
+          idLower.startsWith("sh16-") ||
+          idLower.startsWith("sh5-flags-") ||
+          idLower === "visual-challenge" ||
+          idLower === "multi-image-connect" ||
+          idLower === "blur-images" ||
+          idLower === "spot-the-difference" ||
+          idLower === "extreme-zoom" ||
+          idLower === "memory-images";
         const qs = Array.isArray(cat.questions) ? cat.questions : [];
         const visualQs = qs.filter((q) => {
           if (!q || typeof q !== "object") return false;
           const vt = String(q.visualType || "normal").trim().toLowerCase();
-          return VISUAL_TYPES.has(vt) || Boolean(q.questionImage) || (Array.isArray(q.images) && q.images.length > 0);
+          return (
+            VISUAL_TYPES.has(vt) ||
+            Boolean(q.questionImage || q.image || q.imageUrl || q.answerImage) ||
+            (Array.isArray(q.images) && q.images.length > 0)
+          );
         });
         if (!isShVisual && visualQs.length === 0) return;
 
         let verifiedImgs = 0;
         let expectedImgs = 0;
+        let playableQs = 0;
         const missingPaths = [];
 
         visualQs.forEach((q) => {
@@ -815,16 +829,28 @@
             smartImg && typeof smartImg.getQuestionRequiredImages === "function"
               ? smartImg.getQuestionRequiredImages(q)
               : [];
+          let qAllOk = req.length > 0;
           req.forEach((rawPath) => {
             expectedImgs += 1;
             const norm = "/" + String(rawPath || "").trim().replace(/^(\.\/|\/)+/, "");
-            const ok = /^https?:\/\//i.test(rawPath) || verifiedSet.has(norm);
+            const ok =
+              smartImg && typeof smartImg.isVerifiedImageUrl === "function"
+                ? smartImg.isVerifiedImageUrl(rawPath)
+                : /^https?:\/\//i.test(rawPath) || verifiedSet.has(norm);
             if (ok) {
               verifiedImgs += 1;
             } else {
+              qAllOk = false;
               missingPaths.push(norm);
+              missingEntries.push({
+                categoryId: cat.id,
+                categoryName: cat.name || cat.id,
+                questionId: q.id || "",
+                path: norm
+              });
             }
           });
+          if (qAllOk) playableQs += 1;
         });
 
         const pct = expectedImgs > 0 ? Math.round((verifiedImgs / expectedImgs) * 100) : 0;
@@ -833,6 +859,7 @@
           id: cat.id,
           name: cat.name || cat.id,
           questionsCount: visualQs.length,
+          playableQs,
           verifiedImgs,
           expectedImgs,
           pct,
@@ -849,7 +876,8 @@
       });
 
       const readyCount = rows.filter((r) => r.expectedImgs > 0 && r.missingPaths.length === 0).length;
-      return { rows, totalVerifiedFilesCount, readyCount, totalMissingFiles };
+      const playableCatsCount = rows.filter((r) => r.playableQs >= 6).length;
+      return { rows, missingEntries, totalVerifiedFilesCount, readyCount, playableCatsCount, totalMissingFiles };
     }
 
     _aggregateSurveyResponses(responses) {
@@ -1456,27 +1484,38 @@
         `;
       } else if (this._activeTab === "visualHealth") {
         const vh = this._computeVisualAssetsHealth();
+        this._lastVisualHealthReport = vh;
         tabContent = `
           <div class="admin-kpi-row">
             <div class="admin-kpi-card">
               <span>إجمالي الصور الموثّقة (Manifest)</span>
-              <strong style="color:#34d399;">${vh.totalVerifiedFilesCount}</strong>
+              <strong style="color:#34d399;"><bdi dir="ltr">${vh.totalVerifiedFilesCount}</bdi></strong>
             </div>
             <div class="admin-kpi-card">
-              <span>الفئات البصرية المفحوصة</span>
-              <strong style="color:#38bdf8;">${vh.rows.length}</strong>
+              <span>فئات صالحة للعب (≥6 أسئلة)</span>
+              <strong style="color:#38bdf8;"><bdi dir="ltr" class="admin-health-fraction">${vh.playableCatsCount} / ${vh.rows.length}</bdi></strong>
             </div>
             <div class="admin-kpi-card">
               <span>فئات مكتملة 100%</span>
-              <strong style="color:#34d399;">${vh.readyCount} / ${vh.rows.length}</strong>
+              <strong style="color:#34d399;"><bdi dir="ltr" class="admin-health-fraction">${vh.readyCount} / ${vh.rows.length}</bdi></strong>
             </div>
             <div class="admin-kpi-card">
               <span>ملفات صور ناقصة</span>
-              <strong style="color:${vh.totalMissingFiles > 0 ? "#fbbf24" : "#34d399"};">${vh.totalMissingFiles}</strong>
+              <strong style="color:${vh.totalMissingFiles > 0 ? "#fbbf24" : "#34d399"};"><bdi dir="ltr">${vh.totalMissingFiles}</bdi></strong>
             </div>
           </div>
 
-          <h4 class="admin-subhead">🖼️ جدول صحة الأصول والصور البصرية (<code>verifiedAssetsManifest.js</code>)</h4>
+          <div class="admin-health-header-row">
+            <h4 class="admin-subhead" style="margin:0;">🖼️ جدول صحة الأصول والصور البصرية (<code dir="ltr">verifiedAssetsManifest.js</code>)</h4>
+            <div class="admin-health-export-actions">
+              <button type="button" id="btn-admin-export-missing-csv" class="btn btn-secondary btn-xs"${vh.missingEntries.length === 0 ? " disabled" : ""}>
+                📥 تصدير قائمة النواقص (CSV)
+              </button>
+              <button type="button" id="btn-admin-export-missing-json" class="btn btn-gold-outline btn-xs"${vh.missingEntries.length === 0 ? " disabled" : ""}>
+                📦 تصدير قائمة النواقص (JSON)
+              </button>
+            </div>
+          </div>
           ${
             vh.rows.length === 0
               ? `<div class="platform-empty-box">جاري تحميل بيانات الفئات البصرية — اضغط «🔄 تحديث» بعد اكتمال مزامنة الشيت.</div>`
@@ -1485,7 +1524,7 @@
                     <thead>
                       <tr>
                         <th>الفئة</th>
-                        <th>الأسئلة</th>
+                        <th>أسئلة صالحة</th>
                         <th>الموثّقة</th>
                         <th>الجاهزية</th>
                         <th>النواقص</th>
@@ -1498,13 +1537,13 @@
                         <tr>
                           <td>
                             <strong>${escapeHtml(r.name)}</strong>
-                            <div class="platform-muted-note"><code>${escapeHtml(r.id)}</code></div>
+                            <div class="platform-muted-note"><code dir="ltr">${escapeHtml(r.id)}</code></div>
                           </td>
-                          <td>${r.questionsCount}</td>
-                          <td>${r.verifiedImgs} / ${r.expectedImgs}</td>
+                          <td><span dir="ltr" class="admin-health-fraction">${r.playableQs} / ${r.questionsCount}</span></td>
+                          <td><span dir="ltr" class="admin-health-fraction">${r.verifiedImgs} / ${r.expectedImgs}</span></td>
                           <td>
                             <div class="admin-health-pct">
-                              <span style="color:${r.pct === 100 ? "#34d399" : r.pct >= 80 ? "#fbbf24" : "#fb7185"};font-weight:800;">${r.pct}%</span>
+                              <span dir="ltr" style="color:${r.pct === 100 ? "#34d399" : r.pct >= 80 ? "#fbbf24" : "#fb7185"};font-weight:800;">${r.pct}%</span>
                               <div class="admin-health-bar"><span style="width:${r.pct}%;background:${r.pct === 100 ? "#10b981" : r.pct >= 80 ? "#f59e0b" : "#f43f5e"};"></span></div>
                             </div>
                           </td>
@@ -1513,10 +1552,11 @@
                               r.missingPaths.length === 0
                                 ? `<span class="flagged-sync-pill is-sent">✅ مكتملة</span>`
                                 : `<details class="admin-missing-details">
-                                     <summary>⚠️ ${r.missingPaths.length} ناقصة</summary>
-                                     <ul class="admin-missing-list">
-                                       ${r.missingPaths.slice(0, 30).map((mp) => `<li><code>${escapeHtml(mp)}</code></li>`).join("")}
+                                     <summary>⚠️ <bdi dir="ltr">${r.missingPaths.length}</bdi> ناقصة</summary>
+                                     <ul class="admin-missing-list" dir="ltr">
+                                       ${r.missingPaths.slice(0, 30).map((mp) => `<li dir="ltr"><code dir="ltr">${escapeHtml(mp)}</code></li>`).join("")}
                                      </ul>
+                                     ${r.missingPaths.length > 30 ? `<div class="platform-muted-note" style="margin-top:4px;">... و ${r.missingPaths.length - 30} ملف آخر (استخدم التصدير للقائمة الكاملة)</div>` : ""}
                                    </details>`
                             }
                           </td>
@@ -1924,6 +1964,53 @@
           }
         });
       });
+      const triggerFileDownload = (filename, content, mimeType) => {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      };
+
+      const exportMissingCsvBtn = this._el.querySelector("#btn-admin-export-missing-csv");
+      if (exportMissingCsvBtn) {
+        exportMissingCsvBtn.addEventListener("click", () => {
+          const report = this._lastVisualHealthReport || this._computeVisualAssetsHealth();
+          const escCsv = (val) => `"${String(val || "").replace(/"/g, '""')}"`;
+          const lines = ["categoryId,categoryName,questionId,missingPath"];
+          (report.missingEntries || []).forEach((m) => {
+            lines.push([escCsv(m.categoryId), escCsv(m.categoryName), escCsv(m.questionId), escCsv(m.path)].join(","));
+          });
+          const stamp = new Date().toISOString().slice(0, 10);
+          triggerFileDownload(`taaleelah-missing-images-${stamp}.csv`, "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
+          showToast(`📥 تم تصدير ${report.missingEntries.length} مسار ناقص (CSV)!`, "success");
+        });
+      }
+
+      const exportMissingJsonBtn = this._el.querySelector("#btn-admin-export-missing-json");
+      if (exportMissingJsonBtn) {
+        exportMissingJsonBtn.addEventListener("click", () => {
+          const report = this._lastVisualHealthReport || this._computeVisualAssetsHealth();
+          const payload = {
+            generatedAt: new Date().toISOString(),
+            manifestVerifiedCount: report.totalVerifiedFilesCount,
+            visualCategoriesScanned: report.rows.length,
+            playableCategoriesCount: report.playableCatsCount,
+            ready100Count: report.readyCount,
+            totalMissingImageRefs: report.totalMissingFiles,
+            categories: report.rows,
+            missingEntries: report.missingEntries
+          };
+          const stamp = new Date().toISOString().slice(0, 10);
+          triggerFileDownload(`taaleelah-missing-images-${stamp}.json`, JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+          showToast(`📦 تم تصدير تقرير النواقص الكامل (${report.missingEntries.length} ملف JSON)!`, "success");
+        });
+      }
+
       const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
       if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
       this._el.onclick = (e) => {

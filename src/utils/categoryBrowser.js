@@ -347,6 +347,38 @@
     return getAdminCategoryOverride(cat) === "hidden";
   }
 
+  function isVisualCategory(cat) {
+    if (!cat || typeof cat !== "object") return false;
+    const idLower = String(cat.id || "").trim().toLowerCase();
+    if (
+      idLower.startsWith("sh16-") ||
+      idLower.startsWith("sh5-flags-") ||
+      idLower === "visual-challenge" ||
+      idLower === "multi-image-connect" ||
+      idLower === "blur-images" ||
+      idLower === "spot-the-difference" ||
+      idLower === "extreme-zoom" ||
+      idLower === "memory-images"
+    ) {
+      return true;
+    }
+    if (String(cat.group || "").trim().toLowerCase() === "visual") return true;
+    if (hasUnverifiedVisualQuestions(cat)) return true;
+    const qs = Array.isArray(cat.questions) ? cat.questions : [];
+    for (let i = 0; i < qs.length; i++) {
+      const q = qs[i];
+      if (!q || typeof q !== "object") continue;
+      const vt = String(q.visualType || "normal").trim().toLowerCase();
+      if (vt === "blur" || vt === "zoom" || vt === "memory" || vt === "multi-image" || vt === "spot-diff" || vt === "differences" || vt === "invert" || vt === "silhouette") {
+        return true;
+      }
+      if (q.questionImage || q.image || q.imageUrl || q.answerImage || (Array.isArray(q.images) && q.images.length > 0)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function isComingSoonCategory(cat, minQuestions = MIN_PLAYABLE_QUESTIONS) {
     if (!cat || typeof cat !== "object") return false;
     const override = getAdminCategoryOverride(cat);
@@ -355,8 +387,8 @@
     if (isArabCountrySubcategory(cat)) {
       return validCount < minQuestions;
     }
-    // أي فئة بصرية صورها غير موجودة أو غير موثّقة بعد تتحوّل تلقائياً إلى «قريباً»
-    if (hasUnverifiedVisualQuestions(cat)) {
+    // أي فئة بصرية يقل عدد أسئلتها الصالحة موثّقة الصور عن الحد الأدنى (6) تتحوّل تلقائياً إلى «قريباً»
+    if (isVisualCategory(cat) || hasUnverifiedVisualQuestions(cat)) {
       return validCount < minQuestions;
     }
     return false;
@@ -1085,6 +1117,7 @@
     normalizeArabicSearch,
     hasValidQuestions,
     getValidQuestionsCount,
+    isVisualCategory,
     isArabCountrySubcategory,
     isComingSoonCategory,
     loadFavorites,

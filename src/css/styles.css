@@ -23844,12 +23844,43 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
 .admin-missing-list {
   margin: 6px 0 0;
   padding-inline-start: 16px;
-  max-height: 120px;
+  max-height: 140px;
   overflow-y: auto;
   font-size: 0.74rem;
   color: #fca5a5;
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: isolate;
+}
+
+.admin-missing-list code {
   direction: ltr;
-  text-align: left;
+  unicode-bidi: isolate;
+  word-break: break-all;
+}
+
+.admin-health-fraction {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-health-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+
+.admin-health-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* شاشة وضع الصيانة للزوار + شريط تنبيه للأدمن */
