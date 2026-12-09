@@ -204,7 +204,7 @@
           : DEFAULT_MAX_REPLAYS;
     const isPreview = Boolean(options.isPreview);
     const isTvMode = Boolean(options.isTvMode);
-    const hideOverlayModeBadge = Boolean(options.hideOverlayModeBadge);
+    const hideOverlayModeBadge = options.showOverlayModeBadge !== true;
     const hasRevealAnswerAction = !isTvMode && typeof options.onRevealAnswerClick === "function";
     const autoplay = options.autoplay !== false;
 
@@ -379,6 +379,38 @@
     let ytAutoplayCheckId = null;
     let ytGestureFallbackId = null;
     let ytInitTimeoutId = null;
+    let mediaSessionRefreshId = null;
+
+    function applyNeutralMediaSessionMetadata() {
+      try {
+        if (typeof navigator !== "undefined" && navigator.mediaSession && typeof window.MediaMetadata === "function") {
+          navigator.mediaSession.metadata = new window.MediaMetadata({
+            title: "مشهد سؤال — تعليلة",
+            artist: "التحدي الثقافي",
+            album: "تعليلة"
+          });
+        }
+      } catch (_e) {}
+    }
+
+    function scheduleMediaSessionOverride() {
+      applyNeutralMediaSessionMetadata();
+      if (mediaSessionRefreshId) {
+        clearTimeout(mediaSessionRefreshId);
+      }
+      mediaSessionRefreshId = setTimeout(() => {
+        if (!state.destroyed) applyNeutralMediaSessionMetadata();
+      }, 600);
+    }
+
+    function safeCall(fn, ...args) {
+      if (typeof fn !== "function") return;
+      try {
+        return fn(...args);
+      } catch (err) {
+        console.warn("[VideoScenePlayer] callback error:", err);
+      }
+    }
 
     function stopPolling() {
       if (pollIntervalId) {
@@ -396,6 +428,10 @@
       if (ytInitTimeoutId) {
         clearTimeout(ytInitTimeoutId);
         ytInitTimeoutId = null;
+      }
+      if (mediaSessionRefreshId) {
+        clearTimeout(mediaSessionRefreshId);
+        mediaSessionRefreshId = null;
       }
     }
 
@@ -610,13 +646,11 @@
       updateProgressUI(state.activeEnd !== null ? state.activeEnd : state.duration);
       syncOverlays();
 
-      if (typeof options.onClipEnd === "function") {
-        options.onClipEnd(seg, {
-          isFirstEnd,
-          replaysUsed: state.replaysUsed,
-          maxReplays
-        });
-      }
+      safeCall(options.onClipEnd, seg, {
+        isFirstEnd,
+        replaysUsed: state.replaysUsed,
+        maxReplays
+      });
     }
 
     function startWatchLoop() {
@@ -720,10 +754,9 @@
       state.status = "playing";
       hidePlayOverlayImmediately();
       forceUnblurMedia();
+      scheduleMediaSessionOverride();
       startWatchLoop();
-      if (typeof options.onClipStart === "function") {
-        options.onClipStart(state.segment);
-      }
+      safeCall(options.onClipStart, state.segment);
     }
 
     async function playSegment(segment, { fromUserGesture = false } = {}) {
@@ -787,10 +820,9 @@
           if (state.destroyed) return;
           state.status = "playing";
           syncOverlays();
+          scheduleMediaSessionOverride();
           startWatchLoop();
-          if (typeof options.onClipStart === "function") {
-            options.onClipStart(state.segment);
-          }
+          safeCall(options.onClipStart, state.segment);
         } catch (err) {
           if (state.destroyed) return;
           const name = String((err && err.name) || "");
@@ -833,10 +865,9 @@
         state.status = "playing";
         hidePlayOverlayImmediately();
         syncOverlays();
+        scheduleMediaSessionOverride();
         startWatchLoop();
-        if (typeof options.onClipStart === "function") {
-          options.onClipStart(state.segment);
-        }
+        safeCall(options.onClipStart, state.segment);
         if (fromUserGesture) {
           // بديل أمان: إن لم يدخل مشغّل YouTube حالة PLAYING/BUFFERING بعد نقرة المستخدم، نُعيد تحميل iframe بـ autoplay=1
           ytGestureFallbackId = setTimeout(() => {
@@ -876,9 +907,7 @@
       if (isReplay) {
         if (maxReplays !== Infinity && state.replaysUsed >= maxReplays) return false;
         state.replaysUsed++;
-        if (typeof options.onReplay === "function") {
-          options.onReplay(state.replaysUsed, maxReplays);
-        }
+        safeCall(options.onReplay, state.replaysUsed, maxReplays);
       }
       playSegment("main", { fromUserGesture });
       return true;
@@ -1042,6 +1071,7 @@
                   state.status = "playing";
                   hidePlayOverlayImmediately();
                   forceUnblurMedia();
+                  scheduleMediaSessionOverride();
                   if (!pollIntervalId) startWatchLoop();
                   return;
                 }

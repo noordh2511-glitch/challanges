@@ -8226,6 +8226,14 @@
     }
   }
 
+  function isLiveSyncHost() {
+    if (!liveSync) return false;
+    if (typeof liveSync.isHostMode === "function") return Boolean(liveSync.isHostMode());
+    if (typeof liveSync.isHostMode === "boolean") return liveSync.isHostMode;
+    if (typeof liveSync.isDisplayMode === "function") return !liveSync.isDisplayMode();
+    return false;
+  }
+
   function setupVideoSceneForQuestion(q, { autoPlay = true } = {}) {
     stopActiveVideoScene();
     if (!q || !dom.videoSceneStage || !window.AlMaidanVideoScenePlayer) return;
@@ -8251,7 +8259,7 @@
       onClipStart: (segment) => {
         const actType = segment === "reveal" ? "reveal" : "play";
         state.videoScene.lastAction = { type: actType, ts: Date.now() };
-        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+        if (isLiveSyncHost() && state.dualScreen.connected && typeof liveSync.broadcastVideoControl === "function") {
           liveSync.broadcastVideoControl(segment === "reveal" ? "play-reveal" : "play", {
             questionId: q.id || ""
           });
@@ -8277,7 +8285,7 @@
       },
       onReplay: () => {
         state.videoScene.lastAction = { type: "replay", ts: Date.now() };
-        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+        if (isLiveSyncHost() && state.dualScreen.connected && typeof liveSync.broadcastVideoControl === "function") {
           liveSync.broadcastVideoControl("replay", { questionId: q.id || "" });
         }
         if (isAnyTvConnected()) {
@@ -16457,7 +16465,7 @@
             }
           }
         }
-        if (liveSync && liveSync.isHostMode() && state.dualScreen.connected) {
+        if (isLiveSyncHost() && state.dualScreen.connected && typeof liveSync.broadcastVideoControl === "function") {
           liveSync.broadcastVideoControl("play-reveal", {
             questionId: state.currentQ && state.currentQ.question ? state.currentQ.question.id : ""
           });

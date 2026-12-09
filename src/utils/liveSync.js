@@ -633,6 +633,10 @@
       return this._role === "display";
     }
 
+    isHostMode() {
+      return this._role === "host";
+    }
+
     isConnected() {
       return this._connected;
     }
