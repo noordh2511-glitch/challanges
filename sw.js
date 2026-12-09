@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v5.9.7";
+const CACHE_VERSION = "seen-jeem-v5.9.8";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -18,14 +18,17 @@ const IMAGES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 يوماً
 const APP_SHELL_URLS = [
   "./",
   "./index.html",
+  "./about.html",
   "./privacy.html",
   "./terms.html",
   "./contact.html",
+  "./guides/index.html",
   "./manifest.webmanifest",
   "./sheets-config.js",
   "./firebaseConfig.js",
   "./adminConfig.js",
   "./src/css/styles.css",
+  "./src/css/editorial.css",
   "./src/css/adminStudio.css",
   "./src/data/questions.js",
   "./src/data/extra-questions.js",
@@ -328,12 +331,17 @@ self.addEventListener("fetch", (event) => {
           const networkResp = await fetch(request);
           if (networkResp && networkResp.ok) {
             const shellCache = await caches.open(APP_SHELL_CACHE);
-            shellCache.put("./index.html", networkResp.clone()).catch(() => {});
+            if (url.pathname === "/" || url.pathname === "/index.html") {
+              shellCache.put("./index.html", networkResp.clone()).catch(() => {});
+            } else {
+              shellCache.put(request, networkResp.clone()).catch(() => {});
+            }
           }
           return networkResp;
         } catch (_offlineErr) {
           const shellCache = await caches.open(APP_SHELL_CACHE);
           const fallback =
+            (await shellCache.match(request)) ||
             (await shellCache.match("./index.html")) ||
             (await shellCache.match("./")) ||
             (await caches.match("./index.html"));

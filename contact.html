@@ -3,217 +3,140 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>اتصل بنا | تعليلة</title>
-  <meta name="description" content="تواصل مع فريق منصة تعليلة لأي استفسار، اقتراح، أو دعم فني." />
+  <title>اتصل بنا | تعليلة (meedanplay.app)</title>
+  <meta name="description" content="تواصل مع فريق منصة تعليلة للدعم الفني، اقتراح الأسئلة والفئات، ملاحظات الخصوصية، أو الاستفسارات العامة مع استجابة خلال 24-48 ساعة." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_AR" />
   <meta property="og:site_name" content="تعليلة" />
   <meta property="og:url" content="https://meedanplay.app/contact" />
   <meta property="og:title" content="اتصل بنا | تعليلة" />
-  <meta property="og:description" content="قنوات التواصل الرسمية مع فريق منصة تعليلة." />
+  <meta property="og:description" content="قنوات التواصل الرسمية ونموذج المراسلة مع فريق منصة تعليلة." />
   <meta property="og:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.jpg" />
-  <meta name="theme-color" content="#111322" />
+  <meta name="theme-color" content="#090e1c" />
   <link rel="canonical" href="https://meedanplay.app/contact" />
-  <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/src/assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #111322;
-      --card: rgba(26, 29, 50, 0.92);
-      --border: rgba(252, 211, 77, 0.18);
-      --text: #F8FAFC;
-      --muted: #CBD5E1;
-      --accent: #FCD34D;
-      --gold: #F59E0B;
-      --gold-deep: #D97706;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Cairo", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.18), transparent 48%),
-                  radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.14), transparent 48%),
-                  var(--bg);
-      color: var(--text);
-      line-height: 1.8;
-      padding: 24px 16px 48px;
-    }
-    .wrap { max-width: 780px; margin: 0 auto; }
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 1.35rem;
-      font-weight: 900;
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .brand img {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1.5px solid rgba(252, 211, 77, 0.55);
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
-    }
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 18px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-      border: 1px solid rgba(252, 211, 77, 0.45);
-      color: #111322;
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 0.92rem;
-    }
-    .back-btn:hover { filter: brightness(1.08); }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 28px 24px;
-      box-shadow: 0 22px 55px rgba(4, 6, 18, 0.62);
-    }
-    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3.6vw, 2.2rem); font-weight: 900; color: var(--text); }
-    .intro { margin: 0 0 24px; color: var(--muted); font-size: 1rem; }
-    .contact-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
-    }
-    .contact-item {
-      background: rgba(17, 19, 34, 0.72);
-      border: 1px solid rgba(252, 211, 77, 0.2);
-      border-radius: 16px;
-      padding: 16px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .contact-label {
-      font-size: 0.85rem;
-      color: var(--accent);
-      font-weight: 800;
-    }
-    .contact-value {
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--text);
-      word-break: break-word;
-      text-decoration: none;
-    }
-    .contact-value:hover { color: var(--accent); text-decoration: underline; }
-    .socials-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 8px;
-    }
-    .social-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 16px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(252, 211, 77, 0.35);
-      color: #FCD34D;
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 0.9rem;
-    }
-    .social-pill:hover { background: rgba(245, 158, 11, 0.26); }
-    .footer {
-      margin-top: 28px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      color: #94a3b8;
-      font-size: 0.88rem;
-    }
-    .footer a { color: #FCD34D; text-decoration: none; font-weight: 700; }
-    .footer a:hover { text-decoration: underline; }
-  </style>
+  <link rel="stylesheet" href="/src/css/editorial.css" />
 </head>
 <body>
-  <div class="wrap">
-    <header class="topbar">
-      <a href="/" class="brand"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="36" height="36" /><span>تعليلة</span></a>
-      <a href="/" class="back-btn">⬅️ العودة إلى الألعاب</a>
+  <div class="ed-wrap">
+    <header class="ed-topbar">
+      <a href="/" class="ed-brand">
+        <img src="/src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="38" height="38" />
+        <span>تعليلة</span>
+      </a>
+      <nav class="ed-nav-links" aria-label="التنقل الرئيسي">
+        <a href="/" class="ed-nav-link">الرئيسية</a>
+        <a href="/guides" class="ed-nav-link">دليل الألعاب</a>
+        <a href="/about" class="ed-nav-link">من نحن</a>
+        <a href="/contact" class="ed-nav-link is-active" aria-current="page">اتصل بنا</a>
+        <a href="/privacy" class="ed-nav-link">الخصوصية</a>
+        <a href="/" class="ed-cta-btn">🎮 العودة للألعاب</a>
+      </nav>
     </header>
 
-    <main class="card">
-      <h1>اتصل بنا</h1>
-      <p id="contact-intro-text" class="intro">
-        نسعد بتواصلك معنا لأي استفسار، ملاحظة، أو اقتراح لتطوير منصة «تعليلة» وإضافة ألعاب وفئات جديدة.
-      </p>
+    <main class="ed-card">
+      <div class="ed-hero">
+        <span class="ed-badge">✉️ خدمة اللاعبين والدعم الفني</span>
+        <h1>اتصل بنا</h1>
+        <p id="contact-intro-text" class="ed-lead">
+          يسعد فريق <strong>«تعليلة» (meedanplay.app)</strong> باستقبال جميع استفساراتكم، اقتراحاتكم لتطوير الألعاب وإضافة الفئات، أو أي ملاحظات متعلقة بالخصوصية والدعم الفني.
+        </p>
+      </div>
 
-      <div id="contact-cards" class="contact-grid">
-        <div class="contact-item">
-          <span class="contact-label">📧 البريد الإلكتروني الرسمي</span>
-          <a id="contact-email-link" class="contact-value" href="mailto:noor.dh2511@gmail.com" dir="ltr">noor.dh2511@gmail.com</a>
+      <div id="contact-cards" class="ed-grid">
+        <div class="ed-box">
+          <h3>📧 البريد الإلكتروني الرسمي</h3>
+          <p>للاستفسارات العامة وطلبات الدعم وحذف البيانات:</p>
+          <p style="margin-bottom:0;"><a id="contact-email-link" href="mailto:noor.dh2511@gmail.com" dir="ltr">noor.dh2511@gmail.com</a></p>
         </div>
-        <div class="contact-item" id="contact-phone-box" hidden>
-          <span class="contact-label">💬 واتساب / الهاتف</span>
-          <a id="contact-phone-link" class="contact-value" href="#" dir="ltr"></a>
+        <div class="ed-box">
+          <h3>⏱️ وقت الاستجابة المتوقع</h3>
+          <p style="margin-bottom:0;">نراجع الرسائل يومياً، وغالباً ما يتم الرد على رسائلكم خلال <strong>24 إلى 48 ساعة عمل</strong> مع إعطاء الأولوية لمشاكل الغرف والخصوصية.</p>
+        </div>
+        <div class="ed-box" id="contact-phone-box" hidden>
+          <h3>💬 واتساب / الهاتف</h3>
+          <p style="margin-bottom:0;"><a id="contact-phone-link" href="#" dir="ltr"></a></p>
         </div>
       </div>
 
-      <div id="contact-socials-wrap" hidden>
-        <div class="contact-label" style="margin-bottom:8px;">🌐 تابعنا على وسائل التواصل</div>
-        <div id="contact-socials-row" class="socials-row"></div>
+      <div id="contact-socials-wrap">
+        <h3>🌐 حساباتنا الرسمية</h3>
+        <div id="contact-socials-row" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+          <a class="ed-secondary-btn" href="https://www.instagram.com/taaleelahplay" target="_blank" rel="noopener noreferrer">📸 إنستغرام <span dir="ltr">@taaleelahplay</span></a>
+        </div>
       </div>
 
-      <div class="footer">
-        <span>© 2026 تعليلة</span>
-        <a href="/">الرئيسية</a>
-        <a href="/how-to-play">طريقة اللعب</a>
-        <a href="/privacy">سياسة الخصوصية</a>
-        <a href="/terms">شروط الاستخدام</a>
-      </div>
+      <h2>أرسل رسالة مباشرة</h2>
+      <p>عبّئ النموذج التالي ليتم تجهيز رسالتك وفتحها تلقائياً عبر تطبيق البريد الإلكتروني لديك:</p>
+      <form id="contact-direct-form" class="ed-contact-form">
+        <div class="ed-form-row">
+          <div class="ed-field">
+            <label for="cf-name">الاسم</label>
+            <input id="cf-name" name="name" type="text" class="ed-input" required maxlength="80" placeholder="مثال: أحمد محمد" />
+          </div>
+          <div class="ed-field">
+            <label for="cf-topic">موضوع الرسالة</label>
+            <select id="cf-topic" name="topic" class="ed-select">
+              <option value="دعم فني ومشكلة تقنية">دعم فني ومشكلة تقنية</option>
+              <option value="اقتراح فئة أو أسئلة جديدة">اقتراح فئة أو أسئلة جديدة</option>
+              <option value="استفسار حول الخصوصية أو حذف الحساب">استفسار حول الخصوصية أو حذف الحساب</option>
+              <option value="شراكات أو استفسار تجاري">شراكات أو استفسار تجاري</option>
+              <option value="ملاحظة عامة">ملاحظة عامة</option>
+            </select>
+          </div>
+        </div>
+        <div class="ed-field">
+          <label for="cf-message">تفاصيل رسالتك</label>
+          <textarea id="cf-message" name="message" class="ed-textarea" required maxlength="1500" placeholder="اكتب تفاصيل استفسارك أو ملاحظتك هنا..."></textarea>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <button type="submit" class="ed-cta-btn">📤 إرسال عبر البريد الإلكتروني</button>
+        </div>
+        <div id="cf-feedback" class="ed-form-feedback" hidden aria-live="polite"></div>
+      </form>
     </main>
   </div>
 
-  <script src="firebaseConfig.js"></script>
+  <footer class="ed-footer">
+    <div class="ed-footer-links">
+      <a href="/">الرئيسية</a>
+      <a href="/guides">دليل الألعاب</a>
+      <a href="/about">من نحن</a>
+      <a href="/contact">اتصل بنا</a>
+      <a href="/privacy">سياسة الخصوصية</a>
+      <a href="/terms">شروط الاستخدام</a>
+    </div>
+    <div>© 2026 تعليلة (meedanplay.app) — جميع الحقوق محفوظة</div>
+  </footer>
+
+  <script src="/firebaseConfig.js"></script>
   <script>
     (function () {
       "use strict";
+      var activeEmail = "noor.dh2511@gmail.com";
+
       function renderSiteInfo(info) {
         if (!info || typeof info !== "object") return;
-        const introEl = document.getElementById("contact-intro-text");
+        var introEl = document.getElementById("contact-intro-text");
         if (introEl && info.contactNote && String(info.contactNote).trim()) {
           introEl.textContent = String(info.contactNote).trim().replace(/الميدان/g, "تعليلة");
         }
-        const email = String(info.email || "").trim();
-        const emailLink = document.getElementById("contact-email-link");
+        var email = String(info.email || "").trim();
+        var emailLink = document.getElementById("contact-email-link");
         if (emailLink && email) {
+          activeEmail = email;
           emailLink.textContent = email;
           emailLink.href = "mailto:" + email;
         }
-        const phone = String(info.whatsapp || info.phone || "").trim();
-        const phoneBox = document.getElementById("contact-phone-box");
-        const phoneLink = document.getElementById("contact-phone-link");
+        var phone = String(info.whatsapp || info.phone || "").trim();
+        var phoneBox = document.getElementById("contact-phone-box");
+        var phoneLink = document.getElementById("contact-phone-link");
         if (phoneBox && phoneLink && phone) {
-          const digits = phone.replace(/[^\d+]/g, "");
+          var digits = phone.replace(/[^\d+]/g, "");
           phoneLink.textContent = phone;
           phoneLink.href = digits.startsWith("+") || digits.length >= 9
             ? "https://wa.me/" + digits.replace(/^\+/, "")
@@ -223,43 +146,62 @@
           phoneBox.hidden = false;
         }
 
-        const socials = [];
+        var socials = [];
         if (info.instagram) socials.push({ label: "📸 إنستغرام", url: info.instagram });
         if (info.tiktok) socials.push({ label: "🎵 تيك توك", url: info.tiktok });
         if (info.twitter) socials.push({ label: "𝕏 إكس (تويتر)", url: info.twitter });
         if (info.facebook) socials.push({ label: "📘 فيسبوك", url: info.facebook });
 
-        const wrap = document.getElementById("contact-socials-wrap");
-        const row = document.getElementById("contact-socials-row");
-        if (wrap && row && socials.length > 0) {
+        var row = document.getElementById("contact-socials-row");
+        if (row && socials.length > 0) {
           row.innerHTML = "";
-          socials.forEach((s) => {
-            const href = /^https?:\/\//i.test(s.url) ? s.url : "https://" + s.url;
-            const a = document.createElement("a");
-            a.className = "social-pill";
+          socials.forEach(function (s) {
+            var href = /^https?:\/\//i.test(s.url) ? s.url : "https://" + s.url;
+            var a = document.createElement("a");
+            a.className = "ed-secondary-btn";
             a.href = href;
             a.target = "_blank";
             a.rel = "noopener noreferrer";
             a.textContent = s.label;
             row.appendChild(a);
           });
-          wrap.hidden = false;
         }
       }
 
-      // قراءة فورية من الكاش إن وجد ثم تحديث لحظي من appConfig/siteInfo
+      var form = document.getElementById("contact-direct-form");
+      var fb = document.getElementById("cf-feedback");
+      if (form) {
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var name = (document.getElementById("cf-name").value || "").trim();
+          var topic = (document.getElementById("cf-topic").value || "").trim();
+          var msg = (document.getElementById("cf-message").value || "").trim();
+          if (!name || !msg) return;
+          var subject = "[تعليلة] " + topic + " — " + name;
+          var body = "المرسل: " + name + "\nالموضوع: " + topic + "\n\n" + msg;
+          var mailUrl = "mailto:" + encodeURIComponent(activeEmail) +
+            "?subject=" + encodeURIComponent(subject) +
+            "&body=" + encodeURIComponent(body);
+          window.location.href = mailUrl;
+          if (fb) {
+            fb.hidden = false;
+            fb.textContent = "تم تجهيز رسالتك لفتحها في تطبيق البريد لديك. كما يمكنك مراسلتنا مباشرة على: " + activeEmail;
+          }
+        });
+      }
+
       try {
-        const cached = JSON.parse(localStorage.getItem("al_maidan_config_cache_v1") || "null");
+        var cached = JSON.parse(localStorage.getItem("al_maidan_config_cache_v1") || "null");
         if (cached && cached.siteInfo) renderSiteInfo(cached.siteInfo);
       } catch (_e) {}
 
       try {
-        const cfg = window.SeenJeemFirebaseConfig && window.SeenJeemFirebaseConfig.getConfig();
+        var cfg = window.SeenJeemFirebaseConfig && window.SeenJeemFirebaseConfig.getConfig();
         if (cfg && cfg.databaseURL) {
           fetch(cfg.databaseURL.replace(/\/+$/, "") + "/appConfig/siteInfo.json", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data) => { if (data) renderSiteInfo(data); })
-            .catch(() => {});
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) { if (data) renderSiteInfo(data); })
+            .catch(function () {});
         }
       } catch (_e) {}
     })();

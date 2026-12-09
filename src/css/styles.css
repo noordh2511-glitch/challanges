@@ -32977,3 +32977,172 @@ html.is-tv-route #mobile-bottom-nav {
     animation: none !important;
   }
 }
+
+/* =========================================================
+   قسم المحتوى الإرشادي والتعريفي أسفل بوابة الألعاب (.hub-editorial-showcase)
+   ========================================================= */
+.hub-editorial-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 26px auto 12px;
+  width: 100%;
+}
+
+.hub-ed-block {
+  background: var(--glass-bg, rgba(15, 21, 40, 0.72));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  padding: 22px 20px;
+}
+
+.hub-ed-block h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.15rem, 2.5vw, 1.42rem);
+  font-weight: 900;
+  color: var(--gold-light, #fde68a);
+}
+
+.hub-ed-head p {
+  margin: 0;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 0.96rem;
+  line-height: 1.85;
+}
+
+.hub-ed-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.hub-ed-title-row h2 {
+  margin: 0;
+}
+
+.hub-ed-all-link {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--accent, #2dd4bf);
+  text-decoration: none;
+}
+
+.hub-ed-all-link:hover {
+  text-decoration: underline;
+}
+
+.hub-ed-games-grid,
+.hub-ed-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 12px;
+}
+
+.hub-ed-game-item,
+.hub-ed-step-card {
+  background: rgba(9, 14, 28, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-ed-game-item h3,
+.hub-ed-step-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+
+.hub-ed-game-item p,
+.hub-ed-step-card p {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.72;
+  color: var(--text-secondary, #cbd5e1);
+}
+
+.hub-ed-game-item a {
+  margin-top: auto;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--gold, #f5b942);
+  text-decoration: none;
+}
+
+.hub-ed-game-item a:hover {
+  text-decoration: underline;
+}
+
+.hub-ed-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f5b942 0%, #d97706 100%);
+  color: #090e1c;
+  font-weight: 900;
+  font-size: 0.88rem;
+}
+
+.hub-ed-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-ed-faq-item {
+  background: rgba(9, 14, 28, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px 15px;
+}
+
+.hub-ed-faq-item summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--text-primary, #f8fafc);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hub-ed-faq-item summary::after {
+  content: "+";
+  color: var(--gold, #f5b942);
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.hub-ed-faq-item[open] summary::after {
+  content: "−";
+}
+
+.hub-ed-faq-item p {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.9rem;
+  line-height: 1.75;
+  color: var(--text-secondary, #cbd5e1);
+}
+
+@media (max-width: 640px) {
+  .hub-ed-block {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+}

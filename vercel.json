@@ -31,11 +31,22 @@
     { "source": "/tv", "destination": "/index.html" },
     { "source": "/tv/", "destination": "/index.html" },
     { "source": "/how-to-play", "destination": "/index.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/about/", "destination": "/about.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/privacy-policy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/contact", "destination": "/contact.html" },
+    { "source": "/guides", "destination": "/guides/index.html" },
+    { "source": "/guides/", "destination": "/guides/index.html" },
+    { "source": "/guides/trivia", "destination": "/guides/trivia.html" },
+    { "source": "/guides/mafia", "destination": "/guides/mafia.html" },
+    { "source": "/guides/out-of-the-loop", "destination": "/guides/out-of-the-loop.html" },
+    { "source": "/guides/audience-challenge", "destination": "/guides/audience-challenge.html" },
+    { "source": "/guides/charades-and-blitz", "destination": "/guides/charades-and-blitz.html" },
+    { "source": "/guides/quiz-race-and-audio", "destination": "/guides/quiz-race-and-audio.html" },
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|privacy\\.html|terms\\.html|contact\\.html|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|about\\.html|privacy\\.html|terms\\.html|contact\\.html|guides/|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]
