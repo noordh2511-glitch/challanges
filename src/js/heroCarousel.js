@@ -394,16 +394,23 @@
         return;
       }
       if (action === "custom_categories_ai" || action === "custom_categories") {
-        const builder = window.SeenJeemCustomPackBuilder;
-        if (builder && typeof builder.open === "function") {
-          builder.open().then(() => {
-            if (action === "custom_categories_ai") {
-              builder.view = "ai";
-              if (typeof builder._render === "function") builder._render();
-            }
+        const openBuilder = () => {
+          const builder = window.SeenJeemCustomPackBuilder;
+          if (builder && typeof builder.open === "function") {
+            builder.open().then(() => {
+              if (action === "custom_categories_ai") {
+                builder.view = "ai";
+                if (typeof builder._render === "function") builder._render();
+              }
+            });
+          }
+        };
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.requireAuth === "function") {
+          window.SeenJeemHostBridge.requireAuth(openBuilder, {
+            reasonText: "سجّل دخولك لصنع فئتك بالذكاء الاصطناعي وحفظها في حسابك."
           });
         } else {
-          document.getElementById("btn-open-custom-pack-builder")?.click();
+          openBuilder();
         }
         return;
       }

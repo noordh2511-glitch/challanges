@@ -128,24 +128,8 @@
       try {
         var el = document.getElementById("almaidan-intro-splash");
         if (!el) return;
-        var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
-        var isCompanion = /[?&]mode=/.test(window.location.search || "");
-        var seen = (window.localStorage && window.localStorage.getItem("almaidan_intro_seen_v1") === "1") ||
-                   (window.sessionStorage && window.sessionStorage.getItem("almaidan_intro_seen_v1") === "1");
-        var disabledByAdmin = false;
-        try {
-          var cfgRaw = window.localStorage && window.localStorage.getItem("al_maidan_config_cache_v1");
-          if (cfgRaw) {
-            var cfgParsed = JSON.parse(cfgRaw);
-            if (cfgParsed && cfgParsed.siteSettings && cfgParsed.siteSettings.introEnabled === false) {
-              disabledByAdmin = true;
-            }
-          }
-        } catch (_ce) {}
-        if (!isBot && !isCompanion && !seen && !disabledByAdmin) {
-          el.hidden = false;
-          el.classList.add("is-active");
-        }
+        el.hidden = true;
+        el.classList.remove("is-active");
       } catch (_e) {}
     })();
   </script>
@@ -228,31 +212,16 @@
             if (window.sessionStorage) window.sessionStorage.setItem("taaleelah_pending_pair_tv_v1", pairTvCode);
           }
         } catch (_ep) {}
-        var gate = document.getElementById("auth-gate-screen");
-        var isBot = navigator.webdriver || /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
         var isTvRoute = initialPath === "/tv" || initialPath === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(initialSearch);
-        var isCompanion = isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(initialSearch);
         if (isTvRoute) {
           document.documentElement.classList.add("is-tv-route");
         }
-        if (!gate) return;
-        if (isCompanion) {
+        var gate = document.getElementById("auth-gate-screen");
+        if (gate) {
           gate.hidden = true;
           gate.setAttribute("data-state", "bypassed");
-          document.documentElement.classList.remove("auth-gate-locked");
-          return;
         }
-        if (!isBot && !isCompanion) {
-          gate.hidden = false;
-          gate.setAttribute("data-state", "loading");
-          document.documentElement.classList.add("auth-gate-locked");
-          // ضبط حالة مربع «تذكّرني» من التفضيل المحفوظ
-          var cb = document.getElementById("auth-gate-remember-me");
-          if (cb) {
-            var rem = window.localStorage && window.localStorage.getItem("almaidan_auth_remember_me_v1");
-            cb.checked = rem === null ? true : (rem !== "0" && rem !== "false");
-          }
-        }
+        document.documentElement.classList.remove("auth-gate-locked");
       } catch (_e) {}
     })();
   </script>
@@ -3880,7 +3849,7 @@
       <div class="auth-login-body">
         <div class="auth-hero-avatar" aria-hidden="true"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="64" height="64" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" /></div>
         <h3 class="auth-welcome-heading">أهلاً بك في تعليلة!</h3>
-        <p class="auth-welcome-desc">
+        <p id="auth-login-reason" class="auth-welcome-desc">
           سجّل دخولك لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
         </p>
         <label class="auth-remember-row auth-remember-row-compact" for="auth-modal-remember-me">
@@ -3891,7 +3860,12 @@
           </span>
         </label>
         <button type="button" id="btn-auth-google-signin" class="btn btn-primary btn-lg auth-google-btn">
-          <span>🔐</span>
+          <svg class="auth-google-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#EA4335" d="M12 5.04c1.64 0 3.12.56 4.28 1.66l3.2-3.2C17.52 1.68 14.98.6 12 .6 7.31.6 3.26 3.29 1.29 7.21l3.73 2.9C5.9 7.22 8.7 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"/>
+            <path fill="#FBBC05" d="M5.02 14.89A6.96 6.96 0 0 1 4.65 12c0-1 .17-1.97.37-2.89l-3.73-2.9A11.4 11.4 0 0 0 .6 12c0 1.84.44 3.58 1.21 5.12l3.21-2.23z"/>
+            <path fill="#34A853" d="M12 23.4c3.06 0 5.63-1.01 7.51-2.74l-3.71-2.88c-1.03.69-2.34 1.11-3.8 1.11-3.3 0-6.1-2.18-6.98-5.07l-3.73 2.9C3.26 20.71 7.31 23.4 12 23.4z"/>
+          </svg>
           <span>المتابعة بحساب Google</span>
         </button>
         <button type="button" id="btn-auth-google-redirect" class="btn btn-secondary btn-sm" hidden>

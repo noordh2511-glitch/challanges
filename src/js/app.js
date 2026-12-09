@@ -11398,19 +11398,48 @@
     box.textContent = text || "";
   }
 
-  function isMandatoryAuthGateApplicable() {
+  const DEFAULT_AUTH_LOGIN_DESC =
+    "سجّل دخولك لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.";
+  let pendingAuthAction = null;
+
+  function isCompanionOrTvMode() {
     try {
-      const isBot =
-        navigator.webdriver ||
-        /(googlebot|adsbot|mediapartners-google|bingbot|lighthouse|pagespeed)/i.test(navigator.userAgent || "");
       const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
       const isTvRoute = pathStr === "/tv" || pathStr === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(searchStr);
-      const isCompanion = isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
-      return !isBot && !isCompanion;
+      return isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
     } catch (_err) {
+      return false;
+    }
+  }
+
+  function isUserAuthenticated() {
+    const cs = window.SeenJeemCloudSync;
+    return Boolean(cs && typeof cs.isSignedIn === "function" && cs.isSignedIn());
+  }
+
+  function runPendingAuthAction() {
+    if (typeof pendingAuthAction !== "function") return;
+    const action = pendingAuthAction;
+    pendingAuthAction = null;
+    try {
+      action();
+    } catch (_err) {}
+  }
+
+  function requireAuthForAction(actionFn, { reasonText = "" } = {}) {
+    if (typeof actionFn !== "function") return false;
+    if (isUserAuthenticated() || isCompanionOrTvMode()) {
+      actionFn();
       return true;
     }
+    pendingAuthAction = actionFn;
+    openAuthLoginModal({ reasonText });
+    return false;
+  }
+
+  function isMandatoryAuthGateApplicable() {
+    return false;
   }
 
   let _tvPairPromptHandled = false;
@@ -11426,49 +11455,26 @@
 
   function updateAuthGateUI(cloudState = null) {
     const gate = document.getElementById("auth-gate-screen");
-    if (!gate) return;
-    if (!isMandatoryAuthGateApplicable()) {
+    if (gate) {
       gate.hidden = true;
       gate.setAttribute("data-state", "bypassed");
-      document.documentElement.classList.remove("auth-gate-locked");
-      return;
     }
+    document.documentElement.classList.remove("auth-gate-locked");
+
+    if (isCompanionOrTvMode()) return;
 
     const cs = window.SeenJeemCloudSync;
     const st = cloudState || (cs ? cs.getState() : { signedIn: false, authChecked: false, rememberMe: true });
-    const loadingEl = document.getElementById("auth-gate-loading");
-    const cardEl = document.getElementById("auth-gate-card");
-    const rememberCb = document.getElementById("auth-gate-remember-me");
-
-    if (rememberCb && typeof st.rememberMe === "boolean" && document.activeElement !== rememberCb) {
-      rememberCb.checked = st.rememberMe;
-    }
-
-    if (!st.authChecked) {
-      gate.hidden = false;
-      gate.setAttribute("data-state", "loading");
-      if (loadingEl) loadingEl.hidden = false;
-      if (cardEl) cardEl.hidden = true;
-      document.documentElement.classList.add("auth-gate-locked");
-      return;
-    }
+    if (!st.authChecked) return;
 
     if (st.signedIn) {
-      gate.setAttribute("data-state", "signed-in");
-      gate.hidden = true;
-      document.documentElement.classList.remove("auth-gate-locked");
       setAuthGateFeedback("", "");
-      closeAuthLoginModal();
+      closeAuthLoginModal({ clearPending: false });
       maybeHandlePendingTvPair();
+      runPendingAuthAction();
       return;
     }
 
-    // اللاعب غير مسجّل دخوله بعد اكتمال الفحص -> إظهار بوابة الدخول الإجبارية
-    gate.hidden = false;
-    gate.setAttribute("data-state", "signed-out");
-    if (loadingEl) loadingEl.hidden = true;
-    if (cardEl) cardEl.hidden = false;
-    document.documentElement.classList.add("auth-gate-locked");
     closeProfileModal();
   }
 
@@ -11480,20 +11486,28 @@
     box.textContent = text || "";
   }
 
-  function openAuthLoginModal() {
-    if (isMandatoryAuthGateApplicable()) {
-      updateAuthGateUI();
-      return;
-    }
+  function openAuthLoginModal({ reasonText = "" } = {}) {
     const modal = document.getElementById("auth-login-modal");
     if (!modal) return;
+    const reasonEl = document.getElementById("auth-login-reason");
+    if (reasonEl) {
+      reasonEl.textContent = String(reasonText || "").trim() || DEFAULT_AUTH_LOGIN_DESC;
+    }
+    const rememberCb = document.getElementById("auth-modal-remember-me");
+    const cs = window.SeenJeemCloudSync;
+    if (rememberCb && cs && typeof cs.getRememberMe === "function") {
+      rememberCb.checked = Boolean(cs.getRememberMe());
+    }
     setAuthLoginFeedback("", "");
     const redirectBtn = document.getElementById("btn-auth-google-redirect");
     if (redirectBtn) redirectBtn.hidden = true;
     openModal(modal);
   }
 
-  function closeAuthLoginModal() {
+  function closeAuthLoginModal({ clearPending = true } = {}) {
+    if (clearPending) {
+      pendingAuthAction = null;
+    }
     const modal = document.getElementById("auth-login-modal");
     if (!modal) return;
     closeModal(modal);
@@ -17244,8 +17258,20 @@
     if (dom.btnDdWrong) dom.btnDdWrong.addEventListener("click", () => resolveDailyDouble(false));
 
     // أزرار الإطلاق من شاشة الإعداد وشاشة الفائز
-    if (dom.btnLaunchBlitzMode) dom.btnLaunchBlitzMode.addEventListener("click", openBlitzModal);
-    if (dom.btnLaunchCharadesMode) dom.btnLaunchCharadesMode.addEventListener("click", openCharadesSoloModal);
+    if (dom.btnLaunchBlitzMode) {
+      dom.btnLaunchBlitzMode.addEventListener("click", () =>
+        requireAuthForAction(openBlitzModal, {
+          reasonText: "سجّل دخولك بحساب Google لبدء «جولة البرق» وحفظ نتائجك."
+        })
+      );
+    }
+    if (dom.btnLaunchCharadesMode) {
+      dom.btnLaunchCharadesMode.addEventListener("click", () =>
+        requireAuthForAction(openCharadesSoloModal, {
+          reasonText: "سجّل دخولك بحساب Google لبدء لعبة «من غير كلام»."
+        })
+      );
+    }
     if (dom.btnOpenHallOfFame) dom.btnOpenHallOfFame.addEventListener("click", openHallOfFameModal);
     if (dom.btnWinnerOpenHallOfFame) dom.btnWinnerOpenHallOfFame.addEventListener("click", openHallOfFameModal);
 
@@ -17638,11 +17664,19 @@
     }
 
     if (dom.btnOpenCustomPackBuilder && window.SeenJeemCustomPackBuilder) {
-      dom.btnOpenCustomPackBuilder.addEventListener("click", () => window.SeenJeemCustomPackBuilder.open());
+      dom.btnOpenCustomPackBuilder.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemCustomPackBuilder.open(), {
+          reasonText: "سجّل دخولك لإنشاء وحفظ فئاتك الخاصة ومزامنتها."
+        })
+      );
     }
     const btnOpenCustomPackBuilderSj = document.getElementById("btn-open-custom-pack-builder-sj");
     if (btnOpenCustomPackBuilderSj && window.SeenJeemCustomPackBuilder) {
-      btnOpenCustomPackBuilderSj.addEventListener("click", () => window.SeenJeemCustomPackBuilder.open());
+      btnOpenCustomPackBuilderSj.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemCustomPackBuilder.open(), {
+          reasonText: "سجّل دخولك لإنشاء وحفظ فئاتك الخاصة ومزامنتها."
+        })
+      );
     }
     if (dom.btnBankOpenPackBuilder && window.SeenJeemCustomPackBuilder) {
       dom.btnBankOpenPackBuilder.addEventListener("click", () => {
@@ -17654,7 +17688,11 @@
     // --- ربط أحداث الحزمة السادسة عشرة (بوابة الألعاب + تسجيل الدخول + ملفي الشخصي + لوحة الإدارة للمالك فقط) ---
     const btnLaunchSeenJeem = document.getElementById("btn-launch-seen-jeem");
     if (btnLaunchSeenJeem) {
-      btnLaunchSeenJeem.addEventListener("click", () => showSeenJeemSetup());
+      btnLaunchSeenJeem.addEventListener("click", () =>
+        requireAuthForAction(showSeenJeemSetup, {
+          reasonText: "سجّل دخولك بحساب Google لبدء «التحدي الثقافي» ومنع تكرار الأسئلة."
+        })
+      );
     }
     const btnBackToHubFromSj = document.getElementById("btn-back-to-hub-from-sj");
     if (btnBackToHubFromSj) {
@@ -17777,7 +17815,11 @@
     }
     const btnOpenPlayerProfile = document.getElementById("btn-open-player-profile");
     if (btnOpenPlayerProfile) {
-      btnOpenPlayerProfile.addEventListener("click", () => openProfileModal());
+      btnOpenPlayerProfile.addEventListener("click", () =>
+        requireAuthForAction(() => openProfileModal(), {
+          reasonText: "سجّل دخولك لعرض ملفك الشخصي وإحصائياتك وأوسمتك."
+        })
+      );
     }
 
     // زر الحساب في الهيدر: يفتح «تسجيل الدخول» عند عدم الدخول، ويفتح «ملفي الشخصي» عند تسجيل الدخول
@@ -17787,6 +17829,7 @@
         if (cs && cs.isSignedIn()) {
           openProfileModal();
         } else {
+          pendingAuthAction = null;
           openAuthLoginModal();
         }
       });
@@ -17840,7 +17883,9 @@
     const btnAuthGoogleSignin = document.getElementById("btn-auth-google-signin");
     const btnAuthGoogleRedirect = document.getElementById("btn-auth-google-redirect");
 
-    if (btnCloseAuthLogin) btnCloseAuthLogin.addEventListener("click", closeAuthLoginModal);
+    if (btnCloseAuthLogin) {
+      btnCloseAuthLogin.addEventListener("click", () => closeAuthLoginModal({ clearPending: true }));
+    }
     if (authModalRemember) {
       authModalRemember.addEventListener("change", () => {
         if (window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.setRememberMe === "function") {
@@ -17850,9 +17895,14 @@
     }
     if (authLoginModal) {
       authLoginModal.addEventListener("click", (e) => {
-        if (e.target === authLoginModal) closeAuthLoginModal();
+        if (e.target === authLoginModal) closeAuthLoginModal({ clearPending: true });
       });
     }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && authLoginModal && authLoginModal.classList.contains("open")) {
+        closeAuthLoginModal({ clearPending: true });
+      }
+    });
     if (btnAuthGoogleSignin) {
       btnAuthGoogleSignin.addEventListener("click", async () => {
         const cs = window.SeenJeemCloudSync;
@@ -17862,9 +17912,10 @@
         const res = await cs.signInWithGoogle({ useRedirect: false, rememberMe });
         if (res.ok) {
           if (btnAuthGoogleRedirect) btnAuthGoogleRedirect.hidden = true;
-          closeAuthLoginModal();
+          closeAuthLoginModal({ clearPending: false });
           renderCloudSyncUI();
           showToast("✨ أهلاً بك! تم تسجيل الدخول وحفظ بياناتك بنجاح", "success");
+          runPendingAuthAction();
         } else {
           if (btnAuthGoogleRedirect) btnAuthGoogleRedirect.hidden = !res.suggestRedirect;
           setAuthLoginFeedback("warning", `⚠️ ${res.error || "تعذّر تسجيل الدخول حالياً."}`);
@@ -18311,28 +18362,37 @@
         sheetsCategories: Array.isArray(state.sheetsCategories) ? state.sheetsCategories : [],
         sheetsSourceState: state.sheetsSourceState || "bundled"
       }),
-      launchQuickRound: () => {
-        const eligible = (state.allCategories || []).filter(
-          (cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6 && cat.group !== "charades"
-        );
-        if (eligible.length >= 4) {
-          const sorted = [...eligible].sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
-          state.selectedCategoryIds = sorted.slice(0, 4).map((c) => c.id);
-          startNewGame({ requiredCategories: 4 });
-        } else {
-          document.getElementById("btn-launch-seen-jeem")?.click();
-        }
-      },
-      openCategoryQuick: (categoryId) => {
-        document.getElementById("btn-launch-seen-jeem")?.click();
-        if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
-          if (!state.selectedCategoryIds.includes(categoryId)) {
-            state.selectedCategoryIds = [categoryId, ...state.selectedCategoryIds].slice(0, 6);
-          }
-          renderSetupScreen();
-          showToast("✨ تم تحديد الفئة الرائجة — اختر باقي الفئات واضغط «ابدأ اللعبة»!", "success");
-        }
-      },
+      requireAuth: (actionFn, opts) => requireAuthForAction(actionFn, opts),
+      launchQuickRound: () =>
+        requireAuthForAction(
+          () => {
+            const eligible = (state.allCategories || []).filter(
+              (cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6 && cat.group !== "charades"
+            );
+            if (eligible.length >= 4) {
+              const sorted = [...eligible].sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
+              state.selectedCategoryIds = sorted.slice(0, 4).map((c) => c.id);
+              startNewGame({ requiredCategories: 4 });
+            } else {
+              showSeenJeemSetup();
+            }
+          },
+          { reasonText: "سجّل دخولك بحساب Google لبدء «جولة سريعة» وحفظ تقدمك." }
+        ),
+      openCategoryQuick: (categoryId) =>
+        requireAuthForAction(
+          () => {
+            showSeenJeemSetup();
+            if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
+              if (!state.selectedCategoryIds.includes(categoryId)) {
+                state.selectedCategoryIds = [categoryId, ...state.selectedCategoryIds].slice(0, 6);
+              }
+              renderSetupScreen();
+              showToast("✨ تم تحديد الفئة الرائجة — اختر باقي الفئات واضغط «ابدأ اللعبة»!", "success");
+            }
+          },
+          { reasonText: "سجّل دخولك بحساب Google للعب الفئات الرائجة وحفظ إحصائياتك." }
+        ),
       openBaraResultCard: (sessionData) => openResultCardModal({ cardType: "bara-salfa", sessionData }),
       openMafiaResultCard: (sessionData) => openResultCardModal({ cardType: "mafia", sessionData }),
       openQuizRaceResultCard: (sessionData) => openResultCardModal({ cardType: "quiz-race", sessionData }),
@@ -18388,32 +18448,56 @@
     const btnLaunchBaraSalfa = document.getElementById("btn-launch-bara-salfa");
     if (btnLaunchBaraSalfa && window.SeenJeemBaraSalfa) {
       window.SeenJeemBaraSalfa.init();
-      btnLaunchBaraSalfa.addEventListener("click", () => window.SeenJeemBaraSalfa.open());
+      btnLaunchBaraSalfa.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemBaraSalfa.open(), {
+          reasonText: "سجّل دخولك بحساب Google لبدء لعبة «برا السالفة»."
+        })
+      );
     }
     const btnLaunchMafia = document.getElementById("btn-launch-mafia");
     if (btnLaunchMafia && window.SeenJeemMafia) {
       window.SeenJeemMafia.init();
-      btnLaunchMafia.addEventListener("click", () => window.SeenJeemMafia.open());
+      btnLaunchMafia.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemMafia.open(), {
+          reasonText: "سجّل دخولك بحساب Google لإنشاء غرفة «المافيا» واللعب مع أصدقائك."
+        })
+      );
     }
     const btnLaunchQuizRace = document.getElementById("btn-launch-quiz-race");
     if (btnLaunchQuizRace && window.SeenJeemQuizRace) {
       window.SeenJeemQuizRace.init();
-      btnLaunchQuizRace.addEventListener("click", () => window.SeenJeemQuizRace.open());
+      btnLaunchQuizRace.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemQuizRace.open(), {
+          reasonText: "سجّل دخولك بحساب Google لبدء سباق «تحدي الكل»."
+        })
+      );
     }
     const btnLaunchFamilyFeud = document.getElementById("btn-launch-family-feud");
     if (btnLaunchFamilyFeud && window.SeenJeemFamilyFeud) {
       window.SeenJeemFamilyFeud.init();
-      btnLaunchFamilyFeud.addEventListener("click", () => window.SeenJeemFamilyFeud.open());
+      btnLaunchFamilyFeud.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemFamilyFeud.open(), {
+          reasonText: "سجّل دخولك بحساب Google لبدء لعبة «تحدي الجمهور»."
+        })
+      );
     }
     const btnLaunchAudioChallenge = document.getElementById("btn-launch-audio-challenge");
     if (btnLaunchAudioChallenge && window.SeenJeemAudioChallengeMode) {
       window.SeenJeemAudioChallengeMode.init();
-      btnLaunchAudioChallenge.addEventListener("click", () => window.SeenJeemAudioChallengeMode.open());
+      btnLaunchAudioChallenge.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemAudioChallengeMode.open(), {
+          reasonText: "سجّل دخولك بحساب Google لبدء لعبة «تحدي الصوت»."
+        })
+      );
     }
     const btnLaunchTournament = document.getElementById("btn-launch-tournament");
     if (btnLaunchTournament && window.SeenJeemTournament) {
       window.SeenJeemTournament.init();
-      btnLaunchTournament.addEventListener("click", () => window.SeenJeemTournament.open());
+      btnLaunchTournament.addEventListener("click", () =>
+        requireAuthForAction(() => window.SeenJeemTournament.open(), {
+          reasonText: "سجّل دخولك بحساب Google لإدارة «نظام البطولة»."
+        })
+      );
     }
     if (window.SeenJeemCustomPackBuilder) {
       window.SeenJeemCustomPackBuilder.init();
@@ -18632,12 +18716,21 @@
               window.SeenJeemHostBridge.launchQuickRound();
             }
           } else if (action === "packs") {
-            syncMobileBottomNav("packs");
-            const packsBtn = document.getElementById("btn-open-custom-pack-builder");
-            if (packsBtn) packsBtn.click();
+            const openPacks = () => {
+              syncMobileBottomNav("packs");
+              if (window.SeenJeemCustomPackBuilder) window.SeenJeemCustomPackBuilder.open();
+            };
+            requireAuthForAction(openPacks, {
+              reasonText: "سجّل دخولك لإنشاء وحفظ فئاتك الخاصة ومزامنتها."
+            });
           } else if (action === "profile") {
-            syncMobileBottomNav("profile");
-            openProfileModal();
+            requireAuthForAction(
+              () => {
+                syncMobileBottomNav("profile");
+                openProfileModal();
+              },
+              { reasonText: "سجّل دخولك لعرض ملفك الشخصي وإحصائياتك وأوسمتك." }
+            );
           }
         });
       });
@@ -18669,7 +18762,7 @@
       if (typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {
         window.TaaleelahTvSync._updateCastTriggerButtons();
       }
-      if (!isMandatoryAuthGateApplicable()) {
+      if (isUserAuthenticated() || isCompanionOrTvMode()) {
         maybeHandlePendingTvPair();
       }
     }
