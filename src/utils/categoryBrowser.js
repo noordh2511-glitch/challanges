@@ -347,12 +347,18 @@
     return getAdminCategoryOverride(cat) === "hidden";
   }
 
+  function isCategoryHiddenFromPlayers(cat) {
+    if (isCategoryHiddenByAdmin(cat)) return true;
+    return Boolean(cat && cat._hiddenInPlayerUI === true);
+  }
+
   function isVisualCategory(cat) {
     if (!cat || typeof cat !== "object") return false;
     const idLower = String(cat.id || "").trim().toLowerCase();
     if (
       idLower.startsWith("sh16-") ||
       idLower.startsWith("sh5-flags-") ||
+      idLower === "classic-visual-mix" ||
       idLower === "visual-challenge" ||
       idLower === "multi-image-connect" ||
       idLower === "blur-images" ||
@@ -554,7 +560,7 @@
 
     (Array.isArray(allCategories) ? allCategories : []).forEach((cat) => {
       if (!cat || !cat.id) return;
-      if (isCategoryHiddenByAdmin(cat)) return;
+      if (isCategoryHiddenFromPlayers(cat)) return;
       const comingSoonCheck = isComingSoonCategory(cat);
       if (!comingSoonCheck && !hasValidQuestions(cat)) return;
       const meta = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet });
@@ -676,7 +682,7 @@
     const mapped = (Array.isArray(allCategories) ? allCategories : [])
       .filter((cat) => {
         if (!cat || !cat.id) return false;
-        if (isCategoryHiddenByAdmin(cat)) return false;
+        if (isCategoryHiddenFromPlayers(cat)) return false;
         const isArabCountry = isArabCountrySubcategory(cat);
         const comingSoon = isComingSoonCategory(cat);
 
@@ -1056,7 +1062,7 @@
   ) {
     const target = Math.max(1, Number(targetCount) || 6);
     const all = Array.isArray(allCategories)
-      ? allCategories.filter((c) => c && c.id && !isComingSoonCategory(c) && hasValidQuestions(c))
+      ? allCategories.filter((c) => c && c.id && !isCategoryHiddenFromPlayers(c) && !isComingSoonCategory(c) && hasValidQuestions(c))
       : [];
     const existingSet = new Set(Array.isArray(currentSelectedIds) ? currentSelectedIds : []);
     const result = Array.isArray(currentSelectedIds) ? currentSelectedIds.slice(0, target) : [];
@@ -1118,6 +1124,7 @@
     hasValidQuestions,
     getValidQuestionsCount,
     isVisualCategory,
+    isCategoryHiddenFromPlayers,
     isArabCountrySubcategory,
     isComingSoonCategory,
     loadFavorites,

@@ -812,7 +812,7 @@
       const bridge = window.SeenJeemHostBridge;
       const gameAllRaw = bridge && typeof bridge.getAllCategories === "function" ? bridge.getAllCategories() : [];
       const gameOfficial = (Array.isArray(gameAllRaw) ? gameAllRaw : []).filter(
-        (c) => c && c.id && !(c.isUserCustom === true && c.source === "custom-pack")
+        (c) => c && c.id && c._isVirtualAggregate !== true && !(c.isUserCustom === true && c.source === "custom-pack")
       );
       const studioById = new Map(studioCats.map((c) => [c.id, c]));
 

@@ -235,8 +235,18 @@
       .replace(/\s+/g, " ");
   }
 
+  const CLASSIC_VISUAL_MIX_ID = "classic-visual-mix";
+  const CLASSIC_VISUAL_MIX_SOURCE_IDS = [
+    "visual-challenge",
+    "blur-images",
+    "extreme-zoom",
+    "memory-images",
+    "spot-the-difference",
+    "multi-image-connect"
+  ];
+
   const LOCAL_VISUAL_CATEGORY_NAMES = new Set(
-    ["تحدي الصور", "اربط الصور", "صورة مغبشة", "أوجد الفرق", "زوم شديد", "ذاكرة الصورة"].map(
+    ["تحدي الصور", "اربط الصور", "صورة مغبشة", "أوجد الفرق", "زوم شديد", "ذاكرة الصورة", "تحديات بصرية منوعة"].map(
       normalizeArabicText
     )
   );
@@ -1373,7 +1383,10 @@
   }
 
   function getTotalBankStats() {
-    return historyStore.getBankStatsForProfile(state.allCategories);
+    const baseCats = Array.isArray(state.allCategories)
+      ? state.allCategories.filter((c) => c && c._isVirtualAggregate !== true)
+      : [];
+    return historyStore.getBankStatsForProfile(baseCats);
   }
 
   /* =========================================================
@@ -2528,7 +2541,11 @@
 
   function isCategoryPlayableInSetup(cat) {
     if (!cat || !cat.id) return false;
+    if (cat._hiddenInPlayerUI === true) return false;
     const browser = window.SeenJeemCategoryBrowser;
+    if (browser && typeof browser.isCategoryHiddenFromPlayers === "function" && browser.isCategoryHiddenFromPlayers(cat)) {
+      return false;
+    }
     if (browser && typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(cat)) {
       return false;
     }
@@ -3532,6 +3549,75 @@
     return merged.categories || [];
   }
 
+  function applyClassicVisualMixRollup(categories) {
+    const list = Array.isArray(categories) ? categories.slice() : [];
+    const byId = new Map();
+    list.forEach((cat) => {
+      if (cat && cat.id) byId.set(cat.id, cat);
+    });
+
+    const aggregatedQuestions = [];
+    const seenQIds = new Set();
+    const hiddenSourceIds = new Set();
+
+    CLASSIC_VISUAL_MIX_SOURCE_IDS.forEach((srcId) => {
+      const cat = byId.get(srcId);
+      if (!cat) return;
+      const playable = getPlayableCategoryQuestions(cat);
+      if (playable.length > 0 && playable.length < 12) {
+        hiddenSourceIds.add(cat.id);
+        playable.forEach((q) => {
+          if (!q || !q.id || seenQIds.has(q.id)) return;
+          seenQIds.add(q.id);
+          aggregatedQuestions.push({
+            ...q,
+            _sourceCategoryId: cat.id,
+            _sourceCategoryName: cat.name || cat.id
+          });
+        });
+      }
+    });
+
+    if (aggregatedQuestions.length < 6 || hiddenSourceIds.size === 0) {
+      return list;
+    }
+
+    const updatedList = list.map((cat) =>
+      cat && hiddenSourceIds.has(cat.id)
+        ? { ...cat, _hiddenInPlayerUI: true }
+        : cat
+    );
+
+    if (byId.has(CLASSIC_VISUAL_MIX_ID)) {
+      return updatedList;
+    }
+
+    const virtualMixCategory = {
+      id: CLASSIC_VISUAL_MIX_ID,
+      name: "تحديات بصرية منوعة",
+      icon: "👁️",
+      color: "#6366f1",
+      description: "تجميعة منوّعة من التحديات البصرية الموثّقة (تغبيش، زوم شديد، ربط صور، فروقات، وذاكرة) تكفي 6 جولات كاملة",
+      group: "visual",
+      mainCategory: "visual",
+      coverPhoto: "images/categories/visual-challenge.webp",
+      image: "images/categories/visual-challenge.webp",
+      _isVirtualAggregate: true,
+      _virtualSourceIds: Array.from(hiddenSourceIds),
+      questions: aggregatedQuestions
+    };
+
+    const insertIdx = updatedList.findIndex(
+      (cat) => cat && (CLASSIC_VISUAL_MIX_SOURCE_IDS.includes(cat.id) || String(cat.group || "").toLowerCase() === "visual")
+    );
+    if (insertIdx >= 0) {
+      updatedList.splice(insertIdx, 0, virtualMixCategory);
+    } else {
+      updatedList.push(virtualMixCategory);
+    }
+    return updatedList;
+  }
+
   function rebuildMergedCategories() {
     const arabCountryShells = buildArabCountryCategoryShells();
     const aiData = getAiStudioJeopardyAndBlitzData();
@@ -3580,16 +3666,20 @@
       .filter((c) => c && !c.isUserCustom && !c.isCommunityPublic && c.source !== "custom-pack" && c.source !== "community-ai")
       .map((c) => ({ ...c, questions: Array.isArray(c.questions) ? c.questions.slice() : [] }));
 
-    state.allCategories = applyLiveAdminOverridesToCategories(merged.categories);
+    state.allCategories = applyClassicVisualMixRollup(applyLiveAdminOverridesToCategories(merged.categories));
     state.categoryIdRedirect = merged.idRedirect;
     state.mergeDuplicates = merged.crossSourceDuplicates;
 
-    const validIds = new Set(state.allCategories.map((c) => c.id));
+    const catByIdMap = new Map(state.allCategories.map((c) => [c.id, c]));
     const remappedSelected = [];
     const seenSelected = new Set();
     state.selectedCategoryIds.forEach((rawId) => {
-      const mappedId = merged.idRedirect.get(rawId) ?? rawId;
-      if (validIds.has(mappedId) && !seenSelected.has(mappedId)) {
+      let mappedId = merged.idRedirect.get(rawId) ?? rawId;
+      const mappedCat = catByIdMap.get(mappedId);
+      if (mappedCat && mappedCat._hiddenInPlayerUI === true && catByIdMap.has(CLASSIC_VISUAL_MIX_ID)) {
+        mappedId = CLASSIC_VISUAL_MIX_ID;
+      }
+      if (catByIdMap.has(mappedId) && !seenSelected.has(mappedId)) {
         seenSelected.add(mappedId);
         remappedSelected.push(mappedId);
       }
@@ -18122,13 +18212,10 @@
       }),
       launchQuickRound: () => {
         const eligible = (state.allCategories || []).filter(
-          (cat) => cat && Array.isArray(cat.questions) && cat.questions.length >= 6 && cat.group !== "charades"
+          (cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6 && cat.group !== "charades"
         );
         if (eligible.length >= 4) {
-          const sorted = [...eligible].sort((a, b) => {
-            const unplayed = (c) => (c.questions || []).filter((q) => q && !historyStore.isPlayed(q.id)).length;
-            return unplayed(b) - unplayed(a);
-          });
+          const sorted = [...eligible].sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
           state.selectedCategoryIds = sorted.slice(0, 4).map((c) => c.id);
           startNewGame({ requiredCategories: 4 });
         } else {
@@ -18189,13 +18276,9 @@
         if (dom.team1Input) dom.team1Input.value = nameA;
         if (dom.team2Input) dom.team2Input.value = nameB;
         // اختيار تلقائي متوازن لأفضل الفئات ذات الأسئلة الجديدة
-        const sortedCats = [...state.allCategories].sort((a, b) => {
-          const countNew = (cat) =>
-            (cat && Array.isArray(cat.questions) ? cat.questions : []).filter(
-              (q) => q && !historyStore.isPlayed(q.id)
-            ).length;
-          return countNew(b) - countNew(a);
-        });
+        const sortedCats = state.allCategories
+          .filter((cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6)
+          .sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
         state.selectedCategoryIds = sortedCats.slice(0, reqCats).map((c) => c.id);
         startNewGame({ requiredCategories: reqCats, keepTournamentMatch: true });
       }

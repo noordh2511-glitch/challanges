@@ -796,7 +796,7 @@
       let totalMissingFiles = 0;
 
       allCats.forEach((cat) => {
-        if (!cat || !cat.id) return;
+        if (!cat || !cat.id || cat._isVirtualAggregate === true) return;
         const idLower = String(cat.id).toLowerCase();
         const isShVisual =
           idLower.startsWith("sh16-") ||
@@ -1318,7 +1318,7 @@
         const qNorm = normSearch(this._catSearch);
         const filteredCats = allCats
           .filter((c) => {
-            if (!c || !c.id) return false;
+            if (!c || !c.id || c._isVirtualAggregate === true) return false;
             const ov = overrides[c.id] || "active";
             if (this._catOnlyOverridden && ov === "active") return false;
             if (qNorm) {

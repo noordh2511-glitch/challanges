@@ -2478,7 +2478,7 @@
       const lobby = this._getOrderedLobbyPlayers();
       const readyStats = this._getReadyQuestionStats();
       const mains = this._getMainCategoryOptions();
-      const allCats = this._getAllCategories().filter((c) => !c.isCharades);
+      const allCats = this._getAllCategories().filter((c) => c && !c.isCharades && !c._hiddenInPlayerUI);
       const canStart = this.room.active && lobby.length >= 1 && readyStats.totalAvailable > 0;
       const syncConfigured = Boolean(window.SeenJeemQuizRaceSync && window.SeenJeemQuizRaceSync.isConfigured());
 

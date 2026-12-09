@@ -568,6 +568,7 @@
     (Array.isArray(rawOfficial) ? rawOfficial : []).forEach((cat) => pushBaseCategory(cat, true));
     (Array.isArray(gameAllCats) ? gameAllCats : []).forEach((cat) => {
       if (!cat || typeof cat !== "object") return;
+      if (cat._isVirtualAggregate === true) return;
       if (cat.isUserCustom === true && cat.source === "custom-pack") return;
       pushBaseCategory(cat, true);
     });
