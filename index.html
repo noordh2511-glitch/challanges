@@ -2311,12 +2311,36 @@
             type="button"
             role="tab"
             class="admin-ws-tab"
+            data-admin-tab="finance"
+            aria-selected="false"
+            id="admin-tab-btn-finance"
+          >
+            <span aria-hidden="true">💳</span>
+            <span>كليك والدفع</span>
+            <span id="admin-tab-finance-badge" class="admin-ws-tab-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
             data-admin-tab="questions"
             aria-selected="false"
             id="admin-tab-btn-questions"
           >
             <span aria-hidden="true">📚</span>
             <span>بنك الأسئلة</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="community"
+            aria-selected="false"
+            id="admin-tab-btn-community"
+          >
+            <span aria-hidden="true">👥</span>
+            <span>المجتمع والطلبات</span>
+            <span id="admin-tab-community-badge" class="admin-ws-tab-badge" hidden>0</span>
           </button>
           <button
             type="button"
@@ -2329,6 +2353,17 @@
             <span aria-hidden="true">🚩</span>
             <span>البلاغات</span>
             <span id="admin-tab-reports-badge" class="admin-ws-tab-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="controls"
+            aria-selected="false"
+            id="admin-tab-btn-controls"
+          >
+            <span aria-hidden="true">🎛️</span>
+            <span>التحكم والمراقبة</span>
           </button>
           <button
             type="button"
@@ -2391,6 +2426,9 @@
                 </button>
                 <button type="button" id="btn-admin-qa-open-studio" class="btn btn-amber btn-sm">
                   🎛️ فتح استوديو الأسئلة
+                </button>
+                <button type="button" id="btn-admin-qa-open-community-studio" class="btn btn-secondary btn-sm">
+                  📚 إدارة الفئات والمجتمع
                 </button>
                 <button type="button" id="btn-admin-qa-sync-now" class="btn btn-steal-win btn-sm">
                   ☁️ حفظ ومزامنة الآن
@@ -2461,13 +2499,24 @@
             </details>
           </div>
 
-          <!-- 2) بنك الأسئلة -->
+          <!-- 2) كليك والدفع وبيانات الاتصال -->
+          <div class="admin-ws-panel" data-admin-panel="finance" role="tabpanel" aria-labelledby="admin-tab-btn-finance" hidden>
+            <div id="admin-ws-platform-finance-slot" class="admin-ws-slot" aria-label="حوالات كليك وإعدادات الدفع والاتصال"></div>
+          </div>
+
+          <!-- 3) بنك الأسئلة -->
           <div class="admin-ws-panel" data-admin-panel="questions" role="tabpanel" aria-labelledby="admin-tab-btn-questions" hidden>
             <div id="bank-local-editor-questions-slot" class="admin-ws-slot" aria-label="محرّر بنك الأسئلة المحلي"></div>
           </div>
 
-          <!-- 3) البلاغات -->
+          <!-- 4) المجتمع والطلبات -->
+          <div class="admin-ws-panel" data-admin-panel="community" role="tabpanel" aria-labelledby="admin-tab-btn-community" hidden>
+            <div id="admin-ws-platform-community-slot" class="admin-ws-slot" aria-label="طلبات فئات اللاعبين والاقتراحات واستطلاعات الجمهور"></div>
+          </div>
+
+          <!-- 5) البلاغات -->
           <div class="admin-ws-panel" data-admin-panel="reports" role="tabpanel" aria-labelledby="admin-tab-btn-reports" hidden>
+            <div id="admin-ws-platform-reports-slot" class="admin-ws-slot" aria-label="بلاغات الأسئلة والمشاكل السحابية"></div>
             <section id="bank-flagged-section" class="bank-section bank-flagged-section" aria-label="أسئلة للمراجعة">
               <div class="bank-section-header">
                 <h3 class="bank-section-title">🚩 أسئلة للمراجعة (<span id="bank-flagged-count">0</span>)</h3>
@@ -2537,7 +2586,12 @@
             </section>
           </div>
 
-          <!-- 4) الاستيراد والتصدير -->
+          <!-- 6) التحكم والمراقبة وصحة الصور -->
+          <div class="admin-ws-panel" data-admin-panel="controls" role="tabpanel" aria-labelledby="admin-tab-btn-controls" hidden>
+            <div id="admin-ws-platform-controls-slot" class="admin-ws-slot" aria-label="المراقب الحي ومفاتيح التحكم والبنر وصحة الصور"></div>
+          </div>
+
+          <!-- 7) الاستيراد والتصدير -->
           <div class="admin-ws-panel" data-admin-panel="import-export" role="tabpanel" aria-labelledby="admin-tab-btn-import-export" hidden>
             <div id="bank-local-editor-io-slot" class="admin-ws-slot" aria-label="تنزيل البنك والرفع الذكي"></div>
 

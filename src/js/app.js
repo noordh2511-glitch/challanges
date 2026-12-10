@@ -4480,7 +4480,16 @@
   }
 
   function switchBankAdminTab(tabId = "overview") {
-    const allowed = new Set(["overview", "questions", "reports", "import-export", "system"]);
+    const allowed = new Set([
+      "overview",
+      "finance",
+      "questions",
+      "community",
+      "reports",
+      "controls",
+      "import-export",
+      "system"
+    ]);
     const nextTab = allowed.has(tabId) ? tabId : "overview";
     state.activeBankAdminTab = nextTab;
     const modal = dom.bankManagerModal;
@@ -4688,15 +4697,35 @@
     });
   }
 
-  function openBankManagerModal() {
+  function openBankManagerModal(initialTab = null, focusSelector = null) {
     if (!isAdminAllowed()) return;
     dom.bankImportFeedback.hidden = true;
     if (dom.backupFeedbackBox) dom.backupFeedbackBox.hidden = true;
     clearPendingBackupImport();
     renderBankManagerModal();
     renderBankFlaggedSection();
-    switchBankAdminTab(state.activeBankAdminTab || "overview");
+    const targetTab = typeof initialTab === "string" && initialTab ? initialTab : state.activeBankAdminTab || "overview";
+    switchBankAdminTab(targetTab);
     openModal(dom.bankManagerModal);
+
+    if (
+      window.AlMaidanAdminDashboard &&
+      typeof window.AlMaidanAdminDashboard.refreshEmbedded === "function"
+    ) {
+      window.AlMaidanAdminDashboard
+        .refreshEmbedded()
+        .then(() => {
+          if (focusSelector) {
+            const targetEl = dom.bankManagerModal && dom.bankManagerModal.querySelector(focusSelector);
+            if (targetEl) {
+              try {
+                targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+              } catch (_e) {}
+            }
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   function closeBankManagerModal() {
@@ -16628,6 +16657,16 @@
         }
       });
     }
+    const btnAdminQaCommStudio = document.getElementById("btn-admin-qa-open-community-studio");
+    if (btnAdminQaCommStudio) {
+      btnAdminQaCommStudio.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        const studioPage = window.AlMaidanQuestionsStudio || window.AlMaidanCommunityAdminPage;
+        if (studioPage && typeof studioPage.open === "function") {
+          studioPage.open({ tab: "official", returnToAdminDash: true });
+        }
+      });
+    }
     const btnAdminQaSync = document.getElementById("btn-admin-qa-sync-now");
     if (btnAdminQaSync) {
       btnAdminQaSync.addEventListener("click", () => {
@@ -16636,6 +16675,12 @@
         const cs = window.SeenJeemCloudSync;
         if (cs && typeof cs.isSignedIn === "function" && cs.isSignedIn() && typeof cs.syncNow === "function") {
           cs.syncNow();
+        }
+        if (
+          window.AlMaidanAdminDashboard &&
+          typeof window.AlMaidanAdminDashboard.refreshEmbedded === "function"
+        ) {
+          window.AlMaidanAdminDashboard.refreshEmbedded().catch(() => {});
         }
       });
     }
@@ -17941,6 +17986,12 @@
       btnAdminSyncSheets.addEventListener("click", () => {
         if (!isAdminAllowed()) return;
         syncFromGoogleSheets(true);
+        if (
+          window.AlMaidanAdminDashboard &&
+          typeof window.AlMaidanAdminDashboard.refreshEmbedded === "function"
+        ) {
+          window.AlMaidanAdminDashboard.refreshEmbedded().catch(() => {});
+        }
       });
     }
     const btnOpenPlayerProfile = document.getElementById("btn-open-player-profile");
@@ -18465,6 +18516,9 @@
     window.SeenJeemHostBridge = {
       exitToHomeScreen: () => exitActiveGameToHomeScreen(),
       openTriviaSetup: () => showSeenJeemSetup(),
+      openUnifiedAdminWorkspace: (tabId = "overview", focusSelector = null) =>
+        openBankManagerModal(tabId, focusSelector),
+      closeUnifiedAdminWorkspace: () => closeBankManagerModal(),
       broadcastTV: (opts = { skipWireless: true }) =>
         broadcastLiveDisplayState(opts && typeof opts === "object" ? opts : { skipWireless: true }),
       triggerConfetti: (kind = "victory", theme = "default") => startVictoryConfetti(kind, theme),

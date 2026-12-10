@@ -698,13 +698,58 @@
       this._feedbackKind = "info";
     }
 
+    _mapTabToUnifiedWorkspace(initialTab = "liveMonitor") {
+      const map = {
+        payments: { tab: "finance", focus: "#admin-ws-card-payments" },
+        monetization: { tab: "finance", focus: "#admin-monetization-form" },
+        siteInfo: { tab: "finance", focus: "#admin-siteinfo-form" },
+        playerSubmissions: { tab: "community", focus: "#admin-ws-card-submissions" },
+        community: { tab: "community", focus: "#admin-ws-card-suggestions" },
+        feudSurveys: { tab: "community", focus: "#admin-feud-survey-form" },
+        flaggedQueue: { tab: "reports", focus: "#admin-ws-card-flagged-queue" },
+        liveMonitor: { tab: "controls", focus: "#admin-ws-card-livemonitor" },
+        controls: { tab: "controls", focus: "#admin-site-settings-form" },
+        visualHealth: { tab: "controls", focus: "#admin-ws-card-visualhealth" }
+      };
+      return map[initialTab] || { tab: "overview", focus: null };
+    }
+
+    _hasEmbeddedSlots() {
+      return Boolean(document.getElementById("admin-ws-platform-finance-slot"));
+    }
+
+    _isAdminAllowed() {
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.isAdmin === "function" && window.AlMaidanPlatform.isAdmin()) {
+        return true;
+      }
+      if (
+        window.SeenJeemAdminConfig &&
+        typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+        window.SeenJeemAdminConfig.isCurrentUserAdmin()
+      ) {
+        return true;
+      }
+      return false;
+    }
+
     async open(initialTab = "liveMonitor") {
-      if (!window.AlMaidanPlatform || !window.AlMaidanPlatform.isAdmin()) {
+      if (!this._isAdminAllowed()) {
         showToast("🔒 لوحة التحكم متاحة لإدارة المنصة فقط.", "warning");
         return;
       }
       this._activeTab = initialTab || "liveMonitor";
       this._feedback = "";
+
+      if (
+        this._hasEmbeddedSlots() &&
+        window.SeenJeemHostBridge &&
+        typeof window.SeenJeemHostBridge.openUnifiedAdminWorkspace === "function"
+      ) {
+        const mapped = this._mapTabToUnifiedWorkspace(initialTab);
+        window.SeenJeemHostBridge.openUnifiedAdminWorkspace(mapped.tab, mapped.focus);
+        return;
+      }
+
       this._el = ensureModalRoot("al-maidan-admin-dashboard-modal", "admin-dash-overlay");
       this._el.classList.add("open");
       this._el.setAttribute("aria-hidden", "false");
@@ -717,9 +762,21 @@
         this._el.classList.remove("open");
         this._el.setAttribute("aria-hidden", "true");
       }
+      if (
+        this._hasEmbeddedSlots() &&
+        window.SeenJeemHostBridge &&
+        typeof window.SeenJeemHostBridge.closeUnifiedAdminWorkspace === "function"
+      ) {
+        window.SeenJeemHostBridge.closeUnifiedAdminWorkspace();
+      }
       if (!document.querySelector(".modal-overlay.open")) {
         document.body.style.overflow = "";
       }
+    }
+
+    async refreshEmbedded() {
+      if (!this._isAdminAllowed() || !this._hasEmbeddedSlots()) return;
+      await this.refreshData();
     }
 
     async refreshData() {
@@ -727,8 +784,13 @@
       this._render();
       try {
         const p = window.AlMaidanPlatform;
+        if (!p) {
+          this._loading = false;
+          this._render();
+          return;
+        }
         const [adminData, surveysRes, liveMonitor, flaggedQuestions, playerSubmissions] = await Promise.all([
-          p.loadAdminData(),
+          typeof p.loadAdminData === "function" ? p.loadAdminData().catch(() => ({})) : Promise.resolve({}),
           window.SeenJeemFamilyFeudSync && typeof window.SeenJeemFamilyFeudSync.listSurveys === "function"
             ? window.SeenJeemFamilyFeudSync.listSurveys().catch(() => ({ list: [] }))
             : Promise.resolve({ list: [] }),
@@ -920,18 +982,17 @@
       });
     }
 
-    _render() {
-      if (!this._el) return;
-      const p = window.AlMaidanPlatform;
-      const site = p.getSiteInfo();
-      const mon = p.getMonetization();
+    _buildContext() {
+      const p = window.AlMaidanPlatform || {};
+      const site = typeof p.getSiteInfo === "function" ? p.getSiteInfo() : {};
+      const mon = typeof p.getMonetization === "function" ? p.getMonetization() : {};
       const settings = typeof p.getSiteSettings === "function" ? p.getSiteSettings() : {};
       const disabledMap = typeof p.getDisabledQuestionsMap === "function" ? p.getDisabledQuestionsMap() : {};
-      const pays = this._data.paymentRequests || [];
-      const sugs = this._data.categorySuggestions || [];
-      const bugs = this._data.bugReports || [];
-      const surveys = this._data.feudSurveys || [];
-      const playerSubs = this._data.playerSubmissions || [];
+      const pays = Array.isArray(this._data.paymentRequests) ? this._data.paymentRequests : [];
+      const sugs = Array.isArray(this._data.categorySuggestions) ? this._data.categorySuggestions : [];
+      const bugs = Array.isArray(this._data.bugReports) ? this._data.bugReports : [];
+      const surveys = Array.isArray(this._data.feudSurveys) ? this._data.feudSurveys : [];
+      const playerSubs = Array.isArray(this._data.playerSubmissions) ? this._data.playerSubmissions : [];
       const flaggedList = this._getMergedFlaggedQueue();
       const liveMon = this._data.liveMonitor;
 
@@ -944,9 +1005,54 @@
       const activeSurveysCount = surveys.filter((sv) => sv.status === "active").length;
       const pendingPlayerSubsCount = playerSubs.filter((s) => s.status === "pending").length;
 
+      return {
+        p,
+        site,
+        mon,
+        settings,
+        disabledMap,
+        pays,
+        sugs,
+        bugs,
+        surveys,
+        playerSubs,
+        flaggedList,
+        liveMon,
+        pendingPays,
+        approvedPays,
+        totalApprovedSales,
+        pendingSugsCount,
+        openBugsCount,
+        openFlaggedCount,
+        activeSurveysCount,
+        pendingPlayerSubsCount
+      };
+    }
+
+    _buildSectionHtml(sectionKey, ctx) {
+      const {
+        p,
+        site,
+        mon,
+        settings,
+        disabledMap,
+        pays,
+        sugs,
+        bugs,
+        surveys,
+        playerSubs,
+        flaggedList,
+        liveMon,
+        pendingPays,
+        approvedPays,
+        totalApprovedSales,
+        openFlaggedCount,
+        pendingPlayerSubsCount
+      } = ctx;
+
       let tabContent = "";
 
-      if (this._activeTab === "liveMonitor") {
+      if (sectionKey === "liveMonitor") {
         const lm = liveMon || {
           activeRooms: 0,
           staleRooms: 0,
@@ -1031,7 +1137,7 @@
                 </div>`
           }
         `;
-      } else if (this._activeTab === "playerSubmissions") {
+      } else if (sectionKey === "playerSubmissions") {
         const studio = window.AlMaidanAICategoryStudio;
         const gmMeta = (id) =>
           studio && typeof studio.getGameModeMeta === "function"
@@ -1201,7 +1307,7 @@
             }
           `;
         }
-      } else if (this._activeTab === "flaggedQueue") {
+      } else if (sectionKey === "flaggedQueue") {
         const disabledEntries = Object.values(disabledMap || {}).filter((x) => x && x.questionId);
         const reasonMetaFn = (rid) =>
           window.SeenJeemFlaggedStore && typeof window.SeenJeemFlaggedStore.getReasonMeta === "function"
@@ -1301,7 +1407,7 @@
               : ""
           }
         `;
-      } else if (this._activeTab === "controls") {
+      } else if (sectionKey === "controls") {
         const allCats =
           window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
             ? window.SeenJeemHostBridge.getAllCategories()
@@ -1482,7 +1588,7 @@
             }
           </div>
         `;
-      } else if (this._activeTab === "visualHealth") {
+      } else if (sectionKey === "visualHealth") {
         const vh = this._computeVisualAssetsHealth();
         this._lastVisualHealthReport = vh;
         tabContent = `
@@ -1569,7 +1675,7 @@
                 </div>`
           }
         `;
-      } else if (this._activeTab === "siteInfo") {
+      } else if (sectionKey === "siteInfo") {
         tabContent = `
           <form id="admin-siteinfo-form" class="platform-form">
             <div class="admin-form-grid">
@@ -1605,7 +1711,7 @@
             <button type="submit" class="btn btn-primary btn-sm">💾 حفظ معلومات الموقع والاتصال</button>
           </form>
         `;
-      } else if (this._activeTab === "monetization") {
+      } else if (sectionKey === "monetization") {
         tabContent = `
           <form id="admin-monetization-form" class="platform-form">
             <div class="admin-form-grid">
@@ -1637,7 +1743,7 @@
             <button type="submit" class="btn btn-primary btn-sm">💾 حفظ إعدادات كليك والإعلانات</button>
           </form>
         `;
-      } else if (this._activeTab === "payments") {
+      } else if (sectionKey === "payments") {
         tabContent = `
           <div class="admin-kpi-row">
             <div class="admin-kpi-card">
@@ -1646,25 +1752,28 @@
             </div>
             <div class="admin-kpi-card">
               <span>طلبات معلّقة</span>
-              <strong>${pendingPays.length}</strong>
+              <strong style="color:#fbbf24;">${pendingPays.length}</strong>
             </div>
             <div class="admin-kpi-card">
               <span>طلبات معتمدة</span>
-              <strong>${approvedPays.length}</strong>
+              <strong style="color:#34d399;">${approvedPays.length}</strong>
             </div>
           </div>
 
-          <h4 class="admin-subhead">⏳ طلبات كليك المعلّقة (${pendingPays.length})</h4>
+          <h4 class="admin-subhead">⏳ حوالات كليك المعلّقة (${pendingPays.length})</h4>
           ${
             pendingPays.length === 0
-              ? `<div class="platform-empty-box">لا توجد طلبات دفع معلّقة حالياً.</div>`
+              ? `<div class="platform-empty-box">لا توجد حوالات كليك معلّقة حالياً.</div>`
               : `<div class="admin-records-list">
                   ${pendingPays
                     .map(
                       (r) => `
                     <div class="admin-record-card">
                       <div class="admin-record-main">
-                        <strong>👤 ${escapeHtml(r.senderName || "غير محدد")}</strong>
+                        <div class="admin-record-title-row">
+                          <strong>👤 ${escapeHtml(r.senderName || "غير محدد")}</strong>
+                          <span class="admin-pay-status is-pending">⏳ قيد المراجعة</span>
+                        </div>
                         <span>💎 ${Number(r.gamesCount) || 1} لعبة • <strong>${Number(r.amount || 0).toFixed(2)} د.أ</strong></span>
                         ${r.referenceNote ? `<span class="platform-muted-note">📝 ${escapeHtml(r.referenceNote)}</span>` : ""}
                         <span class="platform-muted-note">🕒 ${escapeHtml(formatDateTimeAr(r.createdAt))}</span>
@@ -1683,7 +1792,7 @@
           ${
             pays.filter((r) => r.status !== "pending").length > 0
               ? `
-                <h4 class="admin-subhead" style="margin-top:16px;">📋 سجل الطلبات السابقة</h4>
+                <h4 class="admin-subhead" style="margin-top:16px;">📋 سجل الحوالات السابقة</h4>
                 <div class="admin-records-list">
                   ${pays
                     .filter((r) => r.status !== "pending")
@@ -1692,7 +1801,12 @@
                       (r) => `
                     <div class="admin-record-card is-processed">
                       <div class="admin-record-main">
-                        <strong>${r.status === "approved" ? "✅" : "❌"} ${escapeHtml(r.senderName || "")}</strong>
+                        <div class="admin-record-title-row">
+                          <strong>${escapeHtml(r.senderName || "غير محدد")}</strong>
+                          <span class="admin-pay-status ${r.status === "approved" ? "is-approved" : "is-rejected"}">
+                            ${r.status === "approved" ? "✅ تمت الموافقة" : "❌ مرفوض"}
+                          </span>
+                        </div>
                         <span>${Number(r.gamesCount) || 1} لعبة • ${Number(r.amount || 0).toFixed(2)} د.أ</span>
                       </div>
                       <span class="platform-muted-note">${escapeHtml(formatDateTimeAr(r.reviewedAt || r.createdAt))}</span>
@@ -1705,7 +1819,7 @@
               : ""
           }
         `;
-      } else if (this._activeTab === "community") {
+      } else if (sectionKey === "suggestions") {
         tabContent = `
           <h4 class="admin-subhead">💡 اقتراحات الفئات (${sugs.length})</h4>
           ${
@@ -1734,8 +1848,10 @@
                     .join("")}
                 </div>`
           }
-
-          <h4 class="admin-subhead" style="margin-top:18px;">🐞 سجل البلاغات (${bugs.length})</h4>
+        `;
+      } else if (sectionKey === "bugs") {
+        tabContent = `
+          <h4 class="admin-subhead">🐞 سجل بلاغات المشاكل (${bugs.length})</h4>
           ${
             bugs.length === 0
               ? `<div class="platform-empty-box">لا توجد بلاغات مشاكل مسجّلة حالياً.</div>`
@@ -1767,7 +1883,9 @@
                 </div>`
           }
         `;
-      } else if (this._activeTab === "feudSurveys") {
+      } else if (sectionKey === "community") {
+        tabContent = `${this._buildSectionHtml("suggestions", ctx)}<div style="margin-top:18px;">${this._buildSectionHtml("bugs", ctx)}</div>`;
+      } else if (sectionKey === "feudSurveys") {
         const packs =
           window.SeenJeemFamilyFeudBank && Array.isArray(window.SeenJeemFamilyFeudBank.FEUD_PACKS)
             ? window.SeenJeemFamilyFeudBank.FEUD_PACKS.filter((pk) => pk.id !== "all")
@@ -1855,6 +1973,187 @@
           }
         `;
       }
+
+      return tabContent;
+    }
+
+    _syncWorkspaceBadges(ctx) {
+      const finBadge = document.getElementById("admin-tab-finance-badge");
+      if (finBadge) {
+        const n = ctx.pendingPays.length;
+        finBadge.textContent = String(n);
+        finBadge.hidden = n === 0;
+      }
+
+      const commBadge = document.getElementById("admin-tab-community-badge");
+      if (commBadge) {
+        const n = ctx.pendingPlayerSubsCount + ctx.pendingSugsCount;
+        commBadge.textContent = String(n);
+        commBadge.hidden = n === 0;
+      }
+
+      const repBadge = document.getElementById("admin-tab-reports-badge");
+      const totalReports = ctx.openFlaggedCount + ctx.openBugsCount;
+      if (repBadge) {
+        repBadge.textContent = String(totalReports);
+        repBadge.hidden = totalReports === 0;
+      }
+
+      const kpiRep = document.getElementById("admin-kpi-reports");
+      const kpiRepCard = document.getElementById("admin-kpi-reports-card");
+      if (kpiRep) kpiRep.textContent = String(totalReports);
+      if (kpiRepCard) kpiRepCard.classList.toggle("is-alert", totalReports > 0);
+    }
+
+    _renderEmbeddedSlots(ctx) {
+      const financeSlot = document.getElementById("admin-ws-platform-finance-slot");
+      const communitySlot = document.getElementById("admin-ws-platform-community-slot");
+      const reportsSlot = document.getElementById("admin-ws-platform-reports-slot");
+      const controlsSlot = document.getElementById("admin-ws-platform-controls-slot");
+      if (!financeSlot && !communitySlot && !reportsSlot && !controlsSlot) return;
+
+      this._syncWorkspaceBadges(ctx);
+
+      const feedbackBanner = this._feedback
+        ? `<div class="bank-feedback-box is-${escapeHtml(this._feedbackKind)}" aria-live="polite">${escapeHtml(this._feedback)}</div>`
+        : "";
+      const loadingBanner = this._loading
+        ? `<div class="platform-empty-box">⏳ جاري تحميل أحدث بيانات المنصة من Firebase...</div>`
+        : "";
+
+      const renderRefreshBtn = () =>
+        `<button type="button" class="btn btn-secondary btn-xs" data-admin-platform-refresh ${this._loading ? "disabled" : ""}>🔄 تحديث البيانات</button>`;
+
+      if (financeSlot) {
+        financeSlot.innerHTML = `
+          ${feedbackBanner}
+          ${loadingBanner}
+          <section id="admin-ws-card-payments" class="bank-section" aria-label="حوالات كليك الواردة">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">💳 حوالات كليك الواردة والموافقات</h3>
+              ${renderRefreshBtn()}
+            </div>
+            ${this._buildSectionHtml("payments", ctx)}
+          </section>
+
+          <section id="admin-ws-card-monetization" class="bank-section" aria-label="إعدادات بيانات كليك والأسعار والإعلانات">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">⚙️ إعدادات بيانات كليك (CliQ) والأسعار والإعلانات</h3>
+            </div>
+            ${this._buildSectionHtml("monetization", ctx)}
+          </section>
+
+          <section id="admin-ws-card-siteinfo" class="bank-section" aria-label="تعديل بيانات الاتصال ومعلومات الموقع">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🌐 تعديل بيانات الاتصال ومعلومات الموقع</h3>
+            </div>
+            ${this._buildSectionHtml("siteInfo", ctx)}
+          </section>
+        `;
+        this._bindSectionEvents(financeSlot, ctx);
+      }
+
+      if (communitySlot) {
+        communitySlot.innerHTML = `
+          ${feedbackBanner}
+          ${loadingBanner}
+          <section id="admin-ws-card-submissions" class="bank-section" aria-label="طلبات فئات اللاعبين">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">📥 طلبات فئات اللاعبين (${ctx.pendingPlayerSubsCount} معلّق)</h3>
+              ${renderRefreshBtn()}
+            </div>
+            ${this._buildSectionHtml("playerSubmissions", ctx)}
+          </section>
+
+          <section id="admin-ws-card-suggestions" class="bank-section" aria-label="اقتراحات الفئات">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">💡 اقتراحات الفئات من اللاعبين</h3>
+            </div>
+            ${this._buildSectionHtml("suggestions", ctx)}
+          </section>
+
+          <section id="admin-ws-card-surveys" class="bank-section" aria-label="استطلاعات الجمهور">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🗳️ استطلاعات الجمهور (تحدي الجمهور)</h3>
+            </div>
+            ${this._buildSectionHtml("feudSurveys", ctx)}
+          </section>
+        `;
+        this._bindSectionEvents(communitySlot, ctx);
+      }
+
+      if (reportsSlot) {
+        reportsSlot.innerHTML = `
+          ${feedbackBanner}
+          ${loadingBanner}
+          <section id="admin-ws-card-flagged-queue" class="bank-section" aria-label="صندوق بلاغات الأسئلة السحابي">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🚩 صندوق بلاغات الأسئلة السحابي والإخفاء المؤقت</h3>
+              ${renderRefreshBtn()}
+            </div>
+            ${this._buildSectionHtml("flaggedQueue", ctx)}
+          </section>
+
+          <section id="admin-ws-card-bugs" class="bank-section" aria-label="سجل بلاغات المشاكل والأعطال">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🐞 بلاغات المشاكل والأعطال (${ctx.openBugsCount} مفتوح)</h3>
+            </div>
+            ${this._buildSectionHtml("bugs", ctx)}
+          </section>
+        `;
+        this._bindSectionEvents(reportsSlot, ctx);
+      }
+
+      if (controlsSlot) {
+        controlsSlot.innerHTML = `
+          ${feedbackBanner}
+          ${loadingBanner}
+          <section id="admin-ws-card-livemonitor" class="bank-section" aria-label="المراقب الحي للغرف">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">📡 المراقب الحي وتنظيف الغرف الخاملة</h3>
+              ${renderRefreshBtn()}
+            </div>
+            ${this._buildSectionHtml("liveMonitor", ctx)}
+          </section>
+
+          <section id="admin-ws-card-controls" class="bank-section" aria-label="مفاتيح التحكم الفورية والبنر وحالة الفئات">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🎛️ مفاتيح التحكم، البنر الإعلاني، وحالة الفئات</h3>
+            </div>
+            ${this._buildSectionHtml("controls", ctx)}
+          </section>
+
+          <section id="admin-ws-card-visualhealth" class="bank-section" aria-label="صحة الأصول والصور البصرية">
+            <div class="bank-section-header">
+              <h3 class="bank-section-title">🖼️ صحة الأصول والصور البصرية</h3>
+            </div>
+            ${this._buildSectionHtml("visualHealth", ctx)}
+          </section>
+        `;
+        this._bindSectionEvents(controlsSlot, ctx);
+      }
+    }
+
+    _render() {
+      const ctx = this._buildContext();
+      const standaloneOpen = Boolean(this._el && this._el.classList.contains("open"));
+
+      if (this._hasEmbeddedSlots() && !standaloneOpen) {
+        this._renderEmbeddedSlots(ctx);
+        return;
+      }
+
+      if (!this._el) return;
+      const {
+        pendingPays,
+        pendingSugsCount,
+        openBugsCount,
+        openFlaggedCount,
+        activeSurveysCount,
+        pendingPlayerSubsCount,
+        liveMon
+      } = ctx;
+      const tabContent = this._buildSectionHtml(this._activeTab, ctx);
 
       this._el.innerHTML = `
         <div class="modal-card platform-modal-card admin-dash-card">
@@ -1964,6 +2263,33 @@
           }
         });
       });
+
+      const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
+      if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
+      this._el.onclick = (e) => {
+        if (e.target === this._el) this.close();
+      };
+
+      this._el.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._activeTab = btn.dataset.adminTab || "liveMonitor";
+          this._reviewingSub = null;
+          this._feedback = "";
+          this._render();
+        });
+      });
+
+      this._bindSectionEvents(this._el, ctx);
+    }
+
+    _bindSectionEvents(rootEl, ctx) {
+      if (!rootEl) return;
+      const { p, pays, sugs, bugs, surveys } = ctx;
+
+      rootEl.querySelectorAll("[data-admin-platform-refresh]").forEach((btn) => {
+        btn.addEventListener("click", () => this.refreshData());
+      });
+
       const triggerFileDownload = (filename, content, mimeType) => {
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
@@ -1976,7 +2302,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1500);
       };
 
-      const exportMissingCsvBtn = this._el.querySelector("#btn-admin-export-missing-csv");
+      const exportMissingCsvBtn = rootEl.querySelector("#btn-admin-export-missing-csv");
       if (exportMissingCsvBtn) {
         exportMissingCsvBtn.addEventListener("click", () => {
           const report = this._lastVisualHealthReport || this._computeVisualAssetsHealth();
@@ -1991,7 +2317,7 @@
         });
       }
 
-      const exportMissingJsonBtn = this._el.querySelector("#btn-admin-export-missing-json");
+      const exportMissingJsonBtn = rootEl.querySelector("#btn-admin-export-missing-json");
       if (exportMissingJsonBtn) {
         exportMissingJsonBtn.addEventListener("click", () => {
           const report = this._lastVisualHealthReport || this._computeVisualAssetsHealth();
@@ -2011,23 +2337,8 @@
         });
       }
 
-      const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
-      if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
-      this._el.onclick = (e) => {
-        if (e.target === this._el) this.close();
-      };
-
-      this._el.querySelectorAll("[data-admin-tab]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this._activeTab = btn.dataset.adminTab || "liveMonitor";
-          this._reviewingSub = null;
-          this._feedback = "";
-          this._render();
-        });
-      });
-
       // أحداث تبويب «📥 طلبات فئات اللاعبين» (فتح المعاينة / تعديل / حذف سؤال / موافقة / رفض)
-      this._el.querySelectorAll("[data-admin-sub-open]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-admin-sub-open]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const found = (this._data.playerSubmissions || []).find((s) => s.id === btn.dataset.adminSubOpen);
           if (!found) return;
@@ -2038,7 +2349,7 @@
         });
       });
 
-      this._el.querySelector("#btn-admin-sub-back")?.addEventListener("click", () => {
+      rootEl.querySelector("#btn-admin-sub-back")?.addEventListener("click", () => {
         this._reviewingSub = null;
         this._feedback = "";
         this._render();
@@ -2046,22 +2357,22 @@
 
       const syncReviewDraftFromDom = () => {
         if (!this._reviewingSub) return;
-        const nameInp = this._el.querySelector("#admin-sub-catname");
+        const nameInp = rootEl.querySelector("#admin-sub-catname");
         if (nameInp) this._reviewingSub.categoryName = nameInp.value.trim();
         const qs = Array.isArray(this._reviewingSub.questions) ? this._reviewingSub.questions : [];
-        this._el.querySelectorAll("[data-admin-sub-field]").forEach((inp) => {
+        rootEl.querySelectorAll("[data-admin-sub-field]").forEach((inp) => {
           const idx = Number(inp.dataset.qIdx);
           const field = inp.dataset.adminSubField;
           if (!qs[idx]) return;
           qs[idx][field] = field === "points" ? Number(inp.value) || 200 : inp.value.trim();
         });
-        this._el.querySelectorAll("[data-admin-sub-ans-text]").forEach((inp) => {
+        rootEl.querySelectorAll("[data-admin-sub-ans-text]").forEach((inp) => {
           const [qIdx, aIdx] = String(inp.dataset.adminSubAnsText || "").split(":").map(Number);
           if (qs[qIdx] && Array.isArray(qs[qIdx].answers) && qs[qIdx].answers[aIdx]) {
             qs[qIdx].answers[aIdx].text = inp.value.trim();
           }
         });
-        this._el.querySelectorAll("[data-admin-sub-ans-pts]").forEach((inp) => {
+        rootEl.querySelectorAll("[data-admin-sub-ans-pts]").forEach((inp) => {
           const [qIdx, aIdx] = String(inp.dataset.adminSubAnsPts || "").split(":").map(Number);
           if (qs[qIdx] && Array.isArray(qs[qIdx].answers) && qs[qIdx].answers[aIdx]) {
             qs[qIdx].answers[aIdx].points = Math.max(1, Math.round(Number(inp.value) || 1));
@@ -2069,7 +2380,7 @@
         });
       };
 
-      this._el.querySelectorAll("[data-admin-sub-del-q]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-admin-sub-del-q]").forEach((btn) => {
         btn.addEventListener("click", () => {
           syncReviewDraftFromDom();
           const idx = Number(btn.dataset.adminSubDelQ);
@@ -2080,7 +2391,7 @@
         });
       });
 
-      this._el.querySelector("#btn-admin-sub-approve")?.addEventListener("click", async (e) => {
+      rootEl.querySelector("#btn-admin-sub-approve")?.addEventListener("click", async (e) => {
         if (!this._reviewingSub) return;
         syncReviewDraftFromDom();
         const btn = e.currentTarget;
@@ -2100,9 +2411,9 @@
         }
       });
 
-      this._el.querySelector("#btn-admin-sub-reject")?.addEventListener("click", async (e) => {
+      rootEl.querySelector("#btn-admin-sub-reject")?.addEventListener("click", async (e) => {
         if (!this._reviewingSub) return;
-        const reasonInp = this._el.querySelector("#admin-sub-reject-reason");
+        const reasonInp = rootEl.querySelector("#admin-sub-reject-reason");
         const reason = reasonInp ? reasonInp.value.trim() : "";
         const btn = e.currentTarget;
         btn.disabled = true;
@@ -2122,8 +2433,8 @@
         }
       });
 
-      const cleanupBtn = this._el.querySelector("#btn-admin-cleanup-rooms");
-      const promoBgFile = this._el.querySelector("#admin-promo-bg-file");
+      const cleanupBtn = rootEl.querySelector("#btn-admin-cleanup-rooms");
+      const promoBgFile = rootEl.querySelector("#admin-promo-bg-file");
       if (promoBgFile) {
         promoBgFile.addEventListener("change", async (e) => {
           const file = e.target.files && e.target.files[0];
@@ -2144,7 +2455,7 @@
             const canvas = document.createElement("canvas");
             canvas.width = 900;
             canvas.height = 380;
-            const ctx = canvas.getContext("2d");
+            const ctx2d = canvas.getContext("2d");
             const sR = img.naturalWidth / img.naturalHeight;
             const dR = 900 / 380;
             let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
@@ -2155,9 +2466,9 @@
               sh = Math.round(img.naturalWidth / dR);
               sy = Math.round((img.naturalHeight - sh) / 2);
             }
-            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 900, 380);
+            ctx2d.drawImage(img, sx, sy, sw, sh, 0, 0, 900, 380);
             const webp = canvas.toDataURL("image/webp", 0.72);
-            const bgInp = this._el.querySelector("#admin-promo-bg-input");
+            const bgInp = rootEl.querySelector("#admin-promo-bg-input");
             if (bgInp) bgInp.value = webp;
             showToast("✅ تم تجهيز وضغط صورة خلفية الإعلان!", "success");
           } catch (err) {
@@ -2167,7 +2478,7 @@
         });
       }
 
-      const heroPromoForm = this._el.querySelector("#admin-hero-promo-form");
+      const heroPromoForm = rootEl.querySelector("#admin-hero-promo-form");
       if (heroPromoForm) {
         heroPromoForm.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -2215,7 +2526,7 @@
         });
       }
 
-      this._el.querySelectorAll("[data-review-qflag]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-review-qflag]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const repId = btn.dataset.reviewQflag;
           const src = btn.dataset.qflagSource;
@@ -2238,7 +2549,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-toggle-disable-q]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-toggle-disable-q]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const qid = btn.dataset.toggleDisableQ;
           const disable = btn.dataset.disableNext === "1";
@@ -2261,7 +2572,7 @@
         });
       });
 
-      const forceSyncBtn = this._el.querySelector("#btn-admin-force-sync");
+      const forceSyncBtn = rootEl.querySelector("#btn-admin-force-sync");
       if (forceSyncBtn) {
         forceSyncBtn.addEventListener("click", async () => {
           forceSyncBtn.disabled = true;
@@ -2279,7 +2590,7 @@
         });
       }
 
-      const settingsForm = this._el.querySelector("#admin-site-settings-form");
+      const settingsForm = rootEl.querySelector("#admin-site-settings-form");
       if (settingsForm) {
         settingsForm.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -2303,13 +2614,13 @@
         });
       }
 
-      const catSearchInput = this._el.querySelector("#admin-cat-ctrl-search");
+      const catSearchInput = rootEl.querySelector("#admin-cat-ctrl-search");
       if (catSearchInput) {
         catSearchInput.addEventListener("input", () => {
           this._catSearch = catSearchInput.value || "";
           const pos = catSearchInput.selectionStart;
           this._render();
-          const nextEl = this._el.querySelector("#admin-cat-ctrl-search");
+          const nextEl = document.getElementById("admin-cat-ctrl-search");
           if (nextEl) {
             nextEl.focus();
             try { nextEl.setSelectionRange(pos, pos); } catch (_e) {}
@@ -2317,7 +2628,7 @@
         });
       }
 
-      const onlyOvBtn = this._el.querySelector("#btn-admin-cat-only-ov");
+      const onlyOvBtn = rootEl.querySelector("#btn-admin-cat-only-ov");
       if (onlyOvBtn) {
         onlyOvBtn.addEventListener("click", () => {
           this._catOnlyOverridden = !this._catOnlyOverridden;
@@ -2325,7 +2636,7 @@
         });
       }
 
-      this._el.querySelectorAll("[data-cat-override-id]").forEach((sel) => {
+      rootEl.querySelectorAll("[data-cat-override-id]").forEach((sel) => {
         sel.addEventListener("change", async () => {
           const catId = sel.dataset.catOverrideId;
           const status = sel.value || "active";
@@ -2342,7 +2653,7 @@
         });
       });
 
-      const siteForm = this._el.querySelector("#admin-siteinfo-form");
+      const siteForm = rootEl.querySelector("#admin-siteinfo-form");
       if (siteForm) {
         siteForm.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -2370,7 +2681,7 @@
         });
       }
 
-      const monForm = this._el.querySelector("#admin-monetization-form");
+      const monForm = rootEl.querySelector("#admin-monetization-form");
       if (monForm) {
         monForm.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -2396,7 +2707,7 @@
         });
       }
 
-      this._el.querySelectorAll("[data-approve-pay]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-approve-pay]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const req = pays.find((x) => x.id === btn.dataset.approvePay);
           if (!req) return;
@@ -2413,7 +2724,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-reject-pay]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-reject-pay]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const req = pays.find((x) => x.id === btn.dataset.rejectPay);
           if (!req) return;
@@ -2430,7 +2741,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-add-sug]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-add-sug]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const sug = sugs.find((x) => x.id === btn.dataset.addSug);
           if (!sug) return;
@@ -2447,7 +2758,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-resolve-bug]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-resolve-bug]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const bug = bugs.find((x) => x.id === btn.dataset.resolveBug);
           if (!bug) return;
@@ -2464,7 +2775,7 @@
         });
       });
 
-      const surveyForm = this._el.querySelector("#admin-feud-survey-form");
+      const surveyForm = rootEl.querySelector("#admin-feud-survey-form");
       if (surveyForm && window.SeenJeemFamilyFeudSync) {
         surveyForm.addEventListener("submit", async (e) => {
           e.preventDefault();
@@ -2486,7 +2797,7 @@
         });
       }
 
-      this._el.querySelectorAll("[data-publish-survey]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-publish-survey]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const sv = surveys.find((x) => x.id === btn.dataset.publishSurvey);
           if (!sv || !window.SeenJeemFamilyFeudSync) return;
@@ -2515,7 +2826,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-toggle-survey]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-toggle-survey]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           if (!window.SeenJeemFamilyFeudSync) return;
           btn.disabled = true;
@@ -2530,7 +2841,7 @@
         });
       });
 
-      this._el.querySelectorAll("[data-delete-survey]").forEach((btn) => {
+      rootEl.querySelectorAll("[data-delete-survey]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           if (!window.SeenJeemFamilyFeudSync) return;
           btn.disabled = true;

@@ -34007,3 +34007,323 @@ html.is-tv-route #mobile-bottom-nav {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* =========================================================
+   تنسيق أقسام المنصة المستعادة داخل مساحة عمل الإدارة الموحّدة
+   (كليك، بيانات الاتصال، طلبات اللاعبين، التحكم، المراقب الحي، صحة الصور)
+   ========================================================= */
+#bank-manager-modal .admin-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+  width: 100%;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-kpi-row {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+#bank-manager-modal .admin-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(7, 11, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+  max-width: 100%;
+}
+
+#bank-manager-modal .admin-kpi-card span {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+#bank-manager-modal .admin-kpi-card strong {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+#bank-manager-modal .admin-subhead {
+  margin: 8px 0 10px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #f8fafc;
+  word-break: break-word;
+}
+
+#bank-manager-modal .platform-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+#bank-manager-modal .admin-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#bank-manager-modal .platform-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#bank-manager-modal .admin-records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+#bank-manager-modal .admin-record-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(7, 11, 26, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+#bank-manager-modal .admin-record-card.is-processed {
+  opacity: 0.85;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+#bank-manager-modal .admin-record-main {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+#bank-manager-modal .admin-record-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#bank-manager-modal .admin-record-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-record-card:not([style*="flex-direction:column"]) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #bank-manager-modal .admin-record-card:not([style*="flex-direction:column"]) .admin-record-main {
+    flex: 1 1 220px;
+  }
+  #bank-manager-modal .admin-record-card:not([style*="flex-direction:column"]) .admin-record-actions {
+    width: auto;
+    min-width: 220px;
+    flex-shrink: 0;
+  }
+}
+
+/* شارات حالة حوالات كليك */
+.admin-pay-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.admin-pay-status.is-pending {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.admin-pay-status.is-approved {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.admin-pay-status.is-rejected {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+/* مفاتيح التحكم والبانرات والمراقب الحي */
+#bank-manager-modal .admin-toggles-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+#bank-manager-modal .admin-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(7, 11, 26, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+  max-width: 100%;
+}
+
+#bank-manager-modal .admin-toggle-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#bank-manager-modal .admin-action-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(7, 11, 26, 0.72);
+  border: 1px solid rgba(245, 185, 66, 0.25);
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-action-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+#bank-manager-modal .admin-monitor-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-monitor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#bank-manager-modal .admin-monitor-tile {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(7, 11, 26, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+#bank-manager-modal .admin-monitor-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#bank-manager-modal .admin-cat-ctrl-bar,
+#bank-manager-modal .admin-health-header-row,
+#bank-manager-modal .admin-health-export-actions,
+#bank-manager-modal .admin-sub-moderation-bar,
+#bank-manager-modal .admin-sub-reject-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .admin-cat-ctrl-bar,
+  #bank-manager-modal .admin-health-header-row,
+  #bank-manager-modal .admin-sub-reject-box {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #bank-manager-modal .admin-health-export-actions {
+    flex-direction: row;
+    width: auto;
+  }
+}
+
+#bank-manager-modal .admin-health-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-top: 10px;
+}
+
+#bank-manager-modal .admin-survey-agg-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+#bank-manager-modal .platform-empty-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(7, 11, 26, 0.56);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+#bank-manager-modal .platform-muted-note {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  line-height: 1.5;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
