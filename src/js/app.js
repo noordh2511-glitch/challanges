@@ -3288,7 +3288,11 @@
       Object.keys(catOvMap).forEach((k) => {
         const ov = catOvMap[k];
         if (!ov || typeof ov !== "object") return;
-        if (ov.isActive === false || ov.archived === true) return;
+        const ovStatus =
+          window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+            ? window.AlMaidanPlatformUtils.resolveCategoryStatus(ov)
+            : { isActive: ov.isActive !== false && ov.archived !== true, archived: ov.archived === true };
+        if (!ovStatus.isActive || ovStatus.archived) return;
         const ovMode = String(ov.gameMode || "").trim().toLowerCase();
         if (ovMode && !["jeopardy", "seen-jeem", "blitz", "lightning", "charades", "tournament", "quiz_race", "audio_challenge"].includes(ovMode)) return;
         const cid = String(ov.categoryId || k).trim();
@@ -3349,7 +3353,14 @@
       if (!cat || !cat.id) return;
       const catId = String(cat.id).trim();
       const cOv = hasCatOv ? platform.getAdminCategoryOverride(catId) : null;
-      if (cOv && (cOv.isActive === false || cOv.archived === true)) return;
+      const effStatus =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus(cOv, cat)
+          : {
+              isActive: cOv ? cOv.isActive !== false && cOv.archived !== true : cat.isActive !== false && cat.archived !== true,
+              archived: cOv ? cOv.archived === true : cat.archived === true
+            };
+      if (!effStatus.isActive || effStatus.archived) return;
 
       let nextCat = cat;
       if (cOv && typeof cOv === "object") {
@@ -4420,17 +4431,115 @@
     }
   }
 
+  function getAllAdminManageableCategories() {
+    const ad = window.AlMaidanStudioAdapters;
+    const p = window.AlMaidanPlatform;
+    const resolveSt =
+      window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+        ? window.AlMaidanPlatformUtils.resolveCategoryStatus
+        : (raw, fb) => {
+            const src = raw && typeof raw === "object" ? raw : fb && typeof fb === "object" ? fb : {};
+            const st = typeof src.status === "string" ? src.status.trim().toLowerCase() : "";
+            if (src.archived === true || st === "archived") return { status: "archived", isActive: false, archived: true };
+            if (src.isActive === false || st === "draft") return { status: "draft", isActive: false, archived: false };
+            return { status: "published", isActive: true, archived: false };
+          };
+
+    let list = [];
+    if (ad && typeof ad.loadGameCatalog === "function") {
+      try {
+        const res = ad.loadGameCatalog("seen-jeem");
+        if (res && Array.isArray(res.categories)) list = res.categories;
+      } catch (_e) {}
+    }
+    if (list.length === 0) {
+      const seen = new Set();
+      const combined = [];
+      (Array.isArray(state.rawOfficialCategories) ? state.rawOfficialCategories : []).forEach((c) => {
+        if (c && c.id && !seen.has(c.id)) {
+          seen.add(c.id);
+          combined.push(c);
+        }
+      });
+      (Array.isArray(state.allCategories) ? state.allCategories : []).forEach((c) => {
+        if (c && c.id && c._isVirtualAggregate !== true && !seen.has(c.id)) {
+          seen.add(c.id);
+          combined.push(c);
+        }
+      });
+      list = combined;
+    }
+
+    const siteOv =
+      p && typeof p.getSiteSettings === "function"
+        ? (p.getSiteSettings().categoryOverrides || {})
+        : {};
+
+    return list
+      .filter((c) => c && c.id && c._isVirtualAggregate !== true)
+      .map((c) => {
+        const cid = String(c.id).trim();
+        const cOv = p && typeof p.getAdminCategoryOverride === "function" ? p.getAdminCategoryOverride(cid) : null;
+        const st = resolveSt(cOv, c);
+        const siteSt = siteOv[cid] || "";
+        let effectiveStatus = st.status;
+        if (effectiveStatus !== "archived" && siteSt === "hidden") effectiveStatus = "archived";
+        return {
+          ...c,
+          id: cid,
+          isActive: st.isActive,
+          archived: st.archived,
+          effectiveStatus,
+          questions: Array.isArray(c.questions) ? c.questions : []
+        };
+      });
+  }
+
   function renderBankCategoriesOverview() {
     if (!dom.bankCategoriesOverview) return;
     const rawQuery = typeof state.bankSearchQuery === "string" ? state.bankSearchQuery : "";
     const normQuery = normalizeArabicText(rawQuery).toLowerCase();
+    const activeStatusFilter = state.bankOverviewStatusFilter || "all";
 
     if (dom.btnClearBankSearch) {
       dom.btnClearBankSearch.hidden = rawQuery.trim().length === 0;
     }
 
+    const allManageable = getAllAdminManageableCategories();
+    const pubCnt = allManageable.filter((c) => c.effectiveStatus === "published").length;
+    const archCnt = allManageable.filter((c) => c.effectiveStatus === "archived").length;
+    const draftCnt = allManageable.filter((c) => c.effectiveStatus === "draft").length;
+
+    const filterSlot = document.getElementById("bank-overview-status-filters");
+    if (filterSlot) {
+      filterSlot.innerHTML = `
+        <button type="button" class="admin-cat-filter-pill${activeStatusFilter === "all" ? " is-active" : ""}" data-bank-ov-filter="all">الكل (${allManageable.length})</button>
+        <button type="button" class="admin-cat-filter-pill${activeStatusFilter === "published" ? " is-active" : ""}" data-bank-ov-filter="published">🟢 ظاهرة/منشورة (${pubCnt})</button>
+        <button type="button" class="admin-cat-filter-pill${activeStatusFilter === "archived" ? " is-active" : ""}" data-bank-ov-filter="archived">📦 مخفية/مؤرشفة (${archCnt})</button>
+        <button type="button" class="admin-cat-filter-pill${activeStatusFilter === "draft" ? " is-active" : ""}" data-bank-ov-filter="draft">🔒 مسودات (${draftCnt})</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-ov-jump-cat-controls" style="margin-inline-start:auto;">🎛️ تحديد جماعي وتحكم متقدم</button>
+      `;
+      filterSlot.querySelectorAll("[data-bank-ov-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.bankOverviewStatusFilter = btn.dataset.bankOvFilter || "all";
+          renderBankCategoriesOverview();
+        });
+      });
+      const jumpBtn = filterSlot.querySelector("#btn-ov-jump-cat-controls");
+      if (jumpBtn) {
+        jumpBtn.addEventListener("click", () => {
+          switchBankAdminTab("controls");
+          setTimeout(() => {
+            const target = document.getElementById("admin-cat-visibility-panel");
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 80);
+        });
+      }
+    }
+
     const groupLabelMap = new Map(CATEGORY_GROUPS.map((g) => [g.id, g.label]));
-    const filtered = state.allCategories.filter((cat) => {
+    const filtered = allManageable.filter((cat) => {
+      if (activeStatusFilter !== "all" && cat.effectiveStatus !== activeStatusFilter) return false;
       if (!normQuery) return true;
       const groupId = resolveCategoryGroup(cat);
       const groupLabel = groupLabelMap.get(groupId) || "";
@@ -4441,40 +4550,123 @@
     });
 
     if (dom.bankOverviewCount) {
-      dom.bankOverviewCount.textContent = normQuery
-        ? `${filtered.length} من ${state.allCategories.length} فئة`
-        : `${state.allCategories.length} فئة`;
+      dom.bankOverviewCount.textContent =
+        normQuery || activeStatusFilter !== "all"
+          ? `${filtered.length} من ${allManageable.length} فئة`
+          : `${allManageable.length} فئة (${pubCnt} ظاهرة${archCnt > 0 ? ` • ${archCnt} مؤرشفة` : ""})`;
     }
 
     dom.bankCategoriesOverview.innerHTML = "";
     if (filtered.length === 0) {
       dom.bankCategoriesOverview.innerHTML = `
         <div class="bank-empty-state" style="grid-column: 1 / -1;">
-          لا توجد فئات مطابقة لـ «${escapeHtml(rawQuery.trim())}».
+          لا توجد فئات مطابقة ${rawQuery.trim() ? `لـ «${escapeHtml(rawQuery.trim())}»` : "للفلتر المحدد"}.
         </div>
       `;
       return;
     }
 
+    const adminCanEdit = isAdminAllowed();
     filtered.forEach((cat) => {
       const groupId = resolveCategoryGroup(cat);
       const groupLabel = groupLabelMap.get(groupId) || "";
       const total = cat.questions.length;
       const unplayed = getCategoryNewCount(cat);
       const statClass = unplayed === 0 ? "is-empty" : unplayed < total ? "is-partial" : "";
+      const isVisible = cat.effectiveStatus === "published";
+      const isArchived = cat.effectiveStatus === "archived";
+      const statusBadge = isArchived
+        ? `<span class="admin-cat-status-badge is-archived">مؤرشفة</span>`
+        : cat.effectiveStatus === "draft"
+          ? `<span class="admin-cat-status-badge is-draft">مسودة</span>`
+          : `<span class="admin-cat-status-badge is-pub">ظاهرة</span>`;
 
       const row = document.createElement("div");
-      row.className = "bank-cat-row";
+      row.className = `bank-cat-row${isArchived ? " is-archived-row" : ""}`;
       row.innerHTML = `
         <div class="bank-cat-row-main">
           <div class="bank-cat-row-icon" style="--cat-color: ${getCategoryAccentColor(cat, groupId)}" aria-hidden="true">${escapeHtml(cat.icon || "🎯")}</div>
           <div class="bank-cat-row-info">
-            <span class="bank-cat-row-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</span>
-            <span class="bank-cat-row-group">${escapeHtml(groupLabel)}</span>
+            <span class="bank-cat-row-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)} ${statusBadge}</span>
+            <span class="bank-cat-row-group">${escapeHtml(groupLabel)} • <code dir="ltr">${escapeHtml(cat.id)}</code></span>
           </div>
         </div>
-        <span class="bank-cat-row-stat ${statClass}" title="المتبقي الجديد / الإجمالي"><bdi dir="ltr">${unplayed} / ${total}</bdi> جديد</span>
+        <div class="bank-cat-row-right">
+          <span class="bank-cat-row-stat ${statClass}" title="المتبقي الجديد / الإجمالي"><bdi dir="ltr">${unplayed} / ${total}</bdi></span>
+          ${
+            adminCanEdit
+              ? `<button type="button" class="admin-vis-toggle-btn is-compact ${isVisible ? "is-on" : "is-off"}" data-ov-toggle-cat="${escapeHtml(cat.id)}" title="${isVisible ? "إخفاء وأرشفة الفئة" : "إظهار ونشر الفئة"}">
+                   <span class="admin-vis-toggle-dot" aria-hidden="true"></span>
+                   <span>${isVisible ? "ظاهرة" : "مخفية"}</span>
+                 </button>
+                 <button type="button" class="btn btn-secondary btn-xs" data-ov-edit-cat="${escapeHtml(cat.id)}" title="تعديل الفئة والأسئلة">✏️</button>`
+              : ""
+          }
+        </div>
       `;
+
+      const toggleBtn = row.querySelector("[data-ov-toggle-cat]");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", async () => {
+          const p = window.AlMaidanPlatform;
+          if (!p || typeof p.saveAdminCategoryOverride !== "function") return;
+          const nextStatus = isVisible ? "archived" : "published";
+          if (nextStatus === "archived") {
+            const currentPub = allManageable.filter((x) => x.effectiveStatus === "published");
+            if (currentPub.length === 1 && currentPub[0].id === cat.id) {
+              const c1 = window.confirm("⚠️ تحذير: هذه آخر فئة ظاهرة للاعبين! هل تريد إخفاء جميع الفئات حقاً؟");
+              if (!c1) return;
+              const typed = window.prompt("🔒 تأكيد مضاعف: اكتب كلمة «تأكيد» لإخفاء آخر فئة ظاهرة:");
+              if (String(typed || "").trim() !== "تأكيد") return;
+            }
+          }
+          toggleBtn.disabled = true;
+          try {
+            await p.saveAdminCategoryOverride(
+              cat.id,
+              {
+                gameMode: cat.gameMode || "jeopardy",
+                name: cat.name,
+                description: cat.description || "",
+                icon: cat.icon || "🎯",
+                color: cat.color || "#06b6d4",
+                groupId: cat.group || groupId || "general-misc",
+                coverPhoto: cat.coverPhoto || "",
+                visualType: cat.visualType,
+                sortOrder: cat.sortOrder,
+                status: nextStatus,
+                isActive: nextStatus === "published",
+                archived: nextStatus === "archived"
+              },
+              { bumpVersion: true }
+            );
+            showToast(
+              nextStatus === "published"
+                ? `🟢 تم إظهار ونشر فئة «${cat.name}» فوراً!`
+                : `📦 تم إخفاء وأرشفة فئة «${cat.name}» عن اللاعبين.`,
+              "success"
+            );
+          } catch (err) {
+            toggleBtn.disabled = false;
+            showToast((err && err.message) || "تعذّر تحديث حالة الفئة.", "error");
+          }
+        });
+      }
+
+      const editBtn = row.querySelector("[data-ov-edit-cat]");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => {
+          const studio = window.AlMaidanAdminQuestionStudio;
+          if (studio && typeof studio.openCategoryForEdit === "function") {
+            studio.openCategoryForEdit(cat.id, { gameId: "seen-jeem" });
+          } else if (studio && typeof studio.open === "function") {
+            studio.open({ gameId: "seen-jeem", categoryId: cat.id });
+          } else if (window.AlMaidanCommunityAdminPage && typeof window.AlMaidanCommunityAdminPage.open === "function") {
+            window.AlMaidanCommunityAdminPage.open({ tab: "official", focusCategoryId: cat.id });
+          }
+        });
+      }
+
       dom.bankCategoriesOverview.appendChild(row);
     });
   }
@@ -4518,8 +4710,15 @@
     const modal = dom.bankManagerModal;
     if (!modal) return;
 
+    const allManageable = getAllAdminManageableCategories();
+    const publishedCats = state.allCategories.filter((c) => c && c._isVirtualAggregate !== true);
+    const archivedOrHidden = allManageable.filter((c) => c.effectiveStatus === "archived" || c.effectiveStatus === "draft");
     const totalCats = state.allCategories.length;
     const totalQuestions = state.allCategories.reduce(
+      (s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0),
+      0
+    );
+    const allManageableQuestions = allManageable.reduce(
       (s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0),
       0
     );
@@ -4535,12 +4734,94 @@
     const elReps = document.getElementById("admin-kpi-reports");
     const elRepsCard = document.getElementById("admin-kpi-reports-card");
 
-    if (elCats) elCats.textContent = String(totalCats);
-    if (elQs) elQs.textContent = String(totalQuestions);
+    if (elCats) {
+      elCats.textContent =
+        archivedOrHidden.length > 0 && publishedCats.length === 0
+          ? `0 / ${allManageable.length}`
+          : String(totalCats);
+    }
+    if (elQs) {
+      elQs.textContent = String(totalQuestions > 0 ? totalQuestions : allManageableQuestions);
+    }
     if (elU50) elU50.textContent = String(under50Count);
     if (elU50Card) elU50Card.classList.toggle("is-warn", under50Count > 0);
     if (elReps) elReps.textContent = String(reportsCount);
     if (elRepsCard) elRepsCard.classList.toggle("is-alert", reportsCount > 0);
+
+    // شريط استعادة فوري داخل تبويب «نظرة عامة» عند وجود فئات مؤرشفة/مخفية
+    const recoverySlot = document.getElementById("admin-overview-recovery-slot");
+    if (recoverySlot) {
+      if (isAdminAllowed() && archivedOrHidden.length > 0) {
+        const isEmergency = publishedCats.length === 0;
+        recoverySlot.hidden = false;
+        recoverySlot.innerHTML = `
+          <div class="admin-action-banner ${isEmergency ? "is-danger-recovery" : "is-recovery-banner"}" style="margin-bottom:14px;">
+            <div>
+              <strong>${
+                isEmergency
+                  ? `🚨 تنبيه: جميع فئات التحدي الثقافي (${archivedOrHidden.length} فئة) في حالة «مؤرشفة/مخفية» حالياً (منشورة: 0)`
+                  : `📦 توجد ${archivedOrHidden.length} فئة مؤرشفة/مخفية من أصل ${allManageable.length} فئة في التحدي الثقافي`
+              }</strong>
+              <p class="platform-muted-note" style="margin:4px 0 0;">
+                جميع الـ <strong>${allManageableQuestions.toLocaleString("ar-EG")}</strong> سؤالاً محفوظة وسليمة تماماً — اضغط الزر لإعادة نشر جميع الفئات فوراً في Firebase والكاش المحلي.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-ov-restore-all-cats" class="btn ${isEmergency ? "btn-primary" : "btn-steal-win"} btn-sm">
+                ♻️ إظهار ونشر جميع الفئات (${archivedOrHidden.length})
+              </button>
+              <button type="button" id="btn-ov-open-cat-controls" class="btn btn-secondary btn-sm">
+                🎛️ التحكم بالفئات
+              </button>
+            </div>
+          </div>
+        `;
+        const restoreBtn = recoverySlot.querySelector("#btn-ov-restore-all-cats");
+        if (restoreBtn) {
+          restoreBtn.addEventListener("click", async () => {
+            const p = window.AlMaidanPlatform;
+            if (!p || typeof p.restoreAllArchivedCategories !== "function") return;
+            const ok = window.confirm(
+              `هل تريد إظهار ونشر جميع الفئات المؤرشفة/المخفية (${archivedOrHidden.length} فئة) وإعادتها إلى «منشورة» في Firebase والكاش المحلي فوراً بدون المساس بأي سؤال؟`
+            );
+            if (!ok) return;
+            restoreBtn.disabled = true;
+            restoreBtn.textContent = "⏳ جاري استعادة الفئات...";
+            try {
+              const res = await p.restoreAllArchivedCategories({
+                gameMode: "jeopardy",
+                catalog: allManageable,
+                includeDrafts: true
+              });
+              showToast(`✅ تمت استعادة ونشر ${res.restoredCount} فئة في التحدي الثقافي بنجاح!`, "success");
+              rebuildMergedCategories();
+              renderSetupScreen();
+              renderBankManagerModal();
+              if (window.AlMaidanAdminDashboard && typeof window.AlMaidanAdminDashboard._render === "function") {
+                window.AlMaidanAdminDashboard._render();
+              }
+            } catch (err) {
+              restoreBtn.disabled = false;
+              restoreBtn.textContent = `♻️ إظهار ونشر جميع الفئات (${archivedOrHidden.length})`;
+              showToast((err && err.message) || "تعذّر استعادة الفئات.", "error");
+            }
+          });
+        }
+        const openCtrlBtn = recoverySlot.querySelector("#btn-ov-open-cat-controls");
+        if (openCtrlBtn) {
+          openCtrlBtn.addEventListener("click", () => {
+            switchBankAdminTab("controls");
+            setTimeout(() => {
+              const panel = document.getElementById("admin-cat-visibility-panel");
+              if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, 80);
+          });
+        }
+      } else {
+        recoverySlot.hidden = true;
+        recoverySlot.innerHTML = "";
+      }
+    }
   }
 
   function renderBankManagerModal() {
@@ -18847,16 +19128,33 @@
 
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
-      window.AlMaidanPlatform.on("siteSettings", (st) => applyRemoteSiteSettings(st));
-      window.AlMaidanPlatform.on("bankVersion", (info) => {
-        if (!info || !info.updated) return;
+      const refreshAllUiForBankChange = () => {
         rebuildMergedCategories();
         if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
           renderSetupScreen();
         }
         if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
           renderBankManagerModal();
+          if (window.AlMaidanAdminDashboard && typeof window.AlMaidanAdminDashboard._render === "function") {
+            try {
+              window.AlMaidanAdminDashboard._render();
+            } catch (_e) {}
+          }
         }
+      };
+      window.AlMaidanPlatform.on("siteSettings", (st) => {
+        applyRemoteSiteSettings(st);
+        if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
+          renderBankCategoriesOverview();
+          updateAdminWorkspaceOverview();
+        }
+      });
+      window.AlMaidanPlatform.on("liveOverrides", () => {
+        refreshAllUiForBankChange();
+      });
+      window.AlMaidanPlatform.on("bankVersion", (info) => {
+        if (!info || !info.updated) return;
+        refreshAllUiForBankChange();
         if (info.notifyPlayer) {
           showToast("✨ تم تحديث بنك الأسئلة تلقائياً بأحدث التعديلات والإضافات!", "success");
         }

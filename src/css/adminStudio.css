@@ -1296,3 +1296,38 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* شريط التحديد الجماعي ومربع تحديد البطاقة في استوديو الأسئلة */
+.aqs-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.aqs-cat-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.aqs-cat-select-chk {
+  width: 17px;
+  height: 17px;
+  accent-color: #22d3ee;
+  cursor: pointer;
+}
+
+.aqs-cat-card.is-selected {
+  border-color: rgba(34, 211, 238, 0.65);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35);
+}

@@ -238,6 +238,43 @@
     return payload;
   }
 
+  /**
+   * تحديد حالة الفئة بشكل موحّد وآمن:
+   * - الحالة الافتراضية لأي فئة غير محددة الحالة (undefined / null / غياب الحقول) هي «published» (منشورة وظاهرة).
+   * - لا تُعتبر أي فئة «archived» إلا إذا كانت مؤرشفة صراحةً (archived === true أو status === "archived").
+   */
+  function resolveCategoryStatus(rawObj, fallbackObj = null) {
+    const src = rawObj && typeof rawObj === "object" ? rawObj : null;
+    const fb = fallbackObj && typeof fallbackObj === "object" ? fallbackObj : null;
+
+    const readExplicitStatus = (obj) => {
+      if (!obj) return null;
+      const st = typeof obj.status === "string" ? obj.status.trim().toLowerCase() : "";
+      if (obj.archived === true || st === "archived") {
+        return { status: "archived", isActive: false, archived: true };
+      }
+      if (obj.archived === false && obj.isActive !== false && st !== "draft") {
+        return { status: "published", isActive: true, archived: false };
+      }
+      if (st === "published") {
+        return { status: "published", isActive: true, archived: false };
+      }
+      if (st === "draft" || obj.isActive === false) {
+        return { status: "draft", isActive: false, archived: false };
+      }
+      if (obj.isActive === true) {
+        return { status: "published", isActive: true, archived: false };
+      }
+      return null;
+    };
+
+    const primary = readExplicitStatus(src);
+    if (primary) return primary;
+    const secondary = readExplicitStatus(fb);
+    if (secondary) return secondary;
+    return { status: "published", isActive: true, archived: false };
+  }
+
   function formatFirebaseSyncError(err) {
     const code = String((err && err.code) || "").toUpperCase();
     const msg = String((err && err.message) || "");
@@ -3057,30 +3094,57 @@
       const safeId = sanitizeOverrideKey(rawId);
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
       const prev = this.getAdminCategoryOverride(rawId) || {};
+      const safeData = data && typeof data === "object" ? data : {};
+
+      // تحديد الحالة النهائية بدقة: إظهار/نشر الفئة (isActive: true أو archived: false أو status: "published") يلغي الأرشفة فوراً
+      const rawStatus = typeof safeData.status === "string" ? safeData.status.trim().toLowerCase() : "";
+      let nextArchived = false;
+      let nextIsActive = true;
+      if (safeData.archived === true || rawStatus === "archived") {
+        nextArchived = true;
+        nextIsActive = false;
+      } else if (safeData.archived === false || rawStatus === "published") {
+        nextArchived = false;
+        nextIsActive = safeData.isActive === false ? false : true;
+      } else if (rawStatus === "draft") {
+        nextArchived = false;
+        nextIsActive = false;
+      } else if (safeData.isActive === true) {
+        nextArchived = false;
+        nextIsActive = true;
+      } else if (safeData.isActive === false) {
+        nextArchived = false;
+        nextIsActive = false;
+      } else {
+        const resolvedPrev = resolveCategoryStatus(prev);
+        nextArchived = resolvedPrev.archived;
+        nextIsActive = resolvedPrev.isActive;
+      }
+
       const payload = {
         categoryId: rawId,
-        gameMode: String(data.gameMode !== undefined ? data.gameMode : prev.gameMode || "jeopardy").trim(),
-        name: String(data.name !== undefined ? data.name : prev.name || "").trim().slice(0, 90),
-        description: String(data.description !== undefined ? data.description : prev.description || "").trim().slice(0, 240),
-        icon: String(data.icon !== undefined ? data.icon : prev.icon || "").trim().slice(0, 8),
-        color: String(data.color !== undefined ? data.color : prev.color || "").trim().slice(0, 24),
-        groupId: String(data.groupId !== undefined ? data.groupId : prev.groupId || "").trim().slice(0, 60),
-        coverPhoto: String(data.coverPhoto !== undefined ? data.coverPhoto : prev.coverPhoto || "").trim(),
-        isActive: data.isActive !== undefined ? data.isActive !== false : prev.isActive !== false,
+        gameMode: String(safeData.gameMode !== undefined ? safeData.gameMode : prev.gameMode || "jeopardy").trim(),
+        name: String(safeData.name !== undefined ? safeData.name : prev.name || "").trim().slice(0, 90),
+        description: String(safeData.description !== undefined ? safeData.description : prev.description || "").trim().slice(0, 240),
+        icon: String(safeData.icon !== undefined ? safeData.icon : prev.icon || "").trim().slice(0, 8),
+        color: String(safeData.color !== undefined ? safeData.color : prev.color || "").trim().slice(0, 24),
+        groupId: String(safeData.groupId !== undefined ? safeData.groupId : prev.groupId || "").trim().slice(0, 60),
+        coverPhoto: String(safeData.coverPhoto !== undefined ? safeData.coverPhoto : prev.coverPhoto || "").trim(),
+        isActive: nextIsActive,
         updatedAt: Date.now()
       };
-      if (data.archived === true || (data.archived === undefined && prev.archived === true)) {
+      if (nextArchived) {
         payload.archived = true;
         payload.isActive = false;
       }
-      if (data._isNewCategory === true || prev._isNewCategory === true) {
+      if (safeData._isNewCategory === true || prev._isNewCategory === true) {
         payload._isNewCategory = true;
       }
-      const rawVisualType = data.visualType !== undefined ? data.visualType : prev.visualType;
+      const rawVisualType = safeData.visualType !== undefined ? safeData.visualType : prev.visualType;
       if (typeof rawVisualType === "string" && rawVisualType.trim() && rawVisualType.trim() !== "normal") {
         payload.visualType = rawVisualType.trim().toLowerCase();
       }
-      const rawSortOrder = data.sortOrder !== undefined ? data.sortOrder : prev.sortOrder;
+      const rawSortOrder = safeData.sortOrder !== undefined ? safeData.sortOrder : prev.sortOrder;
       if (rawSortOrder !== undefined && rawSortOrder !== null && rawSortOrder !== "" && Number.isFinite(Number(rawSortOrder))) {
         payload.sortOrder = Math.round(Number(rawSortOrder));
       }
@@ -3091,6 +3155,24 @@
       }
       this.adminCategoryOverrides = { ...(this.adminCategoryOverrides || {}), [safeId]: payload };
       this._saveCachedLiveOverrides();
+
+      // إذا أُعيد نشر الفئة، ننظّف أي إخفاء قديم عالق لها في config/siteSettings/categoryOverrides
+      if (payload.isActive === true && !payload.archived) {
+        const siteCatOv = this.siteSettings && this.siteSettings.categoryOverrides ? this.siteSettings.categoryOverrides : {};
+        if (siteCatOv[rawId] === "hidden" || siteCatOv[safeId] === "hidden") {
+          const nextSiteOv = { ...siteCatOv };
+          delete nextSiteOv[rawId];
+          delete nextSiteOv[safeId];
+          delete nextSiteOv[sanitizeKey(rawId)];
+          try {
+            await this.saveSiteSettings({ categoryOverrides: nextSiteOv });
+          } catch (_e) {}
+        }
+      }
+
+      // مزامنة حالة الفئة في النسخة المحلية (إن كانت مفعّلة) دون المساس بأي سؤال
+      await this._syncLocalBankCategoryStatuses({ [rawId]: { isActive: payload.isActive, archived: Boolean(payload.archived) } }).catch(() => {});
+
       if (bumpVersion) {
         try {
           await this.bumpBankVersion();
@@ -3101,6 +3183,11 @@
           } catch (_err) {}
         }
       }
+      this._emit("liveOverrides", {
+        categoryOverrides: this.adminCategoryOverrides,
+        questionOverrides: this.adminQuestionOverrides,
+        bankVersion: this.bankVersion
+      });
       if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
         try {
           window.SeenJeemCategoryBrowser.clearCoverCache();
@@ -3110,6 +3197,241 @@
         window.SeenJeemHostBridge.refreshCustomPacks();
       }
       return { ok: true, payload };
+    }
+
+    async _syncLocalBankCategoryStatuses(statusByCatId = {}) {
+      const lbs = window.AlMaidanLocalBankStore;
+      if (!lbs || typeof lbs.getCategories !== "function" || typeof lbs.saveBank !== "function") return false;
+      const keys = Object.keys(statusByCatId || {});
+      if (keys.length === 0) return false;
+      const cats = lbs.getCategories();
+      if (!Array.isArray(cats) || cats.length === 0) return false;
+      let changed = false;
+      const nextCats = cats.map((cat) => {
+        if (!cat || !cat.id) return cat;
+        const st = statusByCatId[String(cat.id).trim()];
+        if (!st) return cat;
+        const desiredActive = st.archived ? false : st.isActive !== false;
+        const currentActive = cat.isActive !== false && cat.archived !== true;
+        if (currentActive === desiredActive && Boolean(cat.archived) === Boolean(st.archived)) return cat;
+        changed = true;
+        const updated = { ...cat };
+        if (desiredActive) {
+          delete updated.isActive;
+          delete updated.archived;
+        } else {
+          updated.isActive = false;
+          if (st.archived) updated.archived = true;
+          else delete updated.archived;
+        }
+        return updated;
+      });
+      if (!changed) return false;
+      try {
+        await lbs.saveBank(nextCats, { source: "status-sync" });
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    /**
+     * تحديث حالة مجموعة فئات دفعة واحدة (إظهار/نشر أو أرشفة/إخفاء أو مسودة) في Firebase + IndexedDB + النسخة المحلية
+     * بدون حذف أو تعديل أي سؤال من admin/questionOverrides.
+     */
+    async batchUpdateCategoryStatuses(entries = [], { bumpVersion = true, onProgress = null } = {}) {
+      this._assertAdmin();
+      const list = Array.isArray(entries) ? entries.filter((e) => e && e.categoryId) : [];
+      if (list.length === 0) {
+        return { ok: true, updatedCount: 0, noChanges: true };
+      }
+
+      const now = Date.now();
+      const categoryUpdates = {};
+      const statusMapForLocal = {};
+      const publishIdsToUnhideInSite = [];
+
+      list.forEach((entry) => {
+        const rawId = String(entry.categoryId || "").trim();
+        if (!rawId) return;
+        const safeId = sanitizeOverrideKey(rawId);
+        const prev = this.getAdminCategoryOverride(rawId) || {};
+        const desired = String(entry.status || "published").trim().toLowerCase();
+        const isArchived = desired === "archived";
+        const isDraft = desired === "draft";
+        const isActive = !isArchived && !isDraft;
+
+        const payload = {
+          categoryId: rawId,
+          gameMode: String(entry.gameMode !== undefined ? entry.gameMode : prev.gameMode || "jeopardy").trim(),
+          name: String(entry.name !== undefined && entry.name !== "" ? entry.name : prev.name || rawId).trim().slice(0, 90),
+          description: String(entry.description !== undefined ? entry.description : prev.description || "").trim().slice(0, 240),
+          icon: String(entry.icon !== undefined && entry.icon !== "" ? entry.icon : prev.icon || "🎯").trim().slice(0, 8),
+          color: String(entry.color !== undefined && entry.color !== "" ? entry.color : prev.color || "#06b6d4").trim().slice(0, 24),
+          groupId: String(entry.groupId !== undefined && entry.groupId !== "" ? entry.groupId : prev.groupId || "general-misc").trim().slice(0, 60),
+          coverPhoto: String(entry.coverPhoto !== undefined ? entry.coverPhoto : prev.coverPhoto || "").trim(),
+          isActive,
+          updatedAt: now
+        };
+        if (isArchived) {
+          payload.archived = true;
+          payload.isActive = false;
+        }
+        if (entry._isNewCategory === true || prev._isNewCategory === true) {
+          payload._isNewCategory = true;
+        }
+        const rawVisualType = entry.visualType !== undefined ? entry.visualType : prev.visualType;
+        if (typeof rawVisualType === "string" && rawVisualType.trim() && rawVisualType.trim() !== "normal") {
+          payload.visualType = rawVisualType.trim().toLowerCase();
+        }
+        const rawSortOrder = entry.sortOrder !== undefined ? entry.sortOrder : prev.sortOrder;
+        if (rawSortOrder !== undefined && rawSortOrder !== null && rawSortOrder !== "" && Number.isFinite(Number(rawSortOrder))) {
+          payload.sortOrder = Math.round(Number(rawSortOrder));
+        }
+
+        categoryUpdates[safeId] = payload;
+        statusMapForLocal[rawId] = { isActive: payload.isActive, archived: Boolean(payload.archived) };
+        if (isActive) publishIdsToUnhideInSite.push(rawId);
+      });
+
+      const updatedCount = Object.keys(categoryUpdates).length;
+      if (updatedCount === 0) {
+        return { ok: true, updatedCount: 0, noChanges: true };
+      }
+
+      const res = await this.publishSmartBankDiff(
+        {
+          categoryUpdates,
+          questionUpdates: {},
+          summary: { categories: updatedCount, questions: 0 }
+        },
+        {
+          batchSize: 75,
+          onProgress,
+          forceBumpVersion: Boolean(bumpVersion)
+        }
+      );
+
+      // تنظيف أي إخفاء عالق في config/siteSettings/categoryOverrides للفئات المعاد نشرها
+      if (publishIdsToUnhideInSite.length > 0 && this.siteSettings && this.siteSettings.categoryOverrides) {
+        const siteOv = { ...this.siteSettings.categoryOverrides };
+        let siteChanged = false;
+        publishIdsToUnhideInSite.forEach((cid) => {
+          const sk = sanitizeOverrideKey(cid);
+          const shortK = sanitizeKey(cid);
+          if (siteOv[cid] === "hidden") { delete siteOv[cid]; siteChanged = true; }
+          if (siteOv[sk] === "hidden") { delete siteOv[sk]; siteChanged = true; }
+          if (siteOv[shortK] === "hidden") { delete siteOv[shortK]; siteChanged = true; }
+        });
+        if (siteChanged) {
+          try {
+            await this.saveSiteSettings({ categoryOverrides: siteOv });
+          } catch (_e) {}
+        }
+      }
+
+      await this._syncLocalBankCategoryStatuses(statusMapForLocal).catch(() => {});
+
+      return {
+        ...res,
+        ok: true,
+        updatedCount
+      };
+    }
+
+    /**
+     * استعادة وإظهار جميع الفئات المؤرشفة/المخفية للعبة محددة (الافتراضي: التحدي الثقافي jeopardy)
+     * فوراً في Firebase + IndexedDB + النسخة المحلية بدون تعديل أو حذف أي سؤال.
+     */
+    async restoreAllArchivedCategories({ gameMode = "jeopardy", catalog = [], includeDrafts = true, onProgress = null } = {}) {
+      this._assertAdmin();
+      const sharedJeopardyModes = new Set(["", "jeopardy", "seen-jeem", "blitz", "lightning", "charades", "tournament", "quiz_race", "audio_challenge"]);
+      const modeLower = String(gameMode || "jeopardy").trim().toLowerCase();
+      const matchesMode = (m) => {
+        const ml = String(m || "").trim().toLowerCase();
+        if (modeLower === "all") return true;
+        if (modeLower === "jeopardy" || modeLower === "seen-jeem") return sharedJeopardyModes.has(ml);
+        return ml === modeLower;
+      };
+
+      const toRestoreById = new Map();
+
+      // 1) جميع الفئات المؤرشفة أو غير النشطة في admin/categoryOverrides
+      const rawMap = this.adminCategoryOverrides || {};
+      Object.keys(rawMap).forEach((k) => {
+        const ov = rawMap[k];
+        if (!ov || typeof ov !== "object") return;
+        if (!matchesMode(ov.gameMode)) return;
+        const st = resolveCategoryStatus(ov);
+        if (st.archived || (includeDrafts && !st.isActive)) {
+          const cid = String(ov.categoryId || k).trim();
+          if (!cid) return;
+          toRestoreById.set(cid, {
+            categoryId: cid,
+            status: "published",
+            gameMode: ov.gameMode || (modeLower === "all" ? "jeopardy" : modeLower),
+            name: ov.name || cid,
+            description: ov.description || "",
+            icon: ov.icon || "🎯",
+            color: ov.color || "#06b6d4",
+            groupId: ov.groupId || "general-misc",
+            coverPhoto: ov.coverPhoto || "",
+            visualType: ov.visualType,
+            sortOrder: ov.sortOrder,
+            _isNewCategory: ov._isNewCategory === true
+          });
+        }
+      });
+
+      // 2) أي فئة إضافية من الكتالوج المحلي/الموحّد حالتها archived أو غير نشطة أو مخفية في siteSettings
+      const siteCatOv = (this.siteSettings && this.siteSettings.categoryOverrides) || {};
+      (Array.isArray(catalog) ? catalog : []).forEach((cat) => {
+        if (!cat || !cat.id) return;
+        const cid = String(cat.id).trim();
+        const st = resolveCategoryStatus(cat);
+        const siteHidden = siteCatOv[cid] === "hidden";
+        if (st.archived || (includeDrafts && !st.isActive) || siteHidden) {
+          if (!toRestoreById.has(cid)) {
+            toRestoreById.set(cid, {
+              categoryId: cid,
+              status: "published",
+              gameMode: cat.gameMode || (modeLower === "all" ? "jeopardy" : modeLower),
+              name: cat.name || cid,
+              description: cat.description || "",
+              icon: cat.icon || "🎯",
+              color: cat.color || "#06b6d4",
+              groupId: cat.group || cat.groupId || "general-misc",
+              coverPhoto: cat.coverPhoto || "",
+              visualType: cat.visualType,
+              sortOrder: cat.sortOrder,
+              _isNewCategory: cat._isBaseCategory === false
+            });
+          }
+        }
+      });
+
+      const entries = Array.from(toRestoreById.values());
+      if (entries.length === 0) {
+        // تحقق إن كانت هناك فئات مخفية فقط في siteSettings.categoryOverrides
+        const hiddenSiteKeys = Object.keys(siteCatOv).filter((k) => siteCatOv[k] === "hidden");
+        if (hiddenSiteKeys.length > 0) {
+          const nextSiteOv = { ...siteCatOv };
+          hiddenSiteKeys.forEach((k) => delete nextSiteOv[k]);
+          await this.saveSiteSettings({ categoryOverrides: nextSiteOv });
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+            window.SeenJeemHostBridge.refreshCustomPacks();
+          }
+          return { ok: true, restoredCount: hiddenSiteKeys.length, bankVersion: this.bankVersion || 0 };
+        }
+        return { ok: true, restoredCount: 0, noChanges: true, bankVersion: this.bankVersion || 0 };
+      }
+
+      const res = await this.batchUpdateCategoryStatuses(entries, { bumpVersion: true, onProgress });
+      return {
+        ...res,
+        ok: true,
+        restoredCount: entries.length
+      };
     }
 
     async saveAdminPerQuestionOverride(questionObj, { bumpVersion = true, action = "updated" } = {}) {
@@ -3228,6 +3550,11 @@
       try {
         await this.bumpBankVersion();
       } catch (_err) {}
+      this._emit("liveOverrides", {
+        categoryOverrides: this.adminCategoryOverrides,
+        questionOverrides: this.adminQuestionOverrides,
+        bankVersion: this.bankVersion
+      });
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
       }
@@ -3400,6 +3727,7 @@
     normalizeCategoryForDiff,
     buildFirebaseSafeQuestionPayload,
     computeSmartBankFirebaseDiff,
+    resolveCategoryStatus,
     formatFirebaseSyncError
   };
 })();

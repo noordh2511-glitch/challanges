@@ -292,6 +292,8 @@
       this._catGroupFilter = "all"; // all | <groupId>
       this._collapsedGroups = new Set();
       this._selectedCatId = "";
+      this._selectedCatIds = new Set();
+      this._importArchiveMissing = false;
 
       // حالة المستوى 3 (إدارة أسئلة/عناصر الفئة)
       this._activeTab = "browser"; // browser | builder | import
@@ -445,6 +447,36 @@
 
       this._render();
       this._scrollTop();
+      return true;
+    }
+
+    openCategoryForEdit(categoryId, { gameId = "seen-jeem", openMetaModal = false, tab = "browser" } = {}) {
+      const cid = String(categoryId || "").trim();
+      if (!cid) return this.open({ gameId });
+      const ok = this.open({ gameId, categoryId: cid, tab });
+      if (!ok) return false;
+      if (openMetaModal) {
+        const cat = this._catalog.find((c) => c.id === cid);
+        if (cat) {
+          this._catModal = {
+            mode: "edit",
+            data: {
+              id: cat.id,
+              name: cat.name,
+              icon: cat.icon || "🎯",
+              color: cat.color || "#06b6d4",
+              description: cat.description || "",
+              groupId: this._getEffectiveGroupId(cat),
+              coverPhoto: cat.coverPhoto || "",
+              visualType: cat.visualType || "",
+              isActive: cat.isActive !== false && !cat.archived,
+              archived: cat.archived === true,
+              sortOrder: cat.sortOrder
+            }
+          };
+          this._render();
+        }
+      }
       return true;
     }
 
@@ -673,6 +705,7 @@
       this._importAnalysis = null;
       this._importMode = "merge";
       this._importReplaceConfirmed = false;
+      this._importArchiveMissing = false;
       this._importProgress = null;
       if (!skipRender) this._render();
     }
@@ -715,17 +748,35 @@
       if (!ad) return;
       const a = this._importAnalysis;
       const isReplace = this._importMode === "replace";
+      const archiveMissing = isReplace && (!a.isPartialFile || this._importArchiveMissing === true);
 
       if (isReplace) {
         if (!this._importReplaceConfirmed) {
-          this._setBanner("warning", "يرجى تفعيل مربع تأكيد الاستبدال الكامل أولاً.");
+          this._setBanner("warning", "يرجى تفعيل مربع تأكيد الاستبدال أولاً.");
           this._render();
           return;
         }
-        const ok = window.confirm(
-          `⚠️ تحذير: اخترت «استبدال كامل للبنك» للعبة «${a.gameName}».\nسيتم أرشفة ${a.replaceRemovedCategories.length} فئة وإزالة ${a.replaceRemovedItems.length} عنصر غير موجودة في الملف.\nهل أنت متأكد تماماً؟`
-        );
-        if (!ok) return;
+        if (archiveMissing && a.replaceRemovedCategories.length > 0) {
+          const ok = window.confirm(
+            `⚠️ تحذير خطير: اخترت أرشفة ${a.replaceRemovedCategories.length} فئة غير موجودة في الملف المرفوع للعبة «${a.gameName}»!\n(الملف المرفوع يحتوي على ${a.totalIncomingCategories} فئة فقط من أصل ${a.totalCurrentCategories || a.replaceRemovedCategories.length} فئة).\nهل أنت متأكد تماماً؟`
+          );
+          if (!ok) return;
+          if (a.isDangerousMassArchive) {
+            const typed = window.prompt(
+              `🔒 تأكيد مضاعف لمنع أرشفة جميع فئات اللعبة بالخطأ:\nاكتب كلمة «أرشفة» لتأكيد أرشفة ${a.replaceRemovedCategories.length} فئة:`
+            );
+            if (String(typed || "").trim() !== "أرشفة") {
+              this._setBanner("info", "🛡️ تم إلغاء الأرشفة الجماعية — لحماية الفئات استخدم وضع «الدمج الذكي» أو أوقف خيار أرشفة بقية الفئات.");
+              this._render();
+              return;
+            }
+          }
+        } else {
+          const ok = window.confirm(
+            `⚠️ تأكيد استبدال أسئلة الفئات المرفوعة (${a.totalIncomingCategories} فئة) وحذف ${a.replaceRemovedItems.length} عنصر غير موجود داخلها فقط (دون أرشفة بقية فئات اللعبة). هل تريد المتابعة؟`
+          );
+          if (!ok) return;
+        }
       }
 
       // الاحتفاظ بأرقام الملخص النهائية فقط قبل تفريغ المراجع الثقيلة من الذاكرة
@@ -744,7 +795,7 @@
         a.updatedCategories.length +
         addedCount +
         updatedCount +
-        (isReplace ? a.replaceRemovedCategories.length + a.replaceRemovedItems.length : 0);
+        (isReplace ? (archiveMissing ? a.replaceRemovedCategories.length : 0) + a.replaceRemovedItems.length : 0);
 
       if (totalChanges === 0) {
         this._setBanner("info", "✅ الملف مطابق تماماً للبيانات الحالية — لا توجد أي تعديلات جديدة للرفع.");
@@ -762,6 +813,7 @@
       try {
         await ad.executeGameSmartImport(this._activeGameId, a, {
           mode: isReplace ? "replace" : "merge",
+          archiveMissingCategories: archiveMissing,
           skipHostRefresh: true,
           onBeforeBumpVersion: () => {
             // تفريغ جميع المراجع الثقيلة ومصفوفات الـ diff من الذاكرة قبل تحديث config/bankVersion
@@ -1630,6 +1682,160 @@
       this._render();
     }
 
+    _confirmStudioMassArchive(targetIds) {
+      const targetSet = new Set(targetIds);
+      const published = this._catalog.filter((c) => c && c.isActive && !c.archived);
+      const remaining = published.filter((c) => !targetSet.has(c.id));
+      if (published.length > 0 && remaining.length === 0) {
+        const c1 = window.confirm(
+          `⚠️ تحذير شديد: هذا الإجراء سيؤدي إلى أرشفة وإخفاء جميع الفئات المنشورة (${published.length} فئة) ولن تبقى أي فئة ظاهرة للاعبين!\nهل تريد المتابعة حقاً؟`
+        );
+        if (!c1) return false;
+        const typed = window.prompt("🔒 تأكيد مضاعف لمنع إخفاء جميع الفئات بالخطأ:\nاكتب كلمة «تأكيد» للمتابعة:");
+        return String(typed || "").trim() === "تأكيد";
+      }
+      return true;
+    }
+
+    async _quickToggleCategoryVisibility(catId) {
+      if (!isAdmin() || !catId) return;
+      const cat = this._catalog.find((c) => c.id === catId);
+      if (!cat) return;
+      const game = this._getActiveGame();
+      const currentlyVisible = Boolean(cat.isActive && !cat.archived);
+      const nextStatus = currentlyVisible ? "archived" : "published";
+      if (nextStatus === "archived" && !this._confirmStudioMassArchive([catId])) return;
+
+      const platform = window.AlMaidanPlatform;
+      this._syncState = "saving";
+      this._render();
+      try {
+        await platform.saveAdminCategoryOverride(
+          catId,
+          {
+            gameMode: game.firebaseMode,
+            name: cat.name,
+            description: cat.description || "",
+            icon: cat.icon || game.icon || "🎯",
+            color: cat.color || game.color || "#06b6d4",
+            groupId: cat.group || game.firebaseMode,
+            coverPhoto: cat.coverPhoto || "",
+            visualType: cat.visualType || "",
+            status: nextStatus,
+            isActive: nextStatus === "published",
+            archived: nextStatus === "archived",
+            sortOrder: cat.sortOrder
+          },
+          { bumpVersion: true }
+        );
+        this._syncState = "idle";
+        this._reloadActiveData();
+        this._setBanner(
+          "success",
+          nextStatus === "published"
+            ? `🟢 تم إظهار ونشر فئة «${cat.name}» في اللعبة فوراً.`
+            : `📦 تم إخفاء وأرشفة فئة «${cat.name}» عن اللاعبين (تبقى قابلة للتعديل هنا).`
+        );
+        showToast(nextStatus === "published" ? "🟢 تم إظهار الفئة للاعبين" : "📦 تم إخفاء/أرشفة الفئة", "success");
+      } catch (err) {
+        this._syncState = "error";
+        this._setBanner("error", err && err.message ? err.message : "فشل تحديث حالة الفئة.");
+      }
+      this._render();
+    }
+
+    async _restoreAllArchivedInGame() {
+      if (!isAdmin()) return;
+      const game = this._getActiveGame();
+      const platform = window.AlMaidanPlatform;
+      if (!platform || typeof platform.restoreAllArchivedCategories !== "function") return;
+      const nonPub = this._catalog.filter((c) => c && (c.archived || !c.isActive));
+      if (nonPub.length === 0) {
+        this._setBanner("info", "✅ جميع فئات هذه اللعبة منشورة وظاهرة بالفعل.");
+        this._render();
+        return;
+      }
+      const ok = window.confirm(
+        `هل تريد إظهار ونشر جميع الفئات المؤرشفة/المخفية (${nonPub.length} فئة) في «${game.name}» فوراً في Firebase والكاش المحلي بدون حذف أو تعديل أي سؤال؟`
+      );
+      if (!ok) return;
+
+      this._syncState = "saving";
+      this._setBanner("info", `⏳ جاري استعادة ونشر ${nonPub.length} فئة في Firebase...`);
+      this._render();
+      try {
+        const res = await platform.restoreAllArchivedCategories({
+          gameMode: game.firebaseMode,
+          catalog: this._catalog,
+          includeDrafts: true
+        });
+        this._selectedCatIds.clear();
+        this._syncState = "idle";
+        this._reloadActiveData();
+        this._setBanner("success", `✅ تمت استعادة ونشر ${res.restoredCount} فئة في «${game.name}» فوراً بدون المساس بأي سؤال!`);
+        showToast(`✅ تم إظهار ونشر ${res.restoredCount} فئة بنجاح!`, "success");
+      } catch (err) {
+        this._syncState = "error";
+        this._setBanner("error", err && err.message ? err.message : "فشل استعادة الفئات.");
+      }
+      this._render();
+    }
+
+    async _bulkChangeSelectedCategories(targetStatus) {
+      if (!isAdmin() || this._selectedCatIds.size === 0) return;
+      const game = this._getActiveGame();
+      const platform = window.AlMaidanPlatform;
+      if (!platform || typeof platform.batchUpdateCategoryStatuses !== "function") return;
+      const byId = new Map(this._catalog.map((c) => [c.id, c]));
+      const ids = Array.from(this._selectedCatIds).filter((id) => byId.has(id));
+      if (ids.length === 0) return;
+
+      if (targetStatus === "archived") {
+        if (!this._confirmStudioMassArchive(ids)) return;
+        if (!window.confirm(`هل تريد إخفاء وأرشفة ${ids.length} فئة محددة عن شاشة اللاعبين؟`)) return;
+      } else {
+        if (!window.confirm(`هل تريد إظهار ونشر ${ids.length} فئة محددة للاعبين فوراً؟`)) return;
+      }
+
+      const entries = ids.map((id) => {
+        const c = byId.get(id);
+        return {
+          categoryId: c.id,
+          status: targetStatus,
+          gameMode: game.firebaseMode,
+          name: c.name,
+          description: c.description || "",
+          icon: c.icon || game.icon || "🎯",
+          color: c.color || game.color || "#06b6d4",
+          groupId: c.group || game.firebaseMode,
+          coverPhoto: c.coverPhoto || "",
+          visualType: c.visualType,
+          sortOrder: c.sortOrder,
+          _isNewCategory: !this._baseCatIds.has(c.id)
+        };
+      });
+
+      this._syncState = "saving";
+      this._render();
+      try {
+        const res = await platform.batchUpdateCategoryStatuses(entries, { bumpVersion: true });
+        this._selectedCatIds.clear();
+        this._syncState = "idle";
+        this._reloadActiveData();
+        this._setBanner(
+          "success",
+          targetStatus === "archived"
+            ? `📦 تم إخفاء وأرشفة ${res.updatedCount} فئة وحفظها في Firebase.`
+            : `✅ تم إظهار ونشر ${res.updatedCount} فئة في Firebase والكاش المحلي فوراً!`
+        );
+        showToast(targetStatus === "archived" ? `📦 تمت أرشفة ${res.updatedCount} فئة` : `✅ تم نشر ${res.updatedCount} فئة`, "success");
+      } catch (err) {
+        this._syncState = "error";
+        this._setBanner("error", err && err.message ? err.message : "فشل التحديث الجماعي للفئات.");
+      }
+      this._render();
+    }
+
     async _refreshFromFirebase() {
       const platform = window.AlMaidanPlatform;
       if (!platform || typeof platform.syncBankOverridesByVersion !== "function") return;
@@ -1892,6 +2098,14 @@
       const publishedCount = this._catalog.filter((c) => c.isActive && !c.archived).length;
       const draftCount = this._catalog.filter((c) => !c.isActive && !c.archived).length;
       const archivedCount = this._catalog.filter((c) => c.archived).length;
+      const nonPublishedCount = archivedCount + draftCount;
+      const visibleCatIdsInOrder = [];
+
+      // تنظيف المعرّفات المحددة غير الموجودة في الكتالوج الحالي
+      const knownIds = new Set(this._catalog.map((c) => c.id));
+      Array.from(this._selectedCatIds).forEach((id) => {
+        if (!knownIds.has(id)) this._selectedCatIds.delete(id);
+      });
 
       let groupFilterHtml = "";
       let bodyHtml = "";
@@ -1949,6 +2163,7 @@
 
             if ((normSearch || this._catStatusFilter !== "all") && this._catGroupFilter === "all" && cats.length === 0) return "";
             visibleCatsCount += cats.length;
+            cats.forEach((c) => visibleCatIdsInOrder.push(c.id));
             const isCollapsed = !normSearch && this._catGroupFilter === "all" && this._collapsedGroups.has(grp.id);
 
             return `
@@ -1978,6 +2193,7 @@
           return true;
         });
         visibleCatsCount = filtered.length;
+        filtered.forEach((c) => visibleCatIdsInOrder.push(c.id));
         bodyHtml =
           filtered.length > 0
             ? `<div class="aqs-cat-grid">${filtered.map((cat, idx) => this._renderCategoryCard(cat, idx, filtered.length, game)).join("")}</div>`
@@ -1992,7 +2208,43 @@
             })()
           : "";
 
+      const selectedCount = this._selectedCatIds.size;
+      const allArchivedEmergency = totalCats > 0 && publishedCount === 0 && nonPublishedCount > 0;
+      const studioRecoveryHtml =
+        nonPublishedCount > 0
+          ? `<div class="aqs-banner ${allArchivedEmergency ? "is-error" : "is-warning"}" style="margin:0 0 12px;">
+               <span>${
+                 allArchivedEmergency
+                   ? `🚨 جميع الفئات (${nonPublishedCount}) مؤرشفة/مخفية حالياً (منشورة: 0) — جميع الـ ${totalItems.toLocaleString("ar-EG")} ${escapeHtml(game.itemLabel)} سليمة ولم تُحذف!`
+                   : `📦 توجد ${archivedCount} فئة مؤرشفة${draftCount > 0 ? ` و ${draftCount} مسودة` : ""} — يمكنك استعادتها ونشرها دفعة واحدة أو تعديلها مباشرة.`
+               }</span>
+               <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-aqs-action="restore-all-archived" ${this._syncState === "saving" ? "disabled" : ""}>
+                 ♻️ إظهار ونشر جميع الفئات (${nonPublishedCount})
+               </button>
+             </div>`
+          : "";
+
+      const studioBulkBarHtml = `
+        <div class="aqs-bulk-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="select-visible-cats" data-visible-count="${visibleCatIdsInOrder.length}">
+              ☑️ تحديد المعروض (${visibleCatIdsInOrder.length})
+            </button>
+            ${selectedCount > 0 ? `<button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="clear-selected-cats">✕ إلغاء التحديد (${selectedCount})</button>` : ""}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-aqs-action="bulk-publish-cats" ${selectedCount === 0 || this._syncState === "saving" ? "disabled" : ""}>
+              ✅ إظهار/نشر المحددة (${selectedCount})
+            </button>
+            <button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="bulk-archive-cats" ${selectedCount === 0 || this._syncState === "saving" ? "disabled" : ""}>
+              📦 إخفاء/أرشفة المحددة (${selectedCount})
+            </button>
+          </div>
+        </div>
+      `;
+
       return `
+        ${studioRecoveryHtml}
         <section class="aqs-game-toolbar-card" style="--aqs-game-accent:${escapeHtml(game.color)};">
           <div class="aqs-game-toolbar-head">
             <div class="aqs-game-toolbar-title">
@@ -2025,6 +2277,7 @@
             </div>
           </div>
 
+          ${studioBulkBarHtml}
           ${groupFilterHtml}
         </section>
 
@@ -2084,9 +2337,15 @@
             </select>`
           : `<span class="aqs-hint-note" style="flex:1;">اضغط لفتح وإدارة العناصر</span>`;
 
+      const isSelected = this._selectedCatIds.has(cat.id);
+      const isVisible = Boolean(cat.isActive && !cat.archived);
+
       return `
-        <article class="aqs-cat-card${!cat.isActive ? " is-draft" : ""}" data-open-cat="${escapeHtml(cat.id)}">
+        <article class="aqs-cat-card${!cat.isActive ? " is-draft" : ""}${isSelected ? " is-selected" : ""}" data-open-cat="${escapeHtml(cat.id)}">
           <div class="aqs-cat-top">
+            <label class="aqs-cat-select-wrap" data-stop-prop="1" title="تحديد الفئة للإجراء الجماعي">
+              <input type="checkbox" class="aqs-cat-select-chk" data-select-cat="${escapeHtml(cat.id)}"${isSelected ? " checked" : ""} />
+            </label>
             <img class="aqs-cat-thumb" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" loading="lazy" onerror="this.src='${DEFAULT_COVER}'" />
             <div class="aqs-cat-info">
               <div class="aqs-cat-name-row">
@@ -2106,6 +2365,9 @@
 
           <div class="aqs-cat-quick-actions" data-stop-prop="1">
             ${moveSelectHtml}
+            <button type="button" class="aqs-btn aqs-btn-xs ${isVisible ? "aqs-btn-emerald" : "aqs-btn-gold"}" data-toggle-cat-vis="${escapeHtml(cat.id)}" title="${isVisible ? "إخفاء وأرشفة الفئة عن اللاعبين" : "إظهار ونشر الفئة للاعبين فوراً"}">
+              ${isVisible ? "🟢 ظاهرة" : "📦 مخفية"}
+            </button>
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="-1" title="لأعلى" ${idx === 0 ? "disabled" : ""}>↑</button>` : ""}
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="لأسفل" ${idx === totalInGroup - 1 ? "disabled" : ""}>↓</button>` : ""}
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>` : ""}
@@ -2133,7 +2395,7 @@
               <h2 class="aqs-cat-hero-title">
                 <span>${escapeHtml(cat.icon || game.icon || "🎯")}</span>
                 <span>${escapeHtml(cat.name)}</span>
-                <span class="aqs-badge ${cat.isActive ? "aqs-badge-pub" : "aqs-badge-draft"}">${cat.archived ? "مؤرشفة" : cat.isActive ? "منشورة" : "مسودة"}</span>
+                <span class="aqs-badge ${cat.archived ? "aqs-badge-archived" : cat.isActive ? "aqs-badge-pub" : "aqs-badge-draft"}">${cat.archived ? "مؤرشفة (مخفية عن اللاعبين)" : cat.isActive ? "منشورة" : "مسودة"}</span>
               </h2>
               <div class="aqs-cat-hero-stats">
                 <span>${game.icon} ${escapeHtml(game.shortName)}</span>
@@ -2145,6 +2407,9 @@
             </div>
           </div>
           <div class="aqs-cat-hero-actions">
+            <button type="button" class="aqs-btn ${cat.isActive && !cat.archived ? "aqs-btn-danger" : "aqs-btn-emerald"} aqs-btn-xs" data-toggle-cat-vis="${escapeHtml(cat.id)}">
+              ${cat.isActive && !cat.archived ? "📦 إخفاء/أرشفة الفئة" : "♻️ إظهار ونشر الفئة للاعبين"}
+            </button>
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة والغلاف</button>` : ""}
             <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-export-cat="${escapeHtml(cat.id)}">💾 تصدير هذه الفئة JSON</button>
             <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="open-smart-import">📤 رفع / دمج JSON</button>
@@ -2831,17 +3096,32 @@
                       <div class="aqs-import-mode-box">
                         <label class="aqs-mode-radio${this._importMode === "merge" ? " active" : ""}">
                           <input type="radio" name="aqs-import-mode" value="merge"${this._importMode === "merge" ? " checked" : ""} />
-                          <span><strong>✅ دمج ذكي (موصى به):</strong> إضافة الجديد + تحديث المعدّل + الإبقاء على جميع العناصر القديمة الأخرى.</span>
+                          <span><strong>✅ دمج ذكي (موصى به):</strong> إضافة الجديد + تحديث المعدّل + الإبقاء على جميع العناصر والفئات الأخرى.</span>
                         </label>
                         <label class="aqs-mode-radio is-danger${this._importMode === "replace" ? " active" : ""}">
                           <input type="radio" name="aqs-import-mode" value="replace"${this._importMode === "replace" ? " checked" : ""} />
-                          <span><strong>⚠️ استبدال كامل للبنك:</strong> أرشفة ${a.replaceRemovedCategories.length} فئة وحذف ${a.replaceRemovedItems.length} عنصر غير موجودة في الملف.</span>
+                          <span><strong>⚠️ استبدال:</strong> ${
+                            a.isPartialFile
+                              ? `استبدال أسئلة الفئات الموجودة بالملف فقط (${a.totalIncomingCategories} فئة — حذف ${a.replaceRemovedItems.length} عنصر غير موجود داخلها).`
+                              : `أرشفة ${a.replaceRemovedCategories.length} فئة وحذف ${a.replaceRemovedItems.length} عنصر غير موجودة في الملف.`
+                          }</span>
                         </label>
+                        ${
+                          this._importMode === "replace" && a.isPartialFile && a.replaceRemovedCategories.length > 0
+                            ? `<div class="aqs-validator-box is-warn" style="margin-top:8px;">
+                                 🛡️ <strong>حماية تلقائية مفعّلة:</strong> الملف المرفوع يحتوي على ${a.totalIncomingCategories} فئة فقط (من أصل ${a.totalCurrentCategories}). لن يتم أرشفة بقية الـ ${a.replaceRemovedCategories.length} فئة إلا إذا فعّلت الخيار التالي صراحةً:
+                                 <label style="display:flex;align-items:center;gap:8px;margin-top:6px;color:#fecaca;font-size:0.8rem;cursor:pointer;">
+                                   <input type="checkbox" id="aqs-archive-missing-chk"${this._importArchiveMissing ? " checked" : ""} />
+                                   <span>أرشفة الـ ${a.replaceRemovedCategories.length} فئة الأخرى غير الموجودة في هذا الملف (يتطلب تأكيداً مضاعفاً)</span>
+                                 </label>
+                               </div>`
+                            : ""
+                        }
                         ${
                           this._importMode === "replace"
                             ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:#fecaca;font-size:0.82rem;cursor:pointer;">
                                 <input type="checkbox" id="aqs-confirm-replace-chk"${this._importReplaceConfirmed ? " checked" : ""} />
-                                <span>أؤكد رغبتي في الاستبدال الكامل وإزالة العناصر غير الموجودة في الملف المرفوع.</span>
+                                <span>أؤكد رغبتي في تنفيذ الاستبدال وحذف العناصر غير الموجودة في الملف المرفوع.</span>
                               </label>`
                             : ""
                         }
@@ -2914,10 +3194,11 @@
                     </div>
                   </div>
                   <div class="aqs-field">
-                    <label class="aqs-label">حالة الظهور</label>
+                    <label class="aqs-label">حالة الظهور في اللعبة</label>
                     <div class="aqs-filter-pills">
-                      <button type="button" class="aqs-pill${d.isActive !== false ? " active" : ""}" data-cm-active="true">🟢 منشورة</button>
-                      <button type="button" class="aqs-pill${d.isActive === false ? " active" : ""}" data-cm-active="false">🔒 مسودة</button>
+                      <button type="button" class="aqs-pill${d.isActive !== false && !d.archived ? " active" : ""}" data-cm-status="published">🟢 ظاهرة/منشورة</button>
+                      <button type="button" class="aqs-pill${d.isActive === false && !d.archived ? " active" : ""}" data-cm-status="draft">🔒 مسودة</button>
+                      <button type="button" class="aqs-pill${d.archived === true ? " active" : ""}" data-cm-status="archived">📦 مخفية (مؤرشفة)</button>
                     </div>
                   </div>
                 </div>
@@ -3026,7 +3307,7 @@
               <div class="aqs-field">
                 <label class="aqs-label">اختر الفئة المستهدفة</label>
                 <select class="aqs-select" id="aqs-move-q-target">
-                  ${this._catalog.filter((c) => !c.archived).map((c) => `<option value="${escapeHtml(c.id)}"${c.id === m.fromCatId ? " selected" : ""}>${escapeHtml(c.icon || "🎯")} ${escapeHtml(c.name)} (${c.id})</option>`).join("")}
+                  ${this._catalog.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === m.fromCatId ? " selected" : ""}>${escapeHtml(c.icon || "🎯")} ${escapeHtml(c.name)}${c.archived ? " [مؤرشفة]" : ""} (${c.id})</option>`).join("")}
                 </select>
               </div>
             </div>
@@ -3174,6 +3455,18 @@
           else if (act === "open-smart-import") this._openImportModal();
           else if (act === "analyze-smart-import") this._runSmartImportAnalysis();
           else if (act === "execute-smart-import") this._executeSmartImport();
+          else if (act === "restore-all-archived") this._restoreAllArchivedInGame();
+          else if (act === "bulk-publish-cats") this._bulkChangeSelectedCategories("published");
+          else if (act === "bulk-archive-cats") this._bulkChangeSelectedCategories("archived");
+          else if (act === "clear-selected-cats") {
+            this._selectedCatIds.clear();
+            this._render();
+          } else if (act === "select-visible-cats") {
+            root.querySelectorAll("[data-select-cat]").forEach((chk) => {
+              if (chk.dataset.selectCat) this._selectedCatIds.add(chk.dataset.selectCat);
+            });
+            this._render();
+          }
           else if (act === "toggle-all-groups") {
             const ad = getAdapters();
             if (ad) {
@@ -3299,6 +3592,23 @@
           if (this._collapsedGroups.has(gid)) this._collapsedGroups.delete(gid);
           else this._collapsedGroups.add(gid);
           this._render();
+        });
+      });
+
+      root.querySelectorAll("[data-select-cat]").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          const cid = chk.dataset.selectCat;
+          if (!cid) return;
+          if (chk.checked) this._selectedCatIds.add(cid);
+          else this._selectedCatIds.delete(cid);
+          this._render();
+        });
+      });
+
+      root.querySelectorAll("[data-toggle-cat-vis]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._quickToggleCategoryVisibility(btn.dataset.toggleCatVis);
         });
       });
 
@@ -3572,6 +3882,13 @@
         });
       });
 
+      const archiveMissingChk = root.querySelector("#aqs-archive-missing-chk");
+      if (archiveMissingChk) {
+        archiveMissingChk.addEventListener("change", () => {
+          this._importArchiveMissing = Boolean(archiveMissingChk.checked);
+        });
+      }
+
       const confirmReplaceChk = root.querySelector("#aqs-confirm-replace-chk");
       if (confirmReplaceChk) {
         confirmReplaceChk.addEventListener("change", () => {
@@ -3589,8 +3906,29 @@
             if (k === "groupId" || k === "color") this._render();
           });
         });
+        root.querySelectorAll("[data-cm-status]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const st = btn.dataset.cmStatus;
+            if (st === "archived") {
+              this._catModal.data.isActive = false;
+              this._catModal.data.archived = true;
+            } else if (st === "draft") {
+              this._catModal.data.isActive = false;
+              this._catModal.data.archived = false;
+            } else {
+              this._catModal.data.isActive = true;
+              this._catModal.data.archived = false;
+            }
+            this._render();
+          });
+        });
         root.querySelectorAll("[data-cm-active]").forEach((btn) => {
-          btn.addEventListener("click", () => { this._catModal.data.isActive = btn.dataset.cmActive === "true"; this._render(); });
+          btn.addEventListener("click", () => {
+            const active = btn.dataset.cmActive === "true";
+            this._catModal.data.isActive = active;
+            if (active) this._catModal.data.archived = false;
+            this._render();
+          });
         });
         root.querySelectorAll("[data-cm-pick-icon]").forEach((btn) => {
           btn.addEventListener("click", () => { this._catModal.data.icon = btn.dataset.cmPickIcon; this._render(); });

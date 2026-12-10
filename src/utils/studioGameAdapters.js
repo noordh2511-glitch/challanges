@@ -677,6 +677,17 @@
         _adminGroupOverride: cOvGroup || undefined
       });
 
+      const resolvedStatus =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus(cOv, rawCat)
+          : (() => {
+              const src = cOv || rawCat || {};
+              const st = typeof src.status === "string" ? src.status.trim().toLowerCase() : "";
+              if (src.archived === true || st === "archived") return { status: "archived", isActive: false, archived: true };
+              if (src.isActive === false || st === "draft") return { status: "draft", isActive: false, archived: false };
+              return { status: "published", isActive: true, archived: false };
+            })();
+
       const cat = {
         ...rawCat,
         id: cid,
@@ -722,8 +733,9 @@
           (cOv && cOv.sortOrder !== undefined && cOv.sortOrder !== null && Number.isFinite(Number(cOv.sortOrder)))
             ? Number(cOv.sortOrder)
             : rawCat.sortOrder,
-        isActive: cOv ? cOv.isActive !== false : rawCat.isActive !== false,
-        archived: cOv ? cOv.archived === true : rawCat.archived === true,
+        status: resolvedStatus.status,
+        isActive: resolvedStatus.isActive,
+        archived: resolvedStatus.archived,
         _isBaseCategory: Boolean(rawCat._isBaseCategory),
         _hasOverride: Boolean(cOv)
       };
@@ -1685,6 +1697,9 @@
     if (inCat.isActive !== undefined) {
       checks.push(["isActive", Boolean(inCat.isActive), Boolean(curCat.isActive)]);
     }
+    if (inCat.archived !== undefined) {
+      checks.push(["archived", Boolean(inCat.archived), Boolean(curCat.archived)]);
+    }
     return checks.some(([, incoming, existing]) => incoming !== "" && incoming !== existing);
   }
 
@@ -1741,6 +1756,16 @@
       if (!batchSeenNormByCat.has(cid)) batchSeenNormByCat.set(cid, new Set());
 
       const existingCat = curCatMap.get(cid) || null;
+      // الحالة الافتراضية لأي فئة مستوردة بدون archived/status/isActive صريح هي «published» (ظاهرة ومنشورة)
+      const incomingStatus =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus(inCat, null)
+          : (() => {
+              const st = typeof inCat.status === "string" ? inCat.status.trim().toLowerCase() : "";
+              if (inCat.archived === true || st === "archived") return { status: "archived", isActive: false, archived: true };
+              if (inCat.isActive === false || st === "draft") return { status: "draft", isActive: false, archived: false };
+              return { status: "published", isActive: true, archived: false };
+            })();
       const normalizedInCat = {
         id: cid,
         name: String(inCat.name || (existingCat && existingCat.name) || cid).trim(),
@@ -1752,7 +1777,8 @@
           : game.firebaseMode,
         coverPhoto: String(inCat.coverPhoto || inCat.coverImage || inCat.image || (existingCat ? existingCat.coverPhoto : "")).trim(),
         visualType: String(inCat.visualType || (existingCat ? existingCat.visualType : "")).trim().toLowerCase(),
-        isActive: inCat.isActive !== undefined ? inCat.isActive !== false : (existingCat ? existingCat.isActive !== false : true),
+        isActive: incomingStatus.isActive,
+        archived: incomingStatus.archived,
         gameMode: game.firebaseMode
       };
 
@@ -2045,6 +2071,7 @@
     // حساب ما سيُزال فقط في حال اختار الأدمن صراحةً وضع «الاستبدال الكامل»
     const replaceRemovedCategories = [];
     const replaceRemovedItems = [];
+    const activeBeforeCount = current.categories.filter((c) => c && c.isActive !== false && c.archived !== true).length;
     current.categories.forEach((c) => {
       if (!uploadedCatIds.has(c.id)) {
         replaceRemovedCategories.push({
@@ -2066,6 +2093,12 @@
       }
     });
 
+    const isPartialFile = incomingCategories.length > 0 && incomingCategories.length < current.categories.length;
+    const isDangerousMassArchive =
+      replaceRemovedCategories.length > 0 &&
+      (replaceRemovedCategories.length >= 10 ||
+        replaceRemovedCategories.length >= Math.max(1, Math.ceil(Math.max(1, activeBeforeCount) * 0.5)));
+
     return {
       gameId: game.id,
       gameName: game.name,
@@ -2079,14 +2112,23 @@
       invalidRowsCount: invalidRows.length,
       replaceRemovedCategories,
       replaceRemovedItems,
-      totalIncomingCategories: incomingCategories.length
+      totalIncomingCategories: incomingCategories.length,
+      totalCurrentCategories: current.categories.length,
+      isPartialFile,
+      isDangerousMassArchive
     };
   }
 
   async function executeGameSmartImport(
     gameId,
     analysis,
-    { mode = "merge", onProgress = null, onBeforeBumpVersion = null, skipHostRefresh = false } = {}
+    {
+      mode = "merge",
+      archiveMissingCategories = true,
+      onProgress = null,
+      onBeforeBumpVersion = null,
+      skipHostRefresh = false
+    } = {}
   ) {
     const platform = window.AlMaidanPlatform;
     const utils = window.AlMaidanPlatformUtils;
@@ -2097,6 +2139,7 @@
     let current = loadGameCatalog(game.id);
     const now = Date.now();
     const isReplace = mode === "replace";
+    const shouldArchiveMissing = isReplace && archiveMissingCategories !== false;
 
     // الاحتفاظ بأرقام الملخص النهائية فقط قبل تفريغ المصفوفات الثقيلة من الذاكرة
     const finalSummary = {
@@ -2116,9 +2159,10 @@
     const categoryUpdates = {};
     const questionUpdates = {};
 
-    // 1) تحديث/إضافة الفئات
+    // 1) تحديث/إضافة الفئات (مع ضمان الحالة الافتراضية منشورة وإلغاء الأرشفة تلقائياً ما لم يُطلب العكس صراحةً)
     [...analysis.newCategories, ...analysis.updatedCategories].forEach((c) => {
       const key = sanitizeKey(c.id);
+      const isArch = c.archived === true;
       categoryUpdates[key] = {
         categoryId: c.id,
         gameMode: game.firebaseMode,
@@ -2129,13 +2173,14 @@
         groupId: String(c.group || game.firebaseMode || "general-misc").slice(0, 60),
         coverPhoto: String(c.coverPhoto || ""),
         ...(c.visualType ? { visualType: c.visualType } : {}),
-        isActive: c.isActive !== false,
+        isActive: isArch ? false : c.isActive !== false,
+        ...(isArch ? { archived: true } : {}),
         ...(!current.baseCatIds.has(c.id) ? { _isNewCategory: true } : {}),
         updatedAt: now
       };
     });
 
-    if (isReplace && analysis.replaceRemovedCategories.length > 0) {
+    if (shouldArchiveMissing && analysis.replaceRemovedCategories.length > 0) {
       analysis.replaceRemovedCategories.forEach((c) => {
         const key = sanitizeKey(c.id);
         categoryUpdates[key] = {

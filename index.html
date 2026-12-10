@@ -2393,6 +2393,8 @@
         <div class="bank-modal-scroll-body admin-ws-content">
           <!-- 1) نظرة عامة -->
           <div class="admin-ws-panel" data-admin-panel="overview" role="tabpanel" aria-labelledby="admin-tab-btn-overview">
+            <div id="admin-overview-recovery-slot" hidden></div>
+
             <div class="admin-ws-kpi-grid" aria-label="مؤشرات المنصة السريعة">
               <div class="admin-ws-kpi-card">
                 <span class="admin-ws-kpi-label">إجمالي الفئات</span>
@@ -2468,6 +2470,7 @@
                 <span id="bank-overview-count" class="bank-count-pill">0 فئة</span>
               </summary>
               <div class="admin-ws-accordion-body">
+                <div id="bank-overview-status-filters" class="admin-cat-filter-pills" role="group" aria-label="فلتر حالة فئات البنك" style="margin-bottom:10px;"></div>
                 <div class="bank-search-row">
                   <div class="category-search-wrap">
                     <span class="category-search-icon" aria-hidden="true">🔍</span>

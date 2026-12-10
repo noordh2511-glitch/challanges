@@ -692,10 +692,123 @@
       };
       this._catSearch = "";
       this._catOnlyOverridden = false;
+      this._catStatusFilter = "all"; // all | published | archived | draft | coming_soon
+      this._catSelectedIds = new Set();
+      this._catDisplayLimit = 80;
+      this._catBulkBusy = false;
+      this._catBulkProgressLabel = "";
       this._reviewingSub = null;
       this._rejectReason = "";
       this._feedback = "";
       this._feedbackKind = "info";
+    }
+
+    _getUnifiedSeenJeemCategories(settingsOverride = null) {
+      const p = window.AlMaidanPlatform;
+      const ad = window.AlMaidanStudioAdapters;
+      const settings = settingsOverride || (p && typeof p.getSiteSettings === "function" ? p.getSiteSettings() : {});
+      const siteOverrides = (settings && settings.categoryOverrides) || {};
+      const resolveSt =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus
+          : (raw) => {
+              const obj = raw && typeof raw === "object" ? raw : {};
+              const st = typeof obj.status === "string" ? obj.status.trim().toLowerCase() : "";
+              if (obj.archived === true || st === "archived") return { status: "archived", isActive: false, archived: true };
+              if (obj.isActive === false || st === "draft") return { status: "draft", isActive: false, archived: false };
+              return { status: "published", isActive: true, archived: false };
+            };
+
+      let list = [];
+      if (ad && typeof ad.loadGameCatalog === "function") {
+        try {
+          const loaded = ad.loadGameCatalog("seen-jeem");
+          if (loaded && Array.isArray(loaded.categories)) {
+            list = loaded.categories;
+          }
+        } catch (_e) {}
+      }
+
+      if (list.length === 0 && window.SeenJeemHostBridge) {
+        const rawBase =
+          typeof window.SeenJeemHostBridge.getRawOfficialCategories === "function"
+            ? window.SeenJeemHostBridge.getRawOfficialCategories()
+            : typeof window.SeenJeemHostBridge.getAllCategories === "function"
+              ? window.SeenJeemHostBridge.getAllCategories()
+              : [];
+        list = Array.isArray(rawBase) ? rawBase : [];
+      }
+
+      const groupMap = ad && ad.PLATFORM_GROUP_MAP ? ad.PLATFORM_GROUP_MAP : null;
+      return list
+        .filter((c) => c && c.id && c._isVirtualAggregate !== true)
+        .map((c) => {
+          const cid = String(c.id).trim();
+          const cOv = p && typeof p.getAdminCategoryOverride === "function" ? p.getAdminCategoryOverride(cid) : null;
+          const st = resolveSt(cOv, c);
+          const siteSt = siteOverrides[cid] || "";
+          let effectiveStatus = st.status; // published | draft | archived
+          if (effectiveStatus !== "archived" && siteSt === "hidden") {
+            effectiveStatus = "archived";
+          } else if (effectiveStatus === "published" && siteSt === "coming_soon") {
+            effectiveStatus = "coming_soon";
+          }
+          const grpId = String((cOv && cOv.groupId) || c.group || c.groupId || "general-misc").trim();
+          const grpObj = groupMap ? groupMap.get(grpId) : null;
+          return {
+            ...c,
+            id: cid,
+            name: (cOv && typeof cOv.name === "string" && cOv.name.trim()) ? cOv.name.trim() : (c.name || cid),
+            icon: (cOv && typeof cOv.icon === "string" && cOv.icon.trim()) ? cOv.icon.trim() : (c.icon || "🎯"),
+            group: grpId,
+            groupLabel: grpObj ? `${grpObj.icon} ${grpObj.label}` : grpId,
+            isActive: st.isActive,
+            archived: st.archived,
+            siteStatus: siteSt || "active",
+            effectiveStatus,
+            isVisibleInGame: effectiveStatus === "published" || effectiveStatus === "coming_soon",
+            questionsCount: Array.isArray(c.questions) ? c.questions.length : 0
+          };
+        })
+        .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), "ar"));
+    }
+
+    _openCategoryEditor(catId) {
+      const cid = String(catId || "").trim();
+      if (!cid) return;
+      const studio = window.AlMaidanAdminQuestionStudio;
+      if (studio && typeof studio.openCategoryForEdit === "function") {
+        studio.openCategoryForEdit(cid, { gameId: "seen-jeem" });
+        return;
+      }
+      if (studio && typeof studio.open === "function") {
+        studio.open({ gameId: "seen-jeem", categoryId: cid });
+        return;
+      }
+      const cap = window.AlMaidanCommunityAdminPage;
+      if (cap && typeof cap.open === "function") {
+        cap.open({ tab: "official", focusCategoryId: cid });
+        return;
+      }
+      showToast("تعذّر فتح محرّر الفئة حالياً.", "warning");
+    }
+
+    _confirmMassArchiveGuard(targetArchiveIds, unifiedCats) {
+      const targetSet = new Set(targetArchiveIds);
+      const currentlyPublished = unifiedCats.filter((c) => c.effectiveStatus === "published" || c.effectiveStatus === "coming_soon");
+      const remainingPublished = currentlyPublished.filter((c) => !targetSet.has(c.id));
+      const wouldArchiveAll = currentlyPublished.length > 0 && remainingPublished.length === 0;
+      if (!wouldArchiveAll) return true;
+
+      const step1 = window.confirm(
+        `⚠️ تحذير شديد: هذا الإجراء سيؤدي إلى إخفاء/أرشفة جميع الفئات الظاهرة (${currentlyPublished.length} فئة) ولن تبقى أي فئة منشورة للاعبين في التحدي الثقافي!\nهل تريد المتابعة حقاً؟`
+      );
+      if (!step1) return false;
+
+      const typed = window.prompt(
+        `🔒 تأكيد مضاعف مطلوب لمنع الأرشفة بالخطأ:\nاكتب كلمة «تأكيد» لإتمام إخفاء جميع الفئات:`
+      );
+      return String(typed || "").trim() === "تأكيد";
     }
 
     _mapTabToUnifiedWorkspace(initialTab = "liveMonitor") {
@@ -1408,11 +1521,21 @@
           }
         `;
       } else if (sectionKey === "controls") {
-        const allCats =
-          window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function"
-            ? window.SeenJeemHostBridge.getAllCategories()
-            : [];
-        const overrides = settings.categoryOverrides || {};
+        const allCats = this._getUnifiedSeenJeemCategories(settings);
+        const totalQuestions = allCats.reduce((s, c) => s + (c.questionsCount || 0), 0);
+        const publishedCats = allCats.filter((c) => c.effectiveStatus === "published");
+        const archivedCats = allCats.filter((c) => c.effectiveStatus === "archived");
+        const draftCats = allCats.filter((c) => c.effectiveStatus === "draft");
+        const comingSoonCats = allCats.filter((c) => c.effectiveStatus === "coming_soon");
+        const nonPublishedCount = archivedCats.length + draftCats.length;
+        const allArchivedEmergency = allCats.length > 0 && publishedCats.length === 0 && nonPublishedCount > 0;
+
+        // تنظيف المعرّفات المحددة التي لم تعد موجودة
+        const knownIdSet = new Set(allCats.map((c) => c.id));
+        Array.from(this._catSelectedIds).forEach((id) => {
+          if (!knownIdSet.has(id)) this._catSelectedIds.delete(id);
+        });
+
         const normSearch = (s) =>
           String(s || "")
             .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
@@ -1422,22 +1545,47 @@
             .toLowerCase()
             .trim();
         const qNorm = normSearch(this._catSearch);
-        const filteredCats = allCats
-          .filter((c) => {
-            if (!c || !c.id || c._isVirtualAggregate === true) return false;
-            const ov = overrides[c.id] || "active";
-            if (this._catOnlyOverridden && ov === "active") return false;
-            if (qNorm) {
-              const hay = normSearch(`${c.id} ${c.name || ""}`);
-              if (!hay.includes(qNorm)) return false;
-            }
-            return true;
-          })
-          .slice(0, 60);
+        const filteredAllCats = allCats.filter((c) => {
+          if (this._catStatusFilter === "published" && c.effectiveStatus !== "published") return false;
+          if (this._catStatusFilter === "archived" && c.effectiveStatus !== "archived") return false;
+          if (this._catStatusFilter === "draft" && c.effectiveStatus !== "draft") return false;
+          if (this._catStatusFilter === "coming_soon" && c.effectiveStatus !== "coming_soon") return false;
+          if (qNorm) {
+            const hay = normSearch(`${c.id} ${c.name || ""} ${c.groupLabel || ""} ${c.group || ""}`);
+            if (!hay.includes(qNorm)) return false;
+          }
+          return true;
+        });
 
-        const overriddenCount = Object.keys(overrides).filter((k) => overrides[k] === "hidden" || overrides[k] === "coming_soon").length;
+        const displayedCats = filteredAllCats.slice(0, this._catDisplayLimit);
+        const selectedCount = this._catSelectedIds.size;
+        const allDisplayedSelected =
+          displayedCats.length > 0 && displayedCats.every((c) => this._catSelectedIds.has(c.id));
+
+        const recoveryBannerHtml =
+          nonPublishedCount > 0
+            ? `
+              <div class="admin-action-banner ${allArchivedEmergency ? "is-danger-recovery" : "is-recovery-banner"}" style="margin-bottom:14px;">
+                <div>
+                  <strong>${
+                    allArchivedEmergency
+                      ? `🚨 تنبيه عاجل: جميع فئات التحدي الثقافي (${nonPublishedCount} فئة) مخفية/مؤرشفة حالياً (منشورة: 0)!`
+                      : `♻️ توجد ${archivedCats.length} فئة مؤرشفة${draftCats.length > 0 ? ` و ${draftCats.length} مسودة` : ""} مخفية عن اللاعبين`
+                  }</strong>
+                  <p class="platform-muted-note" style="margin:4px 0 0;">
+                    جميع الـ <strong>${totalQuestions.toLocaleString("ar-EG")}</strong> سؤالاً سليمة تماماً ولم يُحذف منها أي سؤال. يمكنك استعادة ونشر جميع الفئات فوراً بضغطة واحدة في Firebase والكاش المحلي.
+                  </p>
+                </div>
+                <button type="button" id="btn-admin-restore-all-cats" class="btn ${allArchivedEmergency ? "btn-primary" : "btn-steal-win"} btn-sm"${this._catBulkBusy ? " disabled" : ""}>
+                  ♻️ إظهار ونشر جميع الفئات (${nonPublishedCount})
+                </button>
+              </div>
+            `
+            : "";
 
         tabContent = `
+          ${recoveryBannerHtml}
+
           <div class="admin-action-banner is-sync-banner" style="margin-bottom:16px;">
             <div>
               <strong>🔄 فرض تحديث البيانات والكاش للجميع (Force Sync)</strong>
@@ -1554,37 +1702,129 @@
 
           <hr style="border:0;border-top:1px solid rgba(148,163,184,0.16);margin:18px 0;" />
 
-          <h4 class="admin-subhead">📂 التحكم الفوري بحالة الفئات (${allCats.length} فئة • ${overriddenCount} معدّلة)</h4>
-          <div class="admin-cat-ctrl-bar">
-            <input type="search" id="admin-cat-ctrl-search" class="text-input" placeholder="ابحث باسم الفئة أو معرّفها (مثال: fb-real-madrid أو كرة القدم)..." value="${escapeHtml(this._catSearch)}" />
-            <button type="button" id="btn-admin-cat-only-ov" class="btn ${this._catOnlyOverridden ? "btn-primary" : "btn-secondary"} btn-xs">
-              ${this._catOnlyOverridden ? "✓ المعدّلة فقط" : "عرض المعدّلة فقط"} (${overriddenCount})
-            </button>
-          </div>
-          <div class="admin-records-list" style="margin-top:10px;max-height:320px;overflow-y:auto;">
+          <div id="admin-cat-visibility-panel" class="admin-cat-vis-panel">
+            <div class="admin-cat-vis-header">
+              <div>
+                <h4 class="admin-subhead" style="margin:0;">📂 إدارة حالة فئات التحدي الثقافي (إظهار / إخفاء / تعديل)</h4>
+                <p class="platform-muted-note" style="margin:4px 0 0;">
+                  الإجمالي: <strong>${allCats.length}</strong> فئة •
+                  <span style="color:#4ade80;">ظاهرة/منشورة: <strong>${publishedCats.length}</strong></span> •
+                  <span style="color:#fbbf24;">مخفية/مؤرشفة: <strong>${archivedCats.length}</strong></span> •
+                  <span style="color:#94a3b8;">مسودات: <strong>${draftCats.length}</strong></span>
+                  ${comingSoonCats.length > 0 ? ` • <span style="color:#38bdf8;">قريباً: <strong>${comingSoonCats.length}</strong></span>` : ""}
+                </p>
+              </div>
+              <button type="button" id="btn-admin-restore-all-cats-bar" class="btn btn-steal-win btn-xs"${nonPublishedCount === 0 || this._catBulkBusy ? " disabled" : ""}>
+                ♻️ إظهار ونشر جميع الفئات (${nonPublishedCount})
+              </button>
+            </div>
+
+            <div class="admin-cat-filter-pills" role="group" aria-label="فلتر حالة الفئات">
+              <button type="button" class="admin-cat-filter-pill${this._catStatusFilter === "all" ? " is-active" : ""}" data-admin-cat-filter="all">الكل (${allCats.length})</button>
+              <button type="button" class="admin-cat-filter-pill${this._catStatusFilter === "published" ? " is-active" : ""}" data-admin-cat-filter="published">🟢 ظاهرة/منشورة (${publishedCats.length})</button>
+              <button type="button" class="admin-cat-filter-pill${this._catStatusFilter === "archived" ? " is-active" : ""}" data-admin-cat-filter="archived">📦 مخفية/مؤرشفة (${archivedCats.length})</button>
+              <button type="button" class="admin-cat-filter-pill${this._catStatusFilter === "draft" ? " is-active" : ""}" data-admin-cat-filter="draft">🔒 مسودات (${draftCats.length})</button>
+              ${comingSoonCats.length > 0 ? `<button type="button" class="admin-cat-filter-pill${this._catStatusFilter === "coming_soon" ? " is-active" : ""}" data-admin-cat-filter="coming_soon">⏳ قريباً (${comingSoonCats.length})</button>` : ""}
+            </div>
+
+            <div class="admin-cat-ctrl-bar">
+              <input type="search" id="admin-cat-ctrl-search" class="text-input" placeholder="🔍 ابحث باسم الفئة أو معرّفها أو المجموعة (مثال: fb-real-madrid أو كرة القدم)..." value="${escapeHtml(this._catSearch)}" />
+            </div>
+
+            <div class="admin-cat-bulk-bar">
+              <label class="admin-cat-select-all-lbl">
+                <input type="checkbox" id="chk-admin-cat-select-all"${allDisplayedSelected ? " checked" : ""}${displayedCats.length === 0 ? " disabled" : ""} />
+                <span>تحديد المعروض (${displayedCats.length})</span>
+              </label>
+              <div class="admin-cat-bulk-actions">
+                ${
+                  selectedCount > 0
+                    ? `<button type="button" id="btn-admin-cat-clear-sel" class="btn btn-ghost btn-xs">✕ إلغاء التحديد (${selectedCount})</button>`
+                    : ""
+                }
+                <button type="button" id="btn-admin-bulk-publish-cats" class="btn btn-steal-win btn-xs"${selectedCount === 0 || this._catBulkBusy ? " disabled" : ""}>
+                  ✅ إظهار/نشر المحددة (${selectedCount})
+                </button>
+                <button type="button" id="btn-admin-bulk-archive-cats" class="btn btn-danger-outline btn-xs"${selectedCount === 0 || this._catBulkBusy ? " disabled" : ""}>
+                  📦 إخفاء/أرشفة المحددة (${selectedCount})
+                </button>
+              </div>
+            </div>
+
             ${
-              filteredCats.length === 0
-                ? `<div class="platform-empty-box">لا توجد فئات مطابقة للبحث.</div>`
-                : filteredCats
-                    .map((c) => {
-                      const ov = overrides[c.id] || "active";
-                      return `
-                        <div class="admin-record-card">
-                          <div class="admin-record-main">
-                            <strong>${escapeHtml(c.icon || "🎯")} ${escapeHtml(c.name || c.id)}</strong>
-                            <span class="platform-muted-note"><code>${escapeHtml(c.id)}</code> • ${(c.questions || []).length} سؤال</span>
+              this._catBulkBusy
+                ? `<div class="platform-feedback is-info" style="margin:8px 0;">⏳ ${escapeHtml(this._catBulkProgressLabel || "جاري تحديث الفئات في Firebase والكاش المحلي...")}</div>`
+                : ""
+            }
+
+            <div class="admin-records-list admin-cat-vis-list">
+              ${
+                displayedCats.length === 0
+                  ? `<div class="platform-empty-box">لا توجد فئات مطابقة للبحث أو الفلتر الحالي.</div>`
+                  : displayedCats
+                      .map((c) => {
+                        const isChecked = this._catSelectedIds.has(c.id);
+                        const isPublished = c.effectiveStatus === "published";
+                        const isArchived = c.effectiveStatus === "archived";
+                        const isDraft = c.effectiveStatus === "draft";
+                        const isComingSoon = c.effectiveStatus === "coming_soon";
+                        const badgeHtml = isArchived
+                          ? `<span class="admin-cat-status-badge is-archived">📦 مؤرشفة</span>`
+                          : isDraft
+                            ? `<span class="admin-cat-status-badge is-draft">🔒 مسودة</span>`
+                            : isComingSoon
+                              ? `<span class="admin-cat-status-badge is-soon">⏳ قريباً</span>`
+                              : `<span class="admin-cat-status-badge is-pub">🟢 ظاهرة</span>`;
+                        return `
+                          <div class="admin-record-card admin-cat-vis-row${isArchived ? " is-archived-row" : isDraft ? " is-draft-row" : ""}${isChecked ? " is-selected-row" : ""}">
+                            <div class="admin-cat-vis-main">
+                              <input type="checkbox" class="admin-cat-row-chk" data-admin-cat-chk="${escapeHtml(c.id)}"${isChecked ? " checked" : ""} aria-label="تحديد ${escapeHtml(c.name)}" />
+                              <div class="admin-record-main">
+                                <div class="admin-cat-vis-title-line">
+                                  <strong>${escapeHtml(c.icon || "🎯")} ${escapeHtml(c.name || c.id)}</strong>
+                                  ${badgeHtml}
+                                </div>
+                                <span class="platform-muted-note">
+                                  <code dir="ltr">${escapeHtml(c.id)}</code> • ${escapeHtml(c.groupLabel)} • <strong>${c.questionsCount}</strong> سؤال
+                                </span>
+                              </div>
+                            </div>
+                            <div class="admin-record-actions admin-cat-vis-actions">
+                              <button
+                                type="button"
+                                class="admin-vis-toggle-btn ${isPublished || isComingSoon ? "is-on" : "is-off"}"
+                                data-admin-cat-toggle="${escapeHtml(c.id)}"
+                                data-next-status="${isPublished || isComingSoon ? "archived" : "published"}"
+                                title="${isPublished || isComingSoon ? "اضغط لإخفاء وأرشفة الفئة عن اللاعبين" : "اضغط لإظهار ونشر الفئة للاعبين فوراً"}"
+                                ${this._catBulkBusy ? "disabled" : ""}
+                              >
+                                <span class="admin-vis-toggle-dot" aria-hidden="true"></span>
+                                <span>${isPublished || isComingSoon ? "ظاهرة" : "مخفية"}</span>
+                              </button>
+                              <select class="text-input admin-cat-status-select" data-cat-override-id="${escapeHtml(c.id)}" aria-label="تغيير حالة الفئة" ${this._catBulkBusy ? "disabled" : ""}>
+                                <option value="published"${isPublished ? " selected" : ""}>🟢 ظاهرة/منشورة</option>
+                                <option value="archived"${isArchived ? " selected" : ""}>📦 مخفية/مؤرشفة</option>
+                                <option value="draft"${isDraft ? " selected" : ""}>🔒 مسودة</option>
+                                <option value="coming_soon"${isComingSoon ? " selected" : ""}>⏳ قريباً</option>
+                              </select>
+                              <button type="button" class="btn btn-secondary btn-xs" data-admin-cat-edit="${escapeHtml(c.id)}" title="تعديل اسم الفئة والمجموعة والغلاف والأسئلة (حتى لو كانت مؤرشفة)">
+                                ✏️ تعديل
+                              </button>
+                            </div>
                           </div>
-                          <div class="admin-record-actions">
-                            <select class="text-input admin-cat-status-select" data-cat-override-id="${escapeHtml(c.id)}" aria-label="حالة الفئة">
-                              <option value="active"${ov === "active" ? " selected" : ""}>✅ مفعّلة</option>
-                              <option value="coming_soon"${ov === "coming_soon" ? " selected" : ""}>⏳ قريباً</option>
-                              <option value="hidden"${ov === "hidden" ? " selected" : ""}>🙈 مخفية</option>
-                            </select>
-                          </div>
-                        </div>
-                      `;
-                    })
-                    .join("")
+                        `;
+                      })
+                      .join("")
+              }
+            </div>
+
+            ${
+              filteredAllCats.length > displayedCats.length
+                ? `<div style="text-align:center;margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                     <button type="button" id="btn-admin-cat-show-more" class="btn btn-secondary btn-xs">عرض المزيد (${displayedCats.length} من ${filteredAllCats.length})</button>
+                     <button type="button" id="btn-admin-cat-show-all" class="btn btn-ghost btn-xs">عرض الكل (${filteredAllCats.length})</button>
+                   </div>`
+                : ""
             }
           </div>
         `;
@@ -2578,9 +2818,18 @@
           forceSyncBtn.disabled = true;
           try {
             const res = await p.bumpDataVersion();
+            if (typeof p.bumpBankVersion === "function") {
+              await p.bumpBankVersion().catch(() => {});
+            }
+            if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+              try { window.SeenJeemCategoryBrowser.clearCoverCache(); } catch (_e) {}
+            }
+            if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+              window.SeenJeemHostBridge.refreshCustomPacks();
+            }
             this._feedbackKind = "success";
-            this._feedback = `🚀 تم رفع نسخة البيانات إلى v${res.dataVersion} — سيقوم التطبيق لدى جميع اللاعبين بتفريغ الكاش وسحب أحدث نسخة من Google Sheets تلقائياً!`;
-            showToast(`🚀 تم فرض تحديث البيانات (v${res.dataVersion})!`, "success");
+            this._feedback = `🚀 تم رفع نسخة البيانات إلى v${res.dataVersion} وتحديث إصدار البنك — سيقوم التطبيق لدى جميع اللاعبين بتحديث الفئات والكاش فوراً!`;
+            showToast(`🚀 تم فرض تحديث البيانات والكاش (v${res.dataVersion})!`, "success");
             this._render();
           } catch (err) {
             this._feedbackKind = "error";
@@ -2618,6 +2867,7 @@
       if (catSearchInput) {
         catSearchInput.addEventListener("input", () => {
           this._catSearch = catSearchInput.value || "";
+          this._catDisplayLimit = 80;
           const pos = catSearchInput.selectionStart;
           this._render();
           const nextEl = document.getElementById("admin-cat-ctrl-search");
@@ -2628,28 +2878,261 @@
         });
       }
 
-      const onlyOvBtn = rootEl.querySelector("#btn-admin-cat-only-ov");
-      if (onlyOvBtn) {
-        onlyOvBtn.addEventListener("click", () => {
-          this._catOnlyOverridden = !this._catOnlyOverridden;
+      rootEl.querySelectorAll("[data-admin-cat-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._catStatusFilter = btn.dataset.adminCatFilter || "all";
+          this._catDisplayLimit = 80;
+          this._render();
+        });
+      });
+
+      const showMoreBtn = rootEl.querySelector("#btn-admin-cat-show-more");
+      if (showMoreBtn) {
+        showMoreBtn.addEventListener("click", () => {
+          this._catDisplayLimit += 100;
           this._render();
         });
       }
 
+      const showAllBtn = rootEl.querySelector("#btn-admin-cat-show-all");
+      if (showAllBtn) {
+        showAllBtn.addEventListener("click", () => {
+          this._catDisplayLimit = 5000;
+          this._render();
+        });
+      }
+
+      const selectAllChk = rootEl.querySelector("#chk-admin-cat-select-all");
+      if (selectAllChk) {
+        selectAllChk.addEventListener("change", () => {
+          const checked = Boolean(selectAllChk.checked);
+          rootEl.querySelectorAll("[data-admin-cat-chk]").forEach((chk) => {
+            const cid = chk.dataset.adminCatChk;
+            if (!cid) return;
+            if (checked) this._catSelectedIds.add(cid);
+            else this._catSelectedIds.delete(cid);
+          });
+          this._render();
+        });
+      }
+
+      rootEl.querySelectorAll("[data-admin-cat-chk]").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          const cid = chk.dataset.adminCatChk;
+          if (!cid) return;
+          if (chk.checked) this._catSelectedIds.add(cid);
+          else this._catSelectedIds.delete(cid);
+          this._render();
+        });
+      });
+
+      const clearSelBtn = rootEl.querySelector("#btn-admin-cat-clear-sel");
+      if (clearSelBtn) {
+        clearSelBtn.addEventListener("click", () => {
+          this._catSelectedIds.clear();
+          this._render();
+        });
+      }
+
+      const handleRestoreAllCategories = async () => {
+        if (this._catBulkBusy) return;
+        const unified = this._getUnifiedSeenJeemCategories();
+        const nonPub = unified.filter((c) => c.effectiveStatus === "archived" || c.effectiveStatus === "draft");
+        if (nonPub.length === 0) {
+          showToast("✅ جميع الفئات منشورة وظاهرة بالفعل!", "info");
+          return;
+        }
+        const ok = window.confirm(
+          `هل تريد إظهار ونشر جميع الفئات المؤرشفة/المخفية (${nonPub.length} فئة) وإعادتها إلى حالة «منشورة» في Firebase والكاش المحلي فوراً؟\n(لن يتم حذف أو تعديل أي سؤال على الإطلاق)`
+        );
+        if (!ok) return;
+        this._catBulkBusy = true;
+        this._catBulkProgressLabel = `جاري استعادة ونشر ${nonPub.length} فئة في Firebase...`;
+        this._render();
+        try {
+          const res = await p.restoreAllArchivedCategories({
+            gameMode: "jeopardy",
+            catalog: unified,
+            includeDrafts: true,
+            onProgress: (prog) => {
+              if (prog && prog.label) {
+                this._catBulkProgressLabel = prog.label;
+              }
+            }
+          });
+          this._catSelectedIds.clear();
+          this._feedbackKind = "success";
+          this._feedback = `✅ تمت استعادة ونشر ${res.restoredCount} فئة في Firebase والكاش المحلي فوراً بدون المساس بأي سؤال!`;
+          showToast(`✅ تم إظهار ونشر ${res.restoredCount} فئة بنجاح!`, "success");
+        } catch (err) {
+          this._feedbackKind = "error";
+          this._feedback = friendlyErr(err, "تعذّر استعادة الفئات المؤرشفة.");
+        } finally {
+          this._catBulkBusy = false;
+          this._catBulkProgressLabel = "";
+          this._render();
+        }
+      };
+
+      rootEl.querySelectorAll("#btn-admin-restore-all-cats, #btn-admin-restore-all-cats-bar").forEach((btn) => {
+        btn.addEventListener("click", handleRestoreAllCategories);
+      });
+
+      const handleBulkChangeStatus = async (targetStatus) => {
+        if (this._catBulkBusy || this._catSelectedIds.size === 0) return;
+        const unified = this._getUnifiedSeenJeemCategories();
+        const byId = new Map(unified.map((c) => [c.id, c]));
+        const selectedIds = Array.from(this._catSelectedIds).filter((id) => byId.has(id));
+        if (selectedIds.length === 0) return;
+
+        if (targetStatus === "archived") {
+          if (!this._confirmMassArchiveGuard(selectedIds, unified)) return;
+          const okArch = window.confirm(
+            `هل تريد إخفاء وأرشفة ${selectedIds.length} فئة محددة عن شاشة اللاعبين؟\n(ستبقى الفئات وأسئلتها قابلة للتعديل والاستعادة من لوحة الإدارة في أي وقت)`
+          );
+          if (!okArch) return;
+        } else {
+          const okPub = window.confirm(`هل تريد إظهار ونشر ${selectedIds.length} فئة محددة للاعبين فوراً؟`);
+          if (!okPub) return;
+        }
+
+        const entries = selectedIds.map((cid) => {
+          const c = byId.get(cid);
+          return {
+            categoryId: c.id,
+            status: targetStatus,
+            gameMode: c.gameMode || "jeopardy",
+            name: c.name,
+            description: c.description || "",
+            icon: c.icon || "🎯",
+            color: c.color || "#06b6d4",
+            groupId: c.group || "general-misc",
+            coverPhoto: c.coverPhoto || "",
+            visualType: c.visualType,
+            sortOrder: c.sortOrder,
+            _isNewCategory: c._isBaseCategory === false
+          };
+        });
+
+        this._catBulkBusy = true;
+        this._catBulkProgressLabel =
+          targetStatus === "archived"
+            ? `جاري إخفاء/أرشفة ${entries.length} فئة...`
+            : `جاري إظهار/نشر ${entries.length} فئة...`;
+        this._render();
+        try {
+          const res = await p.batchUpdateCategoryStatuses(entries, { bumpVersion: true });
+          this._catSelectedIds.clear();
+          this._feedbackKind = "success";
+          this._feedback =
+            targetStatus === "archived"
+              ? `📦 تم إخفاء وأرشفة ${res.updatedCount} فئة وحفظ التغيير في Firebase فوراً.`
+              : `✅ تم إظهار ونشر ${res.updatedCount} فئة في Firebase والكاش المحلي فوراً!`;
+          showToast(this._feedback, "success");
+        } catch (err) {
+          this._feedbackKind = "error";
+          this._feedback = friendlyErr(err, "تعذّر تنفيذ التحديث الجماعي للفئات.");
+        } finally {
+          this._catBulkBusy = false;
+          this._catBulkProgressLabel = "";
+          this._render();
+        }
+      };
+
+      const bulkPubBtn = rootEl.querySelector("#btn-admin-bulk-publish-cats");
+      if (bulkPubBtn) {
+        bulkPubBtn.addEventListener("click", () => handleBulkChangeStatus("published"));
+      }
+      const bulkArchBtn = rootEl.querySelector("#btn-admin-bulk-archive-cats");
+      if (bulkArchBtn) {
+        bulkArchBtn.addEventListener("click", () => handleBulkChangeStatus("archived"));
+      }
+
+      const applySingleCategoryStatus = async (catId, nextStatus) => {
+        const unified = this._getUnifiedSeenJeemCategories();
+        const cat = unified.find((c) => c.id === catId);
+        if (!cat) return;
+        if ((nextStatus === "archived" || nextStatus === "draft") && !this._confirmMassArchiveGuard([catId], unified)) {
+          this._render();
+          return;
+        }
+        try {
+          if (nextStatus === "coming_soon") {
+            await p.saveAdminCategoryOverride(
+              catId,
+              {
+                gameMode: cat.gameMode || "jeopardy",
+                name: cat.name,
+                description: cat.description || "",
+                icon: cat.icon || "🎯",
+                color: cat.color || "#06b6d4",
+                groupId: cat.group || "general-misc",
+                coverPhoto: cat.coverPhoto || "",
+                visualType: cat.visualType,
+                sortOrder: cat.sortOrder,
+                status: "published",
+                isActive: true,
+                archived: false
+              },
+              { bumpVersion: true }
+            );
+            await p.setCategoryOverride(catId, "coming_soon");
+          } else {
+            const targetSt = nextStatus === "active" ? "published" : nextStatus === "hidden" ? "archived" : nextStatus;
+            await p.saveAdminCategoryOverride(
+              catId,
+              {
+                gameMode: cat.gameMode || "jeopardy",
+                name: cat.name,
+                description: cat.description || "",
+                icon: cat.icon || "🎯",
+                color: cat.color || "#06b6d4",
+                groupId: cat.group || "general-misc",
+                coverPhoto: cat.coverPhoto || "",
+                visualType: cat.visualType,
+                sortOrder: cat.sortOrder,
+                status: targetSt,
+                isActive: targetSt === "published",
+                archived: targetSt === "archived"
+              },
+              { bumpVersion: true }
+            );
+            if (cat.siteStatus && cat.siteStatus !== "active") {
+              await p.setCategoryOverride(catId, "active");
+            }
+          }
+          const msgMap = {
+            published: `🟢 تم إظهار ونشر فئة «${cat.name}» فوراً!`,
+            archived: `📦 تم إخفاء وأرشفة فئة «${cat.name}» عن اللاعبين.`,
+            draft: `🔒 تم تحويل فئة «${cat.name}» إلى مسودة.`,
+            coming_soon: `⏳ تم تعيين فئة «${cat.name}» كـ «قريباً».`
+          };
+          showToast(msgMap[nextStatus] || `✅ تم تحديث حالة فئة «${cat.name}» فوراً!`, "success");
+          this._render();
+        } catch (err) {
+          this._feedbackKind = "error";
+          this._feedback = friendlyErr(err, "تعذّر تحديث حالة الفئة.");
+          this._render();
+        }
+      };
+
+      rootEl.querySelectorAll("[data-admin-cat-toggle]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          await applySingleCategoryStatus(btn.dataset.adminCatToggle, btn.dataset.nextStatus || "published");
+        });
+      });
+
       rootEl.querySelectorAll("[data-cat-override-id]").forEach((sel) => {
         sel.addEventListener("change", async () => {
-          const catId = sel.dataset.catOverrideId;
-          const status = sel.value || "active";
           sel.disabled = true;
-          try {
-            await p.setCategoryOverride(catId, status);
-            showToast(`✅ تم تحديث حالة الفئة (${catId}) فوراً!`, "success");
-            this._render();
-          } catch (err) {
-            this._feedbackKind = "error";
-            this._feedback = friendlyErr(err, "تعذّر تحديث حالة الفئة.");
-            this._render();
-          }
+          await applySingleCategoryStatus(sel.dataset.catOverrideId, sel.value || "published");
+        });
+      });
+
+      rootEl.querySelectorAll("[data-admin-cat-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._openCategoryEditor(btn.dataset.adminCatEdit);
         });
       });
 

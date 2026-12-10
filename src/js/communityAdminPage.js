@@ -249,6 +249,15 @@
         addedList.length +
         perQAddedCount;
 
+      const st =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus(cOv, cat)
+          : {
+              status: cOv && cOv.archived === true ? "archived" : cOv && cOv.isActive === false ? "draft" : "published",
+              isActive: cOv ? cOv.isActive !== false && cOv.archived !== true : true,
+              archived: Boolean(cOv && cOv.archived === true)
+            };
+
       list.push({
         id: cat.id,
         gameMode: "jeopardy",
@@ -257,7 +266,9 @@
         icon: (cOv && cOv.icon) || cat.icon || "🎯",
         groupId: resolvedGroup,
         coverPhoto: defaultCover,
-        isActive: cOv ? cOv.isActive !== false : true,
+        isActive: st.isActive,
+        archived: st.archived,
+        status: st.status,
         hasOverride: Boolean(
           cOv ||
             perQList.length > 0 ||
@@ -336,6 +347,7 @@
       this._loading = false;
       this._tab = "official"; // "official" | "pending" | "published" | "aiImport"
       this._pubSubFilter = "published"; // "published" | "rejected"
+      this._officialStatusFilter = "all"; // "all" | "published" | "archived" | "draft"
       this._search = "";
       this._gameFilter = "all";
       this._groupFilter = "all";
@@ -409,7 +421,7 @@
       return div;
     }
 
-    async open({ tab = "official", returnToAdminDash = true } = {}) {
+    async open({ tab = "official", returnToAdminDash = true, focusCategoryId = "" } = {}) {
       const p = window.AlMaidanPlatform;
       if (!p || !p.isAdmin()) {
         showToast("🔒 صفحة إدارة الأسئلة متاحة لإدارة المنصة فقط.", "warning");
@@ -431,6 +443,12 @@
         await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded();
       }
       await this.refreshData();
+      if (focusCategoryId) {
+        const target = (this._official || []).find((x) => x && x.id === focusCategoryId);
+        if (target) {
+          this._openOfficialEditor(target);
+        }
+      }
     }
 
     close({ reopenDash = false } = {}) {
@@ -2100,7 +2118,20 @@
               : publishedList;
 
       const qNorm = String(this._search || "").trim().toLowerCase();
+      const offPubCount = officialList.filter((i) => i.isActive !== false && !i.archived).length;
+      const offArchCount = officialList.filter((i) => i.archived === true).length;
+      const offDraftCount = officialList.filter((i) => i.isActive === false && !i.archived).length;
+      const offNonPubCount = offArchCount + offDraftCount;
+
       const filtered = activeRaw.filter((item) => {
+        if (this._tab === "official" && this._officialStatusFilter !== "all") {
+          const itemArchived = item.archived === true;
+          const itemPub = item.isActive !== false && !itemArchived;
+          const itemDraft = item.isActive === false && !itemArchived;
+          if (this._officialStatusFilter === "published" && !itemPub) return false;
+          if (this._officialStatusFilter === "archived" && !itemArchived) return false;
+          if (this._officialStatusFilter === "draft" && !itemDraft) return false;
+        }
         if (this._gameFilter !== "all" && item.gameMode !== this._gameFilter) return false;
         if (this._groupFilter !== "all" && (item.groupId || "general-misc") !== this._groupFilter) return false;
         if (qNorm) {
@@ -2122,12 +2153,26 @@
       });
 
       const subToggleHtml =
-        this._tab === "published"
-          ? `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-               <button type="button" class="btn ${this._pubSubFilter === "published" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-pub-sub="published">✅ المنشورة حالياً (${publishedList.length})</button>
-               <button type="button" class="btn ${this._pubSubFilter === "rejected" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-pub-sub="rejected">❌ المرفوضة / المؤرشفة (${rejectedList.length})</button>
+        this._tab === "official"
+          ? `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+               <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                 <button type="button" class="btn ${this._officialStatusFilter === "all" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-off-status="all">الكل (${officialList.length})</button>
+                 <button type="button" class="btn ${this._officialStatusFilter === "published" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-off-status="published">🟢 ظاهرة (${offPubCount})</button>
+                 <button type="button" class="btn ${this._officialStatusFilter === "archived" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-off-status="archived">📦 مؤرشفة (${offArchCount})</button>
+                 <button type="button" class="btn ${this._officialStatusFilter === "draft" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-off-status="draft">🔒 مسودات (${offDraftCount})</button>
+               </div>
+               ${
+                 offNonPubCount > 0
+                   ? `<button type="button" id="btn-cap-restore-all-official" class="btn btn-steal-win btn-xs">♻️ إظهار ونشر جميع الفئات (${offNonPubCount})</button>`
+                   : ""
+               }
              </div>`
-          : "";
+          : this._tab === "published"
+            ? `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                 <button type="button" class="btn ${this._pubSubFilter === "published" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-pub-sub="published">✅ المنشورة حالياً (${publishedList.length})</button>
+                 <button type="button" class="btn ${this._pubSubFilter === "rejected" ? "btn-primary" : "btn-secondary"} btn-xs" data-cap-pub-sub="rejected">❌ المرفوضة / المؤرشفة (${rejectedList.length})</button>
+               </div>`
+            : "";
 
       const cardsHtml =
         filtered.length === 0
@@ -2188,15 +2233,19 @@
                             ${isOfficial ? "✏️ إدارة الأسئلة والبطاقة" : isPub ? "✏️ إدارة وتعديل" : "👁️ مراجعة وتعديل"}
                           </button>
                           ${
-                            isPub
-                              ? `<button type="button" class="btn btn-secondary btn-xs" data-cap-toggle-active="${escapeHtml(item.id)}" data-cap-mode="${escapeHtml(item.gameMode)}" data-cap-next="${isActive ? "0" : "1"}">
-                                   ${isActive ? "⏸️ إخفاء" : "▶️ تفعيل"}
-                                 </button>
-                                 <button type="button" class="btn btn-danger-outline btn-xs" data-cap-del-pub="${escapeHtml(item.id)}" data-cap-mode="${escapeHtml(item.gameMode)}">🗑️</button>`
-                              : isRej
-                                ? `<button type="button" class="btn btn-gold-outline btn-xs" data-cap-restore="${escapeHtml(item.id)}">↩️ استعادة</button>
-                                   <button type="button" class="btn btn-danger-outline btn-xs" data-cap-del-sub="${escapeHtml(item.id)}">🗑️ حذف</button>`
-                                : ""
+                            isOfficial
+                              ? `<button type="button" class="btn ${isActive && !item.archived ? "btn-secondary" : "btn-steal-win"} btn-xs" data-cap-toggle-official="${escapeHtml(item.id)}" data-cap-next="${isActive && !item.archived ? "0" : "1"}">
+                                   ${isActive && !item.archived ? "📦 إخفاء/أرشفة" : "♻️ إظهار ونشر"}
+                                 </button>`
+                              : isPub
+                                ? `<button type="button" class="btn btn-secondary btn-xs" data-cap-toggle-active="${escapeHtml(item.id)}" data-cap-mode="${escapeHtml(item.gameMode)}" data-cap-next="${isActive ? "0" : "1"}">
+                                     ${isActive ? "⏸️ إخفاء" : "▶️ تفعيل"}
+                                   </button>
+                                   <button type="button" class="btn btn-danger-outline btn-xs" data-cap-del-pub="${escapeHtml(item.id)}" data-cap-mode="${escapeHtml(item.gameMode)}">🗑️</button>`
+                                : isRej
+                                  ? `<button type="button" class="btn btn-gold-outline btn-xs" data-cap-restore="${escapeHtml(item.id)}">↩️ استعادة</button>
+                                     <button type="button" class="btn btn-danger-outline btn-xs" data-cap-del-sub="${escapeHtml(item.id)}">🗑️ حذف</button>`
+                                  : ""
                           }
                         </div>
                       </div>
@@ -2830,6 +2879,88 @@
         });
       });
 
+      this._el.querySelectorAll("[data-cap-off-status]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._officialStatusFilter = btn.dataset.capOffStatus || "all";
+          this._render();
+        });
+      });
+
+      this._el.querySelector("#btn-cap-restore-all-official")?.addEventListener("click", async (e) => {
+        const nonPub = officialList.filter((i) => i.archived === true || i.isActive === false);
+        if (nonPub.length === 0) return;
+        const ok = window.confirm(
+          `هل تريد إظهار ونشر جميع الفئات المؤرشفة/المخفية (${nonPub.length} فئة) وإعادتها إلى «منشورة» في Firebase والكاش المحلي فوراً بدون المساس بأي سؤال؟`
+        );
+        if (!ok) return;
+        e.currentTarget.disabled = true;
+        try {
+          const res = await p.restoreAllArchivedCategories({
+            gameMode: "all",
+            catalog: officialList.map((i) => ({
+              id: i.id,
+              gameMode: i.gameMode,
+              name: i.categoryName,
+              description: i.description,
+              icon: i.icon,
+              group: i.groupId,
+              coverPhoto: i.coverPhoto,
+              isActive: i.isActive,
+              archived: i.archived
+            })),
+            includeDrafts: true
+          });
+          this._feedbackKind = "success";
+          this._feedback = `✅ تمت استعادة ونشر ${res.restoredCount} فئة فوراً بدون حذف أو تعديل أي سؤال!`;
+          showToast(this._feedback, "success");
+          await this.refreshData();
+        } catch (err) {
+          this._feedbackKind = "error";
+          this._feedback = (err && err.message) || "تعذّر استعادة الفئات.";
+          this._render();
+        }
+      });
+
+      this._el.querySelectorAll("[data-cap-toggle-official]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const cid = btn.dataset.capToggleOfficial;
+          const nextActive = btn.dataset.capNext === "1";
+          const item = officialList.find((x) => x.id === cid);
+          if (!item) return;
+          if (!nextActive && item.gameMode === "jeopardy") {
+            const pubJeop = officialList.filter((x) => x.gameMode === "jeopardy" && x.isActive !== false && !x.archived);
+            if (pubJeop.length === 1 && pubJeop[0].id === cid) {
+              if (!window.confirm("⚠️ تحذير: هذه آخر فئة ظاهرة في التحدي الثقافي! هل تريد إخفاء جميع الفئات حقاً؟")) return;
+              if (String(window.prompt("🔒 تأكيد مضاعف: اكتب «تأكيد» لإخفاء آخر فئة ظاهرة:") || "").trim() !== "تأكيد") return;
+            }
+          }
+          btn.disabled = true;
+          try {
+            await p.saveAdminCategoryOverride(
+              item.id,
+              {
+                gameMode: item.gameMode || "jeopardy",
+                name: item.categoryName,
+                description: item.description || "",
+                icon: item.icon || "🎯",
+                groupId: item.groupId || "general-misc",
+                coverPhoto: item.coverPhoto || "",
+                status: nextActive ? "published" : "archived",
+                isActive: nextActive,
+                archived: !nextActive
+              },
+              { bumpVersion: true }
+            );
+            showToast(nextActive ? `🟢 تم إظهار ونشر فئة «${item.categoryName}» فوراً!` : `📦 تم إخفاء وأرشفة فئة «${item.categoryName}».`, "success");
+            await this.refreshData();
+          } catch (err) {
+            this._feedbackKind = "error";
+            this._feedback = (err && err.message) || "تعذّر تحديث حالة الفئة.";
+            this._render();
+          }
+        });
+      });
+
       this._el.querySelectorAll("[data-cap-toggle-active]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           btn.disabled = true;
@@ -3358,7 +3489,7 @@
         btn.disabled = true;
         try {
           if (ed.kind === "official") {
-            // 1) حفظ تعديلات الفئة الحية (groupId, coverPhoto, name, description, icon, isActive)
+            // 1) حفظ تعديلات الفئة الحية (groupId, coverPhoto, name, description, icon, isActive, archived)
             await p.saveAdminCategoryOverride(
               d.id,
               {
@@ -3368,7 +3499,9 @@
                 icon: d.icon,
                 groupId: d.groupId,
                 coverPhoto: d.coverPhoto,
-                isActive: d.isActive
+                status: d.isActive ? "published" : (d.archived ? "archived" : "draft"),
+                isActive: d.isActive,
+                archived: d.isActive ? false : Boolean(d.archived)
               },
               { bumpVersion: false }
             );
