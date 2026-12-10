@@ -395,6 +395,7 @@
     searchQuery: "",
     hideCompleted: false,
     bankSearchQuery: "",
+    activeBankAdminTab: "overview",
     newProfileFormOpen: false,
     tacticalPanelOpen: false,
     setupSettings: matchStore.loadSavedSettings(),
@@ -4410,7 +4411,7 @@
             ${under50Categories
               .map(
                 (cat) =>
-                  `<span class="under50-pill">${escapeHtml(cat.icon || "🎯")} ${escapeHtml(cat.name)} (${cat.questions.length} / 50)</span>`
+                  `<span class="under50-pill">${escapeHtml(cat.icon || "🎯")} ${escapeHtml(cat.name)} (<bdi dir="ltr">${cat.questions.length} / 50</bdi>)</span>`
               )
               .join("")}
           </div>
@@ -4472,10 +4473,65 @@
             <span class="bank-cat-row-group">${escapeHtml(groupLabel)}</span>
           </div>
         </div>
-        <span class="bank-cat-row-stat ${statClass}" title="المتبقي الجديد / الإجمالي">${unplayed} / ${total} جديد</span>
+        <span class="bank-cat-row-stat ${statClass}" title="المتبقي الجديد / الإجمالي"><bdi dir="ltr">${unplayed} / ${total}</bdi> جديد</span>
       `;
       dom.bankCategoriesOverview.appendChild(row);
     });
+  }
+
+  function switchBankAdminTab(tabId = "overview") {
+    const allowed = new Set(["overview", "questions", "reports", "import-export", "system"]);
+    const nextTab = allowed.has(tabId) ? tabId : "overview";
+    state.activeBankAdminTab = nextTab;
+    const modal = dom.bankManagerModal;
+    if (!modal) return;
+
+    modal.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      const isMatch = btn.dataset.adminTab === nextTab;
+      btn.classList.toggle("is-active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      if (isMatch && modal.classList.contains("open")) {
+        try {
+          btn.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+        } catch (_err) {}
+      }
+    });
+
+    modal.querySelectorAll("[data-admin-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.adminPanel !== nextTab;
+    });
+
+    const contentArea = modal.querySelector(".admin-ws-content");
+    if (contentArea) contentArea.scrollTop = 0;
+  }
+
+  function updateAdminWorkspaceOverview() {
+    const modal = dom.bankManagerModal;
+    if (!modal) return;
+
+    const totalCats = state.allCategories.length;
+    const totalQuestions = state.allCategories.reduce(
+      (s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0),
+      0
+    );
+    const under50Count = state.allCategories.filter(
+      (c) => (Array.isArray(c.questions) ? c.questions.length : 0) < 50
+    ).length;
+    const reportsCount = flaggedStore ? flaggedStore.getAll().length : 0;
+
+    const elCats = document.getElementById("admin-kpi-categories");
+    const elQs = document.getElementById("admin-kpi-questions");
+    const elU50 = document.getElementById("admin-kpi-under50");
+    const elU50Card = document.getElementById("admin-kpi-under50-card");
+    const elReps = document.getElementById("admin-kpi-reports");
+    const elRepsCard = document.getElementById("admin-kpi-reports-card");
+
+    if (elCats) elCats.textContent = String(totalCats);
+    if (elQs) elQs.textContent = String(totalQuestions);
+    if (elU50) elU50.textContent = String(under50Count);
+    if (elU50Card) elU50Card.classList.toggle("is-warn", under50Count > 0);
+    if (elReps) elReps.textContent = String(reportsCount);
+    if (elRepsCard) elRepsCard.classList.toggle("is-alert", reportsCount > 0);
   }
 
   function renderBankManagerModal() {
@@ -4549,6 +4605,7 @@
     renderBankProfileStatsSection();
     renderBankHealthReport();
     renderBankCategoriesOverview();
+    updateAdminWorkspaceOverview();
 
     const exportable = buildExportableExtraCategories();
     const exportableQ = exportable.reduce((s, c) => s + c.questions.length, 0);
@@ -4638,6 +4695,7 @@
     clearPendingBackupImport();
     renderBankManagerModal();
     renderBankFlaggedSection();
+    switchBankAdminTab(state.activeBankAdminTab || "overview");
     openModal(dom.bankManagerModal);
   }
 
@@ -11613,6 +11671,25 @@
     }
 
     if (dom.cloudSyncStatusBadge) dom.cloudSyncStatusBadge.textContent = meta.badge;
+    const adminWsDot = document.getElementById("admin-ws-sync-dot");
+    const adminWsLabel = document.getElementById("admin-ws-sync-label");
+    if (adminWsDot) {
+      adminWsDot.classList.remove("is-synced", "is-pending");
+      if (st.status === "synced") adminWsDot.classList.add("is-synced");
+      else if (st.status === "syncing" || st.status === "pending-offline" || st.status === "error") {
+        adminWsDot.classList.add("is-pending");
+      }
+    }
+    if (adminWsLabel) {
+      const shortSyncLabels = {
+        synced: "متصل",
+        syncing: "جاري المزامنة",
+        "pending-offline": "معلّق",
+        error: "تنبيه",
+        "signed-out": "محلي"
+      };
+      adminWsLabel.textContent = shortSyncLabels[st.status] || "محلي";
+    }
     if (dom.cloudSignedOutBox) dom.cloudSignedOutBox.hidden = Boolean(st.signedIn);
     if (dom.cloudSignedInBox) dom.cloudSignedInBox.hidden = !st.signedIn;
 
@@ -11671,6 +11748,12 @@
     if (dom.bankFlaggedCount) {
       dom.bankFlaggedCount.textContent = String(count);
     }
+    const adminTabReportsBadge = document.getElementById("admin-tab-reports-badge");
+    if (adminTabReportsBadge) {
+      adminTabReportsBadge.textContent = String(count);
+      adminTabReportsBadge.hidden = count === 0;
+    }
+    updateAdminWorkspaceOverview();
     if (dom.btnSendPendingFlags) {
       dom.btnSendPendingFlags.disabled = pendingCount === 0 || !(reportSync && reportSync.isConfigured());
       dom.btnSendPendingFlags.textContent =
@@ -16508,6 +16591,53 @@
     }
     if (dom.btnBankProfileReset) {
       dom.btnBankProfileReset.addEventListener("click", openResetConfirmModal);
+    }
+    if (dom.bankManagerModal) {
+      dom.bankManagerModal.querySelectorAll("[data-admin-tab]").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          switchBankAdminTab(tabBtn.dataset.adminTab || "overview");
+        });
+      });
+    }
+    const adminKpiReportsCard = document.getElementById("admin-kpi-reports-card");
+    if (adminKpiReportsCard) {
+      adminKpiReportsCard.addEventListener("click", () => switchBankAdminTab("reports"));
+    }
+    const btnAdminQaAddQ = document.getElementById("btn-admin-qa-add-question");
+    if (btnAdminQaAddQ) {
+      btnAdminQaAddQ.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        switchBankAdminTab("questions");
+        if (
+          window.AlMaidanLocalBankEditor &&
+          typeof window.AlMaidanLocalBankEditor.openAddQuestionForm === "function"
+        ) {
+          window.AlMaidanLocalBankEditor.openAddQuestionForm();
+        }
+      });
+    }
+    const btnAdminQaStudio = document.getElementById("btn-admin-qa-open-studio");
+    if (btnAdminQaStudio) {
+      btnAdminQaStudio.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        if (
+          window.AlMaidanAdminQuestionStudio &&
+          typeof window.AlMaidanAdminQuestionStudio.open === "function"
+        ) {
+          window.AlMaidanAdminQuestionStudio.open();
+        }
+      });
+    }
+    const btnAdminQaSync = document.getElementById("btn-admin-qa-sync-now");
+    if (btnAdminQaSync) {
+      btnAdminQaSync.addEventListener("click", () => {
+        if (!isAdminAllowed()) return;
+        syncFromGoogleSheets(true);
+        const cs = window.SeenJeemCloudSync;
+        if (cs && typeof cs.isSignedIn === "function" && cs.isSignedIn() && typeof cs.syncNow === "function") {
+          cs.syncNow();
+        }
+      });
     }
     if (dom.bankCategorySearch) {
       dom.bankCategorySearch.addEventListener("input", (e) => {

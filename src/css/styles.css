@@ -228,7 +228,7 @@ button:disabled {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1300;
+  z-index: 11000;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3080,7 +3080,7 @@ button:disabled {
 }
 
 .confirm-modal-overlay {
-  z-index: 300;
+  z-index: 10500;
 }
 
 /* =========================================================
@@ -13137,7 +13137,7 @@ body.player-mobile-mode {
   z-index: 1500;
 }
 #confirm-modal {
-  z-index: 1600;
+  z-index: 10500;
 }
 
 /* =========================================================
@@ -24103,9 +24103,26 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   justify-content: flex-end;
 }
 
-/* شارة إشعار الأدمن الحمراء على زر لوحة الإدارة وعلى التبويب */
-.admin-header-btn {
-  position: relative;
+.hub-settings-row-btn.admin-header-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hub-settings-row-btn .hub-settings-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+}
+
+.hub-settings-row-btn .admin-notif-badge {
+  position: static;
+  top: auto;
+  left: auto;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  box-shadow: none;
 }
 .admin-notif-badge {
   position: absolute;
@@ -33144,5 +33161,849 @@ html.is-tv-route #mobile-bottom-nav {
   .hub-ed-block {
     padding: 16px 14px;
     border-radius: 16px;
+  }
+}
+
+/* =========================================================
+   مساحة عمل لوحة الإدارة بملء الشاشة (Admin Workspace Dashboard)
+   ========================================================= */
+#custom-pack-builder-modal.cpb-overlay {
+  z-index: 10200;
+}
+
+#confirm-modal.confirm-modal-overlay {
+  z-index: 10500;
+}
+
+#bank-manager-modal.admin-workspace-modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  margin: 0;
+  z-index: 9999;
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: hidden;
+  background: rgba(5, 9, 20, 0.94);
+  backdrop-filter: blur(12px);
+}
+
+#bank-manager-modal.admin-workspace-modal,
+#bank-manager-modal.admin-workspace-modal * {
+  box-sizing: border-box;
+}
+
+#bank-manager-modal .admin-ws-card {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-primary, #090e1c);
+  box-shadow: none;
+}
+
+/* الترويسة العلوية الرفيعة بصف واحد (~56px) */
+#bank-manager-modal .admin-ws-header {
+  flex: 0 0 auto;
+  min-height: 56px;
+  max-height: 60px;
+  padding: max(8px, env(safe-area-inset-top)) 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 14, 28, 0.96);
+  backdrop-filter: blur(14px);
+}
+
+.admin-ws-header-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.admin-ws-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  color: var(--gold-light, #fcd34d);
+  flex-shrink: 0;
+}
+
+.admin-ws-brand-icon .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+#bank-manager-modal .admin-ws-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-ws-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.admin-ws-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+}
+
+.admin-ws-sync-dot.is-synced {
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.28);
+}
+
+.admin-ws-sync-dot.is-pending {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28);
+}
+
+.admin-ws-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-ws-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
+.admin-ws-icon-btn .ui-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.admin-ws-close-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .admin-ws-btn-label {
+    display: none;
+  }
+  .admin-ws-icon-btn {
+    width: 34px;
+    padding: 0;
+  }
+}
+
+/* هيكل التبويبات + المحتوى */
+.admin-ws-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* شريط التبويبات (أفقي قابل للتمرير على الموبايل) */
+.admin-ws-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: rgba(12, 18, 36, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+.admin-ws-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.admin-ws-tab {
+  scroll-snap-align: start;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.admin-ws-tab:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.admin-ws-tab.is-active {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.22), rgba(45, 212, 191, 0.16));
+  border-color: rgba(245, 185, 66, 0.58);
+  color: #fef3c7;
+  box-shadow: 0 4px 14px rgba(245, 185, 66, 0.16);
+}
+
+.admin-ws-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.admin-ws-tab-badge[hidden] {
+  display: none !important;
+}
+
+/* حاوية التمرير العمودية للتبويبات */
+#bank-manager-modal .admin-ws-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 12px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-ws-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.admin-ws-panel[hidden] {
+  display: none !important;
+}
+
+.admin-ws-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.admin-ws-slot[hidden] {
+  display: none !important;
+}
+
+/* تخطيط Desktop >= 900px: Sidebar جانبي ثابت */
+@media (min-width: 900px) {
+  .admin-ws-shell {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .admin-ws-nav {
+    width: 242px;
+    flex: 0 0 242px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 16px 12px;
+    gap: 8px;
+    border-bottom: none;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.09);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .admin-ws-tab {
+    justify-content: flex-start;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 0.88rem;
+  }
+
+  .admin-ws-tab-badge {
+    margin-inline-start: auto;
+  }
+
+  #bank-manager-modal .admin-ws-content {
+    padding: 20px 24px 32px;
+  }
+}
+
+/* بطاقات KPI في نظرة عامة */
+.admin-ws-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .admin-ws-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.admin-ws-kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-ws-kpi-btn {
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.admin-ws-kpi-btn:hover {
+  border-color: rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.08);
+}
+
+.admin-ws-kpi-card.is-warn {
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.admin-ws-kpi-card.is-alert {
+  border-color: rgba(239, 68, 68, 0.48);
+  background: rgba(239, 68, 68, 0.11);
+}
+
+.admin-ws-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.admin-ws-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+
+.admin-ws-kpi-card.is-warn .admin-ws-kpi-value {
+  color: #fcd34d;
+}
+
+.admin-ws-kpi-card.is-alert .admin-ws-kpi-value {
+  color: #fca5a5;
+}
+
+.admin-ws-sources-bar {
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-width: 100%;
+  min-width: 0;
+}
+
+#bank-manager-modal .bank-sources-summary {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Accordions (details) */
+.admin-ws-accordion {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.admin-ws-accordion-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  user-select: none;
+}
+
+.admin-ws-accordion-summary > .bank-section-title,
+.admin-ws-accordion-summary > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+}
+
+.admin-ws-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-ws-accordion-summary::after {
+  content: "▾";
+  font-size: 0.95rem;
+  color: #94a3b8;
+  transition: transform 0.18s ease;
+  margin-inline-start: 4px;
+  flex-shrink: 0;
+}
+
+.admin-ws-accordion[open] > .admin-ws-accordion-summary::after {
+  transform: rotate(180deg);
+}
+
+.admin-ws-accordion-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 12px;
+}
+
+.admin-ws-sub-accordion {
+  margin-top: 12px;
+  border-radius: 14px;
+  background: rgba(7, 11, 26, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* منطقة الخطر */
+.admin-ws-danger-zone {
+  border-color: rgba(239, 68, 68, 0.42) !important;
+  background: rgba(127, 29, 29, 0.14) !important;
+}
+
+.admin-ws-danger-title {
+  color: #fca5a5 !important;
+}
+
+.admin-ws-danger-desc {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: #fecaca;
+}
+
+/* Dropzone الرفع الذكي */
+.lbe-upload-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  width: 100%;
+  padding: 18px 14px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(45, 212, 191, 0.48);
+  background: rgba(15, 23, 42, 0.72);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.lbe-upload-dropzone:hover {
+  border-color: rgba(245, 185, 66, 0.65);
+  background: rgba(45, 212, 191, 0.08);
+}
+
+.lbe-upload-dropzone-icon {
+  font-size: 1.35rem;
+}
+
+.lbe-upload-dropzone-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.lbe-upload-dropzone-sub {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  line-height: 1.5;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* =========================================================
+   إصلاحات RTL ومنع قصّ العناصر نهائياً داخل لوحة الإدارة
+   ========================================================= */
+#bank-manager-modal .bank-section,
+#bank-manager-modal .lbe-editor-box,
+#bank-manager-modal .lbe-io-card,
+#bank-manager-modal .lbe-diff-card,
+#bank-manager-modal .lbe-form-card,
+#bank-manager-modal .lbe-q-row,
+#bank-manager-modal .bank-flagged-item,
+#bank-manager-modal .bank-custom-item,
+#bank-manager-modal .cloud-user-card,
+#bank-manager-modal .bank-cat-row {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+#bank-manager-modal .bank-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#bank-manager-modal .bank-section-header > *,
+#bank-manager-modal .lbe-header-title-wrap,
+#bank-manager-modal .lbe-cat-select-wrap,
+#bank-manager-modal .lbe-field,
+#bank-manager-modal .sheet-report-grid > *,
+#bank-manager-modal .cloud-user-info,
+#bank-manager-modal .flagged-item-main,
+#bank-manager-modal .lbe-q-content,
+#bank-manager-modal .bank-custom-info,
+#bank-manager-modal .bank-custom-meta {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#bank-manager-modal .bank-section-title,
+#bank-manager-modal .bank-section-hint,
+#bank-manager-modal .bank-export-note,
+#bank-manager-modal .cloud-sync-desc,
+#bank-manager-modal .cloud-quota-note,
+#bank-manager-modal .lbe-sub-status,
+#bank-manager-modal .lbe-mode-badge,
+#bank-manager-modal .bank-count-pill,
+#bank-manager-modal .bank-sync-time-pill,
+#bank-manager-modal .btn {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+#bank-manager-modal .btn {
+  height: auto;
+  min-height: 36px;
+}
+
+#bank-manager-modal .admin-ws-tab,
+#bank-manager-modal .admin-ws-title,
+#bank-manager-modal .admin-ws-sync-pill,
+#bank-manager-modal .admin-ws-close-btn {
+  white-space: nowrap;
+}
+
+#bank-manager-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+#bank-manager-modal select,
+#bank-manager-modal textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* صفوف الأزرار بنظام CSS Grid متجاوب */
+#bank-manager-modal .admin-ws-quick-actions,
+#bank-manager-modal .cloud-manual-actions,
+#bank-manager-modal .lbe-io-btns,
+#bank-manager-modal .lbe-diff-actions,
+#bank-manager-modal .backup-actions-row,
+#bank-manager-modal .sheet-report-actions,
+#bank-manager-modal .bank-import-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+#bank-manager-modal .bank-flagged-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+#bank-manager-modal #btn-send-pending-flags {
+  grid-column: 1 / -1;
+}
+
+#bank-manager-modal .lbe-cat-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+#bank-manager-modal .lbe-cat-select-wrap {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+#bank-manager-modal .lbe-cat-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+#bank-manager-modal .lbe-q-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#bank-manager-modal .lbe-search-input {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+#bank-manager-modal .lbe-q-filters-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .lbe-cat-bar {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  #bank-manager-modal .lbe-cat-select-wrap {
+    flex: 1 1 260px;
+    width: auto;
+  }
+  #bank-manager-modal .lbe-cat-actions {
+    width: auto;
+    min-width: 300px;
+  }
+  #bank-manager-modal .lbe-q-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+  #bank-manager-modal .lbe-search-input {
+    flex: 1 1 220px;
+  }
+  #bank-manager-modal .lbe-q-filters-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* بطاقات الأسئلة العمودية المنظمة */
+#bank-manager-modal .lbe-q-list {
+  max-height: none;
+  overflow: visible;
+  gap: 10px;
+}
+
+#bank-manager-modal .lbe-q-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#bank-manager-modal .lbe-q-num {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+#bank-manager-modal .lbe-q-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+#bank-manager-modal .lbe-q-content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+#bank-manager-modal .lbe-q-text,
+#bank-manager-modal .lbe-q-answer,
+#bank-manager-modal .lbe-q-hint,
+#bank-manager-modal .lbe-id-code {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+#bank-manager-modal .lbe-q-hint {
+  font-size: 0.78rem;
+  color: #93c5fd;
+  line-height: 1.5;
+}
+
+#bank-manager-modal .lbe-q-row-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#bank-manager-modal .lbe-q-meta-bar.is-bottom {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* بطاقات الإحصائيات والنسخ الاحتياطي والبلاغات على الشاشات الصغيرة */
+#bank-manager-modal .bank-profile-stats-grid,
+#bank-manager-modal .bank-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  #bank-manager-modal .bank-profile-stats-grid,
+  #bank-manager-modal .bank-health-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+#bank-manager-modal .bank-categories-overview {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .bank-categories-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#bank-manager-modal .sheet-report-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .sheet-report-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#bank-manager-modal .cloud-user-card,
+#bank-manager-modal .bank-flagged-item,
+#bank-manager-modal .bank-custom-item {
+  flex-wrap: wrap;
+}
+
+#bank-manager-modal .backup-restore-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#bank-manager-modal .backup-mode-pills,
+#bank-manager-modal .backup-confirm-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+#bank-manager-modal .lbe-diff-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 760px) {
+  #bank-manager-modal .lbe-diff-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

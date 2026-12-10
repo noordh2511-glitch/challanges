@@ -2262,344 +2262,471 @@
   <!-- =========================================================
        نافذة إدارة بنك الأسئلة (Question Bank Manager Modal - Phase 3)
        ========================================================= -->
-  <div id="bank-manager-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="bank-manager-title" aria-hidden="true">
-    <div class="modal-card bank-manager-card">
-      <!-- ترويسة ثابتة -->
-      <div class="bank-modal-header">
-        <div class="bank-modal-title-group">
-          <h2 id="bank-manager-title" class="bank-modal-title">
-            <span>🛡️</span>
-            لوحة الإدارة — إدارة الأسئلة والبلاغات
-          </h2>
-          <p id="bank-sources-summary" class="bank-sources-summary"></p>
+  <div id="bank-manager-modal" class="modal-overlay admin-workspace-modal" role="dialog" aria-modal="true" aria-labelledby="bank-manager-title" aria-hidden="true">
+    <div class="modal-card bank-manager-card admin-ws-card">
+      <!-- ترويسة رفيعة بصف واحد -->
+      <header class="bank-modal-header admin-ws-header">
+        <div class="admin-ws-header-start">
+          <span class="admin-ws-brand-icon" aria-hidden="true">
+            <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </span>
+          <h2 id="bank-manager-title" class="bank-modal-title admin-ws-title">لوحة الإدارة</h2>
+          <span id="admin-ws-sync-pill" class="admin-ws-sync-pill" title="حالة المزامنة">
+            <span id="admin-ws-sync-dot" class="admin-ws-sync-dot" aria-hidden="true"></span>
+            <span id="admin-ws-sync-label">محلي</span>
+          </span>
         </div>
-        <div class="bara-header-actions">
-          <button type="button" id="btn-admin-sync-sheets" class="btn btn-primary btn-xs">
-            🔄 تحديث الأسئلة الآن
+        <div class="admin-ws-header-actions">
+          <button
+            type="button"
+            id="btn-admin-sync-sheets"
+            class="btn btn-primary btn-xs admin-ws-icon-btn"
+            aria-label="تحديث الأسئلة"
+            title="تحديث الأسئلة الآن"
+          >
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>
+            <span class="admin-ws-btn-label">تحديث الأسئلة</span>
           </button>
-          <button type="button" id="btn-close-bank-manager" class="q-modal-close-btn" aria-label="إغلاق لوحة الإدارة" title="إغلاق (Esc)">
+          <button type="button" id="btn-close-bank-manager" class="q-modal-close-btn admin-ws-close-btn" aria-label="إغلاق لوحة الإدارة" title="إغلاق (Esc)">
             ✕
           </button>
         </div>
-      </div>
+      </header>
 
-      <!-- محتوى قابل للتمرير -->
-      <div class="bank-modal-scroll-body">
-        <!-- حفظ الحساب التلقائي (مخفي هنا للمالك مع نقله إلى نافذة «ملفي الشخصي») -->
-        <section id="bank-cloud-sync-section" class="bank-section cloud-sync-section" aria-label="حفظ الحساب التلقائي">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">👤 حالة حساب الإدارة</h3>
-            <span id="cloud-sync-status-badge" class="bank-count-pill">⚪ وضع محلي فقط</span>
-          </div>
+      <!-- هيكل مساحة العمل (Sidebar على الكمبيوتر + شريط تبويبات قابل للتمرير على الموبايل) -->
+      <div class="admin-ws-shell">
+        <nav class="admin-ws-nav" role="tablist" aria-label="أقسام لوحة الإدارة">
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab is-active"
+            data-admin-tab="overview"
+            aria-selected="true"
+            id="admin-tab-btn-overview"
+          >
+            <span aria-hidden="true">📊</span>
+            <span>نظرة عامة</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="questions"
+            aria-selected="false"
+            id="admin-tab-btn-questions"
+          >
+            <span aria-hidden="true">📚</span>
+            <span>بنك الأسئلة</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="reports"
+            aria-selected="false"
+            id="admin-tab-btn-reports"
+          >
+            <span aria-hidden="true">🚩</span>
+            <span>البلاغات</span>
+            <span id="admin-tab-reports-badge" class="admin-ws-tab-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="import-export"
+            aria-selected="false"
+            id="admin-tab-btn-import-export"
+          >
+            <span aria-hidden="true">📥</span>
+            <span>الاستيراد والتصدير</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="system"
+            aria-selected="false"
+            id="admin-tab-btn-system"
+          >
+            <span aria-hidden="true">⚙️</span>
+            <span>النظام والنسخ</span>
+          </button>
+        </nav>
 
-          <div id="cloud-signed-out-box" class="cloud-signed-out-box">
-            <p class="cloud-sync-desc">
-              سجّل دخولك بحساب Google لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
-            </p>
-            <div class="cloud-auth-actions">
-              <button type="button" id="btn-cloud-google-signin" class="btn btn-primary btn-sm">
-                المتابعة بحساب Google
-              </button>
-              <button type="button" id="btn-cloud-google-redirect" class="btn btn-secondary btn-xs" hidden>
-                ↪️ تسجيل الدخول المباشر
-              </button>
-            </div>
-          </div>
-
-          <div id="cloud-signed-in-box" class="cloud-signed-in-box" hidden>
-            <div class="cloud-user-card">
-              <img id="cloud-user-avatar" class="cloud-user-avatar" alt="صورة الحساب" loading="lazy" decoding="async" hidden />
-              <div class="cloud-user-info">
-                <strong id="cloud-user-name">المالك</strong>
-                <span id="cloud-user-email" class="cloud-user-email"></span>
-                <span id="cloud-last-sync-text" class="cloud-last-sync-text">آخر حفظ: —</span>
+        <!-- لوحات التبويبات الخمس -->
+        <div class="bank-modal-scroll-body admin-ws-content">
+          <!-- 1) نظرة عامة -->
+          <div class="admin-ws-panel" data-admin-panel="overview" role="tabpanel" aria-labelledby="admin-tab-btn-overview">
+            <div class="admin-ws-kpi-grid" aria-label="مؤشرات المنصة السريعة">
+              <div class="admin-ws-kpi-card">
+                <span class="admin-ws-kpi-label">إجمالي الفئات</span>
+                <strong id="admin-kpi-categories" class="admin-ws-kpi-value">0</strong>
               </div>
-              <button type="button" id="btn-cloud-signout" class="btn btn-ghost btn-xs">
-                🚪 تسجيل الخروج
-              </button>
-            </div>
-
-            <div class="cloud-manual-actions">
-              <button type="button" id="btn-cloud-sync-now" class="btn btn-steal-win btn-xs">
-                🔄 حفظ وتحديث بياناتي الآن
-              </button>
-              <button type="button" id="btn-cloud-push-local" class="btn btn-secondary btn-xs">
-                ⬆️ اعتماد نسخة هذا الجهاز
-              </button>
-              <button type="button" id="btn-cloud-pull-cloud" class="btn btn-gold-outline btn-xs">
-                ⬇️ استرجاع النسخة المحفوظة
-              </button>
-            </div>
-          </div>
-
-          <div id="cloud-sync-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
-          <p class="cloud-quota-note">
-            💡 صور وصوتيات فئاتك الخاصة تُحفظ على هذا الجهاز فقط.
-          </p>
-        </section>
-
-        <!-- محرّر بنك الأسئلة المحلي (سحب الشيت + تعديل مباشر + تصدير + رفع ودمج ذكي — للأدمن فقط) -->
-        <section id="bank-local-editor-section" class="bank-section bank-local-editor-section" aria-label="محرّر بنك الأسئلة المحلي" hidden></section>
-
-        <!-- إحصائيات اللعب للملف النشط (Phase 4) -->
-        <section class="bank-section bank-profile-stats-section" aria-label="إحصائيات اللعب للمجموعة النشطة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">👤 إحصائيات اللعب للملف النشط</h3>
-            <span id="bank-active-profile-pill" class="bank-count-pill">المجموعة: عام</span>
-          </div>
-
-          <div id="bank-profile-stats-grid" class="bank-profile-stats-grid">
-            <!-- يتم تعبئة إحصائيات اللعب للملف النشط ديناميكياً -->
-          </div>
-
-          <div class="bank-profile-actions-row">
-            <button type="button" id="btn-bank-profile-reset" class="btn btn-danger-outline btn-sm">
-              🔄 تصفير سجل الأسئلة الملعوبة للملف النشط
-            </button>
-          </div>
-        </section>
-
-        <!-- تقرير «صحة البنك» (Bank Health Report - Phase 4) -->
-        <section class="bank-section bank-health-section" aria-label="تقرير صحة بنك الأسئلة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">🩺 تقرير «صحة البنك»</h3>
-            <span id="bank-last-sync-pill" class="bank-sync-time-pill">آخر مزامنة: محلي</span>
-          </div>
-
-          <div id="bank-health-metrics" class="bank-health-grid">
-            <!-- يتم توليد بطاقات صحة البنك ديناميكياً -->
-          </div>
-
-          <div id="bank-duplicates-box" class="bank-health-subbox" hidden></div>
-          <div id="bank-under50-box" class="bank-health-subbox"></div>
-        </section>
-
-        <!-- نظرة عامة وبحث في فئات البنك -->
-        <section class="bank-section" aria-label="استعراض إحصائيات الفئات">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">📊 استعراض فئات البنك</h3>
-            <span id="bank-overview-count" class="bank-count-pill">0 فئة</span>
-          </div>
-
-          <div class="bank-search-row">
-            <div class="category-search-wrap">
-              <span class="category-search-icon" aria-hidden="true">🔍</span>
-              <input
-                type="search"
-                id="bank-category-search"
-                class="category-search-input"
-                placeholder="ابحث داخل فئات البنك..."
-                autocomplete="off"
-                aria-label="ابحث داخل فئات البنك"
-              />
-              <button
-                type="button"
-                id="btn-clear-bank-search"
-                class="category-search-clear"
-                aria-label="مسح بحث البنك"
-                title="مسح البحث"
-                hidden
-              >
-                ×
-              </button>
-            </div>
-          </div>
-
-          <div id="bank-categories-overview" class="bank-categories-overview">
-            <!-- يتم توليد ملخص فئات البنك ديناميكياً -->
-          </div>
-        </section>
-
-        <!-- القسم أ0: صانع الفئات الخاصة البصري والصوتي (Pack 12) -->
-        <section class="bank-section cpb-bank-launcher-section" aria-label="صانع الفئات الخاصة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">✨ صانع الفئات الخاصة (صور، أوجد الفروقات، تحديات صوتية)</h3>
-            <button type="button" id="btn-bank-open-pack-builder" class="btn btn-amber btn-sm">
-              ✨ فتح محرّر الفئات الخاصة
-            </button>
-          </div>
-          <p class="bank-export-note">
-            أنشئ فئاتك بسهولة بواجهة مرئية مع ضغط تلقائي للصور، وصور الإجابات، وجولات «أوجد الفروقات»، ورفع مقاطع صوتية مع إمكانية الحفظ والمشاركة.
-          </p>
-        </section>
-
-        <!-- القسم أ: استيراد دفعة أسئلة -->
-        <section class="bank-section" aria-label="استيراد دفعة أسئلة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">📥 أ) استيراد دفعة أسئلة</h3>
-            <span class="bank-section-hint">الصق قائمة الفئات والأسئلة لإضافتها فوراً</span>
-          </div>
-
-          <textarea
-            id="bank-json-input"
-            class="bank-json-textarea"
-            dir="ltr"
-            spellcheck="false"
-            rows="6"
-            placeholder='[&#10;  {&#10;    "id": "my-category",&#10;    "name": "اسم الفئة",&#10;    "icon": "🌟",&#10;    "color": "#06b6d4",&#10;    "description": "وصف قصير",&#10;    "questions": [&#10;      { "id": "my-200-1", "points": 200, "question": "السؤال؟", "answer": "الإجابة" }&#10;    ]&#10;  }&#10;]'
-          ></textarea>
-
-          <div class="bank-import-actions">
-            <button type="button" id="btn-import-json" class="btn btn-primary btn-sm">
-              ✅ فحص وإضافة للبنك
-            </button>
-            <button type="button" id="btn-clear-json-input" class="btn btn-ghost btn-sm">
-              مسح النص
-            </button>
-          </div>
-
-          <div id="bank-import-feedback" class="bank-feedback-box" hidden></div>
-        </section>
-
-        <!-- القسم ب: الحفظ الدائم للنشر (تصدير ملف extra-questions.js) -->
-        <section class="bank-section" aria-label="الحفظ الدائم وتصدير ملف extra-questions.js">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">💾 ب) الحفظ الدائم للنشر (تصدير الملف)</h3>
-            <span id="bank-export-stats" class="bank-count-pill">0 فئات إضافية</span>
-          </div>
-
-          <div class="bank-export-row">
-            <button type="button" id="btn-export-extra-js" class="btn btn-amber btn-sm">
-              ⬇️ تنزيل ملف الأسئلة الإضافية
-            </button>
-          </div>
-          <p class="bank-export-note">
-            احفظ نسخة دائمة من جميع الفئات والأسئلة التي أضفتها لاستخدامها لاحقاً في أي وقت.
-          </p>
-        </section>
-
-        <!-- القسم ج: عرض وإدارة الفئات الإضافية المستوردة في المتصفح -->
-        <section class="bank-section" aria-label="عرض وإدارة الفئات الإضافية">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">🗂️ ج) الفئات الإضافية المستوردة في المتصفح</h3>
-            <button type="button" id="btn-clear-all-custom" class="btn btn-danger-outline btn-sm" disabled>
-              🗑️ مسح كل المستوردة
-            </button>
-          </div>
-
-          <div id="bank-custom-list" class="bank-custom-list">
-            <!-- يتم توليد قائمة الفئات المستوردة ديناميكياً -->
-          </div>
-        </section>
-
-        <!-- القسم د: الأسئلة المحدّدة للمراجعة (Flagged Questions - Phase 4 Pack 4) -->
-        <section id="bank-flagged-section" class="bank-section bank-flagged-section" aria-label="أسئلة للمراجعة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">🚩 أسئلة للمراجعة (<span id="bank-flagged-count">0</span>)</h3>
-            <span class="bank-section-hint">تُحفظ على جهازك لمراجعتها وتحديثها لاحقاً</span>
-          </div>
-
-          <div class="bank-flagged-actions">
-            <button type="button" id="btn-send-pending-flags" class="btn btn-steal-win btn-xs" disabled>
-              📤 إرسال جميع البلاغات المعلّقة
-            </button>
-            <button type="button" id="btn-copy-flagged-report" class="btn btn-primary btn-xs" disabled>
-              📋 نسخ التقرير
-            </button>
-            <button type="button" id="btn-export-flagged-json" class="btn btn-secondary btn-xs" disabled>
-              ⬇️ تصدير القائمة
-            </button>
-            <button type="button" id="btn-export-flagged-csv" class="btn btn-ghost btn-xs" disabled>
-              📄 تصدير كجدول
-            </button>
-            <button type="button" id="btn-clear-all-flagged" class="btn btn-danger-outline btn-xs" disabled>
-              🗑️ مسح الكل
-            </button>
-          </div>
-
-          <!-- إعدادات الإرسال التلقائي لبلاغات الأسئلة -->
-          <div id="sheet-report-settings-box" class="sheet-report-settings-box">
-            <div class="sheet-report-head">
-              <strong>🚩 إرسال البلاغات التلقائي</strong>
-              <span class="bank-section-hint">أدخل رابط استقبال البلاغات الخاص بإدارة الأسئلة</span>
-            </div>
-            <div class="sheet-report-grid">
-              <div>
-                <label for="sheet-report-webhook-input" class="input-label">رابط استقبال البلاغات:</label>
-                <input
-                  type="url"
-                  id="sheet-report-webhook-input"
-                  class="text-input"
-                  dir="ltr"
-                  placeholder="https://..."
-                  autocomplete="off"
-                />
+              <div class="admin-ws-kpi-card">
+                <span class="admin-ws-kpi-label">إجمالي الأسئلة</span>
+                <strong id="admin-kpi-questions" class="admin-ws-kpi-value">0</strong>
               </div>
-              <div>
-                <label for="sheet-report-secret-input" class="input-label">رمز الأمان السري (اختياري):</label>
-                <input
-                  type="password"
-                  id="sheet-report-secret-input"
-                  class="text-input"
-                  dir="ltr"
-                  placeholder="اختياري"
-                  autocomplete="off"
-                />
+              <div id="admin-kpi-under50-card" class="admin-ws-kpi-card">
+                <span class="admin-ws-kpi-label">فئات أقل من 50 سؤالاً</span>
+                <strong id="admin-kpi-under50" class="admin-ws-kpi-value">0</strong>
               </div>
+              <button type="button" id="admin-kpi-reports-card" class="admin-ws-kpi-card admin-ws-kpi-btn" title="الانتقال إلى تبويب البلاغات">
+                <span class="admin-ws-kpi-label">البلاغات المعلقة</span>
+                <strong id="admin-kpi-reports" class="admin-ws-kpi-value">0</strong>
+              </button>
             </div>
-            <div class="sheet-report-actions">
-              <button type="button" id="btn-save-sheet-report-cfg" class="btn btn-primary btn-xs">💾 حفظ الإعدادات</button>
-              <button type="button" id="btn-test-sheet-report" class="btn btn-amber btn-xs">🧪 اختبار الإرسال</button>
+
+            <div class="admin-ws-sources-bar">
+              <p id="bank-sources-summary" class="bank-sources-summary"></p>
             </div>
-            <div id="sheet-report-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
-          </div>
 
-          <div id="bank-flagged-list" class="bank-flagged-list">
-            <!-- يتم توليد الأسئلة المحدّدة للمراجعة ديناميكياً -->
-          </div>
-        </section>
-
-        <!-- القسم هـ: النسخ الاحتياطي والاستعادة الكاملة -->
-        <section id="bank-backup-section" class="bank-section bank-backup-section" aria-label="النسخ الاحتياطي والاستعادة الكاملة">
-          <div class="bank-section-header">
-            <h3 class="bank-section-title">🛡️ هـ) النسخ الاحتياطي والاستعادة الكاملة</h3>
-            <span class="bank-section-hint">يشمل المجموعات، السجل، المراجعة، والإعدادات</span>
-          </div>
-
-          <div class="backup-actions-row">
-            <button type="button" id="btn-export-full-backup" class="btn btn-primary btn-sm">
-              ⬇️ تصدير نسخة احتياطية كاملة
-            </button>
-            <label for="input-import-backup-file" class="btn btn-secondary btn-sm backup-file-label">
-              ⬆️ اختيار ملف نسخة احتياطية
-            </label>
-            <input type="file" id="input-import-backup-file" accept=".json,application/json" hidden />
-          </div>
-
-          <div id="backup-import-preview" class="backup-import-preview" hidden>
-            <div id="backup-preview-summary" class="backup-preview-summary"></div>
-            <div class="backup-restore-controls">
-              <div class="backup-mode-pills" role="radiogroup" aria-label="وضع الاستعادة">
-                <button type="button" class="backup-mode-pill active" data-backup-mode="merge">
-                  🔀 دمج ذكي (موصى به)
+            <section class="bank-section" aria-label="وصول سريع">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">⚡ وصول سريع</h3>
+              </div>
+              <div class="admin-ws-quick-actions">
+                <button type="button" id="btn-admin-qa-add-question" class="btn btn-primary btn-sm">
+                  ➕ إضافة سؤال
                 </button>
-                <button type="button" class="backup-mode-pill" data-backup-mode="replace">
-                  ♻️ استبدال كامل
+                <button type="button" id="btn-admin-qa-open-studio" class="btn btn-amber btn-sm">
+                  🎛️ فتح استوديو الأسئلة
+                </button>
+                <button type="button" id="btn-admin-qa-sync-now" class="btn btn-steal-win btn-sm">
+                  ☁️ حفظ ومزامنة الآن
                 </button>
               </div>
-              <div class="backup-confirm-btns">
-                <button type="button" id="btn-confirm-restore-backup" class="btn btn-amber btn-xs">
-                  ✅ تأكيد الاستعادة
-                </button>
-                <button type="button" id="btn-cancel-restore-backup" class="btn btn-ghost btn-xs">
-                  إلغاء
-                </button>
+            </section>
+
+            <section class="bank-section bank-profile-stats-section" aria-label="إحصائيات اللعب للمجموعة النشطة">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">👤 إحصائيات اللعب للملف النشط</h3>
+                <span id="bank-active-profile-pill" class="bank-count-pill">المجموعة: عام</span>
               </div>
-            </div>
+
+              <div id="bank-profile-stats-grid" class="bank-profile-stats-grid">
+                <!-- يتم تعبئة إحصائيات اللعب للملف النشط ديناميكياً -->
+              </div>
+            </section>
+
+            <details class="bank-section bank-health-section admin-ws-accordion" aria-label="تقرير صحة بنك الأسئلة">
+              <summary class="admin-ws-accordion-summary">
+                <span class="bank-section-title">🩺 تقرير «صحة البنك»</span>
+                <span id="bank-last-sync-pill" class="bank-sync-time-pill">آخر مزامنة: محلي</span>
+              </summary>
+              <div class="admin-ws-accordion-body">
+                <div id="bank-health-metrics" class="bank-health-grid">
+                  <!-- يتم توليد بطاقات صحة البنك ديناميكياً -->
+                </div>
+
+                <div id="bank-duplicates-box" class="bank-health-subbox" hidden></div>
+                <div id="bank-under50-box" class="bank-health-subbox"></div>
+              </div>
+            </details>
+
+            <details class="bank-section admin-ws-accordion" aria-label="استعراض إحصائيات الفئات">
+              <summary class="admin-ws-accordion-summary">
+                <span class="bank-section-title">📊 استعراض فئات البنك</span>
+                <span id="bank-overview-count" class="bank-count-pill">0 فئة</span>
+              </summary>
+              <div class="admin-ws-accordion-body">
+                <div class="bank-search-row">
+                  <div class="category-search-wrap">
+                    <span class="category-search-icon" aria-hidden="true">🔍</span>
+                    <input
+                      type="search"
+                      id="bank-category-search"
+                      class="category-search-input"
+                      placeholder="ابحث داخل فئات البنك..."
+                      autocomplete="off"
+                      aria-label="ابحث داخل فئات البنك"
+                    />
+                    <button
+                      type="button"
+                      id="btn-clear-bank-search"
+                      class="category-search-clear"
+                      aria-label="مسح بحث البنك"
+                      title="مسح البحث"
+                      hidden
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                <div id="bank-categories-overview" class="bank-categories-overview">
+                  <!-- يتم توليد ملخص فئات البنك ديناميكياً -->
+                </div>
+              </div>
+            </details>
           </div>
 
-          <div id="backup-feedback-box" class="bank-feedback-box" hidden></div>
-        </section>
-      </div>
+          <!-- 2) بنك الأسئلة -->
+          <div class="admin-ws-panel" data-admin-panel="questions" role="tabpanel" aria-labelledby="admin-tab-btn-questions" hidden>
+            <div id="bank-local-editor-questions-slot" class="admin-ws-slot" aria-label="محرّر بنك الأسئلة المحلي"></div>
+          </div>
 
-      <!-- تذييل ثابت بإجراءات آمنة -->
-      <div class="bank-modal-footer">
-        <button type="button" id="btn-bank-reset-history" class="btn btn-danger-outline btn-sm">
-          🔄 تصفير سجل الأسئلة الملعوبة
-        </button>
-        <button type="button" id="btn-bank-footer-close" class="btn btn-secondary btn-sm">
-          إغلاق
-        </button>
+          <!-- 3) البلاغات -->
+          <div class="admin-ws-panel" data-admin-panel="reports" role="tabpanel" aria-labelledby="admin-tab-btn-reports" hidden>
+            <section id="bank-flagged-section" class="bank-section bank-flagged-section" aria-label="أسئلة للمراجعة">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">🚩 أسئلة للمراجعة (<span id="bank-flagged-count">0</span>)</h3>
+                <span class="bank-section-hint">تُحفظ على جهازك لمراجعتها وتحديثها لاحقاً</span>
+              </div>
+
+              <div class="bank-flagged-actions">
+                <button type="button" id="btn-send-pending-flags" class="btn btn-steal-win btn-xs" disabled>
+                  📤 إرسال جميع البلاغات المعلّقة
+                </button>
+                <button type="button" id="btn-copy-flagged-report" class="btn btn-primary btn-xs" disabled>
+                  📋 نسخ التقرير
+                </button>
+                <button type="button" id="btn-export-flagged-json" class="btn btn-secondary btn-xs" disabled>
+                  ⬇️ تصدير القائمة
+                </button>
+                <button type="button" id="btn-export-flagged-csv" class="btn btn-ghost btn-xs" disabled>
+                  📄 تصدير كجدول
+                </button>
+                <button type="button" id="btn-clear-all-flagged" class="btn btn-danger-outline btn-xs" disabled>
+                  🗑️ مسح الكل
+                </button>
+              </div>
+
+              <div id="bank-flagged-list" class="bank-flagged-list">
+                <!-- يتم توليد الأسئلة المحدّدة للمراجعة ديناميكياً -->
+              </div>
+
+              <!-- إعدادات الإرسال التلقائي لبلاغات الأسئلة (Accordion) -->
+              <details id="sheet-report-settings-box" class="sheet-report-settings-box admin-ws-accordion admin-ws-sub-accordion">
+                <summary class="admin-ws-accordion-summary">
+                  <strong>⚙️ إعدادات إرسال البلاغات التلقائي (Webhook)</strong>
+                </summary>
+                <div class="admin-ws-accordion-body">
+                  <span class="bank-section-hint">أدخل رابط استقبال البلاغات الخاص بإدارة الأسئلة</span>
+                  <div class="sheet-report-grid">
+                    <div>
+                      <label for="sheet-report-webhook-input" class="input-label">رابط استقبال البلاغات:</label>
+                      <input
+                        type="url"
+                        id="sheet-report-webhook-input"
+                        class="text-input"
+                        dir="ltr"
+                        placeholder="https://..."
+                        autocomplete="off"
+                      />
+                    </div>
+                    <div>
+                      <label for="sheet-report-secret-input" class="input-label">رمز الأمان السري (اختياري):</label>
+                      <input
+                        type="password"
+                        id="sheet-report-secret-input"
+                        class="text-input"
+                        dir="ltr"
+                        placeholder="اختياري"
+                        autocomplete="off"
+                      />
+                    </div>
+                  </div>
+                  <div class="sheet-report-actions">
+                    <button type="button" id="btn-save-sheet-report-cfg" class="btn btn-primary btn-xs">💾 حفظ الإعدادات</button>
+                    <button type="button" id="btn-test-sheet-report" class="btn btn-amber btn-xs">🧪 اختبار الإرسال</button>
+                  </div>
+                  <div id="sheet-report-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
+                </div>
+              </details>
+            </section>
+          </div>
+
+          <!-- 4) الاستيراد والتصدير -->
+          <div class="admin-ws-panel" data-admin-panel="import-export" role="tabpanel" aria-labelledby="admin-tab-btn-import-export" hidden>
+            <div id="bank-local-editor-io-slot" class="admin-ws-slot" aria-label="تنزيل البنك والرفع الذكي"></div>
+
+            <!-- لصق JSON السريع -->
+            <section class="bank-section" aria-label="لصق JSON السريع">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">📥 لصق JSON السريع</h3>
+                <span class="bank-section-hint">الصق قائمة الفئات والأسئلة لإضافتها فوراً</span>
+              </div>
+
+              <textarea
+                id="bank-json-input"
+                class="bank-json-textarea"
+                dir="ltr"
+                spellcheck="false"
+                rows="6"
+                placeholder='[&#10;  {&#10;    "id": "my-category",&#10;    "name": "اسم الفئة",&#10;    "icon": "🌟",&#10;    "color": "#06b6d4",&#10;    "description": "وصف قصير",&#10;    "questions": [&#10;      { "id": "my-200-1", "points": 200, "question": "السؤال؟", "answer": "الإجابة" }&#10;    ]&#10;  }&#10;]'
+              ></textarea>
+
+              <div class="bank-import-actions">
+                <button type="button" id="btn-import-json" class="btn btn-primary btn-sm">
+                  ✅ فحص وإضافة للبنك
+                </button>
+                <button type="button" id="btn-clear-json-input" class="btn btn-ghost btn-sm">
+                  مسح النص
+                </button>
+              </div>
+
+              <div id="bank-import-feedback" class="bank-feedback-box" hidden></div>
+            </section>
+
+            <!-- الحفظ الدائم للنشر -->
+            <section class="bank-section" aria-label="الحفظ الدائم وتصدير ملف extra-questions.js">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">💾 الحفظ الدائم للنشر (extra-questions.js)</h3>
+                <span id="bank-export-stats" class="bank-count-pill">0 فئات إضافية</span>
+              </div>
+
+              <div class="bank-export-row">
+                <button type="button" id="btn-export-extra-js" class="btn btn-amber btn-sm">
+                  ⬇️ تنزيل ملف الأسئلة الإضافية
+                </button>
+              </div>
+              <p class="bank-export-note">
+                احفظ نسخة دائمة من جميع الفئات والأسئلة التي أضفتها لاستخدامها لاحقاً في أي وقت.
+              </p>
+            </section>
+
+            <!-- الفئات الإضافية المستوردة في المتصفح -->
+            <section class="bank-section" aria-label="الفئات الإضافية المستوردة في المتصفح">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">🗂️ الفئات الإضافية المستوردة في المتصفح</h3>
+                <button type="button" id="btn-clear-all-custom" class="btn btn-danger-outline btn-sm" disabled>
+                  🗑️ مسح كل المستوردة
+                </button>
+              </div>
+
+              <div id="bank-custom-list" class="bank-custom-list">
+                <!-- يتم توليد قائمة الفئات المستوردة ديناميكياً -->
+              </div>
+            </section>
+
+            <!-- صانع الفئات الخاصة البصري والصوتي -->
+            <section class="bank-section cpb-bank-launcher-section" aria-label="صانع الفئات الخاصة">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">✨ صانع الفئات الخاصة (صور، أوجد الفروقات، تحديات صوتية)</h3>
+                <button type="button" id="btn-bank-open-pack-builder" class="btn btn-amber btn-sm">
+                  ✨ فتح محرّر الفئات الخاصة
+                </button>
+              </div>
+              <p class="bank-export-note">
+                أنشئ فئاتك بسهولة بواجهة مرئية مع ضغط تلقائي للصور، وصور الإجابات، وجولات «أوجد الفروقات»، ورفع مقاطع صوتية مع إمكانية الحفظ والمشاركة.
+              </p>
+            </section>
+          </div>
+
+          <!-- 5) النظام والنسخ -->
+          <div class="admin-ws-panel" data-admin-panel="system" role="tabpanel" aria-labelledby="admin-tab-btn-system" hidden>
+            <!-- حساب الإدارة والمزامنة السحابية -->
+            <section id="bank-cloud-sync-section" class="bank-section cloud-sync-section" aria-label="حساب الإدارة والمزامنة السحابية">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">👤 حساب الإدارة والمزامنة السحابية</h3>
+                <span id="cloud-sync-status-badge" class="bank-count-pill">⚪ وضع محلي فقط</span>
+              </div>
+
+              <div id="cloud-signed-out-box" class="cloud-signed-out-box">
+                <p class="cloud-sync-desc">
+                  سجّل دخولك بحساب Google لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
+                </p>
+                <div class="cloud-auth-actions">
+                  <button type="button" id="btn-cloud-google-signin" class="btn btn-primary btn-sm">
+                    المتابعة بحساب Google
+                  </button>
+                  <button type="button" id="btn-cloud-google-redirect" class="btn btn-secondary btn-xs" hidden>
+                    ↪️ تسجيل الدخول المباشر
+                  </button>
+                </div>
+              </div>
+
+              <div id="cloud-signed-in-box" class="cloud-signed-in-box" hidden>
+                <div class="cloud-user-card">
+                  <img id="cloud-user-avatar" class="cloud-user-avatar" alt="صورة الحساب" loading="lazy" decoding="async" hidden />
+                  <div class="cloud-user-info">
+                    <strong id="cloud-user-name">المالك</strong>
+                    <span id="cloud-user-email" class="cloud-user-email"></span>
+                    <span id="cloud-last-sync-text" class="cloud-last-sync-text">آخر حفظ: —</span>
+                  </div>
+                  <button type="button" id="btn-cloud-signout" class="btn btn-ghost btn-xs">
+                    🚪 تسجيل الخروج
+                  </button>
+                </div>
+
+                <div class="cloud-manual-actions">
+                  <button type="button" id="btn-cloud-sync-now" class="btn btn-steal-win btn-xs">
+                    🔄 حفظ الآن
+                  </button>
+                  <button type="button" id="btn-cloud-push-local" class="btn btn-secondary btn-xs">
+                    ⬆️ اعتماد نسخة الجهاز
+                  </button>
+                  <button type="button" id="btn-cloud-pull-cloud" class="btn btn-gold-outline btn-xs">
+                    ⬇️ استرجاع النسخة
+                  </button>
+                </div>
+              </div>
+
+              <div id="cloud-sync-feedback" class="bank-feedback-box" hidden aria-live="polite"></div>
+              <p class="cloud-quota-note">
+                💡 صور وصوتيات فئاتك الخاصة تُحفظ على هذا الجهاز فقط.
+              </p>
+            </section>
+
+            <!-- النسخ الاحتياطي والاستعادة الكاملة -->
+            <section id="bank-backup-section" class="bank-section bank-backup-section" aria-label="النسخ الاحتياطي والاستعادة الكاملة">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title">🛡️ النسخ الاحتياطي والاستعادة الكاملة</h3>
+                <span class="bank-section-hint">يشمل المجموعات، السجل، المراجعة، والإعدادات</span>
+              </div>
+
+              <div class="backup-actions-row">
+                <button type="button" id="btn-export-full-backup" class="btn btn-primary btn-sm">
+                  ⬇️ تصدير نسخة احتياطية كاملة
+                </button>
+                <label for="input-import-backup-file" class="btn btn-secondary btn-sm backup-file-label">
+                  ⬆️ استيراد نسخة احتياطية
+                </label>
+                <input type="file" id="input-import-backup-file" accept=".json,application/json" hidden />
+              </div>
+
+              <div id="backup-import-preview" class="backup-import-preview" hidden>
+                <div id="backup-preview-summary" class="backup-preview-summary"></div>
+                <div class="backup-restore-controls">
+                  <div class="backup-mode-pills" role="radiogroup" aria-label="وضع الاستعادة">
+                    <button type="button" class="backup-mode-pill active" data-backup-mode="merge">
+                      🔀 دمج ذكي (موصى به)
+                    </button>
+                    <button type="button" class="backup-mode-pill" data-backup-mode="replace">
+                      ♻️ استبدال كامل
+                    </button>
+                  </div>
+                  <div class="backup-confirm-btns">
+                    <button type="button" id="btn-confirm-restore-backup" class="btn btn-amber btn-xs">
+                      ✅ تأكيد الاستعادة
+                    </button>
+                    <button type="button" id="btn-cancel-restore-backup" class="btn btn-ghost btn-xs">
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="backup-feedback-box" class="bank-feedback-box" hidden></div>
+            </section>
+
+            <!-- منطقة الخطر -->
+            <section class="bank-section admin-ws-danger-zone" aria-label="منطقة الخطر">
+              <div class="bank-section-header">
+                <h3 class="bank-section-title admin-ws-danger-title">⚠️ منطقة الخطر (Danger Zone)</h3>
+              </div>
+              <p class="admin-ws-danger-desc">
+                يؤدي هذا الإجراء إلى مسح سجل الأسئلة التي تم لعبها للمجموعة النشطة فقط (لتتمكن من إعادة لعبها من جديد). ستظهر نافذة تأكيد قبل التنفيذ.
+              </p>
+              <div class="bank-profile-actions-row">
+                <button type="button" id="btn-bank-profile-reset" class="btn btn-danger-outline btn-sm">
+                  🔄 تصفير سجل المجموعة النشطة
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   </div>

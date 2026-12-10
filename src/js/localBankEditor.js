@@ -761,20 +761,78 @@
       );
     }
 
-    render() {
-      const root = document.getElementById("bank-local-editor-section");
-      if (!root) return;
+    async openAddQuestionForm() {
+      if (!this._isAdmin()) return;
+      const store = this._getStore();
+      if (!store) return;
 
-      if (!this._isAdmin()) {
-        root.hidden = true;
-        root.innerHTML = "";
+      let categories = this._getWorkingCategories();
+      if (categories.length === 0) {
+        categories = this._ensureLocalSeedOrEmpty();
+        if (categories.length > 0) {
+          await store.saveBank(categories, { source: "official-seed" });
+        }
+      }
+
+      if (categories.length === 0) {
+        this._categoryFormMode = "add";
+        this._questionFormState = null;
+        this.render();
         return;
       }
-      root.hidden = false;
+
+      if (!this._selectedCatId || !categories.some((c) => c.id === this._selectedCatId)) {
+        this._selectedCatId = categories[0].id;
+      }
+      this._categoryFormMode = null;
+      this._questionFormState = {
+        mode: "add",
+        originalId: "",
+        question: { id: "", points: 200, visualType: "normal", question: "", answer: "", hint: "", explanation: "", questionImage: "", answerImage: "" }
+      };
+      this.render();
+      const form = document.getElementById("lbe-q-form");
+      if (form) form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    render() {
+      const qSlot = document.getElementById("bank-local-editor-questions-slot");
+      const ioSlot = document.getElementById("bank-local-editor-io-slot");
+      const legacyRoot = document.getElementById("bank-local-editor-section");
+      const useDualSlots = Boolean(qSlot && ioSlot);
+
+      if (!useDualSlots && !legacyRoot) return;
+
+      if (!this._isAdmin()) {
+        if (useDualSlots) {
+          qSlot.hidden = true;
+          qSlot.innerHTML = "";
+          ioSlot.hidden = true;
+          ioSlot.innerHTML = "";
+        }
+        if (legacyRoot) {
+          legacyRoot.hidden = true;
+          legacyRoot.innerHTML = "";
+        }
+        return;
+      }
+
+      if (useDualSlots) {
+        qSlot.hidden = false;
+        ioSlot.hidden = false;
+      } else {
+        legacyRoot.hidden = false;
+      }
 
       const store = this._getStore();
       if (!store) {
-        root.innerHTML = `<p class="bank-export-note">تعذّر تحميل مخزن البنك المحلي.</p>`;
+        const msgHtml = `<p class="bank-export-note">تعذّر تحميل مخزن البنك المحلي.</p>`;
+        if (useDualSlots) {
+          qSlot.innerHTML = `<section class="bank-section">${msgHtml}</section>`;
+          ioSlot.innerHTML = "";
+        } else {
+          legacyRoot.innerHTML = msgHtml;
+        }
         return;
       }
 
@@ -805,91 +863,63 @@
       const startIdx = (this._page - 1) * PAGE_SIZE;
       const pageItems = filteredQuestions.slice(startIdx, startIdx + PAGE_SIZE);
 
-      root.innerHTML = `
-        <div class="bank-section-header lbe-header">
-          <div>
-            <h3 class="bank-section-title">🛠️ محرّر بنك الأسئلة المحلي (سحب • تعديل • تصدير • دمج ذكي)</h3>
-            <p class="lbe-sub-status">
-              ${
-                st.hasLocalBank
-                  ? `محفوظ في IndexedDB: <strong>${st.categoriesCount}</strong> فئة • <strong>${st.questionsCount}</strong> سؤالاً • آخر تحديث: ${escapeHtml(formatDateArabic(st.updatedAt))}`
-                  : "لم يتم سحب نسخة محلية للتعديل بعد — اضغط «سحب بنك الشيت» أو ارفع ملفاً للبدء."
-              }
-            </p>
-          </div>
-          <span class="lbe-mode-badge ${st.enabled && st.hasLocalBank ? "is-active" : ""}">
-            ${st.enabled && st.hasLocalBank ? "🟢 النسخة المحلية مفعّلة" : "☁️ المزامنة التلقائية مفعّلة"}
-          </span>
-        </div>
+      const feedbackHtml = this._feedback
+        ? `<div class="bank-feedback-box is-${escapeHtml(this._feedback.type || "info")}" aria-live="polite">${escapeHtml(this._feedback.text)}</div>`
+        : "";
 
-        <!-- شريط التحكم الرئيسي (سحب الشيت + التفعيل + التراجع) -->
-        <div class="lbe-top-controls">
-          <button type="button" id="lbe-btn-pull-sheets" class="btn btn-primary btn-sm" ${this._pulling ? "disabled" : ""}>
-            ${this._pulling ? "⏳ جاري سحب الشيت..." : "⬇️ سحب بنك الشيت للنسخة المحلية"}
-          </button>
-
-          <label class="lbe-toggle-pill" for="lbe-toggle-use-local">
-            <input type="checkbox" id="lbe-toggle-use-local" ${st.enabled ? "checked" : ""} ${!st.hasLocalBank ? "disabled" : ""} />
-            <span class="lbe-toggle-track" aria-hidden="true"></span>
-            <span class="lbe-toggle-label">الاعتماد على النسخة المحلية المعدّلة</span>
-          </label>
-
-          ${
-            st.hasUndo
-              ? `<button type="button" id="lbe-btn-undo-import" class="btn btn-gold-outline btn-xs" title="${escapeHtml(st.undoReason || "استعادة الحالة السابقة")}">
-                  ↶ تراجع عن آخر استيراد
-                </button>`
-              : ""
-          }
-        </div>
-
-        ${
-          this._feedback
-            ? `<div class="bank-feedback-box is-${escapeHtml(this._feedback.type || "info")}" aria-live="polite">${escapeHtml(this._feedback.text)}</div>`
-            : ""
-        }
-
-        <!-- شريط التصدير والرفع الذكي -->
-        <div class="lbe-io-grid">
-          <div class="lbe-io-box">
-            <div class="lbe-io-head">
-              <strong>📤 تنزيل البنك المعدّل (Export)</strong>
-              <select id="lbe-export-scope" class="lbe-select lbe-select-xs" aria-label="نطاق التصدير">
-                <option value="all" ${this._exportScope === "all" ? "selected" : ""}>البنك الكامل (${categories.length} فئة)</option>
+      const controlsHtml = `
+        <section class="bank-section lbe-controls-card" aria-label="حالة النسخة المحلية">
+          <div class="bank-section-header lbe-header">
+            <div class="lbe-header-title-wrap">
+              <h3 class="bank-section-title">🛠️ محرّر بنك الأسئلة المحلي</h3>
+              <p class="lbe-sub-status">
                 ${
-                  activeCat
-                    ? `<option value="selected" ${this._exportScope === "selected" ? "selected" : ""}>الفئة المحددة فقط (${escapeHtml(activeCat.name)})</option>`
-                    : ""
+                  st.hasLocalBank
+                    ? `محفوظ في IndexedDB: <strong>${st.categoriesCount}</strong> فئة • <strong>${st.questionsCount}</strong> سؤالاً • آخر تحديث: ${escapeHtml(formatDateArabic(st.updatedAt))}`
+                    : "لم يتم سحب نسخة محلية للتعديل بعد — اضغط «سحب بنك الشيت» للبدء."
                 }
-              </select>
+              </p>
             </div>
-            <div class="lbe-io-btns">
-              <button type="button" id="lbe-btn-export-js" class="btn btn-amber btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ تنزيل كـ questions.js</button>
-              <button type="button" id="lbe-btn-export-csv" class="btn btn-secondary btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ تنزيل كـ CSV (Sheets/Excel)</button>
-              <button type="button" id="lbe-btn-export-json" class="btn btn-secondary btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ تنزيل كـ JSON</button>
-            </div>
+            <span class="lbe-mode-badge ${st.enabled && st.hasLocalBank ? "is-active" : ""}">
+              ${st.enabled && st.hasLocalBank ? "🟢 النسخة المحلية مفعّلة" : "☁️ المزامنة التلقائية مفعّلة"}
+            </span>
           </div>
 
-          <div class="lbe-io-box">
-            <div class="lbe-io-head">
-              <strong>📥 رفع وتحديث ذكي بدون تكرار (Smart Upsert)</strong>
-            </div>
-            <div class="lbe-io-btns">
-              <label class="btn btn-steal-win btn-xs lbe-upload-label" for="lbe-file-upload">
-                ⬆️ رفع وتحديث البنك من ملف (JSON / CSV / questions.js)
-              </label>
-              <input type="file" id="lbe-file-upload" accept=".json,.csv,.js,application/json,text/csv,text/javascript" multiple hidden />
-            </div>
-            <small class="lbe-hint">يمكنك اختيار ملف JSON أو questions.js أو ملف CSV واحد أو ملفي categories.csv + questions.csv معاً.</small>
+          <div class="lbe-top-controls">
+            <button type="button" id="lbe-btn-pull-sheets" class="btn btn-primary btn-sm" ${this._pulling ? "disabled" : ""}>
+              ${this._pulling ? "⏳ جاري سحب الشيت..." : "⬇️ سحب بنك الشيت للنسخة المحلية"}
+            </button>
+
+            <label class="lbe-toggle-pill" for="lbe-toggle-use-local">
+              <input type="checkbox" id="lbe-toggle-use-local" ${st.enabled ? "checked" : ""} ${!st.hasLocalBank ? "disabled" : ""} />
+              <span class="lbe-toggle-track" aria-hidden="true"></span>
+              <span class="lbe-toggle-label">الاعتماد على النسخة المحلية المعدّلة</span>
+            </label>
+
+            ${
+              st.hasUndo
+                ? `<button type="button" id="lbe-btn-undo-import" class="btn btn-gold-outline btn-xs" title="${escapeHtml(st.undoReason || "استعادة الحالة السابقة")}">
+                    ↶ تراجع عن آخر استيراد
+                  </button>`
+                : ""
+            }
           </div>
-        </div>
 
-        ${this._cloudPublishing && this._cloudProgress ? this._renderCloudProgressHtml() : ""}
-        ${this._cloudPublishResult ? this._renderCloudConfirmHtml() : ""}
-        ${this._pendingDiff && !this._cloudPublishing ? this._renderDiffPreviewHtml() : ""}
+          ${feedbackHtml}
+        </section>
+      `;
 
-        <!-- محرّر الفئات والأسئلة المباشر داخل اللعبة -->
-        <div class="lbe-editor-box">
+      const renderPagerHtml = (isBottom = false) =>
+        totalPages > 1
+          ? `<div class="lbe-pager">
+              <button type="button" ${isBottom ? "" : 'id="lbe-page-prev"'} data-lbe-page="prev" class="btn btn-ghost btn-xxs" ${this._page <= 1 ? "disabled" : ""}>السابق</button>
+              <span class="lbe-page-counter">صفحة <bdi dir="ltr">${this._page} / ${totalPages}</bdi></span>
+              <button type="button" ${isBottom ? "" : 'id="lbe-page-next"'} data-lbe-page="next" class="btn btn-ghost btn-xxs" ${this._page >= totalPages ? "disabled" : ""}>التالي</button>
+            </div>`
+          : "";
+
+      const editorHtml = `
+        <section class="bank-section lbe-editor-box" aria-label="إدارة الفئات والأسئلة">
           <div class="lbe-cat-bar">
             <div class="lbe-cat-select-wrap">
               <label for="lbe-cat-select" class="input-label">📂 الفئة النشطة:</label>
@@ -908,8 +938,8 @@
             </div>
             <div class="lbe-cat-actions">
               <button type="button" id="lbe-btn-add-cat" class="btn btn-primary btn-xs">➕ فئة جديدة</button>
-              <button type="button" id="lbe-btn-edit-cat" class="btn btn-secondary btn-xs" ${!activeCat ? "disabled" : ""}>✏️ تعديل الفئة</button>
-              <button type="button" id="lbe-btn-del-cat" class="btn btn-danger-outline btn-xs" ${!activeCat ? "disabled" : ""}>🗑️ حذف الفئة</button>
+              <button type="button" id="lbe-btn-edit-cat" class="btn btn-secondary btn-xs" ${!activeCat ? "disabled" : ""}>✏️ تعديل</button>
+              <button type="button" id="lbe-btn-del-cat" class="btn btn-danger-outline btn-xs" ${!activeCat ? "disabled" : ""}>🗑️ حذف</button>
             </div>
           </div>
 
@@ -920,77 +950,124 @@
               ? `
             <div class="lbe-q-toolbar">
               <input type="search" id="lbe-q-search" class="text-input lbe-search-input" value="${escapeHtml(this._searchQuery)}" placeholder="🔍 ابحث بنص السؤال أو الإجابة أو الـ id..." autocomplete="off" />
-              <select id="lbe-filter-points" class="lbe-select lbe-select-xs" aria-label="فلترة النقاط">
-                <option value="all" ${this._pointsFilter === "all" ? "selected" : ""}>كل النقاط</option>
-                <option value="200" ${this._pointsFilter === "200" ? "selected" : ""}>200 نقطة</option>
-                <option value="400" ${this._pointsFilter === "400" ? "selected" : ""}>400 نقطة</option>
-                <option value="600" ${this._pointsFilter === "600" ? "selected" : ""}>600 نقطة</option>
-              </select>
-              <select id="lbe-filter-vtype" class="lbe-select lbe-select-xs" aria-label="فلترة النوع البصري">
-                <option value="all" ${this._visualFilter === "all" ? "selected" : ""}>كل الأنواع</option>
-                ${VISUAL_TYPE_OPTIONS.map(
-                  (vt) => `<option value="${escapeHtml(vt.id)}" ${this._visualFilter === vt.id ? "selected" : ""}>${escapeHtml(vt.label)}</option>`
-                ).join("")}
-              </select>
-              <button type="button" id="lbe-btn-add-question" class="btn btn-primary btn-xs">+ إضافة سؤال جديد</button>
+              <div class="lbe-q-filters-row">
+                <select id="lbe-filter-points" class="lbe-select lbe-select-xs" aria-label="فلترة النقاط">
+                  <option value="all" ${this._pointsFilter === "all" ? "selected" : ""}>كل النقاط</option>
+                  <option value="200" ${this._pointsFilter === "200" ? "selected" : ""}>200 نقطة</option>
+                  <option value="400" ${this._pointsFilter === "400" ? "selected" : ""}>400 نقطة</option>
+                  <option value="600" ${this._pointsFilter === "600" ? "selected" : ""}>600 نقطة</option>
+                </select>
+                <select id="lbe-filter-vtype" class="lbe-select lbe-select-xs" aria-label="فلترة النوع البصري">
+                  <option value="all" ${this._visualFilter === "all" ? "selected" : ""}>كل الأنواع</option>
+                  ${VISUAL_TYPE_OPTIONS.map(
+                    (vt) => `<option value="${escapeHtml(vt.id)}" ${this._visualFilter === vt.id ? "selected" : ""}>${escapeHtml(vt.label)}</option>`
+                  ).join("")}
+                </select>
+                <button type="button" id="lbe-btn-add-question" class="btn btn-primary btn-xs">➕ سؤال جديد</button>
+              </div>
             </div>
 
             ${this._questionFormState ? this._renderQuestionFormHtml() : ""}
 
             <div class="lbe-q-meta-bar">
               <span>عرض <strong>${filteredQuestions.length}</strong> من أصل <strong>${allCatQuestions.length}</strong> سؤال في «${escapeHtml(activeCat.name)}»</span>
-              ${
-                totalPages > 1
-                  ? `<div class="lbe-pager">
-                      <button type="button" id="lbe-page-prev" class="btn btn-ghost btn-xxs" ${this._page <= 1 ? "disabled" : ""}>السابق</button>
-                      <span>صفحة ${this._page} / ${totalPages}</span>
-                      <button type="button" id="lbe-page-next" class="btn btn-ghost btn-xxs" ${this._page >= totalPages ? "disabled" : ""}>التالي</button>
-                    </div>`
-                  : ""
-              }
+              ${renderPagerHtml(false)}
             </div>
 
             <div class="lbe-q-list">
               ${
                 pageItems.length === 0
-                  ? `<div class="bank-empty-state">لا توجد أسئلة مطابقة للفلتر الحالي. اضغط «+ إضافة سؤال جديد» للإضافة.</div>`
+                  ? `<div class="bank-empty-state">لا توجد أسئلة مطابقة للفلتر الحالي. اضغط «➕ سؤال جديد» للإضافة.</div>`
                   : pageItems
-                      .map((q) => {
+                      .map((q, idx) => {
+                        const rowNum = startIdx + idx + 1;
                         const vt = q.visualType || "normal";
                         const thumb = q.questionImage || (Array.isArray(q.images) && q.images[0]) || "";
                         return `
-                          <div class="lbe-q-row">
-                            <div class="lbe-q-row-main">
-                              <div class="lbe-q-badges">
-                                <span class="lbe-pts-badge pts-${Number(q.points) || 200}">${Number(q.points) || 200}</span>
-                                <span class="lbe-vt-badge">${escapeHtml(vt)}</span>
-                                <code class="lbe-id-code">${escapeHtml(q.id)}</code>
-                              </div>
-                              <div class="lbe-q-text">${escapeHtml(q.question)}</div>
-                              <div class="lbe-q-answer">✅ الإجابة: <strong>${escapeHtml(q.answer)}</strong>${q.hint ? ` • 💡 ${escapeHtml(q.hint)}` : ""}</div>
+                          <article class="lbe-q-row">
+                            <div class="lbe-q-badges">
+                              <span class="lbe-q-num" dir="ltr">#${rowNum}</span>
+                              <span class="lbe-pts-badge pts-${Number(q.points) || 200}">${Number(q.points) || 200} نقطة</span>
+                              <span class="lbe-vt-badge">${escapeHtml(vt)}</span>
+                              <code class="lbe-id-code" dir="ltr">${escapeHtml(q.id)}</code>
                             </div>
-                            ${
-                              thumb
-                                ? `<img src="${escapeHtml(thumb)}" alt="" class="lbe-q-thumb" loading="lazy" onerror="this.style.display='none'" />`
-                                : ""
-                            }
+
+                            <div class="lbe-q-body">
+                              <div class="lbe-q-content">
+                                <div class="lbe-q-text">${escapeHtml(q.question)}</div>
+                                <div class="lbe-q-answer">✅ الإجابة: <strong>${escapeHtml(q.answer)}</strong></div>
+                                ${q.hint ? `<div class="lbe-q-hint">💡 التلميح: ${escapeHtml(q.hint)}</div>` : ""}
+                              </div>
+                              ${
+                                thumb
+                                  ? `<img src="${escapeHtml(thumb)}" alt="" class="lbe-q-thumb" loading="lazy" onerror="this.style.display='none'" />`
+                                  : ""
+                              }
+                            </div>
+
                             <div class="lbe-q-row-actions">
                               <button type="button" class="btn btn-secondary btn-xxs" data-lbe-edit-q="${escapeHtml(q.id)}">✏️ تعديل</button>
                               <button type="button" class="btn btn-danger-outline btn-xxs" data-lbe-del-q="${escapeHtml(q.id)}">🗑️ حذف</button>
                             </div>
-                          </div>
+                          </article>
                         `;
                       })
                       .join("")
               }
             </div>
+
+            ${totalPages > 1 && pageItems.length > 6 ? `<div class="lbe-q-meta-bar is-bottom"><span>التنقل بين الصفحات</span>${renderPagerHtml(true)}</div>` : ""}
           `
               : `<div class="bank-empty-state">اسحب بنك الشيت أو أنشئ فئة جديدة للبدء بتعديل الأسئلة مباشرة من هنا.</div>`
           }
-        </div>
+        </section>
       `;
 
-      this._bindEvents(root, categories, activeCat);
+      const ioHtml = `
+        <section class="bank-section lbe-io-card" aria-label="تنزيل البنك">
+          <div class="bank-section-header lbe-io-head">
+            <h3 class="bank-section-title">📤 تنزيل البنك المعدّل</h3>
+            <select id="lbe-export-scope" class="lbe-select lbe-select-xs" aria-label="نطاق التصدير">
+              <option value="all" ${this._exportScope === "all" ? "selected" : ""}>البنك الكامل (${categories.length} فئة)</option>
+              ${
+                activeCat
+                  ? `<option value="selected" ${this._exportScope === "selected" ? "selected" : ""}>الفئة المحددة (${escapeHtml(activeCat.name)})</option>`
+                  : ""
+              }
+            </select>
+          </div>
+          <div class="lbe-io-btns">
+            <button type="button" id="lbe-btn-export-js" class="btn btn-amber btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ questions.js</button>
+            <button type="button" id="lbe-btn-export-csv" class="btn btn-secondary btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ جدول CSV</button>
+            <button type="button" id="lbe-btn-export-json" class="btn btn-secondary btn-xs" ${categories.length === 0 ? "disabled" : ""}>⬇️ ملف JSON</button>
+          </div>
+        </section>
+
+        <section class="bank-section lbe-io-card" aria-label="الرفع والتحديث الذكي">
+          <div class="bank-section-header lbe-io-head">
+            <h3 class="bank-section-title">📥 الرفع والتحديث الذكي (Smart Upsert)</h3>
+          </div>
+          <label class="lbe-upload-dropzone" for="lbe-file-upload">
+            <span class="lbe-upload-dropzone-icon" aria-hidden="true">⬆️</span>
+            <span class="lbe-upload-dropzone-title">اختر ملفاً للرفع والتحديث بدون تكرار</span>
+            <span class="lbe-upload-dropzone-sub">JSON / questions.js / CSV (ملف واحد أو ملفي categories + questions معاً)</span>
+          </label>
+          <input type="file" id="lbe-file-upload" accept=".json,.csv,.js,application/json,text/csv,text/javascript" multiple hidden />
+          ${feedbackHtml}
+          ${this._cloudPublishing && this._cloudProgress ? this._renderCloudProgressHtml() : ""}
+          ${this._cloudPublishResult ? this._renderCloudConfirmHtml() : ""}
+          ${this._pendingDiff && !this._cloudPublishing ? this._renderDiffPreviewHtml() : ""}
+        </section>
+      `;
+
+      if (useDualSlots) {
+        qSlot.innerHTML = `${controlsHtml}${editorHtml}`;
+        ioSlot.innerHTML = ioHtml;
+        this._bindEvents([qSlot, ioSlot], categories, activeCat);
+      } else {
+        legacyRoot.innerHTML = `${controlsHtml}${ioHtml}${editorHtml}`;
+        this._bindEvents([legacyRoot], categories, activeCat);
+      }
     }
 
     _renderCloudProgressHtml() {
@@ -1360,13 +1437,26 @@
       if (wrap) wrap.hidden = !anyVisible;
     }
 
-    _bindEvents(root, categories, activeCat) {
+    _bindEvents(rootsInput, categories, activeCat) {
       const store = this._getStore();
+      const roots = Array.isArray(rootsInput) ? rootsInput.filter(Boolean) : [rootsInput].filter(Boolean);
+      const qOne = (sel) => {
+        for (const r of roots) {
+          const found = r.querySelector(sel);
+          if (found) return found;
+        }
+        return null;
+      };
+      const qAll = (sel) => {
+        const list = [];
+        roots.forEach((r) => list.push(...r.querySelectorAll(sel)));
+        return list;
+      };
 
-      const btnPull = root.querySelector("#lbe-btn-pull-sheets");
+      const btnPull = qOne("#lbe-btn-pull-sheets");
       if (btnPull) btnPull.addEventListener("click", () => this._pullFromGoogleSheets());
 
-      const toggleUseLocal = root.querySelector("#lbe-toggle-use-local");
+      const toggleUseLocal = qOne("#lbe-toggle-use-local");
       if (toggleUseLocal && store) {
         toggleUseLocal.addEventListener("change", () => {
           const next = Boolean(toggleUseLocal.checked);
@@ -1383,23 +1473,23 @@
         });
       }
 
-      const btnUndo = root.querySelector("#lbe-btn-undo-import");
+      const btnUndo = qOne("#lbe-btn-undo-import");
       if (btnUndo) btnUndo.addEventListener("click", () => this._undoLastImport());
 
-      const exportScopeSel = root.querySelector("#lbe-export-scope");
+      const exportScopeSel = qOne("#lbe-export-scope");
       if (exportScopeSel) {
         exportScopeSel.addEventListener("change", () => {
           this._exportScope = exportScopeSel.value === "selected" ? "selected" : "all";
         });
       }
-      const btnExpJs = root.querySelector("#lbe-btn-export-js");
+      const btnExpJs = qOne("#lbe-btn-export-js");
       if (btnExpJs) btnExpJs.addEventListener("click", () => this._exportBank("js"));
-      const btnExpCsv = root.querySelector("#lbe-btn-export-csv");
+      const btnExpCsv = qOne("#lbe-btn-export-csv");
       if (btnExpCsv) btnExpCsv.addEventListener("click", () => this._exportBank("csv"));
-      const btnExpJson = root.querySelector("#lbe-btn-export-json");
+      const btnExpJson = qOne("#lbe-btn-export-json");
       if (btnExpJson) btnExpJson.addEventListener("click", () => this._exportBank("json"));
 
-      const fileUpload = root.querySelector("#lbe-file-upload");
+      const fileUpload = qOne("#lbe-file-upload");
       if (fileUpload) {
         fileUpload.addEventListener("change", () => {
           if (fileUpload.files && fileUpload.files.length > 0) {
@@ -1409,12 +1499,12 @@
         });
       }
 
-      const btnPublishFb = root.querySelector("#lbe-btn-publish-firebase");
+      const btnPublishFb = qOne("#lbe-btn-publish-firebase");
       if (btnPublishFb) btnPublishFb.addEventListener("click", () => this._publishPendingToFirebase());
 
-      const btnApplyMerge = root.querySelector("#lbe-btn-apply-merge");
+      const btnApplyMerge = qOne("#lbe-btn-apply-merge");
       if (btnApplyMerge) btnApplyMerge.addEventListener("click", () => this._applyPendingImport("merge"));
-      const btnApplyReplace = root.querySelector("#lbe-btn-apply-replace");
+      const btnApplyReplace = qOne("#lbe-btn-apply-replace");
       if (btnApplyReplace) {
         btnApplyReplace.addEventListener("click", () => {
           this._confirm(
@@ -1425,7 +1515,7 @@
           );
         });
       }
-      const btnCancelDiff = root.querySelector("#lbe-btn-cancel-diff");
+      const btnCancelDiff = qOne("#lbe-btn-cancel-diff");
       if (btnCancelDiff) {
         btnCancelDiff.addEventListener("click", () => {
           this._pendingDiff = null;
@@ -1434,7 +1524,7 @@
         });
       }
 
-      const catSelect = root.querySelector("#lbe-cat-select");
+      const catSelect = qOne("#lbe-cat-select");
       if (catSelect) {
         catSelect.addEventListener("change", () => {
           this._selectedCatId = catSelect.value;
@@ -1445,7 +1535,7 @@
         });
       }
 
-      const btnAddCat = root.querySelector("#lbe-btn-add-cat");
+      const btnAddCat = qOne("#lbe-btn-add-cat");
       if (btnAddCat) {
         btnAddCat.addEventListener("click", () => {
           this._categoryFormMode = "add";
@@ -1453,7 +1543,7 @@
           this.render();
         });
       }
-      const btnEditCat = root.querySelector("#lbe-btn-edit-cat");
+      const btnEditCat = qOne("#lbe-btn-edit-cat");
       if (btnEditCat && activeCat) {
         btnEditCat.addEventListener("click", () => {
           this._categoryFormMode = "edit";
@@ -1461,10 +1551,10 @@
           this.render();
         });
       }
-      const btnDelCat = root.querySelector("#lbe-btn-del-cat");
+      const btnDelCat = qOne("#lbe-btn-del-cat");
       if (btnDelCat) btnDelCat.addEventListener("click", () => this._deleteSelectedCategory());
 
-      const catForm = root.querySelector("#lbe-cat-form");
+      const catForm = qOne("#lbe-cat-form");
       if (catForm) {
         catForm.addEventListener("submit", (e) => {
           e.preventDefault();
@@ -1479,7 +1569,7 @@
         }
       }
 
-      const qSearch = root.querySelector("#lbe-q-search");
+      const qSearch = qOne("#lbe-q-search");
       if (qSearch) {
         qSearch.addEventListener("input", () => {
           this._searchQuery = qSearch.value;
@@ -1494,7 +1584,7 @@
         });
       }
 
-      const ptsFilter = root.querySelector("#lbe-filter-points");
+      const ptsFilter = qOne("#lbe-filter-points");
       if (ptsFilter) {
         ptsFilter.addEventListener("change", () => {
           this._pointsFilter = ptsFilter.value;
@@ -1503,7 +1593,7 @@
         });
       }
 
-      const vtFilter = root.querySelector("#lbe-filter-vtype");
+      const vtFilter = qOne("#lbe-filter-vtype");
       if (vtFilter) {
         vtFilter.addEventListener("change", () => {
           this._visualFilter = vtFilter.value;
@@ -1512,7 +1602,7 @@
         });
       }
 
-      const btnAddQ = root.querySelector("#lbe-btn-add-question");
+      const btnAddQ = qOne("#lbe-btn-add-question");
       if (btnAddQ && activeCat) {
         btnAddQ.addEventListener("click", () => {
           this._categoryFormMode = null;
@@ -1525,7 +1615,7 @@
         });
       }
 
-      const qForm = root.querySelector("#lbe-q-form");
+      const qForm = qOne("#lbe-q-form");
       if (qForm) {
         this._syncContextualVisualFields(qForm);
         const vtSel = qForm.querySelector("#lbe-q-vtype");
@@ -1645,12 +1735,22 @@
         }
       }
 
-      const btnPrev = root.querySelector("#lbe-page-prev");
-      if (btnPrev) btnPrev.addEventListener("click", () => { if (this._page > 1) { this._page--; this.render(); } });
-      const btnNext = root.querySelector("#lbe-page-next");
-      if (btnNext) btnNext.addEventListener("click", () => { this._page++; this.render(); });
+      qAll('[data-lbe-page="prev"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (this._page > 1) {
+            this._page--;
+            this.render();
+          }
+        });
+      });
+      qAll('[data-lbe-page="next"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._page++;
+          this.render();
+        });
+      });
 
-      root.querySelectorAll("[data-lbe-edit-q]").forEach((btn) => {
+      qAll("[data-lbe-edit-q]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const qId = btn.dataset.lbeEditQ;
           if (!activeCat || !qId) return;
@@ -1668,7 +1768,7 @@
         });
       });
 
-      root.querySelectorAll("[data-lbe-del-q]").forEach((btn) => {
+      qAll("[data-lbe-del-q]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const qId = btn.dataset.lbeDelQ;
           if (qId) this._deleteQuestion(qId);
