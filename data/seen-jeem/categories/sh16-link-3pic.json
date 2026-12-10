@@ -1,0 +1,1516 @@
+{
+  "id": "sh16-link-3pic",
+  "name": "اكتشف الرابط بين 3 صور",
+  "icon": "🖼️",
+  "color": "#9333ea",
+  "description": "ثلاث صور مختلفة يجمع بينها مفهوم أو كلمة سر واحدة",
+  "group": "visual",
+  "coverPhoto": "/images/categories/sh16-link-3pic.webp",
+  "image": "/images/categories/sh16-link-3pic.webp",
+  "groupId": "visual",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "sh16-link-3pic-200-01",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «برج إيفل» + «كرواسون» + «لوحة الموناليزا».",
+      "answer": "فرنسا (باريس)",
+      "visualType": "multi-image",
+      "hint": "دولة أوروبية تشتهر بالموضة والمطبخ العريق ومتحف اللوفر.",
+      "explanation": "تجمع الصور الثلاث أشهر رموز العاصمة الفرنسية باريس السياحية والغذائية والفنية.",
+      "images": [
+        "/assets/sh16-link-3pic/01a.png",
+        "/assets/sh16-link-3pic/01b.png",
+        "/assets/sh16-link-3pic/01c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-02",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «البتراء» + «المنسف» + «البحر الميت».",
+      "answer": "الأردن",
+      "visualType": "multi-image",
+      "hint": "دولة عربية تقع في قلب بلاد الشام وعاصمتها عمّان.",
+      "explanation": "تمثل الصور الثلاث أبرز الرموز الأثرية والغذائية والطبيعية للمملكة الأردنية الهاشمية.",
+      "images": [
+        "/assets/sh16-link-3pic/02a.png",
+        "/assets/sh16-link-3pic/02b.png",
+        "/assets/sh16-link-3pic/02c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-03",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «أهرامات الجيزة» + «نهر النيل» + «الكشري».",
+      "answer": "مصر",
+      "visualType": "multi-image",
+      "hint": "دولة عربية في شمال شرق إفريقيا تُعرف بأم الدنيا.",
+      "explanation": "تربط الصور الثلاث بين الحضارة الفرعونية ونهر النيل وأشهر أكلة شعبية مصرية.",
+      "images": [
+        "/assets/sh16-link-3pic/03a.png",
+        "/assets/sh16-link-3pic/03b.png",
+        "/assets/sh16-link-3pic/03c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-04",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «البيتزا» + «الكولوسيوم» + «سيارة فيراري».",
+      "answer": "إيطاليا",
+      "visualType": "multi-image",
+      "hint": "دولة أوروبية على شكل حذاء طويل في البحر المتوسط.",
+      "explanation": "تُعد البيتزا والكولوسيوم وفيراري من أشهر العلامات الثقافية والتاريخية والصناعية لإيطاليا.",
+      "images": [
+        "/assets/sh16-link-3pic/04a.png",
+        "/assets/sh16-link-3pic/04b.png",
+        "/assets/sh16-link-3pic/04c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-05",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «السوشي» + «جبل فوجي» + «شخصية بيكاتشو».",
+      "answer": "اليابان",
+      "visualType": "multi-image",
+      "hint": "دولة جزرية في شرق آسيا تُلقب بأرض الشمس المشرقة.",
+      "explanation": "تجسد الصور الثلاث المطبخ الياباني وطبيعتها البركانية وصناعة الأنمي العالمية.",
+      "images": [
+        "/assets/sh16-link-3pic/05a.png",
+        "/assets/sh16-link-3pic/05b.png",
+        "/assets/sh16-link-3pic/05c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-06",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «تفاحة مقضومة» + «هاتف آيفون» + «ستيف جوبز».",
+      "answer": "شركة آبل (Apple)",
+      "visualType": "multi-image",
+      "hint": "واحدة من أكبر شركات التقنية في العالم ومقرها كوبرتينو بكاليفورنيا.",
+      "explanation": "ترتبط الصور الثلاث مباشرة بهوية ومنتجات ومؤسس شركة آبل.",
+      "images": [
+        "/assets/sh16-link-3pic/06a.png",
+        "/assets/sh16-link-3pic/06b.png",
+        "/assets/sh16-link-3pic/06c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-07",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «كرة قدم» + «حذاء رياضي» + «بطاقة حمراء».",
+      "answer": "رياضة كرة القدم (أو التحكيم الكروي)",
+      "visualType": "multi-image",
+      "hint": "أكثر الرياضات شعبية ومتابعة على كوكب الأرض.",
+      "explanation": "تُعد الكرة والحذاء والبطاقة الحمراء من أبرز أدوات وعناصر مباراة كرة القدم.",
+      "images": [
+        "/assets/sh16-link-3pic/07a.png",
+        "/assets/sh16-link-3pic/07b.png",
+        "/assets/sh16-link-3pic/07c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-08",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «هلال» + «فانوس» + «تمر».",
+      "answer": "شهر رمضان المبارك",
+      "visualType": "multi-image",
+      "hint": "الشهر التاسع في التقويم الهجري وشهر الصيام عند المسلمين.",
+      "explanation": "ترتبط رؤية الهلال والفوانيس والإفطار على التمر بأجواء شهر رمضان المبارك.",
+      "images": [
+        "/assets/sh16-link-3pic/08a.png",
+        "/assets/sh16-link-3pic/08b.png",
+        "/assets/sh16-link-3pic/08c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-09",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «الكنغر» + «الكوالا» + «دار أوبرا سيدني».",
+      "answer": "أستراليا",
+      "visualType": "multi-image",
+      "hint": "أصغر قارة في العالم وسادس أكبر دولة مساحة.",
+      "explanation": "تتفرد أستراليا بحيواناتها الجرابية كالكنغر والكوالا ومعلمها الشهير في سيدني.",
+      "images": [
+        "/assets/sh16-link-3pic/09a.png",
+        "/assets/sh16-link-3pic/09b.png",
+        "/assets/sh16-link-3pic/09c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-10",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «ببغاء» + «رقعة عين سوداء» + «صندوق كنز».",
+      "answer": "القراصنة",
+      "visualType": "multi-image",
+      "hint": "شخصيات بحرية شهيرة في التاريخ والقصص السينمائية كقراصنة الكاريبي.",
+      "explanation": "تُعد رقعة العين والببغاء وصندوق الكنز أشهر الرموز النمطية المرتبطة بالقراصنة.",
+      "images": [
+        "/assets/sh16-link-3pic/10a.png",
+        "/assets/sh16-link-3pic/10b.png",
+        "/assets/sh16-link-3pic/10c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-11",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «مطرقة خشبية» + «ميزان ذو كفتين» + «رداء أسود».",
+      "answer": "القضاء / المحكمة",
+      "visualType": "multi-image",
+      "hint": "السلطة المسؤولة عن الفصل في النزاعات وإحقاق العدالة.",
+      "explanation": "ترمز المطرقة والميزان والرداء الأسود إلى القاضي والمحكمة والعدالة.",
+      "images": [
+        "/assets/sh16-link-3pic/11a.png",
+        "/assets/sh16-link-3pic/11b.png",
+        "/assets/sh16-link-3pic/11c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-12",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «سماعة طبية» + «معطف أبيض» + «حقنة».",
+      "answer": "مهنة الطب / الطبيب",
+      "visualType": "multi-image",
+      "hint": "المهنة الإنسانية المعنية بتشخيص الأمراض وعلاج المرضى.",
+      "explanation": "تُمثّل السماعة والمعطف الأبيض والحقنة أبرز الأدوات المرتبطة بالطبيب والعيادة.",
+      "images": [
+        "/assets/sh16-link-3pic/12a.png",
+        "/assets/sh16-link-3pic/12b.png",
+        "/assets/sh16-link-3pic/12c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-13",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «رمل» + «جمل» + «نخلة وواحة».",
+      "answer": "الصحراء",
+      "visualType": "multi-image",
+      "hint": "بيئة طبيعية جافة تغطي مساحات واسعة من الوطن العربي.",
+      "explanation": "تجتمع الكثبان الرملية والجمال وواحات النخيل كأبرز معالم البيئة الصحراوية.",
+      "images": [
+        "/assets/sh16-link-3pic/13a.png",
+        "/assets/sh16-link-3pic/13b.png",
+        "/assets/sh16-link-3pic/13c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-14",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «تاج محل» + «أفلام بوليوود» + «بهارات الكاري».",
+      "answer": "الهند",
+      "visualType": "multi-image",
+      "hint": "دولة آسيوية كبرى وعاصمتها نيودلهي.",
+      "explanation": "تعكس الصور الثلاث الإرث المعماري والسينمائي والغذائي الأشهر لجمهورية الهند.",
+      "images": [
+        "/assets/sh16-link-3pic/14a.png",
+        "/assets/sh16-link-3pic/14b.png",
+        "/assets/sh16-link-3pic/14c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-15",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «كوكب زحل» + «رائد فضاء» + «صاروخ إطلاق».",
+      "answer": "الفضاء / علم الفلك",
+      "visualType": "multi-image",
+      "hint": "المجال الذي تستكشفه وكالات مثل ناسا لارتياد الكواكب.",
+      "explanation": "تربط الصور الثلاث بين استكشاف الفضاء والكواكب والرحلات الصاروخية.",
+      "images": [
+        "/assets/sh16-link-3pic/15a.png",
+        "/assets/sh16-link-3pic/15b.png",
+        "/assets/sh16-link-3pic/15c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-16",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «خريطة» + «بوصلة» + «حقيبة سفر وجواز».",
+      "answer": "السفر والسياحة",
+      "visualType": "multi-image",
+      "hint": "الانتقال بين الدول والمدن لاستكشاف ثقافات جديدة.",
+      "explanation": "تمثل الجواز والحقيبة والخريطة والبوصلة أساسيات التخطيط للسفر والرحلات.",
+      "images": [
+        "/assets/sh16-link-3pic/16a.png",
+        "/assets/sh16-link-3pic/16b.png",
+        "/assets/sh16-link-3pic/16c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-200-17",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «فشار» + «نظارة ثلاثية الأبعاد» + «كاميرا عرض فيلم».",
+      "answer": "السينما",
+      "visualType": "multi-image",
+      "hint": "فن العرض البصري الشهير الملقّب بالفن السابع.",
+      "explanation": "ترتبط رائحة الفشار والنظارات ثلاثية الأبعاد بمتعة مشاهدة الأفلام في صالات السينما.",
+      "images": [
+        "/assets/sh16-link-3pic/17a.png",
+        "/assets/sh16-link-3pic/17b.png",
+        "/assets/sh16-link-3pic/17c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-01",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «تفاحة تسقط من شجرة» + «منشور زجاجي يفرّق الضوء» + «قانون F=ma».",
+      "answer": "العالم إسحاق نيوتن",
+      "visualType": "multi-image",
+      "hint": "عالم فيزياء ورياضيات إنجليزي وضع قوانين الحركة والجاذبية.",
+      "explanation": "تُلخّص الصور الثلاث أشهر إسهامات نيوتن: الجاذبية، تحليل الضوء، وقوانين الحركة.",
+      "images": [
+        "/assets/sh16-link-3pic/18a.png",
+        "/assets/sh16-link-3pic/18b.png",
+        "/assets/sh16-link-3pic/18c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-02",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «جسر البوسفور» + «آيا صوفيا» + «البقلاوة التركية».",
+      "answer": "تركيا (إسطنبول)",
+      "visualType": "multi-image",
+      "hint": "دولة تمتد بين آسيا وأوروبا وتشتهر بتاريخها العثماني ومطبخها.",
+      "explanation": "تجمع الصور الثلاث بين معالم إسطنبول التاريخية والجغرافية وحلوى البقلاوة الشهيرة.",
+      "images": [
+        "/assets/sh16-link-3pic/19a.png",
+        "/assets/sh16-link-3pic/19b.png",
+        "/assets/sh16-link-3pic/19c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-03",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «أرز بسمتي» + «سمبوسة» + «حبة هيل وقهوة عربية».",
+      "answer": "الضيافة والمطبخ الخليجي والعربي",
+      "visualType": "multi-image",
+      "hint": "تقاليد الكرم والاستقبال في الجزيرة العربية وبلاد الشام.",
+      "explanation": "تجتمع القهوة بالهيل وأطباق الأرز والسمبوسة كرموز بارزة لمائدة الضيافة العربية.",
+      "images": [
+        "/assets/sh16-link-3pic/20a.png",
+        "/assets/sh16-link-3pic/20b.png",
+        "/assets/sh16-link-3pic/20c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-04",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «جهاز قياس الزلازل» + «جبل بركاني» + «صفائح الأرض المتصادمة».",
+      "answer": "علم الجيولوجيا / تكتونية الصفائح",
+      "visualType": "multi-image",
+      "hint": "العلم الذي يدرس بنية الأرض وحركة قشرتها.",
+      "explanation": "تفسّر حركة الصفائح التكتونية نشوء الزلازل والبراكين والسلاسل الجبلية.",
+      "images": [
+        "/assets/sh16-link-3pic/21a.png",
+        "/assets/sh16-link-3pic/21b.png",
+        "/assets/sh16-link-3pic/21c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-05",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «شجرة زيتون» + «حمامة بيضاء» + «جائزة نوبل».",
+      "answer": "السلام العالمي",
+      "visualType": "multi-image",
+      "hint": "رموز دولية متعارف عليها لإنهاء الحروب ونشر الوئام.",
+      "explanation": "يُعد غصن الزيتون والحمامة البيضاء وجائزة نوبل للسلام أشهر رموز السلام عالمياً.",
+      "images": [
+        "/assets/sh16-link-3pic/22a.png",
+        "/assets/sh16-link-3pic/22b.png",
+        "/assets/sh16-link-3pic/22c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-06",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «حلقات خمس متشابكة» + «شعلة نارية» + «ميدالية ذهبية».",
+      "answer": "الألعاب الأولمبية",
+      "visualType": "multi-image",
+      "hint": "أكبر حدث رياضي عالمي يُقام كل أربع سنوات.",
+      "explanation": "تمثل الحلقات الخمس القارات، وتُوقد الشعلة في افتتاح الأولمبياد للتنافس على الميداليات.",
+      "images": [
+        "/assets/sh16-link-3pic/23a.png",
+        "/assets/sh16-link-3pic/23b.png",
+        "/assets/sh16-link-3pic/23c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-07",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «لوحة شطرنج» + «ساعة توقيت مزدوجة» + «قطعة الحصان والملك».",
+      "answer": "لعبة الشطرنج",
+      "visualType": "multi-image",
+      "hint": "أشهر لعبة استراتيجية ذهنية في التاريخ وتُعرف بلعبة الملوك.",
+      "explanation": "تجمع الصور الثلاث بين الرقعة والقطع وساعة ضبط الوقت المستخدمة في بطولات الشطرنج.",
+      "images": [
+        "/assets/sh16-link-3pic/24a.png",
+        "/assets/sh16-link-3pic/24b.png",
+        "/assets/sh16-link-3pic/24c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-08",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «نبات الكاكاو» + «ساعة يد فاخرة» + «جبال الألب الثلجية».",
+      "answer": "سويسرا",
+      "visualType": "multi-image",
+      "hint": "دولة أوروبية غير ساحلية تشتهر بالدقة والمصارف والطبيعة الجبلية.",
+      "explanation": "تشتهر سويسرا عالمياً بصناعة الساعات الفاخرة والشوكولاتة وجبال الألب.",
+      "images": [
+        "/assets/sh16-link-3pic/25a.png",
+        "/assets/sh16-link-3pic/25b.png",
+        "/assets/sh16-link-3pic/25c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-09",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «دب الباندا» + «سور حجري طويل» + «فانوس أحمر وتنين».",
+      "answer": "الصين",
+      "visualType": "multi-image",
+      "hint": "أكبر دولة في شرق آسيا وتتمتع بحضارة تمتد لآلاف السنين.",
+      "explanation": "تمثل الباندا وسور الصين العظيم واحتفالات رأس السنة الصينية أبرز رموز الصين.",
+      "images": [
+        "/assets/sh16-link-3pic/26a.png",
+        "/assets/sh16-link-3pic/26b.png",
+        "/assets/sh16-link-3pic/26c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-10",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «خفاش» + «سيارة سوداء مدرّعة» + «مدينة غوثام المظلمة».",
+      "answer": "باتمان (الرجل الوطواط)",
+      "visualType": "multi-image",
+      "hint": "بطل خارق شهير من عالم DC Comics دون قوى خارقة فطرية.",
+      "explanation": "يعتمد بروس واين (باتمان) على ذكائه وتقنياته وسيارته الباتموبيل لحماية مدينة غوثام.",
+      "images": [
+        "/assets/sh16-link-3pic/27a.png",
+        "/assets/sh16-link-3pic/27b.png",
+        "/assets/sh16-link-3pic/27c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-11",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «برق» + «شخصية بنظارة دائرية» + «بومة بيضاء وعصا سحرية».",
+      "answer": "هاري بوتر (Harry Potter)",
+      "visualType": "multi-image",
+      "hint": "سلسلة روايات وأفلام فانتازيا عالمية للكاتبة جي كي رولينغ.",
+      "explanation": "تمثل الندبة البرقية والبومة هيدويغ والنظارة المستديرة العلامات الفارقة لهاري بوتر.",
+      "images": [
+        "/assets/sh16-link-3pic/28a.png",
+        "/assets/sh16-link-3pic/28b.png",
+        "/assets/sh16-link-3pic/28c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-12",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «ثور أحمر» + «علم إسبانيا» + «ملعب سانتياغو برنابيو».",
+      "answer": "مدريد (إسبانيا)",
+      "visualType": "multi-image",
+      "hint": "عاصمة المملكة الإسبانية وتستضيف قطبي كرة القدم «الريال» و«أتلتيكو».",
+      "explanation": "ترتبط الصور الثلاث بالثقافة والرياضة الإسبانية وبخاصة العاصمة مدريد.",
+      "images": [
+        "/assets/sh16-link-3pic/29a.png",
+        "/assets/sh16-link-3pic/29b.png",
+        "/assets/sh16-link-3pic/29c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-13",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «بن القهوة» + «نهر الأمازون» + «قميص أصفر رقم 10».",
+      "answer": "البرازيل",
+      "visualType": "multi-image",
+      "hint": "أكبر دولة في أمريكا الجنوبية والأكثر تتويجاً بكأس العالم.",
+      "explanation": "تشتهر البرازيل بإنتاج البن وغابات الأمازون وأساطير كرة القدم كبيليه ونيمار.",
+      "images": [
+        "/assets/sh16-link-3pic/30a.png",
+        "/assets/sh16-link-3pic/30b.png",
+        "/assets/sh16-link-3pic/30c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-14",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «ورقة قيقب حمراء» + «شلالات نياغارا» + «لعبة هوكي الجليد».",
+      "answer": "كندا",
+      "visualType": "multi-image",
+      "hint": "ثاني أكبر دولة في العالم مساحةً وتقع في أمريكا الشمالية.",
+      "explanation": "تُعد ورقة القيقب وهوكي الجليد وشلالات نياغارا من أبرز الرموز الوطنية لكندا.",
+      "images": [
+        "/assets/sh16-link-3pic/31a.png",
+        "/assets/sh16-link-3pic/31b.png",
+        "/assets/sh16-link-3pic/31c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-15",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «حجر أسود» + «مقام إبراهيم» + «بئر زمزم».",
+      "answer": "المسجد الحرام (مكة المكرمة)",
+      "visualType": "multi-image",
+      "hint": "أقدس بقعة على وجه الأرض لدى المسلمين وقبلتهم في الصلاة.",
+      "explanation": "تجتمع هذه المعالم المقدسة الثلاثة داخل رحاب المسجد الحرام حول الكعبة المشرفة.",
+      "images": [
+        "/assets/sh16-link-3pic/32a.png",
+        "/assets/sh16-link-3pic/32b.png",
+        "/assets/sh16-link-3pic/32c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-16",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «شبكة عنكبوت» + «كاميرا تصوير صحفي» + «ناطحة سحاب في نيويورك».",
+      "answer": "سبايدرمان (الرجل العنكبوت)",
+      "visualType": "multi-image",
+      "hint": "بطل مارفل الشهير «بيتر باركر» الذي يعمل مصوراً صحفياً.",
+      "explanation": "يتأرجح سبايدرمان بشباكه بين ناطحات سحاب نيويورك لحماية المدينة.",
+      "images": [
+        "/assets/sh16-link-3pic/33a.png",
+        "/assets/sh16-link-3pic/33b.png",
+        "/assets/sh16-link-3pic/33c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-400-17",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «عصفور أزرق سابق / حرف X» + «رمز الهاشتاغ #» + «ملياردير تسلا إيلون ماسك».",
+      "answer": "منصة إكس (تويتر سابقاً)",
+      "visualType": "multi-image",
+      "hint": "منصة تدوين مصغّر عالمية تغيّر اسمها وشعارها عام 2023.",
+      "explanation": "ارتبطت المنصة تاريخياً بشعار الطائر الأزرق والهاشتاغ ثم استحواذ إيلون ماسك عليها.",
+      "images": [
+        "/assets/sh16-link-3pic/34a.png",
+        "/assets/sh16-link-3pic/34b.png",
+        "/assets/sh16-link-3pic/34c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-01",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «أذن مقطوعة» + «زهرة دوار الشمس» + «سماء ليلية دوّارة بالنجوم».",
+      "answer": "الرسام فنسنت فان غوخ",
+      "visualType": "multi-image",
+      "hint": "رسام هولندي ما بعد انطباعي يُعد من أشهر فناني التاريخ.",
+      "explanation": "تمثل الصور الثلاث حادثة أذنه الشهيرة ولوحتيه الخالدتين «دوار الشمس» و«ليلة النجوم».",
+      "images": [
+        "/assets/sh16-link-3pic/35a.png",
+        "/assets/sh16-link-3pic/35b.png",
+        "/assets/sh16-link-3pic/35c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-02",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «الموناليزا» + «مخطوطة مروحية طائرة» + «رسم الرجل الفيتروفي».",
+      "answer": "ليوناردو دافنشي",
+      "visualType": "multi-image",
+      "hint": "عبقري عصر النهضة الإيطالي الذي جمع بين الفن والتشريح والهندسة.",
+      "explanation": "تعكس الصور الثلاث عبقرية دافنشي المتعددة في الرسم والاختراع ودراسة نسب جسم الإنسان.",
+      "images": [
+        "/assets/sh16-link-3pic/36a.png",
+        "/assets/sh16-link-3pic/36b.png",
+        "/assets/sh16-link-3pic/36c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-03",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «سفينة ضخمة» + «جبل جليدي» + «عام 1912».",
+      "answer": "غرق سفينة تايتانيك",
+      "visualType": "multi-image",
+      "hint": "إحدى أشهر الكوارث البحرية في التاريخ الحديث في شمال الأطلسي.",
+      "explanation": "اصطدمت سفينة آر إم إس تايتانيك بجبل جليدي في أبريل 1912 خلال رحلتها الأولى.",
+      "images": [
+        "/assets/sh16-link-3pic/37a.png",
+        "/assets/sh16-link-3pic/37b.png",
+        "/assets/sh16-link-3pic/37c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-04",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «حصان خشبي عملاق» + «كعب قدم» + «الشاعر الأعمى هوميروس».",
+      "answer": "حرب طروادة (ملحمة الإلياذة)",
+      "visualType": "multi-image",
+      "hint": "إحدى أشهر القصص الملحمية في الأدب الإغريقي القديم.",
+      "explanation": "تجمع الإلياذة بين الشاعر هوميروس والبطل أخيل وخديعة حصان طروادة الخشبي.",
+      "images": [
+        "/assets/sh16-link-3pic/38a.png",
+        "/assets/sh16-link-3pic/38b.png",
+        "/assets/sh16-link-3pic/38c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-05",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «جدول مربعات ملونة» + «العنصر الذري رقم 101» + «عالم روسي ذو لحية بيضاء».",
+      "answer": "ديمتري مندلييف (الجدول الدوري)",
+      "visualType": "multi-image",
+      "hint": "كيميائي روسي رتّب العناصر الكيميائية وتنبأ بعناصر لم تُكتشف بعد.",
+      "explanation": "خلّد العلماء اسم مندلييف بتسمية العنصر رقم 101 في الجدول الدوري باسم «مندليفيوم».",
+      "images": [
+        "/assets/sh16-link-3pic/39a.png",
+        "/assets/sh16-link-3pic/39b.png",
+        "/assets/sh16-link-3pic/39c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-06",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «ساعة تنحني» + «عالم يمدّ لسانه» + «معادلة E=mc²».",
+      "answer": "ألبرت أينشتاين (النظرية النسبية)",
+      "visualType": "multi-image",
+      "hint": "أشهر علماء الفيزياء النظرية في القرن العشرين.",
+      "explanation": "ترمز الصور الثلاث لصورة أينشتاين الشهيرة ومعادلة تكافؤ الكتلة والطاقة وتمدد الزمن النسبي.",
+      "images": [
+        "/assets/sh16-link-3pic/40a.png",
+        "/assets/sh16-link-3pic/40b.png",
+        "/assets/sh16-link-3pic/40c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-07",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «جزيرة غالاباغوس» + «عصافير بمناقير مختلفة» + «سفينة بيغل».",
+      "answer": "تشارلز داروين (نظرية التطور)",
+      "visualType": "multi-image",
+      "hint": "عالم طبيعة بريطاني ألّف كتاب «أصل الأنواع» عام 1859.",
+      "explanation": "أجرى داروين ملاحظاته الأساسية على طيور الشرشور خلال رحلته على سفينة بيغل إلى جزر غالاباغوس.",
+      "images": [
+        "/assets/sh16-link-3pic/41a.png",
+        "/assets/sh16-link-3pic/41b.png",
+        "/assets/sh16-link-3pic/41c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-08",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «عصفور أصفر» + «منجم فحم مظلم» + «غاز سام غير مرئي».",
+      "answer": "طائر الكناري في مناجم الفحم",
+      "visualType": "multi-image",
+      "hint": "وسيلة إنذار مبكر تاريخية استخدمها عمال المناجم قبل الأجهزة الإلكترونية.",
+      "explanation": "كان عمال المناجم يصطحبون طيور الكناري لحساسيتها العالية لغاز أول أكسيد الكربون السام.",
+      "images": [
+        "/assets/sh16-link-3pic/42a.png",
+        "/assets/sh16-link-3pic/42b.png",
+        "/assets/sh16-link-3pic/42c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-09",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «ثلاثة ألوان: أحمر وأصفر وأخضر» + «عمود معدني» + «تقاطع طرق».",
+      "answer": "إشارة المرور الضوئية",
+      "visualType": "multi-image",
+      "hint": "ابتكر غاريت مورغان النسخة ثلاثية الإشارات منها عام 1923.",
+      "explanation": "تنظّم إشارة المرور حركة المركبات والمشاة عالمياً بالألوان الثلاثة القياسية.",
+      "images": [
+        "/assets/sh16-link-3pic/43a.png",
+        "/assets/sh16-link-3pic/43b.png",
+        "/assets/sh16-link-3pic/43c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-10",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «خاتم ذهبي مكتوب عليه نقوش» + «بركان ثائر» + «قزم بقدمين مشعرتين».",
+      "answer": "سلسلة سيد الخواتم (Lord of the Rings)",
+      "visualType": "multi-image",
+      "hint": "ملحمة فانتازيا أدبية وسينمائية للكاتب ج. ر. ر. تولكين.",
+      "explanation": "تتمحور القصة حول رحلة الهوبيت فرودو لتدمير الخاتم الأوحد في جبل الهلاك.",
+      "images": [
+        "/assets/sh16-link-3pic/44a.png",
+        "/assets/sh16-link-3pic/44b.png",
+        "/assets/sh16-link-3pic/44c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-11",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «نهر دجلة والفرات» + «لوح طيني بالخط المسماري» + «مسلة حجرية سوداء».",
+      "answer": "حضارة بلاد الرافدين (بابل وسومر)",
+      "visualType": "multi-image",
+      "hint": "من أقدم الحضارات البشرية في العراق القديم.",
+      "explanation": "تشير الصور إلى الكتابة المسمارية السومرية وشريعة حمورابي البابلية بين نهري دجلة والفرات.",
+      "images": [
+        "/assets/sh16-link-3pic/45a.png",
+        "/assets/sh16-link-3pic/45b.png",
+        "/assets/sh16-link-3pic/45c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-12",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مصباح زيتي قديم» + «بساط طائر» + «جني أزرق».",
+      "answer": "قصة علاء الدين والمصباح السحري",
+      "visualType": "multi-image",
+      "hint": "من أشهر حكايات كتاب «ألف ليلة وليلة».",
+      "explanation": "اكتسبت القصة شهرة عالمية واسعة في الأدب والسينما وأفلام ديزني.",
+      "images": [
+        "/assets/sh16-link-3pic/46a.png",
+        "/assets/sh16-link-3pic/46b.png",
+        "/assets/sh16-link-3pic/46c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-13",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «أوراق بردي» + «حجر أسود مكتوب بثلاث لغات» + «عالم فرنسي شاب».",
+      "answer": "فك رموز الهيروغليفية (حجر رشيد وشامبليون)",
+      "visualType": "multi-image",
+      "hint": "مفتاح فهم تاريخ مصر الفرعونية عام 1822.",
+      "explanation": "نجح الفرنسي جان فرانسوا شامبليون في فك رموز الهيروغليفية بفضل نصوص حجر رشيد الثلاثة.",
+      "images": [
+        "/assets/sh16-link-3pic/47a.png",
+        "/assets/sh16-link-3pic/47b.png",
+        "/assets/sh16-link-3pic/47c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-14",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «كرة زجاجية بثلج» + «مدخنة منزل» + «غزلان الرنة».",
+      "answer": "شخصية سانتا كلوز / موسم الشتاء والأعياد",
+      "visualType": "multi-image",
+      "hint": "رموز تقليدية مرتبطة بموسم الثلج والهدايا في الثقافة الشعبية العالمية.",
+      "explanation": "تجمع الصور الثلاث بين الزلاجة التي تجرها الرنة والهدايا وأجواء الشتاء.",
+      "images": [
+        "/assets/sh16-link-3pic/48a.png",
+        "/assets/sh16-link-3pic/48b.png",
+        "/assets/sh16-link-3pic/48c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-15",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «حبة بن خضراء» + «ماعز تقفز بنشاط» + «مرتفعات إثيوبيا».",
+      "answer": "أسطورة اكتشاف القهوة (الراعي كالدي)",
+      "visualType": "multi-image",
+      "hint": "تروي الحكاية الشعبية أن راعياً إثيوبياً لاحظ نشاط ماعزه بعد أكل ثمار البن.",
+      "explanation": "انتقلت القهوة من إثيوبيا إلى اليمن في القرن الخامس عشر ثم انتشرت في العالم العربي والعالم.",
+      "images": [
+        "/assets/sh16-link-3pic/49a.png",
+        "/assets/sh16-link-3pic/49b.png",
+        "/assets/sh16-link-3pic/49c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-600-16",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «أربع حلقات متداخلة» + «كلمة كواترو Quattro» + «مدينة إنغولشتات الألمانية».",
+      "answer": "شركة أودي للسيارات (Audi)",
+      "visualType": "multi-image",
+      "hint": "علامة سيارات ألمانية فاخرة تابعة لمجموعة فولكس فاجن.",
+      "explanation": "ترمز الحلقات الأربع لاتحاد أربع شركات ألمانية عام 1932، وتشتهر أودي بنظام الدفع الرباعي كواترو.",
+      "images": [
+        "/assets/sh16-link-3pic/50a.png",
+        "/assets/sh16-link-3pic/50b.png",
+        "/assets/sh16-link-3pic/50c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-01",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «برج خليفة» + «نخلة جميرا» + «متحف المستقبل».",
+      "answer": "دبي (الإمارات العربية المتحدة)",
+      "visualType": "multi-image",
+      "hint": "مدينة عربية عالمية تشتهر بأطول ناطحة سحاب في العالم وهندستها المعمارية الجريئة.",
+      "explanation": "يجمع هذا الثلاثي أبرز المعالم الهندسية والسياحية الحديثة في إمارة دبي بدولة الإمارات.",
+      "images": [
+        "/assets/sh16-link-3pic/51a.png",
+        "/assets/sh16-link-3pic/51b.png",
+        "/assets/sh16-link-3pic/51c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-02",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «طبق الطاجين الفخاري» + «ساحة جامع الفنا» + «فن الزليج الفاسي».",
+      "answer": "المغرب",
+      "visualType": "multi-image",
+      "hint": "دولة عربية في شمال غرب إفريقيا تطل على المحيط الأطلسي والبحر المتوسط.",
+      "explanation": "تعكس الصور الثلاث ثراء المطبخ المغربي وتراث مراكش وفاس المعماري والفني الأصيل.",
+      "images": [
+        "/assets/sh16-link-3pic/52a.png",
+        "/assets/sh16-link-3pic/52b.png",
+        "/assets/sh16-link-3pic/52c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-03",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «ساعة بيغ بن» + «حافلة حمراء بطابقين» + «كشك هاتف أحمر».",
+      "answer": "لندن (المملكة المتحدة)",
+      "visualType": "multi-image",
+      "hint": "عاصمة أوروبية شهيرة يمر فيها نهر التايمز وتشتهر بضبابها وتاريخها الملكي.",
+      "explanation": "تُعد هذه الرموز الثلاثة الأشهر عالمياً للتعرف الفوري على العاصمة البريطانية لندن.",
+      "images": [
+        "/assets/sh16-link-3pic/53a.png",
+        "/assets/sh16-link-3pic/53b.png",
+        "/assets/sh16-link-3pic/53c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-04",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «أكلة التاكو» + «قبعة السومبريرو» + «هرم تشيتشن إيتزا».",
+      "answer": "المكسيك",
+      "visualType": "multi-image",
+      "hint": "دولة في أمريكا الشمالية احتضنت حضارتي المايا والأزتك العريقتين.",
+      "explanation": "تجمع الصور بين المطبخ المكسيكي وتراثه الشعبي وأحد عجائب الدنيا السبع الجديدة في يوكاتان.",
+      "images": [
+        "/assets/sh16-link-3pic/54a.png",
+        "/assets/sh16-link-3pic/54b.png",
+        "/assets/sh16-link-3pic/54c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-05",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «طبق الكبسة» + «مدائن صالح في العُلا» + «شعار السيفين والنخلة».",
+      "answer": "المملكة العربية السعودية",
+      "visualType": "multi-image",
+      "hint": "أكبر دولة عربية في شبه الجزيرة العربية وتضم الحرمين الشريفين.",
+      "explanation": "تمثل الصور التراث الأثري النبطي في العُلا والمطبخ السعودي وشعار الدولة الرسمي.",
+      "images": [
+        "/assets/sh16-link-3pic/55a.png",
+        "/assets/sh16-link-3pic/55b.png",
+        "/assets/sh16-link-3pic/55c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-06",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «قبة الصخرة الذهبية» + «ثوب مطرّز تقليدي» + «شجرة زيتون معمّرة».",
+      "answer": "فلسطين (القدس)",
+      "visualType": "multi-image",
+      "hint": "أرض عربية تاريخية في بلاد الشام تشتهر بالتطريز التراثي وبساتين الزيتون.",
+      "explanation": "تربط الصور الثلاث بين أبرز معالم القدس التاريخية وهوية التراث الفلسطيني الأصيل.",
+      "images": [
+        "/assets/sh16-link-3pic/56a.png",
+        "/assets/sh16-link-3pic/56b.png",
+        "/assets/sh16-link-3pic/56c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-07",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «شجرة الأرز» + «آثار بعلبك الرومانية» + «صخرة الروشة».",
+      "answer": "لبنان",
+      "visualType": "multi-image",
+      "hint": "دولة عربية متوسطية عاصمتها بيروت ويتوسط علمها رمز الشجرة الشهيرة.",
+      "explanation": "تجمع الصور بين رمز العلم اللبناني وأعمدة بعلبك التاريخية ومعلم بيروت البحري الشهير.",
+      "images": [
+        "/assets/sh16-link-3pic/57a.png",
+        "/assets/sh16-link-3pic/57b.png",
+        "/assets/sh16-link-3pic/57c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-08",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «طبق الكيمتشي» + «موسيقى الكيبوب (K-Pop)» + «برج نامسان في سيول».",
+      "answer": "كوريا الجنوبية",
+      "visualType": "multi-image",
+      "hint": "دولة آسيوية متقدمة تكنولوجياً وثقافياً وتشتهر بمسلسلاتها ومأكولاتها الحارة.",
+      "explanation": "تجسد الصور الثلاث «الموجة الكورية» (هاليو) ومعالم العاصمة سيول ومطبخها التقليدي.",
+      "images": [
+        "/assets/sh16-link-3pic/58a.png",
+        "/assets/sh16-link-3pic/58b.png",
+        "/assets/sh16-link-3pic/58c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-09",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «معبد البارثينون (الأكروبوليس)» + «جبنة الفيتا والزيتون» + «قباب سانتوريني الزرقاء».",
+      "answer": "اليونان",
+      "visualType": "multi-image",
+      "hint": "مهد الديمقراطية والفلسفة والألعاب الأولمبية القديمة في جنوب شرق أوروبا.",
+      "explanation": "تجمع الصور بين آثار أثينا الكلاسيكية والمطبخ اليوناني وجزر بحر إيجه الشهيرة.",
+      "images": [
+        "/assets/sh16-link-3pic/59a.png",
+        "/assets/sh16-link-3pic/59b.png",
+        "/assets/sh16-link-3pic/59c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-10",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «مكعبات بلاستيكية ملونة» + «الدنمارك» + «عبارة العب جيداً (Leg Godt)».",
+      "answer": "شركة ليغو (LEGO)",
+      "visualType": "multi-image",
+      "hint": "أشهر ألعاب التركيب والبناء للأطفال والكبار حول العالم.",
+      "explanation": "تأسست شركة ليغو في الدنمارك عام 1932 واشتُق اسمها من العبارة الدنماركية Leg Godt أي «العب جيداً».",
+      "images": [
+        "/assets/sh16-link-3pic/60a.png",
+        "/assets/sh16-link-3pic/60b.png",
+        "/assets/sh16-link-3pic/60c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-11",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «خلية سداسية الشمع» + «رحيق الأزهار» + «جرة عسل ذهبي».",
+      "answer": "النحل (تربية النحل)",
+      "visualType": "multi-image",
+      "hint": "حشرة منظمة تعيش في مستعمرات تقودها ملكة وتؤدي دوراً حيوياً في تلقيح النباتات.",
+      "explanation": "يبني النحل أقراصه السداسية بدقة هندسية مذهلة لتخزين العسل وحبوب اللقاح.",
+      "images": [
+        "/assets/sh16-link-3pic/61a.png",
+        "/assets/sh16-link-3pic/61b.png",
+        "/assets/sh16-link-3pic/61c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-12",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «قطرات مطر» + «أشعة شمس ساطعة» + «سبعة ألوان مقوّسة في السماء».",
+      "answer": "قوس قزح",
+      "visualType": "multi-image",
+      "hint": "ظاهرة بصرية طبيعية تظهر غالباً بعد توقف المطر أو أثناء هطوله مع شروق الشمس.",
+      "explanation": "يتشكل قوس قزح نتيجة انكسار وتحلل ضوء الشمس الأبيض داخل قطرات الماء المعلقة في الجو.",
+      "images": [
+        "/assets/sh16-link-3pic/62a.png",
+        "/assets/sh16-link-3pic/62b.png",
+        "/assets/sh16-link-3pic/62c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-13",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «شاحنة حمراء بسلّم طويل» + «خرطوم مياه مضغوط» + «خوذة واقية من الحرارة».",
+      "answer": "رجال الإطفاء (الدفاع المدني)",
+      "visualType": "multi-image",
+      "hint": "فريق طوارئ يُستدعى بسرعة لإخماد الحرائق وإنقاذ العالقين.",
+      "explanation": "تُعد هذه المعدات الثلاث الأدوات الأساسية لفرق الإطفاء والإنقاذ في حالات الطوارئ.",
+      "images": [
+        "/assets/sh16-link-3pic/63a.png",
+        "/assets/sh16-link-3pic/63b.png",
+        "/assets/sh16-link-3pic/63c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-14",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «مضرب بشبكة مشدودة» + «كرة صفراء مشعرة» + «ملعب عشبي في ويمبلدون».",
+      "answer": "رياضة التنس (كرة المضرب)",
+      "visualType": "multi-image",
+      "hint": "رياضة فردية أو زوجية تُلعب على ملاعب عشبية أو ترابية أو صلبة وتضم أربع بطولات غراند سلام.",
+      "explanation": "تُعد بطولة ويمبلدون التي انطلقت عام 1877 أقدم وأعرق بطولة تنس في العالم.",
+      "images": [
+        "/assets/sh16-link-3pic/64a.png",
+        "/assets/sh16-link-3pic/64b.png",
+        "/assets/sh16-link-3pic/64c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-15",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «آلة الكمان» + «عصا المايسترو» + «نوتة موسيقية على حامل».",
+      "answer": "الأوركسترا السيمفونية",
+      "visualType": "multi-image",
+      "hint": "فرقة موسيقية كبيرة تضم عشرات العازفين على الآلات الوترية والنحاسية والإيقاعية.",
+      "explanation": "يقود المايسترو عازفي الأوركسترا بعصاه لضبط الإيقاع والتناغم وفق النوتة الموسيقية.",
+      "images": [
+        "/assets/sh16-link-3pic/65a.png",
+        "/assets/sh16-link-3pic/65b.png",
+        "/assets/sh16-link-3pic/65c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-16",
+      "points": 200,
+      "question": "اكتشف الرابط بين 3 صور: «مكعب عشبي بيكسلي» + «معول ألماسي» + «وحش أخضر متفجر (كريبر)».",
+      "answer": "لعبة ماينكرافت (Minecraft)",
+      "visualType": "multi-image",
+      "hint": "أكثر لعبة فيديو مبيعاً في التاريخ تعتمد على البناء والاستكشاف في عالم من المكعبات.",
+      "explanation": "ابتكر ماركوس بيرسون (نوتش) لعبة ماينكرافت عام 2009 قبل أن تستحوذ عليها مايكروسوفت.",
+      "images": [
+        "/assets/sh16-link-3pic/66a.png",
+        "/assets/sh16-link-3pic/66b.png",
+        "/assets/sh16-link-3pic/66c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-17",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «جامع عقبة بن نافع في القيروان» + «آثار قرطاج» + «طبق الكسكسي».",
+      "answer": "تونس",
+      "visualType": "multi-image",
+      "hint": "دولة عربية في شمال إفريقيا تقع في أقصى نقطة شمالية من القارة الإفريقية.",
+      "explanation": "تربط الصور الثلاث بين التاريخ القرطاجي والفتح الإسلامي في القيروان والمطبخ التونسي.",
+      "images": [
+        "/assets/sh16-link-3pic/67a.png",
+        "/assets/sh16-link-3pic/67b.png",
+        "/assets/sh16-link-3pic/67c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-18",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «الجامع الأموي الكبير» + «قلعة حلب» + «زهرة الياسمين».",
+      "answer": "سوريا",
+      "visualType": "multi-image",
+      "hint": "دولة عربية عريقة في بلاد الشام تُعد عاصمتها دمشق من أقدم المدن المأهولة في التاريخ.",
+      "explanation": "تجسد الصور أبرز المعالم التاريخية في دمشق وحلب وزهرة الياسمين المرتبطة بهوية الشام.",
+      "images": [
+        "/assets/sh16-link-3pic/68a.png",
+        "/assets/sh16-link-3pic/68b.png",
+        "/assets/sh16-link-3pic/68c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-19",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «مدينة ماتشو بيتشو الحجرية» + «حيوان اللاما» + «قمم جبال الأنديز».",
+      "answer": "بيرو (حضارة الإنكا)",
+      "visualType": "multi-image",
+      "hint": "دولة في غرب أمريكا الجنوبية تضم بقايا إمبراطورية الإنكا الشامخة.",
+      "explanation": "بُنيت قلعة ماتشو بيتشو في القرن الخامس عشر على ارتفاع يزيد عن 2400 متر فوق سطح البحر.",
+      "images": [
+        "/assets/sh16-link-3pic/69a.png",
+        "/assets/sh16-link-3pic/69b.png",
+        "/assets/sh16-link-3pic/69c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-20",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «قباب كاتدرائية القديس باسيل الملونة» + «دمية ماتريوشكا المتداخلة» + «مسرح البولشوي للباليه».",
+      "answer": "روسيا",
+      "visualType": "multi-image",
+      "hint": "أكبر دولة في العالم من حيث المساحة وتمتد عبر قارتي أوروبا وآسيا.",
+      "explanation": "تعبر الصور عن الميدان الأحمر في موسكو والحرف التراثية الروسية وفن الباليه الكلاسيكي.",
+      "images": [
+        "/assets/sh16-link-3pic/70a.png",
+        "/assets/sh16-link-3pic/70b.png",
+        "/assets/sh16-link-3pic/70c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-21",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «بوابة براندنبورغ» + «طريق الأوتوبان السريع» + «هندسة صناعة السيارات».",
+      "answer": "ألمانيا",
+      "visualType": "multi-image",
+      "hint": "أكبر اقتصاد في الاتحاد الأوروبي وتشتهر بالدقة الصناعية والهندسية.",
+      "explanation": "تقع بوابة براندنبورغ في برلين، بينما تُعرف شبكة الأوتوبان السريعة عالمياً بكونها رمزاً للطرق الألمانية.",
+      "images": [
+        "/assets/sh16-link-3pic/71a.png",
+        "/assets/sh16-link-3pic/71b.png",
+        "/assets/sh16-link-3pic/71c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-22",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «رقصة التانغو» + «شلالات إغوازو» + «قميص كرة قدم مخطط بالأبيض والسماوي».",
+      "answer": "الأرجنتين",
+      "visualType": "multi-image",
+      "hint": "دولة في أمريكا الجنوبية أخرجت أساطير كرة القدم دييغو مارادونا وليونيل ميسي.",
+      "explanation": "ولدت رقصة التانغو في بوينس آيرس، وتتقاسم الأرجنتين شلالات إغوازو الساحرة مع البرازيل.",
+      "images": [
+        "/assets/sh16-link-3pic/72a.png",
+        "/assets/sh16-link-3pic/72b.png",
+        "/assets/sh16-link-3pic/72c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-23",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «طواحين هواء تقليدية» + «حقول زهور التوليب الملونة» + «دراجات هوائية على قنوات مائية».",
+      "answer": "هولندا",
+      "visualType": "multi-image",
+      "hint": "دولة أوروبية منخفضة التضاريس تُعرف بـ «الأراضي المنخفضة» وعاصمتها أمستردام.",
+      "explanation": "استُخدمت طواحين الهواء تاريخياً لتجفيف الأراضي، وتُعد هولندا أكبر مُصدّر عالمي لزهور التوليب.",
+      "images": [
+        "/assets/sh16-link-3pic/73a.png",
+        "/assets/sh16-link-3pic/73b.png",
+        "/assets/sh16-link-3pic/73c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-24",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «سلّم حلزوني مزدوج» + «الحروف الأربعة A وT وC وG» + «نواة خلية حية».",
+      "answer": "الحمض النووي (DNA)",
+      "visualType": "multi-image",
+      "hint": "يحمل الشيفرة الوراثية الكاملة التي تحدد صفات جميع الكائنات الحية.",
+      "explanation": "اكتشف واطسون وكريك البنية الحلزونية المزدوجة للـ DNA عام 1953 استناداً لأبحاث روزاليند فرانكلين.",
+      "images": [
+        "/assets/sh16-link-3pic/74a.png",
+        "/assets/sh16-link-3pic/74b.png",
+        "/assets/sh16-link-3pic/74c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-25",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «ورقة نبات خضراء» + «أشعة الشمس» + «فقاعات غاز الأكسجين».",
+      "answer": "عملية البناء الضوئي (التركيب الضوئي)",
+      "visualType": "multi-image",
+      "hint": "العملية الحيوية التي تصنع بها النباتات غذاءها من الماء وثاني أكسيد الكربون بمساعدة الكلوروفيل.",
+      "explanation": "تُعد عملية البناء الضوئي المصدر الأساسي للأكسجين والغذاء لمعظم أشكال الحياة على كوكب الأرض.",
+      "images": [
+        "/assets/sh16-link-3pic/75a.png",
+        "/assets/sh16-link-3pic/75b.png",
+        "/assets/sh16-link-3pic/75c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-26",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «مصباح كهربائي متوهج» + «جهاز الفونوغراف لتسجيل الصوت» + «أكثر من 1000 براءة اختراع».",
+      "answer": "المخترع توماس إديسون",
+      "visualType": "multi-image",
+      "hint": "مخترع ورجل أعمال أمريكي لُقّب بـ «ساحر مينلو بارك».",
+      "explanation": "سجل توماس ألفا إديسون 1093 براءة اختراع في الولايات المتحدة وأسهم في تطوير الإضاءة الكهربائية العملية.",
+      "images": [
+        "/assets/sh16-link-3pic/76a.png",
+        "/assets/sh16-link-3pic/76b.png",
+        "/assets/sh16-link-3pic/76c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-27",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «موجة تيار متردد (AC)» + «ملف معدني يطلق شرارات برق» + «عالم صربي-أمريكي».",
+      "answer": "المخترع نيكولا تسلا",
+      "visualType": "multi-image",
+      "hint": "عبقري الكهرباء الذي صمم نظام التيار المتردد الحديث وسُمّيت باسمه وحدة قياس المجال المغناطيسي.",
+      "explanation": "أسس نيكولا تسلا البنية التحتية لنقل الكهرباء لمسافات طويلة وابتكر ملف تسلا عام 1891.",
+      "images": [
+        "/assets/sh16-link-3pic/77a.png",
+        "/assets/sh16-link-3pic/77b.png",
+        "/assets/sh16-link-3pic/77c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-28",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «جائزتا نوبل في الفيزياء والكيمياء» + «عنصر الراديوم المتوهج» + «عالمة بولندية الأصل».",
+      "answer": "العالمة ماري كوري",
+      "visualType": "multi-image",
+      "hint": "أول امرأة تفوز بجائزة نوبل، والشخص الوحيد الذي فاز بها في مجالين علميين مختلفين.",
+      "explanation": "اكتشفت ماري كوري وزوجها بيير عنصري البولونيوم والراديوم ووضعا أسس أبحاث النشاط الإشعاعي.",
+      "images": [
+        "/assets/sh16-link-3pic/78a.png",
+        "/assets/sh16-link-3pic/78b.png",
+        "/assets/sh16-link-3pic/78c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-29",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «مطبعة خشبية بحروف معدنية متحركة» + «مدينة ماينتس الألمانية» + «القرن الخامس عشر».",
+      "answer": "يوهانس غوتنبرغ (اختراع الطباعة)",
+      "visualType": "multi-image",
+      "hint": "اختراعه أحدث ثورة عالمية في نشر الكتب والمعرفة وأنهى عصر النسخ اليدوي البطيء.",
+      "explanation": "ابتكر يوهانس غوتنبرغ المطبعة ذات الحروف المعدنية المتحركة نحو عام 1440 م.",
+      "images": [
+        "/assets/sh16-link-3pic/79a.png",
+        "/assets/sh16-link-3pic/79b.png",
+        "/assets/sh16-link-3pic/79c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-30",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «ممر مائي صناعي طويل» + «التقاء البحر الأحمر بالمتوسط» + «سفن حاويات عملاقة».",
+      "answer": "قناة السويس",
+      "visualType": "multi-image",
+      "hint": "شريان ملاحي عالمي في مصر يختصر المسافة البحرية بين أوروبا وآسيا دون الدوران حول إفريقيا.",
+      "explanation": "افتُتحت قناة السويس للملاحة الدولية في نوفمبر 1869 وتمر عبرها نسبة كبيرة من التجارة العالمية.",
+      "images": [
+        "/assets/sh16-link-3pic/80a.png",
+        "/assets/sh16-link-3pic/80b.png",
+        "/assets/sh16-link-3pic/80c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-31",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «قوافل جمال محمّلة بالتوابل والأقمشة» + «خريطة تربط الصين بالمتوسط» + «مدينة سمرقند».",
+      "answer": "طريق الحرير",
+      "visualType": "multi-image",
+      "hint": "شبكة طرق تجارية تاريخية عابرة للقارات ربطت الشرق بالغرب لأكثر من ألف عام.",
+      "explanation": "لم ينقل طريق الحرير البضائع فقط، بل كان جسراً لتبادل العلوم والورق والبارود والثقافات.",
+      "images": [
+        "/assets/sh16-link-3pic/81a.png",
+        "/assets/sh16-link-3pic/81b.png",
+        "/assets/sh16-link-3pic/81c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-32",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «مطرقة حديدية ثقيلة (ميولنير)» + «صواعق برق ورعد» + «جسر قوس قزح لمملكة أسغارد».",
+      "answer": "ثور (Thor)",
+      "visualType": "multi-image",
+      "hint": "شخصية شهيرة من الأساطير الإسكندنافية وعالم مارفل للأبطال الخارقين.",
+      "explanation": "لا يستطيع حمل مطرقة ميولنير وفق عالم مارفل إلا من يُعد جديراً بها، ويجسد ثور إله الرعد في الميثولوجيا النوردية.",
+      "images": [
+        "/assets/sh16-link-3pic/82a.png",
+        "/assets/sh16-link-3pic/82b.png",
+        "/assets/sh16-link-3pic/82c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-33",
+      "points": 400,
+      "question": "اكتشف الرابط بين 3 صور: «سيارة سباق مفتوحة العجلات» + «تبديل 4 إطارات في ثانيتين» + «علم المربعات الأبيض والأسود».",
+      "answer": "سباقات الفورمولا 1 (Formula 1)",
+      "visualType": "multi-image",
+      "hint": "أعلى فئة لسباقات السيارات أحادية المقعد في العالم وتنظمها FIA.",
+      "explanation": "تنطلق بطولة العالم للفورمولا 1 سنوياً عبر حلبات عالمية شهيرة مثل موناكو ومونزا وسيلفرستون ولوسيل وجدة.",
+      "images": [
+        "/assets/sh16-link-3pic/83a.png",
+        "/assets/sh16-link-3pic/83b.png",
+        "/assets/sh16-link-3pic/83c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-34",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مخطوطة كتاب القانون في الطب» + «مدينة بخارى التاريخية» + «لقب الشيخ الرئيس».",
+      "answer": "العالم المسلم ابن سينا",
+      "visualType": "multi-image",
+      "hint": "طبيب وفيلسوف مسلم بارز ظل كتابه مرجعاً طبياً رئيسياً في جامعات أوروبا لقرون.",
+      "explanation": "وُلد أبو علي الحسين بن سينا عام 980 م قرب بخارى وألّف مئات الرسائل في الطب والفلسفة والفيزياء.",
+      "images": [
+        "/assets/sh16-link-3pic/84a.png",
+        "/assets/sh16-link-3pic/84b.png",
+        "/assets/sh16-link-3pic/84c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-35",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مفهوم الخوارزميات والرقم صفر» + «كتاب المختصر في حساب الجبر والمقابلة» + «بيت الحكمة في بغداد».",
+      "answer": "العالم محمد بن موسى الخوارزمي",
+      "visualType": "multi-image",
+      "hint": "مؤسس علم الجبر الذي اشتُقت من اسمه كلمة Algorithm باللغات الأوروبية.",
+      "explanation": "عمل الخوارزمي في بيت الحكمة ببغداد خلال القرن التاسع الميلادي ووضع الأسس المنهجية لحل المعادلات الجبرية.",
+      "images": [
+        "/assets/sh16-link-3pic/85a.png",
+        "/assets/sh16-link-3pic/85b.png",
+        "/assets/sh16-link-3pic/85c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-36",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «كتاب المناظر» + «الغرفة المظلمة ذات الثقب (القمرة)» + «تشريح العين وانكسار الضوء».",
+      "answer": "العالم الحسن بن الهيثم",
+      "visualType": "multi-image",
+      "hint": "مؤسس علم البصريات الحديث ومن رواد المنهج العلمي التجريبي.",
+      "explanation": "أثبت ابن الهيثم في القرن الحادي عشر أن الإبصار يحدث بدخول الضوء المنعكس من الأجسام إلى العين وليس العكس.",
+      "images": [
+        "/assets/sh16-link-3pic/86a.png",
+        "/assets/sh16-link-3pic/86b.png",
+        "/assets/sh16-link-3pic/86c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-37",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «رحلة استمرت 29 عاماً» + «مدينة طنجة المغربية» + «كتاب تحفة النظار في غرائب الأمصار».",
+      "answer": "الرحالة ابن بطوطة",
+      "visualType": "multi-image",
+      "hint": "أشهر رحالة مسلم في التاريخ قطع نحو 117 ألف كيلومتر عبر إفريقيا وآسيا وأوروبا.",
+      "explanation": "انطلق محمد بن عبد الله بن بطوطة من طنجة عام 1325 م وهو في الحادية والعشرين من عمره وزار مكة والهند والصين.",
+      "images": [
+        "/assets/sh16-link-3pic/87a.png",
+        "/assets/sh16-link-3pic/87b.png",
+        "/assets/sh16-link-3pic/87c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-38",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «معركة حطين عام 1187» + «قلعة الجبل في القاهرة» + «تحرير بيت المقدس».",
+      "answer": "القائد صلاح الدين الأيوبي",
+      "visualType": "multi-image",
+      "hint": "مؤسس الدولة الأيوبية وقائد عسكري اشتهر بفروسيته وعدله في التاريخ الإسلامي والعالمي.",
+      "explanation": "وحد صلاح الدين مصر والشام وانتصر في معركة حطين في يوليو 1187 قبل دخوله القدس في العام نفسه.",
+      "images": [
+        "/assets/sh16-link-3pic/88a.png",
+        "/assets/sh16-link-3pic/88b.png",
+        "/assets/sh16-link-3pic/88c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-39",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «نوتة السيمفونية التاسعة» + «بيانو كلاسيكي» + «عازف فقد سمعه تدريجياً».",
+      "answer": "الموسيقار لودفيغ فان بيتهوفن",
+      "visualType": "multi-image",
+      "hint": "مؤلف موسيقي ألماني وُلد في بون وأبدع أعظم سيمفونياته بعد أن أصيب بالصمم التام.",
+      "explanation": "تُعد السيمفونية التاسعة لبيتهوفن (1824) إحدى ذرى الموسيقى الكلاسيكية العالمية.",
+      "images": [
+        "/assets/sh16-link-3pic/89a.png",
+        "/assets/sh16-link-3pic/89b.png",
+        "/assets/sh16-link-3pic/89c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-40",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مسرحية هاملت وروميو وجولييت» + «مسرح غلوب الدائري في لندن» + «بلدة ستراتفورد أبون آفون».",
+      "answer": "الأديب ويليام شكسبير",
+      "visualType": "multi-image",
+      "hint": "أشهر شاعر وكاتب مسرحي إنجليزي يُلقب بـ «شاعر أفون».",
+      "explanation": "كتب شكسبير نحو 39 مسرحية و154 سونيتة أثرت بعمق في الأدب واللغة الإنجليزية والعالمية.",
+      "images": [
+        "/assets/sh16-link-3pic/90a.png",
+        "/assets/sh16-link-3pic/90b.png",
+        "/assets/sh16-link-3pic/90c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-41",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «فطر أخضر مزرق في طبق بتري» + «دائرة خالية من البكتيريا حوله» + «عام 1928».",
+      "answer": "ألكسندر فليمنغ (اكتشاف البنسلين)",
+      "visualType": "multi-image",
+      "hint": "اكتشاف طبي بالصدفة أنقذ مئات الملايين من البشر وفتح عصر المضادات الحيوية.",
+      "explanation": "لاحظ العالم الاسكتلندي ألكسندر فليمنغ أن عفن Penicillium notatum قتل البكتيريا في أحد أطباق مختبره بلندن.",
+      "images": [
+        "/assets/sh16-link-3pic/91a.png",
+        "/assets/sh16-link-3pic/91b.png",
+        "/assets/sh16-link-3pic/91c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-42",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مرآة ذهبية من 18 قطعة سداسية» + «نقطة لاغرانج L2» + «صور المجرات الأولى بالأشعة تحت الحمراء».",
+      "answer": "تلسكوب جيمس ويب الفضائي (JWST)",
+      "visualType": "multi-image",
+      "hint": "أقوى مرصد فضائي أطلقته ناسا ووكالتا الفضاء الأوروبية والكندية في ديسمبر 2021.",
+      "explanation": "يدور تلسكوب جيمس ويب على بُعد نحو 1.5 مليون كيلومتر من الأرض لالتقاط أعمق صور الكون المبكر.",
+      "images": [
+        "/assets/sh16-link-3pic/92a.png",
+        "/assets/sh16-link-3pic/92b.png",
+        "/assets/sh16-link-3pic/92c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-43",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «سفن تجارية بأشرعة أرجوانية» + «أصداف بحرية لاستخراج الصبغة» + «أول أبجدية صوتية».",
+      "answer": "الحضارة الفينيقية",
+      "visualType": "multi-image",
+      "hint": "حضارة بحرية وتجارية ازدهرت على سواحل بلاد الشام (صور وصيدا وجبيل) وأسست قرطاج.",
+      "explanation": "نشر الفينيقيون الأبجدية الفينيقية عبر المتوسط واشتهروا بصناعة الصبغة الأرجوانية الملكية من أصداف الموريكس.",
+      "images": [
+        "/assets/sh16-link-3pic/93a.png",
+        "/assets/sh16-link-3pic/93b.png",
+        "/assets/sh16-link-3pic/93c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-44",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «بركان فيزوف الثائر» + «مدينة رومانية مدفونة تحت الرماد» + «عام 79 ميلادي».",
+      "answer": "مدينة بومبي الأثرية (Pompeii)",
+      "visualType": "multi-image",
+      "hint": "مدينة إيطالية قرب نابولي حفظ الرماد البركاني تفاصيل حياتها اليومية كما كانت لحظة الكارثة.",
+      "explanation": "أدى ثوران بركان فيزوف عام 79 م إلى طمر مدينتي بومبي وهيركولانيوم تحت أمتار من الرماد والخفاف.",
+      "images": [
+        "/assets/sh16-link-3pic/94a.png",
+        "/assets/sh16-link-3pic/94b.png",
+        "/assets/sh16-link-3pic/94c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-45",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «سفينة غارقة في عاصفة» + «جزيرة مهجورة لمدة 28 عاماً» + «رفيق يُدعى فرايدي (جمعة)».",
+      "answer": "رواية روبنسون كروزو (دانيال ديفو)",
+      "visualType": "multi-image",
+      "hint": "إحدى أشهر روايات البقاء والمغامرة في الأدب العالمي ونُشرت عام 1719.",
+      "explanation": "استلهم دانيال ديفو الرواية جزئياً من القصة الحقيقية للبحار الاسكتلندي ألكسندر سيلكيرك.",
+      "images": [
+        "/assets/sh16-link-3pic/95a.png",
+        "/assets/sh16-link-3pic/95b.png",
+        "/assets/sh16-link-3pic/95c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-46",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «آلة تشفير إنيغما الألمانية» + «مقر بلتشلي بارك في بريطانيا» + «اختبار ذكاء الآلة».",
+      "answer": "عالم الرياضيات آلان تورينغ (Alan Turing)",
+      "visualType": "multi-image",
+      "hint": "يُعد الأب المؤسس لعلوم الحاسوب النظرية والذكاء الاصطناعي.",
+      "explanation": "أسهم آلان تورينغ بشكل حاسم في فك شيفرة إنيغما خلال الحرب العالمية الثانية ووضع «اختبار تورينغ» عام 1950.",
+      "images": [
+        "/assets/sh16-link-3pic/96a.png",
+        "/assets/sh16-link-3pic/96b.png",
+        "/assets/sh16-link-3pic/96c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-47",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «نجمة ثلاثية داخل دائرة» + «أول سيارة بمحرك بنزين عام 1886» + «مدينة شتوتغارت الألمانية».",
+      "answer": "شركة مرسيدس-بنز (كارل بنز)",
+      "visualType": "multi-image",
+      "hint": "علامة سيارات ألمانية فاخرة ترمز نجمتها الثلاثية إلى الهيمنة في البر والبحر والجو.",
+      "explanation": "حصل كارل بنز عام 1886 على براءة اختراع أول سيارة عملية تعمل بالبنزين (Benz Patent-Motorwagen).",
+      "images": [
+        "/assets/sh16-link-3pic/97a.png",
+        "/assets/sh16-link-3pic/97b.png",
+        "/assets/sh16-link-3pic/97c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-48",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «مدينة دائرية غارقة في أعماق البحر» + «تمثال الفيلسوف أفلاطون» + «محاورتا طيماوس وكريتياس».",
+      "answer": "قارة أتلانتس المفقودة",
+      "visualType": "multi-image",
+      "hint": "جزيرة وحضارة متقدمة أسطورية زُعم أنها غرقت في المحيط في يوم وليلة.",
+      "explanation": "ورد ذكر أتلانتس لأول مرة في محاورتي الفيلسوف اليوناني أفلاطون قرابة عام 360 قبل الميلاد.",
+      "images": [
+        "/assets/sh16-link-3pic/98a.png",
+        "/assets/sh16-link-3pic/98b.png",
+        "/assets/sh16-link-3pic/98c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-49",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «تمثال رخامي لفتاة بلا ذراعين» + «جزيرة ميلوس اليونانية» + «متحف اللوفر بباريس».",
+      "answer": "تمثال فينوس دي ميلو (أفروديت ميلوس)",
+      "visualType": "multi-image",
+      "hint": "أحد أشهر المنحوتات الإغريقية القديمة التي عُثر عليها عام 1820.",
+      "explanation": "نُحت تمثال فينوس دي ميلو من رخام باروس خلال العصر الهلنستي (بين 150 و125 ق.م تقريباً).",
+      "images": [
+        "/assets/sh16-link-3pic/99a.png",
+        "/assets/sh16-link-3pic/99b.png",
+        "/assets/sh16-link-3pic/99c.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "sh16-link-3pic-p5-50",
+      "points": 600,
+      "question": "اكتشف الرابط بين 3 صور: «قاع المحيط الهادئ» + «عمق يقارب 11 كيلومتراً» + «نقطة تشالنجر ديب».",
+      "answer": "خندق ماريانا",
+      "visualType": "multi-image",
+      "hint": "أعمق نقطة معروفة على سطح القشرة الأرضية، يفوق عمقها ارتفاع قمة إيفرست.",
+      "explanation": "يقع خندق ماريانا غرب المحيط الهادئ شرق جزر ماريانا ويصل عمق نقطة تشالنجر ديب فيه إلى نحو 10,984 متراً.",
+      "images": [
+        "/assets/sh16-link-3pic/100a.png",
+        "/assets/sh16-link-3pic/100b.png",
+        "/assets/sh16-link-3pic/100c.png"
+      ],
+      "showPlus": true
+    }
+  ]
+}

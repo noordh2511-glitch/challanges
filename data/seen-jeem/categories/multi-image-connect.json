@@ -1,0 +1,1419 @@
+{
+  "id": "multi-image-connect",
+  "name": "اربط الصور",
+  "icon": "🔗",
+  "color": "#a855f7",
+  "description": "ادمج معاني الصور أو اكتشف الرابط المشترك بينها",
+  "group": "visual",
+  "coverPhoto": "/images/categories/multi-image-connect.webp",
+  "image": "/images/categories/multi-image-connect.webp",
+  "groupId": "visual",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "mul-200-1",
+      "points": 200,
+      "question": "ادمج الصورتين معاً: ما هو الاسم الناتج؟",
+      "answer": "نجم البحر",
+      "visualType": "multi-image",
+      "hint": "كائن بحري شهير يتكوّن اسمه من دمج الصورتين",
+      "explanation": "الصورة (1) «نجم» + الصورة (2) «البحر» = «نجم البحر».",
+      "images": [
+        "images/multi-image/q1-1.svg",
+        "images/multi-image/q1-2.svg"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "mul-200-2",
+      "points": 200,
+      "question": "ادمج الصورتين معاً: ما هي الأداة المقصودة؟",
+      "answer": "الساعة الرملية",
+      "visualType": "multi-image",
+      "hint": "أداة قديمة لقياس الوقت يتكوّن اسمها من كلمتين",
+      "explanation": "الصورة (1) «ساعة» + الصورة (2) «رمال» = «الساعة الرملية».",
+      "images": [
+        "images/multi-image/q2-1.svg",
+        "images/multi-image/q2-2.svg"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "mul-400-1",
+      "points": 400,
+      "question": "اربط الصور الثلاث لاكتشاف المثل العربي الشهير!",
+      "answer": "عصفور باليد خير من عشرة على الشجرة",
+      "visualType": "multi-image",
+      "hint": "مثل عربي شهير يجمع بين الطائر واليد والشجرة",
+      "explanation": "الصورة (1) «عصفور» + الصورة (2) «اليد» + الصورة (3) «الشجرة» ← المثل العربي: عصفور باليد خير من عشرة على الشجرة.",
+      "images": [
+        "images/multi-image/q3-1.svg",
+        "images/multi-image/q3-2.svg",
+        "images/multi-image/q3-3.svg"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "mul-400-2",
+      "points": 400,
+      "question": "ما الرابط المشترك الذي تجمع بينه هذه الصور الثلاث؟",
+      "answer": "القهوة العربية",
+      "visualType": "multi-image",
+      "hint": "مشروب وتقليد ضيافة عربي أصيل",
+      "explanation": "الصور الثلاث تمثل رموز الضيافة العربية: (1) حبوب البن، (2) الدلّة الذهبية، (3) الفنجان العربي.",
+      "images": [
+        "images/multi-image/q4-1.svg",
+        "images/multi-image/q4-2.svg",
+        "images/multi-image/q4-3.svg"
+      ]
+    },
+    {
+      "id": "mul-600-1",
+      "points": 600,
+      "question": "4 صور ورابط واحد مشترك.. ما الذي تجمعه هذه الصور الأربع؟",
+      "answer": "الفصول الأربعة (الربيع، الصيف، الخريف، الشتاء)",
+      "visualType": "multi-image",
+      "hint": "ظاهرة طبيعية سنوية تتكرر في أربع مراحل",
+      "explanation": "كل صورة تمثل فصلاً من فصول السنة: (1) الربيع بالزهور، (2) الصيف بالشمس والبحر، (3) الخريف بالأوراق المتساقطة، (4) الشتاء بالثلج.",
+      "images": [
+        "images/multi-image/q5-1.svg",
+        "images/multi-image/q5-2.svg",
+        "images/multi-image/q5-3.svg",
+        "images/multi-image/q5-4.svg"
+      ]
+    },
+    {
+      "id": "mul-600-2",
+      "points": 600,
+      "question": "4 صور ورابط واحد مشترك.. ما هو الحدث العالمي المقصود؟",
+      "answer": "الألعاب الأولمبية (الأولمبياد)",
+      "visualType": "multi-image",
+      "hint": "حدث رياضي عالمي ضخم يُقام كل 4 سنوات",
+      "explanation": "الصور الأربع تمثل أبرز رموز الأولمبياد: (1) الشعلة الأولمبية، (2) الحلقات الخمس، (3) الميدالية الذهبية، (4) منصة التتويج.",
+      "images": [
+        "images/multi-image/q6-1.svg",
+        "images/multi-image/q6-2.svg",
+        "images/multi-image/q6-3.svg",
+        "images/multi-image/q6-4.svg"
+      ]
+    },
+    {
+      "id": "multi-image-connect-p5-1",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة شمس ساطعة + صورة زهرة صفراء كبيرة): ما اسم النبات الناتج؟",
+      "answer": "عبّاد الشمس (دوار الشمس)",
+      "visualType": "multi-image",
+      "hint": "زهرة شهيرة تتجه نحو الشمس وتنتج بذوراً صالحة للأكل",
+      "explanation": "الصورة (1) «شمس» + الصورة (2) «زهرة» = «عبّاد الشمس» أو «دوار الشمس».",
+      "images": [
+        "/images/multi-image/q7-1.png",
+        "/images/multi-image/q7-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-10",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة كرة + صورة طائرة محلّقة): ما اسم الرياضة الناتجة؟",
+      "answer": "الكرة الطائرة",
+      "visualType": "multi-image",
+      "hint": "رياضة جماعية يفصل بين الفريقين فيها شبكة عالية",
+      "explanation": "الصورة (1) «كرة» + الصورة (2) «طائرة» = «الكرة الطائرة».",
+      "images": [
+        "/images/multi-image/q16-1.png",
+        "/images/multi-image/q16-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-11",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة رجل + صورة ندفة ثلج): ما الشكل الشتوي الناتج؟",
+      "answer": "رجل الثلج",
+      "visualType": "multi-image",
+      "hint": "مجسّم شتوي تقليدي يُصنع من كرات الثلج ويُزيّن بجزرة مكان الأنف",
+      "explanation": "الصورة (1) «رجل» + الصورة (2) «ثلج» = «رجل الثلج».",
+      "images": [
+        "/images/multi-image/q17-1.png",
+        "/images/multi-image/q17-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-12",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة نظارة + صورة شمس مشرقة): ما الأداة الناتجة؟",
+      "answer": "النظارة الشمسية",
+      "visualType": "multi-image",
+      "hint": "تُرتدى لحماية العينين من الأشعة فوق البنفسجية والوهج",
+      "explanation": "الصورة (1) «نظارة» + الصورة (2) «شمس» = «النظارة الشمسية».",
+      "images": [
+        "/images/multi-image/q18-1.png",
+        "/images/multi-image/q18-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-13",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة فرشاة + صورة أسنان ناصعة): ما الأداة اليومية الناتجة؟",
+      "answer": "فرشاة الأسنان",
+      "visualType": "multi-image",
+      "hint": "أداة أساسية للعناية اليومية بنظافة الفم",
+      "explanation": "الصورة (1) «فرشاة» + الصورة (2) «أسنان» = «فرشاة الأسنان».",
+      "images": [
+        "/images/multi-image/q19-1.png",
+        "/images/multi-image/q19-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-14",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة سكة + صورة قضبان حديد): ما المصطلح الناتج؟",
+      "answer": "سكة الحديد",
+      "visualType": "multi-image",
+      "hint": "المسار المعدني المخصص لسير القطارات",
+      "explanation": "الصورة (1) «سكة/مسار» + الصورة (2) «حديد» = «سكة الحديد».",
+      "images": [
+        "/images/multi-image/q20-1.png",
+        "/images/multi-image/q20-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-15",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة طاحونة + صورة رياح عاصفة): ما المنشأة الناتجة؟",
+      "answer": "طاحونة الهواء",
+      "visualType": "multi-image",
+      "hint": "آلة تحوّل طاقة الرياح إلى طاقة حركية لطحن الحبوب أو توليد الكهرباء",
+      "explanation": "الصورة (1) «طاحونة» + الصورة (2) «هواء/رياح» = «طاحونة الهواء».",
+      "images": [
+        "/images/multi-image/q21-1.png",
+        "/images/multi-image/q21-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-16",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة سفينة + صورة فضاء ونجوم): ما المركبة الناتجة؟",
+      "answer": "سفينة الفضاء (المركبة الفضائية)",
+      "visualType": "multi-image",
+      "hint": "وسيلة نقل مصممة للتحليق خارج الغلاف الجوي للأرض",
+      "explanation": "الصورة (1) «سفينة» + الصورة (2) «فضاء» = «سفينة الفضاء».",
+      "images": [
+        "/images/multi-image/q22-1.png",
+        "/images/multi-image/q22-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-17",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة ورقة خضراء + صورة عنقود عنب): ما الطبق العربي الشهير الناتج؟",
+      "answer": "ورق العنب (الدوالي)",
+      "visualType": "multi-image",
+      "hint": "طبق شامي ومشرقي شهير يُحشى بالأرز والبهارات أو اللحم",
+      "explanation": "الصورة (1) «ورق» + الصورة (2) «عنب» = «ورق العنب».",
+      "images": [
+        "/images/multi-image/q23-1.png",
+        "/images/multi-image/q23-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-18",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة قطرة زيت + صورة حبات زيتون): ما المنتج الغذائي الناتج؟",
+      "answer": "زيت الزيتون",
+      "visualType": "multi-image",
+      "hint": "زيت طبيعي عريق يُعدّ أساس المطبخ المتوسطي والأردني",
+      "explanation": "الصورة (1) «زيت» + الصورة (2) «زيتون» = «زيت الزيتون».",
+      "images": [
+        "/images/multi-image/q24-1.png",
+        "/images/multi-image/q24-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-19",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة قصب طويل + صورة مكعبات سكر): ما النبات الناتج؟",
+      "answer": "قصب السكر",
+      "visualType": "multi-image",
+      "hint": "نبات استوائي يُستخرج منه معظم السكر الطبيعي في العالم",
+      "explanation": "الصورة (1) «قصب» + الصورة (2) «سكر» = «قصب السكر».",
+      "images": [
+        "/images/multi-image/q25-1.png",
+        "/images/multi-image/q25-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-2",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة حصان + صورة نهر جارٍ): ما اسم الحيوان الناتج؟",
+      "answer": "فرس النهر",
+      "visualType": "multi-image",
+      "hint": "حيوان إفريقي ضخم يقضي معظم يومه في الأنهار",
+      "explanation": "الصورة (1) «فرس/حصان» + الصورة (2) «نهر» = «فرس النهر».",
+      "images": [
+        "/images/multi-image/q8-1.png",
+        "/images/multi-image/q8-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-20",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة قطرة ماء + صورة وردة جورية): ما المستخلص الطبيعي الناتج؟",
+      "answer": "ماء الورد",
+      "visualType": "multi-image",
+      "hint": "سائل عطري يُستخدم في الحلويات العربية مثل المهلبية والكنافة",
+      "explanation": "الصورة (1) «ماء» + الصورة (2) «ورد» = «ماء الورد».",
+      "images": [
+        "/images/multi-image/q26-1.png",
+        "/images/multi-image/q26-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-21",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة حبة جوز + صورة علم الهند): ما الثمرة الاستوائية الناتجة؟",
+      "answer": "جوز الهند",
+      "visualType": "multi-image",
+      "hint": "ثمرة استوائية ذات قشرة صلبة بداخلها لب أبيض وماء منعش",
+      "explanation": "الصورة (1) «جوز» + الصورة (2) «الهند» = «جوز الهند».",
+      "images": [
+        "/images/multi-image/q27-1.png",
+        "/images/multi-image/q27-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-22",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة بيت صغير + صورة عنكبوت): ما التركيب الطبيعي الناتج؟",
+      "answer": "بيت العنكبوت",
+      "visualType": "multi-image",
+      "hint": "شبكة من الخيوط الحريرية الدقيقة ينسجها العنكبوت لصيد فرائسه",
+      "explanation": "الصورة (1) «بيت» + الصورة (2) «عنكبوت» = «بيت العنكبوت».",
+      "images": [
+        "/images/multi-image/q28-1.png",
+        "/images/multi-image/q28-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-23",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة خلية سداسية + صورة نحلة): ما التركيب الطبيعي الناتج؟",
+      "answer": "خلية النحل",
+      "visualType": "multi-image",
+      "hint": "المسكن السداسي الذي يصنعه النحل لتخزين العسل وتربية اليرقات",
+      "explanation": "الصورة (1) «خلية» + الصورة (2) «نحل» = «خلية النحل».",
+      "images": [
+        "/images/multi-image/q29-1.png",
+        "/images/multi-image/q29-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-24",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة صندوق + صورة مظروف بريد): ما الأداة الناتجة؟",
+      "answer": "صندوق البريد",
+      "visualType": "multi-image",
+      "hint": "يُوضع أمام المنازل أو في المكاتب لاستلام الرسائل الورقية",
+      "explanation": "الصورة (1) «صندوق» + الصورة (2) «بريد» = «صندوق البريد».",
+      "images": [
+        "/images/multi-image/q30-1.png",
+        "/images/multi-image/q30-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-25",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة لوحة + صورة مفاتيح معدنية): ما قطعة الحاسوب الناتجة؟",
+      "answer": "لوحة المفاتيح (الكيبورد)",
+      "visualType": "multi-image",
+      "hint": "أداة إدخال أساسية لكتابة النصوص والأوامر على الحاسوب",
+      "explanation": "الصورة (1) «لوحة» + الصورة (2) «مفاتيح» = «لوحة المفاتيح».",
+      "images": [
+        "/images/multi-image/q31-1.png",
+        "/images/multi-image/q31-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-26",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة سماعة أذن + صورة طبيب بمعطف أبيض): ما الأداة الطبية الناتجة؟",
+      "answer": "سماعة الطبيب",
+      "visualType": "multi-image",
+      "hint": "أداة طبية للاستماع إلى نبضات القلب وأصوات الرئتين",
+      "explanation": "الصورة (1) «سماعة» + الصورة (2) «طبيب» = «سماعة الطبيب».",
+      "images": [
+        "/images/multi-image/q32-1.png",
+        "/images/multi-image/q32-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-27",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة جسر + صورة أسنان): ما المصطلح الطبي الناتج؟",
+      "answer": "جسر الأسنان",
+      "visualType": "multi-image",
+      "hint": "تركيبة طبية تُستخدم لتعويض سن مفقود أو أكثر في الفم",
+      "explanation": "الصورة (1) «جسر» + الصورة (2) «أسنان» = «جسر الأسنان».",
+      "images": [
+        "/images/multi-image/q33-1.png",
+        "/images/multi-image/q33-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-28",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة برج عالٍ + صورة ساعة دائرية): ما المعلم المعماري الناتج؟",
+      "answer": "برج الساعة",
+      "visualType": "multi-image",
+      "hint": "بناء مرتفع تعلوه ساعة ضخمة تُرى من مسافة بعيدة",
+      "explanation": "الصورة (1) «برج» + الصورة (2) «ساعة» = «برج الساعة».",
+      "images": [
+        "/images/multi-image/q34-1.png",
+        "/images/multi-image/q34-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-29",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة حجر + صورة نرد بستة أوجه): ما القطعة الناتجة؟",
+      "answer": "حجر النرد (الزهر)",
+      "visualType": "multi-image",
+      "hint": "مكعب مرقّم من 1 إلى 6 يُستخدم في ألعاب الطاولة",
+      "explanation": "الصورة (1) «حجر» + الصورة (2) «نرد» = «حجر النرد».",
+      "images": [
+        "/images/multi-image/q35-1.png",
+        "/images/multi-image/q35-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-3",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة حصان + صورة موج بحر): ما اسم الكائن البحري الناتج؟",
+      "answer": "فرس البحر",
+      "visualType": "multi-image",
+      "hint": "سمكة بحرية صغيرة يشبه رأسها رأس الحصان",
+      "explanation": "الصورة (1) «فرس/حصان» + الصورة (2) «بحر» = «فرس البحر».",
+      "images": [
+        "/images/multi-image/q9-1.png",
+        "/images/multi-image/q9-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-30",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة إشارة ضوئية + صورة سيارات في شارع): ما الأداة التنظيمية الناتجة؟",
+      "answer": "إشارة المرور",
+      "visualType": "multi-image",
+      "hint": "تنظّم حركة السير والمشاة بالألوان الأحمر والأصفر والأخضر",
+      "explanation": "الصورة (1) «إشارة» + الصورة (2) «مرور» = «إشارة المرور».",
+      "images": [
+        "/images/multi-image/q36-1.png",
+        "/images/multi-image/q36-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-31",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة دفتر رسمي + صورة حقيبة سفر وطائرة): ما الوثيقة الناتجة؟",
+      "answer": "جواز السفر",
+      "visualType": "multi-image",
+      "hint": "وثيقة رسمية تصدرها الدولة للتنقل بين البلدان عبر المطارات والحدود",
+      "explanation": "الصورة (1) «جواز/دفتر رسمي» + الصورة (2) «سفر» = «جواز السفر».",
+      "images": [
+        "/images/multi-image/q37-1.png",
+        "/images/multi-image/q37-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-32",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة قمر مضيء + صورة مصنع وتروس): ما الجهاز الفضائي الناتج؟",
+      "answer": "القمر الصناعي",
+      "visualType": "multi-image",
+      "hint": "جسم يصنعه الإنسان ويدور حول الأرض للاتصالات والملاحة والطقس",
+      "explanation": "الصورة (1) «قمر» + الصورة (2) «صناعي» = «القمر الصناعي».",
+      "images": [
+        "/images/multi-image/q38-1.png",
+        "/images/multi-image/q38-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-33",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بحر أزرق + صورة علم أحمر (اللون الأحمر)): ما المسطح المائي الناتج؟",
+      "answer": "البحر الأحمر",
+      "visualType": "multi-image",
+      "hint": "يفصل بين شبه الجزيرة العربية وإفريقيا ويطل عليه ميناء العقبة",
+      "explanation": "الصورة (1) «بحر» + الصورة (2) «أحمر» = «البحر الأحمر».",
+      "images": [
+        "/images/multi-image/q39-1.png",
+        "/images/multi-image/q39-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-34",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بحر + صورة جمجمة (رمز الموت)): ما المسطح المائي الشهير الناتج؟",
+      "answer": "البحر الميت",
+      "visualType": "multi-image",
+      "hint": "أخفض بقعة على سطح اليابسة بين الأردن وفلسطين وتشتهر بملوحتها العالية",
+      "explanation": "الصورة (1) «بحر» + الصورة (2) «ميت» = «البحر الميت».",
+      "images": [
+        "/images/multi-image/q40-1.png",
+        "/images/multi-image/q40-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-35",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بحر + صورة اللون الأسود): ما المسطح المائي الناتج؟",
+      "answer": "البحر الأسود",
+      "visualType": "multi-image",
+      "hint": "بحر داخلي يقع بين جنوب شرق أوروبا وغرب آسيا وتطل عليه تركيا",
+      "explanation": "الصورة (1) «بحر» + الصورة (2) «أسود» = «البحر الأسود».",
+      "images": [
+        "/images/multi-image/q41-1.png",
+        "/images/multi-image/q41-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-36",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة شاطئ + صورة أنياب عاجية): ما اسم الدولة الإفريقية الناتجة؟",
+      "answer": "ساحل العاج (كوت ديفوار)",
+      "visualType": "multi-image",
+      "hint": "دولة في غرب إفريقيا تشتهر بإنتاج الكاكاو وتُعرف باسمها الفرنسي كوت ديفوار",
+      "explanation": "الصورة (1) «ساحل» + الصورة (2) «عاج» = «ساحل العاج».",
+      "images": [
+        "/images/multi-image/q42-1.png",
+        "/images/multi-image/q42-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-37",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة رأس إنسان + صورة لون أخضر): ما اسم الدولة الإفريقية الناتجة؟",
+      "answer": "الرأس الأخضر (كاب فيردي)",
+      "visualType": "multi-image",
+      "hint": "دولة جزرية في المحيط الأطلسي قبالة سواحل غرب إفريقيا",
+      "explanation": "الصورة (1) «رأس» + الصورة (2) «أخضر» = «الرأس الأخضر».",
+      "images": [
+        "/images/multi-image/q43-1.png",
+        "/images/multi-image/q43-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-38",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة جبل + صورة سيف وتاج القائد طارق بن زياد): ما اسم المضيق الشهير الناتج؟",
+      "answer": "جبل طارق",
+      "visualType": "multi-image",
+      "hint": "مضيق مائي يفصل بين المغرب وإسبانيا ويربط المحيط الأطلسي بالمتوسط",
+      "explanation": "الصورة (1) «جبل» + الصورة (2) «طارق» = «جبل طارق».",
+      "images": [
+        "/images/multi-image/q44-1.png",
+        "/images/multi-image/q44-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-39",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة دودة صغيرة + صورة خيط حرير لامع): ما اسم الكائن الناتج؟",
+      "answer": "دودة القز",
+      "visualType": "multi-image",
+      "hint": "يرقة فراشة التوت التي تغزل شرنقة من خيوط الحرير الطبيعي",
+      "explanation": "الصورة (1) «دودة» + الصورة (2) «قز/حرير» = «دودة القز».",
+      "images": [
+        "/images/multi-image/q45-1.png",
+        "/images/multi-image/q45-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-4",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة أسد + صورة موج بحر): ما اسم الحيوان البحري الناتج؟",
+      "answer": "أسد البحر",
+      "visualType": "multi-image",
+      "hint": "حيوان ثديي بحري ذكي يشتهر بالعروض المائية",
+      "explanation": "الصورة (1) «أسد» + الصورة (2) «بحر» = «أسد البحر».",
+      "images": [
+        "/images/multi-image/q10-1.png",
+        "/images/multi-image/q10-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-40",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة ذئب + صورة قمر مكتمل (بدر)): ما الكائن الأسطوري الناتج؟",
+      "answer": "المستذئب",
+      "visualType": "multi-image",
+      "hint": "شخصية خيالية في الأساطير تتحول إلى ذئب عند اكتمال القمر",
+      "explanation": "الصورة (1) «ذئب» + الصورة (2) «قمر مكتمل» = «المستذئب».",
+      "images": [
+        "/images/multi-image/q46-1.png",
+        "/images/multi-image/q46-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-41",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة سفينة + صورة صحراء وكثبان رملية): ما اللقب العربي الشهير الناتج؟",
+      "answer": "سفينة الصحراء (الجمل)",
+      "visualType": "multi-image",
+      "hint": "لقب يُطلق على الجمل لقدرته الفائقة على قطع الصحاري وتحمّل العطش",
+      "explanation": "الصورة (1) «سفينة» + الصورة (2) «صحراء» = «سفينة الصحراء» وهو الجمل.",
+      "images": [
+        "/images/multi-image/q47-1.png",
+        "/images/multi-image/q47-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-42",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة ذهب لامع + صورة برميل أسود): ما اللقب الاقتصادي الشهير الناتج؟",
+      "answer": "الذهب الأسود (النفط)",
+      "visualType": "multi-image",
+      "hint": "لقب يُطلق على النفط الخام لقيمته الاقتصادية الهائلة ولونه الداكن",
+      "explanation": "الصورة (1) «ذهب» + الصورة (2) «أسود/برميل» = «الذهب الأسود» وهو النفط.",
+      "images": [
+        "/images/multi-image/q48-1.png",
+        "/images/multi-image/q48-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-43",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة ذهب لامع + صورة قطن أبيض): ما اللقب الزراعي الشهير الناتج؟",
+      "answer": "الذهب الأبيض (القطن)",
+      "visualType": "multi-image",
+      "hint": "لقب تاريخي اشتُهر به محصول القطن لأهميته الاقتصادية العالية",
+      "explanation": "الصورة (1) «ذهب» + الصورة (2) «قطن أبيض» = «الذهب الأبيض» وهو القطن.",
+      "images": [
+        "/images/multi-image/q49-1.png",
+        "/images/multi-image/q49-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-44",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة مطر غزير + صورة غابة استوائية كثيفة): ما البيئة الطبيعية الناتجة؟",
+      "answer": "الغابة المطيرة",
+      "visualType": "multi-image",
+      "hint": "غابة كثيفة الأشجار تتميز بهطول أمطار غزيرة طوال العام مثل الأمازون",
+      "explanation": "الصورة (1) «مطر» + الصورة (2) «غابة» = «الغابة المطيرة».",
+      "images": [
+        "/images/multi-image/q50-1.png",
+        "/images/multi-image/q50-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-45",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة ثقب دائري + صورة اللون الأسود ونجوم): ما الظاهرة الفلكية الناتجة؟",
+      "answer": "الثقب الأسود",
+      "visualType": "multi-image",
+      "hint": "منطقة في الفضاء ذات جاذبية هائلة لا يفلت منها حتى الضوء",
+      "explanation": "الصورة (1) «ثقب» + الصورة (2) «أسود» = «الثقب الأسود».",
+      "images": [
+        "/images/multi-image/q51-1.png",
+        "/images/multi-image/q51-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-46",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة طريق طويل + صورة خيط حرير): ما المسار التاريخي الشهير الناتج؟",
+      "answer": "طريق الحرير",
+      "visualType": "multi-image",
+      "hint": "شبكة تجارية تاريخية ربطت الصين والشرق الأوسط بأوروبا لقرون",
+      "explanation": "الصورة (1) «طريق» + الصورة (2) «حرير» = «طريق الحرير».",
+      "images": [
+        "/images/multi-image/q52-1.png",
+        "/images/multi-image/q52-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-47",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بيت كلاسيكي + صورة اللون الأبيض): ما المقر الرئاسي الشهير الناتج؟",
+      "answer": "البيت الأبيض",
+      "visualType": "multi-image",
+      "hint": "المقر الرسمي لرئيس الولايات المتحدة الأمريكية في واشنطن العاصمة",
+      "explanation": "الصورة (1) «بيت» + الصورة (2) «أبيض» = «البيت الأبيض».",
+      "images": [
+        "/images/multi-image/q53-1.png",
+        "/images/multi-image/q53-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-48",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة حجر ضخم + صورة علم رشيد/رموز هيروغليفية): ما الأثر التاريخي الشهير الناتج؟",
+      "answer": "حجر رشيد",
+      "visualType": "multi-image",
+      "hint": "حجر أثري مصري ساعد العالم شامبليون في فك رموز الكتابة الهيروغليفية",
+      "explanation": "الصورة (1) «حجر» + الصورة (2) «رموز هيروغليفية» = «حجر رشيد».",
+      "images": [
+        "/images/multi-image/q54-1.png",
+        "/images/multi-image/q54-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-49",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بوابة ضخمة + صورة لون ذهبي لامع): ما الجسر الشهير في سان فرانسيسكو الناتج؟",
+      "answer": "جسر البوابة الذهبية",
+      "visualType": "multi-image",
+      "hint": "جسر معلق شهير في كاليفورنيا يربط سان فرانسيسكو بمقاطعة مارين",
+      "explanation": "الصورة (1) «بوابة» + الصورة (2) «لون ذهبي» = «البوابة الذهبية» (جسر البوابة الذهبية).",
+      "images": [
+        "/images/multi-image/q55-1.png",
+        "/images/multi-image/q55-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-5",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة قنديل مضيء + صورة موج بحر): ما اسم الكائن البحري الناتج؟",
+      "answer": "قنديل البحر",
+      "visualType": "multi-image",
+      "hint": "كائن بحري هلامي شفاف يطفو مع التيارات المائية",
+      "explanation": "الصورة (1) «قنديل» + الصورة (2) «بحر» = «قنديل البحر».",
+      "images": [
+        "/images/multi-image/q11-1.png",
+        "/images/multi-image/q11-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-50",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة مصباح زيتي قديم + صورة مارد أزرق): ما القصة التراثية الشهيرة الناتجة؟",
+      "answer": "مصباح علاء الدين",
+      "visualType": "multi-image",
+      "hint": "من أشهر حكايات ألف ليلة وليلة حول مصباح سحري يخرج منه مارد يحقق الأمنيات",
+      "explanation": "الصورة (1) «مصباح» + الصورة (2) «مارد» = «مصباح علاء الدين».",
+      "images": [
+        "/images/multi-image/q56-1.png",
+        "/images/multi-image/q56-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-51",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة حصان خشبي + صورة أسوار مدينة قديمة): ما القصة التاريخية/الأمنية الشهيرة الناتجة؟",
+      "answer": "حصان طروادة",
+      "visualType": "multi-image",
+      "hint": "حيلة حربية إغريقية قديمة أصبحت اليوم اسماً لنوع من البرمجيات الخبيثة",
+      "explanation": "الصورة (1) «حصان خشبي» + الصورة (2) «أسوار مدينة قديمة» = «حصان طروادة».",
+      "images": [
+        "/images/multi-image/q57-1.png",
+        "/images/multi-image/q57-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-52",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة تاج ملكي + صورة فيروس مجهري): ما الاسم العلمي الشهير الناتج؟",
+      "answer": "فيروس كورونا (الفيروس التاجي)",
+      "visualType": "multi-image",
+      "hint": "سُمّي بهذا الاسم لأن نتوءاته السطحية تشبه التاج تحت المجهر الإلكتروني",
+      "explanation": "الصورة (1) «تاج (كورونا باللاتينية)» + الصورة (2) «فيروس» = «فيروس كورونا».",
+      "images": [
+        "/images/multi-image/q58-1.png",
+        "/images/multi-image/q58-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-53",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة جدار طويل + صورة علم الصين): ما المعلم التاريخي الشهير الناتج؟",
+      "answer": "سور الصين العظيم",
+      "visualType": "multi-image",
+      "hint": "أطول بناء دفاعي في التاريخ يمتد عبر شمال الصين لآلاف الكيلومترات",
+      "explanation": "الصورة (1) «سور/جدار» + الصورة (2) «الصين» = «سور الصين العظيم».",
+      "images": [
+        "/images/multi-image/q59-1.png",
+        "/images/multi-image/q59-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-54",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة حمامة بيضاء + صورة غصن زيتون): ما المفهوم العالمي الذي يمثله دمج الصورتين؟",
+      "answer": "السلام",
+      "visualType": "multi-image",
+      "hint": "رمز عالمي شهير يعبّر عن الوئام وانتهاء النزاعات",
+      "explanation": "الصورة (1) «حمامة بيضاء» + الصورة (2) «غصن زيتون» = رمز «السلام».",
+      "images": [
+        "/images/multi-image/q60-1.png",
+        "/images/multi-image/q60-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-55",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة ميزان ذو كفتين + صورة سيدة معصوبة العينين): ما المفهوم القانوني الذي يمثله دمج الصورتين؟",
+      "answer": "العدالة",
+      "visualType": "multi-image",
+      "hint": "رمز القضاء النزيه الذي يحكم بالمساواة دون انحياز",
+      "explanation": "الصورة (1) «ميزان» + الصورة (2) «عصابة عين» = رمز «العدالة».",
+      "images": [
+        "/images/multi-image/q61-1.png",
+        "/images/multi-image/q61-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-56",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة كرة أرضية + صورة مقياس حرارة مرتفع): ما الظاهرة البيئية العالمية الناتجة؟",
+      "answer": "الاحتباس الحراري (الاحترار العالمي)",
+      "visualType": "multi-image",
+      "hint": "ارتفاع تدريجي في متوسط درجة حرارة كوكب الأرض نتيجة الغازات الدفيئة",
+      "explanation": "الصورة (1) «الأرض» + الصورة (2) «ارتفاع الحرارة» = «الاحتباس الحراري».",
+      "images": [
+        "/images/multi-image/q62-1.png",
+        "/images/multi-image/q62-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-57",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة لوح زجاجي أزرق + صورة شمس مشرقة): ما تقنية الطاقة النظيفة الناتجة؟",
+      "answer": "الألواح الشمسية (الطاقة الشمسية)",
+      "visualType": "multi-image",
+      "hint": "تحوّل ضوء الشمس مباشرة إلى طاقة كهربائية متجددة",
+      "explanation": "الصورة (1) «لوح ضوئي» + الصورة (2) «شمس» = «الألواح الشمسية».",
+      "images": [
+        "/images/multi-image/q63-1.png",
+        "/images/multi-image/q63-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-58",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة سحابة بيضاء + صورة خادم حاسوب (سيرفر)): ما المصطلح التقني الناتج؟",
+      "answer": "الحوسبة السحابية (التخزين السحابي)",
+      "visualType": "multi-image",
+      "hint": "تخزين البيانات وتشغيل التطبيقات عبر الإنترنت بدلاً من القرص المحلي فقط",
+      "explanation": "الصورة (1) «سحابة» + الصورة (2) «خادم حاسوب» = «الحوسبة السحابية».",
+      "images": [
+        "/images/multi-image/q64-1.png",
+        "/images/multi-image/q64-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-59",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة شجرة + صورة أفراد عائلة): ما المخطط الشهير الناتج؟",
+      "answer": "شجرة العائلة",
+      "visualType": "multi-image",
+      "hint": "رسم تخطيطي يوضح النسب والعلاقات بين الأجيال والأقارب",
+      "explanation": "الصورة (1) «شجرة» + الصورة (2) «عائلة» = «شجرة العائلة».",
+      "images": [
+        "/images/multi-image/q65-1.png",
+        "/images/multi-image/q65-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-6",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة ثعبان + صورة موج بحر): ما اسم الكائن البحري الناتج؟",
+      "answer": "ثعبان البحر (الإنقليس)",
+      "visualType": "multi-image",
+      "hint": "سمكة طويلة رفيعة تشبه الأفعى في شكلها",
+      "explanation": "الصورة (1) «ثعبان» + الصورة (2) «بحر» = «ثعبان البحر».",
+      "images": [
+        "/images/multi-image/q12-1.png",
+        "/images/multi-image/q12-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-60",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة بنك (مصرف) + صورة كيس دم طبي): ما المؤسسة الطبية الناتجة؟",
+      "answer": "بنك الدم",
+      "visualType": "multi-image",
+      "hint": "مركز طبي لحفظ وحدات الدم المتبرع بها وفحصها لتزويد المرضى عند الحاجة",
+      "explanation": "الصورة (1) «بنك» + الصورة (2) «دم» = «بنك الدم».",
+      "images": [
+        "/images/multi-image/q66-1.png",
+        "/images/multi-image/q66-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-61",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة مخ (دماغ) + صورة عاصفة وبرق): ما أسلوب توليد الأفكار الناتج؟",
+      "answer": "العصف الذهني",
+      "visualType": "multi-image",
+      "hint": "أسلوب جماعي أو فردي لإنتاج أكبر قدر من الأفكار الإبداعية لحل مشكلة",
+      "explanation": "الصورة (1) «ذهن/دماغ» + الصورة (2) «عاصفة» = «العصف الذهني».",
+      "images": [
+        "/images/multi-image/q67-1.png",
+        "/images/multi-image/q67-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-62",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة جبل جليدي + صورة سفينة ضخمة غارقة): ما الحادثة البحرية التاريخية الشهيرة الناتجة؟",
+      "answer": "غرق السفينة تيتانيك",
+      "visualType": "multi-image",
+      "hint": "وقعت عام 1912 في شمال المحيط الأطلسي بعد اصطدامها بجبل جليدي",
+      "explanation": "الصورة (1) «جبل جليدي» + الصورة (2) «سفينة ضخمة» = «السفينة تيتانيك».",
+      "images": [
+        "/images/multi-image/q68-1.png",
+        "/images/multi-image/q68-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-63",
+      "points": 400,
+      "question": "ادمج الصورتين معاً (صورة تفاحة ساقطة + صورة رأس عالم فيزياء قديم): ما الاكتشاف العلمي الشهير الناتج؟",
+      "answer": "قانون الجاذبية (إسحاق نيوتن)",
+      "visualType": "multi-image",
+      "hint": "القصة الشهيرة التي ألهمت العالم إسحاق نيوتن لصياغة قانون الجذب العام",
+      "explanation": "الصورة (1) «تفاحة ساقطة» + الصورة (2) «عالم فيزياء» = «قانون الجاذبية لإسحاق نيوتن».",
+      "images": [
+        "/images/multi-image/q69-1.png",
+        "/images/multi-image/q69-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-64",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة دموع تتساقط + صورة تمساح): ما التعبير المجازي الشهير الناتج؟",
+      "answer": "دموع التماسيح",
+      "visualType": "multi-image",
+      "hint": "تعبير يُقال عن البكاء الزائف أو الحزن المصطنع غير الصادق",
+      "explanation": "الصورة (1) «دموع» + الصورة (2) «تمساح» = «دموع التماسيح».",
+      "images": [
+        "/images/multi-image/q70-1.png",
+        "/images/multi-image/q70-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-65",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة برج طويل + صورة قرن عاج): ما التعبير المجازي الشهير الناتج؟",
+      "answer": "البرج العاجي",
+      "visualType": "multi-image",
+      "hint": "يُطلق على الانعزال عن هموم الواقع والعيش في عالم مثالي منفصل",
+      "explanation": "الصورة (1) «برج» + الصورة (2) «عاج» = «البرج العاجي».",
+      "images": [
+        "/images/multi-image/q71-1.png",
+        "/images/multi-image/q71-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-66",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة جمل + صورة إبرة خياطة): ما التعبير البلاغي الدال على الاستحالة الناتج؟",
+      "answer": "أصعب من دخول الجمل في سمّ الخياط",
+      "visualType": "multi-image",
+      "hint": "تشبيه بليغ ورد في التراث والقرآن الكريم للدلالة على شدة الاستحالة",
+      "explanation": "الصورة (1) «جمل» + الصورة (2) «إبرة خياطة» = تعبير «دخول الجمل في سمّ الخياط».",
+      "images": [
+        "/images/multi-image/q72-1.png",
+        "/images/multi-image/q72-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-67",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة حبل قصير + صورة رجل يكذب (أنف طويل)): ما المثل العربي الشهير الناتج؟",
+      "answer": "حبل الكذب قصير",
+      "visualType": "multi-image",
+      "hint": "مثل عربي يعني أن الكذب سرعان ما ينكشف ولا يدوم طويلاً",
+      "explanation": "الصورة (1) «حبل قصير» + الصورة (2) «الكذب» = المثل «حبل الكذب قصير».",
+      "images": [
+        "/images/multi-image/q73-1.png",
+        "/images/multi-image/q73-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-68",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة نار مشتعلة + صورة دخان متصاعد): ما المثل العربي الشهير الناتج؟",
+      "answer": "لا دخان من غير نار",
+      "visualType": "multi-image",
+      "hint": "مثل شائع يعني أن لكل شائعة أو خبر سبباً أو أصلاً وراءه",
+      "explanation": "الصورة (1) «نار» + الصورة (2) «دخان» = المثل «لا دخان من غير نار».",
+      "images": [
+        "/images/multi-image/q74-1.png",
+        "/images/multi-image/q74-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-69",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة قرد + صورة أم تنظر إليه بفخر وحب): ما المثل العربي الشهير الناتج؟",
+      "answer": "القرد في عين أمه غزال",
+      "visualType": "multi-image",
+      "hint": "مثل عربي يُضرب في أن المحب يرى من يحبه جميلاً مهما كان شكله",
+      "explanation": "الصورة (1) «قرد» + الصورة (2) «عين أم محبّة» = المثل «القرد في عين أمه غزال».",
+      "images": [
+        "/images/multi-image/q75-1.png",
+        "/images/multi-image/q75-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-7",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة كرة + صورة قدم إنسان): ما اسم الرياضة الناتجة؟",
+      "answer": "كرة القدم",
+      "visualType": "multi-image",
+      "hint": "الرياضة الجماعية الأكثر شعبية في العالم",
+      "explanation": "الصورة (1) «كرة» + الصورة (2) «قدم» = «كرة القدم».",
+      "images": [
+        "/images/multi-image/q13-1.png",
+        "/images/multi-image/q13-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-70",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة عصفور منفرد يشدو بعيداً + صورة مجموعة طيور محلّقة معاً): ما التعبير العربي الشهير الناتج؟",
+      "answer": "يغرّد خارج السرب",
+      "visualType": "multi-image",
+      "hint": "تعبير يُطلق على من يخالف الجماعة برأيه أو سلوكه المستقل",
+      "explanation": "الصورة (1) «طائر منفرد» + الصورة (2) «سرب طيور» = «يغرّد خارج السرب».",
+      "images": [
+        "/images/multi-image/q76-1.png",
+        "/images/multi-image/q76-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-71",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة دب ضخم + صورة سوق أسهم هابط بسهم أحمر): ما المصطلح المالي العالمي الناتج؟",
+      "answer": "سوق الدببة (السوق الهابط)",
+      "visualType": "multi-image",
+      "hint": "مصطلح مالي يُطلق على الأسواق عندما تنخفض الأسعار بنسبة 20% أو أكثر",
+      "explanation": "الصورة (1) «دب» + الصورة (2) «سوق أسهم هابط» = «سوق الدببة» (Bear Market).",
+      "images": [
+        "/images/multi-image/q77-1.png",
+        "/images/multi-image/q77-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-72",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة ثور هائج + صورة سوق أسهم صاعد بسهم أخضر): ما المصطلح المالي العالمي الناتج؟",
+      "answer": "سوق الثيران (السوق الصاعد)",
+      "visualType": "multi-image",
+      "hint": "مصطلح مالي يصف فترة ارتفاع مستمر وتفاؤل في أسعار الأسهم",
+      "explanation": "الصورة (1) «ثور» + الصورة (2) «سوق أسهم صاعد» = «سوق الثيران» (Bull Market).",
+      "images": [
+        "/images/multi-image/q78-1.png",
+        "/images/multi-image/q78-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-73",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة فراشة صغيرة + صورة إعصار ضخم): ما النظرية العلمية الشهيرة الناتجة؟",
+      "answer": "تأثير الفراشة",
+      "visualType": "multi-image",
+      "hint": "مفهوم في نظرية الفوضى يعني أن تغيّراً بسيطاً قد يؤدي لنتائج هائلة لاحقاً",
+      "explanation": "الصورة (1) «فراشة» + الصورة (2) «إعصار» = «تأثير الفراشة» (Butterfly Effect).",
+      "images": [
+        "/images/multi-image/q79-1.png",
+        "/images/multi-image/q79-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-74",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة قطة + صورة صندوق مغلق وذرة مشعّة): ما التجربة الفكرية الفيزيائية الشهيرة الناتجة؟",
+      "answer": "قطة شرودنغر",
+      "visualType": "multi-image",
+      "hint": "تجربة فكرية شهيرة في ميكانيكا الكم اقترحها الفيزيائي إرفين شرودنغر عام 1935",
+      "explanation": "الصورة (1) «قطة» + الصورة (2) «صندوق وذرة» = «قطة شرودنغر».",
+      "images": [
+        "/images/multi-image/q80-1.png",
+        "/images/multi-image/q80-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-75",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة كعب قدم + صورة سهم مغروس فيه): ما التعبير الأسطوري الشهير الناتج؟",
+      "answer": "كعب أخيل (نقطة الضعف)",
+      "visualType": "multi-image",
+      "hint": "مصطلح يُطلق على نقطة الضعف القاتلة الوحيدة في شخص أو نظام قوي",
+      "explanation": "الصورة (1) «كعب قدم» + الصورة (2) «سهم» = «كعب أخيل».",
+      "images": [
+        "/images/multi-image/q81-1.png",
+        "/images/multi-image/q81-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-76",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة مثلث هندسي + صورة سفينة وطائرة مختفية في البحر): ما المنطقة البحرية الغامضة الشهيرة الناتجة؟",
+      "answer": "مثلث برمودا",
+      "visualType": "multi-image",
+      "hint": "منطقة في غرب المحيط الأطلسي ارتبطت بقصص وأساطير اختفاء السفن والطائرات",
+      "explanation": "الصورة (1) «مثلث» + الصورة (2) «سفينة وطائرة» = «مثلث برمودا».",
+      "images": [
+        "/images/multi-image/q82-1.png",
+        "/images/multi-image/q82-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-77",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة عقدة حبل معقدة + صورة سيف يقطعها بضربة واحدة): ما التعبير التاريخي الشهير الناتج؟",
+      "answer": "العقدة الغوردية",
+      "visualType": "multi-image",
+      "hint": "تعبير يُطلق على مشكلة شديدة التعقيد تُحل بخطوة جريئة وحاسمة كما فعل الإسكندر الأكبر",
+      "explanation": "الصورة (1) «عقدة معقدة» + الصورة (2) «سيف قاطع» = «العقدة الغوردية».",
+      "images": [
+        "/images/multi-image/q83-1.png",
+        "/images/multi-image/q83-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-78",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة صندوق مزخرف مفتوح + صورة شرور وأمل متطايرة منه): ما التعبير الأسطوري الشهير الناتج؟",
+      "answer": "صندوق باندورا",
+      "visualType": "multi-image",
+      "hint": "تعبير يُطلق على خطوة واحدة تفتح باباً لمشكلات كثيرة غير متوقعة",
+      "explanation": "الصورة (1) «صندوق مزخرف» + الصورة (2) «أشياء متطايرة» = «صندوق باندورا».",
+      "images": [
+        "/images/multi-image/q84-1.png",
+        "/images/multi-image/q84-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-79",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة بقعة حبر متماثلة + صورة أخصائي نفسي): ما الاختبار النفسي الشهير الناتج؟",
+      "answer": "اختبار رورشاخ (بقع الحبر)",
+      "visualType": "multi-image",
+      "hint": "اختبار نفسي إسقاطي يُطلب فيه من الشخص تفسير أشكال بقع حبر متماثلة",
+      "explanation": "الصورة (1) «بقعة حبر متماثلة» + الصورة (2) «أخصائي نفسي» = «اختبار رورشاخ».",
+      "images": [
+        "/images/multi-image/q85-1.png",
+        "/images/multi-image/q85-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-8",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة كرة + صورة سلة شبكية): ما اسم الرياضة الناتجة؟",
+      "answer": "كرة السلة",
+      "visualType": "multi-image",
+      "hint": "رياضة جماعية تُسجَّل فيها النقاط برمي الكرة داخل حلقة مرتفعة",
+      "explanation": "الصورة (1) «كرة» + الصورة (2) «سلة» = «كرة السلة».",
+      "images": [
+        "/images/multi-image/q14-1.png",
+        "/images/multi-image/q14-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-80",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة جرس يرن + صورة كلب يسيل لعابه): ما التجربة النفسية الشهيرة الناتجة؟",
+      "answer": "تجربة بافلوف (الإشراط الكلاسيكي)",
+      "visualType": "multi-image",
+      "hint": "تجربة العالم الروسي إيفان بافلوف التي أثبتت التعلم بالارتباط الشرطي",
+      "explanation": "الصورة (1) «جرس» + الصورة (2) «كلب» = «تجربة بافلوف».",
+      "images": [
+        "/images/multi-image/q86-1.png",
+        "/images/multi-image/q86-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-81",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة ريشة طائر + صورة كرة حديدية تسقطان من برج بيزا): ما التجربة الفيزيائية الشهيرة الناتجة؟",
+      "answer": "تجربة غاليليو للسقوط الحر",
+      "visualType": "multi-image",
+      "hint": "أثبت غاليليو أن الأجسام تسقط بنفس التسارع في الفراغ بغض النظر عن كتلتها",
+      "explanation": "الصورة (1) «ريشة» + الصورة (2) «كرة حديدية من برج» = «تجربة غاليليو للسقوط الحر».",
+      "images": [
+        "/images/multi-image/q87-1.png",
+        "/images/multi-image/q87-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-82",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة قمر يحجب الشمس + صورة هالة ضوئية دائرية): ما الظاهرة الفلكية الناتجة؟",
+      "answer": "الكسوف الشمسي الكلي",
+      "visualType": "multi-image",
+      "hint": "ظاهرة فلكية نادرة يمر فيها القمر تماماً بين الأرض والشمس فيحجب قرصها",
+      "explanation": "الصورة (1) «القمر أمام الشمس» + الصورة (2) «هالة ضوئية» = «الكسوف الشمسي الكلي».",
+      "images": [
+        "/images/multi-image/q88-1.png",
+        "/images/multi-image/q88-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-83",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة قمر بلون أحمر نحاسي + صورة ظل كوكب الأرض): ما الظاهرة الفلكية الناتجة؟",
+      "answer": "الخسوف القمري الكلي (القمر الدموي)",
+      "visualType": "multi-image",
+      "hint": "يحدث عندما تقع الأرض بين الشمس والقمر فينكسر الضوء الأحمر عبر غلافها الجوي",
+      "explanation": "الصورة (1) «قمر أحمر» + الصورة (2) «ظل الأرض» = «الخسوف القمري الكلي».",
+      "images": [
+        "/images/multi-image/q89-1.png",
+        "/images/multi-image/q89-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-84",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة ساعة ذائبة + صورة صحراء وسماء سريالية): ما اللوحة الفنية العالمية الشهيرة الناتجة؟",
+      "answer": "إصرار الذاكرة (سلفادور دالي)",
+      "visualType": "multi-image",
+      "hint": "أشهر لوحات الفن السريالي رسمها الفنان الإسباني سلفادور دالي عام 1931",
+      "explanation": "الصورة (1) «ساعة ذائبة» + الصورة (2) «منظر صحراوي سريالي» = لوحة «إصرار الذاكرة» لدالي.",
+      "images": [
+        "/images/multi-image/q90-1.png",
+        "/images/multi-image/q90-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-85",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة شخص يصرخ واضعاً يديه على وجهه + صورة جسر وسماء برتقالية مموّجة): ما اللوحة الفنية العالمية الشهيرة الناتجة؟",
+      "answer": "الصرخة (إدفارت مونك)",
+      "visualType": "multi-image",
+      "hint": "لوحة تعبيرية شهيرة رسمها الفنان النرويجي إدفارت مونك عام 1893",
+      "explanation": "الصورة (1) «شخص يصرخ» + الصورة (2) «جسر وسماء برتقالية» = لوحة «الصرخة» لإدفارت مونك.",
+      "images": [
+        "/images/multi-image/q91-1.png",
+        "/images/multi-image/q91-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-86",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة أذن مقطوعة/ضمادة + صورة سماء ليلية مليئة بالنجوم الدوّامة): ما اللوحة والفنان المرتبطان بدمج الصورتين؟",
+      "answer": "ليلة النجوم (فنسنت فان جوخ)",
+      "visualType": "multi-image",
+      "hint": "رسمها الفنان الهولندي فنسنت فان جوخ عام 1889 وهي من أشهر لوحات العالم",
+      "explanation": "الصورة (1) «ضمادة أذن» + الصورة (2) «سماء نجوم دوّامة» = «ليلة النجوم» لفنسنت فان جوخ.",
+      "images": [
+        "/images/multi-image/q92-1.png",
+        "/images/multi-image/q92-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-87",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة بجعة سوداء + صورة مخطط إحصائي مفاجئ): ما النظرية الاقتصادية/الفكرية الشهيرة الناتجة؟",
+      "answer": "نظرية البجعة السوداء",
+      "visualType": "multi-image",
+      "hint": "مصطلح صاغه نسيم طالب لوصف الأحداث النادرة غير المتوقعة ذات الأثر الضخم",
+      "explanation": "الصورة (1) «بجعة سوداء» + الصورة (2) «مفاجأة إحصائية» = «نظرية البجعة السوداء».",
+      "images": [
+        "/images/multi-image/q93-1.png",
+        "/images/multi-image/q93-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-88",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة سلة بيض + صورة بيضتان موزعتان على سلتين): ما القاعدة الاستثمارية الشهيرة الناتجة؟",
+      "answer": "لا تضع كل البيض في سلة واحدة (تنويع الاستثمار)",
+      "visualType": "multi-image",
+      "hint": "حكمة مالية شهيرة تدعو إلى توزيع المخاطر وعدم الاعتماد على مصدر واحد",
+      "explanation": "الصورة (1) «بيض» + الصورة (2) «سلال متعددة» = قاعدة «لا تضع كل البيض في سلة واحدة».",
+      "images": [
+        "/images/multi-image/q94-1.png",
+        "/images/multi-image/q94-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-89",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة بوصلة قديمة + صورة خريطة بحار وكنز): ما العصر التاريخي الذي يمثله دمج الصورتين؟",
+      "answer": "عصر الاستكشافات الجغرافية",
+      "visualType": "multi-image",
+      "hint": "الفترة بين القرنين الخامس عشر والسابع عشر التي شهدت رحلات بحرية كبرى حول العالم",
+      "explanation": "الصورة (1) «بوصلة» + الصورة (2) «خريطة بحار» = «عصر الاستكشافات الجغرافية».",
+      "images": [
+        "/images/multi-image/q95-1.png",
+        "/images/multi-image/q95-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-9",
+      "points": 200,
+      "question": "ادمج الصورتين معاً (صورة كرة + صورة يد مفتوحة): ما اسم الرياضة الناتجة؟",
+      "answer": "كرة اليد",
+      "visualType": "multi-image",
+      "hint": "رياضة جماعية تُلعب باليدين داخل صالة مغلقة بين فريقين من 7 لاعبين",
+      "explanation": "الصورة (1) «كرة» + الصورة (2) «يد» = «كرة اليد».",
+      "images": [
+        "/images/multi-image/q15-1.png",
+        "/images/multi-image/q15-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-90",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة مطبعة خشبية قديمة + صورة كتاب مطبوع): ما الاختراع التاريخي الذي غيّر البشرية الناتج؟",
+      "answer": "مطبعة غوتنبرغ (اختراع الطباعة)",
+      "visualType": "multi-image",
+      "hint": "اخترعها يوهانس غوتنبرغ في القرن الخامس عشر وأحدثت ثورة في نشر المعرفة",
+      "explanation": "الصورة (1) «مطبعة» + الصورة (2) «كتاب» = «مطبعة غوتنبرغ».",
+      "images": [
+        "/images/multi-image/q96-1.png",
+        "/images/multi-image/q96-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-91",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة إسطرلاب نحاسي + صورة قبة سماوية ونجوم): ما الأداة الفلكية التراثية الناتجة؟",
+      "answer": "الإسطرلاب الفلكي",
+      "visualType": "multi-image",
+      "hint": "أداة فلكية طوّرها العلماء المسلمون لتحديد مواقع النجوم والوقت واتجاه القبلة",
+      "explanation": "الصورة (1) «إسطرلاب» + الصورة (2) «نجوم السماء» = «الإسطرلاب الفلكي».",
+      "images": [
+        "/images/multi-image/q97-1.png",
+        "/images/multi-image/q97-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-92",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة غراب أسود + صورة إبريق ماء وحصى): ما الحكاية الرمزية الشهيرة الناتجة؟",
+      "answer": "الغراب وإبريق الماء (الغراب العطشان)",
+      "visualType": "multi-image",
+      "hint": "حكاية شهيرة تعلّم الذكاء والمثابرة حين ألقى الغراب الحصى ليرتفع الماء ويشرب",
+      "explanation": "الصورة (1) «غراب» + الصورة (2) «إبريق وحصى» = حكاية «الغراب العطشان وإبريق الماء».",
+      "images": [
+        "/images/multi-image/q98-1.png",
+        "/images/multi-image/q98-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-93",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة أرنب سريع + صورة سلحفاة بطيئة وخط نهاية): ما الحكاية الرمزية العالمية الناتجة؟",
+      "answer": "الأرنب والسلحفاة",
+      "visualType": "multi-image",
+      "hint": "قصة رمزية شهيرة تعلّم أن المثابرة والتركيز يتغلبان على الغرور والاستعجال",
+      "explanation": "الصورة (1) «أرنب» + الصورة (2) «سلحفاة وخط نهاية» = قصة «الأرنب والسلحفاة».",
+      "images": [
+        "/images/multi-image/q99-1.png",
+        "/images/multi-image/q99-2.png"
+      ],
+      "showPlus": true
+    },
+    {
+      "id": "multi-image-connect-p5-94",
+      "points": 600,
+      "question": "ادمج الصورتين معاً (صورة صخرة ضخمة + صورة رجل يدفعها لأعلى الجبل باستمرار): ما الأسطورة والتعبير الفلسفي الناتج؟",
+      "answer": "أسطورة سيزيف (العمل السيزيفي)",
+      "visualType": "multi-image",
+      "hint": "تعبير يُطلق على العمل الشاق المتكرر الذي لا ينتهي ولا يثمر نتيجة دائمة",
+      "explanation": "الصورة (1) «صخرة» + الصورة (2) «دفعها لأعلى الجبل» = «أسطورة سيزيف».",
+      "images": [
+        "/images/multi-image/q100-1.png",
+        "/images/multi-image/q100-2.png"
+      ],
+      "showPlus": true
+    }
+  ]
+}

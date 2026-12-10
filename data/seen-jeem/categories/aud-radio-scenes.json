@@ -1,0 +1,25 @@
+{
+  "id": "aud-radio-scenes",
+  "name": "تحدي الصوت: مشاهد إذاعية (خمّن المكان)",
+  "icon": "📻",
+  "color": "#0284c7",
+  "description": "قدّم مشهداً صوتياً إذاعياً قصيراً (15 ثانية) بالأصوات والحوار بدون ذكر اسم المكان، وعلى فريقك تخمين أين أنت!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-rad-200-1",
+      "points": 600,
+      "question": "📻 تحدي الصوت — مشهد إذاعي | يؤدي اللاعب مشهداً صوتياً قصيراً (أصوات وحوار) دون ذكر اسم المكان، وعلى الفريق تخمين المكان.",
+      "answer": "استوديو تسجيل أغانٍ (غرفة الصوت)",
+      "visualType": "audio",
+      "hint": "تعليمات مهندس الصوت من خلف الزجاج، وإعادة مقطع غنائي لضبط الإيقاع.",
+      "explanation": "الحوار عبر السماعة وطلب إعادة التسجيل من البداية يعكس كواليس الاستوديو."
+    }
+  ]
+}

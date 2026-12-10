@@ -1,0 +1,25 @@
+{
+  "id": "aud-dialects",
+  "name": "تحدي الصوت: تحدي اللهجات",
+  "icon": "🗣️",
+  "color": "#0d9488",
+  "description": "اقرأ جملة عادية باللهجة المطلوبة منك بإتقان، وعلى فريقك تخمين اللهجة أو الدولة!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-dia-200-1",
+      "points": 600,
+      "question": "🗣️ تحدي الصوت — تقليد لهجة | يتحدث اللاعب جملتين عن الطقس أو الأكل باللهجة المكتوبة في الإجابة دون ذكر اسم البلد، وعلى الفريق تخمين اللهجة.",
+      "answer": "اللهجة الجبلية الفلسطينية القروية",
+      "visualType": "audio",
+      "hint": "لهجة القرى الفلسطينية التي تحول الكاف أحياناً إلى «تش» وتنطق القاف كافاً",
+      "explanation": "تحدث بدفء قروي أصيل: «تشتير الجو حلو اليوم! بدنا نخبز طابون ونعمل مفتول بزيت جديد»."
+    }
+  ]
+}

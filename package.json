@@ -1,0 +1,13 @@
+{
+  "name": "taaleelah-seen-jeem",
+  "version": "6.0.3",
+  "private": true,
+  "description": "Taaleelah / Seen Jeem — Cultural Challenge & Party Games Platform",
+  "scripts": {
+    "questions:split": "node scripts/split-seen-jeem.mjs",
+    "questions:build": "node scripts/build-seen-jeem.mjs",
+    "questions:validate": "node scripts/build-seen-jeem.mjs --check",
+    "prebuild": "npm run questions:build",
+    "build": "node -e \"console.log('✅ Taaleelah build ready (Cultural Challenge bank bundled).')\""
+  }
+}

@@ -657,17 +657,49 @@
     /* =========================================================
        التصدير الموثوق (ملف اللعبة + النسخة الشاملة الكاملة + فئة واحدة)
        ========================================================= */
+    async _exportSingleCategoryJson(gameId, categoryId) {
+      const ad = getAdapters();
+      if (!ad || !categoryId) return;
+      if (gameId === "audience-challenge" && window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
+        await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded().catch(() => {});
+      }
+      const game = ad.STUDIO_GAME_MAP.get(gameId) || ad.STUDIO_GAMES[0];
+      try {
+        const catPayload =
+          typeof ad.buildSingleCategoryExportPayload === "function"
+            ? ad.buildSingleCategoryExportPayload(game.id, categoryId)
+            : (ad.buildGameExportPayload(game.id, { onlyCategoryId: categoryId }).categories || [])[0];
+        if (!catPayload) {
+          this._setBanner("error", `تعذّر العثور على الفئة (${categoryId}) للتنزيل.`);
+          this._render();
+          return;
+        }
+        const safeFileId = String(catPayload.id || categoryId).trim().replace(/[<>:"/\\|?*]+/g, "-") || "category";
+        const filename = `${safeFileId}.json`;
+        const itemsArr =
+          catPayload.questions || catPayload.words || catPayload.pairs || catPayload.roles || catPayload.scenarios || [];
+        ad.triggerJsonDownload(filename, catPayload);
+        const msg = `⬇️ تم تنزيل ملف الفئة ${filename} («${catPayload.name}» • ${itemsArr.length.toLocaleString("ar-EG")} عنصر) بنفس بنية data/seen-jeem/categories/.`;
+        this._setBanner("success", msg);
+        showToast(`⬇️ تم تنزيل ${filename}`, "success");
+      } catch (err) {
+        this._setBanner("error", err && err.message ? err.message : "فشل تنزيل ملف الفئة.");
+      }
+      this._render();
+    }
+
     async _exportGameJson(gameId, { onlyCategoryId = "" } = {}) {
+      if (onlyCategoryId) {
+        return this._exportSingleCategoryJson(gameId, onlyCategoryId);
+      }
       const ad = getAdapters();
       if (!ad) return;
       if (gameId === "audience-challenge" && window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
         await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded().catch(() => {});
       }
       const game = ad.STUDIO_GAME_MAP.get(gameId) || ad.STUDIO_GAMES[0];
-      const payload = ad.buildGameExportPayload(game.id, { onlyCategoryId });
-      const filename = onlyCategoryId
-        ? `taaleelah-${game.id}-${slugifyId(onlyCategoryId, "cat")}.json`
-        : game.exportFile;
+      const payload = ad.buildGameExportPayload(game.id);
+      const filename = game.exportFile;
       ad.triggerJsonDownload(filename, payload);
       const msg = `💾 تم تنزيل ${filename} (${payload.categoriesCount} فئة • ${payload.questionsCount.toLocaleString("ar-EG")} عنصر).`;
       this._setBanner("success", msg);
@@ -722,8 +754,9 @@
             : this._importManualText;
         const analysis = ad.analyzeGameSmartImport(this._activeGameId, sourceText, { selectedCat });
         this._importAnalysis = analysis;
-        this._importMode = "merge";
+        this._importMode = analysis.isSingleCategoryUpload ? "single-category-merge" : "merge";
         this._importReplaceConfirmed = false;
+        this._importArchiveMissing = false;
         const skippedCount = Number(
           analysis.skippedIdenticalCount !== undefined
             ? analysis.skippedIdenticalCount
@@ -731,10 +764,18 @@
               ? analysis.skippedIdenticalItems.length
               : 0
         );
-        this._setBanner(
-          "info",
-          `🔍 اكتمل تحليل الملف: +${analysis.addedItems.length} جديد • ✏️ ${analysis.updatedItems.length} تحديث • ⏭️ ${skippedCount} متطابق (سيُتخطى).`
-        );
+        if (analysis.isSingleCategoryUpload && analysis.singleCategorySummary) {
+          const sc = analysis.singleCategorySummary;
+          this._setBanner(
+            "info",
+            `🛡️ وضع تحديث فئة واحدة آمن: سيتم تحديث فئة «${sc.name}» فقط (عدد الأسئلة ${sc.incomingItemsCount}) دون التأثير على باقي الفئات الـ ${sc.otherCategoriesCount}.`
+          );
+        } else {
+          this._setBanner(
+            "info",
+            `🔍 اكتمل تحليل الملف: +${analysis.addedItems.length} جديد • ✏️ ${analysis.updatedItems.length} تحديث • ⏭️ ${skippedCount} متطابق (سيُتخطى).`
+          );
+        }
       } catch (err) {
         this._importAnalysis = null;
         this._setBanner("error", err && err.message ? err.message : "فشل تحليل الملف.");
@@ -747,10 +788,24 @@
       const ad = getAdapters();
       if (!ad) return;
       const a = this._importAnalysis;
-      const isReplace = this._importMode === "replace";
-      const archiveMissing = isReplace && (!a.isPartialFile || this._importArchiveMissing === true);
+      const isSingleCat = Boolean(a.isSingleCategoryUpload && a.singleCategorySummary);
+      const isSingleCatReplace = isSingleCat && this._importMode === "single-category-replace";
+      const isReplace = !isSingleCat && this._importMode === "replace";
+      // عند رفع ملف فئة واحدة، يُمنع نهائياً أرشفة أو المساس بأي فئة أخرى
+      const archiveMissing = !isSingleCat && isReplace && (!a.isPartialFile || this._importArchiveMissing === true);
 
-      if (isReplace) {
+      if (isSingleCat) {
+        const sc = a.singleCategorySummary;
+        if (isSingleCatReplace && !this._importReplaceConfirmed) {
+          this._setBanner("warning", "يرجى تفعيل مربع تأكيد استبدال أسئلة هذه الفئة أولاً.");
+          this._render();
+          return;
+        }
+        const confirmText = isSingleCatReplace
+          ? `سيتم تحديث واستبدال أسئلة فئة [${sc.name}] فقط (عدد الأسئلة ${sc.incomingItemsCount} • حذف ${a.replaceRemovedItems.length} سؤال غير موجود في الملف) دون التأثير على باقي الفئات الـ ${sc.otherCategoriesCount}.\n\nهل تريد المتابعة؟`
+          : `سيتم تحديث فئة [${sc.name}] فقط (عدد الأسئلة ${sc.incomingItemsCount}) دون التأثير على باقي الفئات الـ ${sc.otherCategoriesCount}.\n\nهل تريد المتابعة؟`;
+        if (!window.confirm(confirmText)) return;
+      } else if (isReplace) {
         if (!this._importReplaceConfirmed) {
           this._setBanner("warning", "يرجى تفعيل مربع تأكيد الاستبدال أولاً.");
           this._render();
@@ -795,7 +850,11 @@
         a.updatedCategories.length +
         addedCount +
         updatedCount +
-        (isReplace ? (archiveMissing ? a.replaceRemovedCategories.length : 0) + a.replaceRemovedItems.length : 0);
+        (isSingleCatReplace
+          ? a.replaceRemovedItems.length
+          : isReplace
+            ? (archiveMissing ? a.replaceRemovedCategories.length : 0) + a.replaceRemovedItems.length
+            : 0);
 
       if (totalChanges === 0) {
         this._setBanner("info", "✅ الملف مطابق تماماً للبيانات الحالية — لا توجد أي تعديلات جديدة للرفع.");
@@ -804,6 +863,16 @@
       }
 
       // تحرير نص الملف الخام فوراً قبل بدء الرفع لأن الفروقات جاهزة داخل analysis
+      const singleCatNameForSummary = isSingleCat && a.singleCategorySummary ? a.singleCategorySummary.name : "";
+      const singleCatOthersForSummary = isSingleCat && a.singleCategorySummary ? a.singleCategorySummary.otherCategoriesCount : 0;
+      const effectiveImportMode = isSingleCat
+        ? isSingleCatReplace
+          ? "single-category-replace"
+          : "single-category-merge"
+        : isReplace
+          ? "replace"
+          : "merge";
+
       this._uploadedFileDataRef.current = null;
       this._isUploading = true;
       this._syncState = "saving";
@@ -812,7 +881,7 @@
 
       try {
         await ad.executeGameSmartImport(this._activeGameId, a, {
-          mode: isReplace ? "replace" : "merge",
+          mode: effectiveImportMode,
           archiveMissingCategories: archiveMissing,
           skipHostRefresh: true,
           onBeforeBumpVersion: () => {
@@ -840,9 +909,14 @@
         this._importModalOpen = false;
         // لا نعيد جلب 33,000+ سؤال تلقائياً؛ نتيح للأدمن زر «تحديث قائمة الفئات» يدوياً عند الحاجة
         this._needsManualRefresh = true;
-        const summaryMsg = `🚀 تم ${isReplace ? "الاستبدال الكامل" : "الدمج الذكي"} والنشر فوراً في Firebase: +${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق تم تخطيه.`;
+        const summaryMsg = isSingleCat
+          ? `🛡️ تم تحديث فئة «${singleCatNameForSummary}» فقط بنجاح (+${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق) دون المساس بباقي الفئات الـ ${singleCatOthersForSummary}.`
+          : `🚀 تم ${isReplace ? "الاستبدال الكامل" : "الدمج الذكي"} والنشر فوراً في Firebase: +${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق تم تخطيه.`;
         this._setBanner("success", summaryMsg);
-        showToast("🚀 تم الدمج والنشر فوراً في Firebase!", "success");
+        showToast(
+          isSingleCat ? `🛡️ تم تحديث فئة «${singleCatNameForSummary}» فقط بأمان!` : "🚀 تم الدمج والنشر فوراً في Firebase!",
+          "success"
+        );
       } catch (err) {
         this._isUploading = false;
         this._syncState = "error";
@@ -2372,6 +2446,11 @@
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="لأسفل" ${idx === totalInGroup - 1 ? "disabled" : ""}>↓</button>` : ""}
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>` : ""}
           </div>
+          <div class="aqs-cat-quick-actions" style="margin-top:6px;padding-top:6px;" data-stop-prop="1">
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" style="flex:1;justify-content:center;" data-export-cat="${escapeHtml(cat.id)}" title="تنزيل ملف ${escapeHtml(cat.id)}.json بنفس بنية data/seen-jeem/categories/">
+              ⬇️ تنزيل JSON لهذه الفئة
+            </button>
+          </div>
         </article>
       `;
     }
@@ -2411,7 +2490,7 @@
               ${cat.isActive && !cat.archived ? "📦 إخفاء/أرشفة الفئة" : "♻️ إظهار ونشر الفئة للاعبين"}
             </button>
             ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة والغلاف</button>` : ""}
-            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-export-cat="${escapeHtml(cat.id)}">💾 تصدير هذه الفئة JSON</button>
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-export-cat="${escapeHtml(cat.id)}">⬇️ تنزيل JSON لهذه الفئة</button>
             <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="open-smart-import">📤 رفع / دمج JSON</button>
           </div>
         </section>
@@ -3093,45 +3172,78 @@
                           : ""
                       }
 
-                      <div class="aqs-import-mode-box">
-                        <label class="aqs-mode-radio${this._importMode === "merge" ? " active" : ""}">
-                          <input type="radio" name="aqs-import-mode" value="merge"${this._importMode === "merge" ? " checked" : ""} />
-                          <span><strong>✅ دمج ذكي (موصى به):</strong> إضافة الجديد + تحديث المعدّل + الإبقاء على جميع العناصر والفئات الأخرى.</span>
-                        </label>
-                        <label class="aqs-mode-radio is-danger${this._importMode === "replace" ? " active" : ""}">
-                          <input type="radio" name="aqs-import-mode" value="replace"${this._importMode === "replace" ? " checked" : ""} />
-                          <span><strong>⚠️ استبدال:</strong> ${
-                            a.isPartialFile
-                              ? `استبدال أسئلة الفئات الموجودة بالملف فقط (${a.totalIncomingCategories} فئة — حذف ${a.replaceRemovedItems.length} عنصر غير موجود داخلها).`
-                              : `أرشفة ${a.replaceRemovedCategories.length} فئة وحذف ${a.replaceRemovedItems.length} عنصر غير موجودة في الملف.`
-                          }</span>
-                        </label>
-                        ${
-                          this._importMode === "replace" && a.isPartialFile && a.replaceRemovedCategories.length > 0
-                            ? `<div class="aqs-validator-box is-warn" style="margin-top:8px;">
-                                 🛡️ <strong>حماية تلقائية مفعّلة:</strong> الملف المرفوع يحتوي على ${a.totalIncomingCategories} فئة فقط (من أصل ${a.totalCurrentCategories}). لن يتم أرشفة بقية الـ ${a.replaceRemovedCategories.length} فئة إلا إذا فعّلت الخيار التالي صراحةً:
-                                 <label style="display:flex;align-items:center;gap:8px;margin-top:6px;color:#fecaca;font-size:0.8rem;cursor:pointer;">
-                                   <input type="checkbox" id="aqs-archive-missing-chk"${this._importArchiveMissing ? " checked" : ""} />
-                                   <span>أرشفة الـ ${a.replaceRemovedCategories.length} فئة الأخرى غير الموجودة في هذا الملف (يتطلب تأكيداً مضاعفاً)</span>
-                                 </label>
-                               </div>`
-                            : ""
-                        }
-                        ${
-                          this._importMode === "replace"
-                            ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:#fecaca;font-size:0.82rem;cursor:pointer;">
-                                <input type="checkbox" id="aqs-confirm-replace-chk"${this._importReplaceConfirmed ? " checked" : ""} />
-                                <span>أؤكد رغبتي في تنفيذ الاستبدال وحذف العناصر غير الموجودة في الملف المرفوع.</span>
-                              </label>`
-                            : ""
-                        }
-                      </div>
+                      ${
+                        a.isSingleCategoryUpload && a.singleCategorySummary
+                          ? `<div class="aqs-validator-box is-ok" style="margin-top:12px;">
+                               <strong>🛡️ تم تفعيل وضع «تحديث/دمج هذه الفئة فقط» (Single-Category Merge) تلقائياً</strong><br/>
+                               سيتم تحديث فئة <strong>[${escapeHtml(a.singleCategorySummary.name)}]</strong> فقط (عدد الأسئلة <strong>${a.singleCategorySummary.incomingItemsCount}</strong>) دون التأثير على باقي الفئات الـ <strong>${a.singleCategorySummary.otherCategoriesCount}</strong>.
+                               <div class="aqs-hint-note" style="margin-top:4px;color:#bbf7d0;">
+                                 • الحالة بعد الرفع: <strong>${a.singleCategorySummary.status === "archived" ? "مؤرشفة (محددة صراحةً في الملف)" : a.singleCategorySummary.status === "draft" ? "مسودة (محددة صراحةً في الملف)" : "منشورة (published)"}</strong> • حماية مطلقة: ممنوع المساس أو أرشفة أي فئة أخرى.
+                               </div>
+                             </div>
+                             <div class="aqs-import-mode-box">
+                               <label class="aqs-mode-radio${this._importMode !== "single-category-replace" ? " active" : ""}">
+                                 <input type="radio" name="aqs-import-mode" value="single-category-merge"${this._importMode !== "single-category-replace" ? " checked" : ""} />
+                                 <span><strong>✅ تحديث/دمج هذه الفئة فقط (موصى به — افتراضي):</strong> إضافة الأسئلة الجديدة وتحديث المعدّلة داخل «${escapeHtml(a.singleCategorySummary.name)}» فقط دون حذف أي سؤال قديم ودون المساس بباقي الفئات الـ ${a.singleCategorySummary.otherCategoriesCount}.</span>
+                               </label>
+                               <label class="aqs-mode-radio is-danger${this._importMode === "single-category-replace" ? " active" : ""}">
+                                 <input type="radio" name="aqs-import-mode" value="single-category-replace"${this._importMode === "single-category-replace" ? " checked" : ""} />
+                                 <span><strong>⚠️ استبدال أسئلة هذه الفئة فقط:</strong> مطابقة أسئلة «${escapeHtml(a.singleCategorySummary.name)}» للملف المرفوع (حذف ${a.replaceRemovedItems.length} سؤال محذوف داخل هذه الفئة فقط) مع حماية كاملة لباقي الفئات الـ ${a.singleCategorySummary.otherCategoriesCount}.</span>
+                               </label>
+                               ${
+                                 this._importMode === "single-category-replace"
+                                   ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:#fecaca;font-size:0.82rem;cursor:pointer;">
+                                       <input type="checkbox" id="aqs-confirm-replace-chk"${this._importReplaceConfirmed ? " checked" : ""} />
+                                       <span>أؤكد استبدال أسئلة فئة «${escapeHtml(a.singleCategorySummary.name)}» فقط (دون المساس بأي فئة أخرى).</span>
+                                     </label>`
+                                   : ""
+                               }
+                             </div>
+                             <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+                               <button type="button" class="aqs-btn ${this._importMode === "single-category-replace" ? "aqs-btn-danger" : "aqs-btn-emerald"}" data-aqs-action="execute-smart-import" ${this._syncState === "saving" ? "disabled" : ""}>
+                                 ${this._importMode === "single-category-replace" ? `⚠️ تأكيد استبدال أسئلة «${escapeHtml(a.singleCategorySummary.name)}» فقط` : `🛡️ تأكيد تحديث فئة «${escapeHtml(a.singleCategorySummary.name)}» فقط والنشر في Firebase`}
+                               </button>
+                             </div>`
+                          : `<div class="aqs-import-mode-box">
+                               <label class="aqs-mode-radio${this._importMode === "merge" ? " active" : ""}">
+                                 <input type="radio" name="aqs-import-mode" value="merge"${this._importMode === "merge" ? " checked" : ""} />
+                                 <span><strong>✅ دمج ذكي (موصى به):</strong> إضافة الجديد + تحديث المعدّل + الإبقاء على جميع العناصر والفئات الأخرى.</span>
+                               </label>
+                               <label class="aqs-mode-radio is-danger${this._importMode === "replace" ? " active" : ""}">
+                                 <input type="radio" name="aqs-import-mode" value="replace"${this._importMode === "replace" ? " checked" : ""} />
+                                 <span><strong>⚠️ استبدال:</strong> ${
+                                   a.isPartialFile
+                                     ? `استبدال أسئلة الفئات الموجودة بالملف فقط (${a.totalIncomingCategories} فئة — حذف ${a.replaceRemovedItems.length} عنصر غير موجود داخلها).`
+                                     : `أرشفة ${a.replaceRemovedCategories.length} فئة وحذف ${a.replaceRemovedItems.length} عنصر غير موجودة في الملف.`
+                                 }</span>
+                               </label>
+                               ${
+                                 this._importMode === "replace" && a.isPartialFile && a.replaceRemovedCategories.length > 0
+                                   ? `<div class="aqs-validator-box is-warn" style="margin-top:8px;">
+                                        🛡️ <strong>حماية تلقائية مفعّلة:</strong> الملف المرفوع يحتوي على ${a.totalIncomingCategories} فئة فقط (من أصل ${a.totalCurrentCategories}). لن يتم أرشفة بقية الـ ${a.replaceRemovedCategories.length} فئة إلا إذا فعّلت الخيار التالي صراحةً:
+                                        <label style="display:flex;align-items:center;gap:8px;margin-top:6px;color:#fecaca;font-size:0.8rem;cursor:pointer;">
+                                          <input type="checkbox" id="aqs-archive-missing-chk"${this._importArchiveMissing ? " checked" : ""} />
+                                          <span>أرشفة الـ ${a.replaceRemovedCategories.length} فئة الأخرى غير الموجودة في هذا الملف (يتطلب تأكيداً مضاعفاً)</span>
+                                        </label>
+                                      </div>`
+                                   : ""
+                               }
+                               ${
+                                 this._importMode === "replace"
+                                   ? `<label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:#fecaca;font-size:0.82rem;cursor:pointer;">
+                                       <input type="checkbox" id="aqs-confirm-replace-chk"${this._importReplaceConfirmed ? " checked" : ""} />
+                                       <span>أؤكد رغبتي في تنفيذ الاستبدال وحذف العناصر غير الموجودة في الملف المرفوع.</span>
+                                     </label>`
+                                   : ""
+                               }
+                             </div>
 
-                      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-                        <button type="button" class="aqs-btn ${this._importMode === "replace" ? "aqs-btn-danger" : "aqs-btn-emerald"}" data-aqs-action="execute-smart-import" ${this._syncState === "saving" ? "disabled" : ""}>
-                          ${this._importMode === "replace" ? "⚠️ تنفيذ الاستبدال الكامل والنشر في Firebase" : "🚀 تأكيد الدمج والنشر فوراً في Firebase"}
-                        </button>
-                      </div>
+                             <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+                               <button type="button" class="aqs-btn ${this._importMode === "replace" ? "aqs-btn-danger" : "aqs-btn-emerald"}" data-aqs-action="execute-smart-import" ${this._syncState === "saving" ? "disabled" : ""}>
+                                 ${this._importMode === "replace" ? "⚠️ تنفيذ الاستبدال الكامل والنشر في Firebase" : "🚀 تأكيد الدمج والنشر فوراً في Firebase"}
+                               </button>
+                             </div>`
+                      }
                     </div>`
                   : ""
               }
@@ -3422,8 +3534,9 @@
       });
 
       root.querySelectorAll("[data-export-cat]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this._exportGameJson(this._activeGameId, { onlyCategoryId: btn.dataset.exportCat });
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._exportSingleCategoryJson(this._activeGameId, btn.dataset.exportCat);
         });
       });
 
@@ -3876,7 +3989,8 @@
 
       root.querySelectorAll("input[name='aqs-import-mode']").forEach((rad) => {
         rad.addEventListener("change", () => {
-          this._importMode = rad.value === "replace" ? "replace" : "merge";
+          const allowed = new Set(["merge", "replace", "single-category-merge", "single-category-replace"]);
+          this._importMode = allowed.has(rad.value) ? rad.value : "merge";
           this._importReplaceConfirmed = false;
           this._render();
         });

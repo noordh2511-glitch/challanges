@@ -1,0 +1,25 @@
+{
+  "id": "aud-characters",
+  "name": "تحدي الصوت: تقليد الشخصيات والمهن",
+  "icon": "🎙️",
+  "color": "#7c3aed",
+  "description": "تكلم جملة بأسلوب وصوت المهنة أو الشخصية بدون ذكر اسمها، وعلى فريقك التخمين!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-chr-200-1",
+      "points": 600,
+      "question": "🎙️ تحدي الصوت — تقليد شخصية أو مهنة | يتحدث اللاعب جملتين بصوت وأسلوب الشخصية أو المهنة دون ذكر اسمها، وعلى الفريق تخمينها.",
+      "answer": "مستشار تقني يتحدث بمصطلحات معقدة جداً",
+      "visualType": "audio",
+      "hint": "يخلط العربية بالإنجليزية في كل جملة لشرح مشكلة بسيطة",
+      "explanation": "تحدث بثقة وسرعة: «المشكلة بالباك إند بتعمل لاغ بالـ API، بدنا نعمل ريفاكتور سريع ونرفع أبديت على الكلاود»."
+    }
+  ]
+}

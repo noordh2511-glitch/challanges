@@ -1,0 +1,25 @@
+{
+  "id": "aud-emotions-voice",
+  "name": "تحدي الصوت: نبرة الصوت والمشاعر",
+  "icon": "🎭",
+  "color": "#e11d48",
+  "description": "قل جملة عادية واحدة بنبرة الشعور السري فقط (بدون تغيير كلماتك)، وعلى فريقك تخمين الشعور!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-emo-200-1",
+      "points": 600,
+      "question": "🎭 تحدي الصوت — نبرة وشعور | يقول اللاعب جملة عادية (مثل: «اليوم أكلت سندويشة فلافل») بنبرة الشعور المكتوب في الإجابة فقط، وعلى الفريق تخمين الشعور.",
+      "answer": "الهستيريا بين الضحك والبكاء",
+      "visualType": "audio",
+      "hint": "تقلب مفاجئ وسريع بين الضحك المنهار والبكاء",
+      "explanation": "ابدأ الجملة بضحكة متوترة ثم اكسر صوتك لبكاء سريع في آخرها."
+    }
+  ]
+}

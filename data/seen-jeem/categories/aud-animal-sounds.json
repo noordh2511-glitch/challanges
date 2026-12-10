@@ -1,0 +1,25 @@
+{
+  "id": "aud-animal-sounds",
+  "name": "تحدي الصوت: أصوات الحيوانات والطبيعة",
+  "icon": "🦁",
+  "color": "#15803d",
+  "description": "قلّد أصوات الحيوانات والطيور وظواهر الطبيعة بصوتك فقط ودع فريقك يخمّنها!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-anm-200-1",
+      "points": 600,
+      "question": "🦁 تحدي الصوت — صوت حيوان أو طبيعة | يقلّد اللاعب صوت الحيوان أو الظاهرة الطبيعية بفمه فقط دون حركات، وعلى الفريق تخمينها.",
+      "answer": "التمساح يزمجر تحت الماء",
+      "visualType": "audio",
+      "hint": "زاحف مفترس يهز الماء بصوت منخفض جداً يشبه المحرك",
+      "explanation": "اصنع اهتزازاً عميقاً جداً من أسفل الحلق مع فقاعات ماء خفيفة (غرررر-بلوب)."
+    }
+  ]
+}

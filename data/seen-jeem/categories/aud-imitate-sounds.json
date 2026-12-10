@@ -1,0 +1,25 @@
+{
+  "id": "aud-imitate-sounds",
+  "name": "تحدي الصوت: تقليد الأصوات",
+  "icon": "🔊",
+  "color": "#6366f1",
+  "description": "قلّد أصوات الأشياء والآلات والمواقف اليومية بصوتك فقط بدون كلمات، وعلى فريقك التخمين!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-snd-200-1",
+      "points": 600,
+      "question": "🔊 تحدي الصوت — تقليد صوت | يقرأ اللاعب الإجابة سراً ويقلّد الصوت بفمه فقط دون كلام أو تمثيل حركي، وعلى الفريق تخمين مصدر الصوت.",
+      "answer": "عدّاد نقود آلي في البنك",
+      "visualType": "audio",
+      "hint": "رفرفة سريعة ومنتظمة جداً للأوراق النقدية تنتهي بتوقف حاد.",
+      "explanation": "تتميز الماكينة بسرعة خاطفة وإيقاع ميكانيكي متساوٍ تماماً."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "aud-tongue-twisters",
+  "name": "تحدي الصوت: النطق السريع (تكسير لسان)",
+  "icon": "👅",
+  "color": "#ea580c",
+  "description": "اقرأ الجملة الصعبة 3 مرات بسرعة متتالية بدون أي خطأ أو تلعثم لتكسب النقاط!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-tng-200-1",
+      "points": 600,
+      "question": "👅 تحدي الصوت — نطق سريع | يُظهر اللاعب الجملة ويقرؤها بصوت عالٍ 3 مرات متتالية بسرعة دون تلعثم؛ إذا نجح يحصل الفريق على النقاط.",
+      "answer": "سلحفاة سريعة سابقت سنجاباً سميناً في ساحة السوق",
+      "visualType": "audio",
+      "hint": "حافظ على وضوح السين في الكلمات الثماني دون تداخل الحاء والجيم.",
+      "explanation": "جملة طويلة وممتعة تختبر سرعة القراءة السليمة مع التنوين والنهايات."
+    }
+  ]
+}

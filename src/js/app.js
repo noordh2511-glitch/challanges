@@ -2805,8 +2805,15 @@
     } else {
       delete copy.mainCategory;
     }
-    if (typeof cat.group === "string" && cat.group.trim()) {
-      copy.group = cat.group.trim().toLowerCase();
+    const rawGroupVal =
+      typeof cat.group === "string" && cat.group.trim()
+        ? cat.group
+        : typeof cat.groupId === "string" && cat.groupId.trim()
+          ? cat.groupId
+          : "";
+    if (rawGroupVal) {
+      copy.group = rawGroupVal.trim().toLowerCase();
+      copy.groupId = copy.group;
     } else {
       delete copy.group;
     }
@@ -3539,6 +3546,13 @@
         }
       }
       if (sheetsCats.length === 0) {
+        const bundledCats = await fetchBundledSeenJeemCategories(false);
+        if (Array.isArray(bundledCats) && bundledCats.length > 0) {
+          sheetsCats = bundledCats;
+          state.sheetsCategories = sheetsCats;
+        }
+      }
+      if (sheetsCats.length === 0) {
         const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
         if (cfg && cfg.categoriesCsvUrl && cfg.questionsCsvUrl && sanitizer) {
           try {
@@ -3933,6 +3947,56 @@
     );
   }
 
+  const BUNDLED_SEEN_JEEM_BANK_URL = "./src/data/taaleelah-seen-jeem.json";
+
+  async function fetchBundledSeenJeemCategories(bustCache = false) {
+    try {
+      const targetUrl = bustCache ? appendCacheBuster(BUNDLED_SEEN_JEEM_BANK_URL) : BUNDLED_SEEN_JEEM_BANK_URL;
+      const res = await fetch(targetUrl, { cache: bustCache ? "no-store" : "no-cache" });
+      if (!res.ok) return null;
+      const payload = await res.json();
+      const rawCats = Array.isArray(payload)
+        ? payload
+        : payload && Array.isArray(payload.categories)
+          ? payload.categories
+          : null;
+      if (!rawCats || rawCats.length === 0) return null;
+
+      return rawCats
+        .filter((cat) => cat && typeof cat === "object" && typeof cat.id === "string" && cat.id.trim())
+        .map((cat) => {
+          const cid = cat.id.trim();
+          const groupVal = String(cat.groupId || cat.group || "").trim();
+          const rawStatus = typeof cat.status === "string" ? cat.status.trim().toLowerCase() : "";
+          const archived = cat.archived === true || rawStatus === "archived";
+          const isActive = archived ? false : cat.isActive !== false && rawStatus !== "draft";
+          const status = archived ? "archived" : isActive ? "published" : "draft";
+          const qs = Array.isArray(cat.questions)
+            ? cat.questions
+                .filter((q) => q && typeof q === "object" && q.id)
+                .map((q) => ({
+                  ...q,
+                  id: String(q.id).trim(),
+                  categoryId: cid,
+                  points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200
+                }))
+            : [];
+          return {
+            ...cat,
+            id: cid,
+            name: String(cat.name || cid).trim(),
+            ...(groupVal ? { group: groupVal, groupId: groupVal } : {}),
+            status,
+            isActive,
+            archived,
+            questions: qs
+          };
+        });
+    } catch (_err) {
+      return null;
+    }
+  }
+
   async function syncFromGoogleSheets(isManual = false) {
     if (isManual && !isAdminAllowed()) return;
     const localBankStore = window.AlMaidanLocalBankStore;
@@ -3953,13 +4017,6 @@
       }
       return;
     }
-    const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
-    if (!cfg || !cfg.categoriesCsvUrl || !cfg.questionsCsvUrl) {
-      if (isManual) {
-        showToast("لم يتم إعداد مصدر تحديث الأسئلة بعد.", "warning");
-      }
-      return;
-    }
 
     if (state.sheetsLoading) return;
     state.sheetsLoading = true;
@@ -3975,6 +4032,60 @@
     );
 
     try {
+      // 1) الأولوية لملف البنك المجمّع الواحد (src/data/taaleelah-seen-jeem.json) لسرعة التحميل بطلب واحد فقط
+      const bundledCats = await fetchBundledSeenJeemCategories(isManual);
+      if (Array.isArray(bundledCats) && bundledCats.length > 0) {
+        const bundledQCount = bundledCats.reduce((sum, c) => sum + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+        const syncedAt = Date.now();
+        state.sheetsCategories = bundledCats;
+        state.sheetsDiagnostics = {
+          cleanedRowsCount: 0,
+          duplicateCount: 0,
+          duplicateIds: [],
+          source: "bundled-json"
+        };
+        state.lastSheetsSyncAt = syncedAt;
+        state.sheetsSourceState = "bundled-json";
+
+        if (sanitizer && typeof sanitizer.saveCachedSheetsBank === "function") {
+          sanitizer.saveCachedSheetsBank(bundledCats, state.sheetsDiagnostics, syncedAt);
+        }
+
+        if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+          window.SeenJeemCategoryBrowser.clearCoverCache();
+        }
+
+        rebuildMergedCategories();
+        if (dom.setupScreen.classList.contains("active")) {
+          renderSetupScreen();
+        }
+        if (dom.bankManagerModal.classList.contains("open")) {
+          renderBankManagerModal();
+        }
+        if (dom.questionModal.classList.contains("open") && state.currentQ) {
+          updateTacticalControlsUI();
+        }
+
+        setSheetsStatus(
+          "success",
+          `✅ محدّث (${bundledCats.length} فئة • ${bundledQCount.toLocaleString("ar-EG")} سؤالاً)`,
+          false
+        );
+        if (isManual) {
+          showToast(`تم تحديث ${bundledQCount.toLocaleString("ar-EG")} سؤالاً من البنك الموحّد بنجاح ✅`, "success");
+        }
+        return;
+      }
+
+      // 2) Fallback تلقائي إلى Google Sheets في حال عدم توفر الملف المجمّع
+      const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
+      if (!cfg || !cfg.categoriesCsvUrl || !cfg.questionsCsvUrl) {
+        if (isManual) {
+          showToast("لم يتم إعداد مصدر تحديث الأسئلة بعد.", "warning");
+        }
+        return;
+      }
+
       const [catRes, qRes] = await Promise.all([
         fetch(appendCacheBuster(cfg.categoriesCsvUrl), { cache: "no-store" }),
         fetch(appendCacheBuster(cfg.questionsCsvUrl), { cache: "no-store" })

@@ -1,0 +1,25 @@
+{
+  "id": "aud-hum-songs",
+  "name": "تحدي الصوت: دندن الأغنية",
+  "icon": "🎵",
+  "color": "#db2777",
+  "description": "دندن لحن الأغنية بـ «همهمة» أو «لا لا لا» بدون نطق أي كلمة، وعلى فريقك معرفة اسم الأغنية!",
+  "group": "uncategorized",
+  "coverPhoto": "src/assets/brand/default-card-cover.webp",
+  "image": "src/assets/brand/default-card-cover.webp",
+  "groupId": "uncategorized",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": [
+    {
+      "id": "aud-sng-200-1",
+      "points": 600,
+      "question": "🎵 تحدي الصوت — دندن الأغنية | يدندن اللاعب لحن الأغنية بالهمهمة فقط (بدون كلمات)، وعلى الفريق تخمين اسم الأغنية أو مطربها.",
+      "answer": "شارة مسلسل مرايا",
+      "visualType": "audio",
+      "hint": "موسيقى شارة مسلسل كوميدي سوري ساخر استمر لعقود.",
+      "explanation": "ارتبطت بالفنان ياسر العظمة وتُثير الحنين فوراً عند سماع نغماتها الأولى."
+    }
+  ]
+}

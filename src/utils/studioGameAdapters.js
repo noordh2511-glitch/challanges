@@ -1450,6 +1450,90 @@
     return outQ;
   }
 
+  function serializeCategoryForExport(game, cat) {
+    const rawStatus = typeof cat.status === "string" ? cat.status.trim().toLowerCase() : "";
+    const isArchived = cat.archived === true || rawStatus === "archived";
+    const isActive = isArchived ? false : cat.isActive !== false && rawStatus !== "draft";
+    const status = isArchived ? "archived" : isActive ? "published" : "draft";
+
+    const outCat = {
+      id: cat.id,
+      name: cat.name,
+      icon: cat.icon || game.icon || "🎯",
+      color: cat.color || game.color || "#06b6d4",
+      description: cat.description || ""
+    };
+    if (game.usesGroups) {
+      const grp = cat.group || cat.groupId || FALLBACK_GROUP_ID;
+      outCat.group = grp;
+      outCat.groupId = grp;
+    }
+    if (cat.coverPhoto) {
+      outCat.coverPhoto = cat.coverPhoto;
+      outCat.image = cat.coverPhoto;
+    }
+    if (cat.visualType) outCat.visualType = cat.visualType;
+    if (cat.sortOrder !== undefined && Number.isFinite(Number(cat.sortOrder))) outCat.sortOrder = Number(cat.sortOrder);
+    outCat.status = status;
+    outCat.isActive = isActive;
+    outCat.archived = isArchived;
+
+    if (game.id === "out-of-loop") {
+      if (cat.id === "bs_undercover_pairs") {
+        outCat.pairs = (cat.questions || []).map((p) => ({
+          id: p.id,
+          categoryId: p.pairCategoryId || "bs_food",
+          wordA: p.wordA,
+          wordB: p.wordB
+        }));
+      } else {
+        outCat.words = (cat.questions || []).map((w) => w.word || w.answer || "").filter(Boolean);
+      }
+    } else if (game.id === "audience-challenge") {
+      outCat.questions = (cat.questions || []).map((q) => ({
+        id: q.id,
+        pack: cat.id,
+        question: q.question,
+        answers: (q.answers || []).map((a) => ({
+          text: a.text,
+          points: Number(a.points) || 0,
+          ...(Array.isArray(a.aliases) && a.aliases.length > 0 ? { aliases: a.aliases.slice() } : {})
+        }))
+      }));
+    } else if (game.id === "mafia") {
+      if (cat.id === "mafia_roles") {
+        outCat.roles = (cat.questions || []).map((r) => ({
+          id: r.id,
+          label: r.label,
+          icon: r.icon,
+          team: r.team,
+          description: r.description
+        }));
+      } else {
+        outCat.scenarios = (cat.questions || []).map((s) => ({
+          id: s.id,
+          phase: s.phase,
+          title: s.title,
+          text: s.text
+        }));
+      }
+    } else {
+      outCat.questions = (cat.questions || []).map(serializeStandardQuestion);
+    }
+    return outCat;
+  }
+
+  function buildSingleCategoryExportPayload(gameId, categoryId) {
+    const data = loadGameCatalog(gameId);
+    const game = data.game;
+    const targetId = String(categoryId || "").trim();
+    const cat = data.categories.find((c) => c && c.id === targetId);
+    if (!cat) {
+      throw new Error(`تعذّر العثور على الفئة المطلوبة (${targetId}) للتصدير.`);
+    }
+    return serializeCategoryForExport(game, cat);
+  }
+
   function buildGameExportPayload(gameId, { onlyCategoryId = "" } = {}) {
     const data = loadGameCatalog(gameId);
     const game = data.game;
@@ -1458,67 +1542,7 @@
       return !c.archived;
     });
 
-    const cleanCategories = filteredCats.map((cat) => {
-      const outCat = {
-        id: cat.id,
-        name: cat.name,
-        icon: cat.icon || game.icon || "🎯",
-        color: cat.color || game.color || "#06b6d4",
-        description: cat.description || ""
-      };
-      if (game.usesGroups) outCat.group = cat.group || FALLBACK_GROUP_ID;
-      if (cat.coverPhoto) {
-        outCat.coverPhoto = cat.coverPhoto;
-        outCat.image = cat.coverPhoto;
-      }
-      if (cat.visualType) outCat.visualType = cat.visualType;
-      if (cat.sortOrder !== undefined && Number.isFinite(Number(cat.sortOrder))) outCat.sortOrder = Number(cat.sortOrder);
-      if (cat.isActive === false) outCat.isActive = false;
-
-      if (game.id === "out-of-loop") {
-        if (cat.id === "bs_undercover_pairs") {
-          outCat.pairs = (cat.questions || []).map((p) => ({
-            id: p.id,
-            categoryId: p.pairCategoryId || "bs_food",
-            wordA: p.wordA,
-            wordB: p.wordB
-          }));
-        } else {
-          outCat.words = (cat.questions || []).map((w) => w.word || w.answer || "").filter(Boolean);
-        }
-      } else if (game.id === "audience-challenge") {
-        outCat.questions = (cat.questions || []).map((q) => ({
-          id: q.id,
-          pack: cat.id,
-          question: q.question,
-          answers: (q.answers || []).map((a) => ({
-            text: a.text,
-            points: Number(a.points) || 0,
-            ...(Array.isArray(a.aliases) && a.aliases.length > 0 ? { aliases: a.aliases.slice() } : {})
-          }))
-        }));
-      } else if (game.id === "mafia") {
-        if (cat.id === "mafia_roles") {
-          outCat.roles = (cat.questions || []).map((r) => ({
-            id: r.id,
-            label: r.label,
-            icon: r.icon,
-            team: r.team,
-            description: r.description
-          }));
-        } else {
-          outCat.scenarios = (cat.questions || []).map((s) => ({
-            id: s.id,
-            phase: s.phase,
-            title: s.title,
-            text: s.text
-          }));
-        }
-      } else {
-        outCat.questions = (cat.questions || []).map(serializeStandardQuestion);
-      }
-      return outCat;
-    });
+    const cleanCategories = filteredCats.map((cat) => serializeCategoryForExport(game, cat));
 
     const itemsCount = cleanCategories.reduce((sum, c) => {
       const arr = c.questions || c.words || c.pairs || c.roles || c.scenarios || [];
@@ -2093,6 +2117,58 @@
       }
     });
 
+    const isSingleCategoryUpload = incomingCategories.length === 1;
+    let singleCategorySummary = null;
+    if (isSingleCategoryUpload) {
+      const onlyInCat = incomingCategories[0] || {};
+      const onlyCid = String(onlyInCat.id || (selectedCat && selectedCat.id) || slugifyId(onlyInCat.name || "cat-1")).trim();
+      const existingOnly = curCatMap.get(onlyCid) || null;
+      const onlyName = String(onlyInCat.name || (existingOnly && existingOnly.name) || onlyCid).trim();
+      const rawOnlyItems =
+        game.id === "out-of-loop"
+          ? onlyCid === "bs_undercover_pairs" || Array.isArray(onlyInCat.pairs)
+            ? Array.isArray(onlyInCat.pairs)
+              ? onlyInCat.pairs
+              : Array.isArray(onlyInCat.questions)
+                ? onlyInCat.questions
+                : []
+            : Array.isArray(onlyInCat.words)
+              ? onlyInCat.words
+              : Array.isArray(onlyInCat.questions)
+                ? onlyInCat.questions
+                : []
+          : game.id === "mafia"
+            ? Array.isArray(onlyInCat.roles)
+              ? onlyInCat.roles
+              : Array.isArray(onlyInCat.scenarios)
+                ? onlyInCat.scenarios
+                : Array.isArray(onlyInCat.questions)
+                  ? onlyInCat.questions
+                  : []
+            : Array.isArray(onlyInCat.questions)
+              ? onlyInCat.questions
+              : Array.isArray(onlyInCat.items)
+                ? onlyInCat.items
+                : [];
+      const otherCategoriesCount = current.categories.filter((c) => c && c.id !== onlyCid).length;
+      const onlyRawSt = typeof onlyInCat.status === "string" ? onlyInCat.status.trim().toLowerCase() : "";
+      const onlyStatus =
+        onlyInCat.archived === true || onlyRawSt === "archived"
+          ? "archived"
+          : onlyInCat.isActive === false || onlyRawSt === "draft"
+            ? "draft"
+            : "published";
+      singleCategorySummary = {
+        id: onlyCid,
+        name: onlyName,
+        incomingItemsCount: rawOnlyItems.length,
+        existingItemsCount: existingOnly && Array.isArray(existingOnly.questions) ? existingOnly.questions.length : 0,
+        otherCategoriesCount,
+        isNew: !existingOnly,
+        status: onlyStatus
+      };
+    }
+
     const isPartialFile = incomingCategories.length > 0 && incomingCategories.length < current.categories.length;
     const isDangerousMassArchive =
       replaceRemovedCategories.length > 0 &&
@@ -2114,6 +2190,9 @@
       replaceRemovedItems,
       totalIncomingCategories: incomingCategories.length,
       totalCurrentCategories: current.categories.length,
+      isSingleCategoryUpload,
+      recommendedMode: isSingleCategoryUpload ? "single-category-merge" : "merge",
+      singleCategorySummary,
       isPartialFile,
       isDangerousMassArchive
     };
@@ -2138,8 +2217,14 @@
     const game = STUDIO_GAME_MAP.get(gameId) || STUDIO_GAMES[0];
     let current = loadGameCatalog(game.id);
     const now = Date.now();
-    const isReplace = mode === "replace";
-    const shouldArchiveMissing = isReplace && archiveMissingCategories !== false;
+    const isSingleCategorySafe =
+      mode === "single-category-merge" ||
+      mode === "single-category-replace" ||
+      Boolean(analysis && analysis.isSingleCategoryUpload);
+    const isSingleCatReplaceItems = mode === "single-category-replace";
+    const isReplace = (mode === "replace" && !isSingleCategorySafe) || isSingleCatReplaceItems;
+    // في وضع «تحديث فئة واحدة فقط» يُمنع نهائياً أرشفة أو المساس بأي فئة من الفئات الأخرى
+    const shouldArchiveMissing = !isSingleCategorySafe && isReplace && archiveMissingCategories !== false;
 
     // الاحتفاظ بأرقام الملخص النهائية فقط قبل تفريغ المصفوفات الثقيلة من الذاكرة
     const finalSummary = {
@@ -2320,7 +2405,13 @@
 
     return {
       ok: true,
-      mode: isReplace ? "replace" : "merge",
+      mode: isSingleCategorySafe
+        ? isSingleCatReplaceItems
+          ? "single-category-replace"
+          : "single-category-merge"
+        : isReplace
+          ? "replace"
+          : "merge",
       bankVersion: batchRes && batchRes.bankVersion ? batchRes.bankVersion : 0,
       ...finalSummary
     };
@@ -2440,6 +2531,7 @@
     buildSeenJeemCatalog,
     loadGameCatalog,
     loadAllGamesSummary,
+    buildSingleCategoryExportPayload,
     buildGameExportPayload,
     buildMasterBackupPayload,
     parseUploadedBankText,

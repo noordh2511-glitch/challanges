@@ -1,0 +1,15 @@
+{
+  "id": "pub_jeopardy_sub_mxfssi15_5s72",
+  "name": "الجامعة الأردنية",
+  "icon": "🎓",
+  "color": "#06b6d4",
+  "description": "🌍 فئة مجتمعية • أسئلة شاملة وممتعة حول تاريخ ومعالم وكليات الجامعة الأم في الأردن",
+  "group": "general-misc",
+  "coverPhoto": "/images/categories/pub_jeopardy_sub_mxfssi15_5s72.webp",
+  "image": "/images/categories/pub_jeopardy_sub_mxfssi15_5s72.webp",
+  "groupId": "general-misc",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": []
+}

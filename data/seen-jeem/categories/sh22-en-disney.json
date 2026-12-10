@@ -1,0 +1,15 @@
+{
+  "id": "sh22-en-disney",
+  "name": "أفلام ديزني وبيكسار",
+  "icon": "🏰",
+  "color": "#0284c7",
+  "description": "الأسد الملك، حكاية لعبة، شركة المرعبين المحدودة، وFrozen",
+  "group": "movies-series",
+  "coverPhoto": "/images/categories/sh22-en-disney.webp",
+  "image": "/images/categories/sh22-en-disney.webp",
+  "groupId": "movies-series",
+  "status": "published",
+  "isActive": true,
+  "archived": false,
+  "questions": []
+}
