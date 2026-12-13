@@ -34799,3 +34799,31 @@ html.is-tv-route #mobile-bottom-nav {
     min-height: 44px !important;
   }
 }
+
+/* =========================================================
+   تحسينات الأداء و Core Web Vitals (CLS -> 0 + content-visibility)
+   ========================================================= */
+.hub-hero-welcome.hub-hero-carousel,
+.hub-hero-welcome.hub-hero-carousel .hc-track,
+.hub-hero-welcome.hub-hero-carousel .hc-slide.is-active {
+  min-height: 332px;
+}
+
+@media (max-width: 640px) {
+  .hub-hero-welcome.hub-hero-carousel,
+  .hub-hero-welcome.hub-hero-carousel .hc-track,
+  .hub-hero-welcome.hub-hero-carousel .hc-slide.is-active {
+    min-height: 404px;
+  }
+}
+
+.setup-cat-card,
+.main-cat-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
+}
+
+.bank-cat-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}

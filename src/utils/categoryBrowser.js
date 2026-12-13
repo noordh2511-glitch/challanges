@@ -970,7 +970,7 @@
     img.alt = alt || "";
     img.referrerPolicy = "no-referrer";
     img.setAttribute("referrerpolicy", "no-referrer");
-    img.loading = "eager";
+    img.loading = "lazy";
     img.decoding = "async";
     img.setAttribute("aria-hidden", "true");
 

@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <script src="src/utils/safariCompat.js"></script>
   <title>تعليلة | منصة ألعاب الجمعات والتحدي العربية أونلاين</title>
   <meta name="description" content="تعليلة (meedanplay.app): منصة ألعاب جماعية عربية مباشرة من المتصفح دون تحميل. العب التحدي الثقافي (سين جيم)، لعبة المافيا، برا السالفة، تحدي الجمهور، ومن غير كلام بالهواتف وعبر التلفزيون." />
   <meta property="og:type" content="website" />
@@ -65,6 +64,24 @@
     ]
   }
   </script>
+  <!-- تسريع رسم صورة الـ Hero الرئيسية (LCP) وأولوية الأنماط والخطوط قبل السكربتات الخارجية -->
+  <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp" fetchpriority="high" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="src/css/styles.css" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" /></noscript>
+
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="تعليلة" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
+  <link rel="shortcut icon" href="src/assets/icons/favicon-64.png" />
+
   <!-- Google Tag Manager & Google Analytics 4 (GA4) -->
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -77,22 +94,6 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-9KCRTSB014"></script>
   <!-- Google AdSense — معرّف الناشر الفعلي للمنصة -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8453095755766051" crossorigin="anonymous"></script>
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="تعليلة" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="64x64" href="src/assets/icons/favicon-64.png" />
-  <link rel="shortcut icon" href="src/assets/icons/favicon-64.png" />
-
-  <!-- الخط العربي: Cairo -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-
-  <link rel="stylesheet" href="src/css/styles.css" />
-  <link rel="stylesheet" href="src/css/adminStudio.css" />
 </head>
 <body>
   <!-- خلفية الأستوديو المضيئة -->
@@ -111,7 +112,7 @@
     </div>
     <div class="intro-splash-card">
       <div class="intro-logo-ring" aria-hidden="true">
-        <img src="src/assets/brand/logo-comprehensive.webp" alt="" class="intro-logo-img" width="96" height="96" />
+        <img src="src/assets/brand/logo-comprehensive.webp" alt="" class="intro-logo-img" width="96" height="96" loading="lazy" decoding="async" />
       </div>
       <div class="intro-brand-name">تعليلة</div>
       <div class="intro-brand-tagline">منصة ألعاب الجمعات والتحدي</div>
@@ -142,7 +143,7 @@
       <!-- حالة التحقق المبدئية (تمنع وميض شاشة الدخول للاعب المسجّل مسبقاً) -->
       <div id="auth-gate-loading" class="auth-gate-loading" aria-live="polite">
         <div class="auth-gate-logo-ring auth-gate-logo-ring-sm">
-          <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="74" height="74" />
+          <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="74" height="74" loading="lazy" decoding="async" />
         </div>
         <div class="auth-gate-spinner" aria-hidden="true"></div>
         <p class="auth-gate-loading-text">جاري التحقق من جلسة حسابك...</p>
@@ -152,7 +153,7 @@
       <div id="auth-gate-card" class="auth-gate-card" hidden>
         <div class="auth-gate-brand-header">
           <div class="auth-gate-logo-ring">
-            <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="84" height="84" />
+            <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="84" height="84" loading="lazy" decoding="async" />
           </div>
           <span class="auth-gate-pill">🌙 منصة ألعاب الجمعات والتحدي</span>
           <h2 id="auth-gate-title" class="auth-gate-title">أهلاً بك في <span class="brand-highlight">تعليلة</span></h2>
@@ -428,6 +429,9 @@
             src="src/assets/brand/main-cover-bg.webp"
             alt=""
             class="hub-hero-cover-img"
+            width="1280"
+            height="720"
+            fetchpriority="high"
             loading="eager"
             decoding="async"
             aria-hidden="true"
@@ -440,6 +444,7 @@
               class="hub-hero-emblem"
               width="76"
               height="76"
+              decoding="async"
             />
             <div class="brand-badge">
               <span class="brand-dot"></span>
@@ -469,7 +474,7 @@
         <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
           <button type="button" id="btn-launch-seen-jeem" class="hub-game-card mode-seen-jeem has-game-cover">
-            <img src="images/games/seen-jeem.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <img src="images/games/seen-jeem.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="eager" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge hub-card-badge-popular">الأكثر لعباً 🔥</span>
             <span class="hub-card-icon" aria-hidden="true">🎯</span>
@@ -479,7 +484,7 @@
           </button>
 
           <button type="button" id="btn-launch-blitz-mode" class="hub-game-card mode-blitz has-game-cover">
-            <img src="images/games/blitz.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <img src="images/games/blitz.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="eager" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">سرعة</span>
             <span class="hub-card-icon" aria-hidden="true">⚡</span>
@@ -489,7 +494,7 @@
           </button>
 
           <button type="button" id="btn-launch-charades-mode" class="hub-game-card mode-charades has-game-cover">
-            <img src="images/games/charades.webp" alt="" class="hub-card-bg-img" loading="eager" decoding="async" aria-hidden="true" />
+            <img src="images/games/charades.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">تمثيل</span>
             <span class="hub-card-icon" aria-hidden="true">🎭</span>
@@ -499,7 +504,7 @@
           </button>
 
           <button type="button" id="btn-launch-audio-challenge" class="hub-game-card mode-audio-challenge has-game-cover">
-            <img src="images/games/audio-challenge.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/audio-challenge.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">صوت</span>
             <span class="hub-card-icon" aria-hidden="true">🎵</span>
@@ -509,7 +514,7 @@
           </button>
 
           <button type="button" id="btn-launch-bara-salfa" class="hub-game-card mode-bara-salfa has-game-cover">
-            <img src="images/games/bara-salfa.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/bara-salfa.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">ذكاء ومكر</span>
             <span class="hub-card-icon" aria-hidden="true">🕵️</span>
@@ -519,7 +524,7 @@
           </button>
 
           <button type="button" id="btn-launch-mafia" class="hub-game-card mode-mafia has-game-cover">
-            <img src="images/games/mafia.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/mafia.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">غموض وإثارة 🕶️</span>
             <span class="hub-card-icon" aria-hidden="true">🕶️</span>
@@ -529,7 +534,7 @@
           </button>
 
           <button type="button" id="btn-launch-quiz-race" class="hub-game-card mode-quiz-race has-game-cover">
-            <img src="images/games/quiz-race.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/quiz-race.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">سباق</span>
             <span class="hub-card-icon" aria-hidden="true">🏁</span>
@@ -539,7 +544,7 @@
           </button>
 
           <button type="button" id="btn-launch-family-feud" class="hub-game-card mode-family-feud has-game-cover">
-            <img src="images/games/family-feud.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/family-feud.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">جديد ✨</span>
             <span class="hub-card-icon" aria-hidden="true">🎤</span>
@@ -549,7 +554,7 @@
           </button>
 
           <button type="button" id="btn-launch-tournament" class="hub-game-card mode-tournament has-game-cover">
-            <img src="images/games/tournament.webp" alt="" class="hub-card-bg-img" loading="lazy" decoding="async" aria-hidden="true" />
+            <img src="images/games/tournament.webp" alt="" class="hub-card-bg-img" width="640" height="480" loading="lazy" decoding="async" aria-hidden="true" />
             <div class="hub-card-bg-overlay" aria-hidden="true"></div>
             <span class="hub-card-badge">بطولة</span>
             <span class="hub-card-icon" aria-hidden="true">🏆</span>
@@ -4031,7 +4036,7 @@
         <button type="button" id="btn-close-auth-login" class="q-modal-close-btn" aria-label="إغلاق نافذة تسجيل الدخول">✕</button>
       </div>
       <div class="auth-login-body">
-        <div class="auth-hero-avatar" aria-hidden="true"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="64" height="64" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" /></div>
+        <div class="auth-hero-avatar" aria-hidden="true"><img src="src/assets/brand/logo-comprehensive.webp" alt="شعار تعليلة" width="64" height="64" loading="lazy" decoding="async" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" /></div>
         <h3 class="auth-welcome-heading">أهلاً بك في تعليلة!</h3>
         <p id="auth-login-reason" class="auth-welcome-desc">
           سجّل دخولك لحفظ ملفك الشخصي وإحصائياتك وأرقامك القياسية ومتابعة لعبك من أي جهاز.
@@ -4145,13 +4150,14 @@
     </button>
   </div>
 
-  <!-- ربط ملفات البيانات والإعدادات والوحدات المستقلة والمنطق بـ defer للحفاظ على الترتيب وتسريع العرض الأولي (حزم crowd-packs تُحمّل عند الطلب عبر ensureCrowdPacksLoaded) -->
+  <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
+  <script defer src="src/utils/safariCompat.js"></script>
+  <script defer src="src/utils/lazyLoader.js"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
   <script defer src="src/data/questions.js"></script>
   <script defer src="src/data/extra-questions.js"></script>
   <script defer src="src/utils/aiCategoryStudio.js"></script>
-  <script defer src="src/data/familyFeudQuestions.js"></script>
   <script defer src="sheets-config.js"></script>
   <script defer src="firebaseConfig.js"></script>
   <script defer src="adminConfig.js"></script>
@@ -4171,11 +4177,7 @@
   <script defer src="src/utils/charadesMode.js"></script>
   <script defer src="src/utils/qrGenerator.js"></script>
   <script defer src="src/utils/realtimeSync.js"></script>
-  <script defer src="src/utils/baraSalfaBank.js"></script>
-  <script defer src="src/utils/baraSalfaSync.js"></script>
-  <script defer src="src/utils/mafiaSync.js"></script>
   <script defer src="src/utils/quickGamesSync.js"></script>
-  <script defer src="src/utils/quizRaceSync.js"></script>
   <script defer src="src/utils/familyFeudSync.js"></script>
   <script defer src="src/utils/tvSessionSync.js"></script>
   <script defer src="src/utils/categoryThemes.js"></script>
@@ -4189,37 +4191,14 @@
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
   <script defer src="src/utils/platformService.js"></script>
-  <script defer src="src/utils/mediaLibraryService.js"></script>
   <script defer src="src/utils/videoScenePlayer.js"></script>
   <script defer src="src/js/adInterstitialModal.js"></script>
   <script defer src="src/js/adBlockDetector.js"></script>
   <script defer src="src/js/platformModals.js"></script>
-  <script defer src="src/js/communityAdminPage.js"></script>
   <script defer src="src/js/audio.js"></script>
   <script defer src="src/js/confetti.js"></script>
-  <script defer src="src/js/displayView.js"></script>
-  <script defer src="src/js/taaleelahTvView.js"></script>
-  <script defer src="src/js/remoteHostView.js"></script>
-  <script defer src="src/js/playerView.js"></script>
-  <script defer src="src/js/baraSalfaMode.js"></script>
-  <script defer src="src/js/baraSalfaPlayerView.js"></script>
-  <script defer src="src/js/mafiaMode.js"></script>
-  <script defer src="src/js/mafiaPlayerView.js"></script>
-  <script defer src="src/js/quickGamePlayerView.js"></script>
-  <script defer src="src/js/quizRaceMode.js"></script>
-  <script defer src="src/js/quizRacePlayerView.js"></script>
-  <script defer src="src/js/familyFeudMode.js"></script>
-  <script defer src="src/js/familyFeudPlayerView.js"></script>
-  <script defer src="src/js/familyFeudHostView.js"></script>
-  <script defer src="src/js/audioChallengeMode.js"></script>
-  <script defer src="src/js/tournamentMode.js"></script>
-  <script defer src="src/js/customPackBuilder.js"></script>
-  <script defer src="src/js/howToPlayPage.js"></script>
   <script defer src="src/js/heroCarousel.js"></script>
   <script defer src="src/js/playerProfileModal.js"></script>
-  <script defer src="src/js/localBankEditor.js"></script>
-  <script defer src="src/utils/studioGameAdapters.js"></script>
-  <script defer src="src/js/adminQuestionStudio.js"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
   <script defer src="src/js/app.js"></script>
 </body>

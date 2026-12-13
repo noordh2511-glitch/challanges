@@ -3916,6 +3916,7 @@
     if (htp) htp.hidden = true;
     setSetupWizardStep(state.setupWizardStep || 1);
     renderSetupScreen();
+    ensureFullBankLoaded();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -3995,6 +3996,20 @@
     } catch (_err) {
       return null;
     }
+  }
+
+  let fullBankSyncPromise = null;
+  function ensureFullBankLoaded() {
+    if (state.sheetsCategories && state.sheetsCategories.length > 0) {
+      return Promise.resolve();
+    }
+    if (fullBankSyncPromise) return fullBankSyncPromise;
+    fullBankSyncPromise = Promise.resolve(syncFromGoogleSheets(false)).finally(() => {
+      if (!state.sheetsCategories || state.sheetsCategories.length === 0) {
+        fullBankSyncPromise = null;
+      }
+    });
+    return fullBankSyncPromise;
   }
 
   async function syncFromGoogleSheets(isManual = false) {
@@ -5091,6 +5106,7 @@
 
   function openBankManagerModal(initialTab = null, focusSelector = null) {
     if (!isAdminAllowed()) return;
+    ensureFullBankLoaded();
     dom.bankImportFeedback.hidden = true;
     if (dom.backupFeedbackBox) dom.backupFeedbackBox.hidden = true;
     clearPendingBackupImport();
@@ -14079,6 +14095,7 @@
 
   function openBlitzModal() {
     if (!blitzEngine || !dom.blitzModal) return;
+    ensureFullBankLoaded();
     stopBlitzTimer();
     state.blitz = null;
     state.blitzLastFeedback = null;
@@ -14603,6 +14620,7 @@
 
   function openCharadesSoloModal() {
     if (!charadesEngine || !dom.charadesSoloModal) return;
+    ensureFullBankLoaded();
     stopCsoloTimer();
     state.charadesSolo = null;
     state.csoloHoldActive = false;
@@ -18872,69 +18890,69 @@
     if (urlMode !== "host") {
       bypassAuthGateForCompanionView();
     }
-    if (urlMode === "tv") {
-      if (window.TaaleelahTvView && typeof window.TaaleelahTvView.init === "function") {
-        window.TaaleelahTvView.init();
+    const runCompanionBundle = (bundleName, getCtrl, initArg) => {
+      const start = () => {
+        const ctrl = getCtrl();
+        if (ctrl && typeof ctrl.init === "function") {
+          if (initArg !== undefined) ctrl.init(initArg);
+          else ctrl.init();
+        }
+      };
+      if (getCtrl()) {
+        start();
+        return;
       }
+      if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+        window.TaaleelahLazyLoader.ensureBundle(bundleName).then(start).catch((err) => {
+          console.error("Failed loading companion view:", bundleName, err);
+        });
+      }
+    };
+
+    if (urlMode === "tv") {
+      runCompanionBundle("companion:tv", () => window.TaaleelahTvView);
       return;
     }
     if (urlMode === "display") {
-      if (window.SeenJeemDisplayView && typeof window.SeenJeemDisplayView.init === "function") {
-        window.SeenJeemDisplayView.init();
-      }
+      runCompanionBundle("companion:display", () => window.SeenJeemDisplayView);
       return;
     }
     if (urlMode === "remote") {
-      if (window.SeenJeemRemoteHostView && typeof window.SeenJeemRemoteHostView.init === "function") {
-        window.SeenJeemRemoteHostView.init();
-      }
+      runCompanionBundle("companion:remote", () => window.SeenJeemRemoteHostView);
       return;
     }
     if (urlMode === "player") {
-      if (window.SeenJeemPlayerView && typeof window.SeenJeemPlayerView.init === "function") {
-        window.SeenJeemPlayerView.init();
-      }
+      runCompanionBundle("companion:player", () => window.SeenJeemPlayerView);
       return;
     }
     if (urlMode === "bara-player") {
-      if (window.SeenJeemBaraPlayerView && typeof window.SeenJeemBaraPlayerView.init === "function") {
-        window.SeenJeemBaraPlayerView.init();
-      }
+      runCompanionBundle("companion:bara-player", () => window.SeenJeemBaraPlayerView);
       return;
     }
     if (urlMode === "mafia-player") {
-      if (window.SeenJeemMafiaPlayerView && typeof window.SeenJeemMafiaPlayerView.init === "function") {
-        window.SeenJeemMafiaPlayerView.init();
-      }
+      runCompanionBundle("companion:mafia-player", () => window.SeenJeemMafiaPlayerView);
       return;
     }
     if (urlMode === "blitz-player" || urlMode === "mgk-player" || urlMode === "audio-player") {
-      if (window.SeenJeemQuickGamePlayerView && typeof window.SeenJeemQuickGamePlayerView.init === "function") {
-        window.SeenJeemQuickGamePlayerView.init(urlMode);
-      }
+      runCompanionBundle("companion:quick-player", () => window.SeenJeemQuickGamePlayerView, urlMode);
       return;
     }
     if (urlMode === "quiz-race-player") {
-      if (window.SeenJeemQuizRacePlayerView && typeof window.SeenJeemQuizRacePlayerView.init === "function") {
-        window.SeenJeemQuizRacePlayerView.init();
-      }
+      runCompanionBundle("companion:quiz-race-player", () => window.SeenJeemQuizRacePlayerView);
       return;
     }
     if (urlMode === "feud-player") {
-      if (window.SeenJeemFamilyFeudPlayerView && typeof window.SeenJeemFamilyFeudPlayerView.init === "function") {
-        window.SeenJeemFamilyFeudPlayerView.init();
-      }
+      runCompanionBundle("companion:feud-player", () => window.SeenJeemFamilyFeudPlayerView);
       return;
     }
     if (urlMode === "feud-host") {
-      if (window.SeenJeemFamilyFeudHostView && typeof window.SeenJeemFamilyFeudHostView.init === "function") {
-        window.SeenJeemFamilyFeudHostView.init();
-      }
+      runCompanionBundle("companion:feud-host", () => window.SeenJeemFamilyFeudHostView);
       return;
     }
 
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
+      ensureFullBankLoaded: () => ensureFullBankLoaded(),
       exitToHomeScreen: () => exitActiveGameToHomeScreen(),
       openTriviaSetup: () => showSeenJeemSetup(),
       openUnifiedAdminWorkspace: (tabId = "overview", focusSelector = null) =>
@@ -18986,8 +19004,11 @@
         ),
       openCategoryQuick: (categoryId) =>
         requireAuthForAction(
-          () => {
+          async () => {
             showSeenJeemSetup();
+            if (categoryId && (!Array.isArray(state.allCategories) || !state.allCategories.some((c) => c.id === categoryId))) {
+              await ensureFullBankLoaded();
+            }
             if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
               if (!state.selectedCategoryIds.includes(categoryId)) {
                 state.selectedCategoryIds = [categoryId, ...state.selectedCategoryIds].slice(0, 6);
@@ -19218,7 +19239,6 @@
     syncWakeLockSetupUI();
     initFullscreenControls();
     renderDualScreenStatusUI();
-    renderSetupScreen();
     showGameHub();
     applyAdminVisibility();
     renderCloudSyncUI();
@@ -19234,17 +19254,19 @@
     // 3) التحقق من وجود مباراة جارية محفوظة تلقائياً لعرض نافذة الاستئناف
     const savedMatch = matchStore.loadSavedMatch();
     if (savedMatch) {
+      ensureFullBankLoaded();
       openResumeMatchPrompt(savedMatch);
     }
 
-    // 4) تهيئة مخزن بنك الأسئلة المحلي (IndexedDB) ثم مزامنة الشيت إن لم تكن النسخة المحلية مفعّلة
+    // 4) تهيئة مخزن بنك الأسئلة المحلي (IndexedDB) بشكل خفيف؛ ويُحمّل بنك الـ 23MB المجمّع عند الطلب فور دخول سين جيم أو أي طور يعتمد عليه
     if (window.AlMaidanLocalBankStore && typeof window.AlMaidanLocalBankStore.init === "function") {
       window.AlMaidanLocalBankStore
         .init()
         .then((lbsState) => {
           if (lbsState && lbsState.enabled && lbsState.hasLocalBank) {
             rebuildMergedCategories();
-            if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+            const sjView = document.getElementById("seen-jeem-setup-view");
+            if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
               renderSetupScreen();
             }
             if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
@@ -19255,22 +19277,17 @@
               `🛠️ تعمل اللعبة بالنسخة المحلية المعدّلة (${lbsState.categoriesCount} فئة • ${lbsState.questionsCount} سؤالاً)`,
               false
             );
-          } else {
-            syncFromGoogleSheets(false);
           }
         })
-        .catch(() => {
-          syncFromGoogleSheets(false);
-        });
-    } else {
-      syncFromGoogleSheets(false);
+        .catch(() => {});
     }
 
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
       const refreshAllUiForBankChange = () => {
         rebuildMergedCategories();
-        if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+        const sjView = document.getElementById("seen-jeem-setup-view");
+        if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
           renderSetupScreen();
         }
         if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
@@ -19300,7 +19317,8 @@
         }
       });
       window.AlMaidanPlatform.on("disabledQuestions", () => {
-        if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+        const sjView = document.getElementById("seen-jeem-setup-view");
+        if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
           renderSetupScreen();
         }
       });

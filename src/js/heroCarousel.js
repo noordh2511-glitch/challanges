@@ -108,7 +108,7 @@
           accent: "is-brand",
           html: `
             <div class="hc-slide-inner hc-slide-brand">
-              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة تعليلة" class="hub-hero-emblem" width="76" height="76" />
+              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة تعليلة" class="hub-hero-emblem" width="76" height="76" decoding="async" />
               <div class="brand-badge">
                 <span class="brand-dot"></span>
                 منصة ألعاب الجمعات والتحدي
@@ -238,11 +238,21 @@
         this.currentIndex = 0;
       }
 
+      const existingStaticImg = this.root.querySelector(":scope > img.hub-hero-cover-img");
+      if (existingStaticImg) {
+        existingStaticImg.classList.add("hc-static-lcp-bg");
+      }
+      const preserveStaticSlide0 = Boolean(existingStaticImg);
+
       const slidesHtml = this.slides
         .map(
           (s, idx) => `
           <div class="hc-slide ${escapeHtml(s.accent || "")}${idx === this.currentIndex ? " is-active" : ""}" data-hc-slide="${idx}" aria-hidden="${idx === this.currentIndex ? "false" : "true"}">
-            <img src="${escapeHtml(s.bg || DEFAULT_BG)}" alt="" class="hub-hero-cover-img hc-slide-bg" loading="${idx === 0 ? "eager" : "lazy"}" decoding="async" aria-hidden="true" onerror="this.onerror=null;this.src='${DEFAULT_BG}'" />
+            ${
+              preserveStaticSlide0 && idx === 0
+                ? ""
+                : `<img src="${escapeHtml(s.bg || DEFAULT_BG)}" alt="" class="hub-hero-cover-img hc-slide-bg" width="1280" height="720" fetchpriority="low" loading="lazy" decoding="async" aria-hidden="true" onerror="this.onerror=null;this.src='${DEFAULT_BG}'" />`
+            }
             <div class="hub-hero-cover-overlay hc-slide-overlay" aria-hidden="true"></div>
             <div class="hub-hero-cover-content hc-slide-content">${s.html}</div>
           </div>
@@ -258,7 +268,14 @@
         )
         .join("");
 
-      this.root.innerHTML = `
+      // الحفاظ على عنصر <img> الافتتاحي في DOM دون حذفه لمنع إعادة احتساب LCP بعد التحميل
+      Array.from(this.root.children).forEach((child) => {
+        if (child !== existingStaticImg) {
+          this.root.removeChild(child);
+        }
+      });
+
+      const frag = document.createRange().createContextualFragment(`
         <div class="hc-track">${slidesHtml}</div>
         <button type="button" class="hc-arrow hc-arrow-prev" data-hc-dir="-1" aria-label="الشريحة السابقة" title="السابق">‹</button>
         <button type="button" class="hc-arrow hc-arrow-next" data-hc-dir="1" aria-label="الشريحة التالية" title="التالي">›</button>
@@ -266,7 +283,8 @@
         <div class="hc-progress-track" aria-hidden="true">
           <div class="hc-progress-fill" id="hc-progress-fill"></div>
         </div>
-      `;
+      `);
+      this.root.appendChild(frag);
 
       this._bindSlideInteractiveClicks();
       this._updateActiveDom();
@@ -397,10 +415,11 @@
         const openBuilder = () => {
           const builder = window.SeenJeemCustomPackBuilder;
           if (builder && typeof builder.open === "function") {
-            builder.open().then(() => {
-              if (action === "custom_categories_ai") {
-                builder.view = "ai";
-                if (typeof builder._render === "function") builder._render();
+            Promise.resolve(builder.open()).then(() => {
+              const realBuilder = window.SeenJeemCustomPackBuilder;
+              if (action === "custom_categories_ai" && realBuilder) {
+                realBuilder.view = "ai";
+                if (typeof realBuilder._render === "function") realBuilder._render();
               }
             });
           }
@@ -431,6 +450,10 @@
 
     _updateActiveDom() {
       if (!this.root) return;
+      const staticBg = this.root.querySelector(":scope > img.hc-static-lcp-bg");
+      if (staticBg) {
+        staticBg.style.opacity = this.currentIndex === 0 ? "1" : "0";
+      }
       this.root.querySelectorAll(".hc-slide").forEach((el, idx) => {
         const active = idx === this.currentIndex;
         el.classList.toggle("is-active", active);
