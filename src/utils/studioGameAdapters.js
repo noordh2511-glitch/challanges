@@ -255,16 +255,159 @@
       .slice(0, 120);
   }
 
-  function slugifyId(raw, prefix = "cat") {
-    const ascii = String(raw || "")
-      .trim()
+  const ARABIC_TRANSLIT_MAP = Object.freeze({
+    "ا": "a", "أ": "a", "إ": "i", "آ": "a", "ٱ": "a",
+    "ب": "b", "ت": "t", "ث": "th", "ج": "j", "ح": "h", "خ": "kh",
+    "د": "d", "ذ": "dh", "ر": "r", "ز": "z", "س": "s", "ش": "sh",
+    "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh",
+    "ف": "f", "ق": "q", "ك": "k", "ل": "l", "م": "m", "ن": "n",
+    "ه": "h", "ة": "a", "و": "w", "ؤ": "w", "ي": "y", "ى": "a", "ئ": "y", "ء": ""
+  });
+
+  function transliterateArabicToAscii(raw) {
+    const cleaned = String(raw || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .trim();
+    let out = "";
+    for (let i = 0; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (ARABIC_TRANSLIT_MAP[ch] !== undefined) out += ARABIC_TRANSLIT_MAP[ch];
+      else out += ch;
+    }
+    return out;
+  }
+
+  function suggestEnglishSlug(raw, prefix = "cat") {
+    const ascii = transliterateArabicToAscii(raw)
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 38);
+      .replace(/^[-_]+|[-_]+$/g, "")
+      .slice(0, 42);
+    if (ascii && ascii.length >= 2) return ascii;
+    return "";
+  }
+
+  function slugifyId(raw, prefix = "cat") {
+    const ascii = suggestEnglishSlug(raw, prefix);
     if (ascii && ascii.length >= 2) return ascii;
     return `${prefix}-${Date.now().toString(36)}`;
+  }
+
+  function buildStandardCategoryPaths(gameId, categoryId) {
+    const gid = String(gameId || "seen-jeem").trim().toLowerCase();
+    const cid = String(categoryId || "").trim();
+    const safeCid = cid || "new-category";
+    if (gid === "seen-jeem" || gid === "jeopardy" || gid === "blitz" || gid === "lightning" || gid === "tournament" || gid === "charades" || gid === "audio-challenge") {
+      return {
+        dataFile: `data/seen-jeem/categories/${safeCid}.json`,
+        coverPath: `/images/categories/${safeCid}.webp`,
+        assetsPath: `/assets/${safeCid}/`
+      };
+    }
+    if (gid === "audience-challenge" || gid === "family_feud") {
+      return {
+        dataFile: `data/audience-challenge/categories/${safeCid}.json`,
+        coverPath: `/images/categories/${safeCid}.webp`,
+        assetsPath: `/assets/${safeCid}/`
+      };
+    }
+    return {
+      dataFile: `data/${gid}/categories/${safeCid}.json`,
+      coverPath: `/images/categories/${safeCid}.webp`,
+      assetsPath: `/assets/${safeCid}/`
+    };
+  }
+
+  function buildEmptyCategoryScaffold(gameId, meta = {}) {
+    const game = STUDIO_GAME_MAP.get(gameId) || STUDIO_GAMES[0];
+    const cid = String(meta.id || meta.categoryId || "").trim();
+    const paths = meta.paths && typeof meta.paths === "object"
+      ? { ...buildStandardCategoryPaths(game.id, cid), ...meta.paths }
+      : buildStandardCategoryPaths(game.id, cid);
+    const isArchived = meta.archived === true;
+    const isActive = isArchived ? false : meta.isActive !== false;
+    const status = isArchived ? "archived" : isActive ? "published" : "draft";
+    const coverRel = String(meta.coverPhoto || paths.coverPath.replace(/^\//, "")).trim();
+    const groupVal = game.usesGroups ? String(meta.groupId || meta.group || "general-misc").trim() : game.firebaseMode;
+
+    const base = {
+      id: cid,
+      name: String(meta.name || cid).trim(),
+      icon: String(meta.icon || game.icon || "🎯").trim(),
+      color: String(meta.color || game.color || "#06b6d4").trim(),
+      description: String(meta.description || "").trim(),
+      ...(game.usesGroups ? { group: groupVal, groupId: groupVal } : { gameMode: game.firebaseMode }),
+      coverPhoto: coverRel,
+      image: coverRel,
+      ...(meta.visualType ? { visualType: String(meta.visualType).trim().toLowerCase() } : {}),
+      status,
+      isActive,
+      archived: isArchived,
+      paths,
+      createdAt: new Date().toISOString()
+    };
+
+    if (game.id === "out-of-loop") {
+      if (cid === "bs_undercover_pairs") base.pairs = [];
+      else base.words = [];
+    } else if (game.id === "mafia") {
+      base.scenarios = [];
+    } else {
+      base.questions = [];
+    }
+    return base;
+  }
+
+  function getCustomPlatformGroups() {
+    const out = [];
+    const seen = new Set(PLATFORM_GROUPS.map((g) => g.id));
+    try {
+      const platform = window.AlMaidanPlatform;
+      if (!platform || typeof platform.getAdminCategoryOverridesMap !== "function") return out;
+      const ovMap = platform.getAdminCategoryOverridesMap() || {};
+      Object.keys(ovMap).forEach((k) => {
+        const ov = ovMap[k];
+        if (!ov || typeof ov !== "object") return;
+        const isGroup = ov.entityType === "group" || String(ov.gameMode || "").trim().toLowerCase() === "studio_group";
+        if (!isGroup || ov.archived === true) return;
+        const slug = String(ov.groupSlug || String(ov.categoryId || k).replace(/^__group__/, "")).trim().toLowerCase();
+        if (!slug || seen.has(slug)) return;
+        seen.add(slug);
+        out.push({
+          id: slug,
+          label: String(ov.name || slug).trim(),
+          icon: String(ov.icon || "📁").trim(),
+          color: String(ov.color || "#06b6d4").trim(),
+          description: String(ov.description || "").trim(),
+          isActive: ov.isActive !== false,
+          status: ov.isActive === false ? "draft" : "published",
+          alwaysShow: true,
+          isCustomGroup: true,
+          overrideKey: String(ov.categoryId || `__group__${slug}`),
+          paths: ov.paths || buildStandardCategoryPaths("seen-jeem", slug)
+        });
+      });
+    } catch (_e) {}
+    return out;
+  }
+
+  function getAllPlatformGroups() {
+    const custom = getCustomPlatformGroups();
+    if (custom.length === 0) return PLATFORM_GROUPS.slice();
+    const fallbackIdx = PLATFORM_GROUPS.findIndex((g) => g.isFallback);
+    if (fallbackIdx >= 0) {
+      return [
+        ...PLATFORM_GROUPS.slice(0, fallbackIdx),
+        ...custom,
+        ...PLATFORM_GROUPS.slice(fallbackIdx)
+      ];
+    }
+    return [...PLATFORM_GROUPS, ...custom];
+  }
+
+  function getAllPlatformGroupMap() {
+    return new Map(getAllPlatformGroups().map((g) => [g.id, g]));
   }
 
   function extractYouTubeId(rawVal) {
@@ -307,14 +450,16 @@
   function normalizeKnownGroupId(rawVal) {
     const raw = String(rawVal || "").trim();
     if (!raw) return "";
+    const allGroups = getAllPlatformGroups();
+    const allMap = new Map(allGroups.map((g) => [g.id, g]));
     const lower = raw.toLowerCase();
-    if (PLATFORM_GROUP_MAP.has(lower)) return lower;
+    if (allMap.has(lower)) return lower;
     if (GROUP_ALIASES[lower]) return GROUP_ALIASES[lower];
     const dashed = lower.replace(/[_\s]+/g, "-");
-    if (PLATFORM_GROUP_MAP.has(dashed)) return dashed;
+    if (allMap.has(dashed)) return dashed;
     const normAr = normalizeArabic(raw);
-    for (let i = 0; i < PLATFORM_GROUPS.length; i++) {
-      if (normalizeArabic(PLATFORM_GROUPS[i].label) === normAr) return PLATFORM_GROUPS[i].id;
+    for (let i = 0; i < allGroups.length; i++) {
+      if (normalizeArabic(allGroups[i].label) === normAr) return allGroups[i].id;
     }
     return "";
   }
@@ -577,6 +722,7 @@
     Object.keys(catOvMap).forEach((k) => {
       const ov = catOvMap[k];
       if (!ov || typeof ov !== "object") return;
+      if (ov.entityType === "group" || String(ov.gameMode || "").trim().toLowerCase() === "studio_group") return;
       const ovMode = String(ov.gameMode || "").trim().toLowerCase();
       if (!SHARED_JEOPARDY_MODES.has(ovMode)) return;
       const cid = String(ov.categoryId || k).trim();
@@ -597,6 +743,8 @@
         sortOrder: ov.sortOrder,
         isActive: ov.isActive !== false,
         archived: ov.archived === true,
+        paths: ov.paths && typeof ov.paths === "object" ? ov.paths : buildStandardCategoryPaths("seen-jeem", cid),
+        emptyScaffold: ov.emptyScaffold === true,
         _isBaseCategory: false,
         questions: []
       });
@@ -1387,7 +1535,11 @@
   }
 
   function finalizeGameCatalog(game, built) {
-    const cats = Array.isArray(built.categories) ? built.categories : [];
+    const cats = (Array.isArray(built.categories) ? built.categories : []).map((c) => {
+      if (!c || typeof c !== "object") return c;
+      if (c.paths && c.paths.dataFile) return c;
+      return { ...c, paths: buildStandardCategoryPaths(game.id, c.id) };
+    });
     const totalItems = cats.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
     return {
       game,
@@ -1531,7 +1683,12 @@
     if (!cat) {
       throw new Error(`تعذّر العثور على الفئة المطلوبة (${targetId}) للتصدير.`);
     }
-    return serializeCategoryForExport(game, cat);
+    const serialized = serializeCategoryForExport(game, cat);
+    const paths = cat.paths && cat.paths.dataFile ? cat.paths : buildStandardCategoryPaths(game.id, cat.id);
+    if (!serialized.paths) {
+      serialized.paths = paths;
+    }
+    return serialized;
   }
 
   function buildGameExportPayload(gameId, { onlyCategoryId = "" } = {}) {
@@ -1727,10 +1884,42 @@
     return checks.some(([, incoming, existing]) => incoming !== "" && incoming !== existing);
   }
 
-  function analyzeGameSmartImport(gameId, rawText, { selectedCat = null } = {}) {
+  function analyzeGameSmartImport(gameId, rawText, { selectedCat = null, lockToSelectedCat = false } = {}) {
     const current = loadGameCatalog(gameId);
     const game = current.game;
-    const incomingCategories = parseUploadedBankText(rawText, game.id, selectedCat);
+    let incomingCategories = parseUploadedBankText(rawText, game.id, selectedCat);
+
+    // وضع الاستيراد المقفل لفئة واحدة محددة («رفع ملف أسئلة لهذه الفئة»):
+    // يحصر الدمج داخل الفئة المستهدفة فقط دون المساس بأي فئة أخرى في المنصة
+    if (lockToSelectedCat && selectedCat && selectedCat.id) {
+      if (incomingCategories.length > 1) {
+        const matched = incomingCategories.find(
+          (c) => c && String(c.id || "").trim().toLowerCase() === String(selectedCat.id).trim().toLowerCase()
+        );
+        if (matched) {
+          incomingCategories = [matched];
+        } else {
+          throw new Error(
+            `الملف المرفوع يحتوي على ${incomingCategories.length} فئات ولا يطابق الفئة المستهدفة «${selectedCat.name}» (${selectedCat.id}). لرفع ملف متعدد الفئات استخدم زر الرفع العام من شاشة اللعبة.`
+          );
+        }
+      }
+      if (incomingCategories.length === 1) {
+        const one = incomingCategories[0] || {};
+        incomingCategories = [
+          {
+            ...one,
+            id: selectedCat.id,
+            name: selectedCat.name,
+            group: selectedCat.group || one.group || one.groupId,
+            groupId: selectedCat.group || one.groupId || one.group,
+            status: one.status !== undefined ? one.status : selectedCat.archived ? "archived" : selectedCat.isActive === false ? "draft" : "published",
+            isActive: one.isActive !== undefined ? one.isActive : selectedCat.isActive,
+            archived: one.archived !== undefined ? one.archived : selectedCat.archived
+          }
+        ];
+      }
+    }
 
     const curCatMap = new Map(current.categories.map((c) => [c.id, c]));
     const curItemById = new Map();
@@ -2515,11 +2704,17 @@
     FALLBACK_GROUP_ID,
     PLATFORM_GROUPS,
     PLATFORM_GROUP_MAP,
+    getCustomPlatformGroups,
+    getAllPlatformGroups,
+    getAllPlatformGroupMap,
     STUDIO_GAMES,
     STUDIO_GAME_MAP,
     normalizeArabic,
     sanitizeKey,
+    suggestEnglishSlug,
     slugifyId,
+    buildStandardCategoryPaths,
+    buildEmptyCategoryScaffold,
     extractYouTubeId,
     isArabCountryCategory,
     readRawGroupField,

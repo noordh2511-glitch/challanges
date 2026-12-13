@@ -604,6 +604,37 @@
     const noAl = stripLeadingAl(norm);
     if (noAl && BY_KEY.has(noAl)) return BY_KEY.get(noAl);
 
+    // دعم المجموعات الرئيسية المخصّصة المنشأة من استوديو الأسئلة في Firebase
+    try {
+      const platform = typeof window !== "undefined" ? window.AlMaidanPlatform : null;
+      if (platform && typeof platform.getAdminCategoryOverridesMap === "function") {
+        const ovMap = platform.getAdminCategoryOverridesMap() || {};
+        const keys = Object.keys(ovMap);
+        for (let i = 0; i < keys.length; i++) {
+          const ov = ovMap[keys[i]];
+          if (!ov || typeof ov !== "object") continue;
+          const isGrp = ov.entityType === "group" || String(ov.gameMode || "").toLowerCase() === "studio_group";
+          if (!isGrp || ov.archived === true) continue;
+          const gSlug = String(ov.groupSlug || String(ov.categoryId || keys[i]).replace(/^__group__/, "")).trim();
+          const gLabel = String(ov.name || gSlug).trim();
+          if (
+            gSlug.toLowerCase() === lower ||
+            normalizeArabic(gLabel) === norm ||
+            (noAl && stripLeadingAl(normalizeArabic(gLabel)) === noAl)
+          ) {
+            return makeEntry({
+              id: gSlug,
+              label: gLabel,
+              icon: String(ov.icon || fallbackIcon || "📁").trim(),
+              accent: String(ov.color || "#06b6d4").trim(),
+              isCountry: false,
+              order: Number.isFinite(Number(ov.sortOrder)) ? Number(ov.sortOrder) : 180
+            });
+          }
+        }
+      }
+    } catch (_e) {}
+
     // Fallback حتمي لأي فئة رئيسية جديدة تُضاف مستقبلاً في الشيت
     const h = hashString(norm || lower);
     const pick = FALLBACK_PALETTE[h % FALLBACK_PALETTE.length];

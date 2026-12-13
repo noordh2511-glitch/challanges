@@ -3130,6 +3130,7 @@
         color: String(safeData.color !== undefined ? safeData.color : prev.color || "").trim().slice(0, 24),
         groupId: String(safeData.groupId !== undefined ? safeData.groupId : prev.groupId || "").trim().slice(0, 60),
         coverPhoto: String(safeData.coverPhoto !== undefined ? safeData.coverPhoto : prev.coverPhoto || "").trim(),
+        status: nextArchived ? "archived" : nextIsActive ? "published" : "draft",
         isActive: nextIsActive,
         updatedAt: Date.now()
       };
@@ -3139,6 +3140,33 @@
       }
       if (safeData._isNewCategory === true || prev._isNewCategory === true) {
         payload._isNewCategory = true;
+      }
+      const rawEntityType = safeData.entityType !== undefined ? safeData.entityType : prev.entityType;
+      if (typeof rawEntityType === "string" && rawEntityType.trim()) {
+        payload.entityType = rawEntityType.trim().toLowerCase().slice(0, 24);
+      }
+      const rawGroupSlug = safeData.groupSlug !== undefined ? safeData.groupSlug : prev.groupSlug;
+      if (typeof rawGroupSlug === "string" && rawGroupSlug.trim()) {
+        payload.groupSlug = rawGroupSlug.trim().slice(0, 60);
+      }
+      const rawPaths = safeData.paths && typeof safeData.paths === "object"
+        ? safeData.paths
+        : prev.paths && typeof prev.paths === "object"
+          ? prev.paths
+          : null;
+      if (rawPaths) {
+        payload.paths = {
+          dataFile: String(rawPaths.dataFile || "").trim().slice(0, 180),
+          coverPath: String(rawPaths.coverPath || "").trim().slice(0, 180),
+          assetsPath: String(rawPaths.assetsPath || "").trim().slice(0, 180)
+        };
+      }
+      if (safeData.emptyScaffold === true || (safeData.emptyScaffold === undefined && prev.emptyScaffold === true)) {
+        payload.emptyScaffold = true;
+      }
+      const rawCreatedAt = safeData.createdAt !== undefined ? safeData.createdAt : prev.createdAt;
+      if (rawCreatedAt && Number.isFinite(Number(rawCreatedAt))) {
+        payload.createdAt = Math.round(Number(rawCreatedAt));
       }
       const rawVisualType = safeData.visualType !== undefined ? safeData.visualType : prev.visualType;
       if (typeof rawVisualType === "string" && rawVisualType.trim() && rawVisualType.trim() !== "normal") {

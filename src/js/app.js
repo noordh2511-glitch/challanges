@@ -6977,7 +6977,14 @@
     return false;
   }
 
-  function cleanWhoAmIQuestionText(rawText) {
+  function normalizeWhoAmICompareText(str) {
+    return String(str || "")
+      .replace(/[،,.؟?!«»"'\-–—:\s]+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  function cleanWhoAmIQuestionText(rawText, q = null) {
     const original = typeof rawText === "string" ? rawText.trim() : "";
     if (!original) return "";
     let text = original;
@@ -6991,7 +6998,43 @@
       /^(?:التلميح\s*(?:1|١|الأول|الاول)\s*(?:\([^)]*\))?\s*[:：\-—–]\s*)/i,
       ""
     );
+    // فصل أي تلميحات مدمجة بالخطأ في ذيل السؤال مثل «• التلميح 2: ...» أو «تلميح: ...»
+    text = text.replace(/\s*(?:[•|\n]+\s*)?(?:التلميح|تلميح)\s*(?:[2-9٢-٩]|الثاني|الثالث|إضافي)?\s*(?:\([^)]*\))?\s*[:：\-—–][\s\S]*$/i, "");
     text = text.trim();
+
+    // حماية إضافية لأسئلة «من أنا» المخزّنة سابقاً في Firebase والتي تكرّر فيها جملة التلميح داخل نص السؤال بعد فاصلة
+    if (q && typeof q === "object") {
+      const rawClues = normalizeCluesArray(q.clues);
+      if (rawClues.length > 0 && text.includes("،")) {
+        const hasWhoSuffix = /من\s+أنا\s*[؟?]?\s*$/.test(text);
+        const body = text.replace(/\s*\.?\s*من\s+أنا\s*[؟?]?\s*$/, "").trim();
+        const clauses = body.split(/\s*،\s*/).map((s) => s.trim()).filter(Boolean);
+        if (clauses.length >= 2) {
+          const normClues = rawClues
+            .map((c) => normalizeWhoAmICompareText(c))
+            .filter((c) => c.length >= 15);
+          // إذا كانت أي جملة لاحقة (بعد الفاصلة الأولى) تتطابق مع أحد التلميحات المخفية، نُبقي الجمل الافتتاحية غير المكرّرة فقط
+          const kept = [clauses[0]];
+          let strippedAny = false;
+          for (let i = 1; i < clauses.length; i++) {
+            const nc = normalizeWhoAmICompareText(clauses[i]);
+            const overlapsClue =
+              nc.length >= 15 &&
+              normClues.some((cl) => cl.includes(nc) || nc.includes(cl));
+            if (overlapsClue) {
+              strippedAny = true;
+            } else {
+              kept.push(clauses[i]);
+            }
+          }
+          if (strippedAny && kept.length > 0) {
+            const rebuilt = kept.join("، ").replace(/[.؟?!]+$/, "").trim();
+            text = hasWhoSuffix ? `${rebuilt}. من أنا؟` : `${rebuilt}.`;
+          }
+        }
+      }
+    }
+
     return text || original;
   }
 
@@ -7021,20 +7064,38 @@
 
   function getWhoAmICluesList(q) {
     if (!q || typeof q !== "object") return [];
-    const direct = normalizeCluesArray(q.clues);
+    const normDisplayedQ = normalizeWhoAmICompareText(cleanWhoAmIQuestionText(q.question, q));
+    const dedupeAgainstQuestion = (arr) => {
+      const out = [];
+      const seen = new Set();
+      arr.forEach((raw) => {
+        const s = String(raw || "").trim();
+        if (!s) return;
+        const ns = normalizeWhoAmICompareText(s);
+        if (!ns || seen.has(ns)) return;
+        if (normDisplayedQ && ns.length >= 15 && normDisplayedQ.includes(ns)) return;
+        seen.add(ns);
+        out.push(s);
+      });
+      return out;
+    };
+
+    const direct = dedupeAgainstQuestion(normalizeCluesArray(q.clues));
     if (direct.length > 0) return direct;
-    const hintsArr = normalizeCluesArray(q.hints);
+    const hintsArr = dedupeAgainstQuestion(normalizeCluesArray(q.hints));
     if (hintsArr.length > 0) return hintsArr;
     // توافق مع الأسئلة القديمة التي وُضعت تلميحاتها داخل حقل hint مفصولة بـ | أو • أو سطر جديد
     if (typeof q.hint === "string" && q.hint.trim()) {
-      const parts = q.hint
-        .split(/\s*(?:\||•|\n)+\s*/)
-        .map((s) =>
-          s
-            .replace(/^(?:تلميح|التلميح)\s*[\d١٢٣٤٥]*\s*(?:\([^)]*\))?\s*[:：\-—–]\s*/i, "")
-            .trim()
-        )
-        .filter(Boolean);
+      const parts = dedupeAgainstQuestion(
+        q.hint
+          .split(/\s*(?:\||•|\n)+\s*/)
+          .map((s) =>
+            s
+              .replace(/^(?:تلميح|التلميح)\s*[\d١٢٣٤٥]*\s*(?:\([^)]*\))?\s*[:：\-—–]\s*/i, "")
+              .trim()
+          )
+          .filter(Boolean)
+      );
       if (parts.length > 0) return parts;
     }
     return [];
@@ -7715,7 +7776,7 @@
       }
       hideCharadesSecret();
     } else {
-      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question) : q.question;
+      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question, q) : q.question;
 
       if (visualType === "audio") {
         loadQuestionStageImage("");
@@ -10247,7 +10308,7 @@
       questionText: cq.isCharades
         ? null
         : whoAmIActive
-          ? cleanWhoAmIQuestionText(q.question)
+          ? cleanWhoAmIQuestionText(q.question, q)
           : q.question,
       // جميع حقول الصور المفردة والمتعددة (لـ اربط بين الصورتين وجميع الفئات البصرية)
       questionImage: q.questionImage || q.image || q.imageUrl || q.img || q.mediaUrl || q.photo || null,

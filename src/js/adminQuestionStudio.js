@@ -315,6 +315,7 @@
 
       // حالة محرك الرفع والدمج الذكي (Smart Upsert & Merge)
       this._importModalOpen = false;
+      this._importTargetCatId = ""; // عند الرفع لفئة محددة فقط عبر «رفع ملف أسئلة لهذه الفئة»
       this._uploadedFileDataRef = { current: null }; // مرجع خارج DOM لتفادي انهيار Chrome OOM مع الملفات الضخمة (24MB+)
       this._uploadedFileMeta = null; // { name, sizeBytes, sizeMB, previewText, truncated }
       this._importManualText = ""; // للصق اليدوي الصغير في textarea فقط
@@ -657,6 +658,114 @@
     /* =========================================================
        التصدير الموثوق (ملف اللعبة + النسخة الشاملة الكاملة + فئة واحدة)
        ========================================================= */
+    _getAllPlatformGroups() {
+      const ad = getAdapters();
+      if (!ad) return [];
+      return typeof ad.getAllPlatformGroups === "function" ? ad.getAllPlatformGroups() : ad.PLATFORM_GROUPS || [];
+    }
+
+    _getAllPlatformGroupMap() {
+      const ad = getAdapters();
+      if (!ad) return new Map();
+      return typeof ad.getAllPlatformGroupMap === "function"
+        ? ad.getAllPlatformGroupMap()
+        : ad.PLATFORM_GROUP_MAP || new Map();
+    }
+
+    async _copyTextToClipboard(text, label = "المسار") {
+      const str = String(text || "").trim();
+      if (!str) return;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(str);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = str;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast(`📋 تم نسخ ${label}: ${str}`, "success");
+      } catch (_err) {
+        showToast(`📋 ${label}: ${str}`, "info");
+      }
+    }
+
+    _openCreateCategoryModal({ entityType = "category", gameId = "", groupId = "" } = {}) {
+      const ad = getAdapters();
+      const targetGameId =
+        gameId && ad && ad.STUDIO_GAME_MAP.has(gameId)
+          ? gameId
+          : this._viewLevel === "hub"
+            ? "seen-jeem"
+            : this._activeGameId || "seen-jeem";
+      if (targetGameId !== this._activeGameId) {
+        this._activeGameId = targetGameId;
+        this._reloadActiveData();
+      }
+      const game = this._getActiveGame();
+      const defaultGroup =
+        groupId ||
+        (this._catGroupFilter && this._catGroupFilter !== "all" ? this._catGroupFilter : "general-misc");
+      this._catModal = {
+        mode: "create",
+        fromHub: this._viewLevel === "hub",
+        slugTouched: false,
+        inlineNewGroupOpen: false,
+        inlineGroupName: "",
+        inlineGroupSlug: "",
+        inlineGroupSlugTouched: false,
+        inlineGroupIcon: "📁",
+        inlineGroupColor: "#06b6d4",
+        data: {
+          entityType: entityType === "group" && game.usesGroups ? "group" : "category",
+          gameId: game.id,
+          id: "",
+          name: "",
+          icon: entityType === "group" ? "📁" : game.icon || "🎯",
+          color: game.color || "#06b6d4",
+          description: "",
+          groupId: defaultGroup,
+          coverPhoto: "",
+          visualType: "",
+          isActive: false,
+          archived: false
+        }
+      };
+      this._render();
+    }
+
+    async _deleteCustomGroup(groupId) {
+      if (!isAdmin() || !groupId) return;
+      const grp = this._getAllPlatformGroupMap().get(groupId);
+      if (!grp || !grp.isCustomGroup) return;
+      const catsInside = this._catalog.filter((c) => this._getEffectiveGroupId(c) === groupId);
+      if (catsInside.length > 0) {
+        this._setBanner("warning", `لا يمكن حذف المجموعة «${grp.label}» لأنها تحتوي على ${catsInside.length} فئة فرعية. انقلها أو احذفها أولاً.`);
+        this._render();
+        return;
+      }
+      if (!window.confirm(`هل تريد حذف المجموعة الرئيسية المخصّصة «${grp.label}» (${groupId}) نهائياً من Firebase؟`)) return;
+      const platform = window.AlMaidanPlatform;
+      this._syncState = "saving";
+      this._render();
+      try {
+        await platform.deleteAdminCategoryOverride(grp.overrideKey || `__group__${groupId}`);
+        if (this._catGroupFilter === groupId) this._catGroupFilter = "all";
+        this._syncState = "idle";
+        this._reloadActiveData();
+        this._setBanner("success", `🗑️ تم حذف المجموعة «${grp.label}» نهائياً.`);
+        showToast("🗑️ تم حذف المجموعة المخصّصة", "success");
+      } catch (err) {
+        this._syncState = "error";
+        this._setBanner("error", err && err.message ? err.message : "فشل حذف المجموعة.");
+      }
+      this._render();
+    }
+
     async _exportSingleCategoryJson(gameId, categoryId) {
       const ad = getAdapters();
       if (!ad || !categoryId) return;
@@ -732,10 +841,11 @@
       this._importReplaceConfirmed = false;
     }
 
-    _openImportModal({ skipRender = false } = {}) {
+    _openImportModal({ skipRender = false, targetCatId = "" } = {}) {
       this._importModalOpen = true;
+      this._importTargetCatId = String(targetCatId || (this._viewLevel === "category" ? this._selectedCatId : "")).trim();
       this._importAnalysis = null;
-      this._importMode = "merge";
+      this._importMode = this._importTargetCatId ? "single-category-merge" : "merge";
       this._importReplaceConfirmed = false;
       this._importArchiveMissing = false;
       this._importProgress = null;
@@ -746,13 +856,21 @@
       const ad = getAdapters();
       if (!ad) return;
       try {
-        const selectedCat = this._viewLevel === "category" ? this._getSelectedCategory() : null;
+        const lockedId = String(this._importTargetCatId || "").trim();
+        const selectedCat = lockedId
+          ? this._catalog.find((c) => c.id === lockedId) || null
+          : this._viewLevel === "category"
+            ? this._getSelectedCategory()
+            : null;
         // القراءة أولاً من مرجع الملف المرفوع (خارج DOM)، وإذا كان فارغاً نقرأ من نص اللصق اليدوي
         const sourceText =
           typeof this._uploadedFileDataRef.current === "string" && this._uploadedFileDataRef.current.trim()
             ? this._uploadedFileDataRef.current
             : this._importManualText;
-        const analysis = ad.analyzeGameSmartImport(this._activeGameId, sourceText, { selectedCat });
+        const analysis = ad.analyzeGameSmartImport(this._activeGameId, sourceText, {
+          selectedCat,
+          lockToSelectedCat: Boolean(lockedId && selectedCat)
+        });
         this._importAnalysis = analysis;
         this._importMode = analysis.isSingleCategoryUpload ? "single-category-merge" : "merge";
         this._importReplaceConfirmed = false;
@@ -907,8 +1025,12 @@
         this._uploadedFileMeta = null;
         this._importManualText = "";
         this._importModalOpen = false;
+        this._importTargetCatId = "";
+        if (isSingleCat) {
+          this._reloadActiveData();
+        }
         // لا نعيد جلب 33,000+ سؤال تلقائياً؛ نتيح للأدمن زر «تحديث قائمة الفئات» يدوياً عند الحاجة
-        this._needsManualRefresh = true;
+        this._needsManualRefresh = !isSingleCat;
         const summaryMsg = isSingleCat
           ? `🛡️ تم تحديث فئة «${singleCatNameForSummary}» فقط بنجاح (+${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق) دون المساس بباقي الفئات الـ ${singleCatOthersForSummary}.`
           : `🚀 تم ${isReplace ? "الاستبدال الكامل" : "الدمج الذكي"} والنشر فوراً في Firebase: +${addedCount} جديد • ✏️ ${updatedCount} محدّث • ⏭️ ${skippedCount} متطابق تم تخطيه.`;
@@ -954,17 +1076,19 @@
         }
       });
 
+      const allGroups = this._getAllPlatformGroups();
+      const allGroupMap = this._getAllPlatformGroupMap();
       const hiddenInSidebar = [];
       studioCats.forEach((cat) => {
-        const effG = ad.PLATFORM_GROUP_MAP.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID;
-        if (!ad.PLATFORM_GROUP_MAP.has(effG)) hiddenInSidebar.push({ id: cat.id, name: cat.name, group: cat.group });
+        const effG = allGroupMap.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID;
+        if (!allGroupMap.has(effG)) hiddenInSidebar.push({ id: cat.id, name: cat.name, group: cat.group });
       });
 
       const arabCountries = ad.ARAB_COUNTRY_IDS.map((cid) => {
         const cat = studioById.get(cid) || null;
         const qs = cat && Array.isArray(cat.questions) ? cat.questions : [];
-        const effG = cat ? (ad.PLATFORM_GROUP_MAP.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID) : "";
-        const editable = Boolean(cat && typeof cat.id === "string" && typeof cat.name === "string" && ad.PLATFORM_GROUP_MAP.has(effG));
+        const effG = cat ? (allGroupMap.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID) : "";
+        const editable = Boolean(cat && typeof cat.id === "string" && typeof cat.name === "string" && allGroupMap.has(effG));
         return {
           id: cid,
           name: cat ? cat.name : cid,
@@ -982,8 +1106,8 @@
       const arabEditableCount = arabCountries.filter((a) => a.editable).length;
       const arabTotalQuestions = arabCountries.reduce((s, a) => s + a.questionsCount, 0);
 
-      const groupBreakdown = ad.PLATFORM_GROUPS.map((grp) => {
-        const cats = studioCats.filter((c) => (ad.PLATFORM_GROUP_MAP.has(c.group) ? c.group : ad.FALLBACK_GROUP_ID) === grp.id);
+      const groupBreakdown = allGroups.map((grp) => {
+        const cats = studioCats.filter((c) => (allGroupMap.has(c.group) ? c.group : ad.FALLBACK_GROUP_ID) === grp.id);
         return {
           id: grp.id,
           icon: grp.icon,
@@ -1569,8 +1693,7 @@
         );
         this._syncState = "idle";
         this._reloadActiveData();
-        const ad = getAdapters();
-        const gObj = ad && ad.PLATFORM_GROUP_MAP.get(newGroupId);
+        const gObj = this._getAllPlatformGroupMap().get(newGroupId);
         this._setBanner("success", `✅ تم نقل فئة «${cat.name}» إلى مجموعة «${gObj ? gObj.label : newGroupId}» فوراً.`);
         showToast("✅ تم نقل الفئة وحفظ التعديل في Firebase", "success");
       } catch (err) {
@@ -1635,35 +1758,165 @@
 
     async _saveCategoryModal() {
       if (!isAdmin() || !this._catModal) return;
-      const d = this._catModal.data;
-      const isCreate = this._catModal.mode === "create";
+      const ad = getAdapters();
+      const m = this._catModal;
+      const d = m.data;
+      const isCreate = m.mode === "create";
+      const targetGameId = isCreate && d.gameId && ad && ad.STUDIO_GAME_MAP.has(d.gameId) ? d.gameId : this._activeGameId;
+      if (targetGameId !== this._activeGameId) {
+        this._activeGameId = targetGameId;
+        this._reloadActiveData();
+      }
       const game = this._getActiveGame();
+      const entityType = isCreate && d.entityType === "group" && game.usesGroups ? "group" : "category";
       const name = String(d.name || "").trim();
       if (!name) {
-        this._setBanner("error", "يرجى إدخال اسم الفئة.");
-        this._render();
-        return;
-      }
-      const prefix = game.id === "out-of-loop" ? "bs" : game.id === "audience-challenge" ? "crowd" : game.id === "charades" ? "mgk" : "cat";
-      const cid = isCreate ? slugifyId(d.id || name, prefix) : d.id;
-      if (isCreate && this._catalog.some((c) => c.id === cid)) {
-        this._setBanner("error", `المعرّف «${cid}» مستخدم مسبقاً، يرجى اختيار معرّف آخر.`);
+        this._setBanner("error", entityType === "group" ? "يرجى إدخال اسم الفئة الرئيسية (المجموعة)." : "يرجى إدخال اسم الفئة.");
         this._render();
         return;
       }
 
       const platform = window.AlMaidanPlatform;
+      const allGroups = this._getAllPlatformGroups();
+      const allGroupIds = new Set(allGroups.map((g) => String(g.id || "").toLowerCase()));
+
+      // حالة 1: إنشاء فئة رئيسية (مجموعة / Group)
+      if (entityType === "group") {
+        const rawSlug = String(d.id || "").trim() || (ad && typeof ad.suggestEnglishSlug === "function" ? ad.suggestEnglishSlug(name, "grp") : "");
+        const groupSlug = slugifyId(rawSlug || name, "grp").toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]{1,41}$/.test(groupSlug)) {
+          this._setBanner("error", "المعرّف التقني للمجموعة يجب أن يكون بأحرف إنجليزية وأرقام وشرطات فقط (حرفان على الأقل).");
+          this._render();
+          return;
+        }
+        if (allGroupIds.has(groupSlug)) {
+          this._setBanner("error", `معرّف المجموعة «${groupSlug}» مستخدم مسبقاً، يرجى اختيار معرّف آخر.`);
+          this._render();
+          return;
+        }
+        const paths = ad && typeof ad.buildStandardCategoryPaths === "function"
+          ? ad.buildStandardCategoryPaths(game.id, groupSlug)
+          : {
+              dataFile: `data/seen-jeem/categories/${groupSlug}.json`,
+              coverPath: `/images/categories/${groupSlug}.webp`,
+              assetsPath: `/assets/${groupSlug}/`
+            };
+        this._syncState = "saving";
+        this._render();
+        try {
+          await platform.saveAdminCategoryOverride(
+            `__group__${groupSlug}`,
+            {
+              entityType: "group",
+              groupSlug,
+              gameMode: "studio_group",
+              name,
+              description: String(d.description || "").trim(),
+              icon: String(d.icon || "📁").trim(),
+              color: String(d.color || "#06b6d4").trim(),
+              groupId: groupSlug,
+              coverPhoto: String(d.coverPhoto || "").trim(),
+              isActive: d.isActive !== false,
+              archived: false,
+              paths,
+              createdAt: Date.now()
+            },
+            { bumpVersion: true }
+          );
+          this._syncState = "idle";
+          this._catModal = null;
+          this._viewLevel = "game";
+          this._catGroupFilter = groupSlug;
+          this._collapsedGroups.delete(groupSlug);
+          this._reloadActiveData();
+          this._setBanner("success", `✅ تم إنشاء الفئة الرئيسية (المجموعة) «${name}» (${groupSlug}) وحفظها في Firebase! يمكنك الآن إنشاء فئات فرعية بداخلها.`);
+          showToast(`✅ تم إنشاء المجموعة «${name}» بنجاح`, "success");
+        } catch (err) {
+          this._syncState = "error";
+          this._setBanner("error", err && err.message ? err.message : "فشل حفظ المجموعة الرئيسية.");
+        }
+        this._render();
+        return;
+      }
+
+      // حالة 2: إنشاء أو تعديل فئة فرعية (فئة أسئلة)
+      const prefix = game.id === "out-of-loop" ? "bs" : game.id === "audience-challenge" ? "crowd" : game.id === "charades" ? "mgk" : "cat";
+      const rawCid = isCreate ? String(d.id || "").trim() || (ad && typeof ad.suggestEnglishSlug === "function" ? ad.suggestEnglishSlug(name, prefix) : "") : d.id;
+      const cid = isCreate ? slugifyId(rawCid || name, prefix).toLowerCase() : d.id;
+      if (isCreate && !/^[a-z0-9][a-z0-9_-]{1,47}$/.test(cid)) {
+        this._setBanner("error", "المعرّف التقني (slug) يجب أن يكون بأحرف إنجليزية وأرقام وشرطات فقط (حرفان على الأقل).");
+        this._render();
+        return;
+      }
+      if (isCreate && this._catalog.some((c) => String(c.id || "").toLowerCase() === cid)) {
+        this._setBanner("error", `المعرّف «${cid}» مستخدم مسبقاً، يرجى اختيار معرّف آخر.`);
+        this._render();
+        return;
+      }
+
+      let resolvedGroupId = game.usesGroups
+        ? String(d.groupId || "general-misc").trim()
+        : game.id === "charades"
+          ? "charades"
+          : game.firebaseMode;
+
+      // دعم إنشاء مجموعة رئيسية جديدة مباشرة أثناء إنشاء فئة فرعية
+      let inlineGroupPayload = null;
+      if (isCreate && game.usesGroups && m.inlineNewGroupOpen) {
+        const gName = String(m.inlineGroupName || "").trim();
+        if (!gName) {
+          this._setBanner("error", "يرجى إدخال اسم المجموعة الرئيسية الجديدة أو إغلاق خيار إنشائها.");
+          this._render();
+          return;
+        }
+        const gSlug = slugifyId(String(m.inlineGroupSlug || "").trim() || gName, "grp").toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_-]{1,41}$/.test(gSlug)) {
+          this._setBanner("error", "معرّف المجموعة الجديدة غير صالح.");
+          this._render();
+          return;
+        }
+        if (allGroupIds.has(gSlug)) {
+          this._setBanner("error", `معرّف المجموعة الجديدة «${gSlug}» مستخدم مسبقاً.`);
+          this._render();
+          return;
+        }
+        resolvedGroupId = gSlug;
+        inlineGroupPayload = {
+          overrideId: `__group__${gSlug}`,
+          data: {
+            entityType: "group",
+            groupSlug: gSlug,
+            gameMode: "studio_group",
+            name: gName,
+            description: "",
+            icon: String(m.inlineGroupIcon || "📁").trim(),
+            color: String(m.inlineGroupColor || "#06b6d4").trim(),
+            groupId: gSlug,
+            isActive: true,
+            archived: false,
+            createdAt: Date.now()
+          }
+        };
+      }
+
+      const paths = ad && typeof ad.buildStandardCategoryPaths === "function"
+        ? ad.buildStandardCategoryPaths(game.id, cid)
+        : {
+            dataFile: `data/seen-jeem/categories/${cid}.json`,
+            coverPath: `/images/categories/${cid}.webp`,
+            assetsPath: `/assets/${cid}/`
+          };
+
       this._syncState = "saving";
       this._render();
       try {
-        const resolvedGroupId = game.usesGroups
-          ? String(d.groupId || "general-misc").trim()
-          : game.id === "charades"
-            ? "charades"
-            : game.firebaseMode;
+        if (inlineGroupPayload) {
+          await platform.saveAdminCategoryOverride(inlineGroupPayload.overrideId, inlineGroupPayload.data, { bumpVersion: false });
+        }
         await platform.saveAdminCategoryOverride(
           cid,
           {
+            entityType: "category",
             gameMode: game.firebaseMode,
             name,
             description: String(d.description || "").trim(),
@@ -1672,8 +1925,12 @@
             groupId: resolvedGroupId,
             coverPhoto: String(d.coverPhoto || "").trim(),
             visualType: game.id === "audio-challenge" ? "audio" : String(d.visualType || "").trim(),
+            status: d.archived === true ? "archived" : d.isActive !== false ? "published" : "draft",
             isActive: d.isActive !== false,
             archived: d.archived === true,
+            paths,
+            emptyScaffold: isCreate ? true : undefined,
+            createdAt: isCreate ? Date.now() : undefined,
             _isNewCategory: isCreate || !this._baseCatIds.has(cid),
             sortOrder: d.sortOrder
           },
@@ -1683,10 +1940,17 @@
         this._catModal = null;
         this._reloadActiveData();
         if (isCreate) {
-          this._enterCategory(cid, { tab: "builder", skipRender: true });
+          this._catGroupFilter = game.usesGroups ? resolvedGroupId : "all";
+          this._collapsedGroups.delete(resolvedGroupId);
+          this._enterCategory(cid, { tab: "browser", skipRender: true });
         }
-        this._setBanner("success", isCreate ? `✅ تم إنشاء فئة «${name}» في «${game.shortName}» وحفظها فوراً في Firebase!` : `✅ تم تحديث بيانات فئة «${name}» فوراً!`);
-        showToast(isCreate ? "✅ تم إنشاء الفئة الجديدة" : "✅ تم حفظ تعديلات الفئة", "success");
+        this._setBanner(
+          "success",
+          isCreate
+            ? `✅ تم إنشاء الفئة «${name}» وتوليد ملفها الفارغ (${paths.dataFile}) وحفظها في Firebase — يمكنك الآن إضافة الأسئلة يدوياً أو رفع ملف JSON جاهز لها!`
+            : `✅ تم تحديث بيانات فئة «${name}» فوراً!`
+        );
+        showToast(isCreate ? "✅ تم إنشاء الفئة الفارغة وتوليد مساراتها" : "✅ تم حفظ تعديلات الفئة", "success");
       } catch (err) {
         this._syncState = "error";
         this._setBanner("error", err && err.message ? err.message : "فشل حفظ الفئة.");
@@ -1933,7 +2197,8 @@
     _getEffectiveGroupId(cat) {
       const ad = getAdapters();
       if (!ad || !cat) return "uncategorized";
-      return ad.PLATFORM_GROUP_MAP.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID;
+      const allMap = this._getAllPlatformGroupMap();
+      return allMap.has(cat.group) ? cat.group : ad.FALLBACK_GROUP_ID;
     }
 
     _getOrderedCategoriesForGroup(groupId) {
@@ -2031,21 +2296,26 @@
         <div class="aqs-page-shell">
           <header class="aqs-topbar">
             <div class="aqs-topbar-main">
-              <div class="aqs-topbar-left">
-                ${
-                  this._viewLevel !== "hub"
-                    ? `<button type="button" class="aqs-btn aqs-btn-back" data-aqs-action="go-back">← رجوع</button>`
-                    : `<div class="aqs-brand-icon" aria-hidden="true">🎛️</div>`
-                }
-                <div class="aqs-brand-text">
-                  <h1 class="aqs-brand-title">استوديو إدارة محتوى تعليلة الشامل</h1>
-                  ${breadcrumbHtml}
+              <div class="aqs-topbar-row-primary">
+                <div class="aqs-topbar-brand">
+                  <div class="aqs-brand-icon" aria-hidden="true">🎛️</div>
+                  <h1 class="aqs-brand-title" title="استوديو إدارة محتوى تعليلة الشامل">استوديو إدارة محتوى تعليلة الشامل</h1>
+                </div>
+                <div class="aqs-topbar-primary-actions">
+                  ${
+                    this._viewLevel !== "hub"
+                      ? `<button type="button" class="aqs-btn aqs-btn-back aqs-btn-xs" data-aqs-action="go-back">← رجوع</button>`
+                      : ""
+                  }
+                  <button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="close-studio">✕ إغلاق</button>
                 </div>
               </div>
-              <div class="aqs-topbar-right">
-                ${syncPillHtml}
-                <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="refresh-fb" title="تحديث أحدث التعديلات من Firebase">🔄 تحديث</button>
-                <button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="close-studio">✕ إغلاق</button>
+              <div class="aqs-topbar-row-secondary">
+                <div class="aqs-topbar-status-group">
+                  ${syncPillHtml}
+                  <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="refresh-fb" title="تحديث أحدث التعديلات من Firebase">🔄 تحديث</button>
+                </div>
+                ${breadcrumbHtml}
               </div>
             </div>
           </header>
@@ -2148,6 +2418,7 @@
             </div>
           </div>
           <div class="aqs-hub-hero-actions">
+            <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-category">➕ إنشاء فئة جديدة</button>
             <button type="button" class="aqs-btn aqs-btn-emerald" data-aqs-action="export-master">💾 تنزيل النسخة الشاملة الكاملة</button>
             <button type="button" class="aqs-btn aqs-btn-gold" data-aqs-action="parity-check">🔍 فحص التطابق الشامل</button>
           </div>
@@ -2186,16 +2457,17 @@
       let visibleCatsCount = 0;
 
       if (game.usesGroups && ad) {
+        const allGroups = this._getAllPlatformGroups();
         const statusMatched = this._catalog.filter((c) => this._passesStatusFilter(c));
         const groupCounts = new Map();
-        ad.PLATFORM_GROUPS.forEach((g) => groupCounts.set(g.id, 0));
+        allGroups.forEach((g) => groupCounts.set(g.id, 0));
         statusMatched.forEach((c) => {
           const eg = this._getEffectiveGroupId(c);
           groupCounts.set(eg, (groupCounts.get(eg) || 0) + 1);
         });
 
-        const quickGroups = ad.PLATFORM_GROUPS.filter(
-          (g) => g.alwaysShow || (groupCounts.get(g.id) || 0) > 0 || this._catGroupFilter === g.id
+        const quickGroups = allGroups.filter(
+          (g) => g.alwaysShow || g.isCustomGroup || (groupCounts.get(g.id) || 0) > 0 || this._catGroupFilter === g.id
         );
 
         groupFilterHtml = `
@@ -2218,9 +2490,9 @@
           </div>
         `;
 
-        const visibleGroups = ad.PLATFORM_GROUPS.filter((grp) => {
+        const visibleGroups = allGroups.filter((grp) => {
           if (this._catGroupFilter !== "all") return grp.id === this._catGroupFilter;
-          return grp.alwaysShow || (groupCounts.get(grp.id) || 0) > 0;
+          return grp.alwaysShow || grp.isCustomGroup || (groupCounts.get(grp.id) || 0) > 0;
         });
 
         bodyHtml = visibleGroups
@@ -2242,15 +2514,22 @@
 
             return `
               <section class="aqs-group-section${grp.isFallback ? " is-fallback-group" : ""}">
-                <button type="button" class="aqs-group-header" data-toggle-group="${grp.id}">
-                  <span>${grp.icon} ${escapeHtml(grp.label)}</span>
-                  <span class="aqs-group-count">${cats.length} فئة ${isCollapsed ? "◀" : "▼"}</span>
-                </button>
+                <div class="aqs-group-header" data-toggle-group="${grp.id}" role="button" tabindex="0">
+                  <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span>${grp.icon} ${escapeHtml(grp.label)}</span>
+                    ${grp.isCustomGroup ? `<span class="aqs-badge aqs-badge-pub">مجموعة مخصّصة</span>` : ""}
+                  </span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;" data-stop-prop="1">
+                    ${grp.isCustomGroup ? `<button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" data-new-subcat-in-group="${escapeHtml(grp.id)}" title="إضافة فئة فرعية داخل هذه المجموعة">➕ فئة فرعية</button>` : ""}
+                    ${grp.isCustomGroup && cats.length === 0 ? `<button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-delete-custom-group="${escapeHtml(grp.id)}" title="حذف المجموعة المخصّصة الفارغة">🗑️</button>` : ""}
+                    <span class="aqs-group-count" data-toggle-group="${grp.id}">${cats.length} فئة ${isCollapsed ? "◀" : "▼"}</span>
+                  </span>
+                </div>
                 ${
                   isCollapsed
                     ? ""
                     : `<div class="aqs-cat-grid">
-                        ${cats.map((cat, idx) => this._renderCategoryCard(cat, idx, cats.length, game)).join("") || `<div class="aqs-hint-note" style="padding:10px;">لا توجد فئات هنا بعد.</div>`}
+                        ${cats.map((cat, idx) => this._renderCategoryCard(cat, idx, cats.length, game)).join("") || `<div class="aqs-hint-note" style="padding:10px;">لا توجد فئات هنا بعد — اضغط «➕ إنشاء فئة جديدة» لإضافة أول فئة فرعية.</div>`}
                       </div>`
                 }
               </section>
@@ -2333,9 +2612,9 @@
               </div>
             </div>
             <div class="aqs-game-toolbar-actions">
+              ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-category">➕ إنشاء فئة جديدة</button>` : ""}
               <button type="button" class="aqs-btn aqs-btn-emerald" data-export-game="${escapeHtml(game.id)}">💾 تنزيل ملف الأسئلة (.json)</button>
               <button type="button" class="aqs-btn aqs-btn-gold" data-aqs-action="open-smart-import">📤 رفع وتحديث ملف (.json)</button>
-              ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-category">➕ فئة جديدة</button>` : ""}
               ${game.id === "seen-jeem" ? `<button type="button" class="aqs-btn" data-aqs-action="parity-check">🔍 فحص التطابق</button>` : ""}
             </div>
           </div>
@@ -2404,15 +2683,22 @@
         `;
       }
 
+      const allGroups = this._getAllPlatformGroups();
       const moveSelectHtml =
         game.usesGroups && ad
           ? `<select class="aqs-cat-move-select" data-move-cat-group="${escapeHtml(cat.id)}" title="نقل الفئة لمجموعة رئيسية أخرى">
-              ${ad.PLATFORM_GROUPS.map((g) => `<option value="${g.id}"${g.id === this._getEffectiveGroupId(cat) ? " selected" : ""}>${g.icon} ${g.label}</option>`).join("")}
+              ${allGroups.map((g) => `<option value="${g.id}"${g.id === this._getEffectiveGroupId(cat) ? " selected" : ""}>${g.icon} ${escapeHtml(g.label)}</option>`).join("")}
             </select>`
-          : `<span class="aqs-hint-note" style="flex:1;">اضغط لفتح وإدارة العناصر</span>`;
+          : `<span class="aqs-hint-note" style="flex:1;min-width:0;">اضغط لفتح وإدارة العناصر</span>`;
 
       const isSelected = this._selectedCatIds.has(cat.id);
       const isVisible = Boolean(cat.isActive && !cat.archived);
+      const catPaths =
+        cat.paths && cat.paths.dataFile
+          ? cat.paths
+          : ad && typeof ad.buildStandardCategoryPaths === "function"
+            ? ad.buildStandardCategoryPaths(game.id, cat.id)
+            : { dataFile: `data/seen-jeem/categories/${cat.id}.json`, coverPath: `/images/categories/${cat.id}.webp`, assetsPath: `/assets/${cat.id}/` };
 
       return `
         <article class="aqs-cat-card${!cat.isActive ? " is-draft" : ""}${isSelected ? " is-selected" : ""}" data-open-cat="${escapeHtml(cat.id)}">
@@ -2437,18 +2723,34 @@
 
           ${healthBarHtml}
 
+          <div class="aqs-cat-paths-box" data-stop-prop="1">
+            <div class="aqs-path-row">
+              <span>📄</span>
+              <code class="aqs-path-code" title="${escapeHtml(catPaths.dataFile)}">${escapeHtml(catPaths.dataFile)}</code>
+              <button type="button" class="aqs-btn aqs-btn-xs" style="padding:2px 7px;font-size:0.68rem;" data-copy-path="${escapeHtml(catPaths.dataFile)}" data-copy-label="مسار ملف JSON" title="نسخ مسار الملف">📋 نسخ</button>
+            </div>
+          </div>
+
           <div class="aqs-cat-quick-actions" data-stop-prop="1">
             ${moveSelectHtml}
-            <button type="button" class="aqs-btn aqs-btn-xs ${isVisible ? "aqs-btn-emerald" : "aqs-btn-gold"}" data-toggle-cat-vis="${escapeHtml(cat.id)}" title="${isVisible ? "إخفاء وأرشفة الفئة عن اللاعبين" : "إظهار ونشر الفئة للاعبين فوراً"}">
-              ${isVisible ? "🟢 ظاهرة" : "📦 مخفية"}
-            </button>
-            ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="-1" title="لأعلى" ${idx === 0 ? "disabled" : ""}>↑</button>` : ""}
-            ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="لأسفل" ${idx === totalInGroup - 1 ? "disabled" : ""}>↓</button>` : ""}
-            ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>` : ""}
+            <div class="aqs-cat-actions-btns">
+              <button type="button" class="aqs-btn aqs-btn-xs ${isVisible ? "aqs-btn-emerald" : "aqs-btn-gold"}" data-toggle-cat-vis="${escapeHtml(cat.id)}" title="${isVisible ? "إخفاء وأرشفة الفئة عن اللاعبين" : "إظهار ونشر الفئة للاعبين فوراً"}">
+                ${isVisible ? "🟢 ظاهرة" : "📦 مخفية"}
+              </button>
+              ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="-1" title="لأعلى" ${idx === 0 ? "disabled" : ""}>↑</button>` : ""}
+              ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-reorder-cat="${escapeHtml(cat.id)}" data-dir="1" title="لأسفل" ${idx === totalInGroup - 1 ? "disabled" : ""}>↓</button>` : ""}
+              ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-edit-cat="${escapeHtml(cat.id)}" title="تعديل بيانات وغلاف الفئة">⚙️</button>` : ""}
+            </div>
           </div>
           <div class="aqs-cat-quick-actions" style="margin-top:6px;padding-top:6px;" data-stop-prop="1">
-            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" style="flex:1;justify-content:center;" data-export-cat="${escapeHtml(cat.id)}" title="تنزيل ملف ${escapeHtml(cat.id)}.json بنفس بنية data/seen-jeem/categories/">
-              ⬇️ تنزيل JSON لهذه الفئة
+            <button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" style="flex:1 1 110px;justify-content:center;" data-open-cat-builder="${escapeHtml(cat.id)}" title="إدارة وإضافة أسئلة يدوياً لهذه الفئة">
+              📝 أسئلة يدوية
+            </button>
+            <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" style="flex:1 1 110px;justify-content:center;" data-import-for-cat="${escapeHtml(cat.id)}" title="رفع ملف JSON جاهز لتعبئة/دمج هذه الفئة فقط">
+              📤 رفع JSON للفئة
+            </button>
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" style="flex:1 1 110px;justify-content:center;" data-export-cat="${escapeHtml(cat.id)}" title="تنزيل ملف ${escapeHtml(cat.id)}.json">
+              ⬇️ تنزيل JSON
             </button>
           </div>
         </article>
@@ -2463,14 +2765,20 @@
         return `<div class="aqs-panel">لم يتم العثور على الفئة المطلوبة. <button type="button" class="aqs-btn aqs-btn-primary" data-nav-level="game">العودة لقائمة الفئات</button></div>`;
       }
       const ad = getAdapters();
-      const grp = game.usesGroups && ad ? ad.PLATFORM_GROUP_MAP.get(this._getEffectiveGroupId(cat)) : null;
+      const grp = game.usesGroups && ad ? this._getAllPlatformGroupMap().get(this._getEffectiveGroupId(cat)) : null;
       const h = game.storageKind === "per-question" ? (cat._health || (ad && ad.computeCategoryHealth(cat))) : null;
+      const catPaths =
+        cat.paths && cat.paths.dataFile
+          ? cat.paths
+          : ad && typeof ad.buildStandardCategoryPaths === "function"
+            ? ad.buildStandardCategoryPaths(game.id, cat.id)
+            : { dataFile: `data/seen-jeem/categories/${cat.id}.json`, coverPath: `/images/categories/${cat.id}.webp`, assetsPath: `/assets/${cat.id}/` };
 
       return `
         <section class="aqs-cat-hero-card">
           <div class="aqs-cat-hero-info">
             <img class="aqs-cat-hero-cover" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" onerror="this.src='${DEFAULT_COVER}'" />
-            <div>
+            <div style="min-width:0;flex:1;">
               <h2 class="aqs-cat-hero-title">
                 <span>${escapeHtml(cat.icon || game.icon || "🎯")}</span>
                 <span>${escapeHtml(cat.name)}</span>
@@ -2486,12 +2794,30 @@
             </div>
           </div>
           <div class="aqs-cat-hero-actions">
+            <button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" data-aqs-action="new-item-tab">📝 إدارة وإضافة أسئلة يدوياً</button>
+            <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-import-for-cat="${escapeHtml(cat.id)}">📤 رفع ملف أسئلة لهذه الفئة</button>
+            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-export-cat="${escapeHtml(cat.id)}">⬇️ تنزيل ${escapeHtml(cat.id)}.json</button>
+            ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة والغلاف</button>` : ""}
             <button type="button" class="aqs-btn ${cat.isActive && !cat.archived ? "aqs-btn-danger" : "aqs-btn-emerald"} aqs-btn-xs" data-toggle-cat-vis="${escapeHtml(cat.id)}">
               ${cat.isActive && !cat.archived ? "📦 إخفاء/أرشفة الفئة" : "♻️ إظهار ونشر الفئة للاعبين"}
             </button>
-            ${game.id !== "mafia" ? `<button type="button" class="aqs-btn aqs-btn-xs" data-edit-cat="${escapeHtml(cat.id)}">⚙️ تعديل الفئة والغلاف</button>` : ""}
-            <button type="button" class="aqs-btn aqs-btn-emerald aqs-btn-xs" data-export-cat="${escapeHtml(cat.id)}">⬇️ تنزيل JSON لهذه الفئة</button>
-            <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="open-smart-import">📤 رفع / دمج JSON</button>
+          </div>
+          <div class="aqs-cat-paths-box" style="width:100%;">
+            <div class="aqs-path-row">
+              <span>📄 ملف البيانات:</span>
+              <code class="aqs-path-code">${escapeHtml(catPaths.dataFile)}</code>
+              <button type="button" class="aqs-btn aqs-btn-xs" style="padding:2px 8px;font-size:0.7rem;" data-copy-path="${escapeHtml(catPaths.dataFile)}" data-copy-label="مسار ملف البيانات">📋 نسخ المسار</button>
+            </div>
+            <div class="aqs-path-row">
+              <span>🖼️ مسار الغلاف:</span>
+              <code class="aqs-path-code">${escapeHtml(catPaths.coverPath)}</code>
+              <button type="button" class="aqs-btn aqs-btn-xs" style="padding:2px 8px;font-size:0.7rem;" data-copy-path="${escapeHtml(catPaths.coverPath)}" data-copy-label="مسار الغلاف">📋 نسخ</button>
+            </div>
+            <div class="aqs-path-row">
+              <span>🗂️ مجلد الأصول:</span>
+              <code class="aqs-path-code">${escapeHtml(catPaths.assetsPath)}</code>
+              <button type="button" class="aqs-btn aqs-btn-xs" style="padding:2px 8px;font-size:0.7rem;" data-copy-path="${escapeHtml(catPaths.assetsPath)}" data-copy-label="مسار مجلد الأصول">📋 نسخ</button>
+            </div>
           </div>
         </section>
 
@@ -2549,7 +2875,18 @@
           <div class="aqs-q-list">
             ${
               visible.length === 0
-                ? `<div class="aqs-hint-note" style="text-align:center;padding:24px;">لا توجد عناصر مطابقة.</div>`
+                ? (cat.questions || []).length === 0
+                  ? `<div style="text-align:center;padding:24px 14px;border:1px dashed rgba(56,189,248,0.35);border-radius:12px;background:rgba(15,23,42,0.5);">
+                      <div style="font-size:1.5rem;margin-bottom:6px;">📂✨</div>
+                      <div style="font-weight:800;color:#f8fafc;margin-bottom:4px;">الفئة الفارغة «${escapeHtml(cat.name)}» جاهزة الآن للبناء!</div>
+                      <div class="aqs-hint-note" style="margin-bottom:14px;">يمكنك البدء بتعبئتها بإحدى الطريقتين فوراً أو تنزيل ملفها الفارغ <code>${escapeHtml(cat.id)}.json</code>:</div>
+                      <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="new-item-tab">📝 إدارة وإضافة أسئلة يدوياً</button>
+                        <button type="button" class="aqs-btn aqs-btn-gold" data-import-for-cat="${escapeHtml(cat.id)}">📤 رفع ملف أسئلة لهذه الفئة (.json)</button>
+                        <button type="button" class="aqs-btn aqs-btn-emerald" data-export-cat="${escapeHtml(cat.id)}">⬇️ تنزيل ملف ${escapeHtml(cat.id)}.json الفارغ</button>
+                      </div>
+                    </div>`
+                  : `<div class="aqs-hint-note" style="text-align:center;padding:24px;">لا توجد عناصر مطابقة للبحث أو الفلتر الحالي.</div>`
                 : visible.map((item) => this._renderItemRow(game, cat, item)).join("")
             }
           </div>
@@ -3075,6 +3412,9 @@
     _renderSmartImportModal(game) {
       const a = this._importAnalysis;
       const meta = this._uploadedFileMeta;
+      const lockedTargetCat = this._importTargetCatId
+        ? this._catalog.find((c) => c.id === this._importTargetCatId) || null
+        : null;
       const skippedDisplayCount = a
         ? Number(
             a.skippedIdenticalCount !== undefined
@@ -3088,14 +3428,24 @@
         <div class="aqs-modal-backdrop" data-close-modal="import">
           <div class="aqs-modal-card aqs-parity-card" data-stop-prop="1">
             <div class="aqs-modal-head">
-              <strong>📤 رفع وتحديث بالدمج الذكي — ${game.icon} ${escapeHtml(game.name)}</strong>
+              <strong>${
+                lockedTargetCat
+                  ? `📤 رفع ملف أسئلة لفئة «${escapeHtml(lockedTargetCat.name)}» فقط`
+                  : `📤 رفع وتحديث بالدمج الذكي — ${game.icon} ${escapeHtml(game.name)}`
+              }</strong>
               <button type="button" class="aqs-btn aqs-btn-xs" data-close-modal="import" ${this._isUploading ? "disabled" : ""}>✕ إغلاق</button>
             </div>
             <div class="aqs-modal-body">
-              <p class="aqs-hint-note" style="margin-top:0;">
-                اختر ملف <code>.json</code> أو <code>.js</code> (مثل <code>${escapeHtml(game.exportFile)}</code> أو فئة جديدة أو تعديلات على أسئلة قديمة) أو الصق النص أدناه.
-                سيُضيف المحرّك الجديد ويحدّث المعدّل ويتخطى المتطابق تلقائياً دون مسح الأسئلة القديمة.
-              </p>
+              ${
+                lockedTargetCat
+                  ? `<div class="aqs-validator-box is-ok" style="margin-top:0;">
+                       🛡️ <strong>استيراد مقفول لفئة واحدة فقط:</strong> سيتم تعبئة/دمج الأسئلة داخل فئة <strong>${escapeHtml(lockedTargetCat.icon || "📂")} ${escapeHtml(lockedTargetCat.name)}</strong> (<code>${escapeHtml(lockedTargetCat.id)}</code>) فقط — يمكنك رفع ملف الفئة <code>${escapeHtml(lockedTargetCat.id)}.json</code> أو مصفوفة أسئلة <code>[...]</code> دون المساس بأي فئة أخرى في المنصة.
+                     </div>`
+                  : `<p class="aqs-hint-note" style="margin-top:0;">
+                       اختر ملف <code>.json</code> أو <code>.js</code> (مثل <code>${escapeHtml(game.exportFile)}</code> أو فئة جديدة أو تعديلات على أسئلة قديمة) أو الصق النص أدناه.
+                       سيُضيف المحرّك الجديد ويحدّث المعدّل ويتخطى المتطابق تلقائياً دون مسح الأسئلة القديمة.
+                     </p>`
+              }
 
               <div class="aqs-import-file-row">
                 <label class="aqs-btn aqs-btn-primary" style="cursor:pointer;">
@@ -3258,68 +3608,183 @@
       const m = this._catModal;
       const d = m.data;
       const isCreate = m.mode === "create";
+      const isGroupMode = isCreate && d.entityType === "group" && game.usesGroups;
       const isBase = !isCreate && this._baseCatIds.has(d.id);
-      const grp = game.usesGroups && ad ? (ad.PLATFORM_GROUP_MAP.get(d.groupId) || ad.PLATFORM_GROUPS[0]) : null;
+      const allGroups = this._getAllPlatformGroups();
+      const allGroupMap = this._getAllPlatformGroupMap();
+      const grp = game.usesGroups && ad ? (allGroupMap.get(d.groupId) || allGroups[0]) : null;
+
+      const effectiveSlug = String(d.id || "").trim().toLowerCase();
+      const slugValidFmt = !effectiveSlug || /^[a-z0-9][a-z0-9_-]{1,47}$/.test(effectiveSlug);
+      const slugTaken = isCreate && effectiveSlug
+        ? isGroupMode
+          ? allGroups.some((g) => String(g.id || "").toLowerCase() === effectiveSlug)
+          : this._catalog.some((c) => String(c.id || "").toLowerCase() === effectiveSlug)
+        : false;
+      const slugBadgeHtml = !isCreate
+        ? ""
+        : !effectiveSlug
+          ? `<span class="aqs-hint-note" id="aqs-cm-slug-status">يُقترح تلقائياً بحروف إنجليزية عند كتابة الاسم</span>`
+          : !slugValidFmt
+            ? `<span class="aqs-badge aqs-badge-archived" id="aqs-cm-slug-status">⚠️ حروف إنجليزية وأرقام وشرطات فقط (حرفان+)</span>`
+            : slugTaken
+              ? `<span class="aqs-badge aqs-badge-archived" id="aqs-cm-slug-status">❌ المعرّف «${escapeHtml(effectiveSlug)}» مستخدم مسبقاً</span>`
+              : `<span class="aqs-badge aqs-badge-pub" id="aqs-cm-slug-status">✅ المعرّف متاح</span>`;
+
+      const previewSlug = effectiveSlug || "new-category";
+      const previewPaths = ad && typeof ad.buildStandardCategoryPaths === "function"
+        ? ad.buildStandardCategoryPaths(game.id, previewSlug)
+        : {
+            dataFile: `data/seen-jeem/categories/${previewSlug}.json`,
+            coverPath: `/images/categories/${previewSlug}.webp`,
+            assetsPath: `/assets/${previewSlug}/`
+          };
+
+      const creatableGames = ad ? ad.STUDIO_GAMES.filter((g) => g.id !== "mafia") : [];
 
       return `
         <div class="aqs-modal-backdrop" data-close-modal="cat">
           <div class="aqs-modal-card" data-stop-prop="1">
             <div class="aqs-modal-head">
-              <strong>${isCreate ? `➕ إنشاء فئة جديدة في «${escapeHtml(game.shortName)}»` : `⚙️ تعديل فئة: ${escapeHtml(d.name)}`}</strong>
+              <strong>${
+                isCreate
+                  ? isGroupMode
+                    ? `📁 إنشاء فئة رئيسية (مجموعة) جديدة — ${escapeHtml(game.shortName)}`
+                    : `➕ إنشاء فئة جديدة في «${escapeHtml(game.shortName)}»`
+                  : `⚙️ تعديل فئة: ${escapeHtml(d.name)}`
+              }</strong>
               <button type="button" class="aqs-btn aqs-btn-xs" data-close-modal="cat">✕</button>
             </div>
             <div class="aqs-modal-body">
+              ${
+                isCreate && m.fromHub && creatableGames.length > 0
+                  ? `<div class="aqs-field">
+                       <label class="aqs-label">اللعبة المستهدفة</label>
+                       <select class="aqs-select" id="aqs-cm-game-select" data-cm-game-id="1">
+                         ${creatableGames.map((g) => `<option value="${escapeHtml(g.id)}"${g.id === game.id ? " selected" : ""}>${g.icon} ${escapeHtml(g.name)}</option>`).join("")}
+                       </select>
+                     </div>`
+                  : ""
+              }
+              ${
+                isCreate && game.usesGroups
+                  ? `<div class="aqs-field">
+                       <label class="aqs-label">نوع الفئة</label>
+                       <div class="aqs-type-switcher">
+                         <button type="button" class="aqs-type-card${!isGroupMode ? " active" : ""}" data-cm-entity-type="category">
+                           <strong>📂 فئة فرعية (فئة أسئلة داخل مجموعة)</strong>
+                           <span>تولّد مساراً وملف JSON فارغاً جاهزاً للأسئلة</span>
+                         </button>
+                         <button type="button" class="aqs-type-card${isGroupMode ? " active" : ""}" data-cm-entity-type="group">
+                           <strong>📁 فئة رئيسية (مجموعة / Group)</strong>
+                           <span>قسم رئيسي يضم تحته فئات أسئلة فرعية</span>
+                         </button>
+                       </div>
+                     </div>`
+                  : ""
+              }
+
               <div class="aqs-grid-2">
                 <div>
-                  <div class="aqs-field"><label class="aqs-label">اسم الفئة *</label><input type="text" class="aqs-input" data-cm-field="name" value="${escapeHtml(d.name)}" /></div>
-                  <div class="aqs-field"><label class="aqs-label">المعرّف (ID)</label><input type="text" class="aqs-input" data-cm-field="id" value="${escapeHtml(d.id)}" ${isCreate ? "" : "disabled"} /></div>
+                  <div class="aqs-field">
+                    <label class="aqs-label">${isGroupMode ? "اسم المجموعة الرئيسية بالعربية *" : "اسم الفئة بالعربية *"}</label>
+                    <input type="text" id="aqs-cm-name-input" class="aqs-input" data-cm-field="name" value="${escapeHtml(d.name)}" placeholder="${isGroupMode ? "مثال: الثقافة الأردنية" : "مثال: تاريخ البتراء"}" />
+                  </div>
+                  <div class="aqs-field">
+                    <label class="aqs-label">
+                      <span>المعرّف التقني (id / slug) *</span>
+                      ${slugBadgeHtml}
+                    </label>
+                    <input type="text" id="aqs-cm-id-input" class="aqs-input" dir="ltr" style="text-align:left;font-family:monospace;" data-cm-field="id" value="${escapeHtml(d.id)}" placeholder="example-slug" ${isCreate ? "" : "disabled"} />
+                  </div>
                   ${
-                    game.usesGroups && ad
-                      ? `<div class="aqs-field"><label class="aqs-label">المجموعة الرئيسية</label><select class="aqs-select" data-cm-field="groupId">${ad.PLATFORM_GROUPS.map((g) => `<option value="${g.id}"${g.id === d.groupId ? " selected" : ""}>${g.icon} ${g.label}</option>`).join("")}</select></div>`
+                    !isGroupMode && game.usesGroups && ad
+                      ? `<div class="aqs-field">
+                           <label class="aqs-label">
+                             <span>المجموعة الرئيسية الأب</span>
+                             ${isCreate ? `<button type="button" class="aqs-btn aqs-btn-xs" style="padding:2px 8px;font-size:0.72rem;" data-cm-toggle-inline-group="1">${m.inlineNewGroupOpen ? "✕ اختيار مجموعة موجودة" : "➕ مجموعة رئيسية جديدة"}</button>` : ""}
+                           </label>
+                           ${
+                             isCreate && m.inlineNewGroupOpen
+                               ? `<div class="aqs-inline-new-group">
+                                    <div class="aqs-field" style="margin-bottom:8px;">
+                                      <label class="aqs-label">اسم المجموعة الرئيسية الجديدة *</label>
+                                      <input type="text" class="aqs-input" data-cm-inline-field="inlineGroupName" value="${escapeHtml(m.inlineGroupName || "")}" placeholder="مثال: الثقافة الأردنية" />
+                                    </div>
+                                    <div class="aqs-grid-2" style="gap:8px;">
+                                      <div class="aqs-field" style="margin-bottom:0;">
+                                        <label class="aqs-label">معرّف المجموعة (slug)</label>
+                                        <input type="text" id="aqs-cm-inline-slug" class="aqs-input" dir="ltr" style="text-align:left;font-family:monospace;" data-cm-inline-field="inlineGroupSlug" value="${escapeHtml(m.inlineGroupSlug || "")}" placeholder="jordan-culture" />
+                                      </div>
+                                      <div class="aqs-field" style="margin-bottom:0;">
+                                        <label class="aqs-label">الأيقونة</label>
+                                        <input type="text" class="aqs-input" style="text-align:center;" data-cm-inline-field="inlineGroupIcon" value="${escapeHtml(m.inlineGroupIcon || "📁")}" />
+                                      </div>
+                                    </div>
+                                  </div>`
+                               : `<select class="aqs-select" data-cm-field="groupId">${allGroups.map((g) => `<option value="${escapeHtml(g.id)}"${g.id === d.groupId ? " selected" : ""}>${g.icon} ${escapeHtml(g.label)}${g.isCustomGroup ? " ★" : ""}</option>`).join("")}</select>`
+                           }
+                         </div>`
                       : ""
                   }
                   ${
-                    game.id === "seen-jeem"
+                    !isGroupMode && game.id === "seen-jeem"
                       ? `<div class="aqs-field"><label class="aqs-label">نمط الفئة الافتراضي</label><select class="aqs-select" data-cm-field="visualType"><option value=""${!d.visualType ? " selected" : ""}>📝 قياسي</option><option value="who-am-i"${d.visualType === "who-am-i" ? " selected" : ""}>🕵️ من أنا؟ (600)</option><option value="video"${d.visualType === "video" ? " selected" : ""}>🎬 فيديو</option><option value="blur"${d.visualType === "blur" ? " selected" : ""}>👁️ صور بصرية</option></select></div>`
                       : ""
                   }
                 </div>
                 <div>
                   <div class="aqs-field">
-                    <label class="aqs-label">معاينة الغلاف</label>
+                    <label class="aqs-label">معاينة البطاقة</label>
                     <div class="aqs-cover-preview-card" style="border-color:${escapeHtml(d.color || "#38bdf8")};">
                       <img src="${escapeHtml(d.coverPhoto || DEFAULT_COVER)}" alt="" onerror="this.src='${DEFAULT_COVER}'" />
                       <div class="aqs-cover-preview-content">
-                        <span style="font-size:1.6rem;">${escapeHtml(d.icon || "🎯")}</span>
+                        <span style="font-size:1.6rem;">${escapeHtml(d.icon || (isGroupMode ? "📁" : "🎯"))}</span>
                         <div>
-                          <div style="font-weight:800;color:#fff;">${escapeHtml(d.name || "اسم الفئة")}</div>
-                          <div style="font-size:0.74rem;color:#cbd5e1;">${grp ? `${grp.icon} ${escapeHtml(grp.label)}` : escapeHtml(game.shortName)} • ${d.isActive !== false ? "منشورة" : "مسودة"}</div>
+                          <div id="aqs-cm-preview-name" style="font-weight:800;color:#fff;">${escapeHtml(d.name || (isGroupMode ? "اسم المجموعة الرئيسية" : "اسم الفئة"))}</div>
+                          <div style="font-size:0.74rem;color:#cbd5e1;">${isGroupMode ? "📁 مجموعة رئيسية" : grp ? `${grp.icon} ${escapeHtml(grp.label)}` : escapeHtml(game.shortName)} • ${d.archived ? "مؤرشفة" : d.isActive !== false ? "منشورة" : "مسودة"}</div>
                         </div>
                       </div>
                     </div>
                   </div>
+                  ${
+                    !isGroupMode
+                      ? `<div class="aqs-field">
+                           <label class="aqs-label">صورة الغلاف (coverPhoto)</label>
+                           <div style="display:flex;gap:6px;">
+                             <input type="text" class="aqs-input" data-cm-field="coverPhoto" value="${escapeHtml(d.coverPhoto || "")}" placeholder="${escapeHtml(previewPaths.coverPath)}" />
+                             <label class="aqs-btn aqs-btn-primary" style="cursor:pointer;">📤<input type="file" accept="image/*" hidden id="aqs-cm-cover-upload" /></label>
+                           </div>
+                         </div>`
+                      : ""
+                  }
                   <div class="aqs-field">
-                    <label class="aqs-label">صورة الغلاف (coverPhoto)</label>
-                    <div style="display:flex;gap:6px;">
-                      <input type="text" class="aqs-input" data-cm-field="coverPhoto" value="${escapeHtml(d.coverPhoto || "")}" placeholder="https://... أو images/..." />
-                      <label class="aqs-btn aqs-btn-primary" style="cursor:pointer;">📤<input type="file" accept="image/*" hidden id="aqs-cm-cover-upload" /></label>
-                    </div>
-                  </div>
-                  <div class="aqs-field">
-                    <label class="aqs-label">حالة الظهور في اللعبة</label>
+                    <label class="aqs-label">الحالة المبدئية / الظهور</label>
                     <div class="aqs-filter-pills">
-                      <button type="button" class="aqs-pill${d.isActive !== false && !d.archived ? " active" : ""}" data-cm-status="published">🟢 ظاهرة/منشورة</button>
+                      <button type="button" class="aqs-pill${d.isActive !== false && !d.archived ? " active" : ""}" data-cm-status="published">🟢 منشورة</button>
                       <button type="button" class="aqs-pill${d.isActive === false && !d.archived ? " active" : ""}" data-cm-status="draft">🔒 مسودة</button>
-                      <button type="button" class="aqs-pill${d.archived === true ? " active" : ""}" data-cm-status="archived">📦 مخفية (مؤرشفة)</button>
+                      ${!isCreate ? `<button type="button" class="aqs-pill${d.archived === true ? " active" : ""}" data-cm-status="archived">📦 مخفية (مؤرشفة)</button>` : ""}
                     </div>
                   </div>
                 </div>
               </div>
+
+              ${
+                !isGroupMode
+                  ? `<div class="aqs-cat-paths-box" id="aqs-cm-paths-preview" style="margin-bottom:12px;">
+                       <div style="font-size:0.75rem;font-weight:800;color:#bae6fd;margin-bottom:2px;">⚡ المسارات القياسية التي ستتولّد تلقائياً مع ملف الفئة الفارغ (<code>questions: []</code>):</div>
+                       <div class="aqs-path-row"><span>📄 البيانات:</span><code class="aqs-path-code" data-cm-path="dataFile">${escapeHtml(previewPaths.dataFile)}</code></div>
+                       <div class="aqs-path-row"><span>🖼️ الغلاف:</span><code class="aqs-path-code" data-cm-path="coverPath">${escapeHtml(previewPaths.coverPath)}</code></div>
+                       <div class="aqs-path-row"><span>🗂️ الأصول:</span><code class="aqs-path-code" data-cm-path="assetsPath">${escapeHtml(previewPaths.assetsPath)}</code></div>
+                     </div>`
+                  : ""
+              }
+
               <div class="aqs-grid-2">
                 <div class="aqs-field">
-                  <label class="aqs-label">الأيقونة</label>
+                  <label class="aqs-label">الأيقونة / الإيموجي</label>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" class="aqs-input" style="width:62px;text-align:center;" data-cm-field="icon" value="${escapeHtml(d.icon || "🎯")}" />
+                    <input type="text" class="aqs-input" style="width:62px;text-align:center;" data-cm-field="icon" value="${escapeHtml(d.icon || (isGroupMode ? "📁" : "🎯"))}" />
                     ${ICON_PRESETS.slice(0, 10).map((ic) => `<button type="button" class="aqs-btn aqs-btn-xs aqs-btn-icon" data-cm-pick-icon="${ic}">${ic}</button>`).join("")}
                   </div>
                 </div>
@@ -3333,13 +3798,15 @@
               </div>
               <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">الوصف المختصر</label><input type="text" class="aqs-input" data-cm-field="description" value="${escapeHtml(d.description || "")}" /></div>
             </div>
-            <div class="aqs-modal-foot" style="justify-content:space-between;">
+            <div class="aqs-modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
               <div style="display:flex;gap:6px;">
                 ${!isCreate ? `<button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="archive-cat">${d.archived ? "♻️ استعادة" : "📦 أرشفة"}</button>${!isBase ? `<button type="button" class="aqs-btn aqs-btn-danger aqs-btn-xs" data-aqs-action="delete-cat-perm">🗑️ حذف نهائي</button>` : ""}` : ""}
               </div>
               <div style="display:flex;gap:8px;">
                 <button type="button" class="aqs-btn" data-close-modal="cat">إلغاء</button>
-                <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="save-cat-modal">💾 حفظ الفئة فوراً</button>
+                <button type="button" class="aqs-btn aqs-btn-primary" data-aqs-action="save-cat-modal" ${slugTaken || !slugValidFmt ? "disabled" : ""}>
+                  ${isCreate ? (isGroupMode ? "💾 إنشاء المجموعة الرئيسية" : "💾 إنشاء الفئة وتوليد الملف الفارغ") : "💾 حفظ التعديلات فوراً"}
+                </button>
               </div>
             </div>
           </div>
@@ -3540,6 +4007,41 @@
         });
       });
 
+      root.querySelectorAll("[data-copy-path]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._copyTextToClipboard(btn.dataset.copyPath, btn.dataset.copyLabel || "المسار");
+        });
+      });
+
+      root.querySelectorAll("[data-open-cat-builder]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._enterCategory(btn.dataset.openCatBuilder, { tab: "builder" });
+        });
+      });
+
+      root.querySelectorAll("[data-import-for-cat]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._openImportModal({ targetCatId: btn.dataset.importForCat });
+        });
+      });
+
+      root.querySelectorAll("[data-new-subcat-in-group]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._openCreateCategoryModal({ entityType: "category", groupId: btn.dataset.newSubcatInGroup });
+        });
+      });
+
+      root.querySelectorAll("[data-delete-custom-group]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._deleteCustomGroup(btn.dataset.deleteCustomGroup);
+        });
+      });
+
       // فتح فئة (الانتقال للمستوى 3)
       root.querySelectorAll("[data-open-cat]").forEach((card) => {
         card.addEventListener("click", () => {
@@ -3581,32 +4083,13 @@
             this._render();
           }
           else if (act === "toggle-all-groups") {
-            const ad = getAdapters();
-            if (ad) {
-              const ids = ad.PLATFORM_GROUPS.map((g) => g.id);
-              const allCollapsed = ids.every((id) => this._collapsedGroups.has(id));
-              if (allCollapsed) this._collapsedGroups.clear();
-              else ids.forEach((id) => this._collapsedGroups.add(id));
-              this._render();
-            }
-          } else if (act === "new-category") {
-            const game = this._getActiveGame();
-            this._catModal = {
-              mode: "create",
-              data: {
-                id: "",
-                name: "",
-                icon: game.icon || "🎯",
-                color: game.color || "#06b6d4",
-                description: "",
-                groupId: this._catGroupFilter !== "all" ? this._catGroupFilter : "general-misc",
-                coverPhoto: "",
-                visualType: "",
-                isActive: true,
-                archived: false
-              }
-            };
+            const ids = this._getAllPlatformGroups().map((g) => g.id);
+            const allCollapsed = ids.every((id) => this._collapsedGroups.has(id));
+            if (allCollapsed) this._collapsedGroups.clear();
+            else ids.forEach((id) => this._collapsedGroups.add(id));
             this._render();
+          } else if (act === "new-category") {
+            this._openCreateCategoryModal({ entityType: "category" });
           } else if (act === "save-cat-modal") this._saveCategoryModal();
           else if (act === "archive-cat" && this._catModal) this._archiveOrDeleteCategory(this._catModal.data.id, false);
           else if (act === "delete-cat-perm" && this._catModal) this._archiveOrDeleteCategory(this._catModal.data.id, true);
@@ -3662,6 +4145,7 @@
           else if (m === "parity") this._parityModal = null;
           else if (m === "import" && !this._isUploading) {
             this._importModalOpen = false;
+            this._importTargetCatId = "";
             this._clearUploadedFileRef();
           }
           this._render();
@@ -4012,11 +4496,126 @@
 
       // أحداث نافذة تعديل/إنشاء الفئة
       if (this._catModal) {
+        const ad = getAdapters();
+        const updateLiveSlugDom = () => {
+          const m = this._catModal;
+          if (!m || m.mode !== "create") return;
+          const d = m.data;
+          const game = this._getActiveGame();
+          const isGroupMode = d.entityType === "group" && game.usesGroups;
+          const curSlug = String(d.id || "").trim().toLowerCase();
+          const validFmt = !curSlug || /^[a-z0-9][a-z0-9_-]{1,47}$/.test(curSlug);
+          const taken = curSlug
+            ? isGroupMode
+              ? this._getAllPlatformGroups().some((g) => String(g.id || "").toLowerCase() === curSlug)
+              : this._catalog.some((c) => String(c.id || "").toLowerCase() === curSlug)
+            : false;
+
+          const statusEl = root.querySelector("#aqs-cm-slug-status");
+          if (statusEl) {
+            if (!curSlug) {
+              statusEl.className = "aqs-hint-note";
+              statusEl.textContent = "يُقترح تلقائياً بحروف إنجليزية عند كتابة الاسم";
+            } else if (!validFmt) {
+              statusEl.className = "aqs-badge aqs-badge-archived";
+              statusEl.textContent = "⚠️ حروف إنجليزية وأرقام وشرطات فقط (حرفان+)";
+            } else if (taken) {
+              statusEl.className = "aqs-badge aqs-badge-archived";
+              statusEl.textContent = `❌ المعرّف «${curSlug}» مستخدم مسبقاً`;
+            } else {
+              statusEl.className = "aqs-badge aqs-badge-pub";
+              statusEl.textContent = "✅ المعرّف متاح";
+            }
+          }
+
+          const saveBtn = root.querySelector("[data-aqs-action='save-cat-modal']");
+          if (saveBtn) saveBtn.disabled = Boolean(taken || !validFmt);
+
+          const pName = root.querySelector("#aqs-cm-preview-name");
+          if (pName) pName.textContent = d.name || (isGroupMode ? "اسم المجموعة الرئيسية" : "اسم الفئة");
+
+          const pathsWrap = root.querySelector("#aqs-cm-paths-preview");
+          if (pathsWrap && ad && typeof ad.buildStandardCategoryPaths === "function") {
+            const p = ad.buildStandardCategoryPaths(game.id, curSlug || "new-category");
+            const df = pathsWrap.querySelector("[data-cm-path='dataFile']");
+            const cp = pathsWrap.querySelector("[data-cm-path='coverPath']");
+            const ap = pathsWrap.querySelector("[data-cm-path='assetsPath']");
+            if (df) df.textContent = p.dataFile;
+            if (cp) cp.textContent = p.coverPath;
+            if (ap) ap.textContent = p.assetsPath;
+          }
+        };
+
+        root.querySelectorAll("[data-cm-entity-type]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextType = btn.dataset.cmEntityType === "group" ? "group" : "category";
+            this._catModal.data.entityType = nextType;
+            if (nextType === "group" && (!this._catModal.data.icon || this._catModal.data.icon === "🎯")) {
+              this._catModal.data.icon = "📁";
+            } else if (nextType === "category" && this._catModal.data.icon === "📁") {
+              this._catModal.data.icon = this._getActiveGame().icon || "🎯";
+            }
+            this._render();
+          });
+        });
+
+        const gameSel = root.querySelector("[data-cm-game-id]");
+        if (gameSel) {
+          gameSel.addEventListener("change", () => {
+            const nextGid = gameSel.value;
+            this._catModal.data.gameId = nextGid;
+            if (nextGid !== this._activeGameId) {
+              this._activeGameId = nextGid;
+              this._reloadActiveData();
+            }
+            const nextGame = this._getActiveGame();
+            if (!nextGame.usesGroups) this._catModal.data.entityType = "category";
+            this._render();
+          });
+        }
+
+        root.querySelectorAll("[data-cm-toggle-inline-group]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            this._catModal.inlineNewGroupOpen = !this._catModal.inlineNewGroupOpen;
+            this._render();
+          });
+        });
+
+        root.querySelectorAll("[data-cm-inline-field]").forEach((el) => {
+          const fk = el.dataset.cmInlineField;
+          el.addEventListener("input", (e) => {
+            this._catModal[fk] = e.target.value;
+            if (fk === "inlineGroupSlug") {
+              this._catModal.inlineGroupSlugTouched = Boolean(String(e.target.value || "").trim());
+            } else if (fk === "inlineGroupName" && !this._catModal.inlineGroupSlugTouched && ad && typeof ad.suggestEnglishSlug === "function") {
+              const sug = ad.suggestEnglishSlug(e.target.value, "grp");
+              this._catModal.inlineGroupSlug = sug;
+              const slEl = root.querySelector("#aqs-cm-inline-slug");
+              if (slEl) slEl.value = sug;
+            }
+          });
+        });
+
         root.querySelectorAll("[data-cm-field]").forEach((el) => {
           const k = el.dataset.cmField;
           const evt = el.tagName === "SELECT" || el.type === "color" ? "change" : "input";
           el.addEventListener(evt, (e) => {
             this._catModal.data[k] = e.target.value;
+            if (k === "id" && this._catModal.mode === "create") {
+              this._catModal.slugTouched = Boolean(String(e.target.value || "").trim());
+              updateLiveSlugDom();
+              return;
+            }
+            if (k === "name" && this._catModal.mode === "create") {
+              if (!this._catModal.slugTouched && ad && typeof ad.suggestEnglishSlug === "function") {
+                const sug = ad.suggestEnglishSlug(e.target.value, this._catModal.data.entityType === "group" ? "grp" : "cat");
+                this._catModal.data.id = sug;
+                const idInp = root.querySelector("#aqs-cm-id-input");
+                if (idInp) idInp.value = sug;
+              }
+              updateLiveSlugDom();
+              return;
+            }
             if (k === "groupId" || k === "color") this._render();
           });
         });
