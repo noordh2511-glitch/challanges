@@ -156,7 +156,14 @@ async function main() {
   }
   const verifiedSet = new Set(verifiedLocalFiles);
 
+  const localCoverDirs = ["images/categories", "images/groups", "images/games"];
+  const verifiedCoverFiles = [];
+  for (const dir of localCoverDirs) {
+    verifiedCoverFiles.push(...walkImageFiles(dir));
+  }
+
   console.log(`Physically existing local visual question assets: ${verifiedLocalFiles.length}`);
+  console.log(`Physically existing local cover assets:           ${verifiedCoverFiles.length}`);
   console.log(`  assets/ exists:        ${fs.existsSync(path.join(ROOT_DIR, "assets"))}`);
   console.log(`  public/assets/ exists: ${fs.existsSync(path.join(ROOT_DIR, "public", "assets"))}\n`);
 
@@ -164,7 +171,7 @@ async function main() {
   const manifestContent =
     "/**\n" +
     " * قائمة ملفات الصور المحلية الموجودة فعلياً والمتحقق منها (تولّد عبر scripts/verify-visual-assets.mjs)\n" +
-    " * تُستخدم كطبقة حماية لمنع عرض أي سؤال بصري تشير صورته إلى ملف محلي غير موجود.\n" +
+    " * تُستخدم كطبقة حماية لمنع عرض أي سؤال بصري أو غلاف فئة تشير صورته إلى ملف محلي غير موجود.\n" +
     " */\n" +
     "(function () {\n" +
     '  "use strict";\n' +
@@ -172,8 +179,14 @@ async function main() {
     JSON.stringify(verifiedLocalFiles, null, 2) +
     ";\n" +
     "  var VERIFIED_SET = new Set(VERIFIED_LIST);\n" +
+    "  var VERIFIED_COVERS_LIST = " +
+    JSON.stringify(verifiedCoverFiles, null, 2) +
+    ";\n" +
+    "  var VERIFIED_COVERS_SET = new Set(VERIFIED_COVERS_LIST);\n" +
     "  window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS = VERIFIED_SET;\n" +
     "  window.SEEN_JEEM_VERIFIED_LOCAL_ASSETS_LIST = VERIFIED_LIST;\n" +
+    "  window.SEEN_JEEM_VERIFIED_COVER_ASSETS = VERIFIED_COVERS_SET;\n" +
+    "  window.SEEN_JEEM_VERIFIED_COVER_ASSETS_LIST = VERIFIED_COVERS_LIST;\n" +
     "})();\n";
   fs.writeFileSync(MANIFEST_OUT, manifestContent, "utf8");
 

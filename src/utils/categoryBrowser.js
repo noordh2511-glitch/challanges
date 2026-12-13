@@ -894,14 +894,28 @@
     return raw;
   }
 
+  function isKnownMissingLocalCover(src) {
+    if (typeof src !== "string") return false;
+    const trimmed = src.trim();
+    if (!trimmed || /^(https?:|data:|blob:|file:)/i.test(trimmed)) return false;
+    const key = "/" + trimmed.split("?")[0].split("#")[0].replace(/^(\.\/|\/)+/, "");
+    if (!/^\/images\/(categories|groups|games)\//i.test(key)) return false;
+    const coverSet =
+      typeof window !== "undefined" && window.SEEN_JEEM_VERIFIED_COVER_ASSETS instanceof Set
+        ? window.SEEN_JEEM_VERIFIED_COVER_ASSETS
+        : null;
+    if (!coverSet || coverSet.size === 0) return false;
+    return !coverSet.has(key);
+  }
+
   function getCategoryCoverSources(category) {
     const list = [];
     if (category && typeof category === "object") {
       const customImg = normalizeCoverUrl(category.coverPhoto || category.coverImage || category.image || "");
-      const hasRealCustomImg = Boolean(customImg && !isDefaultCoverSrc(customImg));
+      const hasRealCustomImg = Boolean(customImg && !isDefaultCoverSrc(customImg) && !isKnownMissingLocalCover(customImg));
       if (hasRealCustomImg) list.push(customImg);
       const localImg = buildLocalCoverPath("categories", category.id);
-      if (localImg && !list.includes(localImg)) list.push(localImg);
+      if (localImg && !isKnownMissingLocalCover(localImg) && !list.includes(localImg)) list.push(localImg);
     }
     getDefaultCardCoverSources().forEach((defSrc) => {
       if (defSrc && !list.includes(defSrc)) list.push(defSrc);
@@ -913,11 +927,11 @@
     const list = [];
     if (group && typeof group === "object") {
       const customImg = normalizeCoverUrl(group.image || group.coverImage || "");
-      if (customImg) list.push(customImg);
+      if (customImg && !isKnownMissingLocalCover(customImg)) list.push(customImg);
       const localImg = buildLocalCoverPath("groups", group.id);
-      if (localImg && !list.includes(localImg)) list.push(localImg);
+      if (localImg && !isKnownMissingLocalCover(localImg) && !list.includes(localImg)) list.push(localImg);
       const fallbackImg = normalizeCoverUrl(group.coverFallback || "");
-      if (fallbackImg && !list.includes(fallbackImg)) list.push(fallbackImg);
+      if (fallbackImg && !isKnownMissingLocalCover(fallbackImg) && !list.includes(fallbackImg)) list.push(fallbackImg);
     }
     getDefaultCardCoverSources().forEach((defSrc) => {
       if (defSrc && !list.includes(defSrc)) list.push(defSrc);
@@ -938,7 +952,9 @@
     getDefaultCardCoverSources().forEach((defSrc) => {
       if (defSrc && !mergedSources.includes(defSrc)) mergedSources.push(defSrc);
     });
-    const rawCandidates = mergedSources.filter((src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src));
+    const rawCandidates = mergedSources.filter(
+      (src) => typeof src === "string" && src.trim() && !failedCoverUrls.has(src) && !isKnownMissingLocalCover(src)
+    );
     const candidates = [];
     rawCandidates.forEach((src) => {
       candidates.push(src);

@@ -1895,6 +1895,7 @@ button:disabled {
 .question-modal-card {
   max-width: min(860px, calc(100vw - 24px));
   max-height: 92vh;
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2719,6 +2720,7 @@ button:disabled {
 .bank-manager-card {
   max-width: min(840px, calc(100vw - 24px));
   max-height: 88vh;
+  max-height: 88dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -34604,5 +34606,196 @@ html.is-tv-route #mobile-bottom-nav {
     width: 100%;
     justify-content: flex-end;
     margin-top: 4px;
+  }
+}
+
+/* =========================================================
+   إصلاحات الفحص الشامل: نسب الأبعاد 16:9، 100dvh، منع التجاوز الأفقي، وأهداف اللمس للموبايل
+   ========================================================= */
+.screen {
+  min-height: 100dvh;
+}
+
+.bara-salfa-overlay.is-clean-tv-mode .bara-salfa-body {
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+/* الحفاظ على نسبة أبعاد 16:9 متجاوبة لأغلفة الفئات والمجموعات بدون مطّ أو قصّ حاد */
+.setup-cat-card.has-cover-image {
+  aspect-ratio: 16 / 9;
+  min-height: 132px;
+  padding: 10px 10px 9px;
+}
+
+.setup-cat-card.has-cover-image .setup-cat-body {
+  padding-top: 22px;
+  gap: 2px;
+}
+
+.main-cat-card.has-cover-image {
+  aspect-ratio: 16 / 9;
+  min-height: 148px;
+}
+
+.main-cat-card.has-cover-image .main-cat-body {
+  padding-top: 24px;
+}
+
+@media (max-width: 640px) {
+  .setup-cat-card.has-cover-image {
+    aspect-ratio: 16 / 9;
+    min-height: 112px;
+    padding: 8px 8px 7px;
+  }
+
+  .setup-cat-card.has-cover-image .setup-cat-body {
+    padding-top: 14px;
+  }
+
+  .main-cat-card.has-cover-image {
+    aspect-ratio: 16 / 9;
+    min-height: 120px;
+  }
+}
+
+/* إصلاح التجاوز الأفقي لترويسات وأزرار المودالات وواجهة الأدمن وأهداف اللمس >= 44px على الموبايل */
+@media (max-width: 768px) {
+  #family-feud-modal .bank-modal-header,
+  #bara-salfa-modal .bank-modal-header,
+  #quiz-race-modal .bank-modal-header,
+  #audio-challenge-modal .bank-modal-header,
+  #tournament-modal .bank-modal-header {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  #family-feud-modal .bank-modal-title-group,
+  #bara-salfa-modal .bank-modal-title-group,
+  #quiz-race-modal .bank-modal-title-group,
+  #audio-challenge-modal .bank-modal-title-group,
+  #tournament-modal .bank-modal-title-group {
+    flex: 1 1 170px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  #family-feud-modal .bara-header-actions,
+  #bara-salfa-modal .bara-header-actions,
+  #quiz-race-modal .bara-header-actions,
+  #audio-challenge-modal .bara-header-actions,
+  #tournament-modal .bara-header-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #family-feud-modal .bara-header-actions > .btn,
+  #bara-salfa-modal .bara-header-actions > .btn,
+  #quiz-race-modal .bara-header-actions > .btn,
+  #audio-challenge-modal .bara-header-actions > .btn,
+  #tournament-modal .bara-header-actions > .btn {
+    flex: 1 1 auto !important;
+    min-height: 44px !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    text-align: center !important;
+    line-height: 1.25 !important;
+    padding: 6px 10px !important;
+  }
+
+  #quiz-race-modal .qr-setup-stage,
+  #quiz-race-modal .qr-room-section,
+  #quiz-race-modal .mafia-setup-footer {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  #quiz-race-modal .mafia-setup-footer {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  #quiz-race-modal .qr-room-section .btn,
+  #quiz-race-modal .mafia-setup-footer .btn {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    white-space: normal !important;
+    text-align: center !important;
+    min-height: 44px !important;
+  }
+
+  #bank-manager-modal .bank-modal-header.admin-ws-header {
+    max-width: 100% !important;
+    max-height: none !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+  }
+
+  #bank-manager-modal .admin-ws-header-start {
+    min-width: 0 !important;
+    flex: 1 1 160px !important;
+  }
+
+  #bank-manager-modal .admin-ws-header-actions {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+  }
+
+  #bank-manager-modal .admin-ws-icon-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  /* أهداف اللمس >= 44px في الشريط العلوي والكاروسيل والمودالات على الموبايل */
+  .hub-top-row .hub-brand-lockup {
+    min-height: 44px !important;
+  }
+
+  #btn-hub-settings-menu.btn.btn-icon-only,
+  #btn-open-notifications.btn.btn-icon-only {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  #btn-cloud-sync-pill {
+    min-height: 44px !important;
+  }
+
+  .hc-arrow {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .hc-trend-chip,
+  .hc-cta-btn,
+  #btn-invite-friends,
+  #btn-floating-bug-report {
+    min-height: 44px !important;
+  }
+
+  .q-modal-close-btn:not(.q-modal-back-btn) {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 }

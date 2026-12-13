@@ -7482,6 +7482,7 @@
           window.SeenJeemAudio.playTick(false);
         }
 
+        stopMemoryInterval();
         state.memoryInterval = setInterval(() => {
           state.memoryRemaining = Math.max(0, state.memoryRemaining - 1);
           renderMemoryCountdownUI(true);
@@ -11160,21 +11161,41 @@
 
   function exitActiveGameToHomeScreen() {
     returnToSetupScreen();
+    stopBlitzTimer();
+    stopCsoloTimer();
+    stopActiveAudioChallenge();
+    if (state.videoScene && state.videoScene.controller && typeof state.videoScene.controller.destroy === "function") {
+      try {
+        state.videoScene.controller.destroy();
+      } catch (_err) {}
+    }
     if (dom.confirmModal) {
       closeModal(dom.confirmModal);
     }
-    if (window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.close === "function") {
-      try {
-        window.SeenJeemFamilyFeud.close();
-      } catch (_err) {}
-    }
-    ["question-modal", "final-round-modal", "family-feud-modal", "winner-modal"].forEach((mid) => {
+    [
+      window.SeenJeemFamilyFeud,
+      window.SeenJeemBaraSalfa,
+      window.SeenJeemMafia,
+      window.SeenJeemQuizRace,
+      window.SeenJeemAudioChallengeMode,
+      window.SeenJeemTournament
+    ].forEach((ctrl) => {
+      if (ctrl && typeof ctrl.close === "function") {
+        try {
+          ctrl.close();
+        } catch (_err) {}
+      }
+    });
+    ["question-modal", "final-round-modal", "family-feud-modal", "winner-modal", "blitz-modal", "charades-solo-modal"].forEach((mid) => {
       const m = document.getElementById(mid);
       if (m) {
         m.classList.remove("open");
         m.setAttribute("aria-hidden", "true");
       }
     });
+    if (!document.querySelector(".modal-overlay.open")) {
+      document.body.style.overflow = "";
+    }
     showGameHub();
     try {
       if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
@@ -11593,6 +11614,14 @@
     stopMemoryInterval();
     stopFinalRoundTimer();
     stopIntermissionTimerOnly();
+    stopBlitzTimer();
+    stopCsoloTimer();
+    stopActiveAudioChallenge();
+    if (state.videoScene && state.videoScene.controller && typeof state.videoScene.controller.destroy === "function") {
+      try {
+        state.videoScene.controller.destroy();
+      } catch (_err) {}
+    }
     stopVictoryConfetti();
     if (liveSync && typeof liveSync.destroy === "function") {
       liveSync.destroy();
