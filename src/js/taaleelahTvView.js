@@ -585,7 +585,7 @@
         }
       }
 
-      // تشغيل مؤثرات ألعاب الحفلات (الليل، الصباح، كشف التصويت، الفوز) + نطق الراوي العربي على التلفزيون فقط
+      // تشغيل مؤثرات ألعاب الحفلات + حزمة أصوات الراوي الاحترافية (MP3) عبر الطابور غير القاطع على التلفزيون فقط
       const pgPub = roomData.partyGame && roomData.partyGame.public;
       if (pgPub && pgPub.sfx && pgPub.sfx.type && Number(pgPub.sfx.ts) > this._lastPartySfxTs) {
         const isFirstOldPg = this._lastPartySfxTs === 0 && Date.now() - Number(pgPub.sfx.ts) > 4000;
@@ -594,18 +594,27 @@
           this._playTvSfx(pgPub.sfx.type);
         }
       }
-      if (pgPub && pgPub.gameType === "mafia" && pgPub.narratorCaption && pgPub.narratorSpeechKey) {
-        if (pgPub.narratorSpeechKey !== this._lastTvRoomNarratorKey) {
-          this._lastTvRoomNarratorKey = pgPub.narratorSpeechKey;
-          if (!meta.tvMuted && !meta.narratorMuted && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
-            window.TaaleelahTvAudio.speakNarrator(pgPub.narratorCaption, { speechKey: pgPub.narratorSpeechKey });
+      if (pgPub && pgPub.gameType === "mafia") {
+        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.preloadMafiaNarratorAudio === "function") {
+          window.TaaleelahTvAudio.preloadMafiaNarratorAudio();
+        }
+        const resolvedCueKey = this._resolveMafiaNarratorCueKey(pgPub);
+        const speechKey = pgPub.narratorSpeechKey || (resolvedCueKey ? `${pgPub.roundId}:${pgPub.phase}:${pgPub.nightNumber || 1}:${pgPub.nightStep || ""}:${pgPub.nightStepStage || ""}:${pgPub.revoteCount || 0}:${resolvedCueKey}` : "");
+        if ((resolvedCueKey || pgPub.narratorCaption) && speechKey && speechKey !== this._lastTvRoomNarratorKey) {
+          this._lastTvRoomNarratorKey = speechKey;
+          if (!meta.tvMuted && !meta.narratorMuted && window.TaaleelahTvAudio) {
+            if (resolvedCueKey && typeof window.TaaleelahTvAudio.playNarratorCue === "function") {
+              window.TaaleelahTvAudio.playNarratorCue(resolvedCueKey, pgPub.narratorCaption || "", { speechKey });
+            } else if (pgPub.narratorCaption && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
+              window.TaaleelahTvAudio.speakNarrator(pgPub.narratorCaption, { speechKey });
+            }
           }
         }
       } else if (!pgPub || pgPub.gameType !== "mafia") {
         if (this._lastTvRoomNarratorKey) {
           this._lastTvRoomNarratorKey = "";
           if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopNarrator === "function") {
-            window.TaaleelahTvAudio.stopNarrator();
+            window.TaaleelahTvAudio.stopNarrator({ clearQueue: true, reason: "game_exit" });
           }
         }
       }
@@ -838,9 +847,10 @@
       }
       if (this.soundEnabled) {
         this._ensureAudioUnlocked();
-        this._playTvSfx("correct");
         if (this.narratorVoiceEnabled && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.unlockSpeech === "function") {
-          window.TaaleelahTvAudio.unlockSpeech({ greeting: "صوت الراوي جاهز" });
+          window.TaaleelahTvAudio.unlockSpeech({ playTestClip: true });
+        } else {
+          this._playTvSfx("correct");
         }
         if (this.narratorVoiceEnabled && this.session && this.session.gameId === "mafia") {
           this._lastSpokenKey = "";
@@ -874,9 +884,15 @@
         }
         this._lastSpokenKey = "";
         const pgPub = this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public;
-        if (this.tvMode === "tvRoom" && pgPub && pgPub.gameType === "mafia" && pgPub.narratorCaption) {
+        if (this.tvMode === "tvRoom" && pgPub && pgPub.gameType === "mafia") {
           this._lastTvRoomNarratorKey = "";
-          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
+          const cueKey = this._resolveMafiaNarratorCueKey(pgPub);
+          if (cueKey && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playNarratorCue === "function") {
+            window.TaaleelahTvAudio.playNarratorCue(cueKey, pgPub.narratorCaption || "", {
+              speechKey: pgPub.narratorSpeechKey || "",
+              force: true
+            });
+          } else if (pgPub.narratorCaption && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
             window.TaaleelahTvAudio.speakNarrator(pgPub.narratorCaption, { speechKey: pgPub.narratorSpeechKey || "", force: true });
           }
         } else if (this.session && this.session.gameId === "mafia") {
@@ -884,6 +900,37 @@
         }
       }
       this._render();
+    }
+
+    /** تحديد مفتاح ملف MP3 للراوي بدقة من narratorCueKey أو من حالة المرحلة الحالية */
+    _resolveMafiaNarratorCueKey(pub) {
+      if (!pub || pub.gameType !== "mafia") return null;
+      if (pub.narratorCueKey) return String(pub.narratorCueKey);
+      const roundNum = Number(pub.roundNumber || pub.nightNumber) || 1;
+      const phase = pub.phase;
+      if (phase === "night") {
+        const step = pub.nightStep;
+        const stage = pub.nightStepStage || "active";
+        if (step === "night_intro") return "night_intro";
+        if (step === "mafia_turn") {
+          return stage === "closing" ? (roundNum === 1 ? "mafia_done_r1" : "mafia_done") : roundNum === 1 ? "mafia_wake_r1" : "mafia_wake";
+        }
+        if (step === "silencer_turn") return stage === "closing" ? "silencer_done" : "silencer_wake";
+        if (step === "doctor_turn") return stage === "closing" ? "doctor_done" : "doctor_wake";
+        if (step === "detective_turn") return stage === "closing" ? "detective_done" : "detective_wake";
+        if (step === "night_awaiting_host") return "night_awaiting_host";
+        return null;
+      }
+      if (phase === "day_reveal") {
+        if (roundNum === 1) return "morning_peaceful_r1";
+        const out = pub.revealBanner && pub.revealBanner.outcome;
+        if (out === "saved") return "morning_saved";
+        if (out === "eliminated") return "morning_eliminated";
+        return null;
+      }
+      if (phase === "day_defense") return "day_defense";
+      if (phase === "day_voting" && Number(pub.revoteCount) > 0) return "revote_start";
+      return null;
     }
 
     _stopNarratorSpeech() {
@@ -1653,18 +1700,16 @@
             </button>
             ${
               isTvRoom
-                ? speechSupported
-                  ? `<button
-                      type="button"
-                      id="ttv-btn-test-narrator"
-                      class="ttv-dpad-btn ttv-narrator-test-btn"
-                      data-tv-focusable="true"
-                      data-tv-focus-id="test-narrator"
-                      title="تشغيل جملة اختبارية للتأكد من عمل صوت الراوي العربي"
-                    >
-                      🎙️ اختبار الراوي
-                    </button>`
-                  : `<span class="ttv-speech-unsupported-pill" role="status">ℹ️ المتصفح لا يدعم النطق الصوتي</span>`
+                ? `<button
+                    type="button"
+                    id="ttv-btn-test-narrator"
+                    class="ttv-dpad-btn ttv-narrator-test-btn"
+                    data-tv-focusable="true"
+                    data-tv-focus-id="test-narrator"
+                    title="تشغيل مقطع اختباري لصوت الراوي الاحترافي"
+                  >
+                    🎙️ اختبار الراوي
+                  </button>`
                 : ""
             }
             ${
@@ -3880,9 +3925,9 @@
           this.soundEnabled = true;
           if (window.TaaleelahTvAudio) {
             window.TaaleelahTvAudio.setMuted(false);
-            window.TaaleelahTvAudio.unlock({ silent: false });
+            window.TaaleelahTvAudio.unlock({ silent: true });
             if (typeof window.TaaleelahTvAudio.unlockSpeech === "function") {
-              window.TaaleelahTvAudio.unlockSpeech({ greeting: "صوت الراوي جاهز" });
+              window.TaaleelahTvAudio.unlockSpeech({ playTestClip: true });
             }
           }
           if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {

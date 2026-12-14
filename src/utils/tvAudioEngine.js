@@ -9,6 +9,101 @@
 (function () {
   "use strict";
 
+  const NARRATOR_AUDIO_BASE = "/assets/audio/mafia-narrator";
+
+  const NARRATOR_MANIFEST = {
+    test_voice: {
+      file: `${NARRATOR_AUDIO_BASE}/test_voice.mp3`,
+      durationMs: 7512,
+      text: "صوت الراوي جاهز، استعدوا لسهرة المافيا في تعليلة."
+    },
+    night_intro: {
+      file: `${NARRATOR_AUDIO_BASE}/night_intro.mp3`,
+      durationMs: 6240,
+      text: "حلّ الليل على المدينة... الجميع يغلق عينيه الآن."
+    },
+    mafia_wake_r1: {
+      file: `${NARRATOR_AUDIO_BASE}/mafia_wake_r1.mp3`,
+      durationMs: 7800,
+      text: "المافيا يصحون الآن للتعارف فقط... لا اغتيال في الليلة الأولى."
+    },
+    mafia_done_r1: {
+      file: `${NARRATOR_AUDIO_BASE}/mafia_done_r1.mp3`,
+      durationMs: 4416,
+      text: "تم التعارف... المافيا يرجعون للنوم."
+    },
+    mafia_wake: {
+      file: `${NARRATOR_AUDIO_BASE}/mafia_wake.mp3`,
+      durationMs: 6144,
+      text: "المافيا يصحون الآن... اختاروا ضحيتكم بهدوء."
+    },
+    mafia_done: {
+      file: `${NARRATOR_AUDIO_BASE}/mafia_done.mp3`,
+      durationMs: 5352,
+      text: "تم الاغتيال... المافيا يرجعون للنوم."
+    },
+    silencer_wake: {
+      file: `${NARRATOR_AUDIO_BASE}/silencer_wake.mp3`,
+      durationMs: 5496,
+      text: "المُسكّت يصحو الآن... اختر من ستُسكِته في النهار."
+    },
+    silencer_done: {
+      file: `${NARRATOR_AUDIO_BASE}/silencer_done.mp3`,
+      durationMs: 5064,
+      text: "تم التسكيت... المُسكّت يرجع للنوم."
+    },
+    doctor_wake: {
+      file: `${NARRATOR_AUDIO_BASE}/doctor_wake.mp3`,
+      durationMs: 5472,
+      text: "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة."
+    },
+    doctor_done: {
+      file: `${NARRATOR_AUDIO_BASE}/doctor_done.mp3`,
+      durationMs: 4776,
+      text: "تمت الحماية... الطبيب يرجع للنوم."
+    },
+    detective_wake: {
+      file: `${NARRATOR_AUDIO_BASE}/detective_wake.mp3`,
+      durationMs: 6192,
+      text: "المحقق يصحو الآن... اختر لاعباً للتحقق منه."
+    },
+    detective_done: {
+      file: `${NARRATOR_AUDIO_BASE}/detective_done.mp3`,
+      durationMs: 5568,
+      text: "تم التحقق... المحقق يرجع للنوم."
+    },
+    night_awaiting_host: {
+      file: `${NARRATOR_AUDIO_BASE}/night_awaiting_host.mp3`,
+      durationMs: 6576,
+      text: "انتهت جميع أدوار الليل... بانتظار المُقدّم لتأكيد بداية النهار."
+    },
+    morning_peaceful_r1: {
+      file: `${NARRATOR_AUDIO_BASE}/morning_peaceful_r1.mp3`,
+      durationMs: 10848,
+      text: "أشرق الصباح واستيقظت المدينة! الليلة الأولى هادئة، لا إقصاء في الجولة الأولى، ابدؤوا النقاش."
+    },
+    morning_saved: {
+      file: `${NARRATOR_AUDIO_BASE}/morning_saved.mp3`,
+      durationMs: 9840,
+      text: "أشرق الصباح واستيقظت المدينة! نجح الطبيب في إنقاذ الضحية، لم يُقصَ أحد هذه الليلة."
+    },
+    morning_eliminated: {
+      file: `${NARRATOR_AUDIO_BASE}/morning_eliminated.mp3`,
+      durationMs: 8232,
+      text: "أشرق الصباح واستيقظت المدينة! للأسف، تم اغتيال أحد اللاعبين هذه الليلة."
+    },
+    day_defense: {
+      file: `${NARRATOR_AUDIO_BASE}/day_defense.mp3`,
+      durationMs: 6048,
+      text: "انتهى التصويت... حانت لحظة الدفاع عن النفس."
+    },
+    revote_start: {
+      file: `${NARRATOR_AUDIO_BASE}/revote_start.mp3`,
+      durationMs: 5568,
+      text: "تم طلب إعادة التصويت... صوّتوا الآن من جديد."
+    }
+  };
+
   class TaaleelahTvAudioEngine {
     constructor() {
       this._ctx = null;
@@ -17,18 +112,138 @@
       this._narratorMuted = false;
       this._speaking = false;
       this._speechUnlocked = false;
+      this._htmlAudioUnlocked = false;
       this._lastSpokenKey = "";
       this._preferredArabicVoice = null;
       this._activeUtterance = null;
       this._utterancePool = [];
       this._speakDelayTimer = null;
       this._speakWatchdog = null;
+
+      // حزمة أصوات الراوي الاحترافية (MP3) بمشغّل HTMLAudioElement واحد مُعاد استخدامه + كاش Blob في الذاكرة
+      // (يتفادى حد Chrome/SmartTV لعدد WebMediaPlayer ويضمن فك قفل Autoplay لجميع المقاطع الـ 18 بنقرة واحدة!)
+      this._narratorManifest = Object.assign({}, NARRATOR_MANIFEST);
+      this._narratorBlobUrls = new Map();
+      this._narratorFetchPromises = new Map();
+      this._narratorPlayer = null;
+      this._narratorPreloaded = false;
+      this._narratorQueue = [];
+      this._narratorPlaying = false;
+      this._currentNarratorAudio = null;
+      this._currentNarratorItem = null;
+      this._narratorCueWatchdog = null;
+      this._narratorNextTimer = null;
+      this._lastEnqueuedCueSig = "";
+      this._narratorStats = {
+        playedCount: 0,
+        completedCount: 0,
+        interruptedCount: 0,
+        fallbackSpeechCount: 0,
+        history: []
+      };
+
       this._unlocked = false;
       this._listeners = new Set();
       this._volume = 0.82;
       this._gestureBound = false;
       this._bindAutoUnlockGesture();
       this._bindSpeechVoices();
+    }
+
+    getNarratorManifest() {
+      return this._narratorManifest;
+    }
+
+    getNarratorCueDurationMs(cueKey) {
+      const entry = this._narratorManifest && this._narratorManifest[cueKey];
+      return entry && Number(entry.durationMs) > 0 ? Number(entry.durationMs) : 6000;
+    }
+
+    getNarratorQueueStats() {
+      return {
+        playedCount: this._narratorStats.playedCount,
+        completedCount: this._narratorStats.completedCount,
+        interruptedCount: this._narratorStats.interruptedCount,
+        fallbackSpeechCount: this._narratorStats.fallbackSpeechCount,
+        queueLength: this._narratorQueue.length,
+        playing: this._narratorPlaying,
+        currentCueKey: this._currentNarratorItem ? this._currentNarratorItem.cueKey : null,
+        history: this._narratorStats.history.slice(-30)
+      };
+    }
+
+    /**
+     * تحميل مسبق ذكي للـ 18 ملف MP3 إلى الذاكرة (Blob URLs) عند دخول لعبة المافيا على شاشة التلفزيون فقط
+     * (لا يُحمّل أبداً في الصفحة الرئيسية، ويستخدم مشغّل Audio واحداً فقط لتفادي استهلاك WebMediaPlayer في Chrome/التلفزيون)
+     */
+    preloadMafiaNarratorAudio() {
+      if (typeof window === "undefined" || typeof Audio === "undefined") return false;
+      this._ensureNarratorPlayer();
+      if (this._narratorPreloaded) return true;
+      this._narratorPreloaded = true;
+
+      if (typeof fetch === "function") {
+        fetch(`${NARRATOR_AUDIO_BASE}/manifest.json`, { cache: "force-cache" })
+          .then((r) => (r && r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && typeof data === "object") {
+              Object.keys(data).forEach((k) => {
+                if (data[k] && data[k].file) {
+                  this._narratorManifest[k] = data[k];
+                }
+              });
+            }
+          })
+          .catch(() => {});
+
+        const keys = Object.keys(this._narratorManifest);
+        keys.forEach((cueKey) => {
+          this._prefetchCueBlob(cueKey);
+        });
+      }
+      return true;
+    }
+
+    _ensureNarratorPlayer() {
+      if (typeof Audio === "undefined") return null;
+      if (!this._narratorPlayer) {
+        this._narratorPlayer = new Audio();
+        this._narratorPlayer.preload = "auto";
+      }
+      return this._narratorPlayer;
+    }
+
+    _prefetchCueBlob(cueKey) {
+      if (typeof fetch !== "function" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+        return Promise.resolve(null);
+      }
+      if (this._narratorBlobUrls.has(cueKey)) {
+        return Promise.resolve(this._narratorBlobUrls.get(cueKey));
+      }
+      if (this._narratorFetchPromises.has(cueKey)) {
+        return this._narratorFetchPromises.get(cueKey);
+      }
+      const entry = this._narratorManifest[cueKey];
+      const url = (entry && entry.file) || `${NARRATOR_AUDIO_BASE}/${encodeURIComponent(cueKey)}.mp3`;
+      const p = fetch(url)
+        .then((res) => (res && res.ok ? res.blob() : null))
+        .then((blob) => {
+          if (!blob) return null;
+          const objUrl = URL.createObjectURL(blob);
+          this._narratorBlobUrls.set(cueKey, objUrl);
+          return objUrl;
+        })
+        .catch(() => null);
+      this._narratorFetchPromises.set(cueKey, p);
+      return p;
+    }
+
+    _getCuePlaybackUrl(cueKey) {
+      if (this._narratorBlobUrls.has(cueKey)) {
+        return this._narratorBlobUrls.get(cueKey);
+      }
+      const entry = this._narratorManifest[cueKey];
+      return (entry && entry.file) || `${NARRATOR_AUDIO_BASE}/${encodeURIComponent(cueKey)}.mp3`;
     }
 
     _bindSpeechVoices() {
@@ -231,7 +446,7 @@
       this._notify();
     }
 
-    stopNarrator() {
+    stopNarrator({ clearQueue = true, reason = "explicit" } = {}) {
       if (this._speakDelayTimer) {
         clearTimeout(this._speakDelayTimer);
         this._speakDelayTimer = null;
@@ -240,6 +455,33 @@
         clearTimeout(this._speakWatchdog);
         this._speakWatchdog = null;
       }
+      if (this._narratorCueWatchdog) {
+        clearTimeout(this._narratorCueWatchdog);
+        this._narratorCueWatchdog = null;
+      }
+      if (this._narratorNextTimer) {
+        clearTimeout(this._narratorNextTimer);
+        this._narratorNextTimer = null;
+      }
+      if (clearQueue) {
+        this._narratorQueue = [];
+      }
+      if (this._currentNarratorAudio) {
+        const cur = this._currentNarratorAudio;
+        const wasEnded = Boolean(cur.ended);
+        cur.onended = null;
+        cur.onerror = null;
+        try {
+          cur.pause();
+          cur.currentTime = 0;
+        } catch (_e) {}
+        if (!wasEnded && reason === "interrupt") {
+          this._narratorStats.interruptedCount += 1;
+        }
+        this._currentNarratorAudio = null;
+      }
+      this._currentNarratorItem = null;
+      this._narratorPlaying = false;
       this._activeUtterance = null;
       try {
         if (this.isSpeechSupported() && typeof window.speechSynthesis.cancel === "function") {
@@ -250,33 +492,267 @@
     }
 
     /**
-     * فك قفل محرك النطق العربي (speechSynthesis) داخل نقرة المستخدم مباشرة (User Gesture)
-     * - ضروري في Chrome / Edge / Safari / متصفحات التلفزيون حتى لا يُحظر النطق التلقائي لاحقاً
+     * فك قفل تشغيل ملفات الـ MP3 وWeb Audio داخل نقرة المستخدم مباشرة (User Gesture)
+     * - يشغّل test_voice.mp3 مباشرة عند أول ضغط على «🔊 تفعيل صوت الاستوديو»
      */
-    unlockSpeech({ greeting = "صوت الراوي جاهز" } = {}) {
-      if (!this.isSpeechSupported()) return false;
+    unlockSpeech({ playTestClip = true } = {}) {
       this._speechUnlocked = true;
+      this._htmlAudioUnlocked = true;
       if (this._muted || this._narratorMuted) return false;
-      return this.speakNarrator(greeting, {
+      if (!playTestClip) return true;
+      return this.playNarratorCue("test_voice", this._narratorManifest.test_voice.text, {
         speechKey: `unlock:${Date.now()}`,
-        force: true,
-        immediate: true
+        force: true
       });
     }
 
-    /** زر اختبار فوري للراوي على التلفزيون داخل نقرة المستخدم */
+    /** زر اختبار فوري للراوي على التلفزيون داخل نقرة المستخدم (يشغّل test_voice.mp3) */
     testNarrator() {
       this._muted = false;
       this._narratorMuted = false;
       this.unlock({ silent: true });
       this._speechUnlocked = true;
+      this._htmlAudioUnlocked = true;
       this._syncGain();
       this._notify();
-      return this.speakNarrator("مرحباً بكم في تعليلة تي في... صوت الراوي يعمل بنجاح!", {
+      // عند ضغط المستخدم الصريح على زر الاختبار نبدأ test_voice فوراً إذا لم يكن نفس المقطع قيد التشغيل
+      if (this._currentNarratorItem && this._currentNarratorItem.cueKey === "test_voice" && this._narratorPlaying) {
+        return true;
+      }
+      return this.playNarratorCue("test_voice", this._narratorManifest.test_voice.text, {
         speechKey: `test:${Date.now()}`,
-        force: true,
-        immediate: true
+        force: true
       });
+    }
+
+    /**
+     * تشغيل مقطع راوي احترافي (MP3) ضمن طابور غير قاطع (Non-Interrupting Queue)
+     * - ممنوع قطع المقطع الحالي في منتصفه عند وصول المقطع التالي؛ ينتظر انتهاءه عبر onended ثم يُشغّل التالي.
+     * - الحد الأقصى لطول الطابور المنتظر = 2 مع تجاهل التكرار لنفس (cueKey + speechKey).
+     * - في حالة فشل تحميل ملف MP3 فقط يتم الرجوع إلى speechSynthesis كـ Fallback احتياطي.
+     */
+    playNarratorCue(cueKey, fallbackText = "", { speechKey = "", force = false } = {}) {
+      const cleanKey = String(cueKey || "").trim();
+      const entry = cleanKey ? this._narratorManifest[cleanKey] : null;
+      const text = String(fallbackText || (entry && entry.text) || "").trim();
+
+      if (!cleanKey) {
+        if (text) return this.speakNarrator(text, { speechKey, force });
+        return false;
+      }
+
+      const sig = `${cleanKey}|${speechKey || cleanKey}`;
+      if (!force && sig === this._lastEnqueuedCueSig) {
+        return false;
+      }
+      this._lastEnqueuedCueSig = sig;
+
+      if (this._muted || this._narratorMuted) {
+        return false;
+      }
+
+      const item = {
+        cueKey: cleanKey,
+        speechKey: speechKey || sig,
+        sig,
+        fallbackText: text,
+        durationMs: this.getNarratorCueDurationMs(cleanKey)
+      };
+
+      // تجاهل التكرار إذا كان نفس المقطع يعمل حالياً أو موجوداً في الطابور
+      if (this._narratorPlaying && this._currentNarratorItem && this._currentNarratorItem.sig === sig && !force) {
+        return false;
+      }
+      if (this._narratorQueue.some((q) => q.sig === sig)) {
+        return false;
+      }
+
+      if (this._narratorPlaying) {
+        // ممنوع قطع المقطع الحالي: نضيفه للطابور (حد أقصى 2 عناصر منتظرة)
+        if (this._narratorQueue.length >= 2) {
+          this._narratorQueue[this._narratorQueue.length - 1] = item;
+        } else {
+          this._narratorQueue.push(item);
+        }
+        return true;
+      }
+
+      return this._startNarratorQueueItem(item);
+    }
+
+    _drainNarratorQueue() {
+      if (this._muted || this._narratorMuted) {
+        this._narratorQueue = [];
+        this._setSpeaking(false);
+        return;
+      }
+      if (this._narratorQueue.length === 0) {
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        this._setSpeaking(false);
+        return;
+      }
+      const nextItem = this._narratorQueue.shift();
+      if (!nextItem) {
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        this._setSpeaking(false);
+        return;
+      }
+      // إبقاء _narratorPlaying = true خلال فاصل الـ 120ms لمنع أي تداخل مع مقطع جديد يصل في هذه اللحظة
+      this._narratorPlaying = true;
+      this._currentNarratorItem = nextItem;
+      if (this._narratorNextTimer) {
+        clearTimeout(this._narratorNextTimer);
+        this._narratorNextTimer = null;
+      }
+      this._narratorNextTimer = setTimeout(() => {
+        this._narratorNextTimer = null;
+        if (this._muted || this._narratorMuted) {
+          this._narratorQueue = [];
+          this._narratorPlaying = false;
+          this._currentNarratorItem = null;
+          this._setSpeaking(false);
+          return;
+        }
+        this._startNarratorQueueItem(nextItem);
+      }, 120);
+    }
+
+    _startNarratorQueueItem(item) {
+      if (!item || this._muted || this._narratorMuted) {
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        this._setSpeaking(false);
+        return false;
+      }
+
+      if (this._narratorCueWatchdog) {
+        clearTimeout(this._narratorCueWatchdog);
+        this._narratorCueWatchdog = null;
+      }
+
+      const audio = this._ensureNarratorPlayer();
+      if (!audio) {
+        return this._fallbackToSpeechForItem(item);
+      }
+
+      const playbackUrl = this._getCuePlaybackUrl(item.cueKey);
+      this._narratorPlaying = true;
+      this._currentNarratorAudio = audio;
+      this._currentNarratorItem = item;
+      this._narratorStats.playedCount += 1;
+      const startedAt = Date.now();
+      let settled = false;
+
+      const finishItem = ({ completed = true, usedFallback = false } = {}) => {
+        if (settled) return;
+        settled = true;
+        if (this._narratorCueWatchdog) {
+          clearTimeout(this._narratorCueWatchdog);
+          this._narratorCueWatchdog = null;
+        }
+        audio.onended = null;
+        audio.onerror = null;
+        if (this._currentNarratorAudio === audio) {
+          this._currentNarratorAudio = null;
+        }
+        this._currentNarratorItem = null;
+        this._narratorPlaying = false;
+
+        if (completed) {
+          this._narratorStats.completedCount += 1;
+        }
+        this._narratorStats.history.push({
+          cueKey: item.cueKey,
+          completed,
+          usedFallback,
+          elapsedMs: Date.now() - startedAt
+        });
+        if (this._narratorStats.history.length > 40) {
+          this._narratorStats.history.shift();
+        }
+
+        if (usedFallback) {
+          this._fallbackToSpeechForItem(item);
+          return;
+        }
+        this._drainNarratorQueue();
+      };
+
+      try {
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.dataset.cueKey = item.cueKey;
+        if (audio.src !== playbackUrl) {
+          audio.src = playbackUrl;
+        } else {
+          audio.currentTime = 0;
+        }
+      } catch (_e) {}
+      audio.muted = false;
+      audio.volume = 1;
+
+      audio.onended = () => finishItem({ completed: true });
+      audio.onerror = () => finishItem({ completed: false, usedFallback: true });
+
+      this._setSpeaking(true);
+
+      const watchdogMs = Math.max(4000, (Number(item.durationMs) || 8000) + 4500);
+      this._narratorCueWatchdog = setTimeout(() => {
+        finishItem({ completed: true });
+      }, watchdogMs);
+
+      try {
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise
+            .then(() => {
+              this._htmlAudioUnlocked = true;
+              if (!this._unlocked) {
+                this._unlocked = true;
+                this._notify();
+              }
+            })
+            .catch((err) => {
+              const name = String((err && err.name) || "");
+              if (name === "NotAllowedError") {
+                // المتصفح حظر التشغيل التلقائي قبل نقرة المستخدم — نُبقي زر تفعيل الصوت ظاهراً دون أخطاء
+                finishItem({ completed: false, usedFallback: false });
+              } else {
+                finishItem({ completed: false, usedFallback: true });
+              }
+            });
+        }
+      } catch (_err) {
+        finishItem({ completed: false, usedFallback: true });
+      }
+      return true;
+    }
+
+    _fallbackToSpeechForItem(item) {
+      this._narratorStats.fallbackSpeechCount += 1;
+      if (!item || !item.fallbackText) {
+        this._drainNarratorQueue();
+        return false;
+      }
+      this._narratorPlaying = true;
+      this._currentNarratorItem = item;
+      const done = () => {
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        this._drainNarratorQueue();
+      };
+      const started = this.speakNarrator(item.fallbackText, {
+        speechKey: `${item.speechKey}:fb`,
+        force: true,
+        onComplete: done
+      });
+      if (!started) {
+        setTimeout(done, 1500);
+      }
+      return started;
     }
 
     /**
@@ -286,9 +762,12 @@
      * - لا يُلغي النطق أبداً إذا كانت قائمة getVoices() فارغة، بل يضبط lang = "ar-SA" ليستخدم المتصفح الصوت الافتراضي/السحابي.
      * - يفحص speechSynthesis.paused وينفذ resume() قبل النطق.
      */
-    speakNarrator(text, { speechKey = "", force = false, immediate = false } = {}) {
+    speakNarrator(text, { speechKey = "", force = false, immediate = false, onComplete = null } = {}) {
       const clean = String(text || "").replace(/\s+/g, " ").trim();
-      if (!clean) return false;
+      if (!clean) {
+        if (typeof onComplete === "function") onComplete();
+        return false;
+      }
 
       const key = String(speechKey || clean);
       if (!force && key === this._lastSpokenKey) return false;
@@ -309,11 +788,12 @@
       }
 
       if (!this.isSpeechSupported()) {
-        this.playNarratorCue();
+        this.playNarratorChime();
         this._setSpeaking(true);
         this._speakWatchdog = setTimeout(() => {
           this._speakWatchdog = null;
           this._setSpeaking(false);
+          if (typeof onComplete === "function") onComplete();
         }, 2100);
         return false;
       }
@@ -324,6 +804,7 @@
       const dispatchUtterance = () => {
         if (this._muted || this._narratorMuted) {
           this._setSpeaking(false);
+          if (typeof onComplete === "function") onComplete();
           return false;
         }
         try {
@@ -352,7 +833,10 @@
             this._utterancePool.shift();
           }
 
+          let released = false;
           const releaseUtterance = () => {
+            if (released) return;
+            released = true;
             if (this._speakWatchdog) {
               clearTimeout(this._speakWatchdog);
               this._speakWatchdog = null;
@@ -363,6 +847,7 @@
             }
             const idx = this._utterancePool.indexOf(utt);
             if (idx >= 0) this._utterancePool.splice(idx, 1);
+            if (typeof onComplete === "function") onComplete();
           };
 
           this._setSpeaking(true);
@@ -383,21 +868,20 @@
           this._speakWatchdog = setTimeout(releaseUtterance, maxMs);
           return true;
         } catch (_err) {
-          this.playNarratorCue();
+          this.playNarratorChime();
           this._setSpeaking(false);
+          if (typeof onComplete === "function") onComplete();
           return false;
         }
       };
 
       if (immediate) {
-        // داخل نقرة المستخدم مباشرة (User Gesture): ننطق في نفس الـ tick لفك قفل Autoplay
         try {
           if (hadActiveSpeech) synth.cancel();
         } catch (_e) {}
         return dispatchUtterance();
       }
 
-      // خارج نقرة المستخدم: ننفذ cancel() ثم ننتظر 80ms لتفادي خطأ Chrome الشهير في إسقاط speak() الفوري بعد cancel()
       try {
         synth.cancel();
       } catch (_e) {}
@@ -408,8 +892,8 @@
       return true;
     }
 
-    /** نغمة راوي خفيفة وأنيقة عند الانتقال بين أدوار الليل أو كبديل صامت عند غياب الصوت العربي */
-    playNarratorCue() {
+    /** نغمة راوي خفيفة وأنيقة كبديل عند الحاجة */
+    playNarratorChime() {
       if (!this._canPlay()) return;
       this._tone({ freq: 329.63, freqEnd: 293.66, duration: 0.24, type: "sine", vol: 0.14, delay: 0 });
       this._tone({ freq: 440.0, freqEnd: 392.0, duration: 0.3, type: "triangle", vol: 0.11, delay: 0.1 });
@@ -601,7 +1085,7 @@
       if (type === "morning") return this.playMorningDawn();
       if (type === "vote-reveal") return this.playVoteReveal();
       if (type === "defense") return this.playDefenseGavel();
-      if (type === "narrator-cue") return this.playNarratorCue();
+      if (type === "narrator-cue") return this.playNarratorChime();
       return false;
     }
   }

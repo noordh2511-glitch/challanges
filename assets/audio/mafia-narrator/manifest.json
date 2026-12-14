@@ -1,0 +1,92 @@
+{
+  "test_voice": {
+    "file": "/assets/audio/mafia-narrator/test_voice.mp3",
+    "durationMs": 7512,
+    "text": "صوت الراوي جاهز، استعدوا لسهرة المافيا في تعليلة."
+  },
+  "night_intro": {
+    "file": "/assets/audio/mafia-narrator/night_intro.mp3",
+    "durationMs": 6240,
+    "text": "حلّ الليل على المدينة... الجميع يغلق عينيه الآن."
+  },
+  "mafia_wake_r1": {
+    "file": "/assets/audio/mafia-narrator/mafia_wake_r1.mp3",
+    "durationMs": 7800,
+    "text": "المافيا يصحون الآن للتعارف فقط... لا اغتيال في الليلة الأولى."
+  },
+  "mafia_done_r1": {
+    "file": "/assets/audio/mafia-narrator/mafia_done_r1.mp3",
+    "durationMs": 4416,
+    "text": "تم التعارف... المافيا يرجعون للنوم."
+  },
+  "mafia_wake": {
+    "file": "/assets/audio/mafia-narrator/mafia_wake.mp3",
+    "durationMs": 6144,
+    "text": "المافيا يصحون الآن... اختاروا ضحيتكم بهدوء."
+  },
+  "mafia_done": {
+    "file": "/assets/audio/mafia-narrator/mafia_done.mp3",
+    "durationMs": 5352,
+    "text": "تم الاغتيال... المافيا يرجعون للنوم."
+  },
+  "silencer_wake": {
+    "file": "/assets/audio/mafia-narrator/silencer_wake.mp3",
+    "durationMs": 5496,
+    "text": "المُسكّت يصحو الآن... اختر من ستُسكِته في النهار."
+  },
+  "silencer_done": {
+    "file": "/assets/audio/mafia-narrator/silencer_done.mp3",
+    "durationMs": 5064,
+    "text": "تم التسكيت... المُسكّت يرجع للنوم."
+  },
+  "doctor_wake": {
+    "file": "/assets/audio/mafia-narrator/doctor_wake.mp3",
+    "durationMs": 5472,
+    "text": "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة."
+  },
+  "doctor_done": {
+    "file": "/assets/audio/mafia-narrator/doctor_done.mp3",
+    "durationMs": 4776,
+    "text": "تمت الحماية... الطبيب يرجع للنوم."
+  },
+  "detective_wake": {
+    "file": "/assets/audio/mafia-narrator/detective_wake.mp3",
+    "durationMs": 6192,
+    "text": "المحقق يصحو الآن... اختر لاعباً للتحقق منه."
+  },
+  "detective_done": {
+    "file": "/assets/audio/mafia-narrator/detective_done.mp3",
+    "durationMs": 5568,
+    "text": "تم التحقق... المحقق يرجع للنوم."
+  },
+  "night_awaiting_host": {
+    "file": "/assets/audio/mafia-narrator/night_awaiting_host.mp3",
+    "durationMs": 6576,
+    "text": "انتهت جميع أدوار الليل... بانتظار المُقدّم لتأكيد بداية النهار."
+  },
+  "morning_peaceful_r1": {
+    "file": "/assets/audio/mafia-narrator/morning_peaceful_r1.mp3",
+    "durationMs": 10848,
+    "text": "أشرق الصباح واستيقظت المدينة! الليلة الأولى هادئة، لا إقصاء في الجولة الأولى، ابدؤوا النقاش."
+  },
+  "morning_saved": {
+    "file": "/assets/audio/mafia-narrator/morning_saved.mp3",
+    "durationMs": 9840,
+    "text": "أشرق الصباح واستيقظت المدينة! نجح الطبيب في إنقاذ الضحية، لم يُقصَ أحد هذه الليلة."
+  },
+  "morning_eliminated": {
+    "file": "/assets/audio/mafia-narrator/morning_eliminated.mp3",
+    "durationMs": 8232,
+    "text": "أشرق الصباح واستيقظت المدينة! للأسف، تم اغتيال أحد اللاعبين هذه الليلة."
+  },
+  "day_defense": {
+    "file": "/assets/audio/mafia-narrator/day_defense.mp3",
+    "durationMs": 6048,
+    "text": "انتهى التصويت... حانت لحظة الدفاع عن النفس."
+  },
+  "revote_start": {
+    "file": "/assets/audio/mafia-narrator/revote_start.mp3",
+    "durationMs": 5568,
+    "text": "تم طلب إعادة التصويت... صوّتوا الآن من جديد."
+  }
+}

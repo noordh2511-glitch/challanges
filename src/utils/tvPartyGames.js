@@ -241,13 +241,34 @@
       this._nightStepTimer = null;
       this._nightStepTimerKey = "";
       this._nightWatchdogInterval = null;
+      this._nightStepTransitionBusy = false;
       this._lastResolvedKey = "";
+      // توقيتات مضبوطة على المدد الدقيقة لملفات MP3 في /assets/audio/mafia-narrator/manifest.json لمنع تقطّع الراوي نهائياً
       this._timingConfig = {
-        introMs: 2500,
-        closingMs: 2000,
-        detectiveReadMs: 2500,
-        decoyMinMs: 4200,
-        decoyMaxMs: 5600
+        introMs: 6800,
+        closingPadMs: 550,
+        decoyExtraMs: 2500,
+        detectiveReadMs: 2800
+      };
+      this._cueDurationsMs = {
+        test_voice: 7512,
+        night_intro: 6240,
+        mafia_wake_r1: 7800,
+        mafia_done_r1: 4416,
+        mafia_wake: 6144,
+        mafia_done: 5352,
+        silencer_wake: 5496,
+        silencer_done: 5064,
+        doctor_wake: 5472,
+        doctor_done: 4776,
+        detective_wake: 6192,
+        detective_done: 5568,
+        night_awaiting_host: 6576,
+        morning_peaceful_r1: 10848,
+        morning_saved: 9840,
+        morning_eliminated: 8232,
+        day_defense: 6048,
+        revote_start: 5568
       };
     }
 
@@ -301,11 +322,12 @@
           return;
         }
 
-        // 2) إذا بقي على night_intro أكثر من 3 ثوانٍ -> انتقال فوري لـ mafia_turn
+        // 2) إذا بقي على night_intro بعد انتهاء مدته الصوتية (6800ms + هامش أمان) -> انتقال فوري لـ mafia_turn
         if (step === "night_intro") {
+          const introDur = Math.max(800, Number(this._timingConfig.introMs) || 6800);
           const startedAt = Number(pub.nightStepStartedAtServer || pub.updatedAt) || 0;
-          const endsAt = Number(pub.nightStepEndsAtServer) || (startedAt ? startedAt + 2500 : 0);
-          if ((endsAt > 0 && now >= endsAt + 400) || (startedAt > 0 && now - startedAt >= 3000)) {
+          const endsAt = Number(pub.nightStepEndsAtServer) || (startedAt ? startedAt + introDur : 0);
+          if ((endsAt > 0 && now >= endsAt + 600) || (startedAt > 0 && now - startedAt >= introDur + 800)) {
             this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum }).catch(() => {});
           }
           return;
@@ -410,67 +432,84 @@
 
     _getNightStepMeta(step, nightNumber, stage = "active") {
       const isRoundOne = Number(nightNumber) === 1;
+      const durs = this._cueDurationsMs || {};
       if (step === "night_intro") {
         return {
           character: "narrator",
           label: "حلّ الليل على المدينة",
-          caption: "حلّ الليل على المدينة... الجميع يغلق عينيه",
+          caption: "حلّ الليل على المدينة... الجميع يغلق عينيه الآن.",
+          cueKey: "night_intro",
+          durationMs: durs.night_intro || 6240,
           sfxType: "night"
         };
       }
       if (step === "mafia_turn") {
+        const cueKey = stage === "closing" ? (isRoundOne ? "mafia_done_r1" : "mafia_done") : isRoundOne ? "mafia_wake_r1" : "mafia_wake";
         return {
           character: "mafia",
           label: "دور المافيا",
           caption:
             stage === "closing"
               ? isRoundOne
-                ? "تم التعارف... المافيا يرجعون للنوم"
-                : "تم الاغتيال... المافيا يرجعون للنوم"
+                ? "تم التعارف... المافيا يرجعون للنوم."
+                : "تم الاغتيال... المافيا يرجعون للنوم."
               : isRoundOne
-                ? "المافيا يصحون الآن للتعارف فقط... لا اغتيال في الليلة الأولى"
-                : "المافيا يصحون الآن... اختاروا ضحيتكم",
-          sfxType: "narrator-cue"
+                ? "المافيا يصحون الآن للتعارف فقط... لا اغتيال في الليلة الأولى."
+                : "المافيا يصحون الآن... اختاروا ضحيتكم بهدوء.",
+          cueKey,
+          durationMs: durs[cueKey] || 6000,
+          sfxType: null
         };
       }
       if (step === "silencer_turn") {
+        const cueKey = stage === "closing" ? "silencer_done" : "silencer_wake";
         return {
           character: "silencer",
           label: "دور المُسكّت",
           caption:
             stage === "closing"
-              ? "تم التسكيت... المُسكّت يرجع للنوم"
-              : "المُسكّت يصحو الآن... اختر من ستُسكِته غداً",
-          sfxType: "narrator-cue"
+              ? "تم التسكيت... المُسكّت يرجع للنوم."
+              : "المُسكّت يصحو الآن... اختر من ستُسكِته في النهار.",
+          cueKey,
+          durationMs: durs[cueKey] || 5400,
+          sfxType: null
         };
       }
       if (step === "doctor_turn") {
+        const cueKey = stage === "closing" ? "doctor_done" : "doctor_wake";
         return {
           character: "doctor",
           label: "دور الطبيب",
           caption:
             stage === "closing"
-              ? "تمت الحماية... الطبيب يرجع للنوم"
-              : "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة",
-          sfxType: "narrator-cue"
+              ? "تمت الحماية... الطبيب يرجع للنوم."
+              : "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة.",
+          cueKey,
+          durationMs: durs[cueKey] || 5200,
+          sfxType: null
         };
       }
       if (step === "detective_turn") {
+        const cueKey = stage === "closing" ? "detective_done" : "detective_wake";
         return {
           character: "detective",
           label: "دور المحقق",
           caption:
             stage === "closing"
-              ? "تم التحقق... المحقق يرجع للنوم"
-              : "المحقق يصحو الآن... اختر لاعباً للتحقق منه",
-          sfxType: "narrator-cue"
+              ? "تم التحقق... المحقق يرجع للنوم."
+              : "المحقق يصحو الآن... اختر لاعباً للتحقق منه.",
+          cueKey,
+          durationMs: durs[cueKey] || 5800,
+          sfxType: null
         };
       }
       return {
         character: "narrator",
         label: "انتهت أدوار الليل",
-        caption: "انتهت جميع أدوار الليل... بانتظار المُقدّم لتأكيد انتهاء الليل وبدء النقاش النهاري",
-        sfxType: "narrator-cue"
+        caption: "انتهت جميع أدوار الليل... بانتظار المُقدّم لتأكيد بداية النهار.",
+        cueKey: "night_awaiting_host",
+        durationMs: durs.night_awaiting_host || 6576,
+        sfxType: null
       };
     }
 
@@ -908,6 +947,7 @@
         nightStepActionPhase: null,
         nightStepEndsAtServer: null,
         narratorCharacter: "narrator",
+        narratorCueKey: null,
         narratorCaption: null,
         narratorSpeechKey: null,
         categoryName: `المافيا (${summaryParts.join(" • ")})`,
@@ -974,7 +1014,7 @@
       }
 
       const order = this._buildMafiaNightStepOrder(roleMap, nightNumber);
-      const introMs = Math.max(400, Number(this._timingConfig.introMs) || 2500);
+      const introMs = Math.max(800, Number(this._timingConfig.introMs) || 6800);
       const meta = this._getNightStepMeta("night_intro", nightNumber, "active");
       const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
 
@@ -1004,6 +1044,7 @@
         nightStepStartedAtServer: now,
         nightStepEndsAtServer: now + introMs,
         narratorCharacter: meta.character,
+        narratorCueKey: meta.cueKey,
         narratorCaption: meta.caption,
         narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:night_intro:active:${nextSeq}`,
         silencedPlayerId: null,
@@ -1028,7 +1069,7 @@
 
     async _enterMafiaNightStep(stepIndex, { forcedOrder = null, forcedNightNum = null } = {}) {
       const sync = window.TaaleelahTvRoomSync;
-      if (!sync || !sync._isCurrentHost()) return false;
+      if (!sync || !sync._isCurrentHost() || this._nightStepTransitionBusy) return false;
       const pg = sync.getHostPartyBundle();
       if (!pg.public || pg.public.gameType !== "mafia" || pg.public.phase !== "night") return false;
 
@@ -1045,58 +1086,77 @@
       const step = order[safeIdx] || "night_awaiting_host";
       const isAwaitingHost = step === "night_awaiting_host";
       const stage = isAwaitingHost ? "waiting_host" : "active";
-      const meta = this._getNightStepMeta(step, nightNumber, stage);
-      const actionPhase = this._getNightStepActionPhase(nightNumber, step);
-      const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : [];
-      const expectedIds = isAwaitingHost
-        ? []
-        : this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNumber);
-      const isDecoy = !isAwaitingHost && step !== "night_intro" && expectedIds.length === 0;
 
-      const now = sync.getServerNow();
-      let endsAtServer = null;
-      let decoyDelayMs = 0;
-      if (isDecoy) {
-        const minMs = Math.max(500, Number(this._timingConfig.decoyMinMs) || 4200);
-        const maxMs = Math.max(minMs, Number(this._timingConfig.decoyMaxMs) || 5600);
-        decoyDelayMs = minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
-        endsAtServer = now + decoyDelayMs;
+      // منع دخول نفس الخطوة والمرحلة مرتين (يمنع تكرار تشغيل مقطع الراوي أبداً!)
+      if (
+        Number(pg.public.nightNumber) === nightNumber &&
+        pg.public.nightStep === step &&
+        pg.public.nightStepStage === stage
+      ) {
+        return false;
       }
 
-      const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
-      this._clearNightStepTimer();
+      this._nightStepTransitionBusy = true;
+      try {
+        const meta = this._getNightStepMeta(step, nightNumber, stage);
+        const actionPhase = this._getNightStepActionPhase(nightNumber, step);
+        const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : [];
+        const expectedIds = isAwaitingHost
+          ? []
+          : this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNumber);
+        const isDecoy = !isAwaitingHost && step !== "night_intro" && expectedIds.length === 0;
 
-      await sync.updatePartyPublic({
-        nightStep: step,
-        nightStepStage: stage,
-        nightStepOrder: order,
-        nightStepIndex: safeIdx,
-        nightStepSeq: nextSeq,
-        nightStepLabel: meta.label,
-        nightStepActionPhase: actionPhase,
-        nightStepEndsAtServer: endsAtServer,
-        narratorCharacter: meta.character,
-        narratorCaption: meta.caption,
-        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:${stage}:${nextSeq}`,
-        sfx: { type: meta.sfxType || "narrator-cue", ts: now },
-        updatedAt: now
-      });
+        const now = sync.getServerNow();
+        let endsAtServer = null;
+        let decoyDelayMs = 0;
+        if (isDecoy) {
+          const extraMs = Math.max(400, Number(this._timingConfig.decoyExtraMs) || 2500);
+          decoyDelayMs = (Number(meta.durationMs) || 5500) + extraMs;
+          endsAtServer = now + decoyDelayMs;
+        }
 
-      if (isDecoy && decoyDelayMs > 0) {
-        // دور وهمي لحماية سرّ خروج صاحب الدور (Anti-Leak Decoy Turn)
-        this._scheduleNightStep(
-          this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "active", nextSeq, "decoy"),
-          decoyDelayMs,
-          () => this._completeCurrentMafiaNightStep({ reason: "decoy" })
-        );
+        const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
+        this._clearNightStepTimer();
+
+        const stepPatch = {
+          nightStep: step,
+          nightStepStage: stage,
+          nightStepOrder: order,
+          nightStepIndex: safeIdx,
+          nightStepSeq: nextSeq,
+          nightStepLabel: meta.label,
+          nightStepActionPhase: actionPhase,
+          nightStepStartedAtServer: now,
+          nightStepEndsAtServer: endsAtServer,
+          narratorCharacter: meta.character,
+          narratorCueKey: meta.cueKey || null,
+          narratorCaption: meta.caption,
+          narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:${stage}:${nextSeq}`,
+          updatedAt: now
+        };
+        if (meta.sfxType) {
+          stepPatch.sfx = { type: meta.sfxType, ts: now };
+        }
+        await sync.updatePartyPublic(stepPatch);
+
+        if (isDecoy && decoyDelayMs > 0) {
+          // دور وهمي لحماية سرّ خروج صاحب الدور (Anti-Leak Decoy Turn)
+          this._scheduleNightStep(
+            this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "active", nextSeq, "decoy"),
+            decoyDelayMs,
+            () => this._completeCurrentMafiaNightStep({ reason: "decoy" })
+          );
+        }
+
+        return true;
+      } finally {
+        this._nightStepTransitionBusy = false;
       }
-
-      return true;
     }
 
     async _completeCurrentMafiaNightStep({ reason = "done" } = {}) {
       const sync = window.TaaleelahTvRoomSync;
-      if (!sync || !sync._isCurrentHost()) return false;
+      if (!sync || !sync._isCurrentHost() || this._nightStepTransitionBusy) return false;
       const pg = sync.getHostPartyBundle();
       if (!pg.public || pg.public.gameType !== "mafia" || pg.public.phase !== "night") return false;
 
@@ -1116,33 +1176,48 @@
         return this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNumber });
       }
 
-      const closingMs = Math.max(300, Number(this._timingConfig.closingMs) || 2000);
-      const meta = this._getNightStepMeta(step, nightNumber, "closing");
-      const now = sync.getServerNow();
-      const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
+      this._nightStepTransitionBusy = true;
+      try {
+        const wakeMeta = this._getNightStepMeta(step, nightNumber, "active");
+        const meta = this._getNightStepMeta(step, nightNumber, "closing");
+        const padMs = Math.max(200, Number(this._timingConfig.closingPadMs) || 550);
+        const now = sync.getServerNow();
+        // إذا أتم اللاعبون إجراءهم سريعاً قبل انتهاء مقطع النداء الصوتي (wake)، نضيف المتبقي من النداء لمدة الإغلاق
+        // حتى يكتمل مقطع النداء ثم مقطع الإغلاق بالكامل بدون أي تخطّي أو تقطيع!
+        const stepStartedAt = Number(pg.public.nightStepStartedAtServer) || 0;
+        const wakeRemainingMs =
+          stepStartedAt > 0 && reason !== "host_skip"
+            ? Math.max(0, (Number(wakeMeta.durationMs) || 0) - (now - stepStartedAt))
+            : 0;
+        const closingMs = wakeRemainingMs + (Number(meta.durationMs) || 5000) + padMs;
+        const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
 
-      this._clearNightStepTimer();
-      await sync.updatePartyPublic({
-        nightStep: step,
-        nightStepStage: "closing",
-        nightStepSeq: nextSeq,
-        nightStepLabel: meta.label,
-        nightStepActionPhase: null,
-        nightStepEndsAtServer: now + closingMs,
-        narratorCharacter: meta.character,
-        narratorCaption: meta.caption,
-        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:closing:${nextSeq}`,
-        sfx: { type: "narrator-cue", ts: now },
-        updatedAt: now
-      });
+        this._clearNightStepTimer();
+        await sync.updatePartyPublic({
+          nightStep: step,
+          nightStepStage: "closing",
+          nightStepSeq: nextSeq,
+          nightStepLabel: meta.label,
+          nightStepActionPhase: null,
+          nightStepStartedAtServer: now,
+          nightStepEndsAtServer: now + closingMs,
+          narratorCharacter: meta.character,
+          narratorCueKey: meta.cueKey || null,
+          narratorCaption: meta.caption,
+          narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:closing:${nextSeq}`,
+          updatedAt: now
+        });
 
-      this._scheduleNightStep(
-        this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "closing", nextSeq),
-        closingMs,
-        () => this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNumber })
-      );
+        this._scheduleNightStep(
+          this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "closing", nextSeq),
+          closingMs,
+          () => this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNumber })
+        );
 
-      return Boolean(reason);
+        return Boolean(reason);
+      } finally {
+        this._nightStepTransitionBusy = false;
+      }
     }
 
     async skipCurrentMafiaNightStep() {
@@ -1351,6 +1426,14 @@
       }
       const morningNarratorCaption = morningSpeechParts.join(" ");
 
+      const morningCueKey = isRoundOne
+        ? "morning_peaceful_r1"
+        : savedByDoctor
+          ? "morning_saved"
+          : eliminatedInfo
+            ? "morning_eliminated"
+            : null;
+
       await sync.updatePartyPublic({
         phase: "day_reveal",
         phaseDurationSec: 0,
@@ -1361,6 +1444,7 @@
         nightStepActionPhase: null,
         nightStepEndsAtServer: null,
         narratorCharacter: "narrator",
+        narratorCueKey: morningCueKey,
         narratorCaption: morningNarratorCaption,
         narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:day_reveal`,
         alivePlayerIds: nextAlive,
@@ -1388,6 +1472,7 @@
         phase: "day_discussion",
         phaseDurationSec: dur,
         phaseEndsAtServer: now + dur * 1000,
+        narratorCueKey: null,
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       });
@@ -1401,10 +1486,11 @@
       if (!pg.public || pg.public.gameType !== "mafia") return false;
       const dur = 45;
       const now = sync.getServerNow();
+      const nightNum = Number(pg.public.nightNumber) || 1;
       const nextRevoteCount = isRevote ? (Number(pg.public.revoteCount) || 0) + 1 : Number(pg.public.revoteCount) || 0;
 
       await sync.updatePartyHostPrivate({ revoteCount: nextRevoteCount });
-      await sync.updatePartyPublic({
+      const votePatch = {
         phase: "day_voting",
         revoteCount: nextRevoteCount,
         isRevote: Boolean(isRevote),
@@ -1412,9 +1498,16 @@
         phaseDurationSec: dur,
         phaseEndsAtServer: now + dur * 1000,
         votedPlayerIds: {},
+        narratorCueKey: isRevote && nextRevoteCount > 0 ? "revote_start" : null,
         sfx: { type: "vote-reveal", ts: now },
         updatedAt: now
-      });
+      };
+      if (isRevote && nextRevoteCount > 0) {
+        votePatch.narratorCharacter = "narrator";
+        votePatch.narratorCaption = "تم طلب إعادة التصويت... صوّتوا الآن من جديد.";
+        votePatch.narratorSpeechKey = `${pg.public.roundId}:n${nightNum}:r${nextRevoteCount}:revote_start`;
+      }
+      await sync.updatePartyPublic(votePatch);
       return true;
     }
 
@@ -1512,6 +1605,10 @@
         phaseDurationSec: defenseDur,
         phaseEndsAtServer: now + defenseDur * 1000,
         defenseState,
+        narratorCharacter: "narrator",
+        narratorCueKey: "day_defense",
+        narratorCaption: "انتهى التصويت... حانت لحظة الدفاع عن النفس.",
+        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:r${revoteCount}:day_defense`,
         revealBanner: {
           icon: "⚖️",
           title: isTie ? `تعادل في الاتهام: ${accusedNames}` : `الدفاع عن النفس: ${accusedNames}`,
@@ -2039,8 +2136,9 @@
         const stepKeyBase = this._makeNightStepTimerKey(pub.roundId, nightNum, step, stage, stepSeq);
 
         if (step === "night_intro") {
+          const introDur = Math.max(800, Number(this._timingConfig.introMs) || 6800);
           const startedAt = Number(pub.nightStepStartedAtServer || pub.updatedAt) || now;
-          const rem = Math.min(3000, Math.max(120, (Number(pub.nightStepEndsAtServer) || startedAt + 2500) - now));
+          const rem = Math.min(introDur + 400, Math.max(120, (Number(pub.nightStepEndsAtServer) || startedAt + introDur) - now));
           this._scheduleNightStep(stepKeyBase, rem, () =>
             this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum })
           );
@@ -2067,10 +2165,12 @@
           const expectedIds = this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNum);
           if (expectedIds.length === 0) {
             // دور وهمي لحماية سر خروج صاحب الدور (Anti-Leak Decoy Turn)
+            const wakeMeta = this._getNightStepMeta(step, nightNum, "active");
+            const fallbackDecoy = (Number(wakeMeta.durationMs) || 5500) + Math.max(400, Number(this._timingConfig.decoyExtraMs) || 2500);
             const rem =
               Number(pub.nightStepEndsAtServer) > 0
                 ? Math.max(150, Number(pub.nightStepEndsAtServer) - now)
-                : Math.max(500, Number(this._timingConfig.decoyMinMs) || 4200);
+                : fallbackDecoy;
             this._scheduleNightStep(
               this._makeNightStepTimerKey(pub.roundId, nightNum, step, "active", stepSeq, "decoy"),
               rem,
