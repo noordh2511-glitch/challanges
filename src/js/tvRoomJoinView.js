@@ -36,6 +36,7 @@
       this.formCode = "";
       this.formName = "";
       this.formTeam = "A";
+      this.formRole = "player"; // "player" | "audience"
       this.busy = false;
       this.errorMsg = "";
       this.statusBanner = "";
@@ -47,9 +48,18 @@
       this.playerId = "";
       this.playerName = "";
       this.playerTeam = "A";
+      this.playerRole = "player"; // "player" | "audience"
       this.connected = false;
       this.room = null;
       this.transport = "firebase";
+
+      // حالة التفاعلات الحية وبطاقة الستوري
+      this.reactionCooldownUntil = 0;
+      this._reactionCooldownTimer = null;
+      this.reactionToast = "";
+      this._recapDataUrl = "";
+      this._recapSig = "";
+      this.recapBusy = false;
 
       // اختيارات ريموت المُقدّم قبل بدء الجولة
       this.selectedGameId = "trivia";
@@ -124,7 +134,8 @@
       const saved = sync.loadPlayerSession();
       this.formCode = urlCode || (saved && saved.roomCode) || "";
       this.formName = (saved && saved.name) || this._getDefaultPlayerName();
-      this.formTeam = (saved && saved.team) || "A";
+      this.formRole = (saved && saved.role === "audience") ? "audience" : "player";
+      this.formTeam = this.formRole === "audience" ? "audience" : (saved && saved.team === "B" ? "B" : "A");
 
       this._render(true);
 
@@ -144,6 +155,10 @@
       if (this._winFlashTimer) {
         clearTimeout(this._winFlashTimer);
         this._winFlashTimer = null;
+      }
+      if (this._reactionCooldownTimer) {
+        clearTimeout(this._reactionCooldownTimer);
+        this._reactionCooldownTimer = null;
       }
       if (sync) sync.disconnect();
       this.joined = false;
@@ -194,6 +209,7 @@
           roomCode: saved.roomCode,
           name: saved.name,
           team: saved.team,
+          role: saved.role || "player",
           existingPlayerId: saved.playerId,
           isReconnect: true
         });
@@ -205,7 +221,7 @@
       }
     }
 
-    async _executeJoin({ roomCode, name, team, existingPlayerId = null, isReconnect = false }) {
+    async _executeJoin({ roomCode, name, team, role = "player", existingPlayerId = null, isReconnect = false }) {
       const sync = window.TaaleelahTvRoomSync;
       if (!sync) return;
 
@@ -218,6 +234,7 @@
           roomCode,
           name,
           team,
+          role,
           existingPlayerId,
           onRoomUpdate: (data, info) => this._handleRoomUpdate(data, info),
           onConnectionState: (isConn) => {
@@ -233,13 +250,16 @@
         this.playerId = res.playerId;
         this.playerName = res.name;
         this.playerTeam = res.team;
+        this.playerRole = res.role === "audience" ? "audience" : "player";
         this.transport = res.transport || "firebase";
         this._wasHost = Boolean(res.isHost);
         this.statusBanner = isReconnect
           ? `✅ تمت إعادة الاتصال بالغرفة ${res.roomCode} بنجاح!`
-          : res.isHost
-            ? "👑 تم تعيينك كمُقدّم الغرفة تلقائياً!"
-            : `✅ انضممت إلى الغرفة ${res.roomCode}!`;
+          : this.playerRole === "audience"
+            ? `👀 انضممت للغرفة ${res.roomCode} كجمهور — استمتع بالتفاعل المباشر!`
+            : res.isHost
+              ? "👑 تم تعيينك كمُقدّم الغرفة تلقائياً!"
+              : `✅ انضممت إلى الغرفة ${res.roomCode}!`;
 
         // تحديث الرابط إلى ?join=XXXX ليحافظ على Auto-Reconnect عند عمل Refresh
         try {
@@ -315,6 +335,160 @@
 
       this._render(false);
       this._syncTimerLoop();
+
+      if (meta.status === "ended") {
+        this._ensureRecapPreview();
+      } else {
+        this._recapDataUrl = "";
+        this._recapSig = "";
+      }
+    }
+
+    async _ensureRecapPreview() {
+      const gen = window.TaaleelahTvRecapCard;
+      if (!gen || !this.room || !this.room.meta || this.room.meta.status !== "ended") return;
+      const st = this.room.state || {};
+      const sig = `${this.roomCode}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(this.room.players || {}).length}|${st.updatedAt || 0}`;
+      if (sig === this._recapSig && this._recapDataUrl) return;
+      this._recapSig = sig;
+      try {
+        const { canvas } = await gen.generateStoryCanvas(this.room, this.roomCode);
+        this._recapDataUrl = canvas.toDataURL("image/png");
+        const img = document.getElementById("tvj-recap-preview-img");
+        if (img) {
+          img.src = this._recapDataUrl;
+          img.hidden = false;
+        }
+      } catch (_e) {}
+    }
+
+    async _handleSendReaction(content) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync) return;
+      const res = await sync.sendReaction(content);
+      if (!res.ok) {
+        if (res.reason === "rate_limited") {
+          this.reactionToast = "⏳ انتظر لحظة قبل إرسال تفاعل جديد";
+          this._render(true);
+        } else if (res.reason === "rules_not_published") {
+          this.reactionToast = "⚠️ يرجى نشر قواعد reactions المحدّثة في Firebase Console";
+          this._render(true);
+        }
+        return;
+      }
+      this.reactionCooldownUntil = Date.now() + (res.cooldownMs || 1600);
+      this.reactionToast = `✨ تم إرسال «${content}» إلى الشاشة!`;
+      this._render(true);
+      if (this._reactionCooldownTimer) clearTimeout(this._reactionCooldownTimer);
+      this._reactionCooldownTimer = setTimeout(() => {
+        this.reactionCooldownUntil = 0;
+        this.reactionToast = "";
+        this._reactionCooldownTimer = null;
+        this._render(true);
+      }, res.cooldownMs || 1600);
+    }
+
+    _renderReactionsBarHtml() {
+      const sync = window.TaaleelahTvRoomSync;
+      const list = (sync && sync.LIVE_REACTIONS) || [
+        { id: "fire", content: "🔥" },
+        { id: "laugh", content: "😂" },
+        { id: "clap", content: "👏" },
+        { id: "wow", content: "😮" },
+        { id: "kafo", content: "كفو!" },
+        { id: "yasater", content: "يا ساتر!" }
+      ];
+      const inCooldown = Date.now() < this.reactionCooldownUntil;
+      return `
+        <section class="tvj-card tvj-reactions-bar-card" aria-label="التفاعلات الحية على الشاشة">
+          <div class="tvj-reactions-head">
+            <span>🎉 تفاعل مباشر على الشاشة</span>
+            ${
+              this.reactionToast
+                ? `<span class="tvj-rx-feedback">${escapeHtml(this.reactionToast)}</span>`
+                : inCooldown
+                  ? `<span class="tvj-rx-feedback">⏳ لحظة...</span>`
+                  : `<span class="tvj-rx-hint">تظهر على التلفزيون فوراً</span>`
+            }
+          </div>
+          <div class="tvj-reactions-grid">
+            ${list
+              .map(
+                (r) => `
+              <button
+                type="button"
+                class="tvj-rx-btn${r.type === "phrase" ? " is-phrase" : ""}"
+                data-send-reaction="${escapeHtml(r.content)}"
+                ${inCooldown ? "disabled" : ""}
+                aria-label="إرسال تفاعل ${escapeHtml(r.label || r.content)}"
+              >
+                ${escapeHtml(r.content)}
+              </button>
+            `
+              )
+              .join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    _renderRecapSectionHtml({ isHost = false } = {}) {
+      const gen = window.TaaleelahTvRecapCard;
+      const summary = gen ? gen.computeRecapSummary(this.room, this.roomCode) : null;
+      return `
+        <section class="tvj-card tvj-recap-card">
+          <div class="tvj-recap-hero">
+            <span class="tvj-recap-trophy">🏆</span>
+            <h2 class="tvj-recap-title">${summary ? (summary.isDraw ? "تعادل مثير!" : `بطل السهرة: ${escapeHtml(summary.winnerTeamName)}`) : "انتهت الجولة!"}</h2>
+            <p class="tvj-recap-sub">بطاقة التتويج جاهزة بمقاس الستوري 9:16 لإنستغرام وتيك توك</p>
+          </div>
+
+          ${
+            summary
+              ? `
+                <div class="tvj-awards-list">
+                  ${summary.awards
+                    .map(
+                      (aw) => `
+                    <div class="tvj-award-item" style="--aw-accent:${escapeHtml(aw.accent)}">
+                      <span class="tvj-award-ico">${escapeHtml(aw.icon)}</span>
+                      <div class="tvj-award-copy">
+                        <span class="tvj-award-label">${escapeHtml(aw.title)}</span>
+                        <strong>${escapeHtml(aw.winner)}</strong>
+                        <small>${escapeHtml(aw.detail)}</small>
+                      </div>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+              `
+              : ""
+          }
+
+          <div class="tvj-recap-preview-wrap">
+            <img
+              id="tvj-recap-preview-img"
+              class="tvj-recap-preview-img"
+              alt="معاينة بطاقة التتويج 9:16"
+              src="${this._recapDataUrl || ""}"
+              ${this._recapDataUrl ? "" : "hidden"}
+            />
+          </div>
+
+          <button type="button" id="tvj-btn-share-recap" class="tvj-btn tvj-btn-primary tvj-btn-lg" ${this.recapBusy ? "disabled" : ""}>
+            ${this.recapBusy ? "⏳ جاري تجهيز البطاقة..." : "📸 تحميل / مشاركة الستوري"}
+          </button>
+
+          ${
+            isHost
+              ? `<button type="button" id="tvj-btn-back-lobby" class="tvj-btn tvj-btn-secondary">
+                  🔄 العودة للوبي وبدء جولة جديدة
+                </button>`
+              : ""
+          }
+        </section>
+      `;
     }
 
     _triggerWinnerFeedback() {
@@ -470,11 +644,11 @@
               </div>
 
               <div class="tvj-field">
-                <span class="tvj-field-label">🏆 اختر فريقك</span>
-                <div class="tvj-team-picker" role="radiogroup" aria-label="اختيار الفريق">
+                <span class="tvj-field-label">🏆 اختر فريقك أو وضع الجمهور</span>
+                <div class="tvj-team-picker" role="radiogroup" aria-label="اختيار الفريق أو الجمهور">
                   <button
                     type="button"
-                    class="tvj-team-opt is-team-a${this.formTeam === "A" ? " is-selected" : ""}"
+                    class="tvj-team-opt is-team-a${this.formRole === "player" && this.formTeam === "A" ? " is-selected" : ""}"
                     data-pick-team="A"
                     ${this.busy ? "disabled" : ""}
                   >
@@ -483,12 +657,22 @@
                   </button>
                   <button
                     type="button"
-                    class="tvj-team-opt is-team-b${this.formTeam === "B" ? " is-selected" : ""}"
+                    class="tvj-team-opt is-team-b${this.formRole === "player" && this.formTeam === "B" ? " is-selected" : ""}"
                     data-pick-team="B"
                     ${this.busy ? "disabled" : ""}
                   >
                     <span>🟠</span>
                     <strong>الفريق الثاني</strong>
+                  </button>
+                  <button
+                    type="button"
+                    id="tvj-pick-audience"
+                    class="tvj-team-opt is-audience${this.formRole === "audience" ? " is-selected" : ""}"
+                    data-pick-role="audience"
+                    ${this.busy ? "disabled" : ""}
+                  >
+                    <span>👀</span>
+                    <strong>انضم كـ جمهور (تفاعل فقط)</strong>
                   </button>
                 </div>
               </div>
@@ -789,7 +973,7 @@
                             🔄 إعادة التوقيت
                           </button>
                           <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
-                            ⏹️ إنهاء الجولة
+                            🏆 إنهاء وإعلان النتائج
                           </button>
                         </div>
                       </section>
@@ -798,16 +982,11 @@
 
                 ${
                   meta.status === "ended"
-                    ? `
-                      <section class="tvj-card tvj-ended-card">
-                        <h3>🏆 انتهت الجولة!</h3>
-                        <button type="button" id="tvj-btn-back-lobby" class="tvj-btn tvj-btn-secondary">
-                          🔄 العودة للوبي وبدء جولة جديدة
-                        </button>
-                      </section>
-                    `
+                    ? this._renderRecapSectionHtml({ isHost: true })
                     : ""
                 }
+
+                ${this._renderReactionsBarHtml()}
               `
           }
         </div>
@@ -831,10 +1010,15 @@
                     .map((p) => {
                       const isOnline = p.online !== false;
                       const isSelf = p.id === this.playerId;
+                      const isAud = p.role === "audience";
                       const isBlocked = Boolean(blocked[p.id]);
-                      const tLabel = p.team === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+                      const tLabel = isAud
+                        ? "👀 جمهور (تفاعل فقط)"
+                        : p.team === "B"
+                          ? `🟠 ${teamNames.B}`
+                          : `🔵 ${teamNames.A}`;
                       return `
-                        <div class="tvj-player-row${p.isHost ? " is-host-row" : ""}${!isOnline ? " is-offline" : ""}">
+                        <div class="tvj-player-row${p.isHost ? " is-host-row" : ""}${isAud ? " is-audience-row" : ""}${!isOnline ? " is-offline" : ""}">
                           <div class="tvj-player-info">
                             <span class="tvj-online-dot ${isOnline ? "is-on" : "is-off"}" aria-label="${isOnline ? "متصل" : "غير متصل"}"></span>
                             <div class="tvj-player-text">
@@ -848,7 +1032,7 @@
                             </div>
                           </div>
                           ${
-                            canTransfer && !p.isHost && isOnline
+                            canTransfer && !p.isHost && !isAud && isOnline
                               ? `<button type="button" class="tvj-btn tvj-btn-gold tvj-btn-compact" data-transfer-host="${escapeHtml(p.id)}">
                                   👑 نقل التقديم
                                 </button>`
@@ -979,20 +1163,128 @@
               `
           }
 
-          <!-- زر الجرس الضخم المتزامن عبر السيرفر -->
-          <section class="tvj-buzzer-stage">
-            <button
-              type="button"
-              id="tvj-buzzer-btn"
-              class="tvj-huge-buzzer ${buzzerStateClass}"
-              ${canBuzz ? "" : "disabled"}
-              aria-live="assertive"
-            >
-              <span class="tvj-buzzer-ico">${buzzerIcon}</span>
-              <strong class="tvj-buzzer-main">${escapeHtml(buzzerMainText)}</strong>
-              <span class="tvj-buzzer-sub">${escapeHtml(buzzerSubText)}</span>
+          ${
+            meta.status === "ended"
+              ? this._renderRecapSectionHtml({ isHost: false })
+              : `
+                <!-- زر الجرس الضخم المتزامن عبر السيرفر -->
+                <section class="tvj-buzzer-stage">
+                  <button
+                    type="button"
+                    id="tvj-buzzer-btn"
+                    class="tvj-huge-buzzer ${buzzerStateClass}"
+                    ${canBuzz ? "" : "disabled"}
+                    aria-live="assertive"
+                  >
+                    <span class="tvj-buzzer-ico">${buzzerIcon}</span>
+                    <strong class="tvj-buzzer-main">${escapeHtml(buzzerMainText)}</strong>
+                    <span class="tvj-buzzer-sub">${escapeHtml(buzzerSubText)}</span>
+                  </button>
+                </section>
+              `
+          }
+
+          ${this._renderReactionsBarHtml()}
+
+          ${this._renderPlayersRosterPanelHtml(players, buzzer, false)}
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       4) واجهة وضع الجمهور (Audience Mode — تفاعل فقط بدون جرس)
+       ========================================================= */
+    _renderAudienceViewHtml() {
+      const meta = (this.room && this.room.meta) || {};
+      const st = (this.room && this.room.state) || {};
+      const buzzer = (this.room && this.room.buzzer) || {};
+      const players = this._getPlayersList();
+      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const teamScores = st.teamScores || { A: 0, B: 0 };
+      const isPlaying = meta.status === "playing";
+      const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
+      const remSec = this._computeRemainingSec(timer);
+      const audienceCount = players.filter((p) => p.role === "audience" && p.online !== false).length;
+
+      return `
+        <div class="tvj-shell tvj-audience-shell">
+          <header class="tvj-topbar tvj-sticky-bar">
+            <div class="tvj-room-badges">
+              <span class="tvj-code-pill">📺 <strong>${escapeHtml(this.roomCode)}</strong></span>
+              <span class="tvj-role-pill is-audience">👀 جمهور • ${escapeHtml(this.playerName)}</span>
+              <span id="tvj-conn-pill" class="tvj-conn-pill ${this.connected ? "is-on" : "is-off"}">
+                ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال..."}
+              </span>
+            </div>
+            <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
+              خروج
             </button>
+          </header>
+
+          ${
+            this.statusBanner
+              ? `<div class="tvj-alert is-success" role="status">${escapeHtml(this.statusBanner)}</div>`
+              : ""
+          }
+
+          <!-- شريط النقاط والمؤقت -->
+          <section class="tvj-card tvj-player-scores">
+            <div class="tvj-pscore is-team-a">
+              <span>🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+              <strong>${Number(teamScores.A) || 0}</strong>
+            </div>
+            <div class="tvj-pscore-clock">
+              <span>⏱️</span>
+              <strong id="tvj-timer-clock" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatClock(remSec)}</strong>
+            </div>
+            <div class="tvj-pscore is-team-b">
+              <span>🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+              <strong>${Number(teamScores.B) || 0}</strong>
+            </div>
           </section>
+
+          <div class="tvj-audience-badge-bar">
+            <span>👥 أنت تشاهد في وضع الجمهور (${audienceCount} مشاهد) — تفاعل وشجّع الفرق!</span>
+          </div>
+
+          ${
+            meta.status === "ended"
+              ? this._renderRecapSectionHtml({ isHost: false })
+              : isPlaying && st.questionText
+                ? `
+                  <section class="tvj-card tvj-player-q-card">
+                    <div class="tvj-q-meta-row">
+                      <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+                      <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
+                    </div>
+                    <p class="tvj-q-text">${escapeHtml(st.questionText)}</p>
+                    ${
+                      buzzer.locked && buzzer.winnerName
+                        ? `<div class="tvj-reveal-chip is-buzz-info">🔔 صاحب الجرس الآن: <strong>${escapeHtml(buzzer.winnerName)}</strong></div>`
+                        : ""
+                    }
+                    ${
+                      st.showHint && st.hintText
+                        ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+                        : ""
+                    }
+                    ${
+                      st.showAnswer && st.answerText
+                        ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
+                        : ""
+                    }
+                  </section>
+                `
+                : `
+                  <section class="tvj-card tvj-wait-card">
+                    <div class="tvj-wait-ico">👀</div>
+                    <h2>وضع الجمهور المباشر</h2>
+                    <p>تابع السهرة مع الشلة وأرسل تفاعلاتك الحية لتظهر على شاشة التلفزيون!</p>
+                  </section>
+                `
+          }
+
+          ${this._renderReactionsBarHtml()}
 
           ${this._renderPlayersRosterPanelHtml(players, buzzer, false)}
         </div>
@@ -1005,6 +1297,8 @@
       let html = "";
       if (!this.joined) {
         html = this._renderJoinFormHtml();
+      } else if (this.playerRole === "audience") {
+        html = this._renderAudienceViewHtml();
       } else {
         const hostId = this.room && this.room.meta ? this.room.meta.hostId : "";
         const isHost = Boolean(hostId && hostId === this.playerId);
@@ -1045,7 +1339,16 @@
 
       this.root.querySelectorAll("[data-pick-team]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          this.formRole = "player";
           this.formTeam = btn.dataset.pickTeam === "B" ? "B" : "A";
+          this._render(true);
+        });
+      });
+
+      this.root.querySelectorAll("[data-pick-role]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.formRole = btn.dataset.pickRole === "audience" ? "audience" : "player";
+          if (this.formRole === "audience") this.formTeam = "audience";
           this._render(true);
         });
       });
@@ -1058,7 +1361,7 @@
           const name = String((nameInp && nameInp.value) || this.formName || "").trim();
           this.formCode = code;
           this.formName = name;
-          this._executeJoin({ roomCode: code, name, team: this.formTeam });
+          this._executeJoin({ roomCode: code, name, team: this.formTeam, role: this.formRole });
         });
       }
 
@@ -1179,7 +1482,37 @@
         });
       });
 
-      // 7) زر الجرس الضخم للاعب
+      // 7) أزرار التفاعلات الحية وزر تحميل/مشاركة بطاقة التتويج 9:16
+      this.root.querySelectorAll("[data-send-reaction]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const content = btn.dataset.sendReaction;
+          if (content) this._handleSendReaction(content);
+        });
+      });
+
+      const shareRecapBtn = document.getElementById("tvj-btn-share-recap");
+      if (shareRecapBtn) {
+        shareRecapBtn.addEventListener("click", async () => {
+          const gen = window.TaaleelahTvRecapCard;
+          if (!gen || this.recapBusy) return;
+          this.recapBusy = true;
+          this._render(true);
+          try {
+            const res = await gen.shareOrDownloadRecap(this.room, this.roomCode);
+            if (res && res.ok) {
+              this.statusBanner =
+                res.mode === "share"
+                  ? "📸 تمت مشاركة بطاقة الستوري بنجاح!"
+                  : `⬇️ تم تنزيل بطاقة الستوري (${res.filename})!`;
+            }
+          } finally {
+            this.recapBusy = false;
+            this._render(true);
+          }
+        });
+      }
+
+      // 8) زر الجرس الضخم للاعب
       const buzzerBtn = document.getElementById("tvj-buzzer-btn");
       if (buzzerBtn) {
         buzzerBtn.addEventListener("click", async () => {

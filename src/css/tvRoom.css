@@ -1542,3 +1542,531 @@
   gap: 6px;
   white-space: nowrap;
 }
+
+/* ============================================================================
+   3) المرحلة الثانية: وضع الجمهور، التفاعلات الحية 60fps، بطاقة 9:16، و D-Pad
+   ============================================================================ */
+
+/* خيار «انضم كـ جمهور» في شاشة الانضمام */
+.tvj-team-opt.is-audience {
+  grid-column: 1 / -1;
+  border-color: rgba(168, 85, 247, 0.42);
+  background: rgba(88, 28, 135, 0.22);
+  color: #f3e8ff;
+}
+
+.tvj-team-opt.is-audience.is-selected {
+  border-color: #c084fc;
+  background: rgba(147, 51, 234, 0.34);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.26);
+}
+
+.tvj-role-pill.is-audience {
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.6);
+  color: #f3e8ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvj-audience-badge-bar {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(147, 51, 234, 0.16);
+  border: 1px solid rgba(192, 132, 252, 0.42);
+  color: #e9d5ff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.tvj-player-row.is-audience-row {
+  border-color: rgba(192, 132, 252, 0.34);
+}
+
+.tvj-reveal-chip.is-buzz-info {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+/* شريط التفاعلات الحية على الجوال (6 أزرار RTL ≥ 48px) */
+.tvj-reactions-bar-card {
+  padding: 12px 14px;
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.tvj-reactions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.tvj-rx-hint {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.tvj-rx-feedback {
+  font-size: 0.76rem;
+  color: #6ee7b7;
+  font-weight: 800;
+}
+
+.tvj-reactions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tvj-rx-btn {
+  min-height: 48px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.9);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.12s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.tvj-rx-btn.is-phrase {
+  font-size: 0.9rem;
+  color: #fef08a;
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.tvj-rx-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.tvj-rx-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* بطاقة التتويج 9:16 على الجوال */
+.tvj-recap-card {
+  border: 2px solid rgba(251, 191, 36, 0.52);
+  background: linear-gradient(160deg, rgba(24, 34, 68, 0.96), rgba(8, 14, 32, 0.98));
+}
+
+.tvj-recap-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.tvj-recap-trophy {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.tvj-recap-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.tvj-recap-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.tvj-awards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tvj-award-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1.5px solid var(--aw-accent, rgba(251, 191, 36, 0.45));
+}
+
+.tvj-award-ico {
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.tvj-award-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tvj-award-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--aw-accent, #fde68a);
+}
+
+.tvj-award-copy strong {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.tvj-award-copy small {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.tvj-recap-preview-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.tvj-recap-preview-img {
+  width: min(220px, 68%);
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 18px;
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+/* ============================================================================
+   4) شاشة التلفزيون: الصوت + فقاعات التفاعلات 60fps + الجمهور + بطاقة التتويج + D-Pad
+   ============================================================================ */
+.ttv-stage-mount {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ttv-audience-pill {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  color: #e9d5ff;
+  font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ttv-audience-pill strong {
+  color: #ffffff;
+  margin-right: 4px;
+}
+
+.ttv-studio-unlock-btn {
+  padding: 10px 18px;
+  font-size: clamp(0.9rem, 1.08vw, 1.18rem);
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%) !important;
+  border-color: #fef08a !important;
+  color: #0b1228 !important;
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.45);
+}
+
+.ttv-room-player-chip.is-audience {
+  border-color: rgba(192, 132, 252, 0.55);
+  background: rgba(88, 28, 135, 0.22);
+}
+
+/* إطار تركيز ذهبي عالي التباين لريموت التلفزيون (D-Pad 10-Foot Focus) */
+.ttv-dpad-btn:focus-visible,
+.ttv-dpad-btn.tv-focus,
+.ttv-dpad-btn.is-tv-focused {
+  outline: 4px solid #fbbf24 !important;
+  outline-offset: 4px;
+  border-color: #fef08a !important;
+  box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.3), 0 0 30px rgba(251, 191, 36, 0.65) !important;
+  transform: scale(1.04);
+  z-index: 6;
+}
+
+/* طبقة فقاعات التفاعلات الحية على هامش الشاشة (لا تغطي نص السؤال) */
+.ttv-reactions-layer {
+  position: fixed;
+  left: 3%;
+  bottom: 7%;
+  width: clamp(190px, 16vw, 290px);
+  height: 62vh;
+  pointer-events: none;
+  z-index: 15500;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  overflow: visible;
+}
+
+.ttv-rx-bubble {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(10, 17, 36, 0.88);
+  border: 2px solid rgba(251, 191, 36, 0.62);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  color: #ffffff;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: ttvReactionFloat 3.4s cubic-bezier(0.22, 0.72, 0.35, 1) forwards;
+}
+
+.ttv-rx-bubble.is-audience {
+  border-color: rgba(192, 132, 252, 0.75);
+}
+
+.ttv-rx-bubble.is-phrase {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.92));
+  color: #0b1228;
+  border-color: #fef08a;
+}
+
+.ttv-rx-content {
+  font-size: clamp(1.3rem, 1.8vw, 2rem);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.ttv-rx-bubble.is-phrase .ttv-rx-content {
+  font-size: clamp(1.05rem, 1.35vw, 1.5rem);
+}
+
+.ttv-rx-sender {
+  font-size: clamp(0.75rem, 0.9vw, 1rem);
+  font-weight: 800;
+  opacity: 0.92;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes ttvReactionFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--rx-drift, 0px), 24px, 0) scale(0.78);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(var(--rx-drift, 0px), -20px, 0) scale(1.04);
+  }
+  78% {
+    opacity: 0.96;
+    transform: translate3d(calc(var(--rx-drift, 0px) * -0.5), -34vh, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -48vh, 0) scale(0.92);
+  }
+}
+
+/* مسرح التتويج وبطاقة 9:16 على شاشة التلفزيون */
+.ttv-room-recap-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: clamp(16px, 2.2vw, 34px);
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.ttv-recap-left-col,
+.ttv-recap-right-col {
+  border-radius: 26px;
+  padding: clamp(16px, 2.2vh, 30px) clamp(20px, 2.2vw, 32px);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(7, 13, 30, 0.96));
+  border: 2px solid rgba(251, 191, 36, 0.36);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(10px, 1.4vh, 18px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ttv-recap-podium-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ttv-recap-trophy-lg {
+  font-size: clamp(2.6rem, 4.2vw, 4.4rem);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ttv-recap-headline {
+  margin: 6px 0 0;
+  font-size: clamp(1.5rem, 2.6vw, 2.9rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ttv-recap-scores-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 20px);
+}
+
+.ttv-recap-awards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 16px);
+}
+
+.ttv-recap-award-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(10px, 1.2vh, 16px) clamp(12px, 1.2vw, 16px);
+  border-radius: 18px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 2px solid var(--aw-accent, rgba(251, 191, 36, 0.5));
+  min-width: 0;
+}
+
+.ttv-recap-award-ico {
+  font-size: clamp(1.5rem, 2vw, 2.2rem);
+  flex-shrink: 0;
+}
+
+.ttv-recap-award-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ttv-recap-award-lbl {
+  font-size: clamp(0.76rem, 0.9vw, 1rem);
+  font-weight: 800;
+  color: var(--aw-accent, #fde68a);
+}
+
+.ttv-recap-award-copy strong {
+  font-size: clamp(0.95rem, 1.25vw, 1.38rem);
+  font-weight: 900;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-recap-award-copy small {
+  font-size: clamp(0.72rem, 0.85vw, 0.95rem);
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-recap-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ttv-recap-right-col {
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-recap-story-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.ttv-recap-story-img {
+  max-height: 100%;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  border-radius: 18px;
+  border: 2px solid rgba(251, 191, 36, 0.6);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+}
+
+.ttv-recap-story-loading {
+  color: #fde68a;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.ttv-recap-mini-qr {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+}
+
+.ttv-recap-mini-qr-svg {
+  flex: 0 0 auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ttv-recap-mini-qr-svg svg {
+  display: block;
+  width: clamp(64px, 5.5vw, 92px);
+  height: clamp(64px, 5.5vw, 92px);
+}
+
+.ttv-recap-mini-qr-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ttv-recap-mini-qr-txt strong {
+  font-size: clamp(0.88rem, 1.05vw, 1.15rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-recap-mini-qr-txt span {
+  font-size: clamp(0.75rem, 0.88vw, 0.96rem);
+  color: #bae6fd;
+  font-weight: 700;
+}
+

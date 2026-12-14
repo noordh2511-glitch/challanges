@@ -179,6 +179,13 @@
       this.tvRoomTransport = "firebase";
       this._lastTvRoomBuzzTs = 0;
       this._lastTvRoomSfxTs = 0;
+      this._tvRoomLastTickSec = null;
+      this._seenReactionIds = new Set();
+      this._stageMountEl = null;
+      this._reactionsLayerEl = null;
+      this._tvRecapDataUrl = "";
+      this._tvRecapSig = "";
+      this._audioStateUnsub = null;
       this.connected = false;
       this.loading = true;
       this.errorMessage = "";
@@ -256,11 +263,17 @@
       }
 
       this._bindGlobalDpad();
+      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.onStateChange === "function") {
+        this._audioStateUnsub = window.TaaleelahTvAudio.onStateChange(() => {
+          this._render();
+        });
+      }
       window.addEventListener("pagehide", () => {
         this._stopTimerLoop();
         this._stopMafiaNightCycle();
         this._stopNarratorSpeech();
         this._destroyTriviaVideoPlayer();
+        if (this._audioStateUnsub) this._audioStateUnsub();
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
         if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
       });
@@ -351,6 +364,9 @@
 
       // مزامنة كتم/تشغيل صوت شاشة التلفزيون من ريموت المُقدّم لحظياً
       const nextSoundEnabled = !Boolean(meta.tvMuted);
+      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setMuted === "function") {
+        window.TaaleelahTvAudio.setMuted(Boolean(meta.tvMuted));
+      }
       if (this.soundEnabled !== nextSoundEnabled) {
         this.soundEnabled = nextSoundEnabled;
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
@@ -375,8 +391,86 @@
         }
       }
 
+      // معالجة التفاعلات الحية وتوليد فقاعات 60fps على هامش الشاشة + تنظيف القديم
+      this._processIncomingReactions(roomData);
+      if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.pruneOldReactions === "function") {
+        window.TaaleelahTvRoomSync.pruneOldReactions(roomData);
+      }
+
       this._render();
       this._syncTimerLoop();
+
+      if (meta.status === "ended") {
+        this._ensureTvRecapCardPreview(roomData);
+      } else {
+        this._tvRecapDataUrl = "";
+        this._tvRecapSig = "";
+      }
+    }
+
+    _processIncomingReactions(roomData) {
+      const rxMap = (roomData && roomData.reactions) || {};
+      const roomSync = window.TaaleelahTvRoomSync;
+      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+      const fresh = Object.keys(rxMap)
+        .map((id) => ({ id, ...rxMap[id] }))
+        .filter((rx) => rx && rx.content && !this._seenReactionIds.has(rx.id))
+        .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+
+      fresh.forEach((rx) => {
+        this._seenReactionIds.add(rx.id);
+        // تجاهل التفاعلات القديمة جداً (أكبر من 8 ثوانٍ) عند التحميل الأول
+        if (Number(rx.ts) > 0 && nowServer - Number(rx.ts) > 8000) return;
+        this._spawnReactionBubble(rx);
+      });
+
+      // الحفاظ على حجم Set منخفضاً
+      if (this._seenReactionIds.size > 120) {
+        const arr = Array.from(this._seenReactionIds).slice(-60);
+        this._seenReactionIds = new Set(arr);
+      }
+    }
+
+    _spawnReactionBubble(rx) {
+      if (!this._reactionsLayerEl) return;
+      const MAX_BUBBLES = 8;
+      while (this._reactionsLayerEl.children.length >= MAX_BUBBLES) {
+        this._reactionsLayerEl.removeChild(this._reactionsLayerEl.firstElementChild);
+      }
+
+      const bubble = document.createElement("div");
+      const isPhrase = rx.type === "phrase" || String(rx.content || "").length > 3;
+      const driftX = Math.round((Math.random() - 0.5) * 38);
+      bubble.className = `ttv-rx-bubble${isPhrase ? " is-phrase" : ""}${rx.senderRole === "audience" ? " is-audience" : ""}`;
+      bubble.style.setProperty("--rx-drift", `${driftX}px`);
+      bubble.innerHTML = `
+        <span class="ttv-rx-content">${escapeHtml(String(rx.content || ""))}</span>
+        <span class="ttv-rx-sender">${rx.senderRole === "audience" ? "👀 " : ""}${escapeHtml(String(rx.senderName || ""))}</span>
+      `;
+      const removeBubble = () => {
+        if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
+      };
+      bubble.addEventListener("animationend", removeBubble, { once: true });
+      setTimeout(removeBubble, 3800);
+      this._reactionsLayerEl.appendChild(bubble);
+    }
+
+    async _ensureTvRecapCardPreview(roomData) {
+      const gen = window.TaaleelahTvRecapCard;
+      if (!gen || !roomData || !roomData.meta || roomData.meta.status !== "ended") return;
+      const st = roomData.state || {};
+      const sig = `${this.code}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(roomData.players || {}).length}|${st.updatedAt || 0}`;
+      if (sig === this._tvRecapSig && this._tvRecapDataUrl) return;
+      this._tvRecapSig = sig;
+      try {
+        const { canvas } = await gen.generateStoryCanvas(roomData, this.code);
+        this._tvRecapDataUrl = canvas.toDataURL("image/png");
+        const img = document.getElementById("ttv-recap-preview-img");
+        if (img) {
+          img.src = this._tvRecapDataUrl;
+          img.hidden = false;
+        }
+      } catch (_e) {}
     }
 
     async _attachToRoomCode(rawCode) {
@@ -496,6 +590,10 @@
 
     toggleTvSound() {
       this.soundEnabled = !this.soundEnabled;
+      if (window.TaaleelahTvAudio) {
+        window.TaaleelahTvAudio.setMuted(!this.soundEnabled);
+        if (this.soundEnabled) window.TaaleelahTvAudio.unlock({ silent: true });
+      }
       if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {
         window.TaaleelahTvRoomSync.setTvMutedFromTv(!this.soundEnabled).catch(() => {});
       }
@@ -646,8 +744,13 @@
       } catch (_err) {}
     }
 
-    _playTvSfx(type) {
+    _playTvSfx(type, meta = {}) {
       if (!this.soundEnabled) return;
+      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playByType === "function") {
+        window.TaaleelahTvAudio.setMuted(false);
+        const handled = window.TaaleelahTvAudio.playByType(type, meta);
+        if (handled !== false) return;
+      }
       this._ensureAudioUnlocked();
       const eng = window.SeenJeemAudio;
       if (eng) {
@@ -717,8 +820,10 @@
 
     _focusElement(el) {
       if (!el) return;
-      this.root.querySelectorAll(".is-tv-focused").forEach((n) => n.classList.remove("is-tv-focused"));
-      el.classList.add("is-tv-focused");
+      this.root.querySelectorAll(".is-tv-focused, .tv-focus").forEach((n) => {
+        n.classList.remove("is-tv-focused", "tv-focus");
+      });
+      el.classList.add("is-tv-focused", "tv-focus");
       this._lastFocusedId = el.id || el.dataset.tvFocusId || "";
       try {
         el.focus({ preventScroll: true });
@@ -921,6 +1026,7 @@
         const timer = this.tvRoom.state.timer;
         if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
         const roomSync = window.TaaleelahTvRoomSync;
+        this._tvRoomLastTickSec = null;
         const tickTvRoom = () => {
           const valEl = document.getElementById("ttv-room-timer-val");
           if (!valEl) {
@@ -931,7 +1037,12 @@
           const remMs = Math.max(0, Number(timer.endsAtServer) - nowServer);
           const remSec = Math.ceil(remMs / 1000);
           valEl.textContent = formatTimerClock(remSec);
-          valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
+          valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+          // دقات توتر خفيفة في آخر 5 ثوانٍ من المؤقت على التلفزيون فقط
+          if (remSec >= 1 && remSec <= 5 && remSec !== this._tvRoomLastTickSec) {
+            this._tvRoomLastTickSec = remSec;
+            this._playTvSfx("tick", { secRemaining: remSec });
+          }
           if (remMs > 0) {
             this._timerRaf = requestAnimationFrame(tickTvRoom);
           } else {
@@ -1183,6 +1294,12 @@
     _renderTopBarHtml() {
       const s = this.session || {};
       const showRoomBadge = Boolean(this.code);
+      const isTvRoom = this.tvMode === "tvRoom";
+      const allParticipants = isTvRoom ? this._getTvRoomPlayersList(this.tvRoom) : [];
+      const audienceCount = allParticipants.filter((p) => p.role === "audience" && p.online !== false).length;
+      const audioEng = window.TaaleelahTvAudio;
+      const needsAudioUnlock = Boolean(isTvRoom && this.soundEnabled && audioEng && !audioEng.isUnlocked());
+
       return `
         <header class="ttv-topbar">
           <div class="ttv-brand-lockup">
@@ -1199,9 +1316,27 @@
                 ? `<div class="ttv-session-pill">📺 كود الشاشة: <strong>${escapeHtml(this.code)}</strong></div>`
                 : ""
             }
+            ${
+              isTvRoom
+                ? `<div id="ttv-audience-pill" class="ttv-audience-pill">👥 الجمهور: <strong>${audienceCount}</strong></div>`
+                : ""
+            }
             <span id="ttv-conn-pill" class="ttv-conn-pill ${this.connected ? "is-on" : "is-off"}">
               ${this.connected ? "🟢 متصل مباشر" : "🟡 جاري الاتصال..."}
             </span>
+            ${
+              needsAudioUnlock
+                ? `<button
+                    type="button"
+                    id="ttv-studio-audio-banner"
+                    class="ttv-dpad-btn ttv-studio-unlock-btn"
+                    data-tv-focusable="true"
+                    data-tv-focus-id="studio-unlock"
+                  >
+                    🔊 تفعيل صوت الاستوديو
+                  </button>`
+                : ""
+            }
             <button
               type="button"
               id="ttv-btn-sound-toggle"
@@ -1209,7 +1344,7 @@
               data-tv-focusable="true"
               data-tv-focus-id="sound-toggle"
             >
-              ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 تفعيل الصوت للتلفزيون"}
+              ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
             </button>
             ${
               s.gameId === "mafia" && (s.status === "playing" || s.status === "paired")
@@ -2529,11 +2664,16 @@
                       ${players
                         .map((pl) => {
                           const isOnline = pl.online !== false;
-                          const tClass = pl.team === "B" ? "is-team-b" : "is-team-a";
-                          const tName = pl.team === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+                          const isAud = pl.role === "audience";
+                          const tClass = isAud ? "is-audience" : pl.team === "B" ? "is-team-b" : "is-team-a";
+                          const tName = isAud
+                            ? "👀 جمهور"
+                            : pl.team === "B"
+                              ? `🟠 ${teamNames.B}`
+                              : `🔵 ${teamNames.A}`;
                           return `
                             <div class="ttv-room-player-chip ${tClass}${pl.isHost ? " is-host" : ""}${!isOnline ? " is-offline" : ""}">
-                              <span style="font-size:1.5rem;flex-shrink:0;">${pl.isHost ? "👑" : pl.team === "B" ? "🟠" : "🔵"}</span>
+                              <span style="font-size:1.5rem;flex-shrink:0;">${isAud ? "👀" : pl.isHost ? "👑" : pl.team === "B" ? "🟠" : "🔵"}</span>
                               <div style="min-width:0;flex:1 1 auto;">
                                 <div class="ttv-room-player-name">${escapeHtml(pl.name)}</div>
                                 <div class="ttv-room-player-sub">
@@ -2651,36 +2791,135 @@
     }
 
     _renderTvRoomEndedStageHtml(room) {
+      const gen = window.TaaleelahTvRecapCard;
+      const summary = gen ? gen.computeRecapSummary(room, this.code) : null;
       const st = (room && room.state) || {};
-      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
-      const teamScores = st.teamScores || { A: 0, B: 0 };
-      const scoreA = Number(teamScores.A) || 0;
-      const scoreB = Number(teamScores.B) || 0;
+      const teamNames = (summary && summary.teamNames) || st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const scoreA = summary ? summary.scoreA : Number(st.teamScores && st.teamScores.A) || 0;
+      const scoreB = summary ? summary.scoreB : Number(st.teamScores && st.teamScores.B) || 0;
       const isDraw = scoreA === scoreB;
       const winTeam = scoreA > scoreB ? "A" : "B";
+      const awards = (summary && summary.awards) || [];
+      const joinUrl = this.joinUrl || (this.code ? `https://meedanplay.app/?join=${this.code}` : "");
+      const miniQr = joinUrl ? this._getQrSvg(joinUrl, 132) : "";
+
       return `
-        <main class="ttv-game-stage ttv-winner-stage">
-          <div class="ttv-winner-trophy">🏆</div>
-          <div class="ttv-phase-pill">نهاية الجولة • تعليلة TV</div>
-          <h1 class="ttv-winner-headline">
-            ${isDraw ? "🤝 تعادل رائع بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`}
-          </h1>
-          <div class="ttv-winner-scores-grid">
-            <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
-              <span>🔵 ${escapeHtml(teamNames.A)}</span>
-              <strong>${scoreA}</strong>
+        <main class="ttv-room-recap-stage">
+          <section class="ttv-recap-left-col">
+            <div class="ttv-recap-podium-head">
+              <span class="ttv-recap-trophy-lg">🏆</span>
+              <div>
+                <div class="ttv-phase-pill">منصة التتويج • تعليلة TV</div>
+                <h1 class="ttv-recap-headline">
+                  ${isDraw ? "🤝 تعادل رائع بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`}
+                </h1>
+              </div>
             </div>
-            <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
-              <span>🟠 ${escapeHtml(teamNames.B)}</span>
-              <strong>${scoreB}</strong>
+
+            <div class="ttv-recap-scores-row">
+              <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
+                <span>🔵 ${escapeHtml(teamNames.A)}</span>
+                <strong>${scoreA}</strong>
+              </div>
+              <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
+                <span>🟠 ${escapeHtml(teamNames.B)}</span>
+                <strong>${scoreB}</strong>
+              </div>
             </div>
-          </div>
+
+            ${
+              awards.length > 0
+                ? `
+                  <div class="ttv-recap-awards-grid">
+                    ${awards
+                      .map(
+                        (aw) => `
+                      <div class="ttv-recap-award-card" style="--aw-accent:${escapeHtml(aw.accent)}">
+                        <span class="ttv-recap-award-ico">${escapeHtml(aw.icon)}</span>
+                        <div class="ttv-recap-award-copy">
+                          <span class="ttv-recap-award-lbl">${escapeHtml(aw.title)}</span>
+                          <strong>${escapeHtml(aw.winner)}</strong>
+                          <small>${escapeHtml(aw.detail)}</small>
+                        </div>
+                      </div>
+                    `
+                      )
+                      .join("")}
+                  </div>
+                `
+                : ""
+            }
+
+            <div class="ttv-recap-actions-row">
+              <button
+                type="button"
+                id="ttv-btn-download-recap"
+                class="ttv-dpad-btn ttv-primary-action-btn"
+                data-tv-focusable="true"
+                data-tv-focus-id="download-recap"
+              >
+                📸 تحميل بطاقة الستوري (9:16)
+              </button>
+              <button
+                type="button"
+                id="ttv-btn-recap-new-room"
+                class="ttv-dpad-btn ttv-secondary-action-btn"
+                data-tv-focusable="true"
+                data-tv-focus-id="recap-new-room"
+              >
+                🔄 غرفة جديدة
+              </button>
+            </div>
+          </section>
+
+          <aside class="ttv-recap-right-col">
+            <div class="ttv-recap-story-frame">
+              <img
+                id="ttv-recap-preview-img"
+                class="ttv-recap-story-img"
+                alt="بطاقة التتويج 9:16"
+                src="${this._tvRecapDataUrl || ""}"
+                ${this._tvRecapDataUrl ? "" : "hidden"}
+              />
+              ${!this._tvRecapDataUrl ? `<div class="ttv-recap-story-loading">✨ جاري رسم بطاقة 9:16...</div>` : ""}
+            </div>
+            ${
+              miniQr
+                ? `<div class="ttv-recap-mini-qr">
+                    <div class="ttv-recap-mini-qr-svg">${miniQr}</div>
+                    <div class="ttv-recap-mini-qr-txt">
+                      <strong>📱 شاركها في الستوري!</strong>
+                      <span>امسح الرمز لحفظ البطاقة على جوالك فوراً</span>
+                    </div>
+                  </div>`
+                : ""
+            }
+          </aside>
         </main>
       `;
     }
 
+    _ensureRootMounts() {
+      if (!this.root) return;
+      if (!this._stageMountEl || !this.root.contains(this._stageMountEl)) {
+        this._stageMountEl = document.createElement("div");
+        this._stageMountEl.id = "ttv-stage-mount";
+        this._stageMountEl.className = "ttv-stage-mount";
+        this.root.appendChild(this._stageMountEl);
+      }
+      if (!this._reactionsLayerEl || !this.root.contains(this._reactionsLayerEl)) {
+        this._reactionsLayerEl = document.createElement("div");
+        this._reactionsLayerEl.id = "ttv-reactions-layer";
+        this._reactionsLayerEl.className = "ttv-reactions-layer";
+        this._reactionsLayerEl.setAttribute("aria-live", "polite");
+        this._reactionsLayerEl.setAttribute("aria-label", "التفاعلات الحية");
+        this.root.appendChild(this._reactionsLayerEl);
+      }
+    }
+
     _render() {
       if (!this.root) return;
+      this._ensureRootMounts();
       const s = this.session || {};
       const ds = s.displayState || {};
       const status = s.status || "waiting";
@@ -2725,7 +2964,7 @@
         return;
       }
       this._lastRenderedHtml = nextHtml;
-      this.root.innerHTML = nextHtml;
+      this._stageMountEl.innerHTML = nextHtml;
 
       this._bindEvents();
       this._bindTvImageFallbacks();
@@ -2733,6 +2972,35 @@
     }
 
     _bindEvents() {
+      const unlockBtn = document.getElementById("ttv-studio-audio-banner");
+      if (unlockBtn) {
+        unlockBtn.addEventListener("click", () => {
+          this.soundEnabled = true;
+          if (window.TaaleelahTvAudio) {
+            window.TaaleelahTvAudio.setMuted(false);
+            window.TaaleelahTvAudio.unlock({ silent: false });
+          }
+          if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {
+            window.TaaleelahTvRoomSync.setTvMutedFromTv(false).catch(() => {});
+          }
+          this._render();
+        });
+      }
+
+      const downloadRecapBtn = document.getElementById("ttv-btn-download-recap");
+      if (downloadRecapBtn) {
+        downloadRecapBtn.addEventListener("click", () => {
+          if (window.TaaleelahTvRecapCard && this.tvRoom) {
+            window.TaaleelahTvRecapCard.shareOrDownloadRecap(this.tvRoom, this.code, { preferDownload: true });
+          }
+        });
+      }
+
+      const recapNewRoomBtn = document.getElementById("ttv-btn-recap-new-room");
+      if (recapNewRoomBtn) {
+        recapNewRoomBtn.addEventListener("click", () => this._startFreshSession());
+      }
+
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) soundBtn.addEventListener("click", () => this.toggleTvSound());
 
@@ -2783,8 +3051,10 @@
 
       this.root.querySelectorAll("[data-tv-focusable]").forEach((el) => {
         el.addEventListener("focus", () => {
-          this.root.querySelectorAll(".is-tv-focused").forEach((n) => n.classList.remove("is-tv-focused"));
-          el.classList.add("is-tv-focused");
+          this.root.querySelectorAll(".is-tv-focused, .tv-focus").forEach((n) => {
+            n.classList.remove("is-tv-focused", "tv-focus");
+          });
+          el.classList.add("is-tv-focused", "tv-focus");
           this._lastFocusedId = el.id || el.dataset.tvFocusId || "";
         });
       });

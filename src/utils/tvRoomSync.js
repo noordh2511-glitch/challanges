@@ -16,6 +16,17 @@
   const BASE_SESSION_KEY = "taaleelah_tv_room_session_v1";
   const LOCAL_DB_STORAGE_KEY = "taaleelah_local_tvrooms_db_v1";
   const LOCAL_BC_NAME = "taaleelah_local_tvrooms_bc_v1";
+  const REACTION_COOLDOWN_MS = 1600; // حد زمني لمنع الإغراق (تفاعل كل 1.6 ثانية)
+  const REACTION_MAX_AGE_MS = 14000;
+
+  const LIVE_REACTIONS = [
+    { id: "fire", type: "emoji", content: "🔥", label: "حماس" },
+    { id: "laugh", type: "emoji", content: "😂", label: "ضحك" },
+    { id: "clap", type: "emoji", content: "👏", label: "تصفيق" },
+    { id: "wow", type: "emoji", content: "😮", label: "دهشة" },
+    { id: "kafo", type: "phrase", content: "كفو!", label: "كفو!" },
+    { id: "yasater", type: "phrase", content: "يا ساتر!", label: "يا ساتر!" }
+  ];
 
   const TV_ROOM_GAMES = [
     {
@@ -53,12 +64,19 @@
     return BASE_SESSION_KEY;
   }
 
+  function isForcedLocal() {
+    try {
+      const sp = new URLSearchParams(window.location.search || "");
+      return sp.get("tvLocal") === "1";
+    } catch (_err) {}
+    return false;
+  }
+
   function isLocalDevHost() {
     try {
       const h = String((window.location && window.location.hostname) || "").toLowerCase();
       if (h === "localhost" || h === "127.0.0.1" || h === "[::1]") return true;
-      const sp = new URLSearchParams(window.location.search || "");
-      if (sp.get("tvLocal") === "1") return true;
+      if (isForcedLocal()) return true;
     } catch (_err) {}
     return false;
   }
@@ -168,6 +186,11 @@
         B: 0
       },
       lastAward: null,
+      sessionStats: {
+        totalQuestionsPlayed: 0,
+        totalReactions: 0,
+        fastestBuzz: null
+      },
       timer: {
         status: "idle",
         durationSec: 30,
@@ -508,6 +531,9 @@
       this._roomCode = "";
       this._role = ""; // "tv" | "player"
       this._playerId = "";
+      this._playerRole = "player"; // "player" | "audience"
+      this._lastReactionSentAt = 0;
+      this._lastPruneAt = 0;
       this._unsubs = [];
       this._heartbeatTimer = null;
       this._hostFailoverTimer = null;
@@ -569,7 +595,8 @@
     }
 
     async _ensureFirebase() {
-      if (this._transport === "local") {
+      if (this._transport === "local" || isForcedLocal()) {
+        this._transport = "local";
         return { local: true, driver: this._getLocalDriver() };
       }
       if (!this.isConfigured()) {
@@ -627,7 +654,8 @@
       } catch (err) {
         if (isPermissionDeniedError(err)) {
           this._permissionBlocked = true;
-          if (isLocalDevHost()) {
+          // لا نغيّر النقل إلى محلي إذا كانت الغرفة متصلة بالفعل على Firebase لمنع انفصال التبويبات
+          if (!this._roomCode && isLocalDevHost()) {
             this._transport = "local";
             return localFn(this._getLocalDriver());
           }
@@ -645,11 +673,13 @@
     savePlayerSession(session) {
       try {
         if (!session || !session.roomCode || !session.playerId) return;
+        const cleanRole = session.role === "audience" ? "audience" : "player";
         const payload = {
           roomCode: normalizeRoomCode(session.roomCode),
           playerId: String(session.playerId),
           name: String(session.name || "").trim().slice(0, 28),
-          team: session.team === "B" ? "B" : "A",
+          team: cleanRole === "audience" ? "audience" : session.team === "B" ? "B" : "A",
+          role: cleanRole,
           savedAt: Date.now()
         };
         localStorage.setItem(getSessionStorageKey(), JSON.stringify(payload));
@@ -666,11 +696,13 @@
           this.clearPlayerSession();
           return null;
         }
+        const cleanRole = parsed.role === "audience" ? "audience" : "player";
         return {
           roomCode: normalizeRoomCode(parsed.roomCode),
           playerId: String(parsed.playerId),
           name: String(parsed.name || "").trim().slice(0, 28),
-          team: parsed.team === "B" ? "B" : "A",
+          team: cleanRole === "audience" ? "audience" : parsed.team === "B" ? "B" : "A",
+          role: cleanRole,
           savedAt: Number(parsed.savedAt) || Date.now()
         };
       } catch (_err) {
@@ -757,6 +789,7 @@
             players: {},
             state: createInitialState(now),
             buzzer: createEmptyBuzzer(null),
+            reactions: {},
             commands: {}
           };
 
@@ -833,6 +866,7 @@
             players: {},
             state: createInitialState(now),
             buzzer: createEmptyBuzzer(null),
+            reactions: {},
             commands: {}
           };
 
@@ -922,6 +956,7 @@
       roomCode,
       name,
       team = "A",
+      role = "player",
       existingPlayerId = null,
       onRoomUpdate = null,
       onConnectionState = null
@@ -934,7 +969,9 @@
       if (cleanName.length < 1) {
         throw new Error("يرجى كتابة اسمك قبل الانضمام.");
       }
-      const cleanTeam = team === "B" ? "B" : "A";
+      const cleanRole = role === "audience" ? "audience" : "player";
+      // نحتفظ بـ team = "A" للجمهور لضمان التوافق التام مع قواعد Firebase الحالية والجديدة مع الاعتماد على role === "audience"
+      const cleanTeam = cleanRole === "audience" ? "A" : team === "B" ? "B" : "A";
 
       this.disconnect();
 
@@ -946,7 +983,7 @@
         throw new Error("لم يتم العثور على غرفة نشطة بهذا الكود. تأكد من الكود الظاهر على شاشة التلفزيون.");
       }
 
-      const playerId = existingPlayerId ? String(existingPlayerId) : generateId("p");
+      const playerId = existingPlayerId ? String(existingPlayerId) : generateId(cleanRole === "audience" ? "aud" : "p");
       const now = this.getServerNow();
 
       const joined = await this._withFallback(
@@ -958,17 +995,26 @@
 
           const existingSnap = await get(playerRef);
           const prevPlayer = existingSnap.exists() ? existingSnap.val() : null;
+          const prevStats = (prevPlayer && prevPlayer.stats) || {
+            buzzWins: 0,
+            correctAnswers: 0,
+            fastestReactionMs: null,
+            reactionsCount: 0
+          };
 
-          // تسجيل اللاعب أولاً
+          // تسجيل اللاعب أو المشاهد (الجمهور لا يحصل على دور المُقدّم)
           const playerRecord = {
             id: playerId,
             uid: uid || playerId,
             name: cleanName,
             team: cleanTeam,
-            isHost: Boolean(prevPlayer && prevPlayer.isHost),
+            role: cleanRole,
+            isHost: cleanRole === "audience" ? false : Boolean(prevPlayer && prevPlayer.isHost),
             online: true,
             joinedAt: (prevPlayer && Number(prevPlayer.joinedAt)) || now,
-            lastSeen: now
+            lastSeen: now,
+            lastReactionAt: (prevPlayer && Number(prevPlayer.lastReactionAt)) || 0,
+            stats: prevStats
           };
           await set(playerRef, playerRecord);
 
@@ -989,33 +1035,38 @@
           };
           await attachPresence();
 
-          // محاولة استلام دور المُقدّم ذرياً إذا لم يوجد مقدّم بعد أو كان المقدّم السابق غير متصل
-          const playersSnap = await get(ref(db, `tvRooms/${code}/players`));
-          const playersMap = playersSnap.val() || {};
-          const txRes = await runTransaction(metaRef, (meta) => {
-            if (!meta) return meta;
-            const curHostId = meta.hostId || null;
-            const curHostObj = curHostId ? playersMap[curHostId] : null;
-            const hostMissingOrOffline = !curHostId || !curHostObj || curHostObj.online === false;
-            if (curHostId === playerId || hostMissingOrOffline) {
-              meta.hostId = playerId;
-              meta.hostUid = uid || playerId;
-              meta.updatedAt = this.getServerNow();
-              return meta;
-            }
-            return; // abort: host already active
-          });
+          // محاولة استلام دور المُقدّم ذرياً للاعبين فقط (وليس الجمهور)
+          let isHostNow = false;
+          if (cleanRole !== "audience") {
+            const playersSnap = await get(ref(db, `tvRooms/${code}/players`));
+            const playersMap = playersSnap.val() || {};
+            const txRes = await runTransaction(metaRef, (meta) => {
+              if (!meta) return meta;
+              const curHostId = meta.hostId || null;
+              const curHostObj = curHostId ? playersMap[curHostId] : null;
+              const hostMissingOrOffline =
+                !curHostId || !curHostObj || curHostObj.online === false || curHostObj.role === "audience";
+              if (curHostId === playerId || hostMissingOrOffline) {
+                meta.hostId = playerId;
+                meta.hostUid = uid || playerId;
+                meta.updatedAt = this.getServerNow();
+                return meta;
+              }
+              return; // abort: host already active
+            });
 
-          const finalMeta = txRes && txRes.snapshot ? txRes.snapshot.val() : null;
-          const isHostNow = Boolean(finalMeta && finalMeta.hostId === playerId);
-          if (isHostNow !== playerRecord.isHost) {
-            await update(playerRef, { isHost: isHostNow, online: true, lastSeen: this.getServerNow() });
+            const finalMeta = txRes && txRes.snapshot ? txRes.snapshot.val() : null;
+            isHostNow = Boolean(finalMeta && finalMeta.hostId === playerId);
+            if (isHostNow !== playerRecord.isHost) {
+              await update(playerRef, { isHost: isHostNow, online: true, lastSeen: this.getServerNow() });
+            }
           }
 
           this._roomCode = code;
           this._role = "player";
+          this._playerRole = cleanRole;
           this._playerId = playerId;
-          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam });
+          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
 
           const unsubRoom = onValue(roomRef, (snap) => {
             const data = snap.val();
@@ -1045,21 +1096,31 @@
             playerId,
             name: cleanName,
             team: cleanTeam,
+            role: cleanRole,
             isHost: isHostNow,
             transport: "firebase"
           };
         },
         async (driver) => {
           const prevPlayer = await driver.get(`tvRooms/${code}/players/${playerId}`);
+          const prevStats = (prevPlayer && prevPlayer.stats) || {
+            buzzWins: 0,
+            correctAnswers: 0,
+            fastestReactionMs: null,
+            reactionsCount: 0
+          };
           const playerRecord = {
             id: playerId,
             uid: playerId,
             name: cleanName,
             team: cleanTeam,
-            isHost: Boolean(prevPlayer && prevPlayer.isHost),
+            role: cleanRole,
+            isHost: cleanRole === "audience" ? false : Boolean(prevPlayer && prevPlayer.isHost),
             online: true,
             joinedAt: (prevPlayer && Number(prevPlayer.joinedAt)) || now,
-            lastSeen: now
+            lastSeen: now,
+            lastReactionAt: (prevPlayer && Number(prevPlayer.lastReactionAt)) || 0,
+            stats: prevStats
           };
           await driver.set(`tvRooms/${code}/players/${playerId}`, playerRecord);
           this._disconnectCancels.push(
@@ -1069,31 +1130,36 @@
             })
           );
 
-          const playersMap = (await driver.get(`tvRooms/${code}/players`)) || {};
-          const txRes = await driver.transaction(`tvRooms/${code}/meta`, (meta) => {
-            if (!meta) return meta;
-            const curHostId = meta.hostId || null;
-            const curHostObj = curHostId ? playersMap[curHostId] : null;
-            const hostMissingOrOffline = !curHostId || !curHostObj || curHostObj.online === false;
-            if (curHostId === playerId || hostMissingOrOffline) {
-              meta.hostId = playerId;
-              meta.hostUid = playerId;
-              meta.updatedAt = this.getServerNow();
-              return meta;
-            }
-            return undefined;
-          });
+          let isHostNow = false;
+          if (cleanRole !== "audience") {
+            const playersMap = (await driver.get(`tvRooms/${code}/players`)) || {};
+            const txRes = await driver.transaction(`tvRooms/${code}/meta`, (meta) => {
+              if (!meta) return meta;
+              const curHostId = meta.hostId || null;
+              const curHostObj = curHostId ? playersMap[curHostId] : null;
+              const hostMissingOrOffline =
+                !curHostId || !curHostObj || curHostObj.online === false || curHostObj.role === "audience";
+              if (curHostId === playerId || hostMissingOrOffline) {
+                meta.hostId = playerId;
+                meta.hostUid = playerId;
+                meta.updatedAt = this.getServerNow();
+                return meta;
+              }
+              return undefined;
+            });
 
-          const finalMeta = txRes.value || (await driver.get(`tvRooms/${code}/meta`));
-          const isHostNow = Boolean(finalMeta && finalMeta.hostId === playerId);
-          if (isHostNow !== playerRecord.isHost) {
-            await driver.update(`tvRooms/${code}/players/${playerId}`, { isHost: isHostNow });
+            const finalMeta = txRes.value || (await driver.get(`tvRooms/${code}/meta`));
+            isHostNow = Boolean(finalMeta && finalMeta.hostId === playerId);
+            if (isHostNow !== playerRecord.isHost) {
+              await driver.update(`tvRooms/${code}/players/${playerId}`, { isHost: isHostNow });
+            }
           }
 
           this._roomCode = code;
           this._role = "player";
+          this._playerRole = cleanRole;
           this._playerId = playerId;
-          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam });
+          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
 
           const unsubRoom = driver.onValue(`tvRooms/${code}`, (data) => {
             this._lastRoomData = data;
@@ -1116,6 +1182,7 @@
             playerId,
             name: cleanName,
             team: cleanTeam,
+            role: cleanRole,
             isHost: isHostNow,
             transport: "local"
           };
@@ -1134,14 +1201,14 @@
       const playersObj = room.players && typeof room.players === "object" ? room.players : {};
       const onlinePlayers = Object.keys(playersObj)
         .map((id) => ({ id, ...playersObj[id] }))
-        .filter((p) => p && p.online !== false && p.name)
+        .filter((p) => p && p.online !== false && p.role !== "audience" && p.name)
         .sort((a, b) => (Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0));
 
       if (onlinePlayers.length === 0) return;
 
       const curHostId = room.meta.hostId;
       const curHost = curHostId ? playersObj[curHostId] : null;
-      const hostIsOnline = Boolean(curHost && curHost.online !== false);
+      const hostIsOnline = Boolean(curHost && curHost.online !== false && curHost.role !== "audience");
 
       if (hostIsOnline) {
         if (this._hostFailoverTimer) {
@@ -1167,7 +1234,7 @@
         if (hId && pMap[hId] && pMap[hId].online !== false) return;
         const nextOnline = Object.keys(pMap)
           .map((id) => ({ id, ...pMap[id] }))
-          .filter((p) => p && p.online !== false && p.name)
+          .filter((p) => p && p.online !== false && p.role !== "audience" && p.name)
           .sort((a, b) => (Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0))[0];
         if (!nextOnline) return;
         this.transferHost(nextOnline.id, { forceFailover: true }).catch(() => {});
@@ -1179,7 +1246,7 @@
       const room = this._lastRoomData;
       const players = (room && room.players) || {};
       const target = players[targetPlayerId];
-      if (!target) return false;
+      if (!target || target.role === "audience") return false;
 
       const prevHostId = room && room.meta ? room.meta.hostId : null;
       if (!forceFailover && this._role === "player" && prevHostId && prevHostId !== this._playerId) {
@@ -1223,7 +1290,7 @@
           const players = (room && room.players) || {};
           const wasHost = Boolean(room && room.meta && room.meta.hostId === pid);
           const nextOnline = Object.keys(players)
-            .filter((id) => id !== pid && players[id] && players[id].online !== false)
+            .filter((id) => id !== pid && players[id] && players[id].online !== false && players[id].role !== "audience")
             .sort((a, b) => (Number(players[a].joinedAt) || 0) - (Number(players[b].joinedAt) || 0))[0];
 
           await this._withFallback(
@@ -1340,6 +1407,11 @@
         teamNames: resolvedTeamNames,
         teamScores: { A: 0, B: 0 },
         lastAward: null,
+        sessionStats: {
+          totalQuestionsPlayed: 1,
+          totalReactions: Number(prevState.sessionStats && prevState.sessionStats.totalReactions) || 0,
+          fastestBuzz: null
+        },
         timer: {
           status: "running",
           durationSec: dur,
@@ -1445,9 +1517,21 @@
       const dur = Math.max(5, Math.min(180, Number(curState.timer && curState.timer.durationSec) || 30));
       const roundId = generateId("r");
 
+      const curSessionStats = (curState && curState.sessionStats) || {
+        totalQuestionsPlayed: 1,
+        totalReactions: 0,
+        fastestBuzz: null
+      };
+      const mergedSessionStats = {
+        ...curSessionStats,
+        ...((extraStatePatch && extraStatePatch.sessionStats) || {}),
+        totalQuestionsPlayed: Math.max(Number(curSessionStats.totalQuestionsPlayed) || 0, nextIndex + 1)
+      };
+
       const nextState = {
         ...curState,
         ...(extraStatePatch || {}),
+        sessionStats: mergedSessionStats,
         roundId,
         questionIndex: nextIndex,
         totalQuestions: Math.max(this._deck.length, nextIndex + 1),
@@ -1641,8 +1725,35 @@
         B: (Number(curScores.B) || 0) + (teamKey === "B" ? pts : 0)
       };
 
+      // تحديث إحصائية الإجابات الصحيحة لصاحب الجرس (لنجم السهرة في بطاقة 9:16)
+      const winnerPlayer = (this._lastRoomData.players && this._lastRoomData.players[buzzer.winnerId]) || null;
+      if (winnerPlayer) {
+        const wStats = (winnerPlayer.stats && typeof winnerPlayer.stats === "object") ? winnerPlayer.stats : {};
+        const nextCorrect = (Number(wStats.correctAnswers) || 0) + 1;
+        this._updatePlayerStats(buzzer.winnerId, { correctAnswers: nextCorrect }).catch(() => {});
+      }
+
+      const reactionMs =
+        Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
+          ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
+          : null;
+      const curStats = state.sessionStats || { totalQuestionsPlayed: 1, totalReactions: 0, fastestBuzz: null };
+      let nextFastest = curStats.fastestBuzz || null;
+      if (reactionMs && (!nextFastest || reactionMs < Number(nextFastest.reactionMs || Infinity))) {
+        nextFastest = {
+          playerId: buzzer.winnerId,
+          playerName: buzzer.winnerName || "لاعب",
+          team: teamKey,
+          reactionMs
+        };
+      }
+
       const extraPatch = {
         teamScores: nextScores,
+        sessionStats: {
+          ...curStats,
+          fastestBuzz: nextFastest
+        },
         lastAward: {
           team: teamKey,
           points: pts,
@@ -1709,8 +1820,11 @@
        ========================================================= */
     async pressBuzzer({ playerId = null, playerName = "", playerTeam = "A", roundId = null } = {}) {
       if (!this._roomCode) return { won: false, reason: "no_room" };
+      if (this._playerRole === "audience") return { won: false, reason: "audience_blocked" };
       const pid = String(playerId || this._playerId || "");
       if (!pid) return { won: false, reason: "no_player" };
+      const roomPlayer = this._lastRoomData && this._lastRoomData.players && this._lastRoomData.players[pid];
+      if (roomPlayer && roomPlayer.role === "audience") return { won: false, reason: "audience_blocked" };
 
       const pName = String(playerName || "لاعب").trim().slice(0, 28);
       const pTeam = playerTeam === "B" ? "B" : "A";
@@ -1733,12 +1847,34 @@
         };
       };
 
+      const recordWinStats = (val) => {
+        if (!val) return;
+        const prevStats = (roomPlayer && roomPlayer.stats) || {};
+        const nextWins = (Number(prevStats.buzzWins) || 0) + 1;
+        const reactionMs =
+          Number(val.pressedAtServer) && Number(val.openedAtServer)
+            ? Math.max(1, Math.round(Number(val.pressedAtServer) - Number(val.openedAtServer)))
+            : null;
+        const prevFastest = Number(prevStats.fastestReactionMs);
+        const nextFastest =
+          reactionMs && (!Number.isFinite(prevFastest) || prevFastest <= 0 || reactionMs < prevFastest)
+            ? reactionMs
+            : Number.isFinite(prevFastest) && prevFastest > 0
+              ? prevFastest
+              : null;
+        this._updatePlayerStats(pid, {
+          buzzWins: nextWins,
+          fastestReactionMs: nextFastest
+        }).catch(() => {});
+      };
+
       return this._withFallback(
         async ({ sdk, db }) => {
           const buzzRef = sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/buzzer`);
           const res = await sdk.dbMod.runTransaction(buzzRef, updater);
           const val = res && res.snapshot ? res.snapshot.val() : null;
           const won = Boolean(res && res.committed && val && val.winnerId === pid);
+          if (won) recordWinStats(val);
           return {
             won,
             buzzer: val,
@@ -1755,6 +1891,7 @@
           const res = await driver.transaction(`tvRooms/${this._roomCode}/buzzer`, updater);
           const val = res.value;
           const won = Boolean(res.committed && val && val.winnerId === pid);
+          if (won) recordWinStats(val);
           return {
             won,
             buzzer: val,
@@ -1768,6 +1905,125 @@
           };
         }
       );
+    }
+
+    async _updatePlayerStats(playerId, statPatch) {
+      if (!this._roomCode || !playerId || !statPatch) return;
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${playerId}/stats`), statPatch);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/players/${playerId}/stats`, statPatch);
+        }
+      );
+    }
+
+    /* =========================================================
+       5) التفاعلات الحية على الشاشة (Live Reactions + Rate Limiting + تنظيف تلقائي)
+       ========================================================= */
+    getReactionCooldownRemainingMs() {
+      const elapsed = Date.now() - this._lastReactionSentAt;
+      return Math.max(0, REACTION_COOLDOWN_MS - elapsed);
+    }
+
+    async sendReaction(content) {
+      if (!this._roomCode || !this._playerId) {
+        return { ok: false, reason: "not_joined" };
+      }
+      const rem = this.getReactionCooldownRemainingMs();
+      if (rem > 0) {
+        return { ok: false, reason: "rate_limited", retryAfterMs: rem };
+      }
+      const matched = LIVE_REACTIONS.find((r) => r.content === content || r.id === content);
+      if (!matched) {
+        return { ok: false, reason: "invalid_reaction" };
+      }
+
+      const playerObj =
+        (this._lastRoomData && this._lastRoomData.players && this._lastRoomData.players[this._playerId]) || {};
+      const nowServer = this.getServerNow();
+      const reactionId = generateId("rx");
+      const nextCount = (Number(playerObj.stats && playerObj.stats.reactionsCount) || 0) + 1;
+
+      this._lastReactionSentAt = Date.now();
+
+      const rxObj = {
+        id: reactionId,
+        senderId: this._playerId,
+        uid: this._uid || this._playerId,
+        senderName: String(playerObj.name || "لاعب").trim().slice(0, 28),
+        senderRole: playerObj.role === "audience" ? "audience" : "player",
+        type: matched.type,
+        content: matched.content,
+        ts: nowServer
+      };
+
+      try {
+        await this._withFallback(
+          async ({ sdk, db }) => {
+            await sdk.dbMod.set(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/reactions/${reactionId}`), rxObj);
+            await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${this._playerId}`), {
+              lastReactionAt: nowServer,
+              "stats/reactionsCount": nextCount
+            });
+          },
+          async (driver) => {
+            await driver.set(`tvRooms/${this._roomCode}/reactions/${reactionId}`, rxObj);
+            await driver.update(`tvRooms/${this._roomCode}/players/${this._playerId}`, {
+              lastReactionAt: nowServer
+            });
+            await driver.update(`tvRooms/${this._roomCode}/players/${this._playerId}/stats`, {
+              reactionsCount: nextCount
+            });
+          }
+        );
+      } catch (err) {
+        return {
+          ok: false,
+          reason: isPermissionDeniedError(err) || this._permissionBlocked ? "rules_not_published" : "error"
+        };
+      }
+
+      return { ok: true, reaction: rxObj, cooldownMs: REACTION_COOLDOWN_MS };
+    }
+
+    /**
+     * تنظيف التفاعلات القديمة تلقائياً من Firebase (من التلفزيون) لمنع تضخم المسار
+     */
+    async pruneOldReactions(roomData) {
+      if (!this._roomCode || this._role !== "tv") return;
+      const nowLocal = Date.now();
+      if (nowLocal - this._lastPruneAt < 5000) return;
+
+      const rxMap = (roomData && roomData.reactions) || {};
+      const entries = Object.keys(rxMap)
+        .map((k) => ({ key: k, ts: Number(rxMap[k] && rxMap[k].ts) || 0 }))
+        .sort((a, b) => b.ts - a.ts);
+
+      if (entries.length === 0) return;
+      const nowServer = this.getServerNow();
+      const staleKeys = entries
+        .filter((item, idx) => idx >= 18 || nowServer - item.ts > REACTION_MAX_AGE_MS)
+        .map((item) => item.key);
+
+      if (staleKeys.length === 0) return;
+      this._lastPruneAt = nowLocal;
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          staleKeys.forEach((k) => {
+            updates[`tvRooms/${this._roomCode}/reactions/${k}`] = null;
+          });
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          for (let i = 0; i < staleKeys.length; i++) {
+            await driver.set(`tvRooms/${this._roomCode}/reactions/${staleKeys[i]}`, null);
+          }
+        }
+      ).catch(() => {});
     }
 
     async _updateStatePatch(patch) {
@@ -1785,6 +2041,8 @@
 
   const engine = new TaaleelahTvRoomSyncEngine();
   engine.TV_ROOM_GAMES = TV_ROOM_GAMES;
+  engine.LIVE_REACTIONS = LIVE_REACTIONS;
+  engine.REACTION_COOLDOWN_MS = REACTION_COOLDOWN_MS;
   engine.ROOM_CODE_ALPHABET = ROOM_CODE_ALPHABET;
   engine.generateRoomCode = generateRoomCode;
   engine.normalizeRoomCode = normalizeRoomCode;

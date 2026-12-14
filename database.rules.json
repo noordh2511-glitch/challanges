@@ -544,7 +544,7 @@
           ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
           "$playerId": {
             ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))",
-            ".validate": "!newData.exists() || (newData.hasChildren(['name', 'team', 'online', 'joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 32 && (newData.child('team').val() === 'A' || newData.child('team').val() === 'B') && newData.child('online').isBoolean() && newData.child('joinedAt').isNumber())"
+            ".validate": "!newData.exists() || (newData.hasChildren(['name', 'team', 'online', 'joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 32 && (newData.child('team').val() === 'A' || newData.child('team').val() === 'B' || newData.child('team').val() === 'audience') && (!newData.child('role').exists() || newData.child('role').val() === 'player' || newData.child('role').val() === 'audience') && newData.child('online').isBoolean() && newData.child('joinedAt').isNumber() && (!newData.child('lastReactionAt').exists() || newData.child('lastReactionAt').isNumber()))"
           }
         },
         "state": {
@@ -553,8 +553,16 @@
         },
         "buzzer": {
           ".read": "auth != null",
-          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (data.child('open').val() === true && data.child('locked').val() !== true && newData.child('open').val() === false && newData.child('locked').val() === true && newData.child('winnerId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('uid').val() === auth.uid && !data.child('blockedPlayerIds').child(newData.child('winnerId').val()).exists()))",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (data.child('open').val() === true && data.child('locked').val() !== true && newData.child('open').val() === false && newData.child('locked').val() === true && newData.child('winnerId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('role').val() !== 'audience' && !data.child('blockedPlayerIds').child(newData.child('winnerId').val()).exists()))",
           ".validate": "!newData.exists() || (newData.hasChildren(['open', 'locked']) && newData.child('open').isBoolean() && newData.child('locked').isBoolean())"
+        },
+        "reactions": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+          "$reactionId": {
+            ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (!newData.exists() && data.child('uid').val() === auth.uid) || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('senderId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('uid').val() === auth.uid && (!root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('lastReactionAt').exists() || now - root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('lastReactionAt').val() >= 1400)))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['senderId', 'uid', 'senderName', 'content', 'ts']) && newData.child('uid').val() === auth.uid && newData.child('senderName').isString() && newData.child('senderName').val().length >= 1 && newData.child('senderName').val().length <= 32 && newData.child('content').isString() && newData.child('content').val().length >= 1 && newData.child('content').val().length <= 16 && newData.child('ts').isNumber())"
+          }
         },
         "commands": {
           ".read": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
