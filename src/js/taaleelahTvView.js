@@ -839,6 +839,9 @@
       if (this.soundEnabled) {
         this._ensureAudioUnlocked();
         this._playTvSfx("correct");
+        if (this.narratorVoiceEnabled && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.unlockSpeech === "function") {
+          window.TaaleelahTvAudio.unlockSpeech({ greeting: "صوت الراوي جاهز" });
+        }
         if (this.narratorVoiceEnabled && this.session && this.session.gameId === "mafia") {
           this._lastSpokenKey = "";
           this._maybeSpeakMafiaNarrator(this.session);
@@ -1600,6 +1603,7 @@
       const audienceCount = allParticipants.filter((p) => p.role === "audience" && p.online !== false).length;
       const audioEng = window.TaaleelahTvAudio;
       const needsAudioUnlock = Boolean(isTvRoom && this.soundEnabled && audioEng && !audioEng.isUnlocked());
+      const speechSupported = !audioEng || typeof audioEng.isSpeechSupported !== "function" || audioEng.isSpeechSupported();
 
       return `
         <header class="ttv-topbar">
@@ -1647,6 +1651,22 @@
             >
               ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
             </button>
+            ${
+              isTvRoom
+                ? speechSupported
+                  ? `<button
+                      type="button"
+                      id="ttv-btn-test-narrator"
+                      class="ttv-dpad-btn ttv-narrator-test-btn"
+                      data-tv-focusable="true"
+                      data-tv-focus-id="test-narrator"
+                      title="تشغيل جملة اختبارية للتأكد من عمل صوت الراوي العربي"
+                    >
+                      🎙️ اختبار الراوي
+                    </button>`
+                  : `<span class="ttv-speech-unsupported-pill" role="status">ℹ️ المتصفح لا يدعم النطق الصوتي</span>`
+                : ""
+            }
             ${
               (s.gameId === "mafia" && (s.status === "playing" || s.status === "paired")) ||
               (isTvRoom && this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public && this.tvRoom.partyGame.public.gameType === "mafia")
@@ -3861,9 +3881,30 @@
           if (window.TaaleelahTvAudio) {
             window.TaaleelahTvAudio.setMuted(false);
             window.TaaleelahTvAudio.unlock({ silent: false });
+            if (typeof window.TaaleelahTvAudio.unlockSpeech === "function") {
+              window.TaaleelahTvAudio.unlockSpeech({ greeting: "صوت الراوي جاهز" });
+            }
           }
           if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {
             window.TaaleelahTvRoomSync.setTvMutedFromTv(false).catch(() => {});
+          }
+          this._render();
+        });
+      }
+
+      const testNarratorBtn = document.getElementById("ttv-btn-test-narrator");
+      if (testNarratorBtn) {
+        testNarratorBtn.addEventListener("click", () => {
+          this.soundEnabled = true;
+          this.narratorVoiceEnabled = true;
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.testNarrator === "function") {
+            window.TaaleelahTvAudio.testNarrator();
+          }
+          if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {
+            window.TaaleelahTvRoomSync.setTvMutedFromTv(false).catch(() => {});
+            if (typeof window.TaaleelahTvRoomSync.setNarratorMutedFromTv === "function") {
+              window.TaaleelahTvRoomSync.setNarratorMutedFromTv(false).catch(() => {});
+            }
           }
           this._render();
         });

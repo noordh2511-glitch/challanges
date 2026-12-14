@@ -919,6 +919,22 @@
         if (snapshot.meta) {
           this._checkAutoHostPromotion(snapshot);
           this._syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport });
+          // على Firebase الحي: عند تغيّر partyGame/public نُبلّغ متحكّم المُقدّم حتى لا تفوته أي خطوة ليلية أو فحص failsafe
+          const isHostNow = this._role === "player" && this._playerRole !== "audience" && snapshot.meta.hostId === this._playerId;
+          if (isHostNow && this._hostPartyPrivate && window.TaaleelahTvPartyGames && typeof window.TaaleelahTvPartyGames.handleHostActionsUpdate === "function") {
+            window.TaaleelahTvPartyGames.handleHostActionsUpdate(snapshot, this._hostPartyPrivate, this._hostPartyActions || {});
+          }
+        }
+        // إذا بدأت جولة partyGame جديدة ولم يصل سر اللاعب بعد (أو كان لجولة قديمة)، نجلبه فوراً بآلية أمان
+        const pubRound = snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId;
+        if (
+          this._role === "player" &&
+          this._playerRole !== "audience" &&
+          playerId &&
+          pubRound &&
+          (!this._myPartySecret || this._myPartySecret.roundId !== pubRound)
+        ) {
+          this.refreshMyPartySecret(pubRound).catch(() => {});
         }
         if (typeof onRoomUpdate === "function") {
           onRoomUpdate(snapshot, { code, playerId, transport, secret: this._myPartySecret });
@@ -932,10 +948,18 @@
             emit();
           });
         }
-        return sdk.dbMod.onValue(sdk.dbMod.ref(db, `tvRooms/${code}/${relPath}`), (snap) => {
-          assignFn(snap.val());
-          emit();
-        });
+        return sdk.dbMod.onValue(
+          sdk.dbMod.ref(db, `tvRooms/${code}/${relPath}`),
+          (snap) => {
+            assignFn(snap.val());
+            emit();
+          },
+          (err) => {
+            try {
+              console.warn(`[TaaleelahTvRoomSync] listener error on ${relPath}:`, (err && err.message) || err);
+            } catch (_e) {}
+          }
+        );
       };
 
       const uMeta = watchPath("meta", (v) => { assembled.meta = v; });
@@ -960,7 +984,15 @@
         };
         const uSecret = driver
           ? driver.onValue(secretPath, onSecret)
-          : sdk.dbMod.onValue(sdk.dbMod.ref(db, secretPath), (snap) => onSecret(snap.val()));
+          : sdk.dbMod.onValue(
+              sdk.dbMod.ref(db, secretPath),
+              (snap) => onSecret(snap.val()),
+              (err) => {
+                try {
+                  console.warn(`[TaaleelahTvRoomSync] secrets/${playerId} listener failed:`, (err && err.message) || err);
+                } catch (_e) {}
+              }
+            );
         this._unsubs.push(uSecret);
       }
     }
@@ -997,11 +1029,75 @@
 
       const uPriv = driver
         ? driver.onValue(privPath, onPriv)
-        : sdk.dbMod.onValue(sdk.dbMod.ref(db, privPath), (snap) => onPriv(snap.val()));
+        : sdk.dbMod.onValue(
+            sdk.dbMod.ref(db, privPath),
+            (snap) => onPriv(snap.val()),
+            (err) => {
+              try {
+                console.warn("[TaaleelahTvRoomSync] hostPrivate listener failed:", (err && err.message) || err);
+              } catch (_e) {}
+            }
+          );
       const uActs = driver
         ? driver.onValue(actsPath, onActs)
-        : sdk.dbMod.onValue(sdk.dbMod.ref(db, actsPath), (snap) => onActs(snap.val()));
+        : sdk.dbMod.onValue(
+            sdk.dbMod.ref(db, actsPath),
+            (snap) => onActs(snap.val()),
+            (err) => {
+              try {
+                console.warn("[TaaleelahTvRoomSync] actions listener failed:", (err && err.message) || err);
+              } catch (_e) {}
+            }
+          );
       this._hostSubUnsubs.push(uPriv, uActs);
+    }
+
+    /** جلب احتياطي مباشر لسر اللاعب من Firebase RTDB عند بدء جولة جديدة لضمان عدم بقائه null أبداً */
+    async refreshMyPartySecret(expectedRoundId = "") {
+      if (!this._roomCode || !this._playerId || this._role !== "player" || this._playerRole === "audience") {
+        return null;
+      }
+      const key = `${this._roomCode}:${this._playerId}:${expectedRoundId || "any"}`;
+      const now = Date.now();
+      if (this._lastSecretRefreshKey === key && now - (this._lastSecretRefreshAt || 0) < 1200) {
+        return this._myPartySecret;
+      }
+      this._lastSecretRefreshKey = key;
+      this._lastSecretRefreshAt = now;
+
+      try {
+        const val = await this._withFallback(
+          async ({ sdk, db }) => {
+            const snap = await sdk.dbMod.get(
+              sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/secrets/${this._playerId}`)
+            );
+            return snap.exists() ? snap.val() || null : null;
+          },
+          async (driver) => {
+            return (await driver.get(`tvRooms/${this._roomCode}/partyGame/secrets/${this._playerId}`)) || null;
+          }
+        );
+        if (val && (!this._myPartySecret || this._myPartySecret.roundId !== val.roundId || this._myPartySecret.role !== val.role)) {
+          this._myPartySecret = val;
+          if (typeof this._onSecretUpdateCb === "function") {
+            this._onSecretUpdateCb(this._myPartySecret);
+          }
+          if (typeof this._lastOnRoomUpdateCb === "function" && this._lastRoomData) {
+            this._lastOnRoomUpdateCb(this._lastRoomData, {
+              code: this._roomCode,
+              playerId: this._playerId,
+              transport: this._transport,
+              secret: this._myPartySecret
+            });
+          }
+        }
+        return this._myPartySecret;
+      } catch (err) {
+        try {
+          console.warn("[TaaleelahTvRoomSync] refreshMyPartySecret failed:", (err && err.message) || err);
+        } catch (_e) {}
+        return null;
+      }
     }
 
     /* =========================================================
@@ -1270,7 +1366,15 @@
           const metaRef = ref(db, `tvRooms/${code}/meta`);
 
           const existingSnap = await get(playerRef);
-          const prevPlayer = existingSnap.exists() ? existingSnap.val() : null;
+          let prevPlayer = existingSnap.exists() ? existingSnap.val() : null;
+          // إذا تغيّر auth.uid المجهول عن مالك السجل القديم (مثلاً وضع التصفح الخاص)، نُنشئ playerId جديداً لتجنب PERMISSION_DENIED
+          let activePlayerId = playerId;
+          let activePlayerRef = playerRef;
+          if (prevPlayer && prevPlayer.uid && uid && prevPlayer.uid !== uid) {
+            activePlayerId = generateId(cleanRole === "audience" ? "aud" : "p");
+            activePlayerRef = ref(db, `tvRooms/${code}/players/${activePlayerId}`);
+            prevPlayer = null;
+          }
           const prevStats = (prevPlayer && prevPlayer.stats) || {
             buzzWins: 0,
             correctAnswers: 0,
@@ -1280,8 +1384,8 @@
 
           // تسجيل اللاعب أو المشاهد (الجمهور لا يحصل على دور المُقدّم)
           const playerRecord = {
-            id: playerId,
-            uid: uid || playerId,
+            id: activePlayerId,
+            uid: uid || activePlayerId,
             name: cleanName,
             team: cleanTeam,
             role: cleanRole,
@@ -1292,12 +1396,12 @@
             lastReactionAt: (prevPlayer && Number(prevPlayer.lastReactionAt)) || 0,
             stats: prevStats
           };
-          await set(playerRef, playerRecord);
+          await set(activePlayerRef, playerRecord);
 
           // تفعيل onDisconnect لتحديث online: false تلقائياً عند انقطاع الاتصال
           const attachPresence = async () => {
             try {
-              const disc = onDisconnect(playerRef);
+              const disc = onDisconnect(activePlayerRef);
               await disc.update({
                 online: false,
                 lastSeen: serverTimestamp()
@@ -1322,9 +1426,9 @@
               const curHostObj = curHostId ? playersMap[curHostId] : null;
               const hostMissingOrOffline =
                 !curHostId || !curHostObj || curHostObj.online === false || curHostObj.role === "audience";
-              if (curHostId === playerId || hostMissingOrOffline) {
-                meta.hostId = playerId;
-                meta.hostUid = uid || playerId;
+              if (curHostId === activePlayerId || hostMissingOrOffline) {
+                meta.hostId = activePlayerId;
+                meta.hostUid = uid || activePlayerId;
                 meta.updatedAt = this.getServerNow();
                 return meta;
               }
@@ -1332,17 +1436,18 @@
             });
 
             const finalMeta = txRes && txRes.snapshot ? txRes.snapshot.val() : null;
-            isHostNow = Boolean(finalMeta && finalMeta.hostId === playerId);
+            isHostNow = Boolean(finalMeta && finalMeta.hostId === activePlayerId);
             if (isHostNow !== playerRecord.isHost) {
-              await update(playerRef, { isHost: isHostNow, online: true, lastSeen: this.getServerNow() });
+              await update(activePlayerRef, { isHost: isHostNow, online: true, lastSeen: this.getServerNow() });
             }
           }
 
           this._roomCode = code;
           this._role = "player";
           this._playerRole = cleanRole;
-          this._playerId = playerId;
-          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
+          this._playerId = activePlayerId;
+          this._lastOnRoomUpdateCb = onRoomUpdate;
+          this.savePlayerSession({ roomCode: code, playerId: activePlayerId, name: cleanName, team: cleanTeam, role: cleanRole });
 
           this._attachPublicSubtreeListeners({
             code,
@@ -1350,26 +1455,26 @@
             sdk,
             db,
             transport: "firebase",
-            playerId
+            playerId: activePlayerId
           });
 
           const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
             const isConn = Boolean(snap.val());
             if (isConn) {
               attachPresence();
-              update(playerRef, { online: true, lastSeen: this.getServerNow() }).catch(() => {});
+              update(activePlayerRef, { online: true, lastSeen: this.getServerNow() }).catch(() => {});
             }
             if (typeof onConnectionState === "function") onConnectionState(isConn);
           });
 
           this._heartbeatTimer = setInterval(() => {
-            update(playerRef, { online: true, lastSeen: this.getServerNow() }).catch(() => {});
+            update(activePlayerRef, { online: true, lastSeen: this.getServerNow() }).catch(() => {});
           }, 20000);
 
           this._unsubs.push(unsubConn);
           return {
             roomCode: code,
-            playerId,
+            playerId: activePlayerId,
             name: cleanName,
             team: cleanTeam,
             role: cleanRole,
@@ -2389,6 +2494,15 @@
 
     async updatePartyPublic(patch) {
       if (!this._roomCode || !this._isCurrentHost() || !patch) return false;
+      // تحديث محلي متفائل للنسخة المخبأة لدى المُقدّم حتى لا تفشل خطوة _enterMafiaNightStep بسبب تأخر الشبكة
+      if (this._lastRoomData && this._lastRoomData.partyGame && this._lastRoomData.partyGame.public) {
+        const nextPub = { ...this._lastRoomData.partyGame.public };
+        Object.keys(patch).forEach((k) => {
+          if (patch[k] === null || patch[k] === undefined) delete nextPub[k];
+          else nextPub[k] = deepClone(patch[k]);
+        });
+        this._lastRoomData.partyGame.public = nextPub;
+      }
       await this._withFallback(
         async ({ sdk, db }) => {
           await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public`), patch);

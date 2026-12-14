@@ -240,6 +240,7 @@
       this._autoResolveTimer = null;
       this._nightStepTimer = null;
       this._nightStepTimerKey = "";
+      this._nightWatchdogInterval = null;
       this._lastResolvedKey = "";
       this._timingConfig = {
         introMs: 2500,
@@ -256,6 +257,83 @@
         this._nightStepTimer = null;
       }
       this._nightStepTimerKey = "";
+    }
+
+    _stopNightFailsafeWatchdog() {
+      if (this._nightWatchdogInterval) {
+        clearInterval(this._nightWatchdogInterval);
+        this._nightWatchdogInterval = null;
+      }
+    }
+
+    /**
+     * آلية أمان دورية (Failsafe Watchdog) تعمل على جهاز المُقدّم فقط أثناء phase === "night":
+     * - إذا لم يكن nightStep مضبوطاً أو بقي على night_intro أكثر من 3 ثوانٍ -> ينتقل فوراً إلى mafia_turn (active).
+     * - إذا فات موعد nightStepEndsAtServer في خطوة closing أو decoy (مثلاً بسبب خمول شاشة الجوال) -> يُكمل الانتقال فوراً.
+     */
+    _ensureNightFailsafeWatchdog() {
+      if (this._nightWatchdogInterval) return;
+      this._nightWatchdogInterval = setInterval(() => {
+        const sync = window.TaaleelahTvRoomSync;
+        if (!sync || !sync._isCurrentHost()) {
+          this._stopNightFailsafeWatchdog();
+          return;
+        }
+        const pg = sync.getHostPartyBundle();
+        const pub = pg && pg.public;
+        if (!pub || pub.gameType !== "mafia" || pub.phase !== "night") {
+          this._stopNightFailsafeWatchdog();
+          return;
+        }
+        const now = sync.getServerNow();
+        const step = pub.nightStep || "";
+        const stage = pub.nightStepStage || "active";
+        const nightNum = Number(pub.nightNumber) || 1;
+        const roleMap = (pg.hostPrivate && pg.hostPrivate.roleMap) || {};
+        const order =
+          Array.isArray(pub.nightStepOrder) && pub.nightStepOrder.length > 0
+            ? pub.nightStepOrder
+            : this._buildMafiaNightStepOrder(roleMap, nightNum);
+
+        // 1) إذا دخل الليل بدون nightStep مضبوط -> انتقال فوري لـ mafia_turn
+        if (!step) {
+          this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum }).catch(() => {});
+          return;
+        }
+
+        // 2) إذا بقي على night_intro أكثر من 3 ثوانٍ -> انتقال فوري لـ mafia_turn
+        if (step === "night_intro") {
+          const startedAt = Number(pub.nightStepStartedAtServer || pub.updatedAt) || 0;
+          const endsAt = Number(pub.nightStepEndsAtServer) || (startedAt ? startedAt + 2500 : 0);
+          if ((endsAt > 0 && now >= endsAt + 400) || (startedAt > 0 && now - startedAt >= 3000)) {
+            this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum }).catch(() => {});
+          }
+          return;
+        }
+
+        // 3) إذا فات موعد انتهاء closing -> الانتقال للخطوة التالية
+        if (stage === "closing") {
+          const endsAt = Number(pub.nightStepEndsAtServer) || 0;
+          if (endsAt > 0 && now >= endsAt + 400) {
+            const curIdx = Math.max(0, order.indexOf(step));
+            const nextIdx = Math.min(order.length - 1, curIdx + 1);
+            this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNum }).catch(() => {});
+          }
+          return;
+        }
+
+        // 4) إذا فات موعد انتهاء دور وهمي (Decoy) -> الانتقال لـ closing
+        if (stage === "active" && step !== "night_awaiting_host") {
+          const endsAt = Number(pub.nightStepEndsAtServer) || 0;
+          if (endsAt > 0 && now >= endsAt + 400) {
+            const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
+            const expectedIds = this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNum);
+            if (expectedIds.length === 0) {
+              this._completeCurrentMafiaNightStep({ reason: "decoy_failsafe" }).catch(() => {});
+            }
+          }
+        }
+      }, 1000);
     }
 
     _makeNightStepTimerKey(roundId, nightNumber, step, stage, seq, tag = "") {
@@ -923,6 +1001,7 @@
         nightStepSeq: nextSeq,
         nightStepLabel: meta.label,
         nightStepActionPhase: null,
+        nightStepStartedAtServer: now,
         nightStepEndsAtServer: now + introMs,
         narratorCharacter: meta.character,
         narratorCaption: meta.caption,
@@ -942,6 +1021,7 @@
         introMs,
         () => this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNumber })
       );
+      this._ensureNightFailsafeWatchdog();
 
       return true;
     }
@@ -1101,6 +1181,7 @@
       if (this._lastResolvedKey === resolveKey) return false;
       this._lastResolvedKey = resolveKey;
       this._clearNightStepTimer();
+      this._stopNightFailsafeWatchdog();
 
       const [mafiaActs, silencerActs, doctorActs, legacyActs] = await Promise.all([
         sync.readPartyPhaseActions(pg.public.roundId, `night_${nightNumber}_mafia`),
@@ -1936,21 +2017,30 @@
 
       // أ) في المافيا أثناء الليل: إدارة تسلسل الأدوار الليلية المنفصلة (nightStep) + استعادة المؤقت عند Auto-Reconnect للمُقدّم
       if (pub.gameType === "mafia" && pub.phase === "night") {
+        this._ensureNightFailsafeWatchdog();
         const nightNum = Number(pub.nightNumber) || 1;
-        const step = pub.nightStep || "night_intro";
-        const stage = pub.nightStepStage || "active";
         const roleMap = hostPrivate.roleMap || {};
         const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
         const order =
           Array.isArray(pub.nightStepOrder) && pub.nightStepOrder.length > 0
             ? pub.nightStepOrder
             : this._buildMafiaNightStepOrder(roleMap, nightNum);
+
+        // آلية أمان (Failsafe): إذا لم يكن nightStep مضبوطاً ننتقل فوراً إلى mafia_turn
+        if (!pub.nightStep) {
+          this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum }).catch(() => {});
+          return;
+        }
+
+        const step = pub.nightStep;
+        const stage = pub.nightStepStage || "active";
         const now = sync.getServerNow();
         const stepSeq = Number(pub.nightStepSeq) || 0;
         const stepKeyBase = this._makeNightStepTimerKey(pub.roundId, nightNum, step, stage, stepSeq);
 
         if (step === "night_intro") {
-          const rem = Math.max(120, (Number(pub.nightStepEndsAtServer) || now + 500) - now);
+          const startedAt = Number(pub.nightStepStartedAtServer || pub.updatedAt) || now;
+          const rem = Math.min(3000, Math.max(120, (Number(pub.nightStepEndsAtServer) || startedAt + 2500) - now));
           this._scheduleNightStep(stepKeyBase, rem, () =>
             this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum })
           );

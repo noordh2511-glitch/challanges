@@ -16,8 +16,12 @@
       this._muted = false;
       this._narratorMuted = false;
       this._speaking = false;
+      this._speechUnlocked = false;
       this._lastSpokenKey = "";
       this._preferredArabicVoice = null;
+      this._activeUtterance = null;
+      this._utterancePool = [];
+      this._speakDelayTimer = null;
       this._speakWatchdog = null;
       this._unlocked = false;
       this._listeners = new Set();
@@ -30,9 +34,13 @@
     _bindSpeechVoices() {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       const refresh = () => {
-        this._preferredArabicVoice = this._findBestArabicVoice();
+        const found = this._findBestArabicVoice();
+        if (found) this._preferredArabicVoice = found;
       };
       refresh();
+      // إعادة محاولة سريعة لـ getVoices() لأن Chrome/Edge تحمّل الأصوات بشكل غير متزامن
+      setTimeout(refresh, 250);
+      setTimeout(refresh, 1000);
       try {
         if (typeof window.speechSynthesis.addEventListener === "function") {
           window.speechSynthesis.addEventListener("voiceschanged", refresh);
@@ -40,6 +48,14 @@
           window.speechSynthesis.onvoiceschanged = refresh;
         }
       } catch (_e) {}
+    }
+
+    isSpeechSupported() {
+      return (
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        typeof window.SpeechSynthesisUtterance === "function"
+      );
     }
 
     _findBestArabicVoice() {
@@ -95,6 +111,8 @@
     getState() {
       return {
         unlocked: this._unlocked,
+        speechUnlocked: this._speechUnlocked,
+        speechSupported: this.isSpeechSupported(),
         muted: this._muted,
         narratorMuted: this._narratorMuted,
         speaking: this._speaking,
@@ -214,12 +232,17 @@
     }
 
     stopNarrator() {
+      if (this._speakDelayTimer) {
+        clearTimeout(this._speakDelayTimer);
+        this._speakDelayTimer = null;
+      }
       if (this._speakWatchdog) {
         clearTimeout(this._speakWatchdog);
         this._speakWatchdog = null;
       }
+      this._activeUtterance = null;
       try {
-        if (typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.cancel === "function") {
+        if (this.isSpeechSupported() && typeof window.speechSynthesis.cancel === "function") {
           window.speechSynthesis.cancel();
         }
       } catch (_e) {}
@@ -227,12 +250,43 @@
     }
 
     /**
-     * نطق جمل الراوي باللغة العربية على شاشة التلفزيون فقط (Web Speech API)
-     * - يمنع تداخل الأصوات عبر speechSynthesis.cancel() قبل كل جملة.
-     * - يحترم meta.tvMuted و meta.narratorMuted لحظياً.
-     * - Fallback آمن وصامت بدون أخطاء إذا لم تتوفر أصوات عربية في المتصفح.
+     * فك قفل محرك النطق العربي (speechSynthesis) داخل نقرة المستخدم مباشرة (User Gesture)
+     * - ضروري في Chrome / Edge / Safari / متصفحات التلفزيون حتى لا يُحظر النطق التلقائي لاحقاً
      */
-    speakNarrator(text, { speechKey = "", force = false } = {}) {
+    unlockSpeech({ greeting = "صوت الراوي جاهز" } = {}) {
+      if (!this.isSpeechSupported()) return false;
+      this._speechUnlocked = true;
+      if (this._muted || this._narratorMuted) return false;
+      return this.speakNarrator(greeting, {
+        speechKey: `unlock:${Date.now()}`,
+        force: true,
+        immediate: true
+      });
+    }
+
+    /** زر اختبار فوري للراوي على التلفزيون داخل نقرة المستخدم */
+    testNarrator() {
+      this._muted = false;
+      this._narratorMuted = false;
+      this.unlock({ silent: true });
+      this._speechUnlocked = true;
+      this._syncGain();
+      this._notify();
+      return this.speakNarrator("مرحباً بكم في تعليلة تي في... صوت الراوي يعمل بنجاح!", {
+        speechKey: `test:${Date.now()}`,
+        force: true,
+        immediate: true
+      });
+    }
+
+    /**
+     * نطق جمل الراوي باللغة العربية على شاشة التلفزيون فقط (Web Speech API)
+     * - يعالج خطأ Chrome الشهير عبر تأخير 80ms بعد cancel() قبل speak() (ما عدا عند نقرة المستخدم المباشرة immediate: true).
+     * - يحتفظ بمرجع قوي للـ SpeechSynthesisUtterance لمنع حذفه بالـ Garbage Collector.
+     * - لا يُلغي النطق أبداً إذا كانت قائمة getVoices() فارغة، بل يضبط lang = "ar-SA" ليستخدم المتصفح الصوت الافتراضي/السحابي.
+     * - يفحص speechSynthesis.paused وينفذ resume() قبل النطق.
+     */
+    speakNarrator(text, { speechKey = "", force = false, immediate = false } = {}) {
       const clean = String(text || "").replace(/\s+/g, " ").trim();
       if (!clean) return false;
 
@@ -245,17 +299,16 @@
         return false;
       }
 
+      if (this._speakDelayTimer) {
+        clearTimeout(this._speakDelayTimer);
+        this._speakDelayTimer = null;
+      }
       if (this._speakWatchdog) {
         clearTimeout(this._speakWatchdog);
         this._speakWatchdog = null;
       }
 
-      const hasSpeech =
-        typeof window !== "undefined" &&
-        "speechSynthesis" in window &&
-        typeof window.SpeechSynthesisUtterance === "function";
-
-      if (!hasSpeech) {
+      if (!this.isSpeechSupported()) {
         this.playNarratorCue();
         this._setSpeaking(true);
         this._speakWatchdog = setTimeout(() => {
@@ -265,63 +318,94 @@
         return false;
       }
 
-      try {
-        window.speechSynthesis.cancel();
-      } catch (_e) {}
+      const synth = window.speechSynthesis;
+      const hadActiveSpeech = Boolean(synth.speaking || synth.pending);
 
-      const voice = this._preferredArabicVoice || this._findBestArabicVoice();
-      if (voice) this._preferredArabicVoice = voice;
-
-      if (!voice) {
-        // Fallback ناعم عند عدم وجود صوت عربي في المتصفح: نغمة راوي خفيفة + إظهار موجة الصوت + النص المعروض على الشاشة
-        this.playNarratorCue();
-        this._setSpeaking(true);
-        this._speakWatchdog = setTimeout(() => {
-          this._speakWatchdog = null;
+      const dispatchUtterance = () => {
+        if (this._muted || this._narratorMuted) {
           this._setSpeaking(false);
-        }, Math.min(4200, Math.max(2000, clean.length * 55)));
-        return false;
-      }
+          return false;
+        }
+        try {
+          if (synth.paused && typeof synth.resume === "function") {
+            synth.resume();
+          }
+        } catch (_e) {}
 
-      try {
-        const utt = new window.SpeechSynthesisUtterance(clean);
-        utt.lang = voice.lang || "ar-SA";
-        utt.voice = voice;
-        utt.rate = 0.92;
-        utt.pitch = 0.92;
-        utt.volume = 1;
+        const voice = this._preferredArabicVoice || this._findBestArabicVoice();
+        if (voice) this._preferredArabicVoice = voice;
 
-        this._setSpeaking(true);
-        utt.onstart = () => {
+        try {
+          const utt = new window.SpeechSynthesisUtterance(clean);
+          utt.lang = (voice && voice.lang) || "ar-SA";
+          if (voice) {
+            utt.voice = voice;
+          }
+          utt.rate = 0.92;
+          utt.pitch = 0.92;
+          utt.volume = 1;
+
+          // حفظ مرجع قوي لمنع Garbage Collector في Chrome من إسقاط الجملة قبل انتهائها
+          this._activeUtterance = utt;
+          this._utterancePool.push(utt);
+          if (this._utterancePool.length > 6) {
+            this._utterancePool.shift();
+          }
+
+          const releaseUtterance = () => {
+            if (this._speakWatchdog) {
+              clearTimeout(this._speakWatchdog);
+              this._speakWatchdog = null;
+            }
+            if (this._activeUtterance === utt) {
+              this._activeUtterance = null;
+              this._setSpeaking(false);
+            }
+            const idx = this._utterancePool.indexOf(utt);
+            if (idx >= 0) this._utterancePool.splice(idx, 1);
+          };
+
           this._setSpeaking(true);
-        };
-        utt.onend = () => {
-          if (this._speakWatchdog) {
-            clearTimeout(this._speakWatchdog);
-            this._speakWatchdog = null;
-          }
-          this._setSpeaking(false);
-        };
-        utt.onerror = () => {
-          if (this._speakWatchdog) {
-            clearTimeout(this._speakWatchdog);
-            this._speakWatchdog = null;
-          }
-          this._setSpeaking(false);
-        };
+          utt.onstart = () => {
+            this._setSpeaking(true);
+          };
+          utt.onend = releaseUtterance;
+          utt.onerror = releaseUtterance;
 
-        window.speechSynthesis.speak(utt);
-        const maxMs = Math.min(12000, Math.max(3200, clean.length * 130));
-        this._speakWatchdog = setTimeout(() => {
-          this._speakWatchdog = null;
+          synth.speak(utt);
+          try {
+            if (synth.paused && typeof synth.resume === "function") {
+              synth.resume();
+            }
+          } catch (_e2) {}
+
+          const maxMs = Math.min(14000, Math.max(3600, clean.length * 140));
+          this._speakWatchdog = setTimeout(releaseUtterance, maxMs);
+          return true;
+        } catch (_err) {
+          this.playNarratorCue();
           this._setSpeaking(false);
-        }, maxMs);
-        return true;
-      } catch (_err) {
-        this.playNarratorCue();
-        this._setSpeaking(false);
-        return false;
+          return false;
+        }
+      };
+
+      if (immediate) {
+        // داخل نقرة المستخدم مباشرة (User Gesture): ننطق في نفس الـ tick لفك قفل Autoplay
+        try {
+          if (hadActiveSpeech) synth.cancel();
+        } catch (_e) {}
+        return dispatchUtterance();
       }
+
+      // خارج نقرة المستخدم: ننفذ cancel() ثم ننتظر 80ms لتفادي خطأ Chrome الشهير في إسقاط speak() الفوري بعد cancel()
+      try {
+        synth.cancel();
+      } catch (_e) {}
+      this._speakDelayTimer = setTimeout(() => {
+        this._speakDelayTimer = null;
+        dispatchUtterance();
+      }, 80);
+      return true;
     }
 
     /** نغمة راوي خفيفة وأنيقة عند الانتقال بين أدوار الليل أو كبديل صامت عند غياب الصوت العربي */

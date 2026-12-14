@@ -332,9 +332,12 @@
         data && data.partyGame && data.partyGame.public
           ? `${data.partyGame.public.roundId}:${data.partyGame.public.phase}`
           : "";
-      if (prevPartyPhase !== nextPartyPhase && this.secretPeeking) {
-        this.secretPeeking = false;
-        this._unbindPeekReleaseListeners();
+      if (prevPartyPhase !== nextPartyPhase) {
+        this._partyBusy = false;
+        if (this.secretPeeking) {
+          this.secretPeeking = false;
+          this._unbindPeekReleaseListeners();
+        }
       }
       if (info && info.transport) this.transport = info.transport;
       if (info && "secret" in info && this.playerRole !== "audience") {
@@ -1063,7 +1066,15 @@
         } else if (phase === "night") {
           const step = pub.nightStep || "night_intro";
           const stage = pub.nightStepStage || "active";
-          const stepLabel = pub.nightStepLabel || "طور الليل";
+          const stepDisplayMap = {
+            night_intro: "مقدمة الليل (الراوي)",
+            mafia_turn: "المافيا",
+            silencer_turn: "المُسكّت",
+            doctor_turn: "الطبيب",
+            detective_turn: "المحقق",
+            night_awaiting_host: "انتهت أدوار الليل"
+          };
+          const stepLabel = stepDisplayMap[step] || pub.nightStepLabel || "طور الليل";
           const isAwaitingHost = step === "night_awaiting_host";
           primaryButtons = isAwaitingHost
             ? `
@@ -1076,10 +1087,10 @@
             `
             : `
               <div id="tvj-host-night-status" class="tvj-alert is-info">
-                🌙 الدور النشط الآن: <strong>${escapeHtml(stepLabel)}</strong>${stage === "closing" ? " (يرجع للنوم...)" : ""}
+                🌙 الدور الحالي: <strong>${escapeHtml(stepLabel)}</strong>${stage === "closing" ? " (يرجع للنوم...)" : ""}
               </div>
               <button type="button" id="tvj-btn-mafia-skip-step" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="mafia_skip_night_step">
-                ⏭️ تخطي الدور الحالي
+                ⏭️ الانتقال للدور التالي
               </button>
             `;
         } else if (phase === "day_reveal") {
@@ -1486,26 +1497,42 @@
           const stepActionPhase = pub.nightStepActionPhase || `night_${nightNum}`;
           const stepKey = `${pub.roundId}:${stepActionPhase}`;
           const hasActedStep = this._submittedNightSteps.has(stepKey);
-          const myRole = (secret && secret.role) || "citizen";
-          const allyIdSet = new Set(Array.isArray(secret && secret.mafiaAllyIds) ? secret.mafiaAllyIds : []);
+          const hasValidSecret = Boolean(secret && secret.roundId === pub.roundId && secret.role);
+          const myRole = hasValidSecret ? secret.role : "citizen";
+          const allyIdsArr = Array.isArray(secret && secret.mafiaAllyIds) ? secret.mafiaAllyIds : [];
+          const allyIdSet = new Set(allyIdsArr);
           const lastSilencedId = (secret && secret.lastSilencedPlayerId) || null;
           const detRes = secret && secret.detectiveResult && Number(secret.detectiveResult.nightNumber) === nightNum
             ? secret.detectiveResult
             : null;
-          const canSilencerKill = Boolean(!isRoundOne && secret && secret.silencerCanKill);
+          const hasAliveMafiaAlly = allyIdsArr.some((id) => aliveIds.includes(id));
+          const canSilencerKill = Boolean(!isRoundOne && myRole === "silencer" && ((secret && secret.silencerCanKill) || !hasAliveMafiaAlly));
 
           const isMyMafiaTurn =
             isAlive &&
+            hasValidSecret &&
             step === "mafia_turn" &&
             stage === "active" &&
             (isRoundOne
               ? myRole === "mafia" || myRole === "silencer"
               : myRole === "mafia" || (myRole === "silencer" && canSilencerKill));
-          const isMySilencerTurn = isAlive && step === "silencer_turn" && stage === "active" && myRole === "silencer";
-          const isMyDoctorTurn = isAlive && !isRoundOne && step === "doctor_turn" && stage === "active" && myRole === "doctor";
-          const isMyDetectiveTurn = isAlive && step === "detective_turn" && stage === "active" && myRole === "detective";
+          const isMySilencerTurn = isAlive && hasValidSecret && step === "silencer_turn" && stage === "active" && myRole === "silencer";
+          const isMyDoctorTurn = isAlive && hasValidSecret && !isRoundOne && step === "doctor_turn" && stage === "active" && myRole === "doctor";
+          const isMyDetectiveTurn = isAlive && hasValidSecret && step === "detective_turn" && stage === "active" && myRole === "detective";
 
-          if (!isAlive) {
+          if (!hasValidSecret && isAlive) {
+            if (sync && typeof sync.refreshMyPartySecret === "function") {
+              sync.refreshMyPartySecret(pub.roundId).catch(() => {});
+            }
+            bodyHtml = `
+              <section class="tvj-card tvj-night-card">
+                <span class="tvj-pill is-gold">🌙 الليلة ${nightNum}</span>
+                <div class="tvj-wait-ico">🔐</div>
+                <h2>جاري مزامنة دورك السري...</h2>
+                <p>لحظة واحدة بينما يتم تحميل بطاقة دورك من السيرفر بشكل آمن.</p>
+              </section>
+            `;
+          } else if (!isAlive) {
             bodyHtml = `
               <section class="tvj-card tvj-night-card">
                 <span class="tvj-pill">🌙 الليلة ${nightNum}</span>
@@ -2962,6 +2989,12 @@
               actionPayload: payload,
               markActed: false
             });
+          } catch (err) {
+            this._submittedNightSteps.delete(stepKey);
+            try {
+              console.warn("[TaaleelahTvJoinView] night action submit failed:", (err && err.message) || err);
+            } catch (_e) {}
+            this.errorMsg = "تعذّر إرسال قرارك الليلي — حاول الضغط مجدداً.";
           } finally {
             this._partyBusy = false;
             this._render(true);

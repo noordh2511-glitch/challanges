@@ -3282,3 +3282,27 @@
   border: 2px solid rgba(251, 191, 36, 0.78);
   box-shadow: 0 0 24px rgba(251, 191, 36, 0.2);
 }
+
+.ttv-narrator-test-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: clamp(0.75rem, 0.92vw, 0.98rem);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ttv-speech-unsupported-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.75);
+  color: #cbd5e1;
+  font-size: clamp(0.7rem, 0.85vw, 0.88rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
