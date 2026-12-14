@@ -202,7 +202,62 @@
     };
   }
 
-  function getAvailableCategories() {
+  function normalizeArabicText(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function isCharadesCategoryObj(cat) {
+    if (!cat || typeof cat !== "object") return false;
+    const id = String(cat.id || "").toLowerCase();
+    const grp = String(cat.group || cat.mainCategory || "").toLowerCase();
+    return id.startsWith("mgk-") || grp === "charades" || grp === "من غير كلام";
+  }
+
+  function resolveMainGroupForCat(cat) {
+    try {
+      if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.resolveMainCategory === "function") {
+        const resolved = window.SeenJeemCategoryBrowser.resolveMainCategory(cat);
+        if (resolved && resolved.id && resolved.label) {
+          return {
+            id: String(resolved.id),
+            label: String(resolved.label),
+            icon: String(resolved.icon || "📂"),
+            color: String(resolved.color || "#38bdf8")
+          };
+        }
+      }
+    } catch (_e) {}
+
+    const rawGrp = String((cat && (cat.group || cat.mainCategory)) || "").trim().toLowerCase();
+    const fallbackMap = {
+      "movies-series": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899" },
+      "arab-countries": { id: "arab-countries", label: "الدول العربية", icon: "🌍", color: "#10b981" },
+      jordan: { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444" },
+      islamic: { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6" },
+      "culture-geo": { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
+      "science-tech": { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6" },
+      entertainment: { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899" },
+      football: { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a" },
+      sports: { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981" },
+      lifestyle: { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
+      puzzles: { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
+      visual: { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
+      audio_challenge: { id: "audio_challenge", label: "تحديات صوتية", icon: "🎵", color: "#06b6d4" },
+      charades: { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316" }
+    };
+    if (rawGrp && fallbackMap[rawGrp]) return fallbackMap[rawGrp];
+    if (rawGrp) return { id: rawGrp, label: String(cat.mainCategory || cat.group), icon: String(cat.icon || "📂"), color: String(cat.color || "#38bdf8") };
+    return { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8" };
+  }
+
+  function _collectAllRawCategories() {
     const raw = [];
     const seen = new Set();
     const pushList = (list) => {
@@ -210,15 +265,23 @@
       list.forEach((cat) => {
         if (!cat || !cat.id || !cat.name || seen.has(cat.id)) return;
         const qs = Array.isArray(cat.questions)
-          ? cat.questions.filter((q) => q && q.question && q.answer)
+          ? cat.questions.filter((q) => q && (q.question || q.answer) && q.answer)
           : [];
         if (qs.length === 0) return;
         seen.add(cat.id);
+        const mainGrp = resolveMainGroupForCat(cat);
         raw.push({
           id: String(cat.id),
           name: String(cat.name),
           icon: String(cat.icon || "🎯"),
           color: String(cat.color || "#38bdf8"),
+          group: String(cat.group || mainGrp.id),
+          mainCategory: mainGrp.label,
+          mainGroupId: mainGrp.id,
+          mainGroupLabel: mainGrp.label,
+          mainGroupIcon: mainGrp.icon,
+          mainGroupColor: mainGrp.color,
+          isCharades: isCharadesCategoryObj(cat),
           questions: qs
         });
       });
@@ -238,44 +301,84 @@
     return raw;
   }
 
-  function buildQuestionDeck(gameId, categoryId) {
-    const cats = getAvailableCategories();
-    let pool = [];
+  function getAvailableCategories() {
+    // استبعاد فئات «من غير كلام» (mgk-*) من الأسئلة النصية العامة لمنع تسريب كلماتها على التلفزيون
+    return _collectAllRawCategories().filter((c) => !c.isCharades);
+  }
 
-    if (categoryId && categoryId !== "all") {
-      const chosen = cats.find((c) => c.id === categoryId);
-      if (chosen) {
-        pool = chosen.questions.map((q, idx) => ({
-          id: String(q.id || `${chosen.id}_${idx}`),
+  function getCharadesCategories() {
+    return _collectAllRawCategories().filter((c) => c.isCharades);
+  }
+
+  function getMainCategoryGroups() {
+    const cats = getAvailableCategories();
+    const groupMap = new Map();
+    cats.forEach((c) => {
+      const gid = c.mainGroupId || "general-misc";
+      if (!groupMap.has(gid)) {
+        groupMap.set(gid, {
+          id: gid,
+          label: c.mainGroupLabel || "منوّعات عامة",
+          icon: c.mainGroupIcon || "📚",
+          color: c.mainGroupColor || "#38bdf8",
+          subcategories: []
+        });
+      }
+      groupMap.get(gid).subcategories.push({
+        id: c.id,
+        name: c.name,
+        icon: c.icon,
+        color: c.color,
+        groupId: gid,
+        groupLabel: c.mainGroupLabel || "منوّعات عامة",
+        questionsCount: c.questions.length
+      });
+    });
+    return Array.from(groupMap.values()).filter((g) => g.subcategories.length > 0);
+  }
+
+  function buildQuestionDeck(gameId, categoryId = "all", selectedSubcategoryIds = []) {
+    const cats = getAvailableCategories();
+    const cleanSubIds = Array.isArray(selectedSubcategoryIds)
+      ? Array.from(new Set(selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)))
+      : [];
+
+    let selectedCats = [];
+    if (cleanSubIds.length > 0) {
+      const subSet = new Set(cleanSubIds);
+      selectedCats = cats.filter((c) => subSet.has(c.id));
+    } else if (categoryId && categoryId !== "all") {
+      // قد يكون categoryId فئة رئيسية (mainGroupId) أو فئة فرعية مفردة
+      const byMain = cats.filter((c) => c.mainGroupId === categoryId);
+      if (byMain.length > 0) {
+        selectedCats = byMain;
+      } else {
+        const single = cats.find((c) => c.id === categoryId);
+        if (single) selectedCats = [single];
+      }
+    }
+
+    if (selectedCats.length === 0) {
+      selectedCats = cats;
+    }
+
+    const pool = [];
+    selectedCats.forEach((c) => {
+      c.questions.forEach((q, idx) => {
+        if (!q || !q.question || !q.answer) return;
+        pool.push({
+          id: String(q.id || `${c.id}_${idx}`),
           question: String(q.question || "").trim(),
           answer: String(q.answer || "").trim(),
           hint: String(q.hint || q.clue || "").trim(),
           explanation: String(q.explanation || "").trim(),
           points: Number(q.points) || (gameId === "speed" ? 100 : 200),
-          categoryId: chosen.id,
-          categoryName: chosen.name,
-          categoryIcon: chosen.icon || "🎯"
-        }));
-      }
-    }
-
-    if (pool.length === 0) {
-      cats.forEach((c) => {
-        c.questions.forEach((q, idx) => {
-          pool.push({
-            id: String(q.id || `${c.id}_${idx}`),
-            question: String(q.question || "").trim(),
-            answer: String(q.answer || "").trim(),
-            hint: String(q.hint || q.clue || "").trim(),
-            explanation: String(q.explanation || "").trim(),
-            points: Number(q.points) || (gameId === "speed" ? 100 : 200),
-            categoryId: c.id,
-            categoryName: c.name,
-            categoryIcon: c.icon || "🎯"
-          });
+          categoryId: c.id,
+          categoryName: c.name,
+          categoryIcon: c.icon || "🎯"
         });
       });
-    }
+    });
 
     // خلط عشوائي متوازن (Fisher-Yates)
     const deck = pool.slice();
@@ -1515,10 +1618,19 @@
       );
     }
 
-    async startGame({ gameId = "trivia", categoryId = "all", durationSec = null, teamNames = null } = {}) {
+    async startGame({
+      gameId = "trivia",
+      categoryId = "all",
+      selectedSubcategoryIds = [],
+      durationSec = null,
+      teamNames = null
+    } = {}) {
       if (!this._roomCode || !this._isCurrentHost()) return false;
       const gameMeta = TV_ROOM_GAMES.find((g) => g.id === gameId) || TV_ROOM_GAMES[0];
-      const deck = buildQuestionDeck(gameMeta.id, categoryId);
+      const cleanSubIds = Array.isArray(selectedSubcategoryIds)
+        ? Array.from(new Set(selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)))
+        : [];
+      const deck = buildQuestionDeck(gameMeta.id, categoryId, cleanSubIds);
       this._deck = deck;
 
       const firstQ = deck[0];
@@ -1541,7 +1653,9 @@
       const nextState = {
         activeGame: gameMeta.id,
         activeGameName: gameMeta.name,
-        categoryId: categoryId || "all",
+        categoryId: firstQ.categoryId || categoryId || "all",
+        selectedMainCategoryId: categoryId || "all",
+        selectedSubcategoryIds: cleanSubIds,
         categoryName: firstQ.categoryName || "كل الفئات",
         categoryIcon: firstQ.categoryIcon || gameMeta.icon,
         roundId,
@@ -1659,7 +1773,11 @@
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
       const curState = this._lastRoomData.state || createInitialState(this.getServerNow());
       if (!Array.isArray(this._deck) || this._deck.length === 0) {
-        this._deck = buildQuestionDeck(curState.activeGame || "trivia", curState.categoryId || "all");
+        this._deck = buildQuestionDeck(
+          curState.activeGame || "trivia",
+          curState.selectedMainCategoryId || curState.categoryId || "all",
+          Array.isArray(curState.selectedSubcategoryIds) ? curState.selectedSubcategoryIds : []
+        );
       }
 
       const nextIndex = (Number(curState.questionIndex) || 0) + 1;
@@ -2113,11 +2231,16 @@
       try {
         await this._withFallback(
           async ({ sdk, db }) => {
-            await sdk.dbMod.set(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/reactions/${reactionId}`), rxObj);
-            await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${this._playerId}`), {
-              lastReactionAt: nowServer,
-              "stats/reactionsCount": nextCount
-            });
+            const srvTs = sdk.dbMod.serverTimestamp();
+            const fbRxObj = { ...rxObj, ts: srvTs };
+            await sdk.dbMod.set(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/reactions/${reactionId}`), fbRxObj);
+            // تحديث آخر وقت تفاعل وعدّاد التفاعلات بطابع السيرفر لمنع رفض القواعد بسبب فرق الساعة
+            try {
+              await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${this._playerId}`), {
+                lastReactionAt: srvTs,
+                "stats/reactionsCount": nextCount
+              });
+            } catch (_statErr) {}
           },
           async (driver) => {
             await driver.set(`tvRooms/${this._roomCode}/reactions/${reactionId}`, rxObj);
@@ -2130,6 +2253,9 @@
           }
         );
       } catch (err) {
+        if (typeof console !== "undefined" && typeof console.warn === "function") {
+          console.warn("[TaaleelahTvRoomSync] Reaction send rejected:", err && (err.code || err.message || err));
+        }
         return {
           ok: false,
           reason: isPermissionDeniedError(err) || this._permissionBlocked ? "rules_not_published" : "error"
@@ -2155,7 +2281,7 @@
       if (entries.length === 0) return;
       const nowServer = this.getServerNow();
       const staleKeys = entries
-        .filter((item, idx) => idx >= 18 || nowServer - item.ts > REACTION_MAX_AGE_MS)
+        .filter((item, idx) => idx >= 24 || (item.ts > 0 && nowServer - item.ts > Math.max(REACTION_MAX_AGE_MS, 28000)))
         .map((item) => item.key);
 
       if (staleKeys.length === 0) return;
@@ -2387,6 +2513,9 @@
   engine.isValidRoomCode = isValidRoomCode;
   engine.buildJoinUrl = buildJoinUrl;
   engine.getAvailableCategories = getAvailableCategories;
+  engine.getCharadesCategories = getCharadesCategories;
+  engine.getMainCategoryGroups = getMainCategoryGroups;
+  engine.normalizeArabicText = normalizeArabicText;
   engine.buildQuestionDeck = buildQuestionDeck;
 
   window.TaaleelahTvRoomSync = engine;

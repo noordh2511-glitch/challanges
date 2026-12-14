@@ -87,11 +87,16 @@
     ];
   }
 
-  function drawOutOfLoopWord(categoryId = "random") {
+  function drawOutOfLoopWord(categoryId = "random", selectedSubcategoryIds = []) {
     const bank = window.SeenJeemBaraSalfaBank;
     if (bank && typeof bank.drawWordAndChoices === "function") {
+      const cleanSubs = Array.isArray(selectedSubcategoryIds)
+        ? selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)
+        : [];
       let targetCatId = categoryId;
-      if (!targetCatId || targetCatId === "random" || targetCatId === "all") {
+      if (cleanSubs.length > 0) {
+        targetCatId = cleanSubs[Math.floor(Math.random() * cleanSubs.length)];
+      } else if (!targetCatId || targetCatId === "random" || targetCatId === "all") {
         const picked = typeof bank.pickRandomCategory === "function" ? bank.pickRandomCategory() : null;
         targetCatId = (picked && picked.id) || "bs_food";
       }
@@ -118,6 +123,76 @@
       secretWord,
       guessOptions: shuffle([secretWord, ...distractors])
     };
+  }
+
+  function formatWordCountHint(wordText) {
+    const words = String(wordText || "").trim().split(/\s+/).filter(Boolean);
+    const n = words.length;
+    if (n <= 1) return "كلمة واحدة";
+    if (n === 2) return "كلمتان";
+    if (n <= 10) return `${n} كلمات`;
+    return `${n} كلمة`;
+  }
+
+  function getCharadesSubcategories() {
+    if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.getCharadesCategories === "function") {
+      const list = window.TaaleelahTvRoomSync.getCharadesCategories();
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map((c) => ({
+          id: c.id,
+          name: c.name,
+          icon: c.icon || "🎭",
+          questionsCount: Array.isArray(c.questions) ? c.questions.length : 0,
+          questions: c.questions || []
+        }));
+      }
+    }
+    return [
+      {
+        id: "mgk-fallback",
+        name: "تمثيل منوّع",
+        icon: "🎭",
+        questionsCount: 6,
+        questions: [
+          { id: "mgk_fb_1", answer: "طبيب أسنان", hint: "مهنة طبية" },
+          { id: "mgk_fb_2", answer: "سباق سيارات", hint: "رياضة سريعة" },
+          { id: "mgk_fb_3", answer: "تحضير القهوة", hint: "عادة صباحية" },
+          { id: "mgk_fb_4", answer: "غواص بحري", hint: "تحت الماء" },
+          { id: "mgk_fb_5", answer: "حارس مرمى", hint: "كرة قدم" },
+          { id: "mgk_fb_6", answer: "عازف كمان", hint: "موسيقى" }
+        ]
+      }
+    ];
+  }
+
+  function buildCharadesDeck(selectedSubcategoryIds = []) {
+    const allCats = getCharadesSubcategories();
+    const cleanSubs = Array.isArray(selectedSubcategoryIds)
+      ? Array.from(new Set(selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)))
+      : [];
+    const subSet = new Set(cleanSubs);
+    const chosenCats = cleanSubs.length > 0 ? allCats.filter((c) => subSet.has(c.id)) : allCats;
+    const activeCats = chosenCats.length > 0 ? chosenCats : allCats;
+
+    const cards = [];
+    activeCats.forEach((cat) => {
+      (cat.questions || []).forEach((q, idx) => {
+        const word = String((q && q.answer) || "").trim();
+        if (!word) return;
+        cards.push({
+          id: String((q && q.id) || `${cat.id}_${idx}`),
+          categoryId: cat.id,
+          categoryName: cat.name,
+          categoryIcon: cat.icon || "🎭",
+          secretWord: word,
+          explanation: String((q && q.explanation) || "").trim(),
+          hint: String((q && q.hint) || "").trim(),
+          wordCountHint: formatWordCountHint(word)
+        });
+      });
+    });
+
+    return shuffle(cards);
   }
 
   function buildDiscussionPairs(players) {
@@ -163,6 +238,10 @@
       return getOutOfLoopCategories();
     }
 
+    getCharadesCategories() {
+      return getCharadesSubcategories();
+    }
+
     getRecommendedMafiaCounts(playerCount) {
       return getRecommendedMafiaCounts(playerCount);
     }
@@ -170,7 +249,7 @@
     /* =========================================================================
        1) لعبة «مين برا السالفة» (Out of the Loop)
        ========================================================================= */
-    async startOutOfLoop({ categoryId = "random", outOfLoopCount = 1, discussionSec = 120 } = {}) {
+    async startOutOfLoop({ categoryId = "random", selectedSubcategoryIds = [], outOfLoopCount = 1, discussionSec = 120 } = {}) {
       const sync = window.TaaleelahTvRoomSync;
       if (!sync || !sync._isCurrentHost() || !sync._lastRoomData) {
         return { ok: false, error: "المُقدّم فقط يمكنه بدء اللعبة." };
@@ -183,7 +262,7 @@
 
       const safeOolCount = players.length >= 6 && Number(outOfLoopCount) === 2 ? 2 : 1;
       const safeDiscSec = Math.max(30, Math.min(300, Number(discussionSec) || 120));
-      const drawn = drawOutOfLoopWord(categoryId);
+      const drawn = drawOutOfLoopWord(categoryId, selectedSubcategoryIds);
       const shuffledIds = shuffle(players.map((p) => p.id));
       const outOfLoopIds = shuffledIds.slice(0, safeOolCount);
       const oolSet = new Set(outOfLoopIds);
@@ -895,6 +974,315 @@
     }
 
     /* =========================================================================
+       2ب) لعبة «من غير كلام» (Charades — Zero-Leak Asymmetric Screens)
+       - الكلمة السرية تُرسل فقط في partyGame/secrets/{actorPlayerId} و hostPrivate
+       - شاشة التلفزيون والجمهور لا تستلمان الكلمة مطلقاً أثناء phase === "acting"
+       - لا تُكشف الكلمة على التلفزيون إلا بعد ضغط «صح» أو «تخطي» أو انتهاء الوقت
+       ========================================================================= */
+    async startCharades({
+      selectedSubcategoryIds = [],
+      durationSec = 90,
+      actorPlayerId = null,
+      teamNames = null
+    } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost() || !sync._lastRoomData) {
+        return { ok: false, error: "المُقدّم فقط يمكنه بدء «من غير كلام»." };
+      }
+
+      const players = getActiveRoomPlayers(sync._lastRoomData);
+      if (players.length < 1) {
+        return { ok: false, error: "يلزم وجود لاعب واحد على الأقل لبدء لعبة «من غير كلام»." };
+      }
+
+      const cleanSubIds = Array.isArray(selectedSubcategoryIds)
+        ? Array.from(new Set(selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)))
+        : [];
+      const deck = buildCharadesDeck(cleanSubIds);
+      if (deck.length === 0) {
+        return { ok: false, error: "لا توجد كلمات متاحة في الفئات المختارة." };
+      }
+
+      const chosenActor =
+        (actorPlayerId && players.find((p) => p.id === actorPlayerId)) ||
+        players.find((p) => p.id !== sync.getPlayerId()) ||
+        players[0];
+
+      const card = deck[0];
+      const dur = Math.max(30, Math.min(180, Number(durationSec) || 90));
+      const now = sync.getServerNow();
+      const roundId = generateRoundId("chr");
+
+      const prevState = (sync._lastRoomData && sync._lastRoomData.state) || {};
+      const resolvedTeamNames = {
+        A:
+          (teamNames && teamNames.A && String(teamNames.A).trim().slice(0, 24)) ||
+          (prevState.teamNames && prevState.teamNames.A) ||
+          "الفريق الأول",
+        B:
+          (teamNames && teamNames.B && String(teamNames.B).trim().slice(0, 24)) ||
+          (prevState.teamNames && prevState.teamNames.B) ||
+          "الفريق الثاني"
+      };
+      const prevScores = (prevState.teamScores && typeof prevState.teamScores === "object")
+        ? { A: Number(prevState.teamScores.A) || 0, B: Number(prevState.teamScores.B) || 0 }
+        : { A: 0, B: 0 };
+
+      const secretsMap = {};
+      players.forEach((p) => {
+        if (p.id === chosenActor.id) {
+          secretsMap[p.id] = {
+            gameType: "charades",
+            roundId,
+            isActor: true,
+            cardNumber: 1,
+            cardId: card.id,
+            secretWord: card.secretWord,
+            explanation: card.explanation,
+            hint: card.hint,
+            categoryName: card.categoryName,
+            categoryIcon: card.categoryIcon,
+            wordCountHint: card.wordCountHint
+          };
+        } else {
+          secretsMap[p.id] = {
+            gameType: "charades",
+            roundId,
+            isActor: false,
+            actorId: chosenActor.id,
+            actorName: chosenActor.name
+          };
+        }
+      });
+
+      const publicState = {
+        gameType: "charades",
+        roundId,
+        roundNumber: 1,
+        phase: "acting", // "acting" | "revealed" | "summary"
+        phaseDurationSec: dur,
+        phaseEndsAtServer: now + dur * 1000,
+        actorPlayerId: chosenActor.id,
+        actorName: chosenActor.name,
+        actorTeam: chosenActor.team === "B" ? "B" : "A",
+        categoryId: card.categoryId,
+        categoryName: card.categoryName,
+        categoryIcon: card.categoryIcon || "🎭",
+        wordCountHint: card.wordCountHint,
+        selectedSubcategoryIds: cleanSubIds,
+        cardNumber: 1,
+        guessedCount: 0,
+        skippedCount: 0,
+        alivePlayerIds: players.map((p) => p.id),
+        eliminatedPlayerIds: [],
+        readyPlayerIds: {},
+        votedPlayerIds: {},
+        actedPlayerIds: {},
+        teamNames: resolvedTeamNames,
+        teamScores: prevScores,
+        lastRevealedWord: null,
+        revealBanner: null,
+        winnerTeam: null,
+        scores: {},
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      };
+
+      const hostPrivate = {
+        gameType: "charades",
+        roundId,
+        deck,
+        deckIndex: 0,
+        currentCard: card,
+        actorPlayerId: chosenActor.id,
+        selectedSubcategoryIds: cleanSubIds,
+        durationSec: dur,
+        processedActionKeys: {}
+      };
+
+      this._lastResolvedKey = "";
+      await sync.writePartyGameStart({
+        publicState,
+        secretsMap,
+        hostPrivate,
+        activeGame: "charades",
+        activeGameName: "من غير كلام"
+      });
+      await sync._updateStatePatch({
+        selectedSubcategoryIds: cleanSubIds,
+        teamNames: resolvedTeamNames,
+        teamScores: prevScores,
+        updatedAt: now
+      });
+
+      return { ok: true, roundId, actorPlayerId: chosenActor.id };
+    }
+
+    async markCharadesOutcome(outcome = "correct") {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "charades" || !pg.hostPrivate) return false;
+      if (pg.public.phase !== "acting") return false;
+
+      const card = pg.hostPrivate.currentCard;
+      if (!card || !card.secretWord) return false;
+
+      const isCorrect = outcome === "correct";
+      const isTimeout = outcome === "timeout";
+      const actorTeam = pg.public.actorTeam === "B" ? "B" : "A";
+      const teamScores = {
+        A: Number(pg.public.teamScores && pg.public.teamScores.A) || 0,
+        B: Number(pg.public.teamScores && pg.public.teamScores.B) || 0
+      };
+      if (isCorrect) {
+        teamScores[actorTeam] += 100;
+      }
+
+      const nextGuessed = (Number(pg.public.guessedCount) || 0) + (isCorrect ? 1 : 0);
+      const nextSkipped = (Number(pg.public.skippedCount) || 0) + (!isCorrect ? 1 : 0);
+      const now = sync.getServerNow();
+      const remMs = Number(pg.public.phaseEndsAtServer) > 0 ? Math.max(0, Number(pg.public.phaseEndsAtServer) - now) : 0;
+
+      await sync.updatePartyHostPrivate({
+        pausedRemainingMs: remMs
+      });
+
+      await sync.updatePartyPublic({
+        phase: "revealed",
+        phaseEndsAtServer: null,
+        guessedCount: nextGuessed,
+        skippedCount: nextSkipped,
+        teamScores,
+        lastRevealedWord: card.secretWord,
+        revealBanner: {
+          icon: isCorrect ? "✅🎉" : isTimeout ? "⏰" : "⏭️",
+          title: isCorrect
+            ? `أحسنت! +100 نقطة لـ «${(pg.public.teamNames && pg.public.teamNames[actorTeam]) || "الفريق"}»`
+            : isTimeout
+              ? "انتهى وقت الدور!"
+              : "تم تخطي الكلمة",
+          subtitle: `الكلمة كانت: «${card.secretWord}»`,
+          outcome: isCorrect ? "correct" : isTimeout ? "timeout" : "skip",
+          revealedWord: card.secretWord
+        },
+        sfx: { type: isCorrect ? "correct" : "wrong", ts: now },
+        updatedAt: now
+      });
+
+      await sync._updateStatePatch({
+        teamScores,
+        updatedAt: now
+      });
+
+      return true;
+    }
+
+    async nextCharadesCard({ actorPlayerId = null, resetTimer = false } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost() || !sync._lastRoomData) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "charades" || !pg.hostPrivate) return false;
+
+      const players = getActiveRoomPlayers(sync._lastRoomData);
+      if (players.length === 0) return false;
+
+      const currentActorId = pg.public.actorPlayerId;
+      let nextActor = players.find((p) => p.id === (actorPlayerId || currentActorId)) || players[0];
+      const actorChanged = Boolean(actorPlayerId && actorPlayerId !== currentActorId);
+
+      let deck = Array.isArray(pg.hostPrivate.deck) ? pg.hostPrivate.deck : [];
+      let nextIdx = (Number(pg.hostPrivate.deckIndex) || 0) + 1;
+      if (deck.length === 0 || nextIdx >= deck.length) {
+        deck = buildCharadesDeck(pg.hostPrivate.selectedSubcategoryIds || []);
+        nextIdx = 0;
+      }
+      const nextCard = deck[nextIdx];
+      if (!nextCard) return false;
+
+      const now = sync.getServerNow();
+      const baseDurSec = Math.max(30, Math.min(180, Number(pg.hostPrivate.durationSec || pg.public.phaseDurationSec) || 90));
+      const useFullTimer = resetTimer || actorChanged || !(Number(pg.hostPrivate.pausedRemainingMs) > 3000);
+      const nextRemMs = useFullTimer ? baseDurSec * 1000 : Number(pg.hostPrivate.pausedRemainingMs);
+      const nextCardNum = (Number(pg.public.cardNumber) || 1) + 1;
+
+      // تحديث أسرار الممثّل الجديد فقط (وبقية اللاعبين بدون كلمة سرية)
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        if (p.id === nextActor.id) {
+          await sync.writePlayerSecretPatch(p.id, {
+            gameType: "charades",
+            roundId: pg.public.roundId,
+            isActor: true,
+            cardNumber: nextCardNum,
+            cardId: nextCard.id,
+            secretWord: nextCard.secretWord,
+            explanation: nextCard.explanation,
+            hint: nextCard.hint,
+            categoryName: nextCard.categoryName,
+            categoryIcon: nextCard.categoryIcon,
+            wordCountHint: nextCard.wordCountHint
+          });
+        } else {
+          await sync.writePlayerSecretPatch(p.id, {
+            gameType: "charades",
+            roundId: pg.public.roundId,
+            isActor: false,
+            secretWord: null,
+            explanation: null,
+            hint: null,
+            actorId: nextActor.id,
+            actorName: nextActor.name
+          });
+        }
+      }
+
+      await sync.updatePartyHostPrivate({
+        deck,
+        deckIndex: nextIdx,
+        currentCard: nextCard,
+        actorPlayerId: nextActor.id,
+        pausedRemainingMs: null
+      });
+
+      await sync.updatePartyPublic({
+        phase: "acting",
+        phaseDurationSec: baseDurSec,
+        phaseEndsAtServer: now + nextRemMs,
+        actorPlayerId: nextActor.id,
+        actorName: nextActor.name,
+        actorTeam: nextActor.team === "B" ? "B" : "A",
+        categoryId: nextCard.categoryId,
+        categoryName: nextCard.categoryName,
+        categoryIcon: nextCard.categoryIcon || "🎭",
+        wordCountHint: nextCard.wordCountHint,
+        cardNumber: nextCardNum,
+        lastRevealedWord: null,
+        revealBanner: null,
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      });
+
+      return true;
+    }
+
+    async switchCharadesActor(targetPlayerId = null) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost() || !sync._lastRoomData) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "charades") return false;
+      const players = getActiveRoomPlayers(sync._lastRoomData);
+      if (players.length === 0) return false;
+
+      let nextId = targetPlayerId;
+      if (!nextId) {
+        const curIdx = players.findIndex((p) => p.id === pg.public.actorPlayerId);
+        nextId = players[(curIdx + 1) % players.length].id;
+      }
+      return this.nextCharadesCard({ actorPlayerId: nextId, resetTimer: true });
+    }
+
+    /* =========================================================================
        3) معالجة ردود المحقق الفورية والانتقال التلقائي (يعمل على هاتف المُقدّم فقط)
        ========================================================================= */
     handleHostActionsUpdate(roomData, hostPrivate, actionsByPhase) {
@@ -981,6 +1369,27 @@
             this._autoResolveTimer = null;
             this.resolveMafiaDayVoting().catch(() => {});
           }, 600);
+        }
+      }
+
+      // ج) معالجة أوامر الممثّل في لعبة «من غير كلام» (صح / تخطي / الكلمة التالية من جوال الممثّل)
+      if (pub.gameType === "charades" && pub.actorPlayerId) {
+        const cardNum = Number(pub.cardNumber) || 1;
+        const phaseKey = `charades_card_${cardNum}`;
+        const cardActs = (actionsByPhase && actionsByPhase[phaseKey]) || {};
+        const actorAct = cardActs[pub.actorPlayerId];
+        const processed = hostPrivate.processedActionKeys || {};
+        if (actorAct && actorAct.actionType && actorAct.ts) {
+          const actKey = `${phaseKey}:${actorAct.actionType}:${actorAct.ts}`;
+          if (!processed[actKey]) {
+            processed[actKey] = true;
+            sync.updatePartyHostPrivate({ processedActionKeys: processed }).catch(() => {});
+            if ((actorAct.actionType === "correct" || actorAct.actionType === "skip" || actorAct.actionType === "timeout") && pub.phase === "acting") {
+              this.markCharadesOutcome(actorAct.actionType).catch(() => {});
+            } else if (actorAct.actionType === "next_card" && pub.phase === "revealed") {
+              this.nextCharadesCard({ resetTimer: false }).catch(() => {});
+            }
+          }
         }
       }
     }

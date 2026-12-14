@@ -182,6 +182,7 @@
       this._lastPartySfxTs = 0;
       this._tvRoomLastTickSec = null;
       this._seenReactionIds = new Set();
+      this._reactionsBaselineDone = false;
       this._stageMountEl = null;
       this._reactionsLayerEl = null;
       this._tvRecapDataUrl = "";
@@ -295,6 +296,9 @@
         this.keypadOpen = false;
         this._lastTvRoomBuzzTs = 0;
         this._lastTvRoomSfxTs = 0;
+        this._lastPartySfxTs = 0;
+        this._seenReactionIds = new Set();
+        this._reactionsBaselineDone = false;
         this._render();
 
         try {
@@ -402,7 +406,8 @@
         }
       }
 
-      // معالجة التفاعلات الحية وتوليد فقاعات 60fps على هامش الشاشة + تنظيف القديم
+      // ضمان وجود طبقة التفاعلات الحية المستقلة قبل توليد الفقاعات حتى لا تضيع أي فقاعة
+      this._ensureRootMounts();
       this._processIncomingReactions(roomData);
       if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.pruneOldReactions === "function") {
         window.TaaleelahTvRoomSync.pruneOldReactions(roomData);
@@ -421,28 +426,42 @@
 
     _processIncomingReactions(roomData) {
       const rxMap = (roomData && roomData.reactions) || {};
-      const roomSync = window.TaaleelahTvRoomSync;
-      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
-      const fresh = Object.keys(rxMap)
+      const allEntries = Object.keys(rxMap)
         .map((id) => ({ id, ...rxMap[id] }))
-        .filter((rx) => rx && rx.content && !this._seenReactionIds.has(rx.id))
+        .filter((rx) => rx && rx.content)
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
 
+      // في أول لقطة للغرفة فقط: نتجاهل التفاعلات القديمة جداً قبل فتح التلفزيون
+      // وبعدها نعتمد حصراً على reactionId الجديد بدون مقارنة ساعة الجوال بساعة التلفزيون (Zero Clock-Skew Bug)
+      if (!this._reactionsBaselineDone) {
+        this._reactionsBaselineDone = true;
+        const roomSync = window.TaaleelahTvRoomSync;
+        const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+        allEntries.forEach((rx) => {
+          this._seenReactionIds.add(rx.id);
+          const ageMs = Number(rx.ts) > 0 ? nowServer - Number(rx.ts) : 0;
+          if (ageMs >= -15000 && ageMs <= 15000) {
+            this._spawnReactionBubble(rx);
+          }
+        });
+        return;
+      }
+
+      const fresh = allEntries.filter((rx) => !this._seenReactionIds.has(rx.id));
       fresh.forEach((rx) => {
         this._seenReactionIds.add(rx.id);
-        // تجاهل التفاعلات القديمة جداً (أكبر من 8 ثوانٍ) عند التحميل الأول
-        if (Number(rx.ts) > 0 && nowServer - Number(rx.ts) > 8000) return;
         this._spawnReactionBubble(rx);
       });
 
       // الحفاظ على حجم Set منخفضاً
-      if (this._seenReactionIds.size > 120) {
-        const arr = Array.from(this._seenReactionIds).slice(-60);
+      if (this._seenReactionIds.size > 160) {
+        const arr = Array.from(this._seenReactionIds).slice(-80);
         this._seenReactionIds = new Set(arr);
       }
     }
 
     _spawnReactionBubble(rx) {
+      this._ensureRootMounts();
       if (!this._reactionsLayerEl) return;
       const MAX_BUBBLES = 8;
       while (this._reactionsLayerEl.children.length >= MAX_BUBBLES) {
@@ -451,9 +470,10 @@
 
       const bubble = document.createElement("div");
       const isPhrase = rx.type === "phrase" || String(rx.content || "").length > 3;
-      const driftX = Math.round((Math.random() - 0.5) * 38);
+      const driftX = Math.round((Math.random() - 0.5) * 34);
+      const laneOffset = (this._reactionsLayerEl.children.length % 3) * 18;
       bubble.className = `ttv-rx-bubble${isPhrase ? " is-phrase" : ""}${rx.senderRole === "audience" ? " is-audience" : ""}`;
-      bubble.style.setProperty("--rx-drift", `${driftX}px`);
+      bubble.style.setProperty("--rx-drift", `${driftX + laneOffset}px`);
       bubble.innerHTML = `
         <span class="ttv-rx-content">${escapeHtml(String(rx.content || ""))}</span>
         <span class="ttv-rx-sender">${rx.senderRole === "audience" ? "👀 " : ""}${escapeHtml(String(rx.senderName || ""))}</span>
@@ -462,7 +482,7 @@
         if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
       };
       bubble.addEventListener("animationend", removeBubble, { once: true });
-      setTimeout(removeBubble, 3800);
+      setTimeout(removeBubble, 3900);
       this._reactionsLayerEl.appendChild(bubble);
     }
 
@@ -1049,16 +1069,24 @@
           this._tvRoomLastTickSec = null;
           const tickParty = () => {
             const valEl = document.getElementById("ttv-party-timer-val");
+            const mirrorEl = document.getElementById("ttv-party-timer-val-mirror");
             const fillEl = document.getElementById("ttv-party-timer-fill");
-            if (!valEl) {
+            if (!valEl && !mirrorEl) {
               this._timerRaf = null;
               return;
             }
             const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
             const remMs = Math.max(0, Number(pgPub.phaseEndsAtServer) - nowServer);
             const remSec = Math.ceil(remMs / 1000);
-            valEl.textContent = formatTimerClock(remSec);
-            valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+            const formatted = formatTimerClock(remSec);
+            if (valEl) {
+              valEl.textContent = formatted;
+              valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+            }
+            if (mirrorEl) {
+              mirrorEl.textContent = formatted;
+              mirrorEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+            }
             if (fillEl) {
               const pct = Math.max(0, Math.min(100, (remMs / (totalDur * 1000)) * 100));
               fillEl.style.width = `${pct.toFixed(1)}%`;
@@ -2615,6 +2643,9 @@
         if (pgPub && pgPub.gameType === "out_of_loop") {
           return "is-tv-party-ool";
         }
+        if (pgPub && pgPub.gameType === "charades") {
+          return "is-tv-party-charades";
+        }
       }
       if (!session || !session.displayState) return "";
       const sc = session.displayState.screen || "";
@@ -2794,18 +2825,21 @@
           ? Math.max(0, Math.min(100, ((Number(pub.phaseEndsAtServer) - nowServer) / (Number(pub.phaseDurationSec) * 1000)) * 100))
           : 0;
       const isOol = pub.gameType === "out_of_loop";
+      const isCharades = pub.gameType === "charades";
       const phase = pub.phase;
       const rb = pub.revealBanner || null;
 
       const headerBar = `
         <section class="ttv-party-header-bar">
           <div class="ttv-party-badges">
-            <span class="ttv-room-q-badge is-gold">${isOol ? "🕵️ مين برا السالفة" : "🕶️ لعبة المافيا"}</span>
+            <span class="ttv-room-q-badge is-gold">${isCharades ? "🎭 من غير كلام" : isOol ? "🕵️ مين برا السالفة" : "🕶️ لعبة المافيا"}</span>
             <span class="ttv-room-q-badge">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.categoryName || "")}</span>
             ${
-              !isOol
-                ? `<span class="ttv-room-q-badge">🌙 الليلة ${Number(pub.nightNumber) || 1} • 🟢 ${aliveIds.length} أحياء</span>`
-                : `<span class="ttv-room-q-badge">👥 ${aliveIds.length} لاعبين</span>`
+              isCharades
+                ? `<span class="ttv-room-q-badge">🎬 الكلمة #${Number(pub.cardNumber) || 1} • ✅ ${Number(pub.guessedCount) || 0}</span>`
+                : !isOol
+                  ? `<span class="ttv-room-q-badge">🌙 الليلة ${Number(pub.nightNumber) || 1} • 🟢 ${aliveIds.length} أحياء</span>`
+                  : `<span class="ttv-room-q-badge">👥 ${aliveIds.length} لاعبين</span>`
             }
           </div>
           ${
@@ -2828,7 +2862,69 @@
 
       let stageBody = "";
 
-      if (isOol) {
+      if (isCharades) {
+        const teamNames = pub.teamNames || (room && room.state && room.state.teamNames) || { A: "الفريق الأول", B: "الفريق الثاني" };
+        const teamScores = pub.teamScores || (room && room.state && room.state.teamScores) || { A: 0, B: 0 };
+        const actorTeamLabel = pub.actorTeam === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+
+        if (phase === "revealed") {
+          stageBody = `
+            <section class="ttv-room-scores-bar">
+              <div class="ttv-room-team-card is-team-a">
+                <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
+              </div>
+              <div class="ttv-room-timer-box">
+                <span>تم الكشف</span>
+                <strong>${escapeHtml((rb && rb.icon) || "🎭")}</strong>
+              </div>
+              <div class="ttv-room-team-card is-team-b">
+                <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
+              </div>
+            </section>
+            <section class="ttv-party-hero-card is-summary">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🎭")}</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف الكلمة!")}</h1>
+              ${
+                pub.lastRevealedWord
+                  ? `<div class="ttv-ool-word-reveal-badge">🔑 الكلمة: <strong>${escapeHtml(pub.lastRevealedWord)}</strong></div>`
+                  : ""
+              }
+              <p class="ttv-party-hero-sub">بانتظار الكلمة التالية أو تبديل الممثّل من الجوال...</p>
+            </section>
+          `;
+        } else {
+          // Zero-Leak: أثناء التمثيل يُمنع عرض الكلمة السرية على التلفزيون إطلاقاً!
+          stageBody = `
+            <section class="ttv-room-scores-bar">
+              <div class="ttv-room-team-card is-team-a${pub.actorTeam !== "B" ? " is-spotlight" : ""}">
+                <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
+              </div>
+              <div class="ttv-room-timer-box">
+                <span>⏱️ وقت التمثيل</span>
+                <strong id="ttv-party-timer-val-mirror">${formatTimerClock(remSec)}</strong>
+              </div>
+              <div class="ttv-room-team-card is-team-b${pub.actorTeam === "B" ? " is-spotlight" : ""}">
+                <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
+              </div>
+            </section>
+            <section class="ttv-party-hero-card is-charades-acting">
+              <div class="ttv-party-hero-ico">🎭</div>
+              <div class="ttv-step-pill">🔒 الكلمة السرية على جوال الممثّل فقط — بدون كلام!</div>
+              <h1 class="ttv-party-hero-title">الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</h1>
+              <div class="ttv-party-roster-chips">
+                <div class="ttv-party-pchip is-done"><span>🏆</span><strong>${escapeHtml(actorTeamLabel)}</strong></div>
+                <div class="ttv-party-pchip"><span>${escapeHtml(pub.categoryIcon || "📂")}</span><strong>${escapeHtml(pub.categoryName || "")}</strong></div>
+                ${pub.wordCountHint ? `<div class="ttv-party-pchip"><span>🔤</span><strong>${escapeHtml(pub.wordCountHint)}</strong></div>` : ""}
+              </div>
+              <p class="ttv-party-hero-sub">خمّنوا الكلمة من الحركات والإشارات قبل انتهاء المؤقت!</p>
+            </section>
+          `;
+        }
+      } else if (isOol) {
         if (phase === "reveal") {
           const pct = Math.round((readyCount / totalAlive) * 100);
           stageBody = `
@@ -3358,13 +3454,14 @@
         this._stageMountEl.className = "ttv-stage-mount";
         this.root.appendChild(this._stageMountEl);
       }
-      if (!this._reactionsLayerEl || !this.root.contains(this._reactionsLayerEl)) {
+      if (!this._reactionsLayerEl || !document.body.contains(this._reactionsLayerEl)) {
         this._reactionsLayerEl = document.createElement("div");
         this._reactionsLayerEl.id = "ttv-reactions-layer";
-        this._reactionsLayerEl.className = "ttv-reactions-layer";
+        this._reactionsLayerEl.className = "tv-reactions-layer ttv-reactions-layer";
         this._reactionsLayerEl.setAttribute("aria-live", "polite");
         this._reactionsLayerEl.setAttribute("aria-label", "التفاعلات الحية");
-        this.root.appendChild(this._reactionsLayerEl);
+        // نلحق طبقة التفاعلات مباشرةً بـ body بأعلى z-index خارج حاوية المسرح لضمان بقائها فوق جميع الألعاب وعدم مسحها عند إعادة الرسم
+        document.body.appendChild(this._reactionsLayerEl);
       }
     }
 

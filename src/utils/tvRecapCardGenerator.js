@@ -262,7 +262,27 @@
 
     if (pgPub) {
       const rb = pgPub.revealBanner || {};
-      if (pgPub.gameType === "out_of_loop") {
+      if (pgPub.gameType === "charades") {
+        finalGameName = "من غير كلام • تعليلة TV";
+        partyHeadline = isDraw ? "🤝 تعادل رائع في من غير كلام!" : `🏆 بطل التمثيل: ${winnerTeamName}`;
+        awards = [
+          {
+            icon: "🎭",
+            title: "كلمات مُخمَّنة",
+            winner: `${Number(pgPub.guessedCount) || 0} كلمة ناجحة`,
+            detail: `من أصل ${Number(pgPub.cardNumber) || 1} بطاقة تمثيل`,
+            accent: "#34d399"
+          },
+          {
+            icon: "🎬",
+            title: "آخر ممثّل متألق",
+            winner: pgPub.actorName || "أبطال التمثيل",
+            detail: `فئة: ${pgPub.categoryName || "من غير كلام"}`,
+            accent: "#fbbf24"
+          },
+          awards[2]
+        ];
+      } else if (pgPub.gameType === "out_of_loop") {
         finalGameName = "مين برا السالفة • تعليلة TV";
         finalIsDraw = false;
         const scoresObj = pgPub.scores || {};

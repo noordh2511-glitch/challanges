@@ -64,15 +64,21 @@
       // اختيارات ريموت المُقدّم قبل بدء الجولة
       this.selectedGameId = "trivia";
       this.selectedCategoryId = "all";
+      this.selectedSubcategoryIds = [];
+      this.subcatSearchQuery = "";
       this.selectedDurationSec = 30;
       this.teamANameInput = "الفريق الأول";
       this.teamBNameInput = "الفريق الثاني";
       this.hostSubTab = "remote"; // "remote" | "players"
 
-      // إعدادات ألعاب الحفلات (المرحلة الثالثة: مين برا السالفة + المافيا)
+      // إعدادات ألعاب الحفلات (المرحلة الثالثة + من غير كلام Zero-Leak)
       this.oolCategoryId = "random";
+      this.oolSelectedSubcategoryIds = [];
       this.oolOutCount = 1;
       this.oolDiscussionSec = 120;
+      this.charadesSubcategoryIds = [];
+      this.charadesDurationSec = 90;
+      this.charadesActorId = "";
       this.mafiaCount = 1;
       this.mafiaDoctorEnabled = true;
       this.mafiaDetectiveEnabled = true;
@@ -737,24 +743,124 @@
     /* =========================================================
        2) ريموت المُقدّم الذكي (Host Controller)
        ========================================================= */
+    _renderSubcategoryPickerHtml({ items = [], selectedIds = [], searchQuery = "", scope = "quiz", label = "🗂️ الفئات الفرعية" }) {
+      const sync = window.TaaleelahTvRoomSync;
+      const norm = sync && typeof sync.normalizeArabicText === "function"
+        ? sync.normalizeArabicText
+        : (s) => String(s || "").toLowerCase().trim();
+      const q = norm(searchQuery);
+      const selectedSet = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+      const filtered = q
+        ? items.filter((it) => norm(`${it.name || ""} ${it.groupLabel || ""}`).includes(q))
+        : items;
+      const selectedCount = selectedSet.size;
+
+      return `
+        <div class="tvj-subcat-box" data-subcat-scope="${escapeHtml(scope)}">
+          <div class="tvj-subcat-head">
+            <span class="tvj-field-label">${escapeHtml(label)}</span>
+            <span id="tvj-subcat-count-pill" class="tvj-pill${selectedCount > 0 ? " is-gold" : ""}">
+              ${selectedCount > 0 ? `تم اختيار ${selectedCount} فئات فرعية` : `الكل (${items.length}) • سحب عشوائي`}
+            </span>
+          </div>
+          <div class="tvj-subcat-toolbar">
+            <input
+              type="search"
+              id="tvj-subcat-search"
+              class="tvj-input tvj-subcat-search-input"
+              placeholder="🔍 ابحث في الفئات الفرعية..."
+              value="${escapeHtml(searchQuery)}"
+              autocomplete="off"
+            />
+            <button type="button" id="tvj-subcat-select-all" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
+              ✅ تحديد الكل
+            </button>
+            <button type="button" id="tvj-subcat-clear-all" class="tvj-btn tvj-btn-ghost tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
+              ✖️ إلغاء
+            </button>
+          </div>
+          <div class="tvj-subcat-chips-grid" role="group" aria-label="قائمة الفئات الفرعية">
+            ${
+              filtered.length === 0
+                ? `<p class="tvj-empty-note">لا توجد فئات فرعية مطابقة للبحث.</p>`
+                : filtered
+                    .map((it) => {
+                      const isSel = selectedSet.has(it.id);
+                      const countVal = Number(it.questionsCount || it.wordsCount) || 0;
+                      return `
+                        <button
+                          type="button"
+                          class="tvj-subcat-chip${isSel ? " is-selected" : ""}"
+                          data-toggle-subcat="${escapeHtml(it.id)}"
+                          data-subcat-scope="${escapeHtml(scope)}"
+                          aria-pressed="${isSel ? "true" : "false"}"
+                        >
+                          <span class="tvj-subcat-ico">${isSel ? "✅" : escapeHtml(it.icon || "🎯")}</span>
+                          <span class="tvj-subcat-name">${escapeHtml(it.name)}</span>
+                          ${countVal > 0 ? `<small class="tvj-subcat-num">(${countVal})</small>` : ""}
+                        </button>
+                      `;
+                    })
+                    .join("")
+            }
+          </div>
+        </div>
+      `;
+    }
+
     _renderPartyGameLauncherExtraHtml(activePlayersCount) {
       const party = window.TaaleelahTvPartyGames;
-      if (this.selectedGameId === "out_of_loop") {
-        const oolCats = party ? party.getOutOfLoopCategories() : [];
+      if (this.selectedGameId === "charades") {
+        const charadesCats = party ? party.getCharadesCategories() : [];
+        const players = this._getPlayersList().filter((p) => p.online !== false && p.role !== "audience");
         return `
           <div class="tvj-party-config-box">
+            ${this._renderSubcategoryPickerHtml({
+              items: charadesCats,
+              selectedIds: this.charadesSubcategoryIds,
+              searchQuery: this.subcatSearchQuery,
+              scope: "charades",
+              label: "🎭 اختر فئات «من غير كلام» الفرعية"
+            })}
             <div class="tvj-field">
-              <label for="tvj-ool-cat-select">📚 فئة الكلمات (من بنك مين برا السالفة)</label>
-              <select id="tvj-ool-cat-select" class="tvj-input tvj-select">
-                <option value="random"${this.oolCategoryId === "random" ? " selected" : ""}>✨ اختيار فئة عشوائية</option>
-                ${oolCats
+              <label for="tvj-charades-actor-select">🎬 الممثّل الأول (تُرسل الكلمة لجواله فقط)</label>
+              <select id="tvj-charades-actor-select" class="tvj-input tvj-select">
+                <option value=""${!this.charadesActorId ? " selected" : ""}>✨ اختيار تلقائي من اللاعبين</option>
+                ${players
                   .map(
-                    (c) =>
-                      `<option value="${escapeHtml(c.id)}"${this.oolCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.wordsCount} كلمة)</option>`
+                    (p) =>
+                      `<option value="${escapeHtml(p.id)}"${this.charadesActorId === p.id ? " selected" : ""}>${p.team === "B" ? "🟠" : "🔵"} ${escapeHtml(p.name)}${p.id === this.playerId ? " (أنت)" : ""}</option>`
                   )
                   .join("")}
               </select>
             </div>
+            <div class="tvj-field">
+              <span class="tvj-field-label">⏱️ مدة دور التمثيل</span>
+              <div class="tvj-dur-pills">
+                ${[60, 90, 120]
+                  .map(
+                    (sec) =>
+                      `<button type="button" class="tvj-dur-btn${this.charadesDurationSec === sec ? " is-active" : ""}" data-charades-dur="${sec}">${sec} ث</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <div class="tvj-alert is-info">🔒 الكلمة السرية محجوبة تماماً عن شاشة التلفزيون والجمهور وتظهر للممثّل بدرع «اضغط مطولاً للكشف».</div>
+          </div>
+        `;
+      }
+
+      if (this.selectedGameId === "out_of_loop") {
+        const oolCats = party ? party.getOutOfLoopCategories() : [];
+        return `
+          <div class="tvj-party-config-box">
+            ${this._renderSubcategoryPickerHtml({
+              items: oolCats,
+              selectedIds: this.oolSelectedSubcategoryIds,
+              searchQuery: this.subcatSearchQuery,
+              scope: "ool",
+              label: "📚 فئات «مين برا السالفة» (اختر فئة أو أكثر)"
+            })}
             <div class="tvj-field">
               <span class="tvj-field-label">🕵️ عدد الخارجين عن السالفة</span>
               <div class="tvj-team-picker">
@@ -826,13 +932,49 @@
     _renderPartyHostControlsHtml(pub, isMuted) {
       const phase = pub.phase;
       const isOol = pub.gameType === "out_of_loop";
+      const isCharades = pub.gameType === "charades";
       const readyCount = Object.keys(pub.readyPlayerIds || {}).length;
       const votedCount = Object.keys(pub.votedPlayerIds || {}).length;
       const actedCount = Object.keys(pub.actedPlayerIds || {}).length;
       const aliveCount = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds.length : 0;
 
       let primaryButtons = "";
-      if (isOol) {
+      if (isCharades) {
+        if (phase === "acting") {
+          primaryButtons = `
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-charades-correct" class="tvj-btn tvj-btn-success tvj-btn-lg" data-party-host-act="charades_correct">
+                ✅ صح (+100)
+              </button>
+              <button type="button" id="tvj-btn-charades-skip" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="charades_skip">
+                ⏭️ تخطي
+              </button>
+            </div>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="charades_switch_actor">
+                🔄 تغيير الممثّل
+              </button>
+              <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="charades_timeout">
+                ⏰ إنهاء الدور وكشف الكلمة
+              </button>
+            </div>
+          `;
+        } else {
+          primaryButtons = `
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-charades-next" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="charades_next">
+                ▶️ الكلمة التالية
+              </button>
+              <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-lg" data-party-host-act="charades_switch_actor">
+                🔄 تغيير الممثّل
+              </button>
+            </div>
+            <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">
+              📸 إنهاء وبطاقة الستوري 9:16
+            </button>
+          `;
+        }
+      } else if (isOol) {
         if (phase === "reveal") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_discussion">
@@ -916,7 +1058,7 @@
       return `
         <section class="tvj-card tvj-party-host-bar">
           <div class="tvj-section-head-inline">
-            <h3 class="tvj-section-subtitle">👑 تحكم المُقدّم — ${isOol ? "🕵️ مين برا السالفة" : "🕶️ المافيا"}</h3>
+            <h3 class="tvj-section-subtitle">👑 تحكم المُقدّم — ${isCharades ? "🎭 من غير كلام" : isOol ? "🕵️ مين برا السالفة" : "🕶️ المافيا"}</h3>
             <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
           </div>
           ${primaryButtons}
@@ -937,7 +1079,28 @@
      * - لا تظهر أي كلمة أو دور سري في DOM إلا لحظة الضغط المطول فقط!
      */
     _renderSecretShieldCardHtml(pub, secret) {
-      if (!secret || secret.roundId !== pub.roundId) {
+      const isCharades = pub.gameType === "charades";
+      const sync = window.TaaleelahTvRoomSync;
+      let effectiveSecret = secret;
+      // في «من غير كلام» عند اللعب بجوال المُقدّم وحده: يمكن قراءة الكلمة من hostPrivate داخل درع الخصوصية
+      if (
+        isCharades &&
+        (!effectiveSecret || !effectiveSecret.secretWord) &&
+        sync &&
+        sync._isCurrentHost() &&
+        pub.actorPlayerId === this.playerId
+      ) {
+        const bundle = sync.getHostPartyBundle();
+        if (bundle && bundle.hostPrivate && bundle.hostPrivate.currentCard) {
+          effectiveSecret = {
+            roundId: pub.roundId,
+            isActor: true,
+            ...bundle.hostPrivate.currentCard
+          };
+        }
+      }
+
+      if (!effectiveSecret || effectiveSecret.roundId !== pub.roundId) {
         return `
           <section class="tvj-card tvj-secret-card">
             <p class="tvj-empty-note">🔐 جاري تحميل بطاقتك السرية...</p>
@@ -951,34 +1114,49 @@
 
       let revealedBody = "";
       if (isPeeking) {
-        if (isOol) {
-          revealedBody = secret.isOutOfLoop
+        if (isCharades) {
+          revealedBody = `
+            <div class="tvj-secret-revealed is-safe">
+              <span class="tvj-secret-big-ico">🎭</span>
+              <span class="tvj-secret-mini-lbl">${escapeHtml(effectiveSecret.categoryName || pub.categoryName || "من غير كلام")} • ${escapeHtml(effectiveSecret.wordCountHint || pub.wordCountHint || "")}</span>
+              <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.secretWord || "")}</strong>
+              ${
+                effectiveSecret.explanation
+                  ? `<p>💡 فكرة للتمثيل: ${escapeHtml(effectiveSecret.explanation)}</p>`
+                  : effectiveSecret.hint
+                    ? `<p>💡 تلميح: ${escapeHtml(effectiveSecret.hint)}</p>`
+                    : `<p>مثّل الكلمة بالحركات فقط بدون كلام! 🤫</p>`
+              }
+            </div>
+          `;
+        } else if (isOol) {
+          revealedBody = effectiveSecret.isOutOfLoop
             ? `
               <div class="tvj-secret-revealed is-danger">
                 <span class="tvj-secret-big-ico">🕵️</span>
                 <strong>أنت برا السالفة!</strong>
-                <p>الفئة: <strong>${escapeHtml(secret.categoryName || pub.categoryName || "")}</strong> — حاول الاندماج واكتشف الكلمة!</p>
+                <p>الفئة: <strong>${escapeHtml(effectiveSecret.categoryName || pub.categoryName || "")}</strong> — حاول الاندماج واكتشف الكلمة!</p>
               </div>
             `
             : `
               <div class="tvj-secret-revealed is-safe">
                 <span class="tvj-secret-big-ico">🔑</span>
-                <span class="tvj-secret-mini-lbl">الكلمة السرية (${escapeHtml(secret.categoryName || "")})</span>
-                <strong class="tvj-secret-word-huge">${escapeHtml(secret.word || "")}</strong>
+                <span class="tvj-secret-mini-lbl">الكلمة السرية (${escapeHtml(effectiveSecret.categoryName || "")})</span>
+                <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.word || "")}</strong>
                 <p>تكلّم بذكاء بدون كشف الكلمة لمن هو برا السالفة!</p>
               </div>
             `;
         } else {
-          const isMafia = secret.role === "mafia";
+          const isMafia = effectiveSecret.role === "mafia";
           revealedBody = `
             <div class="tvj-secret-revealed ${isMafia ? "is-danger" : "is-safe"}">
-              <span class="tvj-secret-big-ico">${escapeHtml(secret.roleIcon || "🎭")}</span>
+              <span class="tvj-secret-big-ico">${escapeHtml(effectiveSecret.roleIcon || "🎭")}</span>
               <span class="tvj-secret-mini-lbl">دورك السري في المدينة</span>
-              <strong class="tvj-secret-word-huge">${escapeHtml(secret.roleLabel || "مواطن")}</strong>
-              <p>${escapeHtml(secret.roleDescription || "")}</p>
+              <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.roleLabel || "مواطن")}</strong>
+              <p>${escapeHtml(effectiveSecret.roleDescription || "")}</p>
               ${
-                isMafia && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
-                  ? `<div class="tvj-allies-pill">🤝 زملاؤك في المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
+                isMafia && Array.isArray(effectiveSecret.mafiaAllies) && effectiveSecret.mafiaAllies.length > 0
+                  ? `<div class="tvj-allies-pill">🤝 زملاؤك في المافيا: <strong>${escapeHtml(effectiveSecret.mafiaAllies.join("، "))}</strong></div>`
                   : ""
               }
             </div>
@@ -999,7 +1177,7 @@
                 ? revealedBody
                 : `
                   <span class="tvj-shield-ico">👁️</span>
-                  <strong>${isOol ? "اضغط مطولاً لكشف كلمتك" : "اضغط مطولاً لكشف دورك"}</strong>
+                  <strong>${isCharades ? "اضغط مطولاً لكشف الكلمة للتمثيل" : isOol ? "اضغط مطولاً لكشف كلمتك" : "اضغط مطولاً لكشف دورك"}</strong>
                   <small>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
                 `
             }
@@ -1038,8 +1216,59 @@
           : "";
 
       let bodyHtml = "";
+      const isCharades = pub.gameType === "charades";
 
-      if (isOol) {
+      if (isCharades) {
+        const isActor = pub.actorPlayerId === this.playerId;
+        const isHostSelf = Boolean(this.room && this.room.meta && this.room.meta.hostId === this.playerId);
+        const teamNames = pub.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+        const actorTeamLabel = pub.actorTeam === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+
+        if (phase === "revealed") {
+          const rb = pub.revealBanner || {};
+          bodyHtml = `
+            <section class="tvj-card tvj-party-summary-card">
+              <div class="tvj-wait-ico">${escapeHtml(rb.icon || "🎭")}</div>
+              <h2>${escapeHtml(rb.title || "تم كشف الكلمة")}</h2>
+              <p>${escapeHtml(rb.subtitle || "")}</p>
+              ${
+                isActor && !isHostSelf
+                  ? `<button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-charades-actor-act="next_card">▶️ الكلمة التالية</button>`
+                  : ""
+              }
+            </section>
+          `;
+        } else if (isActor) {
+          bodyHtml = `
+            <section class="tvj-card tvj-turn-pair-card">
+              <span class="tvj-pill is-gold">🎬 دورك في التمثيل! (${escapeHtml(actorTeamLabel)})</span>
+              <p class="tvj-subtitle">الكلمة السرية محمية عن التلفزيون وبقية اللاعبين — اضغط مطولاً لرؤيتها:</p>
+            </section>
+            ${this._renderSecretShieldCardHtml(pub, secret)}
+            ${
+              !isHostSelf
+                ? `
+                  <section class="tvj-card tvj-controls-card">
+                    <div class="tvj-ctrl-grid-2">
+                      <button type="button" class="tvj-btn tvj-btn-success tvj-btn-lg" data-charades-actor-act="correct">✅ صح (+100)</button>
+                      <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-charades-actor-act="skip">⏭️ تخطي</button>
+                    </div>
+                  </section>
+                `
+                : ""
+            }
+          `;
+        } else {
+          bodyHtml = `
+            <section class="tvj-card tvj-party-summary-card">
+              <div class="tvj-wait-ico">🎭</div>
+              <h2>الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</h2>
+              <p>${escapeHtml(actorTeamLabel)} • الفئة: <strong>${escapeHtml(pub.categoryName || "")}</strong> • ${escapeHtml(pub.wordCountHint || "")}</p>
+              <div class="tvj-alert is-info">🤫 خمّنوا الكلمة من حركات الممثّل — الكلمة مخفية تماماً عن الشاشة!</div>
+            </section>
+          `;
+        }
+      } else if (isOol) {
         if (phase === "reveal") {
           bodyHtml = this._renderSecretShieldCardHtml(pub, secret);
         } else if (phase === "discussion") {
@@ -1295,10 +1524,20 @@
       const isTimerRunning = timer.status === "running";
       const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
       const blockedCount = buzzer.blockedPlayerIds ? Object.keys(buzzer.blockedPlayerIds).length : 0;
-      const cats = sync ? sync.getAvailableCategories() : [];
+      const mainGroups = sync && typeof sync.getMainCategoryGroups === "function" ? sync.getMainCategoryGroups() : [];
+      const visibleSubcats =
+        this.selectedCategoryId && this.selectedCategoryId !== "all"
+          ? (mainGroups.find((g) => g.id === this.selectedCategoryId) || { subcategories: [] }).subcategories
+          : mainGroups.reduce((acc, g) => acc.concat(g.subcategories || []), []);
       const baseGames = (sync && sync.TV_ROOM_GAMES) || [];
       const games = [
         ...baseGames,
+        {
+          id: "charades",
+          name: "من غير كلام (تمثيل بدون تسريب)",
+          icon: "🎭",
+          desc: "الكلمة السرية على جوال الممثّل فقط بدرع خصوصية وتُخفى عن التلفزيون"
+        },
         {
           id: "out_of_loop",
           name: "مين برا السالفة (شاشات سرية)",
@@ -1312,7 +1551,10 @@
           desc: "أدوار سرية (مافيا، طبيب، محقق، مواطنين) بدون أي تسريب على الشاشة"
         }
       ];
-      const isPartySelected = this.selectedGameId === "out_of_loop" || this.selectedGameId === "mafia";
+      const isPartySelected =
+        this.selectedGameId === "out_of_loop" ||
+        this.selectedGameId === "mafia" ||
+        this.selectedGameId === "charades";
       const reactionMs =
         hasWinner && Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
           ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
@@ -1431,17 +1673,25 @@
                             ? this._renderPartyGameLauncherExtraHtml(activePlayersCount)
                             : `
                               <div class="tvj-field">
-                                <label for="tvj-cat-select">📚 الفئة</label>
+                                <label for="tvj-cat-select">📚 الفئة الرئيسية</label>
                                 <select id="tvj-cat-select" class="tvj-input tvj-select">
-                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عشوائي من كل الفئات</option>
-                                  ${cats
+                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عرض كل الفئات الرئيسية (${visibleSubcats.length} فرعية)</option>
+                                  ${mainGroups
                                     .map(
-                                      (c) =>
-                                        `<option value="${escapeHtml(c.id)}"${this.selectedCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.questions.length})</option>`
+                                      (g) =>
+                                        `<option value="${escapeHtml(g.id)}"${this.selectedCategoryId === g.id ? " selected" : ""}>${escapeHtml(g.icon)} ${escapeHtml(g.label)} (${g.subcategories.length} فئات فرعية)</option>`
                                     )
                                     .join("")}
                                 </select>
                               </div>
+
+                              ${this._renderSubcategoryPickerHtml({
+                                items: visibleSubcats,
+                                selectedIds: this.selectedSubcategoryIds,
+                                searchQuery: this.subcatSearchQuery,
+                                scope: "quiz",
+                                label: "🗂️ الفئات الفرعية (اختر واحدة أو أكثر)"
+                              })}
 
                               <div class="tvj-field">
                                 <span class="tvj-field-label">⏱️ مدة المؤقت</span>
@@ -1470,11 +1720,13 @@
 
                         <button type="button" id="tvj-btn-start-round" class="tvj-btn tvj-btn-primary tvj-btn-lg">
                           ${
-                            this.selectedGameId === "out_of_loop"
-                              ? "🕵️ ابدأ مين برا السالفة"
-                              : this.selectedGameId === "mafia"
-                                ? "🕶️ ابدأ لعبة المافيا"
-                                : "▶️ بدء الجولة على التلفزيون"
+                            this.selectedGameId === "charades"
+                              ? "🎭 ابدأ من غير كلام (بدون تسريب)"
+                              : this.selectedGameId === "out_of_loop"
+                                ? "🕵️ ابدأ مين برا السالفة"
+                                : this.selectedGameId === "mafia"
+                                  ? "🕶️ ابدأ لعبة المافيا"
+                                  : "▶️ بدء الجولة على التلفزيون"
                           }
                         </button>
 
@@ -1895,16 +2147,22 @@
                     return `
                       <section class="tvj-card tvj-player-q-card">
                         <div class="tvj-q-meta-row">
-                          <span class="tvj-pill">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.gameType === "mafia" ? "لعبة المافيا" : "مين برا السالفة")}</span>
+                          <span class="tvj-pill">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.gameType === "charades" ? "من غير كلام" : pub.gameType === "mafia" ? "لعبة المافيا" : "مين برا السالفة")}</span>
                           <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
                         </div>
                         ${
-                          rb
-                            ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "")} ${escapeHtml(rb.title || "")}</p>
-                               <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
-                            : pair && pub.phase === "discussion"
-                              ? `<p class="tvj-q-text">💬 ${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
-                              : `<p class="tvj-q-text">${pub.phase === "night" ? "🌙 المدينة نائمة الآن... استعد للفجر!" : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"}</p>`
+                          pub.gameType === "charades"
+                            ? rb
+                              ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "🎭")} ${escapeHtml(rb.title || "")}</p>
+                                 <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
+                              : `<p class="tvj-q-text">🎭 الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</p>
+                                 <p class="tvj-subtitle">${escapeHtml(pub.wordCountHint || "")} • الكلمة مخفية عن الشاشة والجمهور 🔒</p>`
+                            : rb
+                              ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "")} ${escapeHtml(rb.title || "")}</p>
+                                 <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
+                              : pair && pub.phase === "discussion"
+                                ? `<p class="tvj-q-text">💬 ${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
+                                : `<p class="tvj-q-text">${pub.phase === "night" ? "🌙 المدينة نائمة الآن... استعد للفجر!" : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"}</p>`
                         }
                       </section>
                     `;
@@ -2086,8 +2344,86 @@
       if (catSel) {
         catSel.addEventListener("change", () => {
           this.selectedCategoryId = catSel.value || "all";
+          this.subcatSearchQuery = "";
+          this._render(true);
         });
       }
+
+      // البحث والتحديد المتعدد للفئات الفرعية (لجميع الألعاب + من غير كلام + مين برا السالفة)
+      const getSubcatStateKey = (scope) =>
+        scope === "charades"
+          ? "charadesSubcategoryIds"
+          : scope === "ool"
+            ? "oolSelectedSubcategoryIds"
+            : "selectedSubcategoryIds";
+
+      const subSearchInp = document.getElementById("tvj-subcat-search");
+      if (subSearchInp) {
+        subSearchInp.addEventListener("input", () => {
+          const caret = subSearchInp.selectionStart || subSearchInp.value.length;
+          this.subcatSearchQuery = subSearchInp.value;
+          this._render(true);
+          const nextInp = document.getElementById("tvj-subcat-search");
+          if (nextInp) {
+            nextInp.focus();
+            try {
+              nextInp.setSelectionRange(caret, caret);
+            } catch (_e) {}
+          }
+        });
+      }
+
+      this.root.querySelectorAll("[data-toggle-subcat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.toggleSubcat;
+          const scope = btn.dataset.subcatScope || "quiz";
+          const key = getSubcatStateKey(scope);
+          const cur = Array.isArray(this[key]) ? this[key].slice() : [];
+          const idx = cur.indexOf(id);
+          if (idx >= 0) cur.splice(idx, 1);
+          else cur.push(id);
+          this[key] = cur;
+          this._render(true);
+        });
+      });
+
+      const selAllBtn = document.getElementById("tvj-subcat-select-all");
+      if (selAllBtn) {
+        selAllBtn.addEventListener("click", () => {
+          const scope = selAllBtn.dataset.subcatScope || "quiz";
+          const key = getSubcatStateKey(scope);
+          const visibleIds = Array.from(this.root.querySelectorAll(`[data-toggle-subcat][data-subcat-scope="${scope}"]`))
+            .map((el) => el.dataset.toggleSubcat)
+            .filter(Boolean);
+          const merged = Array.from(new Set([...(this[key] || []), ...visibleIds]));
+          this[key] = merged;
+          this._render(true);
+        });
+      }
+
+      const clrAllBtn = document.getElementById("tvj-subcat-clear-all");
+      if (clrAllBtn) {
+        clrAllBtn.addEventListener("click", () => {
+          const scope = clrAllBtn.dataset.subcatScope || "quiz";
+          const key = getSubcatStateKey(scope);
+          this[key] = [];
+          this._render(true);
+        });
+      }
+
+      const charadesActorSel = document.getElementById("tvj-charades-actor-select");
+      if (charadesActorSel) {
+        charadesActorSel.addEventListener("change", () => {
+          this.charadesActorId = charadesActorSel.value || "";
+        });
+      }
+
+      this.root.querySelectorAll("[data-charades-dur]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.charadesDurationSec = Number(btn.dataset.charadesDur) || 90;
+          this._render(true);
+        });
+      });
 
       this.root.querySelectorAll("[data-pick-dur]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -2114,9 +2450,26 @@
         startRoundBtn.addEventListener("click", async () => {
           const party = window.TaaleelahTvPartyGames;
           this.errorMsg = "";
+          if (this.selectedGameId === "charades" && party) {
+            const res = await party.startCharades({
+              selectedSubcategoryIds: this.charadesSubcategoryIds,
+              durationSec: this.charadesDurationSec,
+              actorPlayerId: this.charadesActorId || null,
+              teamNames: {
+                A: this.teamANameInput,
+                B: this.teamBNameInput
+              }
+            });
+            if (res && !res.ok) {
+              this.errorMsg = res.error || "تعذّر بدء لعبة من غير كلام.";
+              this._render(true);
+            }
+            return;
+          }
           if (this.selectedGameId === "out_of_loop" && party) {
             const res = await party.startOutOfLoop({
               categoryId: this.oolCategoryId,
+              selectedSubcategoryIds: this.oolSelectedSubcategoryIds,
               outOfLoopCount: this.oolOutCount,
               discussionSec: this.oolDiscussionSec
             });
@@ -2143,6 +2496,7 @@
           sync.startGame({
             gameId: this.selectedGameId,
             categoryId: this.selectedCategoryId,
+            selectedSubcategoryIds: this.selectedSubcategoryIds,
             durationSec: this.selectedDurationSec,
             teamNames: {
               A: this.teamANameInput,
@@ -2293,6 +2647,29 @@
         });
       });
 
+      // أزرار الممثّل على جواله الخاص في لعبة «من غير كلام» (صح / تخطي / الكلمة التالية)
+      this.root.querySelectorAll("[data-charades-actor-act]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+          if (!pub || pub.gameType !== "charades" || this._partyBusy) return;
+          const actionType = btn.dataset.charadesActorAct;
+          if (!actionType) return;
+          this._partyBusy = true;
+          btn.disabled = true;
+          const cardNum = Number(pub.cardNumber) || 1;
+          try {
+            await sync.submitPartyAction({
+              roundId: pub.roundId,
+              phase: `charades_card_${cardNum}`,
+              actionPayload: { actionType },
+              markActed: false
+            });
+          } finally {
+            this._partyBusy = false;
+          }
+        });
+      });
+
       // أزرار تحكم المُقدّم في مراحل ألعاب الحفلات
       this.root.querySelectorAll("[data-party-host-act]").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -2304,7 +2681,12 @@
           this.errorMsg = "";
           try {
             const pub = this.room && this.room.partyGame && this.room.partyGame.public;
-            if (act === "ool_discussion") await party.advanceOutOfLoopToDiscussion();
+            if (act === "charades_correct") await party.markCharadesOutcome("correct");
+            else if (act === "charades_skip") await party.markCharadesOutcome("skip");
+            else if (act === "charades_timeout") await party.markCharadesOutcome("timeout");
+            else if (act === "charades_next") await party.nextCharadesCard({ resetTimer: false });
+            else if (act === "charades_switch_actor") await party.switchCharadesActor();
+            else if (act === "ool_discussion") await party.advanceOutOfLoopToDiscussion();
             else if (act === "ool_next_pair") await party.nextOutOfLoopTurnPair();
             else if (act === "ool_voting") await party.startOutOfLoopVoting();
             else if (act === "ool_resolve_vote") await party.resolveOutOfLoopVoting();
@@ -2312,6 +2694,7 @@
             else if (act === "ool_replay") {
               const res = await party.startOutOfLoop({
                 categoryId: this.oolCategoryId,
+                selectedSubcategoryIds: this.oolSelectedSubcategoryIds,
                 outOfLoopCount: this.oolOutCount,
                 discussionSec: this.oolDiscussionSec
               });

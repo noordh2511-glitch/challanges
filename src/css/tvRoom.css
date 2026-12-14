@@ -1760,7 +1760,9 @@
 .ttv-stage-mount {
   position: relative;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
 }
 
 .ttv-audience-pill {
@@ -1805,38 +1807,32 @@
   z-index: 6;
 }
 
-/* طبقة فقاعات التفاعلات الحية على هامش الشاشة (لا تغطي نص السؤال) */
+/* طبقة فقاعات التفاعلات الحية المستقلة فوق جميع الألعاب (لا تنمسح عند إعادة الرسم) */
+.tv-reactions-layer,
 .ttv-reactions-layer {
   position: fixed;
-  left: 3%;
-  bottom: 7%;
-  width: clamp(190px, 16vw, 290px);
-  height: 62vh;
+  inset: 0;
   pointer-events: none;
-  z-index: 15500;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
-  overflow: visible;
+  z-index: 2147483000;
+  overflow: hidden;
 }
 
 .ttv-rx-bubble {
-  position: absolute;
-  bottom: 0;
-  left: 0;
+  position: fixed;
+  bottom: clamp(22px, 6vh, 64px);
+  left: clamp(18px, 2.8vw, 48px);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   border-radius: 999px;
-  background: rgba(10, 17, 36, 0.88);
-  border: 2px solid rgba(251, 191, 36, 0.62);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  background: rgba(10, 17, 36, 0.92);
+  border: 2px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   color: #ffffff;
   white-space: nowrap;
   will-change: transform, opacity;
-  animation: ttvReactionFloat 3.4s cubic-bezier(0.22, 0.72, 0.35, 1) forwards;
+  animation: ttvReactionFloat 3.5s cubic-bezier(0.22, 0.72, 0.35, 1) forwards;
 }
 
 .ttv-rx-bubble.is-audience {
@@ -2310,13 +2306,19 @@
   background: radial-gradient(circle at 50% 15%, rgba(168, 85, 247, 0.25) 0%, #0f172a 52%, #030712 100%) !important;
 }
 
+.ttv-viewport-shell.is-tv-party-charades {
+  background: radial-gradient(circle at 50% 15%, rgba(249, 115, 22, 0.26) 0%, #0f172a 52%, #030712 100%) !important;
+}
+
 .ttv-party-stage {
+  flex: 1 1 0%;
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 1.5vh, 20px);
+  gap: clamp(8px, 1.3vh, 18px);
   width: 100%;
-  height: 100%;
   min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 .ttv-party-header-bar {
@@ -2658,4 +2660,291 @@
   font-size: clamp(0.8rem, 0.95vw, 1rem);
   color: #cbd5e1;
   font-weight: 700;
+}
+
+/* ============================================================================
+   6) منتقي الفئات الفرعية المتعدد + قفل ارتفاع شاشات التلفزيون (1280×720 / 1366×768 / 1920×1080)
+   ============================================================================ */
+.tvj-subcat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.62);
+  border: 1.5px solid rgba(56, 189, 248, 0.32);
+}
+
+.tvj-subcat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tvj-subcat-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tvj-subcat-search-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.tvj-subcat-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.tvj-subcat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  max-width: 100%;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+
+.tvj-subcat-chip:active {
+  transform: scale(0.97);
+}
+
+.tvj-subcat-chip.is-selected {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.2);
+  color: #fef08a;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+}
+
+.tvj-subcat-ico {
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.tvj-subcat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+.tvj-subcat-num {
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tvj-subcat-chip.is-selected .tvj-subcat-num {
+  color: #fde68a;
+}
+
+/* تسليط الضوء على الفريق الممثّل في «من غير كلام» */
+.ttv-room-team-card.is-spotlight {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.34), inset 0 0 24px rgba(251, 191, 36, 0.14) !important;
+}
+
+.ttv-party-hero-card.is-charades-acting {
+  border-color: rgba(249, 115, 22, 0.65);
+  background: radial-gradient(circle at 50% 20%, rgba(124, 45, 18, 0.32), rgba(7, 13, 30, 0.96));
+}
+
+/* قفل صارم للـ Viewport في شاشة التلفزيون لمنع القص العمودي في جميع الألعاب */
+.ttv-landing-stage {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.ttv-room-lobby-grid {
+  flex: 1 1 0%;
+  height: auto !important;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.ttv-party-header-bar,
+.ttv-party-timer-track {
+  flex: 0 0 auto;
+}
+
+.ttv-room-play-stage,
+.ttv-room-recap-stage,
+.ttv-game-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.ttv-room-q-panel,
+.ttv-party-hero-card,
+.ttv-room-code-panel,
+.ttv-room-side-panel,
+.ttv-recap-left-col,
+.ttv-recap-right-col {
+  min-height: 0;
+  max-height: 100%;
+}
+
+/* ضبط خاص لدقات شاشات التلفزيون الذكية الأكثر شيوعاً (1280×720 و 1366×768) لمنع أي قصّ */
+@media (max-height: 820px), (max-width: 1400px) {
+  .ttv-safe-stage {
+    padding: clamp(10px, 2vh, 22px) clamp(16px, 2.8vw, 40px) !important;
+    gap: clamp(6px, 1vh, 14px) !important;
+  }
+  .ttv-topbar {
+    padding: 8px 14px !important;
+    gap: 10px !important;
+    border-radius: 16px !important;
+  }
+  .ttv-crescent-svg {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .ttv-brand-title {
+    font-size: clamp(1.15rem, 1.8vw, 1.65rem) !important;
+  }
+  .ttv-brand-sub {
+    display: none;
+  }
+  .ttv-topbar-controls {
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .ttv-session-pill,
+  .ttv-audience-pill,
+  .ttv-conn-pill,
+  .ttv-studio-unlock-btn,
+  .ttv-sound-btn,
+  .ttv-ghost-btn,
+  .ttv-narrator-btn {
+    padding: 6px 12px !important;
+    font-size: clamp(0.76rem, 0.95vw, 0.96rem) !important;
+    white-space: nowrap;
+  }
+  .ttv-room-code-panel,
+  .ttv-room-side-panel {
+    padding: 14px 18px !important;
+    gap: 10px !important;
+    border-radius: 20px !important;
+  }
+  .ttv-hero-heading {
+    font-size: clamp(1.35rem, 2.2vw, 2.1rem) !important;
+  }
+  .ttv-room-qr-wrap svg {
+    width: clamp(128px, 13vw, 178px) !important;
+    height: clamp(128px, 13vw, 178px) !important;
+  }
+  .ttv-big-code-box {
+    padding: 10px 14px !important;
+    gap: 8px !important;
+  }
+  .ttv-code-digit {
+    min-width: clamp(46px, 4.4vw, 68px) !important;
+    padding: 8px 0 !important;
+    font-size: clamp(1.75rem, 3vw, 2.7rem) !important;
+  }
+  .ttv-primary-action-btn,
+  .ttv-secondary-action-btn {
+    padding: 10px 16px !important;
+    font-size: clamp(0.88rem, 1.1vw, 1.12rem) !important;
+  }
+  .ttv-room-team-card {
+    padding: 8px 16px !important;
+    border-radius: 16px !important;
+  }
+  .ttv-room-team-label {
+    font-size: clamp(0.95rem, 1.3vw, 1.35rem) !important;
+  }
+  .ttv-room-team-score {
+    font-size: clamp(1.4rem, 2.3vw, 2.3rem) !important;
+  }
+  .ttv-room-timer-box {
+    padding: 6px 14px !important;
+    border-radius: 16px !important;
+  }
+  .ttv-room-timer-box strong {
+    font-size: clamp(1.35rem, 2.2vw, 2.2rem) !important;
+  }
+  .ttv-room-q-panel,
+  .ttv-party-hero-card {
+    padding: 14px 20px !important;
+    gap: 10px !important;
+    border-radius: 22px !important;
+  }
+  .ttv-room-q-headline,
+  .ttv-party-hero-title {
+    font-size: clamp(1.35rem, 2.35vw, 2.35rem) !important;
+    line-height: 1.3 !important;
+  }
+  .ttv-party-hero-ico {
+    font-size: clamp(2rem, 3.2vw, 3.1rem) !important;
+  }
+  .ttv-party-hero-sub {
+    font-size: clamp(0.88rem, 1.15vw, 1.2rem) !important;
+  }
+  .ttv-recap-left-col,
+  .ttv-recap-right-col {
+    padding: 12px 16px !important;
+    gap: 8px !important;
+    border-radius: 20px !important;
+  }
+  .ttv-recap-headline {
+    font-size: clamp(1.3rem, 2.1vw, 2.1rem) !important;
+  }
+  .ttv-recap-award-card {
+    padding: 8px 10px !important;
+    border-radius: 14px !important;
+  }
+  .ttv-recap-mini-qr-svg svg {
+    width: 58px !important;
+    height: 58px !important;
+  }
+  .ttv-ff-scoreboard {
+    gap: 10px !important;
+  }
+  .ttv-team-pillar {
+    padding: 8px 16px !important;
+  }
+  .ttv-team-score,
+  .ttv-pot-val {
+    font-size: clamp(1.6rem, 2.6vw, 2.6rem) !important;
+  }
+  .ttv-trivia-team-card {
+    padding: 8px 14px !important;
+  }
+  .ttv-cat-header {
+    min-height: 52px !important;
+    padding: 6px !important;
+  }
+  .ttv-pt-tile {
+    font-size: clamp(1.05rem, 1.6vw, 1.65rem) !important;
+    border-radius: 12px !important;
+  }
 }

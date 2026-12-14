@@ -28174,8 +28174,9 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
 .ttv-viewport-shell {
   position: relative;
   width: 100%;
-  height: 100%;
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -28186,12 +28187,12 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   width: 100%;
   height: 100%;
   max-width: 1920px;
-  max-height: 1080px;
-  padding: 4% 5%;
+  max-height: 100dvh;
+  padding: clamp(14px, 2.8vh, 40px) clamp(20px, 3.8vw, 72px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 1.8vh, 22px);
+  gap: clamp(8px, 1.4vh, 20px);
   overflow: hidden;
 }
 
@@ -29207,12 +29208,14 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
 .ttv-cat-column {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.1vh, 14px);
-  padding: clamp(10px, 1.2vh, 16px);
+  gap: clamp(6px, 0.9vh, 12px);
+  padding: clamp(8px, 1vh, 14px);
   border-radius: 22px;
   background: rgba(15, 23, 42, 0.84);
   border: 2px solid color-mix(in srgb, var(--ttv-cat-color, #38bdf8) 55%, transparent);
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .ttv-cat-header {
@@ -29221,40 +29224,44 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 6px;
-  padding: clamp(10px, 1.4vh, 16px) 8px;
+  gap: 4px;
+  padding: clamp(8px, 1.1vh, 14px) 8px;
   border-radius: 16px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--ttv-cat-color, #38bdf8) 32%, #0f172a), #0b132b);
-  min-height: clamp(72px, 10vh, 110px);
+  min-height: clamp(56px, 8.5vh, 102px);
+  flex: 0 0 auto;
 }
 
 .ttv-cat-ico {
-  font-size: clamp(1.6rem, 2.2vw, 2.4rem);
+  font-size: clamp(1.35rem, 2vw, 2.3rem);
   line-height: 1;
 }
 
 .ttv-cat-name {
-  font-size: clamp(1rem, 1.35vw, 1.5rem);
+  font-size: clamp(0.92rem, 1.25vw, 1.45rem);
   font-weight: 900;
   color: #ffffff;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .ttv-cat-slots-pair {
   flex: 1 1 0%;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(8px, 0.9vw, 12px);
+  gap: clamp(6px, 0.8vw, 12px);
 }
 
 .ttv-cat-slots-col {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1vh, 12px);
+  gap: clamp(6px, 0.8vh, 10px);
+  min-height: 0;
 }
 
 .ttv-pt-tile {
   flex: 1 1 0%;
+  min-height: 0;
   border-radius: 16px;
   background: linear-gradient(145deg, #1e3a8a, #0f172a);
   border: 2px solid rgba(56, 189, 248, 0.45);
