@@ -532,15 +532,14 @@
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       ".write": false,
       "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
         ".write": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/) && ((!data.exists() && newData.child('meta/tvUid').val() === auth.uid) || data.child('meta/tvUid').val() === auth.uid || (data.child('meta/status').val() === 'ended' && newData.child('meta/tvUid').val() === auth.uid) || (data.child('meta/expiresAt').isNumber() && data.child('meta/expiresAt').val() < now && newData.child('meta/tvUid').val() === auth.uid) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
         "meta": {
-          ".read": "auth != null",
+          ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
           ".write": "auth != null && ((!data.exists() && newData.child('tvUid').val() === auth.uid) || data.child('tvUid').val() === auth.uid || data.child('hostUid').val() === auth.uid || (!data.child('hostId').exists() && newData.child('hostUid').val() === auth.uid) || (data.child('hostId').isString() && root.child('tvRooms').child($roomCode).child('players').child(data.child('hostId').val()).child('online').val() === false && newData.child('hostUid').val() === auth.uid))",
           ".validate": "!newData.exists() || (newData.hasChildren(['createdAt', 'expiresAt', 'status']) && newData.child('createdAt').isNumber() && newData.child('expiresAt').isNumber() && (newData.child('status').val() === 'lobby' || newData.child('status').val() === 'playing' || newData.child('status').val() === 'ended') && (!newData.child('tvMuted').exists() || newData.child('tvMuted').isBoolean()))"
         },
         "players": {
-          ".read": "auth != null",
+          ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
           ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
           "$playerId": {
             ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))",
@@ -548,20 +547,70 @@
           }
         },
         "state": {
-          ".read": "auth != null",
+          ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
           ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)"
         },
         "buzzer": {
-          ".read": "auth != null",
+          ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
           ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (data.child('open').val() === true && data.child('locked').val() !== true && newData.child('open').val() === false && newData.child('locked').val() === true && newData.child('winnerId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('role').val() !== 'audience' && !data.child('blockedPlayerIds').child(newData.child('winnerId').val()).exists()))",
           ".validate": "!newData.exists() || (newData.hasChildren(['open', 'locked']) && newData.child('open').isBoolean() && newData.child('locked').isBoolean())"
         },
         "reactions": {
-          ".read": "auth != null",
+          ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
           ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
           "$reactionId": {
             ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (!newData.exists() && data.child('uid').val() === auth.uid) || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('senderId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('uid').val() === auth.uid && (!root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('lastReactionAt').exists() || now - root.child('tvRooms').child($roomCode).child('players').child(newData.child('senderId').val()).child('lastReactionAt').val() >= 1400)))",
             ".validate": "!newData.exists() || (newData.hasChildren(['senderId', 'uid', 'senderName', 'content', 'ts']) && newData.child('uid').val() === auth.uid && newData.child('senderName').isString() && newData.child('senderName').val().length >= 1 && newData.child('senderName').val().length <= 32 && newData.child('content').isString() && newData.child('content').val().length >= 1 && newData.child('content').val().length <= 16 && newData.child('ts').isNumber())"
+          }
+        },
+        "partyGame": {
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+          "public": {
+            ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
+            ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+            "readyPlayerIds": {
+              "$playerId": {
+                ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child($playerId).child('role').val() !== 'audience'))",
+                ".validate": "!newData.exists() || newData.isBoolean()"
+              }
+            },
+            "votedPlayerIds": {
+              "$playerId": {
+                ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child($playerId).child('role').val() !== 'audience'))",
+                ".validate": "!newData.exists() || newData.isBoolean()"
+              }
+            },
+            "actedPlayerIds": {
+              "$playerId": {
+                ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child($playerId).child('role').val() !== 'audience'))",
+                ".validate": "!newData.exists() || newData.isBoolean()"
+              }
+            }
+          },
+          "secrets": {
+            ".read": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid",
+            ".write": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid",
+            "$playerId": {
+              ".read": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child($playerId).child('role').val() !== 'audience'))",
+              ".write": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid"
+            }
+          },
+          "actions": {
+            ".read": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid",
+            ".write": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid",
+            "$roundId": {
+              "$phase": {
+                "$playerId": {
+                  ".read": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid)",
+                  ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (root.child('tvRooms').child($roomCode).child('players').child($playerId).child('uid').val() === auth.uid && root.child('tvRooms').child($roomCode).child('players').child($playerId).child('role').val() !== 'audience'))",
+                  ".validate": "!newData.exists() || (newData.hasChildren(['playerId', 'uid', 'ts']) && newData.child('playerId').val() === $playerId && newData.child('uid').val() === auth.uid && newData.child('ts').isNumber())"
+                }
+              }
+            }
+          },
+          "hostPrivate": {
+            ".read": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid",
+            ".write": "auth != null && root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid"
           }
         },
         "commands": {

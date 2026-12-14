@@ -2070,3 +2070,592 @@
   font-weight: 700;
 }
 
+
+/* ============================================================================
+   5) أنماط المرحلة الثالثة — ألعاب الحفلات بالشاشات غير المتماثلة (Asymmetric Screens)
+      «مين برا السالفة (Out of the Loop)» + «المافيا (Mafia)»
+   ============================================================================ */
+
+/* --- واجهة الجوال: إعدادات البدء + درع الخصوصية Hold-to-Peek + التصويت + الليل --- */
+.tvj-party-config-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.56);
+  border: 1.5px solid rgba(251, 191, 36, 0.3);
+}
+
+.tvj-party-host-bar {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(155deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.98));
+}
+
+.tvj-party-timer-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.tvj-party-timer-strip strong {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #38bdf8;
+  direction: ltr;
+}
+
+.tvj-party-timer-strip strong.is-urgent {
+  color: #f87171;
+}
+
+.tvj-secret-card {
+  gap: 12px;
+}
+
+.tvj-secret-shield-btn {
+  width: 100%;
+  min-height: 196px;
+  padding: 22px 16px;
+  border-radius: 22px;
+  border: 3px dashed rgba(251, 191, 36, 0.65);
+  background: radial-gradient(circle at 50% 25%, rgba(30, 41, 59, 0.95), rgba(7, 13, 30, 0.98));
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tvj-secret-shield-btn:active {
+  transform: scale(0.985);
+}
+
+.tvj-secret-shield-btn.is-peeking {
+  border-style: solid;
+  border-color: #fbbf24;
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.98), rgba(24, 34, 68, 0.98));
+  box-shadow: 0 0 36px rgba(251, 191, 36, 0.35);
+}
+
+.tvj-shield-ico {
+  font-size: 2.8rem;
+  line-height: 1;
+}
+
+.tvj-secret-shield-btn > strong {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.tvj-secret-shield-btn > small {
+  font-size: 0.82rem;
+  color: #94a3b8;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.tvj-secret-revealed {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tvj-secret-big-ico {
+  font-size: 2.7rem;
+  line-height: 1;
+}
+
+.tvj-secret-mini-lbl {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.tvj-secret-word-huge {
+  font-size: clamp(1.65rem, 6vw, 2.25rem);
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.2;
+}
+
+.tvj-secret-revealed.is-danger .tvj-secret-word-huge,
+.tvj-secret-revealed.is-danger > strong {
+  color: #fda4af;
+  font-size: clamp(1.5rem, 5.5vw, 2.1rem);
+}
+
+.tvj-secret-revealed p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.tvj-allies-pill {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fecdd3;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.tvj-turn-pair-card {
+  align-items: center;
+  text-align: center;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.tvj-pair-names {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.tvj-pair-names span {
+  font-size: 0.88rem;
+  color: #fbbf24;
+  font-weight: 800;
+}
+
+.tvj-vote-card,
+.tvj-night-card,
+.tvj-party-summary-card {
+  gap: 12px;
+}
+
+.tvj-night-card {
+  background: linear-gradient(160deg, rgba(12, 18, 44, 0.96), rgba(4, 7, 20, 0.98));
+  border-color: rgba(129, 140, 248, 0.45);
+  text-align: center;
+  align-items: center;
+}
+
+.tvj-night-card .tvj-vote-list {
+  width: 100%;
+}
+
+.tvj-vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+}
+
+.tvj-vote-opt-btn {
+  width: 100%;
+  min-height: 50px;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.tvj-party-summary-card {
+  align-items: center;
+  text-align: center;
+}
+
+.tvj-party-summary-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.tvj-party-summary-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+/* --- شاشة التلفزيون (?mode=tv): ثيمات الليل/الصباح ومسارح ألعاب الحفلات 10-Foot UI --- */
+.ttv-viewport-shell.is-tv-party-night {
+  background: radial-gradient(circle at 50% 18%, #1e1b4b 0%, #090d24 46%, #02040d 100%) !important;
+}
+
+.ttv-viewport-shell.is-tv-party-morning {
+  background: radial-gradient(circle at 50% 12%, rgba(251, 146, 60, 0.34) 0%, #172554 45%, #060b1d 100%) !important;
+}
+
+.ttv-viewport-shell.is-tv-party-ool {
+  background: radial-gradient(circle at 50% 15%, rgba(168, 85, 247, 0.25) 0%, #0f172a 52%, #030712 100%) !important;
+}
+
+.ttv-party-stage {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.5vh, 20px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ttv-party-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ttv-party-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ttv-party-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  font-size: clamp(1.2rem, 1.8vw, 2rem);
+  font-weight: 900;
+  color: #38bdf8;
+}
+
+.ttv-party-timer-pill strong {
+  direction: ltr;
+}
+
+.ttv-party-timer-pill strong.is-urgent {
+  color: #f87171;
+}
+
+.ttv-party-timer-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.ttv-party-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  transition: width 0.25s linear;
+}
+
+.ttv-party-timer-fill.is-urgent {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.ttv-party-hero-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 28px;
+  padding: clamp(20px, 2.8vh, 40px) clamp(24px, 3vw, 48px);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(7, 13, 30, 0.95));
+  border: 2px solid rgba(251, 191, 36, 0.36);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(12px, 1.8vh, 22px);
+  overflow: hidden;
+}
+
+.ttv-party-hero-card.is-mafia-night {
+  background: radial-gradient(circle at 50% 25%, rgba(30, 27, 75, 0.92), rgba(4, 6, 18, 0.98));
+  border-color: rgba(129, 140, 248, 0.55);
+}
+
+.ttv-party-hero-card.is-mafia-morning {
+  background: linear-gradient(160deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+  border-color: rgba(251, 146, 60, 0.58);
+}
+
+.ttv-party-hero-card.is-mafia-morning.is-outcome-saved {
+  border-color: rgba(52, 211, 153, 0.72);
+}
+
+.ttv-party-hero-card.is-mafia-morning.is-outcome-eliminated {
+  border-color: rgba(248, 113, 113, 0.72);
+}
+
+.ttv-party-hero-ico {
+  font-size: clamp(2.6rem, 4.4vw, 4.4rem);
+  line-height: 1;
+}
+
+.ttv-night-moon-wrap svg {
+  width: clamp(74px, 6.5vw, 116px);
+  height: clamp(74px, 6.5vw, 116px);
+  filter: drop-shadow(0 0 28px rgba(251, 191, 36, 0.55));
+}
+
+.ttv-party-hero-title {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.2vw, 3.3rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  max-width: 92%;
+}
+
+.ttv-party-hero-sub {
+  margin: 0;
+  font-size: clamp(1rem, 1.45vw, 1.55rem);
+  font-weight: 700;
+  color: #cbd5e1;
+  line-height: 1.5;
+  max-width: 82%;
+}
+
+.ttv-party-progress-box {
+  width: min(760px, 92%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ttv-party-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(0.95rem, 1.25vw, 1.35rem);
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.ttv-party-progress-track {
+  width: 100%;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+}
+
+.ttv-party-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.3s ease;
+}
+
+.ttv-party-progress-fill.is-amber {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.ttv-party-progress-fill.is-night {
+  background: linear-gradient(90deg, #6366f1, #a855f7);
+}
+
+.ttv-party-roster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 94%;
+}
+
+.ttv-party-pchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+  font-size: clamp(0.92rem, 1.2vw, 1.3rem);
+  font-weight: 800;
+}
+
+.ttv-party-pchip.is-done,
+.ttv-party-pchip.is-alive {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.ttv-party-pchip.is-eliminated {
+  background: rgba(127, 29, 29, 0.34);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.ttv-ool-pair-spotlight {
+  width: min(980px, 96%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 2vw, 28px);
+}
+
+.ttv-ool-pair-box {
+  padding: clamp(16px, 2.2vh, 28px) 20px;
+  border-radius: 22px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ttv-ool-pair-box.is-target {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.ttv-ool-pair-role {
+  font-size: clamp(0.9rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.ttv-ool-pair-box strong {
+  font-size: clamp(1.5rem, 2.8vw, 2.9rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-ool-pair-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #fbbf24;
+  font-weight: 900;
+}
+
+.ttv-ool-pair-arrow strong {
+  font-size: clamp(1.6rem, 2.5vw, 2.6rem);
+}
+
+.ttv-ool-pair-arrow small {
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.ttv-ool-word-reveal-badge {
+  padding: 12px 26px;
+  border-radius: 18px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 2px solid rgba(251, 191, 36, 0.7);
+  color: #fef08a;
+  font-size: clamp(1.2rem, 1.9vw, 2rem);
+  font-weight: 900;
+}
+
+.ttv-party-tally-grid,
+.ttv-party-scores-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 94%;
+}
+
+.ttv-party-tally-pill,
+.ttv-party-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.8);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-size: clamp(0.95rem, 1.25vw, 1.35rem);
+  font-weight: 800;
+}
+
+.ttv-party-score-pill.is-leader {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.16);
+  color: #fef08a;
+}
+
+.ttv-party-tally-pill span,
+.ttv-party-score-pill strong {
+  color: #38bdf8;
+  font-weight: 900;
+}
+
+.ttv-party-final-roles-grid {
+  width: min(1040px, 96%);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.ttv-party-role-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  text-align: right;
+}
+
+.ttv-party-role-card.is-team-mafia {
+  border-color: rgba(244, 63, 94, 0.7);
+  background: rgba(136, 19, 55, 0.24);
+}
+
+.ttv-party-role-card.is-dead {
+  opacity: 0.78;
+}
+
+.ttv-party-role-ico {
+  font-size: 1.8rem;
+  flex-shrink: 0;
+}
+
+.ttv-party-role-card strong {
+  display: block;
+  font-size: clamp(0.98rem, 1.25vw, 1.3rem);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.ttv-party-role-card small {
+  display: block;
+  font-size: clamp(0.8rem, 0.95vw, 1rem);
+  color: #cbd5e1;
+  font-weight: 700;
+}

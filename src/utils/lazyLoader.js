@@ -78,14 +78,17 @@
         "src/utils/tvAudioEngine.js",
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js",
+        "src/utils/tvPartyGames.js",
         "src/js/taaleelahTvView.js"
       ]
     },
     "companion:tv-join": {
       styles: ["src/css/tvRoom.css"],
       scripts: [
+        "src/utils/baraSalfaBank.js",
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js",
+        "src/utils/tvPartyGames.js",
         "src/js/tvRoomJoinView.js"
       ]
     },

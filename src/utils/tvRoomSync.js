@@ -428,33 +428,44 @@
       return this._getAtPath(this._readRoot(), path);
     }
 
+    _withWriteLock(fn) {
+      if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
+        return navigator.locks.request("taaleelah_local_tvrooms_db_lock", async () => fn());
+      }
+      return Promise.resolve().then(fn);
+    }
+
     async set(path, val) {
-      const root = this._readRoot();
-      this._setAtPath(root, path, val);
-      this._writeRoot(root);
+      return this._withWriteLock(() => {
+        const root = this._readRoot();
+        this._setAtPath(root, path, val);
+        this._writeRoot(root);
+      });
     }
 
     async update(path, patch) {
-      const root = this._readRoot();
-      const existing = this._getAtPath(root, path);
-      const base = existing && typeof existing === "object" ? existing : {};
-      Object.keys(patch || {}).forEach((k) => {
-        if (k.includes("/")) {
-          this._setAtPath(root, `${path}/${k}`, patch[k]);
-        } else if (patch[k] === null || patch[k] === undefined) {
-          delete base[k];
-        } else {
-          base[k] = deepClone(patch[k]);
+      return this._withWriteLock(() => {
+        const root = this._readRoot();
+        const existing = this._getAtPath(root, path);
+        const base = existing && typeof existing === "object" ? existing : {};
+        Object.keys(patch || {}).forEach((k) => {
+          if (k.includes("/")) {
+            this._setAtPath(root, `${path}/${k}`, patch[k]);
+          } else if (patch[k] === null || patch[k] === undefined) {
+            delete base[k];
+          } else {
+            base[k] = deepClone(patch[k]);
+          }
+        });
+        if (!Object.keys(patch || {}).some((k) => k.includes("/"))) {
+          this._setAtPath(root, path, base);
         }
+        this._writeRoot(root);
       });
-      if (!Object.keys(patch || {}).some((k) => k.includes("/"))) {
-        this._setAtPath(root, path, base);
-      }
-      this._writeRoot(root);
     }
 
     async transaction(path, updaterFn) {
-      const execute = () => {
+      return this._withWriteLock(() => {
         const root = this._readRoot();
         const current = this._getAtPath(root, path);
         const next = updaterFn(deepClone(current));
@@ -464,11 +475,7 @@
         this._setAtPath(root, path, next);
         this._writeRoot(root);
         return { committed: true, value: deepClone(next) };
-      };
-      if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
-        return navigator.locks.request(`taaleelah_tvroom_tx_${path}`, async () => execute());
-      }
-      return execute();
+      });
     }
 
     onValue(path, cb) {
@@ -534,6 +541,12 @@
       this._playerRole = "player"; // "player" | "audience"
       this._lastReactionSentAt = 0;
       this._lastPruneAt = 0;
+      this._myPartySecret = null;
+      this._hostPartyPrivate = null;
+      this._hostPartyActions = {};
+      this._hostSubUnsubs = [];
+      this._hostSubRoundId = "";
+      this._onSecretUpdateCb = null;
       this._unsubs = [];
       this._heartbeatTimer = null;
       this._hostFailoverTimer = null;
@@ -745,6 +758,147 @@
       this._roomCode = "";
       this._role = "";
       this._lastRoomData = null;
+      this._myPartySecret = null;
+      this._hostPartyPrivate = null;
+      this._hostPartyActions = {};
+      this._clearHostPartySubs();
+    }
+
+    _clearHostPartySubs() {
+      this._hostSubUnsubs.forEach((fn) => {
+        try {
+          if (typeof fn === "function") fn();
+        } catch (_e) {}
+      });
+      this._hostSubUnsubs = [];
+      this._hostSubRoundId = "";
+    }
+
+    getMyPartySecret() {
+      return this._myPartySecret;
+    }
+
+    getHostPartyBundle() {
+      return {
+        public: (this._lastRoomData && this._lastRoomData.partyGame && this._lastRoomData.partyGame.public) || null,
+        hostPrivate: this._hostPartyPrivate,
+        actions: this._hostPartyActions || {}
+      };
+    }
+
+    /**
+     * اشتراك آمن ومنعزل (Zero-Leak):
+     * - شاشة التلفزيون والجمهور واللاعبون يشتركون فقط في الفروع العامة (meta, players, state, buzzer, reactions, partyGame/public)
+     * - لا يشترك التلفزيون ولا الجمهور إطلاقاً في partyGame/secrets أو partyGame/actions أو partyGame/hostPrivate
+     */
+    _attachPublicSubtreeListeners({ code, initialRoom = null, onRoomUpdate, sdk = null, db = null, driver = null, transport = "firebase", playerId = "" }) {
+      const assembled = {
+        meta: (initialRoom && initialRoom.meta) || null,
+        players: (initialRoom && initialRoom.players) || {},
+        state: (initialRoom && initialRoom.state) || null,
+        buzzer: (initialRoom && initialRoom.buzzer) || null,
+        reactions: (initialRoom && initialRoom.reactions) || {},
+        partyGame: {
+          public: (initialRoom && initialRoom.partyGame && initialRoom.partyGame.public) || null
+        }
+      };
+
+      const emit = () => {
+        const snapshot = {
+          meta: assembled.meta,
+          players: assembled.players || {},
+          state: assembled.state,
+          buzzer: assembled.buzzer,
+          reactions: assembled.reactions || {},
+          partyGame: assembled.partyGame && assembled.partyGame.public ? { public: assembled.partyGame.public } : null
+        };
+        this._lastRoomData = snapshot;
+        if (snapshot.meta) {
+          this._checkAutoHostPromotion(snapshot);
+          this._syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport });
+        }
+        if (typeof onRoomUpdate === "function") {
+          onRoomUpdate(snapshot, { code, playerId, transport, secret: this._myPartySecret });
+        }
+      };
+
+      const watchPath = (relPath, assignFn) => {
+        if (driver) {
+          return driver.onValue(`tvRooms/${code}/${relPath}`, (val) => {
+            assignFn(val);
+            emit();
+          });
+        }
+        return sdk.dbMod.onValue(sdk.dbMod.ref(db, `tvRooms/${code}/${relPath}`), (snap) => {
+          assignFn(snap.val());
+          emit();
+        });
+      };
+
+      const uMeta = watchPath("meta", (v) => { assembled.meta = v; });
+      const uPlayers = watchPath("players", (v) => { assembled.players = v || {}; });
+      const uState = watchPath("state", (v) => { assembled.state = v; });
+      const uBuzzer = watchPath("buzzer", (v) => { assembled.buzzer = v; });
+      const uReactions = watchPath("reactions", (v) => { assembled.reactions = v || {}; });
+      const uPartyPub = watchPath("partyGame/public", (v) => {
+        assembled.partyGame = v ? { public: v } : null;
+      });
+      this._unsubs.push(uMeta, uPlayers, uState, uBuzzer, uReactions, uPartyPub);
+
+      // اشتراك اللاعب (غير الجمهور وغير التلفزيون) في مساره السري الخاص فقط: partyGame/secrets/{myPlayerId}
+      if (this._role === "player" && this._playerRole !== "audience" && playerId) {
+        const secretPath = `tvRooms/${code}/partyGame/secrets/${playerId}`;
+        const onSecret = (val) => {
+          this._myPartySecret = val || null;
+          if (typeof this._onSecretUpdateCb === "function") {
+            this._onSecretUpdateCb(this._myPartySecret);
+          }
+          emit();
+        };
+        const uSecret = driver
+          ? driver.onValue(secretPath, onSecret)
+          : sdk.dbMod.onValue(sdk.dbMod.ref(db, secretPath), (snap) => onSecret(snap.val()));
+        this._unsubs.push(uSecret);
+      }
+    }
+
+    _syncHostPartyListeners({ code, snapshot, sdk, db, driver }) {
+      if (this._role !== "player" || this._playerRole === "audience") return;
+      const isHostNow = Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
+      const roundId = (snapshot && snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId) || "";
+
+      if (!isHostNow || !roundId) {
+        if (this._hostSubUnsubs.length > 0) this._clearHostPartySubs();
+        return;
+      }
+      if (this._hostSubRoundId === roundId && this._hostSubUnsubs.length > 0) return;
+
+      this._clearHostPartySubs();
+      this._hostSubRoundId = roundId;
+
+      const privPath = `tvRooms/${code}/partyGame/hostPrivate`;
+      const actsPath = `tvRooms/${code}/partyGame/actions/${roundId}`;
+
+      const onPriv = (val) => {
+        this._hostPartyPrivate = val || null;
+        if (window.TaaleelahTvPartyGames && this._lastRoomData && this._hostPartyPrivate) {
+          window.TaaleelahTvPartyGames.handleHostActionsUpdate(this._lastRoomData, this._hostPartyPrivate, this._hostPartyActions);
+        }
+      };
+      const onActs = (val) => {
+        this._hostPartyActions = val || {};
+        if (window.TaaleelahTvPartyGames && this._lastRoomData && this._hostPartyPrivate) {
+          window.TaaleelahTvPartyGames.handleHostActionsUpdate(this._lastRoomData, this._hostPartyPrivate, this._hostPartyActions);
+        }
+      };
+
+      const uPriv = driver
+        ? driver.onValue(privPath, onPriv)
+        : sdk.dbMod.onValue(sdk.dbMod.ref(db, privPath), (snap) => onPriv(snap.val()));
+      const uActs = driver
+        ? driver.onValue(actsPath, onActs)
+        : sdk.dbMod.onValue(sdk.dbMod.ref(db, actsPath), (snap) => onActs(snap.val()));
+      this._hostSubUnsubs.push(uPriv, uActs);
     }
 
     /* =========================================================
@@ -810,13 +964,13 @@
           this._roomCode = chosenCode;
           this._role = "tv";
 
-          const unsubRoom = onValue(roomRef, (snap) => {
-            const data = snap.val();
-            this._lastRoomData = data || initialRoom;
-            this._checkAutoHostPromotion(this._lastRoomData);
-            if (typeof onRoomUpdate === "function") {
-              onRoomUpdate(this._lastRoomData, { code: chosenCode, transport: "firebase" });
-            }
+          this._attachPublicSubtreeListeners({
+            code: chosenCode,
+            initialRoom,
+            onRoomUpdate,
+            sdk,
+            db,
+            transport: "firebase"
           });
           const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
             const isConn = Boolean(snap.val());
@@ -831,7 +985,7 @@
             if (typeof onConnectionState === "function") onConnectionState(isConn);
           });
 
-          this._unsubs.push(unsubRoom, unsubConn);
+          this._unsubs.push(unsubConn);
           return {
             roomCode: chosenCode,
             joinUrl: buildJoinUrl(chosenCode),
@@ -877,14 +1031,13 @@
           this._roomCode = chosenCode;
           this._role = "tv";
 
-          const unsub = driver.onValue(`tvRooms/${chosenCode}`, (data) => {
-            this._lastRoomData = data || initialRoom;
-            this._checkAutoHostPromotion(this._lastRoomData);
-            if (typeof onRoomUpdate === "function") {
-              onRoomUpdate(this._lastRoomData, { code: chosenCode, transport: "local" });
-            }
+          this._attachPublicSubtreeListeners({
+            code: chosenCode,
+            initialRoom,
+            onRoomUpdate,
+            driver,
+            transport: "local"
           });
-          this._unsubs.push(unsub);
           if (typeof onConnectionState === "function") {
             setTimeout(() => onConnectionState(true), 10);
           }
@@ -930,24 +1083,23 @@
       }
       return this._withFallback(
         async ({ sdk, db }) => {
-          const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, `tvRooms/${code}`));
+          const snap = await sdk.dbMod.get(sdk.dbMod.ref(db, `tvRooms/${code}/meta`));
           if (!snap.exists()) return { exists: false, reason: "not_found" };
-          const room = snap.val() || {};
-          const meta = room.meta || {};
+          const meta = snap.val() || {};
           if (meta.status === "ended") return { exists: false, reason: "ended" };
           if (Number(meta.expiresAt) > 0 && this.getServerNow() > Number(meta.expiresAt)) {
             return { exists: false, reason: "expired" };
           }
-          return { exists: true, code, room };
+          return { exists: true, code, meta };
         },
         async (driver) => {
-          const room = await driver.get(`tvRooms/${code}`);
-          if (!room || !room.meta) return { exists: false, reason: "not_found" };
-          if (room.meta.status === "ended") return { exists: false, reason: "ended" };
-          if (Number(room.meta.expiresAt) > 0 && this.getServerNow() > Number(room.meta.expiresAt)) {
+          const meta = await driver.get(`tvRooms/${code}/meta`);
+          if (!meta) return { exists: false, reason: "not_found" };
+          if (meta.status === "ended") return { exists: false, reason: "ended" };
+          if (Number(meta.expiresAt) > 0 && this.getServerNow() > Number(meta.expiresAt)) {
             return { exists: false, reason: "expired" };
           }
-          return { exists: true, code, room };
+          return { exists: true, code, meta };
         }
       );
     }
@@ -1068,13 +1220,13 @@
           this._playerId = playerId;
           this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
 
-          const unsubRoom = onValue(roomRef, (snap) => {
-            const data = snap.val();
-            this._lastRoomData = data;
-            if (data) this._checkAutoHostPromotion(data);
-            if (typeof onRoomUpdate === "function") {
-              onRoomUpdate(data, { code, playerId, transport: "firebase" });
-            }
+          this._attachPublicSubtreeListeners({
+            code,
+            onRoomUpdate,
+            sdk,
+            db,
+            transport: "firebase",
+            playerId
           });
 
           const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
@@ -1090,7 +1242,7 @@
             update(playerRef, { online: true, lastSeen: this.getServerNow() }).catch(() => {});
           }, 20000);
 
-          this._unsubs.push(unsubRoom, unsubConn);
+          this._unsubs.push(unsubConn);
           return {
             roomCode: code,
             playerId,
@@ -1161,14 +1313,13 @@
           this._playerId = playerId;
           this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
 
-          const unsubRoom = driver.onValue(`tvRooms/${code}`, (data) => {
-            this._lastRoomData = data;
-            if (data) this._checkAutoHostPromotion(data);
-            if (typeof onRoomUpdate === "function") {
-              onRoomUpdate(data, { code, playerId, transport: "local" });
-            }
+          this._attachPublicSubtreeListeners({
+            code,
+            onRoomUpdate,
+            driver,
+            transport: "local",
+            playerId
           });
-          this._unsubs.push(unsubRoom);
           if (typeof onConnectionState === "function") {
             setTimeout(() => onConnectionState(true), 10);
           }
@@ -2024,6 +2175,193 @@
           }
         }
       ).catch(() => {});
+    }
+
+    /* =========================================================
+       6) دوال ألعاب الحفلات غير المتماثلة (partyGame Zero-Leak I/O)
+       ========================================================= */
+    async writePartyGameStart({ publicState, secretsMap, hostPrivate, activeGame, activeGameName }) {
+      if (!this._roomCode || !this._isCurrentHost()) return false;
+      const now = this.getServerNow();
+      this._hostPartyPrivate = deepClone(hostPrivate);
+      this._hostPartyActions = {};
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          updates[`tvRooms/${this._roomCode}/meta/status`] = "playing";
+          updates[`tvRooms/${this._roomCode}/meta/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/state/activeGame`] = activeGame;
+          updates[`tvRooms/${this._roomCode}/state/activeGameName`] = activeGameName;
+          updates[`tvRooms/${this._roomCode}/state/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/buzzer`] = createEmptyBuzzer(null);
+          updates[`tvRooms/${this._roomCode}/partyGame/hostPrivate`] = hostPrivate;
+          updates[`tvRooms/${this._roomCode}/partyGame/secrets`] = secretsMap;
+          updates[`tvRooms/${this._roomCode}/partyGame/actions/${publicState.roundId}`] = null;
+          updates[`tvRooms/${this._roomCode}/partyGame/public`] = publicState;
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, { status: "playing", updatedAt: now });
+          await driver.update(`tvRooms/${this._roomCode}/state`, {
+            activeGame,
+            activeGameName,
+            updatedAt: now
+          });
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, createEmptyBuzzer(null));
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/hostPrivate`, hostPrivate);
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/secrets`, secretsMap);
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/actions/${publicState.roundId}`, null);
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/public`, publicState);
+        }
+      );
+      return true;
+    }
+
+    async updatePartyPublic(patch) {
+      if (!this._roomCode || !this._isCurrentHost() || !patch) return false;
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public`), patch);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/partyGame/public`, patch);
+        }
+      );
+      return true;
+    }
+
+    async updatePartyHostPrivate(patch) {
+      if (!this._roomCode || !this._isCurrentHost() || !patch) return false;
+      this._hostPartyPrivate = { ...(this._hostPartyPrivate || {}), ...patch };
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/hostPrivate`), patch);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/partyGame/hostPrivate`, patch);
+        }
+      );
+      return true;
+    }
+
+    async writePlayerSecretPatch(targetPlayerId, patch) {
+      if (!this._roomCode || !this._isCurrentHost() || !targetPlayerId || !patch) return false;
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/secrets/${targetPlayerId}`), patch);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/partyGame/secrets/${targetPlayerId}`, patch);
+        }
+      );
+      return true;
+    }
+
+    async markPartyReady() {
+      if (!this._roomCode || !this._playerId || this._playerRole === "audience") return false;
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public/readyPlayerIds/${this._playerId}`),
+            true
+          );
+        },
+        async (driver) => {
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/public/readyPlayerIds/${this._playerId}`, true);
+        }
+      );
+      return true;
+    }
+
+    async submitPartyAction({ roundId, phase, actionPayload = {}, markVoted = false, markActed = false } = {}) {
+      if (!this._roomCode || !this._playerId || this._playerRole === "audience" || !roundId || !phase) {
+        return { ok: false, reason: "forbidden" };
+      }
+      const now = this.getServerNow();
+      const rec = {
+        ...actionPayload,
+        playerId: this._playerId,
+        uid: this._uid || this._playerId,
+        ts: now
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}/${this._playerId}`),
+            rec
+          );
+          if (markVoted) {
+            await sdk.dbMod.set(
+              sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public/votedPlayerIds/${this._playerId}`),
+              true
+            );
+          }
+          if (markActed) {
+            await sdk.dbMod.set(
+              sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public/actedPlayerIds/${this._playerId}`),
+              true
+            );
+          }
+        },
+        async (driver) => {
+          await driver.set(`tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}/${this._playerId}`, rec);
+          if (markVoted) {
+            await driver.set(`tvRooms/${this._roomCode}/partyGame/public/votedPlayerIds/${this._playerId}`, true);
+          }
+          if (markActed) {
+            await driver.set(`tvRooms/${this._roomCode}/partyGame/public/actedPlayerIds/${this._playerId}`, true);
+          }
+        }
+      );
+
+      return { ok: true, action: rec };
+    }
+
+    async readPartyPhaseActions(roundId, phase) {
+      if (!this._roomCode || !roundId || !phase) return {};
+      return this._withFallback(
+        async ({ sdk, db }) => {
+          const snap = await sdk.dbMod.get(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}`)
+          );
+          return snap.exists() ? snap.val() || {} : {};
+        },
+        async (driver) => {
+          return (await driver.get(`tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}`)) || {};
+        }
+      );
+    }
+
+    async exitPartyGame({ endSession = false } = {}) {
+      if (!this._roomCode || !this._isCurrentHost()) return false;
+      const now = this.getServerNow();
+      const nextStatus = endSession ? "ended" : "lobby";
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          updates[`tvRooms/${this._roomCode}/meta/status`] = nextStatus;
+          updates[`tvRooms/${this._roomCode}/meta/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/state/sfx`] = { type: endSession ? "win" : "reveal", ts: now };
+          updates[`tvRooms/${this._roomCode}/state/updatedAt`] = now;
+          if (!endSession) {
+            updates[`tvRooms/${this._roomCode}/partyGame`] = null;
+          }
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, { status: nextStatus, updatedAt: now });
+          await driver.update(`tvRooms/${this._roomCode}/state`, {
+            sfx: { type: endSession ? "win" : "reveal", ts: now },
+            updatedAt: now
+          });
+          if (!endSession) {
+            await driver.set(`tvRooms/${this._roomCode}/partyGame`, null);
+          }
+        }
+      );
+      return true;
     }
 
     async _updateStatePatch(patch) {

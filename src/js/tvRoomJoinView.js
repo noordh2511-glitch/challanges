@@ -69,6 +69,21 @@
       this.teamBNameInput = "الفريق الثاني";
       this.hostSubTab = "remote"; // "remote" | "players"
 
+      // إعدادات ألعاب الحفلات (المرحلة الثالثة: مين برا السالفة + المافيا)
+      this.oolCategoryId = "random";
+      this.oolOutCount = 1;
+      this.oolDiscussionSec = 120;
+      this.mafiaCount = 1;
+      this.mafiaDoctorEnabled = true;
+      this.mafiaDetectiveEnabled = true;
+      this.mafiaNightSec = 35;
+      this.mafiaDiscussionSec = 90;
+      this.myPartySecret = null;
+      this.secretPeeking = false;
+      this._submittedActionKey = "";
+      this._partyBusy = false;
+      this._boundReleasePeek = null;
+
       // حالة جرس اللاعب وردود الفعل
       this.buzzBusy = false;
       this._lastWinBuzzTs = 0;
@@ -160,6 +175,8 @@
         clearTimeout(this._reactionCooldownTimer);
         this._reactionCooldownTimer = null;
       }
+      this._unbindPeekReleaseListeners();
+      this.secretPeeking = false;
       if (sync) sync.disconnect();
       this.joined = false;
       this.isOpenFlag = false;
@@ -296,8 +313,27 @@
       }
 
       const prevHost = this._wasHost;
+      const prevPartyPhase =
+        this.room && this.room.partyGame && this.room.partyGame.public
+          ? `${this.room.partyGame.public.roundId}:${this.room.partyGame.public.phase}`
+          : "";
       this.room = data;
+      const nextPartyPhase =
+        data && data.partyGame && data.partyGame.public
+          ? `${data.partyGame.public.roundId}:${data.partyGame.public.phase}`
+          : "";
+      if (prevPartyPhase !== nextPartyPhase && this.secretPeeking) {
+        this.secretPeeking = false;
+        this._unbindPeekReleaseListeners();
+      }
       if (info && info.transport) this.transport = info.transport;
+      if (info && "secret" in info && this.playerRole !== "audience") {
+        this.myPartySecret = info.secret || null;
+      } else if (this.playerRole !== "audience" && window.TaaleelahTvRoomSync) {
+        this.myPartySecret = window.TaaleelahTvRoomSync.getMyPartySecret();
+      } else {
+        this.myPartySecret = null;
+      }
 
       const meta = data.meta || {};
       const state = data.state || {};
@@ -532,8 +568,16 @@
 
     _syncTimerLoop() {
       this._stopTimerLoop();
+      const pubParty = this.room && this.room.partyGame && this.room.partyGame.public;
+      const partyEndsAt = pubParty && Number(pubParty.phaseEndsAtServer);
       const timer = this.room && this.room.state && this.room.state.timer;
-      if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
+      const targetEndsAt =
+        partyEndsAt && partyEndsAt > 0
+          ? partyEndsAt
+          : timer && timer.status === "running" && Number(timer.endsAtServer) > 0
+            ? Number(timer.endsAtServer)
+            : 0;
+      if (!targetEndsAt) return;
       const sync = window.TaaleelahTvRoomSync;
 
       const tick = () => {
@@ -543,7 +587,7 @@
           return;
         }
         const nowServer = sync ? sync.getServerNow() : Date.now();
-        const remMs = Math.max(0, Number(timer.endsAtServer) - nowServer);
+        const remMs = Math.max(0, targetEndsAt - nowServer);
         const remSec = Math.ceil(remMs / 1000);
         el.textContent = formatClock(remSec);
         el.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
@@ -693,13 +737,555 @@
     /* =========================================================
        2) ريموت المُقدّم الذكي (Host Controller)
        ========================================================= */
+    _renderPartyGameLauncherExtraHtml(activePlayersCount) {
+      const party = window.TaaleelahTvPartyGames;
+      if (this.selectedGameId === "out_of_loop") {
+        const oolCats = party ? party.getOutOfLoopCategories() : [];
+        return `
+          <div class="tvj-party-config-box">
+            <div class="tvj-field">
+              <label for="tvj-ool-cat-select">📚 فئة الكلمات (من بنك مين برا السالفة)</label>
+              <select id="tvj-ool-cat-select" class="tvj-input tvj-select">
+                <option value="random"${this.oolCategoryId === "random" ? " selected" : ""}>✨ اختيار فئة عشوائية</option>
+                ${oolCats
+                  .map(
+                    (c) =>
+                      `<option value="${escapeHtml(c.id)}"${this.oolCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.wordsCount} كلمة)</option>`
+                  )
+                  .join("")}
+              </select>
+            </div>
+            <div class="tvj-field">
+              <span class="tvj-field-label">🕵️ عدد الخارجين عن السالفة</span>
+              <div class="tvj-team-picker">
+                <button type="button" class="tvj-dur-btn${this.oolOutCount === 1 ? " is-active" : ""}" data-ool-count="1">1 لاعب</button>
+                <button type="button" class="tvj-dur-btn${this.oolOutCount === 2 ? " is-active" : ""}" data-ool-count="2" ${activePlayersCount < 6 ? "disabled" : ""}>2 لاعبين (لـ 6+)</button>
+              </div>
+            </div>
+            <div class="tvj-field">
+              <span class="tvj-field-label">⏱️ مدة جولة النقاش</span>
+              <div class="tvj-dur-pills">
+                ${[60, 90, 120, 180]
+                  .map(
+                    (sec) =>
+                      `<button type="button" class="tvj-dur-btn${this.oolDiscussionSec === sec ? " is-active" : ""}" data-ool-dur="${sec}">${sec} ث</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            ${
+              activePlayersCount < 3
+                ? `<div class="tvj-alert is-warn">⚠️ تحتاج «مين برا السالفة» إلى 3 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount}).</div>`
+                : `<div class="tvj-alert is-info">✅ جاهز للتوزيع السري على ${activePlayersCount} لاعبين بدون أي تسريب على التلفزيون!</div>`
+            }
+          </div>
+        `;
+      }
+
+      if (this.selectedGameId === "mafia") {
+        const maxMafia = Math.max(1, Math.floor((Math.max(4, activePlayersCount) - 1) / 2));
+        const rec = party ? party.getRecommendedMafiaCounts(activePlayersCount) : { mafiaCount: 1 };
+        const effectiveMafia = Math.max(1, Math.min(maxMafia, this.mafiaCount || rec.mafiaCount));
+        const citizensEst = Math.max(
+          0,
+          activePlayersCount - effectiveMafia - (this.mafiaDoctorEnabled ? 1 : 0) - (this.mafiaDetectiveEnabled ? 1 : 0)
+        );
+        return `
+          <div class="tvj-party-config-box">
+            <div class="tvj-field">
+              <span class="tvj-field-label">🕵️ عدد المافيا (توزيع تلقائي ذكي)</span>
+              <div class="tvj-dur-pills">
+                ${[1, 2, 3]
+                  .map(
+                    (n) =>
+                      `<button type="button" class="tvj-dur-btn${effectiveMafia === n ? " is-active" : ""}" data-mafia-count="${n}" ${n > maxMafia ? "disabled" : ""}>${n} مافيا</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-toggle-mafia-doc" class="tvj-btn ${this.mafiaDoctorEnabled ? "tvj-btn-success" : "tvj-btn-secondary"}">
+                ${this.mafiaDoctorEnabled ? "🩺 الطبيب: مفعّل" : "🩺 الطبيب: معطّل"}
+              </button>
+              <button type="button" id="tvj-toggle-mafia-det" class="tvj-btn ${this.mafiaDetectiveEnabled ? "tvj-btn-primary" : "tvj-btn-secondary"}">
+                ${this.mafiaDetectiveEnabled ? "🔍 المحقق: مفعّل" : "🔍 المحقق: معطّل"}
+              </button>
+            </div>
+            ${
+              activePlayersCount < 4
+                ? `<div class="tvj-alert is-warn">⚠️ تحتاج «المافيا» إلى 4 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount}).</div>`
+                : `<div class="tvj-alert is-info">✅ التوزيع: ${effectiveMafia} مافيا • ${this.mafiaDoctorEnabled ? "1 طبيب • " : ""}${this.mafiaDetectiveEnabled ? "1 محقق • " : ""}${citizensEst} مواطن</div>`
+            }
+          </div>
+        `;
+      }
+
+      return "";
+    }
+
+    _renderPartyHostControlsHtml(pub, isMuted) {
+      const phase = pub.phase;
+      const isOol = pub.gameType === "out_of_loop";
+      const readyCount = Object.keys(pub.readyPlayerIds || {}).length;
+      const votedCount = Object.keys(pub.votedPlayerIds || {}).length;
+      const actedCount = Object.keys(pub.actedPlayerIds || {}).length;
+      const aliveCount = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds.length : 0;
+
+      let primaryButtons = "";
+      if (isOol) {
+        if (phase === "reveal") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_discussion">
+              💬 بدء النقاش الآن (جاهز ${readyCount}/${aliveCount})
+            </button>
+          `;
+        } else if (phase === "discussion") {
+          primaryButtons = `
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="ool_next_pair">🔄 الزوج التالي</button>
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_voting">🗳️ بدء التصويت</button>
+            </div>
+          `;
+        } else if (phase === "voting") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_resolve_vote">
+              📊 إغلاق التصويت وكشف النتيجة (${votedCount}/${aliveCount})
+            </button>
+          `;
+        } else if (phase === "final_guess") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_resolve_guess">
+              ✅ إنهاء التخمين وكشف النتيجة
+            </button>
+          `;
+        } else if (phase === "summary") {
+          primaryButtons = `
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_replay">🔁 جولة جديدة</button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+            </div>
+          `;
+        }
+      } else {
+        if (phase === "role_reveal") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_night">
+              🌙 بدء طور الليل (جاهز ${readyCount}/${aliveCount})
+            </button>
+          `;
+        } else if (phase === "night") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_resolve_night">
+              ☀️ إنهاء الليل وكشف الصباح (${actedCount} أتموا)
+            </button>
+          `;
+        } else if (phase === "day_reveal") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_discussion">
+              💬 بدء النقاش النهاري
+            </button>
+          `;
+        } else if (phase === "day_discussion") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_voting">
+              🗳️ فتح التصويت النهاري
+            </button>
+          `;
+        } else if (phase === "day_voting") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_resolve_vote">
+              ⚖️ إغلاق التصويت وكشف النتيجة (${votedCount}/${aliveCount})
+            </button>
+          `;
+        } else if (phase === "day_result") {
+          primaryButtons = `
+            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_next_night">
+              🌙 الانتقال لليلة ${(Number(pub.nightNumber) || 1) + 1}
+            </button>
+          `;
+        } else if (phase === "summary") {
+          primaryButtons = `
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="mafia_replay">🔁 جولة جديدة</button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+            </div>
+          `;
+        }
+      }
+
+      return `
+        <section class="tvj-card tvj-party-host-bar">
+          <div class="tvj-section-head-inline">
+            <h3 class="tvj-section-subtitle">👑 تحكم المُقدّم — ${isOol ? "🕵️ مين برا السالفة" : "🕶️ المافيا"}</h3>
+            <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
+          </div>
+          ${primaryButtons}
+          <div class="tvj-ctrl-grid-2">
+            <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
+              ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+            </button>
+            <button type="button" class="tvj-btn tvj-btn-danger-ghost" data-party-host-act="exit_lobby">
+              🏠 العودة للوبي
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    /**
+     * بطاقة الدور/الكلمة السرية بدرع الخصوصية «اضغط مطولاً للكشف» (Hold-to-Peek)
+     * - لا تظهر أي كلمة أو دور سري في DOM إلا لحظة الضغط المطول فقط!
+     */
+    _renderSecretShieldCardHtml(pub, secret) {
+      if (!secret || secret.roundId !== pub.roundId) {
+        return `
+          <section class="tvj-card tvj-secret-card">
+            <p class="tvj-empty-note">🔐 جاري تحميل بطاقتك السرية...</p>
+          </section>
+        `;
+      }
+      const isOol = pub.gameType === "out_of_loop";
+      const isPeeking = Boolean(this.secretPeeking);
+      const isReady = Boolean(pub.readyPlayerIds && pub.readyPlayerIds[this.playerId]);
+      const showReadyBtn = pub.phase === "reveal" || pub.phase === "role_reveal";
+
+      let revealedBody = "";
+      if (isPeeking) {
+        if (isOol) {
+          revealedBody = secret.isOutOfLoop
+            ? `
+              <div class="tvj-secret-revealed is-danger">
+                <span class="tvj-secret-big-ico">🕵️</span>
+                <strong>أنت برا السالفة!</strong>
+                <p>الفئة: <strong>${escapeHtml(secret.categoryName || pub.categoryName || "")}</strong> — حاول الاندماج واكتشف الكلمة!</p>
+              </div>
+            `
+            : `
+              <div class="tvj-secret-revealed is-safe">
+                <span class="tvj-secret-big-ico">🔑</span>
+                <span class="tvj-secret-mini-lbl">الكلمة السرية (${escapeHtml(secret.categoryName || "")})</span>
+                <strong class="tvj-secret-word-huge">${escapeHtml(secret.word || "")}</strong>
+                <p>تكلّم بذكاء بدون كشف الكلمة لمن هو برا السالفة!</p>
+              </div>
+            `;
+        } else {
+          const isMafia = secret.role === "mafia";
+          revealedBody = `
+            <div class="tvj-secret-revealed ${isMafia ? "is-danger" : "is-safe"}">
+              <span class="tvj-secret-big-ico">${escapeHtml(secret.roleIcon || "🎭")}</span>
+              <span class="tvj-secret-mini-lbl">دورك السري في المدينة</span>
+              <strong class="tvj-secret-word-huge">${escapeHtml(secret.roleLabel || "مواطن")}</strong>
+              <p>${escapeHtml(secret.roleDescription || "")}</p>
+              ${
+                isMafia && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
+                  ? `<div class="tvj-allies-pill">🤝 زملاؤك في المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
+                  : ""
+              }
+            </div>
+          `;
+        }
+      }
+
+      return `
+        <section class="tvj-card tvj-secret-card">
+          <button
+            type="button"
+            id="tvj-secret-shield"
+            class="tvj-secret-shield-btn${isPeeking ? " is-peeking" : ""}"
+            aria-pressed="${isPeeking ? "true" : "false"}"
+          >
+            ${
+              isPeeking
+                ? revealedBody
+                : `
+                  <span class="tvj-shield-ico">👁️</span>
+                  <strong>${isOol ? "اضغط مطولاً لكشف كلمتك" : "اضغط مطولاً لكشف دورك"}</strong>
+                  <small>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+                `
+            }
+          </button>
+          ${
+            showReadyBtn
+              ? `<button type="button" id="tvj-btn-party-ready" class="tvj-btn ${isReady ? "tvj-btn-secondary" : "tvj-btn-success"} tvj-btn-lg" ${isReady ? "disabled" : ""}>
+                  ${isReady ? "✅ أنت جاهز — بانتظار البقية..." : "✅ جاهز"}
+                </button>`
+              : ""
+          }
+        </section>
+      `;
+    }
+
+    _renderPartyPlayerStageHtml(pub, secret, players) {
+      const phase = pub.phase;
+      const isOol = pub.gameType === "out_of_loop";
+      const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
+      const isAlive = aliveIds.includes(this.playerId);
+      const playersById = new Map(players.map((p) => [p.id, p]));
+      const sync = window.TaaleelahTvRoomSync;
+      const remSec =
+        Number(pub.phaseEndsAtServer) > 0
+          ? Math.max(0, Math.ceil((Number(pub.phaseEndsAtServer) - (sync ? sync.getServerNow() : Date.now())) / 1000))
+          : 0;
+
+      const timerHeader =
+        Number(pub.phaseEndsAtServer) > 0
+          ? `
+            <div class="tvj-party-timer-strip">
+              <span>${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.categoryName || "")}</span>
+              <strong id="tvj-timer-clock" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatClock(remSec)}</strong>
+            </div>
+          `
+          : "";
+
+      let bodyHtml = "";
+
+      if (isOol) {
+        if (phase === "reveal") {
+          bodyHtml = this._renderSecretShieldCardHtml(pub, secret);
+        } else if (phase === "discussion") {
+          const pair = pub.turnPair;
+          bodyHtml = `
+            ${
+              pair
+                ? `
+                  <section class="tvj-card tvj-turn-pair-card">
+                    <span class="tvj-pill is-gold">💬 دور السؤال الآن (${(Number(pair.index) || 0) + 1}/${Number(pair.total) || 1})</span>
+                    <div class="tvj-pair-names">
+                      <strong>${escapeHtml(pair.askerName)}</strong>
+                      <span>يسأل ⬅️</span>
+                      <strong>${escapeHtml(pair.targetName)}</strong>
+                    </div>
+                  </section>
+                `
+                : ""
+            }
+            ${this._renderSecretShieldCardHtml(pub, secret)}
+          `;
+        } else if (phase === "voting") {
+          const hasVoted = Boolean(pub.votedPlayerIds && pub.votedPlayerIds[this.playerId]);
+          const targets = aliveIds.filter((id) => id !== this.playerId).map((id) => playersById.get(id)).filter(Boolean);
+          bodyHtml = `
+            <section class="tvj-card tvj-vote-card">
+              <h2 class="tvj-section-title">🗳️ التصويت السري: مين برا السالفة؟</h2>
+              ${
+                hasVoted
+                  ? `<div class="tvj-alert is-success">✅ تم تسجيل صوتك السري! بانتظار بقية اللاعبين...</div>`
+                  : `
+                    <p class="tvj-subtitle">اختر اللاعب الذي تظنه خارج السالفة (صوتك سري ولن يظهر لأحد):</p>
+                    <div class="tvj-vote-list">
+                      ${targets
+                        .map(
+                          (t) => `
+                        <button type="button" class="tvj-btn tvj-btn-secondary tvj-vote-opt-btn" data-party-vote="${escapeHtml(t.id)}">
+                          🎯 ${escapeHtml(t.name)}
+                        </button>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+              }
+            </section>
+          `;
+        } else if (phase === "final_guess") {
+          const isOut = Boolean(secret && secret.isOutOfLoop);
+          const options = (secret && Array.isArray(secret.guessOptions)) ? secret.guessOptions : [];
+          const alreadyGuessed = this._submittedActionKey === `${pub.roundId}:final_guess`;
+          bodyHtml = `
+            <section class="tvj-card tvj-vote-card">
+              <h2 class="tvj-section-title">🎯 فرصة التخمين الأخيرة!</h2>
+              ${
+                isOut
+                  ? alreadyGuessed
+                    ? `<div class="tvj-alert is-success">✅ تم إرسال تخمينك! جاري كشف النتيجة على التلفزيون...</div>`
+                    : `
+                      <p class="tvj-subtitle">أنت برا السالفة! خمّن الكلمة السرية الصحيحة لتخطف الفوز (+150 نقطة):</p>
+                      <div class="tvj-ctrl-grid-2">
+                        ${options
+                          .map(
+                            (w) => `
+                          <button type="button" class="tvj-btn tvj-btn-gold" data-ool-guess="${escapeHtml(w)}">
+                            ${escapeHtml(w)}
+                          </button>
+                        `
+                          )
+                          .join("")}
+                      </div>
+                    `
+                  : `
+                    <div class="tvj-alert is-info">
+                      🕵️ تم كشف: <strong>${escapeHtml((pub.exposedOutOfLoopNames || []).join(" و "))}</strong> — بانتظار تخمين الكلمة السرية!
+                    </div>
+                  `
+              }
+            </section>
+          `;
+        } else if (phase === "summary") {
+          const rb = pub.revealBanner || {};
+          bodyHtml = `
+            <section class="tvj-card tvj-party-summary-card">
+              <div class="tvj-wait-ico">${escapeHtml(rb.icon || "🏆")}</div>
+              <h2>${escapeHtml(rb.title || "انتهت الجولة!")}</h2>
+              <p>${escapeHtml(rb.subtitle || "")}</p>
+            </section>
+          `;
+        }
+      } else {
+        // لعبة المافيا (Mafia)
+        if (phase === "role_reveal") {
+          bodyHtml = this._renderSecretShieldCardHtml(pub, secret);
+        } else if (phase === "night") {
+          const nightNum = Number(pub.nightNumber) || 1;
+          const nightKey = `${pub.roundId}:night_${nightNum}`;
+          const hasActed =
+            Boolean(pub.actedPlayerIds && pub.actedPlayerIds[this.playerId]) ||
+            this._submittedActionKey === nightKey;
+          const myRole = (secret && secret.role) || "citizen";
+          const detRes = secret && secret.detectiveResult && Number(secret.detectiveResult.nightNumber) === nightNum
+            ? secret.detectiveResult
+            : null;
+
+          if (!isAlive) {
+            bodyHtml = `
+              <section class="tvj-card tvj-night-card">
+                <div class="tvj-wait-ico">👻</div>
+                <h2>المدينة نائمة...</h2>
+                <p>تم إقصاؤك سابقاً — شاهد مجريات الليل بصمت دون كشف الأسرار.</p>
+              </section>
+            `;
+          } else if (myRole === "mafia" || myRole === "doctor" || myRole === "detective") {
+            const actionType = myRole === "mafia" ? "kill" : myRole === "doctor" ? "protect" : "inspect";
+            const promptTitle =
+              myRole === "mafia"
+                ? "🕵️ دور المافيا: اختر ضحية الليلة سراً"
+                : myRole === "doctor"
+                  ? "🩺 دور الطبيب: اختر لاعباً لحمايته الليلة"
+                  : "🔍 دور المحقق: اختر لاعباً لفحصه الآن";
+            const targets = aliveIds
+              .filter((id) => (myRole === "doctor" ? true : id !== this.playerId))
+              .map((id) => playersById.get(id))
+              .filter(Boolean);
+
+            bodyHtml = `
+              <section class="tvj-card tvj-night-card">
+                <span class="tvj-pill is-gold">🌙 الليلة ${nightNum}</span>
+                <h2 class="tvj-section-title">${promptTitle}</h2>
+                ${
+                  detRes
+                    ? `
+                      <div id="tvj-detective-result" class="tvj-alert ${detRes.isMafia ? "is-error" : "is-success"}" role="status">
+                        🔍 نتيجة الفحص السرية: <strong>${escapeHtml(detRes.targetName)}</strong> —
+                        <strong>${detRes.isMafia ? "🕵️ مافيا!" : "✅ بريء (مواطن)"}</strong>
+                      </div>
+                    `
+                    : ""
+                }
+                ${
+                  hasActed
+                    ? `<div class="tvj-alert is-info">✅ تم تسجيل قرارك الليلي بسرية تامة — انتظر بزوغ الفجر...</div>`
+                    : `
+                      <div class="tvj-vote-list">
+                        ${targets
+                          .map(
+                            (t) => `
+                          <button
+                            type="button"
+                            class="tvj-btn ${myRole === "mafia" ? "tvj-btn-danger-ghost" : "tvj-btn-secondary"} tvj-vote-opt-btn"
+                            data-mafia-night-target="${escapeHtml(t.id)}"
+                            data-mafia-action-type="${actionType}"
+                          >
+                            ${myRole === "mafia" ? "🎯" : myRole === "doctor" ? "🛡️" : "🔍"} ${escapeHtml(t.name)}${t.id === this.playerId ? " (نفسك)" : ""}
+                          </button>
+                        `
+                          )
+                          .join("")}
+                      </div>
+                    `
+                }
+              </section>
+            `;
+          } else {
+            // المواطن يرى شاشة ليل موحّدة هادئة (مع زر تمويه خفيف) لعدم فضح هويته
+            bodyHtml = `
+              <section class="tvj-card tvj-night-card">
+                <span class="tvj-pill is-gold">🌙 الليلة ${nightNum}</span>
+                <div class="tvj-wait-ico">🌙</div>
+                <h2>المدينة نائمة... أغمض عينيك</h2>
+                <p>شاشة ليل موحّدة لحماية هويتك — راقب التلفزيون عند بزوغ الفجر.</p>
+                ${
+                  hasActed
+                    ? `<div class="tvj-alert is-info">✅ بانتظار شروق الصباح...</div>`
+                    : `<button type="button" class="tvj-btn tvj-btn-secondary" data-mafia-night-target="none" data-mafia-action-type="wait">🌙 جاهز للفجر</button>`
+                }
+              </section>
+            `;
+          }
+        } else if (phase === "day_reveal" || phase === "day_discussion" || phase === "day_result") {
+          const rb = pub.revealBanner || {};
+          bodyHtml = `
+            <section class="tvj-card tvj-party-summary-card">
+              <div class="tvj-wait-ico">${escapeHtml(rb.icon || "☀️")}</div>
+              <h2>${escapeHtml(rb.title || (phase === "day_discussion" ? "💬 وقت النقاش في المدينة!" : "☀️ أشرق الصباح"))}</h2>
+              <p>${escapeHtml(rb.subtitle || "ناقشوا المشتبه بهم قبل بدء التصويت!")}</p>
+              ${!isAlive ? `<div class="tvj-alert is-warn">💀 أنت مُقصى — لا يمكنك التصويت في بقية الجولة.</div>` : ""}
+            </section>
+            ${this._renderSecretShieldCardHtml(pub, secret)}
+          `;
+        } else if (phase === "day_voting") {
+          const hasVoted = Boolean(pub.votedPlayerIds && pub.votedPlayerIds[this.playerId]);
+          const targets = aliveIds.filter((id) => id !== this.playerId).map((id) => playersById.get(id)).filter(Boolean);
+          bodyHtml = `
+            <section class="tvj-card tvj-vote-card">
+              <h2 class="tvj-section-title">⚖️ التصويت النهاري: من تشتبه أنه مافيا؟</h2>
+              ${
+                !isAlive
+                  ? `<div class="tvj-alert is-warn">💀 الأحياء فقط يشاركون في التصويت النهاري.</div>`
+                  : hasVoted
+                    ? `<div class="tvj-alert is-success">✅ تم تسجيل صوتك السري! بانتظار بقية الأحياء...</div>`
+                    : `
+                      <div class="tvj-vote-list">
+                        ${targets
+                          .map(
+                            (t) => `
+                          <button type="button" class="tvj-btn tvj-btn-secondary tvj-vote-opt-btn" data-party-vote="${escapeHtml(t.id)}">
+                            ⚖️ التصويت ضد ${escapeHtml(t.name)}
+                          </button>
+                        `
+                          )
+                          .join("")}
+                        <button type="button" class="tvj-btn tvj-btn-ghost tvj-vote-opt-btn" data-party-vote="skip">
+                          ⏭️ تخطي التصويت
+                        </button>
+                      </div>
+                    `
+              }
+            </section>
+          `;
+        } else if (phase === "summary") {
+          const rb = pub.revealBanner || {};
+          bodyHtml = `
+            <section class="tvj-card tvj-party-summary-card">
+              <div class="tvj-wait-ico">${escapeHtml(rb.icon || "🏆")}</div>
+              <h2>${escapeHtml(rb.title || "نهاية لعبة المافيا!")}</h2>
+              <p>${escapeHtml(rb.subtitle || "")}</p>
+            </section>
+          `;
+        }
+      }
+
+      return `${timerHeader}${bodyHtml}`;
+    }
+
     _renderHostControllerHtml() {
       const sync = window.TaaleelahTvRoomSync;
       const meta = (this.room && this.room.meta) || {};
       const st = (this.room && this.room.state) || {};
       const buzzer = (this.room && this.room.buzzer) || {};
+      const partyPublic = this.room && this.room.partyGame && this.room.partyGame.public;
+      const isPartyPlaying = Boolean(meta.status === "playing" && partyPublic && partyPublic.gameType);
       const players = this._getPlayersList();
       const onlineCount = players.filter((p) => p.online !== false).length;
+      const activePlayersCount = players.filter((p) => p.online !== false && p.role !== "audience").length;
       const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
       const teamScores = st.teamScores || { A: 0, B: 0 };
       const isPlaying = meta.status === "playing";
@@ -710,7 +1296,23 @@
       const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
       const blockedCount = buzzer.blockedPlayerIds ? Object.keys(buzzer.blockedPlayerIds).length : 0;
       const cats = sync ? sync.getAvailableCategories() : [];
-      const games = (sync && sync.TV_ROOM_GAMES) || [];
+      const baseGames = (sync && sync.TV_ROOM_GAMES) || [];
+      const games = [
+        ...baseGames,
+        {
+          id: "out_of_loop",
+          name: "مين برا السالفة (شاشات سرية)",
+          icon: "🕵️",
+          desc: "كلمات سرية على الجوالات بدرع خصوصية وتصويت حي على التلفزيون"
+        },
+        {
+          id: "mafia",
+          name: "لعبة المافيا (الليل والنهار)",
+          icon: "🕶️",
+          desc: "أدوار سرية (مافيا، طبيب، محقق، مواطنين) بدون أي تسريب على الشاشة"
+        }
+      ];
+      const isPartySelected = this.selectedGameId === "out_of_loop" || this.selectedGameId === "mafia";
       const reactionMs =
         hasWinner && Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
           ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
@@ -772,6 +1374,10 @@
             this.hostSubTab === "players"
               ? this._renderPlayersRosterPanelHtml(players, buzzer, true)
               : `
+                ${
+                  isPartyPlaying
+                    ? ""
+                    : `
                 <!-- شريط النقاط والصوت السريع -->
                 <section class="tvj-card tvj-scoreboard-strip">
                   <div class="tvj-score-box is-team-a">
@@ -791,6 +1397,8 @@
                     </div>
                   </div>
                 </section>
+                    `
+                }
 
                 ${
                   !isPlaying
@@ -818,44 +1426,56 @@
                             .join("")}
                         </div>
 
-                        <div class="tvj-field">
-                          <label for="tvj-cat-select">📚 الفئة</label>
-                          <select id="tvj-cat-select" class="tvj-input tvj-select">
-                            <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عشوائي من كل الفئات</option>
-                            ${cats
-                              .map(
-                                (c) =>
-                                  `<option value="${escapeHtml(c.id)}"${this.selectedCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.questions.length})</option>`
-                              )
-                              .join("")}
-                          </select>
-                        </div>
+                        ${
+                          isPartySelected
+                            ? this._renderPartyGameLauncherExtraHtml(activePlayersCount)
+                            : `
+                              <div class="tvj-field">
+                                <label for="tvj-cat-select">📚 الفئة</label>
+                                <select id="tvj-cat-select" class="tvj-input tvj-select">
+                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عشوائي من كل الفئات</option>
+                                  ${cats
+                                    .map(
+                                      (c) =>
+                                        `<option value="${escapeHtml(c.id)}"${this.selectedCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon)} ${escapeHtml(c.name)} (${c.questions.length})</option>`
+                                    )
+                                    .join("")}
+                                </select>
+                              </div>
 
-                        <div class="tvj-field">
-                          <span class="tvj-field-label">⏱️ مدة المؤقت</span>
-                          <div class="tvj-dur-pills">
-                            ${[15, 30, 45, 60]
-                              .map(
-                                (sec) =>
-                                  `<button type="button" class="tvj-dur-btn${this.selectedDurationSec === sec ? " is-active" : ""}" data-pick-dur="${sec}">${sec} ث</button>`
-                              )
-                              .join("")}
-                          </div>
-                        </div>
+                              <div class="tvj-field">
+                                <span class="tvj-field-label">⏱️ مدة المؤقت</span>
+                                <div class="tvj-dur-pills">
+                                  ${[15, 30, 45, 60]
+                                    .map(
+                                      (sec) =>
+                                        `<button type="button" class="tvj-dur-btn${this.selectedDurationSec === sec ? " is-active" : ""}" data-pick-dur="${sec}">${sec} ث</button>`
+                                    )
+                                    .join("")}
+                                </div>
+                              </div>
 
-                        <div class="tvj-two-col-inputs">
-                          <div class="tvj-field">
-                            <label for="tvj-team-a-name">🔵 اسم الفريق الأول</label>
-                            <input type="text" id="tvj-team-a-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamANameInput)}" />
-                          </div>
-                          <div class="tvj-field">
-                            <label for="tvj-team-b-name">🟠 اسم الفريق الثاني</label>
-                            <input type="text" id="tvj-team-b-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamBNameInput)}" />
-                          </div>
-                        </div>
+                              <div class="tvj-two-col-inputs">
+                                <div class="tvj-field">
+                                  <label for="tvj-team-a-name">🔵 اسم الفريق الأول</label>
+                                  <input type="text" id="tvj-team-a-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamANameInput)}" />
+                                </div>
+                                <div class="tvj-field">
+                                  <label for="tvj-team-b-name">🟠 اسم الفريق الثاني</label>
+                                  <input type="text" id="tvj-team-b-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamBNameInput)}" />
+                                </div>
+                              </div>
+                            `
+                        }
 
                         <button type="button" id="tvj-btn-start-round" class="tvj-btn tvj-btn-primary tvj-btn-lg">
-                          ▶️ بدء الجولة على التلفزيون
+                          ${
+                            this.selectedGameId === "out_of_loop"
+                              ? "🕵️ ابدأ مين برا السالفة"
+                              : this.selectedGameId === "mafia"
+                                ? "🕶️ ابدأ لعبة المافيا"
+                                : "▶️ بدء الجولة على التلفزيون"
+                          }
                         </button>
 
                         <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
@@ -863,7 +1483,12 @@
                         </button>
                       </section>
                     `
-                    : `
+                    : isPartyPlaying
+                      ? `
+                        ${this._renderPartyHostControlsHtml(partyPublic, isMuted)}
+                        ${this._renderPartyPlayerStageHtml(partyPublic, this.myPartySecret, players)}
+                      `
+                      : `
                       <!-- بطاقة تقييم صاحب الجرس (تظهر فوراً عند فوز أحد اللاعبين بالجرس) -->
                       ${
                         hasWinner
@@ -1059,6 +1684,8 @@
       const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
       const teamScores = st.teamScores || { A: 0, B: 0 };
       const isPlaying = meta.status === "playing";
+      const partyPublic = this.room && this.room.partyGame && this.room.partyGame.public;
+      const isPartyPlaying = Boolean(isPlaying && partyPublic && partyPublic.gameType);
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
       const remSec = this._computeRemainingSec(timer);
 
@@ -1117,6 +1744,10 @@
               : ""
           }
 
+          ${
+            isPartyPlaying
+              ? ""
+              : `
           <!-- شريط النقاط والمؤقت -->
           <section class="tvj-card tvj-player-scores">
             <div class="tvj-pscore is-team-a">
@@ -1162,11 +1793,15 @@
                 </section>
               `
           }
+              `
+          }
 
           ${
             meta.status === "ended"
               ? this._renderRecapSectionHtml({ isHost: false })
-              : `
+              : isPartyPlaying
+                ? this._renderPartyPlayerStageHtml(partyPublic, this.myPartySecret, players)
+                : `
                 <!-- زر الجرس الضخم المتزامن عبر السيرفر -->
                 <section class="tvj-buzzer-stage">
                   <button
@@ -1202,6 +1837,8 @@
       const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
       const teamScores = st.teamScores || { A: 0, B: 0 };
       const isPlaying = meta.status === "playing";
+      const partyPublic = this.room && this.room.partyGame && this.room.partyGame.public;
+      const isPartyPlaying = Boolean(isPlaying && partyPublic && partyPublic.gameType);
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
       const remSec = this._computeRemainingSec(timer);
       const audienceCount = players.filter((p) => p.role === "audience" && p.online !== false).length;
@@ -1250,7 +1887,29 @@
           ${
             meta.status === "ended"
               ? this._renderRecapSectionHtml({ isHost: false })
-              : isPlaying && st.questionText
+              : isPlaying && this.room && this.room.partyGame && this.room.partyGame.public && this.room.partyGame.public.gameType
+                ? (() => {
+                    const pub = this.room.partyGame.public;
+                    const rb = pub.revealBanner || null;
+                    const pair = pub.turnPair || null;
+                    return `
+                      <section class="tvj-card tvj-player-q-card">
+                        <div class="tvj-q-meta-row">
+                          <span class="tvj-pill">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.gameType === "mafia" ? "لعبة المافيا" : "مين برا السالفة")}</span>
+                          <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
+                        </div>
+                        ${
+                          rb
+                            ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "")} ${escapeHtml(rb.title || "")}</p>
+                               <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
+                            : pair && pub.phase === "discussion"
+                              ? `<p class="tvj-q-text">💬 ${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
+                              : `<p class="tvj-q-text">${pub.phase === "night" ? "🌙 المدينة نائمة الآن... استعد للفجر!" : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"}</p>`
+                        }
+                      </section>
+                    `;
+                  })()
+                : isPlaying && st.questionText
                 ? `
                   <section class="tvj-card tvj-player-q-card">
                     <div class="tvj-q-meta-row">
@@ -1309,6 +1968,34 @@
       this._lastRenderKey = html;
       this.root.innerHTML = html;
       this._bindEvents();
+    }
+
+    _bindPeekReleaseListeners() {
+      this._unbindPeekReleaseListeners();
+      this._boundReleasePeek = () => {
+        this._unbindPeekReleaseListeners();
+        if (this.secretPeeking) {
+          this.secretPeeking = false;
+          this._render(true);
+        }
+      };
+      window.addEventListener("pointerup", this._boundReleasePeek, { passive: true });
+      window.addEventListener("pointercancel", this._boundReleasePeek, { passive: true });
+      window.addEventListener("touchend", this._boundReleasePeek, { passive: true });
+      window.addEventListener("mouseup", this._boundReleasePeek, { passive: true });
+      window.addEventListener("keyup", this._boundReleasePeek, { passive: true });
+      window.addEventListener("blur", this._boundReleasePeek, { passive: true });
+    }
+
+    _unbindPeekReleaseListeners() {
+      if (!this._boundReleasePeek) return;
+      window.removeEventListener("pointerup", this._boundReleasePeek);
+      window.removeEventListener("pointercancel", this._boundReleasePeek);
+      window.removeEventListener("touchend", this._boundReleasePeek);
+      window.removeEventListener("mouseup", this._boundReleasePeek);
+      window.removeEventListener("keyup", this._boundReleasePeek);
+      window.removeEventListener("blur", this._boundReleasePeek);
+      this._boundReleasePeek = null;
     }
 
     _bindEvents() {
@@ -1424,7 +2111,35 @@
 
       const startRoundBtn = document.getElementById("tvj-btn-start-round");
       if (startRoundBtn) {
-        startRoundBtn.addEventListener("click", () => {
+        startRoundBtn.addEventListener("click", async () => {
+          const party = window.TaaleelahTvPartyGames;
+          this.errorMsg = "";
+          if (this.selectedGameId === "out_of_loop" && party) {
+            const res = await party.startOutOfLoop({
+              categoryId: this.oolCategoryId,
+              outOfLoopCount: this.oolOutCount,
+              discussionSec: this.oolDiscussionSec
+            });
+            if (res && !res.ok) {
+              this.errorMsg = res.error || "تعذّر بدء مين برا السالفة.";
+              this._render(true);
+            }
+            return;
+          }
+          if (this.selectedGameId === "mafia" && party) {
+            const res = await party.startMafia({
+              mafiaCount: this.mafiaCount,
+              doctorEnabled: this.mafiaDoctorEnabled,
+              detectiveEnabled: this.mafiaDetectiveEnabled,
+              nightSec: this.mafiaNightSec,
+              discussionSec: this.mafiaDiscussionSec
+            });
+            if (res && !res.ok) {
+              this.errorMsg = res.error || "تعذّر بدء لعبة المافيا.";
+              this._render(true);
+            }
+            return;
+          }
           sync.startGame({
             gameId: this.selectedGameId,
             categoryId: this.selectedCategoryId,
@@ -1436,6 +2151,199 @@
           });
         });
       }
+
+      // 4ب) إعدادات ألعاب الحفلات في لوحة بدء الجولة (مين برا السالفة + المافيا)
+      const oolCatSel = document.getElementById("tvj-ool-cat-select");
+      if (oolCatSel) {
+        oolCatSel.addEventListener("change", () => {
+          this.oolCategoryId = oolCatSel.value || "random";
+        });
+      }
+
+      this.root.querySelectorAll("[data-ool-count]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.oolOutCount = Number(btn.dataset.oolCount) === 2 ? 2 : 1;
+          this._render(true);
+        });
+      });
+
+      this.root.querySelectorAll("[data-ool-dur]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.oolDiscussionSec = Number(btn.dataset.oolDur) || 120;
+          this._render(true);
+        });
+      });
+
+      this.root.querySelectorAll("[data-mafia-count]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.mafiaCount = Math.max(1, Math.min(3, Number(btn.dataset.mafiaCount) || 1));
+          this._render(true);
+        });
+      });
+
+      const toggleDocBtn = document.getElementById("tvj-toggle-mafia-doc");
+      if (toggleDocBtn) {
+        toggleDocBtn.addEventListener("click", () => {
+          this.mafiaDoctorEnabled = !this.mafiaDoctorEnabled;
+          this._render(true);
+        });
+      }
+
+      const toggleDetBtn = document.getElementById("tvj-toggle-mafia-det");
+      if (toggleDetBtn) {
+        toggleDetBtn.addEventListener("click", () => {
+          this.mafiaDetectiveEnabled = !this.mafiaDetectiveEnabled;
+          this._render(true);
+        });
+      }
+
+      // 4ج) درع الخصوصية «اضغط مطولاً لكشف كلمتك/دورك» (Hold-to-Peek)
+      const shieldBtn = document.getElementById("tvj-secret-shield");
+      if (shieldBtn) {
+        const startPeek = (e) => {
+          if (e && e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+          if (e && e.cancelable && e.type !== "pointerdown") e.preventDefault();
+          if (this.secretPeeking) return;
+          this.secretPeeking = true;
+          this._bindPeekReleaseListeners();
+          this._render(true);
+        };
+        shieldBtn.addEventListener("pointerdown", startPeek);
+        shieldBtn.addEventListener("touchstart", startPeek, { passive: false });
+        shieldBtn.addEventListener("mousedown", startPeek);
+        shieldBtn.addEventListener("keydown", startPeek);
+        shieldBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
+
+      const partyReadyBtn = document.getElementById("tvj-btn-party-ready");
+      if (partyReadyBtn) {
+        partyReadyBtn.addEventListener("click", () => {
+          partyReadyBtn.disabled = true;
+          sync.markPartyReady();
+        });
+      }
+
+      // التصويت السري (مين برا السالفة + التصويت النهاري للمافيا)
+      this.root.querySelectorAll("[data-party-vote]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+          if (!pub || this._partyBusy) return;
+          const targetId = btn.dataset.partyVote;
+          if (!targetId) return;
+          this._partyBusy = true;
+          const phaseKey =
+            pub.gameType === "out_of_loop" ? "voting" : `day_voting_${Number(pub.nightNumber) || 1}`;
+          try {
+            await sync.submitPartyAction({
+              roundId: pub.roundId,
+              phase: phaseKey,
+              actionPayload: { targetId },
+              markVoted: true
+            });
+          } finally {
+            this._partyBusy = false;
+          }
+        });
+      });
+
+      // تخمين الكلمة الأخيرة لخارج السالفة
+      this.root.querySelectorAll("[data-ool-guess]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+          if (!pub || this._partyBusy) return;
+          const guessedWord = btn.dataset.oolGuess;
+          if (!guessedWord) return;
+          this._partyBusy = true;
+          this._submittedActionKey = `${pub.roundId}:final_guess`;
+          this._render(true);
+          try {
+            await sync.submitPartyAction({
+              roundId: pub.roundId,
+              phase: "final_guess",
+              actionPayload: { guessedWord },
+              markActed: true
+            });
+          } finally {
+            this._partyBusy = false;
+          }
+        });
+      });
+
+      // إجراءات الليل السرية في المافيا (مافيا / طبيب / محقق / مواطن)
+      this.root.querySelectorAll("[data-mafia-night-target]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+          if (!pub || this._partyBusy) return;
+          const targetId = btn.dataset.mafiaNightTarget;
+          const actionType = btn.dataset.mafiaActionType || "wait";
+          const nightNum = Number(pub.nightNumber) || 1;
+          this._partyBusy = true;
+          this._submittedActionKey = `${pub.roundId}:night_${nightNum}`;
+          this._render(true);
+          try {
+            await sync.submitPartyAction({
+              roundId: pub.roundId,
+              phase: `night_${nightNum}`,
+              actionPayload: { actionType, targetId },
+              markActed: true
+            });
+          } finally {
+            this._partyBusy = false;
+          }
+        });
+      });
+
+      // أزرار تحكم المُقدّم في مراحل ألعاب الحفلات
+      this.root.querySelectorAll("[data-party-host-act]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const party = window.TaaleelahTvPartyGames;
+          const act = btn.dataset.partyHostAct;
+          if (!party || !act || this._partyBusy) return;
+          this._partyBusy = true;
+          btn.disabled = true;
+          this.errorMsg = "";
+          try {
+            const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+            if (act === "ool_discussion") await party.advanceOutOfLoopToDiscussion();
+            else if (act === "ool_next_pair") await party.nextOutOfLoopTurnPair();
+            else if (act === "ool_voting") await party.startOutOfLoopVoting();
+            else if (act === "ool_resolve_vote") await party.resolveOutOfLoopVoting();
+            else if (act === "ool_resolve_guess") await party.resolveOutOfLoopFinalGuess();
+            else if (act === "ool_replay") {
+              const res = await party.startOutOfLoop({
+                categoryId: this.oolCategoryId,
+                outOfLoopCount: this.oolOutCount,
+                discussionSec: this.oolDiscussionSec
+              });
+              if (res && !res.ok) this.errorMsg = res.error || "";
+            } else if (act === "mafia_night") await party.startMafiaNight(1);
+            else if (act === "mafia_resolve_night") await party.resolveMafiaNight();
+            else if (act === "mafia_discussion") await party.startMafiaDiscussion();
+            else if (act === "mafia_voting") await party.startMafiaDayVoting();
+            else if (act === "mafia_resolve_vote") await party.resolveMafiaDayVoting();
+            else if (act === "mafia_next_night") {
+              const nextN = (Number(pub && pub.nightNumber) || 1) + 1;
+              await party.startMafiaNight(nextN);
+            } else if (act === "mafia_replay") {
+              const res = await party.startMafia({
+                mafiaCount: this.mafiaCount,
+                doctorEnabled: this.mafiaDoctorEnabled,
+                detectiveEnabled: this.mafiaDetectiveEnabled,
+                nightSec: this.mafiaNightSec,
+                discussionSec: this.mafiaDiscussionSec
+              });
+              if (res && !res.ok) this.errorMsg = res.error || "";
+            } else if (act === "end_to_recap") {
+              await sync.endRound({ backToLobby: false });
+            } else if (act === "exit_lobby") {
+              await sync.exitPartyGame();
+            }
+          } finally {
+            this._partyBusy = false;
+            this._render(true);
+          }
+        });
+      });
 
       // 5) أزرار التحكم أثناء اللعب
       const bindClick = (id, fn) => {

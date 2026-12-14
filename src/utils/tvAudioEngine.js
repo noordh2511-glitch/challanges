@@ -269,6 +269,30 @@
       this._applauseBurst(1.25, 0.38);
     }
 
+    /** مؤثر صوتي ليلي هادئ لدخول طور الليل في المافيا */
+    playNightFall() {
+      if (!this._canPlay()) return;
+      this._tone({ freq: 246.94, freqEnd: 146.83, duration: 0.85, type: "sine", vol: 0.18, delay: 0 });
+      this._tone({ freq: 185.0, freqEnd: 110.0, duration: 0.95, type: "triangle", vol: 0.13, delay: 0.16 });
+      this._tone({ freq: 369.99, freqEnd: 293.66, duration: 0.42, type: "sine", vol: 0.08, delay: 0.08 });
+    }
+
+    /** مؤثر صوتي مشرق لإشراقة الصباح في المافيا */
+    playMorningDawn() {
+      if (!this._canPlay()) return;
+      this._tone({ freq: 392.0, duration: 0.18, type: "triangle", vol: 0.18, delay: 0 });
+      this._tone({ freq: 523.25, duration: 0.18, type: "triangle", vol: 0.2, delay: 0.11 });
+      this._tone({ freq: 659.25, duration: 0.22, type: "sine", vol: 0.21, delay: 0.22 });
+      this._tone({ freq: 783.99, duration: 0.45, type: "sine", vol: 0.22, delay: 0.34 });
+    }
+
+    /** مؤثر توتر درامي لفتح وكشف التصويت */
+    playVoteReveal() {
+      if (!this._canPlay()) return;
+      this._tone({ freq: 196.0, freqEnd: 164.81, duration: 0.22, type: "triangle", vol: 0.2, delay: 0 });
+      this._tone({ freq: 293.66, freqEnd: 440.0, duration: 0.28, type: "sine", vol: 0.22, delay: 0.18 });
+    }
+
     playByType(type, meta = {}) {
       if (type === "buzzer") return this.playBuzzer();
       if (type === "correct") return this.playCorrect();
@@ -276,6 +300,9 @@
       if (type === "win") return this.playWinner();
       if (type === "tick") return this.playCountdownTick(meta.secRemaining || 5);
       if (type === "reveal") return this.playReveal();
+      if (type === "night") return this.playNightFall();
+      if (type === "morning") return this.playMorningDawn();
+      if (type === "vote-reveal") return this.playVoteReveal();
       return false;
     }
   }

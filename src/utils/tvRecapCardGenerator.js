@@ -215,7 +215,15 @@
       Number(st.questionIndex) ? Number(st.questionIndex) + 1 : 0
     );
 
-    const awards = [
+    const pgPub = safeRoom.partyGame && safeRoom.partyGame.public && safeRoom.partyGame.public.gameType
+      ? safeRoom.partyGame.public
+      : null;
+
+    let finalGameName = String(st.activeGameName || "سهرة تعليلة TV");
+    let finalWinnerName = winnerTeamName;
+    let finalIsDraw = isDraw;
+    let partyHeadline = "";
+    let awards = [
       {
         icon: "⚡",
         title: "أسرع جرس",
@@ -252,15 +260,79 @@
       }
     ];
 
+    if (pgPub) {
+      const rb = pgPub.revealBanner || {};
+      if (pgPub.gameType === "out_of_loop") {
+        finalGameName = "مين برا السالفة • تعليلة TV";
+        finalIsDraw = false;
+        const scoresObj = pgPub.scores || {};
+        const rankedPlayers = activePlayers
+          .map((p) => ({ name: p.name, score: Number(scoresObj[p.id]) || 0 }))
+          .sort((a, b) => b.score - a.score);
+        const topPlayer = rankedPlayers[0] || null;
+        finalWinnerName =
+          pgPub.winnerTeam === "out_of_loop"
+            ? `خارج السالفة (${(pgPub.exposedOutOfLoopNames || []).join(" و ") || "البطل"})`
+            : topPlayer && topPlayer.score > 0
+              ? `المجموعة • ${topPlayer.name}`
+              : "فازت المجموعة!";
+        partyHeadline = rb.title || finalWinnerName;
+        awards = [
+          {
+            icon: "🕵️",
+            title: "خارج السالفة",
+            winner: (pgPub.exposedOutOfLoopNames || []).join(" و ") || "لاعب",
+            detail: rb.revealedWord ? `الكلمة السرية: «${rb.revealedWord}»` : `الفئة: ${pgPub.categoryName || ""}`,
+            accent: "#f43f5e"
+          },
+          {
+            icon: "👑",
+            title: "أعلى نقاط",
+            winner: topPlayer ? topPlayer.name : winnerTeamName,
+            detail: topPlayer ? `${topPlayer.score} نقطة في مين برا السالفة` : "جولة ممتعة ومثيرة",
+            accent: "#fbbf24"
+          },
+          awards[2]
+        ];
+      } else if (pgPub.gameType === "mafia") {
+        finalGameName = "لعبة المافيا • تعليلة TV";
+        finalIsDraw = false;
+        const mafiaWon = pgPub.winnerTeam === "mafia";
+        finalWinnerName = mafiaWon ? "فازت المافيا بالمدينة!" : "فاز المواطنون!";
+        partyHeadline = rb.title || finalWinnerName;
+        const finalRoles = Array.isArray(pgPub.finalRoles) ? pgPub.finalRoles : [];
+        const mafiaNames = finalRoles.filter((r) => r.role === "mafia").map((r) => r.name);
+        const survivorNames = finalRoles.filter((r) => r.alive).map((r) => r.name);
+        awards = [
+          {
+            icon: "🕶️",
+            title: "أفراد المافيا",
+            winner: mafiaNames.join(" و ") || "سرّ المدينة",
+            detail: mafiaWon ? "سيطروا على المدينة بذكاء!" : "تم كشفهم وإقصاؤهم!",
+            accent: "#f43f5e"
+          },
+          {
+            icon: "🛡️",
+            title: "الناجون في المدينة",
+            winner: survivorNames.slice(0, 3).join("، ") || "أبطال المدينة",
+            detail: `${survivorNames.length} ناجين بعد ${Number(pgPub.nightNumber) || 1} ليالٍ`,
+            accent: "#38bdf8"
+          },
+          awards[2]
+        ];
+      }
+    }
+
     return {
       roomCode: String(roomCode || "").toUpperCase(),
-      gameName: String(st.activeGameName || "سهرة تعليلة TV"),
+      gameName: finalGameName,
       teamNames,
       scoreA,
       scoreB,
-      isDraw,
+      isDraw: finalIsDraw,
       winnerTeamKey,
-      winnerTeamName,
+      winnerTeamName: finalWinnerName,
+      partyHeadline,
       playersCount: activePlayers.length,
       audienceCount: audienceList.length,
       totalQuestions,

@@ -179,6 +179,7 @@
       this.tvRoomTransport = "firebase";
       this._lastTvRoomBuzzTs = 0;
       this._lastTvRoomSfxTs = 0;
+      this._lastPartySfxTs = 0;
       this._tvRoomLastTickSec = null;
       this._seenReactionIds = new Set();
       this._stageMountEl = null;
@@ -391,6 +392,16 @@
         }
       }
 
+      // تشغيل مؤثرات ألعاب الحفلات (الليل، الصباح، كشف التصويت، الفوز) على التلفزيون فقط
+      const pgPub = roomData.partyGame && roomData.partyGame.public;
+      if (pgPub && pgPub.sfx && pgPub.sfx.type && Number(pgPub.sfx.ts) > this._lastPartySfxTs) {
+        const isFirstOldPg = this._lastPartySfxTs === 0 && Date.now() - Number(pgPub.sfx.ts) > 4000;
+        this._lastPartySfxTs = Number(pgPub.sfx.ts);
+        if (!isFirstOldPg && !meta.tvMuted) {
+          this._playTvSfx(pgPub.sfx.type);
+        }
+      }
+
       // معالجة التفاعلات الحية وتوليد فقاعات 60fps على هامش الشاشة + تنظيف القديم
       this._processIncomingReactions(roomData);
       if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.pruneOldReactions === "function") {
@@ -459,7 +470,8 @@
       const gen = window.TaaleelahTvRecapCard;
       if (!gen || !roomData || !roomData.meta || roomData.meta.status !== "ended") return;
       const st = roomData.state || {};
-      const sig = `${this.code}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(roomData.players || {}).length}|${st.updatedAt || 0}`;
+      const pgUpd = (roomData.partyGame && roomData.partyGame.public && roomData.partyGame.public.updatedAt) || 0;
+      const sig = `${this.code}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(roomData.players || {}).length}|${st.updatedAt || 0}|${pgUpd}`;
       if (sig === this._tvRecapSig && this._tvRecapDataUrl) return;
       this._tvRecapSig = sig;
       try {
@@ -1022,6 +1034,50 @@
 
     _syncTimerLoop() {
       this._stopTimerLoop();
+      if (this.tvMode === "tvRoom" && this.tvRoom) {
+        const pgPub = this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+        const roomSync = window.TaaleelahTvRoomSync;
+        if (
+          this.tvRoom.meta &&
+          this.tvRoom.meta.status === "playing" &&
+          pgPub &&
+          pgPub.gameType &&
+          Number(pgPub.phaseEndsAtServer) > 0
+        ) {
+          const totalDur = Math.max(1, Number(pgPub.phaseDurationSec) || 60);
+          const allowTick = pgPub.phase !== "night";
+          this._tvRoomLastTickSec = null;
+          const tickParty = () => {
+            const valEl = document.getElementById("ttv-party-timer-val");
+            const fillEl = document.getElementById("ttv-party-timer-fill");
+            if (!valEl) {
+              this._timerRaf = null;
+              return;
+            }
+            const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+            const remMs = Math.max(0, Number(pgPub.phaseEndsAtServer) - nowServer);
+            const remSec = Math.ceil(remMs / 1000);
+            valEl.textContent = formatTimerClock(remSec);
+            valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+            if (fillEl) {
+              const pct = Math.max(0, Math.min(100, (remMs / (totalDur * 1000)) * 100));
+              fillEl.style.width = `${pct.toFixed(1)}%`;
+              fillEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 5);
+            }
+            if (allowTick && remSec >= 1 && remSec <= 5 && remSec !== this._tvRoomLastTickSec) {
+              this._tvRoomLastTickSec = remSec;
+              this._playTvSfx("tick", { secRemaining: remSec });
+            }
+            if (remMs > 0) {
+              this._timerRaf = requestAnimationFrame(tickParty);
+            } else {
+              this._timerRaf = null;
+            }
+          };
+          this._timerRaf = requestAnimationFrame(tickParty);
+          return;
+        }
+      }
       if (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.state) {
         const timer = this.tvRoom.state.timer;
         if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
@@ -2542,6 +2598,24 @@
     }
 
     _getViewportThemeClass(session) {
+      if (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.status === "playing") {
+        const pgPub = this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+        if (pgPub && pgPub.gameType === "mafia") {
+          if (pgPub.phase === "night") return "is-tv-party-night";
+          if (
+            pgPub.phase === "day_reveal" ||
+            pgPub.phase === "day_discussion" ||
+            pgPub.phase === "day_voting" ||
+            pgPub.phase === "day_result"
+          ) {
+            return "is-tv-party-morning";
+          }
+          return "is-tv-party-mafia";
+        }
+        if (pgPub && pgPub.gameType === "out_of_loop") {
+          return "is-tv-party-ool";
+        }
+      }
       if (!session || !session.displayState) return "";
       const sc = session.displayState.screen || "";
       const p = session.displayState.payload || {};
@@ -2699,7 +2773,378 @@
       `;
     }
 
+    _renderTvRoomPartyStageHtml(room, pub) {
+      const players = this._getTvRoomPlayersList(room).filter((p) => p.role !== "audience");
+      const playersById = new Map(players.map((p) => [p.id, p]));
+      const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : players.map((p) => p.id);
+      const elimIds = Array.isArray(pub.eliminatedPlayerIds) ? pub.eliminatedPlayerIds : [];
+      const readyMap = pub.readyPlayerIds || {};
+      const votedMap = pub.votedPlayerIds || {};
+      const actedMap = pub.actedPlayerIds || {};
+      const readyCount = aliveIds.filter((id) => Boolean(readyMap[id])).length;
+      const votedCount = aliveIds.filter((id) => Boolean(votedMap[id])).length;
+      const actedCount = aliveIds.filter((id) => Boolean(actedMap[id])).length;
+      const totalAlive = Math.max(1, aliveIds.length);
+      const roomSync = window.TaaleelahTvRoomSync;
+      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+      const hasTimer = Number(pub.phaseEndsAtServer) > 0;
+      const remSec = hasTimer ? Math.max(0, Math.ceil((Number(pub.phaseEndsAtServer) - nowServer) / 1000)) : 0;
+      const timerPct =
+        hasTimer && Number(pub.phaseDurationSec) > 0
+          ? Math.max(0, Math.min(100, ((Number(pub.phaseEndsAtServer) - nowServer) / (Number(pub.phaseDurationSec) * 1000)) * 100))
+          : 0;
+      const isOol = pub.gameType === "out_of_loop";
+      const phase = pub.phase;
+      const rb = pub.revealBanner || null;
+
+      const headerBar = `
+        <section class="ttv-party-header-bar">
+          <div class="ttv-party-badges">
+            <span class="ttv-room-q-badge is-gold">${isOol ? "🕵️ مين برا السالفة" : "🕶️ لعبة المافيا"}</span>
+            <span class="ttv-room-q-badge">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.categoryName || "")}</span>
+            ${
+              !isOol
+                ? `<span class="ttv-room-q-badge">🌙 الليلة ${Number(pub.nightNumber) || 1} • 🟢 ${aliveIds.length} أحياء</span>`
+                : `<span class="ttv-room-q-badge">👥 ${aliveIds.length} لاعبين</span>`
+            }
+          </div>
+          ${
+            hasTimer
+              ? `
+                <div class="ttv-party-timer-pill">
+                  <span>⏱️</span>
+                  <strong id="ttv-party-timer-val" class="${remSec > 0 && remSec <= 5 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
+                </div>
+              `
+              : ""
+          }
+        </section>
+        ${
+          hasTimer
+            ? `<div class="ttv-party-timer-track"><div id="ttv-party-timer-fill" class="ttv-party-timer-fill" style="width:${timerPct.toFixed(1)}%"></div></div>`
+            : ""
+        }
+      `;
+
+      let stageBody = "";
+
+      if (isOol) {
+        if (phase === "reveal") {
+          const pct = Math.round((readyCount / totalAlive) * 100);
+          stageBody = `
+            <section class="ttv-party-hero-card">
+              <div class="ttv-party-hero-ico">🔐</div>
+              <h1 class="ttv-party-hero-title">تفقدوا جوالاتكم الآن!</h1>
+              <p class="ttv-party-hero-sub">
+                الفئة المختارة: <strong>«${escapeHtml(pub.categoryName || "")}»</strong> — اضغط مطولاً على شاشة جوالك لكشف كلمتك السرية ثم اضغط <strong>«جاهز ✅»</strong>
+              </p>
+              <div class="ttv-party-progress-box">
+                <div class="ttv-party-progress-head">
+                  <span>جاهزية اللاعبين</span>
+                  <strong>جاهز ${readyCount} من ${aliveIds.length}</strong>
+                </div>
+                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill" style="width:${pct}%"></div></div>
+              </div>
+              <div class="ttv-party-roster-chips">
+                ${aliveIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    const ok = Boolean(readyMap[id]);
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "✅" : "⏳"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `;
+        } else if (phase === "discussion") {
+          const pair = pub.turnPair || null;
+          stageBody = `
+            <section class="ttv-party-hero-card is-discussion">
+              <div class="ttv-step-pill">💬 مرحلة الأسئلة والنقاش • جولة ذكية بدون فضح الكلمة</div>
+              ${
+                pair
+                  ? `
+                    <div class="ttv-ool-pair-spotlight">
+                      <div class="ttv-ool-pair-box is-asker">
+                        <span class="ttv-ool-pair-role">🎤 السائل</span>
+                        <strong>${escapeHtml(pair.askerName)}</strong>
+                      </div>
+                      <div class="ttv-ool-pair-arrow">
+                        <span>يسأل</span>
+                        <strong>⬅️</strong>
+                        <small>${(Number(pair.index) || 0) + 1} / ${Number(pair.total) || 1}</small>
+                      </div>
+                      <div class="ttv-ool-pair-box is-target">
+                        <span class="ttv-ool-pair-role">🎯 المُجيب</span>
+                        <strong>${escapeHtml(pair.targetName)}</strong>
+                      </div>
+                    </div>
+                  `
+                  : `<h1 class="ttv-party-hero-title">💬 وقت النقاش الحر!</h1>`
+              }
+              <p class="ttv-party-hero-sub">اسألوا أسئلة ذكية تفضح اللي برا السالفة بدون ما تعطونه الكلمة السرية!</p>
+            </section>
+          `;
+        } else if (phase === "voting") {
+          const pct = Math.round((votedCount / totalAlive) * 100);
+          stageBody = `
+            <section class="ttv-party-hero-card is-voting">
+              <div class="ttv-party-hero-ico">🗳️</div>
+              <h1 class="ttv-party-hero-title">التصويت السري مفتوح الآن!</h1>
+              <p class="ttv-party-hero-sub">اختر من جوالك الشخص الذي تشك أنه «برا السالفة» — الأصوات سرية حتى إغلاق التصويت</p>
+              <div class="ttv-party-progress-box">
+                <div class="ttv-party-progress-head">
+                  <span>عداد التصويت الحي</span>
+                  <strong>صوّت ${votedCount} من ${aliveIds.length}</strong>
+                </div>
+                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill is-amber" style="width:${pct}%"></div></div>
+              </div>
+              <div class="ttv-party-roster-chips">
+                ${aliveIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    const ok = Boolean(votedMap[id]);
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `;
+        } else if (phase === "final_guess") {
+          const tally = (rb && Array.isArray(rb.voteTally)) ? rb.voteTally : [];
+          stageBody = `
+            <section class="ttv-party-hero-card is-reveal">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🕵️")}</div>
+              <div class="ttv-step-pill">🎯 الفرصة الأخيرة لتخمين الكلمة السرية!</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف اللي برا السالفة!")}</h1>
+              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "بانتظار اختيار الكلمة من جوال اللاعب...")}</p>
+              ${
+                tally.length > 0
+                  ? `
+                    <div class="ttv-party-tally-grid">
+                      ${tally
+                        .map(
+                          (item) => `
+                        <div class="ttv-party-tally-pill">
+                          <strong>${escapeHtml(item.targetName)}</strong>
+                          <span>${Number(item.votes) || 0} صوت</span>
+                        </div>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : ""
+              }
+            </section>
+          `;
+        } else if (phase === "summary") {
+          const scoresObj = pub.scores || {};
+          const ranked = aliveIds
+            .map((id) => ({
+              id,
+              name: (playersById.get(id) && playersById.get(id).name) || "لاعب",
+              score: Number(scoresObj[id]) || 0
+            }))
+            .sort((a, b) => b.score - a.score);
+          stageBody = `
+            <section class="ttv-party-hero-card is-summary">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🏆")}</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة الجولة")}</h1>
+              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
+              ${
+                rb && rb.revealedWord
+                  ? `<div class="ttv-ool-word-reveal-badge">🔑 الكلمة السرية: <strong>${escapeHtml(rb.revealedWord)}</strong></div>`
+                  : ""
+              }
+              <div class="ttv-party-scores-grid">
+                ${ranked
+                  .slice(0, 8)
+                  .map(
+                    (pl, idx) => `
+                  <div class="ttv-party-score-pill${idx === 0 ? " is-leader" : ""}">
+                    <span>${idx === 0 ? "👑" : `#${idx + 1}`} ${escapeHtml(pl.name)}</span>
+                    <strong>${pl.score}</strong>
+                  </div>
+                `
+                  )
+                  .join("")}
+              </div>
+            </section>
+          `;
+        }
+      } else {
+        // لعبة المافيا (Mafia) — ثيم ليلي سينمائي وصباح درامي مع عزل مطلق للأدوار السرية
+        if (phase === "role_reveal") {
+          const pct = Math.round((readyCount / totalAlive) * 100);
+          stageBody = `
+            <section class="ttv-party-hero-card">
+              <div class="ttv-party-hero-ico">🎭</div>
+              <h1 class="ttv-party-hero-title">توزيع الأدوار السرية</h1>
+              <p class="ttv-party-hero-sub">اضغط مطولاً على بطاقة جوالك لكشف دورك السري ثم اضغط <strong>«جاهز ✅»</strong> — احتفظ بدورك سراً!</p>
+              <div class="ttv-party-progress-box">
+                <div class="ttv-party-progress-head">
+                  <span>جاهزية سكان المدينة</span>
+                  <strong>جاهز ${readyCount} من ${aliveIds.length}</strong>
+                </div>
+                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill" style="width:${pct}%"></div></div>
+              </div>
+              <div class="ttv-party-roster-chips">
+                ${aliveIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    const ok = Boolean(readyMap[id]);
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "✅" : "⏳"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `;
+        } else if (phase === "night") {
+          const nightPct = Math.min(100, Math.round((actedCount / totalAlive) * 100));
+          stageBody = `
+            <section class="ttv-party-hero-card is-mafia-night">
+              <div class="ttv-night-moon-wrap">${getGoldenCrescentLogoSvg()}</div>
+              <div class="ttv-step-pill">🌙 الليلة ${Number(pub.nightNumber) || 1} — صمت تام في المدينة</div>
+              <h1 class="ttv-party-hero-title">المدينة نائمة... أغمضوا أعينكم</h1>
+              <p class="ttv-party-hero-sub">يتم الآن تنفيذ الإجراءات السرية عبر الهواتف بصمت تام دون كشف أي هوية</p>
+              <div class="ttv-party-progress-box">
+                <div class="ttv-party-progress-head">
+                  <span>تقدّم إجراءات الليل</span>
+                  <strong>${actedCount > 0 ? "جارٍ التنفيذ السري..." : "بانتظار الإجراءات..."}</strong>
+                </div>
+                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill is-night" style="width:${Math.max(12, nightPct)}%"></div></div>
+              </div>
+            </section>
+          `;
+        } else if (phase === "day_reveal" || phase === "day_discussion") {
+          const outcome = (rb && rb.outcome) || "peaceful";
+          stageBody = `
+            <section class="ttv-party-hero-card is-mafia-morning is-outcome-${escapeHtml(outcome)}">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "☀️")}</div>
+              <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
+              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+              <div class="ttv-party-roster-chips">
+                ${aliveIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    return `<div class="ttv-party-pchip is-alive"><span>🟢</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+                ${elimIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    return `<div class="ttv-party-pchip is-eliminated"><span>💀</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `;
+        } else if (phase === "day_voting") {
+          const pct = Math.round((votedCount / totalAlive) * 100);
+          stageBody = `
+            <section class="ttv-party-hero-card is-voting">
+              <div class="ttv-party-hero-ico">⚖️</div>
+              <h1 class="ttv-party-hero-title">التصويت النهاري — من المافيا؟</h1>
+              <p class="ttv-party-hero-sub">الأحياء فقط يصوّتون سراً من جوالاتهم لإقصاء المشتبه به أو تخطي التصويت</p>
+              <div class="ttv-party-progress-box">
+                <div class="ttv-party-progress-head">
+                  <span>عداد التصويت الحي</span>
+                  <strong>صوّت ${votedCount} من ${aliveIds.length}</strong>
+                </div>
+                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill is-amber" style="width:${pct}%"></div></div>
+              </div>
+              <div class="ttv-party-roster-chips">
+                ${aliveIds
+                  .map((id) => {
+                    const p = playersById.get(id);
+                    if (!p) return "";
+                    const ok = Boolean(votedMap[id]);
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `;
+        } else if (phase === "day_result") {
+          const tally = (rb && Array.isArray(rb.voteTally)) ? rb.voteTally : [];
+          stageBody = `
+            <section class="ttv-party-hero-card is-reveal">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "⚖️")}</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
+              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
+              ${
+                tally.length > 0
+                  ? `
+                    <div class="ttv-party-tally-grid">
+                      ${tally
+                        .map(
+                          (item) => `
+                        <div class="ttv-party-tally-pill">
+                          <strong>${escapeHtml(item.targetName)}</strong>
+                          <span>${Number(item.votes) || 0} صوت</span>
+                        </div>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : ""
+              }
+            </section>
+          `;
+        } else if (phase === "summary") {
+          const finalRoles = Array.isArray(pub.finalRoles) ? pub.finalRoles : [];
+          stageBody = `
+            <section class="ttv-party-hero-card is-summary">
+              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🏆")}</div>
+              <div class="ttv-step-pill">🎭 نهاية لعبة المافيا — الكشف الكامل للأدوار</div>
+              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "انتهت اللعبة!")}</h1>
+              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
+              ${
+                finalRoles.length > 0
+                  ? `
+                    <div class="ttv-party-final-roles-grid">
+                      ${finalRoles
+                        .map(
+                          (fr) => `
+                        <div class="ttv-party-role-card is-team-${escapeHtml(fr.team || "citizens")}${fr.alive ? "" : " is-dead"}">
+                          <span class="ttv-party-role-ico">${escapeHtml(fr.roleIcon || "🎭")}</span>
+                          <div>
+                            <strong>${escapeHtml(fr.name)}</strong>
+                            <small>${escapeHtml(fr.roleLabel)} • ${fr.alive ? "🟢 نجا" : "💀 أُقصي"}</small>
+                          </div>
+                        </div>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : ""
+              }
+            </section>
+          `;
+        }
+      }
+
+      return `
+        <main class="ttv-room-play-stage ttv-party-stage">
+          ${headerBar}
+          ${stageBody}
+        </main>
+      `;
+    }
+
     _renderTvRoomPlayStageHtml(room) {
+      if (room && room.partyGame && room.partyGame.public && room.partyGame.public.gameType) {
+        return this._renderTvRoomPartyStageHtml(room, room.partyGame.public);
+      }
       const st = (room && room.state) || {};
       const buzzer = (room && room.buzzer) || {};
       const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
@@ -2811,7 +3256,13 @@
               <div>
                 <div class="ttv-phase-pill">منصة التتويج • تعليلة TV</div>
                 <h1 class="ttv-recap-headline">
-                  ${isDraw ? "🤝 تعادل رائع بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`}
+                  ${
+                    summary && summary.partyHeadline
+                      ? escapeHtml(summary.partyHeadline)
+                      : isDraw
+                        ? "🤝 تعادل رائع بين الفريقين!"
+                        : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`
+                  }
                 </h1>
               </div>
             </div>
