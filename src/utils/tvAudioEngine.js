@@ -14,11 +14,67 @@
       this._ctx = null;
       this._masterGain = null;
       this._muted = false;
+      this._narratorMuted = false;
+      this._speaking = false;
+      this._lastSpokenKey = "";
+      this._preferredArabicVoice = null;
+      this._speakWatchdog = null;
       this._unlocked = false;
       this._listeners = new Set();
       this._volume = 0.82;
       this._gestureBound = false;
       this._bindAutoUnlockGesture();
+      this._bindSpeechVoices();
+    }
+
+    _bindSpeechVoices() {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      const refresh = () => {
+        this._preferredArabicVoice = this._findBestArabicVoice();
+      };
+      refresh();
+      try {
+        if (typeof window.speechSynthesis.addEventListener === "function") {
+          window.speechSynthesis.addEventListener("voiceschanged", refresh);
+        } else if ("onvoiceschanged" in window.speechSynthesis) {
+          window.speechSynthesis.onvoiceschanged = refresh;
+        }
+      } catch (_e) {}
+    }
+
+    _findBestArabicVoice() {
+      try {
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (!Array.isArray(voices) || voices.length === 0) return null;
+        const arVoices = voices.filter((v) => {
+          const lang = String((v && v.lang) || "").toLowerCase();
+          const name = String((v && v.name) || "").toLowerCase();
+          return lang.startsWith("ar") || name.includes("arabic") || name.includes("عرب");
+        });
+        if (arVoices.length === 0) return null;
+
+        const scoreVoice = (v) => {
+          const lang = String(v.lang || "").toLowerCase();
+          const name = String(v.name || "").toLowerCase();
+          let score = 10;
+          if (lang.startsWith("ar-sa")) score += 50;
+          else if (lang.startsWith("ar-jo")) score += 44;
+          else if (lang.startsWith("ar-ae") || lang.startsWith("ar-kw") || lang.startsWith("ar-qa")) score += 38;
+          else if (lang.startsWith("ar-eg")) score += 30;
+          else if (lang.startsWith("ar")) score += 20;
+          if (name.includes("natural") || name.includes("neural") || name.includes("google") || name.includes("hamed") || name.includes("zariyah") || name.includes("majed") || name.includes("maged")) {
+            score += 18;
+          }
+          if (v.localService) score += 5;
+          return score;
+        };
+
+        arVoices.sort((a, b) => scoreVoice(b) - scoreVoice(a));
+        return arVoices[0] || null;
+      } catch (_e) {
+        return null;
+      }
     }
 
     _notify() {
@@ -40,7 +96,10 @@
       return {
         unlocked: this._unlocked,
         muted: this._muted,
-        effectiveOn: this._unlocked && !this._muted
+        narratorMuted: this._narratorMuted,
+        speaking: this._speaking,
+        effectiveOn: this._unlocked && !this._muted,
+        narratorEffectiveOn: !this._muted && !this._narratorMuted
       };
     }
 
@@ -50,6 +109,14 @@
 
     isMuted() {
       return this._muted;
+    }
+
+    isNarratorMuted() {
+      return this._narratorMuted;
+    }
+
+    isSpeaking() {
+      return this._speaking;
     }
 
     _ensureContext() {
@@ -122,8 +189,146 @@
       const next = Boolean(muted);
       if (this._muted === next) return;
       this._muted = next;
+      if (this._muted) {
+        this.stopNarrator();
+      }
       this._syncGain();
       this._notify();
+    }
+
+    setNarratorMuted(muted) {
+      const next = Boolean(muted);
+      if (this._narratorMuted === next) return;
+      this._narratorMuted = next;
+      if (this._narratorMuted) {
+        this.stopNarrator();
+      }
+      this._notify();
+    }
+
+    _setSpeaking(active) {
+      const next = Boolean(active);
+      if (this._speaking === next) return;
+      this._speaking = next;
+      this._notify();
+    }
+
+    stopNarrator() {
+      if (this._speakWatchdog) {
+        clearTimeout(this._speakWatchdog);
+        this._speakWatchdog = null;
+      }
+      try {
+        if (typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.cancel === "function") {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_e) {}
+      this._setSpeaking(false);
+    }
+
+    /**
+     * نطق جمل الراوي باللغة العربية على شاشة التلفزيون فقط (Web Speech API)
+     * - يمنع تداخل الأصوات عبر speechSynthesis.cancel() قبل كل جملة.
+     * - يحترم meta.tvMuted و meta.narratorMuted لحظياً.
+     * - Fallback آمن وصامت بدون أخطاء إذا لم تتوفر أصوات عربية في المتصفح.
+     */
+    speakNarrator(text, { speechKey = "", force = false } = {}) {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean) return false;
+
+      const key = String(speechKey || clean);
+      if (!force && key === this._lastSpokenKey) return false;
+      this._lastSpokenKey = key;
+
+      if (this._muted || this._narratorMuted) {
+        this.stopNarrator();
+        return false;
+      }
+
+      if (this._speakWatchdog) {
+        clearTimeout(this._speakWatchdog);
+        this._speakWatchdog = null;
+      }
+
+      const hasSpeech =
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        typeof window.SpeechSynthesisUtterance === "function";
+
+      if (!hasSpeech) {
+        this.playNarratorCue();
+        this._setSpeaking(true);
+        this._speakWatchdog = setTimeout(() => {
+          this._speakWatchdog = null;
+          this._setSpeaking(false);
+        }, 2100);
+        return false;
+      }
+
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_e) {}
+
+      const voice = this._preferredArabicVoice || this._findBestArabicVoice();
+      if (voice) this._preferredArabicVoice = voice;
+
+      if (!voice) {
+        // Fallback ناعم عند عدم وجود صوت عربي في المتصفح: نغمة راوي خفيفة + إظهار موجة الصوت + النص المعروض على الشاشة
+        this.playNarratorCue();
+        this._setSpeaking(true);
+        this._speakWatchdog = setTimeout(() => {
+          this._speakWatchdog = null;
+          this._setSpeaking(false);
+        }, Math.min(4200, Math.max(2000, clean.length * 55)));
+        return false;
+      }
+
+      try {
+        const utt = new window.SpeechSynthesisUtterance(clean);
+        utt.lang = voice.lang || "ar-SA";
+        utt.voice = voice;
+        utt.rate = 0.92;
+        utt.pitch = 0.92;
+        utt.volume = 1;
+
+        this._setSpeaking(true);
+        utt.onstart = () => {
+          this._setSpeaking(true);
+        };
+        utt.onend = () => {
+          if (this._speakWatchdog) {
+            clearTimeout(this._speakWatchdog);
+            this._speakWatchdog = null;
+          }
+          this._setSpeaking(false);
+        };
+        utt.onerror = () => {
+          if (this._speakWatchdog) {
+            clearTimeout(this._speakWatchdog);
+            this._speakWatchdog = null;
+          }
+          this._setSpeaking(false);
+        };
+
+        window.speechSynthesis.speak(utt);
+        const maxMs = Math.min(12000, Math.max(3200, clean.length * 130));
+        this._speakWatchdog = setTimeout(() => {
+          this._speakWatchdog = null;
+          this._setSpeaking(false);
+        }, maxMs);
+        return true;
+      } catch (_err) {
+        this.playNarratorCue();
+        this._setSpeaking(false);
+        return false;
+      }
+    }
+
+    /** نغمة راوي خفيفة وأنيقة عند الانتقال بين أدوار الليل أو كبديل صامت عند غياب الصوت العربي */
+    playNarratorCue() {
+      if (!this._canPlay()) return;
+      this._tone({ freq: 329.63, freqEnd: 293.66, duration: 0.24, type: "sine", vol: 0.14, delay: 0 });
+      this._tone({ freq: 440.0, freqEnd: 392.0, duration: 0.3, type: "triangle", vol: 0.11, delay: 0.1 });
     }
 
     _canPlay() {
@@ -312,6 +517,7 @@
       if (type === "morning") return this.playMorningDawn();
       if (type === "vote-reveal") return this.playVoteReveal();
       if (type === "defense") return this.playDefenseGavel();
+      if (type === "narrator-cue") return this.playNarratorCue();
       return false;
     }
   }

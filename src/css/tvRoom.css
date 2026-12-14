@@ -3050,3 +3050,235 @@
   border-color: rgba(244, 63, 94, 0.72);
   background: linear-gradient(155deg, rgba(136, 19, 55, 0.3), rgba(15, 23, 42, 0.96));
 }
+
+/* ============================================================================
+   8) طور الليل المتسلسل + الراوي الناطق + رسوم الشخصيات السينمائية على التلفزيون
+   ============================================================================ */
+.ttv-party-hero-card.is-mafia-night {
+  justify-content: space-between;
+  gap: clamp(10px, 1.8vh, 22px);
+  padding: clamp(14px, 2.2vh, 28px) clamp(18px, 2.8vw, 40px);
+}
+
+.ttv-party-hero-card.is-night-step-mafia {
+  border-color: rgba(239, 68, 68, 0.62);
+  background: radial-gradient(circle at 50% 24%, rgba(127, 29, 29, 0.38), rgba(7, 10, 22, 0.96));
+}
+
+.ttv-party-hero-card.is-night-step-silencer {
+  border-color: rgba(168, 85, 247, 0.65);
+  background: radial-gradient(circle at 50% 24%, rgba(88, 28, 135, 0.38), rgba(8, 10, 24, 0.96));
+}
+
+.ttv-party-hero-card.is-night-step-doctor {
+  border-color: rgba(16, 185, 129, 0.62);
+  background: radial-gradient(circle at 50% 24%, rgba(6, 95, 70, 0.34), rgba(6, 14, 22, 0.96));
+}
+
+.ttv-party-hero-card.is-night-step-detective {
+  border-color: rgba(56, 189, 248, 0.62);
+  background: radial-gradient(circle at 50% 24%, rgba(30, 58, 138, 0.38), rgba(7, 11, 24, 0.96));
+}
+
+.ttv-party-hero-card.is-night-step-narrator {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: radial-gradient(circle at 50% 24%, rgba(49, 46, 129, 0.44), rgba(7, 9, 22, 0.96));
+}
+
+.ttv-night-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 0.8vw, 12px);
+  width: 100%;
+}
+
+.ttv-night-step-pill {
+  padding: clamp(4px, 0.7vh, 8px) clamp(10px, 1.2vw, 16px);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+  font-size: clamp(0.76rem, 1vw, 1.05rem);
+  font-weight: 800;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.ttv-night-step-pill.is-done {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.ttv-night-step-pill.is-current {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: #fbbf24;
+  color: #fef08a;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
+  transform: scale(1.04);
+}
+
+.ttv-night-stage-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 44px);
+  width: 100%;
+  max-width: 1120px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ttv-character-portrait-frame {
+  flex-shrink: 0;
+  width: clamp(148px, 26vh, 260px);
+  height: clamp(148px, 26vh, 260px);
+  border-radius: 50%;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.75);
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.26);
+  animation: ttvPortraitFloat 3.6s ease-in-out infinite;
+}
+
+.ttv-character-portrait-frame.is-char-mafia {
+  box-shadow: 0 0 46px rgba(239, 68, 68, 0.34);
+}
+
+.ttv-character-portrait-frame.is-char-silencer {
+  box-shadow: 0 0 46px rgba(168, 85, 247, 0.36);
+}
+
+.ttv-character-portrait-frame.is-char-doctor {
+  box-shadow: 0 0 46px rgba(16, 185, 129, 0.34);
+}
+
+.ttv-character-portrait-frame.is-char-detective {
+  box-shadow: 0 0 46px rgba(56, 189, 248, 0.34);
+}
+
+.ttv-character-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes ttvPortraitFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.ttv-narrator-copy-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(10px, 1.6vh, 18px);
+  min-width: 0;
+  flex: 1;
+  text-align: right;
+}
+
+.ttv-narrator-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ttv-narrator-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1.5px solid rgba(251, 191, 36, 0.4);
+}
+
+.ttv-narrator-wave span {
+  display: block;
+  width: 4px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fbbf24;
+  opacity: 0.45;
+  transition: height 0.16s ease, opacity 0.16s ease;
+}
+
+.ttv-narrator-wave.is-speaking {
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+}
+
+.ttv-narrator-wave.is-speaking span {
+  opacity: 1;
+  animation: ttvNarratorBar 0.72s ease-in-out infinite;
+}
+
+.ttv-narrator-wave.is-speaking span:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.ttv-narrator-wave.is-speaking span:nth-child(3) {
+  animation-delay: 0.24s;
+}
+.ttv-narrator-wave.is-speaking span:nth-child(4) {
+  animation-delay: 0.16s;
+}
+.ttv-narrator-wave.is-speaking span:nth-child(5) {
+  animation-delay: 0.08s;
+}
+
+@keyframes ttvNarratorBar {
+  0%, 100% {
+    height: 6px;
+  }
+  50% {
+    height: 20px;
+  }
+}
+
+.ttv-narrator-caption {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.35vw, 2.65rem);
+  font-weight: 900;
+  line-height: 1.38;
+  color: #ffffff;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+.ttv-night-status-pill {
+  padding: clamp(7px, 1vh, 11px) clamp(14px, 1.5vw, 20px);
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+  font-size: clamp(0.84rem, 1.15vw, 1.2rem);
+  font-weight: 800;
+}
+
+.ttv-morning-narrator-caption {
+  padding: clamp(8px, 1.1vh, 12px) clamp(14px, 1.8vw, 24px);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: clamp(0.9rem, 1.25vw, 1.35rem);
+  font-weight: 800;
+  max-width: 92%;
+  text-align: center;
+}
+
+.tvj-night-card.is-my-turn {
+  border: 2px solid rgba(251, 191, 36, 0.78);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.2);
+}

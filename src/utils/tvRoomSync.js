@@ -1040,6 +1040,7 @@
               tvUid: uid || generateId("tv"),
               status: "lobby",
               tvMuted: false,
+              narratorMuted: false,
               tvOnline: true,
               updatedAt: now
             },
@@ -1117,6 +1118,7 @@
               tvUid: "local_tv",
               status: "lobby",
               tvMuted: false,
+              narratorMuted: false,
               tvOnline: true,
               updatedAt: now
             },
@@ -1170,6 +1172,25 @@
         async (driver) => {
           await driver.update(`tvRooms/${this._roomCode}/meta`, {
             tvMuted: flag,
+            updatedAt: this.getServerNow()
+          });
+        }
+      );
+    }
+
+    async setNarratorMutedFromTv(muted) {
+      if (!this._roomCode) return;
+      const flag = Boolean(muted);
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/meta`), {
+            narratorMuted: flag,
+            updatedAt: this.getServerNow()
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, {
+            narratorMuted: flag,
             updatedAt: this.getServerNow()
           });
         }
@@ -1928,6 +1949,28 @@
       return nextMuted;
     }
 
+    async toggleNarratorMute() {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const nextMuted = !Boolean(this._lastRoomData.meta && this._lastRoomData.meta.narratorMuted);
+      const now = this.getServerNow();
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/meta`), {
+            narratorMuted: nextMuted,
+            updatedAt: now
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, {
+            narratorMuted: nextMuted,
+            updatedAt: now
+          });
+        }
+      );
+      this._recordHostCommand("TOGGLE_NARRATOR_MUTE", { narratorMuted: nextMuted }).catch(() => {});
+      return nextMuted;
+    }
+
     async adjustTeamScore(teamKey, delta) {
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
       const key = teamKey === "B" ? "B" : "A";
@@ -2456,6 +2499,22 @@
         },
         async (driver) => {
           return (await driver.get(`tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}`)) || {};
+        }
+      );
+    }
+
+    /** قراءة إجراء اللاعب الحالي لنفسه فقط (مسموح في القواعد ويُستخدم عند Auto-Reconnect دون تسريب في public) */
+    async readMyPartyAction(roundId, phase) {
+      if (!this._roomCode || !this._playerId || this._playerRole === "audience" || !roundId || !phase) return null;
+      return this._withFallback(
+        async ({ sdk, db }) => {
+          const snap = await sdk.dbMod.get(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}/${this._playerId}`)
+          );
+          return snap.exists() ? snap.val() || null : null;
+        },
+        async (driver) => {
+          return (await driver.get(`tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}/${this._playerId}`)) || null;
         }
       );
     }

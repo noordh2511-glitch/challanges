@@ -168,6 +168,178 @@
     `;
   }
 
+  /**
+   * رسوم SVG سينمائية عالية الدقة للراوي وشخصيات المافيا (مضمّنة محلياً: 0 طلبات شبكة و 0 أخطاء 404)
+   */
+  function getMafiaCharacterPortraitSvg(characterKey) {
+    const key = String(characterKey || "narrator").toLowerCase();
+
+    if (key === "mafia") {
+      return `
+        <svg id="ttv-character-portrait-svg" class="ttv-character-svg is-char-mafia" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شخصية المافيا">
+          <defs>
+            <radialGradient id="ttvMafiaBg" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#7f1d1d" stop-opacity="0.95"/>
+              <stop offset="58%" stop-color="#2a0a14" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#090710"/>
+            </radialGradient>
+            <linearGradient id="ttvMafiaCrimson" x1="30" y1="40" x2="190" y2="190" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#f87171"/>
+              <stop offset="55%" stop-color="#dc2626"/>
+              <stop offset="100%" stop-color="#7f1d1d"/>
+            </linearGradient>
+            <linearGradient id="ttvMafiaCoat" x1="110" y1="120" x2="110" y2="215" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1e1b2e"/>
+              <stop offset="100%" stop-color="#090812"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="110" r="104" fill="url(#ttvMafiaBg)" stroke="url(#ttvMafiaCrimson)" stroke-width="4"/>
+          <circle cx="110" cy="110" r="94" stroke="#ef4444" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="6 6"/>
+          <circle cx="164" cy="54" r="22" fill="#dc2626" opacity="0.25"/>
+          <path d="M40 202 C46 154 74 138 110 138 C146 138 174 154 180 202 Z" fill="url(#ttvMafiaCoat)" stroke="#3f2b38" stroke-width="2"/>
+          <path d="M74 146 L110 198 L146 146 L132 136 L110 166 L88 136 Z" fill="#11101c" stroke="#ef4444" stroke-opacity="0.55" stroke-width="1.6"/>
+          <path d="M106 164 L114 164 L117 196 L110 205 L103 196 Z" fill="url(#ttvMafiaCrimson)"/>
+          <ellipse cx="110" cy="108" rx="34" ry="38" fill="#120e1a" stroke="#451a24" stroke-width="2"/>
+          <path d="M62 82 C72 42 86 38 110 42 C134 38 148 42 158 82 Z" fill="#171422" stroke="#2d263b" stroke-width="2"/>
+          <path d="M66 74 Q110 83 154 74 L156 82 Q110 92 64 82 Z" fill="url(#ttvMafiaCrimson)"/>
+          <ellipse cx="110" cy="84" rx="74" ry="13" fill="#0d0b14" stroke="#ef4444" stroke-opacity="0.65" stroke-width="2"/>
+          <path d="M88 106 Q97 101 104 107 Q96 111 88 106 Z" fill="#fca5a5"/>
+          <path d="M132 106 Q123 101 116 107 Q124 111 132 106 Z" fill="#fca5a5"/>
+          <circle cx="96" cy="106" r="2.6" fill="#ef4444"/>
+          <circle cx="124" cy="106" r="2.6" fill="#ef4444"/>
+          <path d="M148 158 C154 146 166 144 170 132" stroke="#fca5a5" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M158 164 C166 154 176 152 180 142" stroke="#fca5a5" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (key === "silencer") {
+      return `
+        <svg id="ttv-character-portrait-svg" class="ttv-character-svg is-char-silencer" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شخصية المُسكّت">
+          <defs>
+            <radialGradient id="ttvSilBg" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#581c87" stop-opacity="0.95"/>
+              <stop offset="60%" stop-color="#1e1035" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#090714"/>
+            </radialGradient>
+            <linearGradient id="ttvSilAccent" x1="25" y1="30" x2="195" y2="195" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#e879f9"/>
+              <stop offset="50%" stop-color="#a855f7"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="110" r="104" fill="url(#ttvSilBg)" stroke="url(#ttvSilAccent)" stroke-width="4"/>
+          <circle cx="110" cy="110" r="93" stroke="#c084fc" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="4 7"/>
+          <path d="M44 198 C48 134 62 46 110 42 C158 46 172 134 176 198 Z" fill="#130b24" stroke="#a855f7" stroke-opacity="0.65" stroke-width="2.2"/>
+          <path d="M68 118 C68 78 86 58 110 58 C134 58 152 78 152 118 C152 146 134 166 110 166 C86 166 68 146 68 118 Z" fill="#0b0616" stroke="#7e22ce" stroke-width="2"/>
+          <path d="M84 99 Q95 93 103 100 Q94 104 84 99 Z" fill="#f0abfc"/>
+          <path d="M136 99 Q125 93 117 100 Q126 104 136 99 Z" fill="#f0abfc"/>
+          <rect x="78" y="118" width="64" height="30" rx="12" fill="#2e1065" stroke="#fbbf24" stroke-width="2.4"/>
+          <path d="M88 125 L132 141 M132 125 L88 141" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round"/>
+          <rect x="105" y="106" width="10" height="46" rx="5" fill="#f5d0fe" stroke="#7e22ce" stroke-width="2"/>
+          <path d="M44 96 C34 104 34 120 44 128" stroke="#c084fc" stroke-opacity="0.55" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M176 96 C186 104 186 120 176 128" stroke="#c084fc" stroke-opacity="0.55" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M35 88 L52 134 M185 88 L168 134" stroke="#f59e0b" stroke-opacity="0.7" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (key === "doctor") {
+      return `
+        <svg id="ttv-character-portrait-svg" class="ttv-character-svg is-char-doctor" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شخصية الطبيب">
+          <defs>
+            <radialGradient id="ttvDocBg" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#065f46" stop-opacity="0.95"/>
+              <stop offset="60%" stop-color="#072c2a" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#050d12"/>
+            </radialGradient>
+            <linearGradient id="ttvDocAccent" x1="25" y1="30" x2="195" y2="195" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6ee7b7"/>
+              <stop offset="50%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#0ea5e9"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="110" r="104" fill="url(#ttvDocBg)" stroke="url(#ttvDocAccent)" stroke-width="4"/>
+          <circle cx="110" cy="110" r="93" stroke="#34d399" stroke-opacity="0.3" stroke-width="1.5" stroke-dasharray="8 6"/>
+          <path d="M44 202 C50 152 76 136 110 136 C144 136 170 152 176 202 Z" fill="#e2f8f3" stroke="#34d399" stroke-width="2"/>
+          <path d="M84 140 L110 190 L136 140 L124 134 L110 164 L96 134 Z" fill="#0f766e"/>
+          <circle cx="110" cy="96" r="32" fill="#0f292e" stroke="#6ee7b7" stroke-width="2.2"/>
+          <path d="M86 84 C88 64 132 64 134 84 C122 78 98 78 86 84 Z" fill="#10b981" opacity="0.45"/>
+          <rect x="92" y="96" width="36" height="19" rx="9" fill="#059669" stroke="#a7f3d0" stroke-width="1.8"/>
+          <circle cx="98" cy="88" r="3" fill="#a7f3d0"/>
+          <circle cx="122" cy="88" r="3" fill="#a7f3d0"/>
+          <path d="M82 146 C76 172 90 184 110 184 C130 184 144 172 138 146" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <circle cx="110" cy="184" r="9" fill="#064e3b" stroke="#fbbf24" stroke-width="3"/>
+          <rect x="148" y="46" width="36" height="36" rx="10" fill="#064e3b" stroke="#6ee7b7" stroke-width="2.2"/>
+          <path d="M166 54 V74 M156 64 H176" stroke="#6ee7b7" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (key === "detective") {
+      return `
+        <svg id="ttv-character-portrait-svg" class="ttv-character-svg is-char-detective" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شخصية المحقق">
+          <defs>
+            <radialGradient id="ttvDetBg" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.95"/>
+              <stop offset="60%" stop-color="#0f172a" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#060913"/>
+            </radialGradient>
+            <linearGradient id="ttvDetAccent" x1="25" y1="30" x2="195" y2="195" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="55%" stop-color="#60a5fa"/>
+              <stop offset="100%" stop-color="#fbbf24"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="110" r="104" fill="url(#ttvDetBg)" stroke="url(#ttvDetAccent)" stroke-width="4"/>
+          <circle cx="110" cy="110" r="93" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <path d="M44 202 C50 154 74 140 110 140 C146 140 170 154 176 202 Z" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/>
+          <path d="M74 142 L106 184 L110 162 L114 184 L146 142" stroke="#fbbf24" stroke-width="2.2" fill="none"/>
+          <ellipse cx="104" cy="106" rx="30" ry="34" fill="#0f172a" stroke="#60a5fa" stroke-width="2"/>
+          <path d="M64 82 C70 54 138 54 144 82 Z" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+          <ellipse cx="104" cy="83" rx="54" ry="10" fill="#0b1220" stroke="#fbbf24" stroke-width="2"/>
+          <circle cx="94" cy="103" r="3" fill="#bae6fd"/>
+          <circle cx="114" cy="103" r="3" fill="#bae6fd"/>
+          <circle cx="144" cy="126" r="28" fill="#0ea5e9" fill-opacity="0.22" stroke="#fbbf24" stroke-width="5"/>
+          <circle cx="144" cy="126" r="19" stroke="#bae6fd" stroke-opacity="0.65" stroke-width="2"/>
+          <path d="M134 118 Q142 110 152 116" stroke="#ffffff" stroke-opacity="0.8" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M164 146 L186 168" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    // شخصية الراوي (Narrator — هوية تعليلة الليلية والذهبية)
+    return `
+      <svg id="ttv-character-portrait-svg" class="ttv-character-svg is-char-narrator" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="شخصية الراوي">
+        <defs>
+          <radialGradient id="ttvNarBg" cx="50%" cy="40%" r="60%">
+            <stop offset="0%" stop-color="#312e81" stop-opacity="0.96"/>
+            <stop offset="56%" stop-color="#14112c" stop-opacity="0.98"/>
+            <stop offset="100%" stop-color="#070812"/>
+          </radialGradient>
+          <linearGradient id="ttvNarGold" x1="24" y1="24" x2="196" y2="196" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="50%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+        </defs>
+        <circle cx="110" cy="110" r="104" fill="url(#ttvNarBg)" stroke="url(#ttvNarGold)" stroke-width="4"/>
+        <circle cx="110" cy="110" r="93" stroke="#fbbf24" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="5 6"/>
+        <path d="M162 42 C152 44 145 53 145 63 C145 75 154 84 166 84 C170 84 173 83 176 81 C172 86 166 88 160 88 C148 88 138 78 138 66 C138 54 148 44 160 44 Z" fill="url(#ttvNarGold)"/>
+        <circle cx="56" cy="58" r="2.5" fill="#fde68a"/>
+        <circle cx="72" cy="44" r="1.8" fill="#fef3c7" opacity="0.8"/>
+        <circle cx="176" cy="100" r="2" fill="#fde68a" opacity="0.85"/>
+        <path d="M40 202 C46 132 64 52 110 46 C156 52 174 132 180 202 Z" fill="#0e0d20" stroke="url(#ttvNarGold)" stroke-width="2.4"/>
+        <path d="M68 122 C68 82 86 64 110 64 C134 64 152 82 152 122 C152 150 134 166 110 166 C86 166 68 150 68 122 Z" fill="#070713" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.8"/>
+        <path d="M88 106 Q96 100 104 106 Q96 110 88 106 Z" fill="#fde68a"/>
+        <path d="M132 106 Q124 100 116 106 Q124 110 132 106 Z" fill="#fde68a"/>
+        <path d="M96 148 L110 138 L124 148 L110 158 Z" fill="url(#ttvNarGold)"/>
+        <rect x="102" y="166" width="16" height="24" rx="8" fill="#1e1b4b" stroke="#fbbf24" stroke-width="2.4"/>
+        <path d="M94 180 C94 192 126 192 126 180 M110 190 V200" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    `;
+  }
+
   class TaaleelahTvView {
     constructor() {
       this.root = null;
@@ -202,6 +374,7 @@
       this._audioCtx = null;
       this._lastSfxTs = 0;
       this._lastSpokenKey = "";
+      this._lastTvRoomNarratorKey = "";
 
       this._strikeOverlayCount = 0;
       this._strikeOverlayTimer = null;
@@ -266,8 +439,15 @@
 
       this._bindGlobalDpad();
       if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.onStateChange === "function") {
-        this._audioStateUnsub = window.TaaleelahTvAudio.onStateChange(() => {
-          this._render();
+        this._audioStateUnsub = window.TaaleelahTvAudio.onStateChange((audioState) => {
+          const waveEl = document.getElementById("ttv-narrator-wave");
+          if (waveEl && audioState) {
+            waveEl.classList.toggle("is-speaking", Boolean(audioState.speaking));
+          }
+          const unlockBanner = document.getElementById("ttv-studio-audio-banner");
+          if (unlockBanner && audioState && audioState.unlocked) {
+            this._render();
+          }
         });
       }
       window.addEventListener("pagehide", () => {
@@ -367,16 +547,25 @@
       const st = roomData.state || {};
       const buzzer = roomData.buzzer || {};
 
-      // مزامنة كتم/تشغيل صوت شاشة التلفزيون من ريموت المُقدّم لحظياً
+      // مزامنة كتم/تشغيل صوت شاشة التلفزيون وصوت الراوي من ريموت المُقدّم لحظياً
       const nextSoundEnabled = !Boolean(meta.tvMuted);
-      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setMuted === "function") {
-        window.TaaleelahTvAudio.setMuted(Boolean(meta.tvMuted));
+      const nextNarratorEnabled = !Boolean(meta.narratorMuted);
+      if (window.TaaleelahTvAudio) {
+        if (typeof window.TaaleelahTvAudio.setMuted === "function") {
+          window.TaaleelahTvAudio.setMuted(Boolean(meta.tvMuted));
+        }
+        if (typeof window.TaaleelahTvAudio.setNarratorMuted === "function") {
+          window.TaaleelahTvAudio.setNarratorMuted(Boolean(meta.narratorMuted));
+        }
       }
       if (this.soundEnabled !== nextSoundEnabled) {
         this.soundEnabled = nextSoundEnabled;
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
           window.SeenJeemAudio.setMuted(!this.soundEnabled, false);
         }
+      }
+      if (this.narratorVoiceEnabled !== nextNarratorEnabled) {
+        this.narratorVoiceEnabled = nextNarratorEnabled;
       }
 
       // تشغيل صوت الجرس على التلفزيون فقط فور تسجيل فائز جديد (إلا إذا كان الصوت مكتوماً)
@@ -396,13 +585,28 @@
         }
       }
 
-      // تشغيل مؤثرات ألعاب الحفلات (الليل، الصباح، كشف التصويت، الفوز) على التلفزيون فقط
+      // تشغيل مؤثرات ألعاب الحفلات (الليل، الصباح، كشف التصويت، الفوز) + نطق الراوي العربي على التلفزيون فقط
       const pgPub = roomData.partyGame && roomData.partyGame.public;
       if (pgPub && pgPub.sfx && pgPub.sfx.type && Number(pgPub.sfx.ts) > this._lastPartySfxTs) {
         const isFirstOldPg = this._lastPartySfxTs === 0 && Date.now() - Number(pgPub.sfx.ts) > 4000;
         this._lastPartySfxTs = Number(pgPub.sfx.ts);
         if (!isFirstOldPg && !meta.tvMuted) {
           this._playTvSfx(pgPub.sfx.type);
+        }
+      }
+      if (pgPub && pgPub.gameType === "mafia" && pgPub.narratorCaption && pgPub.narratorSpeechKey) {
+        if (pgPub.narratorSpeechKey !== this._lastTvRoomNarratorKey) {
+          this._lastTvRoomNarratorKey = pgPub.narratorSpeechKey;
+          if (!meta.tvMuted && !meta.narratorMuted && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
+            window.TaaleelahTvAudio.speakNarrator(pgPub.narratorCaption, { speechKey: pgPub.narratorSpeechKey });
+          }
+        }
+      } else if (!pgPub || pgPub.gameType !== "mafia") {
+        if (this._lastTvRoomNarratorKey) {
+          this._lastTvRoomNarratorKey = "";
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopNarrator === "function") {
+            window.TaaleelahTvAudio.stopNarrator();
+          }
         }
       }
 
@@ -651,15 +855,28 @@
 
     toggleNarratorVoice() {
       this.narratorVoiceEnabled = !this.narratorVoiceEnabled;
+      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setNarratorMuted === "function") {
+        window.TaaleelahTvAudio.setNarratorMuted(!this.narratorVoiceEnabled);
+      }
+      if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.setNarratorMutedFromTv === "function") {
+        window.TaaleelahTvRoomSync.setNarratorMutedFromTv(!this.narratorVoiceEnabled).catch(() => {});
+      }
       if (!this.narratorVoiceEnabled) {
         this._stopNarratorSpeech();
       } else {
         if (!this.soundEnabled) {
           this.soundEnabled = true;
           this._ensureAudioUnlocked();
+          if (window.TaaleelahTvAudio) window.TaaleelahTvAudio.setMuted(false);
         }
         this._lastSpokenKey = "";
-        if (this.session && this.session.gameId === "mafia") {
+        const pgPub = this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+        if (this.tvMode === "tvRoom" && pgPub && pgPub.gameType === "mafia" && pgPub.narratorCaption) {
+          this._lastTvRoomNarratorKey = "";
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
+            window.TaaleelahTvAudio.speakNarrator(pgPub.narratorCaption, { speechKey: pgPub.narratorSpeechKey || "", force: true });
+          }
+        } else if (this.session && this.session.gameId === "mafia") {
           this._maybeSpeakMafiaNarrator(this.session);
         }
       }
@@ -1431,7 +1648,8 @@
               ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
             </button>
             ${
-              s.gameId === "mafia" && (s.status === "playing" || s.status === "paired")
+              (s.gameId === "mafia" && (s.status === "playing" || s.status === "paired")) ||
+              (isTvRoom && this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public && this.tvRoom.partyGame.public.gameType === "mafia")
                 ? `<button
                     type="button"
                     id="ttv-btn-narrator-toggle"
@@ -1440,7 +1658,7 @@
                     data-tv-focus-id="narrator-toggle"
                     title="قراءة نصوص الراوي بالصوت العربي التلقائي على سماعات التلفزيون"
                   >
-                    ${this.narratorVoiceEnabled ? "🔊 صوت الراوي التلقائي" : "🔇 صوت الراوي التلقائي"}
+                    ${this.narratorVoiceEnabled ? "🎙️ الراوي: مفعّل" : "🔇 الراوي: مكتوم"}
                   </button>`
                 : ""
             }
@@ -3102,23 +3320,67 @@
           `;
         } else if (phase === "night") {
           const nightNum = Number(pub.nightNumber) || 1;
-          const nightPct = Math.min(100, Math.round((actedCount / totalAlive) * 100));
+          const step = pub.nightStep || "night_intro";
+          const stage = pub.nightStepStage || "active";
+          const character = pub.narratorCharacter || "narrator";
+          const stepOrder = Array.isArray(pub.nightStepOrder) && pub.nightStepOrder.length > 0
+            ? pub.nightStepOrder
+            : ["night_intro", "mafia_turn", "detective_turn", "night_awaiting_host"];
+          const curIdx = Math.max(0, stepOrder.indexOf(step));
+          const stepChipLabel = (sKey) => {
+            if (sKey === "night_intro") return "🌙 الليل";
+            if (sKey === "mafia_turn") return "🕵️ المافيا";
+            if (sKey === "silencer_turn") return "🤐 المُسكّت";
+            if (sKey === "doctor_turn") return "🩺 الطبيب";
+            if (sKey === "detective_turn") return "🔍 المحقق";
+            return "🌅 تأكيد المُقدّم";
+          };
+          const charTitleMap = {
+            narrator: step === "night_awaiting_host" ? "الراوي — انتهت أدوار الليل" : "الراوي — حلّ الليل",
+            mafia: "🕵️ دور المافيا",
+            silencer: "🤐 دور المُسكّت",
+            doctor: "🩺 دور الطبيب",
+            detective: "🔍 دور المحقق"
+          };
+          const isSpeaking = Boolean(window.TaaleelahTvAudio && window.TaaleelahTvAudio.isSpeaking());
+          const captionText =
+            pub.narratorCaption ||
+            "حلّ الليل على المدينة... الجميع يغلق عينيه";
+          const statusFooter =
+            step === "night_awaiting_host"
+              ? "👑 بانتظار ضغط المُقدّم على «تأكيد انتهاء الليل وبدء النقاش النهاري»"
+              : stage === "closing"
+                ? "🌙 يرجع الدور إلى النوم بصمت تام..."
+                : step === "night_intro"
+                  ? "🤫 أغمضوا أعينكم — سيبدأ أول دور خلال لحظات..."
+                  : "🔒 الواجهة مفعّلة على جوال صاحب الدور النشط فقط — عزل تام للأسرار";
+
           stageBody = `
-            <section class="ttv-party-hero-card is-mafia-night">
-              <div class="ttv-night-moon-wrap">${getGoldenCrescentLogoSvg()}</div>
-              <div class="ttv-step-pill">🌙 الليلة ${nightNum} ${nightNum === 1 ? "• ليلة تعارف (لا إقصاء في الجولة الأولى)" : "— صمت تام في المدينة"}</div>
-              <h1 class="ttv-party-hero-title">المدينة نائمة... أغمضوا أعينكم</h1>
-              <p class="ttv-party-hero-sub">${
-                nightNum === 1
-                  ? "الليلة الأولى بلا إقصاء — يتم الآن تنفيذ الإجراءات السرية (المحقق / المُسكّت) عبر الهواتف بصمت تام"
-                  : "يتم الآن تنفيذ الإجراءات السرية عبر الهواتف بصمت تام دون كشف أي هوية"
-              }</p>
-              <div class="ttv-party-progress-box">
-                <div class="ttv-party-progress-head">
-                  <span>تقدّم إجراءات الليل</span>
-                  <strong>${actedCount > 0 ? "جارٍ التنفيذ السري..." : "بانتظار الإجراءات..."}</strong>
+            <section id="ttv-mafia-character-card" class="ttv-party-hero-card is-mafia-night is-night-step-${escapeHtml(character)}${stage === "closing" ? " is-step-closing" : ""}" data-character="${escapeHtml(character)}" data-night-step="${escapeHtml(step)}" data-night-stage="${escapeHtml(stage)}">
+              <div class="ttv-night-stepper" aria-label="تسلسل أدوار الليل">
+                ${stepOrder
+                  .map((sKey, idx) => {
+                    const cls = idx < curIdx ? "is-done" : idx === curIdx ? "is-current" : "";
+                    return `<span class="ttv-night-step-pill ${cls}">${stepChipLabel(sKey)}</span>`;
+                  })
+                  .join("")}
+              </div>
+
+              <div class="ttv-night-stage-grid">
+                <div class="ttv-character-portrait-frame is-char-${escapeHtml(character)}">
+                  ${getMafiaCharacterPortraitSvg(character)}
                 </div>
-                <div class="ttv-party-progress-track"><div class="ttv-party-progress-fill is-night" style="width:${Math.max(12, nightPct)}%"></div></div>
+
+                <div class="ttv-narrator-copy-col">
+                  <div class="ttv-narrator-badge-row">
+                    <span class="ttv-step-pill is-night-role-pill">🌙 الليلة ${nightNum} • ${escapeHtml(charTitleMap[character] || pub.nightStepLabel || "الراوي")}</span>
+                    <div id="ttv-narrator-wave" class="ttv-narrator-wave${isSpeaking ? " is-speaking" : ""}" aria-label="مؤشر صوت الراوي">
+                      <span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                  </div>
+                  <h1 id="ttv-narrator-caption" class="ttv-narrator-caption">${escapeHtml(captionText)}</h1>
+                  <div class="ttv-night-status-pill">${escapeHtml(statusFooter)}</div>
+                </div>
               </div>
             </section>
           `;
@@ -3132,6 +3394,11 @@
               <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
               <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
               <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+              ${
+                phase === "day_reveal" && pub.narratorCaption
+                  ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
+                  : ""
+              }
               ${
                 silencedName
                   ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`

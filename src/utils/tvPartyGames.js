@@ -238,7 +238,162 @@
   class TaaleelahTvPartyGamesController {
     constructor() {
       this._autoResolveTimer = null;
+      this._nightStepTimer = null;
+      this._nightStepTimerKey = "";
       this._lastResolvedKey = "";
+      this._timingConfig = {
+        introMs: 2500,
+        closingMs: 2000,
+        detectiveReadMs: 2500,
+        decoyMinMs: 4200,
+        decoyMaxMs: 5600
+      };
+    }
+
+    _clearNightStepTimer() {
+      if (this._nightStepTimer) {
+        clearTimeout(this._nightStepTimer);
+        this._nightStepTimer = null;
+      }
+      this._nightStepTimerKey = "";
+    }
+
+    _makeNightStepTimerKey(roundId, nightNumber, step, stage, seq, tag = "") {
+      return `${roundId}:n${Number(nightNumber) || 1}:${step}:${stage}:${Number(seq) || 0}${tag ? `:${tag}` : ""}`;
+    }
+
+    _scheduleNightStep(key, delayMs, fn) {
+      if (this._nightStepTimerKey === key && this._nightStepTimer) return;
+      this._clearNightStepTimer();
+      this._nightStepTimerKey = key;
+      const safeDelay = Math.max(80, Number(delayMs) || 100);
+      this._nightStepTimer = setTimeout(() => {
+        this._nightStepTimer = null;
+        this._nightStepTimerKey = "";
+        Promise.resolve()
+          .then(fn)
+          .catch((err) => {
+            try {
+              console.warn("[TaaleelahTvPartyGames] nightStep transition error:", err);
+            } catch (_e) {}
+          });
+      }, safeDelay);
+    }
+
+    _buildMafiaNightStepOrder(roleMap, nightNumber) {
+      const roles = Object.values(roleMap || {});
+      const hasSilencer = roles.includes("silencer");
+      const hasDoctor = roles.includes("doctor");
+      const hasDetective = roles.includes("detective");
+      const order = ["night_intro", "mafia_turn"];
+      if (hasSilencer) order.push("silencer_turn");
+      if (Number(nightNumber) >= 2 && hasDoctor) order.push("doctor_turn");
+      if (hasDetective) order.push("detective_turn");
+      order.push("night_awaiting_host");
+      return order;
+    }
+
+    _getNightStepActionPhase(nightNumber, step) {
+      const n = Number(nightNumber) || 1;
+      if (step === "mafia_turn") return `night_${n}_mafia`;
+      if (step === "silencer_turn") return `night_${n}_silencer`;
+      if (step === "doctor_turn") return `night_${n}_doctor`;
+      if (step === "detective_turn") return `night_${n}_detective`;
+      return null;
+    }
+
+    _getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNumber) {
+      const alive = Array.isArray(aliveIds) ? aliveIds : [];
+      const rm = roleMap || {};
+      const isRoundOne = Number(nightNumber) === 1;
+
+      if (step === "mafia_turn") {
+        if (isRoundOne) {
+          // في الليلة الأولى: جميع أعضاء فريق المافيا الأحياء يصحون للتعارف فقط
+          return alive.filter((id) => isMafiaTeamRole(rm[id]));
+        }
+        const aliveRegMafia = alive.filter((id) => rm[id] === "mafia");
+        if (aliveRegMafia.length > 0) return aliveRegMafia;
+        // إذا أُقصي المافيا الأساسي وبقي المُسكّت فقط، يتولى هو اختيار الضحية في دور المافيا
+        return alive.filter((id) => rm[id] === "silencer");
+      }
+      if (step === "silencer_turn") {
+        return alive.filter((id) => rm[id] === "silencer");
+      }
+      if (step === "doctor_turn") {
+        if (isRoundOne) return [];
+        return alive.filter((id) => rm[id] === "doctor");
+      }
+      if (step === "detective_turn") {
+        return alive.filter((id) => rm[id] === "detective");
+      }
+      return [];
+    }
+
+    _getNightStepMeta(step, nightNumber, stage = "active") {
+      const isRoundOne = Number(nightNumber) === 1;
+      if (step === "night_intro") {
+        return {
+          character: "narrator",
+          label: "حلّ الليل على المدينة",
+          caption: "حلّ الليل على المدينة... الجميع يغلق عينيه",
+          sfxType: "night"
+        };
+      }
+      if (step === "mafia_turn") {
+        return {
+          character: "mafia",
+          label: "دور المافيا",
+          caption:
+            stage === "closing"
+              ? isRoundOne
+                ? "تم التعارف... المافيا يرجعون للنوم"
+                : "تم الاغتيال... المافيا يرجعون للنوم"
+              : isRoundOne
+                ? "المافيا يصحون الآن للتعارف فقط... لا اغتيال في الليلة الأولى"
+                : "المافيا يصحون الآن... اختاروا ضحيتكم",
+          sfxType: "narrator-cue"
+        };
+      }
+      if (step === "silencer_turn") {
+        return {
+          character: "silencer",
+          label: "دور المُسكّت",
+          caption:
+            stage === "closing"
+              ? "تم التسكيت... المُسكّت يرجع للنوم"
+              : "المُسكّت يصحو الآن... اختر من ستُسكِته غداً",
+          sfxType: "narrator-cue"
+        };
+      }
+      if (step === "doctor_turn") {
+        return {
+          character: "doctor",
+          label: "دور الطبيب",
+          caption:
+            stage === "closing"
+              ? "تمت الحماية... الطبيب يرجع للنوم"
+              : "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة",
+          sfxType: "narrator-cue"
+        };
+      }
+      if (step === "detective_turn") {
+        return {
+          character: "detective",
+          label: "دور المحقق",
+          caption:
+            stage === "closing"
+              ? "تم التحقق... المحقق يرجع للنوم"
+              : "المحقق يصحو الآن... اختر لاعباً للتحقق منه",
+          sfxType: "narrator-cue"
+        };
+      }
+      return {
+        character: "narrator",
+        label: "انتهت أدوار الليل",
+        caption: "انتهت جميع أدوار الليل... بانتظار المُقدّم لتأكيد انتهاء الليل وبدء النقاش النهاري",
+        sfxType: "narrator-cue"
+      };
     }
 
     getMafiaRolesMeta() {
@@ -661,9 +816,22 @@
         discussionSec: Math.max(30, Math.min(240, Number(discussionSec) || 90)),
         defenseSec: Math.max(15, Math.min(120, Number(defenseSec) || 45)),
         silencerEnabled: silencerCount > 0,
+        doctorEnabled: hasDoc,
+        detectiveEnabled: hasDet,
         silencedPlayerId: null,
         silencedPlayerName: null,
         defenseState: null,
+        nightStep: null,
+        nightStepStage: null,
+        nightStepOrder: [],
+        nightStepIndex: 0,
+        nightStepSeq: 0,
+        nightStepLabel: null,
+        nightStepActionPhase: null,
+        nightStepEndsAtServer: null,
+        narratorCharacter: "narrator",
+        narratorCaption: null,
+        narratorSpeechKey: null,
         categoryName: `المافيا (${summaryParts.join(" • ")})`,
         categoryIcon: "🕶️",
         alivePlayerIds: players.map((p) => p.id),
@@ -687,9 +855,11 @@
         roundNumber: 1,
         revoteCount: 0,
         lastSilencedPlayerId: null,
-        detectiveAnsweredNights: {}
+        detectiveAnsweredNights: {},
+        nightStepSeq: 0
       };
 
+      this._clearNightStepTimer();
       this._lastResolvedKey = "";
       await sync.writePartyGameStart({
         publicState,
@@ -708,15 +878,16 @@
       const pg = sync.getHostPartyBundle();
       if (!pg.public || pg.public.gameType !== "mafia") return false;
       const nightNumber = Number(nextNightNum) || Number(pg.public.nightNumber) || 1;
-      const dur = Math.max(15, Math.min(120, Number(pg.public.nightSec) || 35));
       const now = sync.getServerNow();
 
-      // تحديث lastSilencedPlayerId على جوال المُسكّت لمنع تسكيت نفس اللاعب ليلتين متتاليتين
+      this._clearNightStepTimer();
+
+      // تحديث lastSilencedPlayerId و silencerCanKill على جوال المُسكّت لمنع تسكيت نفس اللاعب ليلتين متتاليتين
       const roleMap = (pg.hostPrivate && pg.hostPrivate.roleMap) || {};
       const lastSilencedId = (pg.hostPrivate && pg.hostPrivate.lastSilencedPlayerId) || null;
       const silencerId = Object.keys(roleMap).find((id) => roleMap[id] === "silencer");
+      const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : [];
       if (silencerId) {
-        const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : [];
         const hasRegularMafiaAlive = aliveIds.some((id) => roleMap[id] === "mafia");
         await sync.writePlayerSecretPatch(silencerId, {
           lastSilencedPlayerId: lastSilencedId,
@@ -724,19 +895,38 @@
         });
       }
 
+      const order = this._buildMafiaNightStepOrder(roleMap, nightNumber);
+      const introMs = Math.max(400, Number(this._timingConfig.introMs) || 2500);
+      const meta = this._getNightStepMeta("night_intro", nightNumber, "active");
+      const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
+
       await sync.updatePartyHostPrivate({
         nightNumber,
         roundNumber: nightNumber,
-        revoteCount: 0
+        revoteCount: 0,
+        nightStepOrder: order,
+        nightStepSeq: nextSeq
       });
+
       await sync.updatePartyPublic({
         nightNumber,
         roundNumber: nightNumber,
         revoteCount: 0,
         isRevote: false,
         phase: "night",
-        phaseDurationSec: dur,
-        phaseEndsAtServer: now + dur * 1000,
+        phaseDurationSec: 0,
+        phaseEndsAtServer: null,
+        nightStep: "night_intro",
+        nightStepStage: "active",
+        nightStepOrder: order,
+        nightStepIndex: 0,
+        nightStepSeq: nextSeq,
+        nightStepLabel: meta.label,
+        nightStepActionPhase: null,
+        nightStepEndsAtServer: now + introMs,
+        narratorCharacter: meta.character,
+        narratorCaption: meta.caption,
+        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:night_intro:active:${nextSeq}`,
         silencedPlayerId: null,
         silencedPlayerName: null,
         defenseState: null,
@@ -746,7 +936,148 @@
         sfx: { type: "night", ts: now },
         updatedAt: now
       });
+
+      this._scheduleNightStep(
+        this._makeNightStepTimerKey(pg.public.roundId, nightNumber, "night_intro", "active", nextSeq),
+        introMs,
+        () => this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNumber })
+      );
+
       return true;
+    }
+
+    async _enterMafiaNightStep(stepIndex, { forcedOrder = null, forcedNightNum = null } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "mafia" || pg.public.phase !== "night") return false;
+
+      const roleMap = (pg.hostPrivate && pg.hostPrivate.roleMap) || {};
+      const nightNumber = Number(forcedNightNum) || Number(pg.public.nightNumber) || 1;
+      const order =
+        Array.isArray(forcedOrder) && forcedOrder.length > 0
+          ? forcedOrder
+          : Array.isArray(pg.public.nightStepOrder) && pg.public.nightStepOrder.length > 0
+            ? pg.public.nightStepOrder
+            : this._buildMafiaNightStepOrder(roleMap, nightNumber);
+
+      const safeIdx = Math.max(0, Math.min(order.length - 1, Number(stepIndex) || 0));
+      const step = order[safeIdx] || "night_awaiting_host";
+      const isAwaitingHost = step === "night_awaiting_host";
+      const stage = isAwaitingHost ? "waiting_host" : "active";
+      const meta = this._getNightStepMeta(step, nightNumber, stage);
+      const actionPhase = this._getNightStepActionPhase(nightNumber, step);
+      const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : [];
+      const expectedIds = isAwaitingHost
+        ? []
+        : this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNumber);
+      const isDecoy = !isAwaitingHost && step !== "night_intro" && expectedIds.length === 0;
+
+      const now = sync.getServerNow();
+      let endsAtServer = null;
+      let decoyDelayMs = 0;
+      if (isDecoy) {
+        const minMs = Math.max(500, Number(this._timingConfig.decoyMinMs) || 4200);
+        const maxMs = Math.max(minMs, Number(this._timingConfig.decoyMaxMs) || 5600);
+        decoyDelayMs = minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
+        endsAtServer = now + decoyDelayMs;
+      }
+
+      const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
+      this._clearNightStepTimer();
+
+      await sync.updatePartyPublic({
+        nightStep: step,
+        nightStepStage: stage,
+        nightStepOrder: order,
+        nightStepIndex: safeIdx,
+        nightStepSeq: nextSeq,
+        nightStepLabel: meta.label,
+        nightStepActionPhase: actionPhase,
+        nightStepEndsAtServer: endsAtServer,
+        narratorCharacter: meta.character,
+        narratorCaption: meta.caption,
+        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:${stage}:${nextSeq}`,
+        sfx: { type: meta.sfxType || "narrator-cue", ts: now },
+        updatedAt: now
+      });
+
+      if (isDecoy && decoyDelayMs > 0) {
+        // دور وهمي لحماية سرّ خروج صاحب الدور (Anti-Leak Decoy Turn)
+        this._scheduleNightStep(
+          this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "active", nextSeq, "decoy"),
+          decoyDelayMs,
+          () => this._completeCurrentMafiaNightStep({ reason: "decoy" })
+        );
+      }
+
+      return true;
+    }
+
+    async _completeCurrentMafiaNightStep({ reason = "done" } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "mafia" || pg.public.phase !== "night") return false;
+
+      const step = pg.public.nightStep;
+      if (!step || step === "night_awaiting_host") return false;
+
+      const nightNumber = Number(pg.public.nightNumber) || 1;
+      const roleMap = (pg.hostPrivate && pg.hostPrivate.roleMap) || {};
+      const order =
+        Array.isArray(pg.public.nightStepOrder) && pg.public.nightStepOrder.length > 0
+          ? pg.public.nightStepOrder
+          : this._buildMafiaNightStepOrder(roleMap, nightNumber);
+      const curIdx = Math.max(0, order.indexOf(step));
+      const nextIdx = Math.min(order.length - 1, curIdx + 1);
+
+      if (step === "night_intro" || pg.public.nightStepStage === "closing") {
+        return this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNumber });
+      }
+
+      const closingMs = Math.max(300, Number(this._timingConfig.closingMs) || 2000);
+      const meta = this._getNightStepMeta(step, nightNumber, "closing");
+      const now = sync.getServerNow();
+      const nextSeq = (Number(pg.public && pg.public.nightStepSeq) || Number(pg.hostPrivate && pg.hostPrivate.nightStepSeq) || 0) + 1;
+
+      this._clearNightStepTimer();
+      await sync.updatePartyPublic({
+        nightStep: step,
+        nightStepStage: "closing",
+        nightStepSeq: nextSeq,
+        nightStepLabel: meta.label,
+        nightStepActionPhase: null,
+        nightStepEndsAtServer: now + closingMs,
+        narratorCharacter: meta.character,
+        narratorCaption: meta.caption,
+        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:closing:${nextSeq}`,
+        sfx: { type: "narrator-cue", ts: now },
+        updatedAt: now
+      });
+
+      this._scheduleNightStep(
+        this._makeNightStepTimerKey(pg.public.roundId, nightNumber, step, "closing", nextSeq),
+        closingMs,
+        () => this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNumber })
+      );
+
+      return Boolean(reason);
+    }
+
+    async skipCurrentMafiaNightStep() {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "mafia" || pg.public.phase !== "night") return false;
+      if (pg.public.nightStep === "night_awaiting_host") {
+        return this.confirmMafiaMorning();
+      }
+      return this._completeCurrentMafiaNightStep({ reason: "host_skip" });
+    }
+
+    async confirmMafiaMorning() {
+      return this.resolveMafiaNight();
     }
 
     _checkMafiaWin(aliveIds, roleMap) {
@@ -769,9 +1100,14 @@
       const resolveKey = `${pg.public.roundId}:night_${nightNumber}`;
       if (this._lastResolvedKey === resolveKey) return false;
       this._lastResolvedKey = resolveKey;
+      this._clearNightStepTimer();
 
-      const phaseKey = `night_${nightNumber}`;
-      const actions = await sync.readPartyPhaseActions(pg.public.roundId, phaseKey);
+      const [mafiaActs, silencerActs, doctorActs, legacyActs] = await Promise.all([
+        sync.readPartyPhaseActions(pg.public.roundId, `night_${nightNumber}_mafia`),
+        sync.readPartyPhaseActions(pg.public.roundId, `night_${nightNumber}_silencer`),
+        sync.readPartyPhaseActions(pg.public.roundId, `night_${nightNumber}_doctor`),
+        sync.readPartyPhaseActions(pg.public.roundId, `night_${nightNumber}`)
+      ]);
       const roleMap = pg.hostPrivate.roleMap || {};
       const aliveIds = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds.slice() : [];
       const eliminatedIds = Array.isArray(pg.public.eliminatedPlayerIds) ? pg.public.eliminatedPlayerIds.slice() : [];
@@ -783,42 +1119,45 @@
       let doctorProtectedId = null;
       let chosenSilenceId = null;
 
-      Object.keys(actions || {}).forEach((pid) => {
-        if (!aliveIds.includes(pid)) return;
-        const act = actions[pid];
-        if (!act) return;
-        if (
-          !isRoundOne &&
-          isMafiaTeamRole(roleMap[pid]) &&
-          act.actionType === "kill" &&
-          act.targetId &&
-          aliveIds.includes(act.targetId) &&
-          !isMafiaTeamRole(roleMap[act.targetId])
-        ) {
-          mafiaVotes[act.targetId] = (mafiaVotes[act.targetId] || 0) + 1;
-        } else if (
-          !isRoundOne &&
-          roleMap[pid] === "doctor" &&
-          act.actionType === "protect" &&
-          act.targetId &&
-          aliveIds.includes(act.targetId)
-        ) {
-          doctorProtectedId = act.targetId;
-        } else if (
-          roleMap[pid] === "silencer" &&
-          act.actionType === "silence" &&
-          act.targetId &&
-          aliveIds.includes(act.targetId) &&
-          !isMafiaTeamRole(roleMap[act.targetId]) &&
-          act.targetId !== prevSilencedId
-        ) {
-          chosenSilenceId = act.targetId;
-          // إذا لم يبقَ مافيا عادي حي في الليلة 2+ وأرسل المُسكّت هدفاً للقتل أيضاً
-          if (!isRoundOne && act.killTargetId && aliveIds.includes(act.killTargetId) && !isMafiaTeamRole(roleMap[act.killTargetId])) {
-            mafiaVotes[act.killTargetId] = (mafiaVotes[act.killTargetId] || 0) + 1;
+      const processActionBucket = (bucket) => {
+        Object.keys(bucket || {}).forEach((pid) => {
+          if (!aliveIds.includes(pid)) return;
+          const act = bucket[pid];
+          if (!act) return;
+          if (
+            !isRoundOne &&
+            isMafiaTeamRole(roleMap[pid]) &&
+            act.actionType === "kill" &&
+            act.targetId &&
+            aliveIds.includes(act.targetId) &&
+            !isMafiaTeamRole(roleMap[act.targetId])
+          ) {
+            mafiaVotes[act.targetId] = (mafiaVotes[act.targetId] || 0) + 1;
+          } else if (
+            !isRoundOne &&
+            roleMap[pid] === "doctor" &&
+            act.actionType === "protect" &&
+            act.targetId &&
+            aliveIds.includes(act.targetId)
+          ) {
+            doctorProtectedId = act.targetId;
+          } else if (
+            roleMap[pid] === "silencer" &&
+            act.actionType === "silence" &&
+            act.targetId &&
+            aliveIds.includes(act.targetId) &&
+            !isMafiaTeamRole(roleMap[act.targetId]) &&
+            act.targetId !== prevSilencedId
+          ) {
+            chosenSilenceId = act.targetId;
           }
-        }
-      });
+        });
+      };
+
+      processActionBucket(legacyActs);
+      processActionBucket(mafiaActs);
+      processActionBucket(silencerActs);
+      processActionBucket(doctorActs);
 
       let nextAlive = aliveIds;
       let nextElim = eliminatedIds;
@@ -916,10 +1255,33 @@
         };
       }
 
+      const morningSpeechParts = ["أشرق الصباح... استيقظت المدينة!"];
+      if (isRoundOne) {
+        morningSpeechParts.push("الليلة الأولى هادئة، لا إقصاء في الجولة الأولى!");
+      } else if (savedByDoctor) {
+        morningSpeechParts.push("نجح الطبيب في إنقاذ الضحية! لم يُقصَ أحد الليلة.");
+      } else if (eliminatedInfo) {
+        morningSpeechParts.push(`تم إقصاء ${eliminatedInfo.name} هذه الليلة.`);
+      } else {
+        morningSpeechParts.push("ليلة هادئة! لم يُقصَ أحد الليلة.");
+      }
+      if (activeSilencedName) {
+        morningSpeechParts.push(`وتم تسكيت ${activeSilencedName} في هذه الجولة.`);
+      }
+      const morningNarratorCaption = morningSpeechParts.join(" ");
+
       await sync.updatePartyPublic({
         phase: "day_reveal",
         phaseDurationSec: 0,
         phaseEndsAtServer: null,
+        nightStep: null,
+        nightStepStage: null,
+        nightStepLabel: null,
+        nightStepActionPhase: null,
+        nightStepEndsAtServer: null,
+        narratorCharacter: "narrator",
+        narratorCaption: morningNarratorCaption,
+        narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:day_reveal`,
         alivePlayerIds: nextAlive,
         eliminatedPlayerIds: nextElim,
         silencedPlayerId: activeSilencedId,
@@ -1224,6 +1586,14 @@
         phase: "summary",
         phaseDurationSec: 0,
         phaseEndsAtServer: null,
+        nightStep: null,
+        nightStepStage: null,
+        nightStepLabel: null,
+        nightStepActionPhase: null,
+        nightStepEndsAtServer: null,
+        narratorCharacter: "narrator",
+        narratorCaption: `${bannerBase.title || "انتهت اللعبة!"} ${bannerBase.subtitle || ""}`.trim(),
+        narratorSpeechKey: `${(sync.getHostPartyBundle().public && sync.getHostPartyBundle().public.roundId) || "maf"}:summary:${now}`,
         defenseState: null,
         silencedPlayerId: null,
         silencedPlayerName: null,
@@ -1564,28 +1934,81 @@
 
       const roomPlayers = roomData.players || {};
 
-      // أ) في المافيا أثناء الليل: إرسال نتيجة الفحص الفورية للمحقق فور اختياره هدفاً!
+      // أ) في المافيا أثناء الليل: إدارة تسلسل الأدوار الليلية المنفصلة (nightStep) + استعادة المؤقت عند Auto-Reconnect للمُقدّم
       if (pub.gameType === "mafia" && pub.phase === "night") {
         const nightNum = Number(pub.nightNumber) || 1;
-        const nightKey = `night_${nightNum}`;
-        const nightActs = (actionsByPhase && actionsByPhase[nightKey]) || {};
+        const step = pub.nightStep || "night_intro";
+        const stage = pub.nightStepStage || "active";
         const roleMap = hostPrivate.roleMap || {};
-        const answered = hostPrivate.detectiveAnsweredNights || {};
+        const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
+        const order =
+          Array.isArray(pub.nightStepOrder) && pub.nightStepOrder.length > 0
+            ? pub.nightStepOrder
+            : this._buildMafiaNightStepOrder(roleMap, nightNum);
+        const now = sync.getServerNow();
+        const stepSeq = Number(pub.nightStepSeq) || 0;
+        const stepKeyBase = this._makeNightStepTimerKey(pub.roundId, nightNum, step, stage, stepSeq);
 
-        Object.keys(nightActs).forEach((pid) => {
-          if (roleMap[pid] === "detective" && !answered[nightKey]) {
-            const act = nightActs[pid];
-            if (act && act.actionType === "inspect" && act.targetId) {
-              const targetRole = roleMap[act.targetId] || "citizen";
+        if (step === "night_intro") {
+          const rem = Math.max(120, (Number(pub.nightStepEndsAtServer) || now + 500) - now);
+          this._scheduleNightStep(stepKeyBase, rem, () =>
+            this._enterMafiaNightStep(1, { forcedOrder: order, forcedNightNum: nightNum })
+          );
+          return;
+        }
+
+        if (stage === "closing") {
+          const curIdx = Math.max(0, order.indexOf(step));
+          const nextIdx = Math.min(order.length - 1, curIdx + 1);
+          const rem = Math.max(120, (Number(pub.nightStepEndsAtServer) || now + 500) - now);
+          this._scheduleNightStep(stepKeyBase, rem, () =>
+            this._enterMafiaNightStep(nextIdx, { forcedOrder: order, forcedNightNum: nightNum })
+          );
+          return;
+        }
+
+        if (step === "night_awaiting_host") {
+          // بانتظار تأكيد المُقدّم يدوياً لبدء الصباح — ممنوع الانتقال التلقائي!
+          this._clearNightStepTimer();
+          return;
+        }
+
+        if (stage === "active") {
+          const expectedIds = this._getNightStepExpectedActorIds(step, aliveIds, roleMap, nightNum);
+          if (expectedIds.length === 0) {
+            // دور وهمي لحماية سر خروج صاحب الدور (Anti-Leak Decoy Turn)
+            const rem =
+              Number(pub.nightStepEndsAtServer) > 0
+                ? Math.max(150, Number(pub.nightStepEndsAtServer) - now)
+                : Math.max(500, Number(this._timingConfig.decoyMinMs) || 4200);
+            this._scheduleNightStep(
+              this._makeNightStepTimerKey(pub.roundId, nightNum, step, "active", stepSeq, "decoy"),
+              rem,
+              () => this._completeCurrentMafiaNightStep({ reason: "decoy" })
+            );
+            return;
+          }
+
+          const actionPhase = this._getNightStepActionPhase(nightNum, step);
+          const stepActs = (actionPhase && actionsByPhase && actionsByPhase[actionPhase]) || {};
+
+          if (step === "detective_turn") {
+            const detId = expectedIds[0];
+            const detAct = detId ? stepActs[detId] : null;
+            const answered = hostPrivate.detectiveAnsweredNights || {};
+            const detKey = `night_${nightNum}`;
+
+            if (detAct && detAct.targetId && !answered[detKey]) {
+              const targetRole = roleMap[detAct.targetId] || "citizen";
               // المُسكّت ينتمي لفريق المافيا، لذا يُعيد فحص المحقق له «مافيا»!
               const isMafia = isMafiaTeamRole(targetRole);
-              const targetName = (roomPlayers[act.targetId] && roomPlayers[act.targetId].name) || "لاعب";
-              answered[nightKey] = true;
+              const targetName = (roomPlayers[detAct.targetId] && roomPlayers[detAct.targetId].name) || "لاعب";
+              answered[detKey] = true;
               sync.updatePartyHostPrivate({ detectiveAnsweredNights: answered }).catch(() => {});
               sync
-                .writePlayerSecretPatch(pid, {
+                .writePlayerSecretPatch(detId, {
                   detectiveResult: {
-                    targetId: act.targetId,
+                    targetId: detAct.targetId,
                     targetName,
                     isMafia,
                     nightNumber: nightNum
@@ -1593,23 +2016,26 @@
                 })
                 .catch(() => {});
             }
-          }
-        });
 
-        // انتقال تلقائي للصباح إذا أكمل جميع الأحياء ذوي الأدوار الفعالة إجراءاتهم
-        // في الليلة الأولى: الأدوار الفعالة هي المحقق والمُسكّت فقط (لا إقصاء ولا حماية)
-        const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
-        const requiredIds = aliveIds.filter((id) => {
-          const r = roleMap[id];
-          if (nightNum === 1) return r === "detective" || r === "silencer";
-          return r === "mafia" || r === "silencer" || r === "doctor" || r === "detective";
-        });
-        const allSpecialsDone = requiredIds.length > 0 && requiredIds.every((id) => Boolean(nightActs[id]));
-        if (allSpecialsDone && !this._autoResolveTimer) {
-          this._autoResolveTimer = setTimeout(() => {
-            this._autoResolveTimer = null;
-            this.resolveMafiaNight().catch(() => {});
-          }, 900);
+            if (detAct && (detAct.ack === true || detAct.actionType === "inspect_ack")) {
+              this._clearNightStepTimer();
+              this._completeCurrentMafiaNightStep({ reason: "detective_ack" }).catch(() => {});
+            } else if (detAct && detAct.targetId) {
+              const readMs = Math.max(300, Number(this._timingConfig.detectiveReadMs) || 2500);
+              this._scheduleNightStep(`${stepKeyBase}:det_auto`, readMs, () =>
+                this._completeCurrentMafiaNightStep({ reason: "detective_timeout" })
+              );
+            }
+            return;
+          }
+
+          // مافيا / مُسكّت / طبيب: الانتقال فور إتمام جميع أصحاب الدور النشط لاختيارهم
+          const allStepActorsDone = expectedIds.every((id) => Boolean(stepActs[id]));
+          if (allStepActorsDone) {
+            this._scheduleNightStep(`${stepKeyBase}:done`, 250, () =>
+              this._completeCurrentMafiaNightStep({ reason: "role_done" })
+            );
+          }
         }
       }
 

@@ -89,6 +89,8 @@
       this.myPartySecret = null;
       this.secretPeeking = false;
       this._submittedActionKey = "";
+      this._submittedNightSteps = new Set();
+      this._checkedNightStepActions = new Set();
       this._partyBusy = false;
       this._boundReleasePeek = null;
 
@@ -341,6 +343,38 @@
         this.myPartySecret = window.TaaleelahTvRoomSync.getMyPartySecret();
       } else {
         this.myPartySecret = null;
+      }
+
+      // Auto-Reconnect: التحقق من إجراء اللاعب الخاص للخطوة الليلية النشطة فقط دون قراءة أي بيانات للآخرين
+      const pgPub = data && data.partyGame && data.partyGame.public;
+      if (
+        this.playerRole !== "audience" &&
+        pgPub &&
+        pgPub.gameType === "mafia" &&
+        pgPub.phase === "night" &&
+        pgPub.nightStepActionPhase &&
+        window.TaaleelahTvRoomSync &&
+        typeof window.TaaleelahTvRoomSync.readMyPartyAction === "function"
+      ) {
+        const stepCheckKey = `${pgPub.roundId}:${pgPub.nightStepActionPhase}`;
+        if (!this._checkedNightStepActions.has(stepCheckKey)) {
+          this._checkedNightStepActions.add(stepCheckKey);
+          window.TaaleelahTvRoomSync
+            .readMyPartyAction(pgPub.roundId, pgPub.nightStepActionPhase)
+            .then((act) => {
+              if (!act) return;
+              if (pgPub.nightStep === "detective_turn") {
+                if (act.ack === true || act.actionType === "inspect_ack") {
+                  this._submittedNightSteps.add(stepCheckKey);
+                  this._render(true);
+                }
+              } else {
+                this._submittedNightSteps.add(stepCheckKey);
+                this._render(true);
+              }
+            })
+            .catch(() => {});
+        }
       }
 
       const meta = data.meta || {};
@@ -1027,11 +1061,27 @@
             </button>
           `;
         } else if (phase === "night") {
-          primaryButtons = `
-            <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_resolve_night">
-              ☀️ إنهاء الليل وكشف الصباح (${actedCount} أتموا)
-            </button>
-          `;
+          const step = pub.nightStep || "night_intro";
+          const stage = pub.nightStepStage || "active";
+          const stepLabel = pub.nightStepLabel || "طور الليل";
+          const isAwaitingHost = step === "night_awaiting_host";
+          primaryButtons = isAwaitingHost
+            ? `
+              <div id="tvj-host-night-status" class="tvj-alert is-success">
+                🌅 انتهت جميع أدوار الليل — جاهز لإشراقة الصباح والنقاش النهاري!
+              </div>
+              <button type="button" id="tvj-btn-mafia-confirm-morning" class="tvj-btn tvj-btn-success tvj-btn-lg" data-party-host-act="mafia_confirm_morning">
+                🌅 تأكيد انتهاء الليل وبدء النقاش النهاري
+              </button>
+            `
+            : `
+              <div id="tvj-host-night-status" class="tvj-alert is-info">
+                🌙 الدور النشط الآن: <strong>${escapeHtml(stepLabel)}</strong>${stage === "closing" ? " (يرجع للنوم...)" : ""}
+              </div>
+              <button type="button" id="tvj-btn-mafia-skip-step" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="mafia_skip_night_step">
+                ⏭️ تخطي الدور الحالي
+              </button>
+            `;
         } else if (phase === "day_reveal") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_discussion">
@@ -1103,6 +1153,7 @@
         }
       }
 
+      const isNarratorMuted = Boolean(this.room && this.room.meta && this.room.meta.narratorMuted);
       return `
         <section class="tvj-card tvj-party-host-bar">
           <div class="tvj-section-head-inline">
@@ -1110,6 +1161,15 @@
             <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
           </div>
           ${primaryButtons}
+          ${
+            !isCharades && !isOol
+              ? `
+                <button type="button" id="tvj-btn-mute-narrator" class="tvj-btn ${isNarratorMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
+                  ${isNarratorMuted ? "🔇 صوت الراوي: مكتوم" : "🎙️ صوت الراوي: مفعّل"}
+                </button>
+              `
+              : ""
+          }
           <div class="tvj-ctrl-grid-2">
             <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
               ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
@@ -1421,67 +1481,116 @@
         } else if (phase === "night") {
           const nightNum = Number(pub.nightNumber) || 1;
           const isRoundOne = nightNum === 1;
-          const nightKey = `${pub.roundId}:night_${nightNum}`;
-          const hasActed =
-            Boolean(pub.actedPlayerIds && pub.actedPlayerIds[this.playerId]) ||
-            this._submittedActionKey === nightKey;
+          const step = pub.nightStep || "night_intro";
+          const stage = pub.nightStepStage || "active";
+          const stepActionPhase = pub.nightStepActionPhase || `night_${nightNum}`;
+          const stepKey = `${pub.roundId}:${stepActionPhase}`;
+          const hasActedStep = this._submittedNightSteps.has(stepKey);
           const myRole = (secret && secret.role) || "citizen";
           const allyIdSet = new Set(Array.isArray(secret && secret.mafiaAllyIds) ? secret.mafiaAllyIds : []);
           const lastSilencedId = (secret && secret.lastSilencedPlayerId) || null;
           const detRes = secret && secret.detectiveResult && Number(secret.detectiveResult.nightNumber) === nightNum
             ? secret.detectiveResult
             : null;
+          const canSilencerKill = Boolean(!isRoundOne && secret && secret.silencerCanKill);
+
+          const isMyMafiaTurn =
+            isAlive &&
+            step === "mafia_turn" &&
+            stage === "active" &&
+            (isRoundOne
+              ? myRole === "mafia" || myRole === "silencer"
+              : myRole === "mafia" || (myRole === "silencer" && canSilencerKill));
+          const isMySilencerTurn = isAlive && step === "silencer_turn" && stage === "active" && myRole === "silencer";
+          const isMyDoctorTurn = isAlive && !isRoundOne && step === "doctor_turn" && stage === "active" && myRole === "doctor";
+          const isMyDetectiveTurn = isAlive && step === "detective_turn" && stage === "active" && myRole === "detective";
 
           if (!isAlive) {
             bodyHtml = `
               <section class="tvj-card tvj-night-card">
+                <span class="tvj-pill">🌙 الليلة ${nightNum}</span>
                 <div class="tvj-wait-ico">👻</div>
                 <h2>المدينة نائمة...</h2>
-                <p>تم إقصاؤك سابقاً — شاهد مجريات الليل بصمت دون كشف الأسرار.</p>
+                <p>تم إقصاؤك سابقاً — راقب مجريات الليل بصمت تام دون كشف أي أسرار.</p>
               </section>
             `;
-          } else if (isRoundOne && (myRole === "mafia" || myRole === "doctor")) {
-            // الليلة الأولى: لا إقصاء ولا حماية — المافيا تتعارف فقط والطبيب يستعد لليلة الثانية
-            bodyHtml = `
-              <section class="tvj-card tvj-night-card">
-                <span class="tvj-pill is-gold">🌙 الليلة الأولى — لا إقصاء في الجولة الأولى</span>
-                <div class="tvj-wait-ico">${myRole === "mafia" ? "🕵️" : "🩺"}</div>
-                <h2>${myRole === "mafia" ? "ليلة تعارف فريق المافيا" : "الليلة الأولى هادئة للطبيب"}</h2>
-                <p>${
-                  myRole === "mafia"
-                    ? "لا يوجد إقصاء في الجولة الأولى — تعرّف على زملائك وخطّطوا بصمت لليلة الثانية!"
-                    : "لا يوجد إقصاء في الليلة الأولى — استعد لحماية المدينة ابتداءً من الليلة الثانية!"
-                }</p>
-                ${
-                  myRole === "mafia" && secret && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
-                    ? `<div class="tvj-allies-pill">🤝 زملاؤك في فريق المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
-                    : ""
-                }
-                ${
-                  hasActed
-                    ? `<div class="tvj-alert is-info">✅ بانتظار شروق الصباح الأول...</div>`
-                    : `<button type="button" class="tvj-btn tvj-btn-secondary" data-mafia-night-target="none" data-mafia-action-type="wait">🌙 جاهز للفجر</button>`
-                }
-              </section>
-            `;
-          } else if (myRole === "silencer") {
+          } else if (isMyMafiaTurn) {
+            if (isRoundOne) {
+              bodyHtml = `
+                <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="mafia">
+                  <span class="tvj-pill is-gold">🕵️ دورك الآن • الليلة الأولى (تعارف فقط)</span>
+                  <div class="tvj-wait-ico">🕵️</div>
+                  <h2>المافيا يصحون الآن للتعارف فقط</h2>
+                  <p>لا يوجد اغتيال في الليلة الأولى — تعرّف على زملائك في فريق المافيا ثم اضغط «تم التعارف ✅».</p>
+                  ${
+                    secret && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
+                      ? `<div class="tvj-allies-pill">🤝 زملاؤك في فريق المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
+                      : `<div class="tvj-allies-pill">🕵️ أنت المافيا الوحيد في هذه الجولة!</div>`
+                  }
+                  ${
+                    hasActedStep
+                      ? `<div class="tvj-alert is-success">✅ تم تأكيد التعارف — بانتظار بقية زملائك...</div>`
+                      : `<button type="button" id="tvj-btn-mafia-intro-ok" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-mafia-night-target="none" data-mafia-action-type="intro_ok" data-mafia-step-phase="${escapeHtml(stepActionPhase)}">✅ تم التعارف</button>`
+                  }
+                </section>
+              `;
+            } else {
+              const targets = aliveIds
+                .filter((id) => id !== this.playerId && !allyIdSet.has(id))
+                .map((id) => playersById.get(id))
+                .filter(Boolean);
+              bodyHtml = `
+                <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="mafia">
+                  <span class="tvj-pill is-gold">🕵️ دورك الآن • الليلة ${nightNum}</span>
+                  <h2 class="tvj-section-title">🕵️ دور المافيا: اختر ضحية الليلة سراً</h2>
+                  ${
+                    secret && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
+                      ? `<div class="tvj-allies-pill">🤝 زملاؤك في فريق المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
+                      : ""
+                  }
+                  ${
+                    hasActedStep
+                      ? `<div class="tvj-alert is-success">✅ تم تسجيل اختيار الاغتيال — ارجع للنوم بصمت...</div>`
+                      : `
+                        <div class="tvj-vote-list">
+                          ${targets
+                            .map(
+                              (t) => `
+                            <button
+                              type="button"
+                              class="tvj-btn tvj-btn-danger-ghost tvj-vote-opt-btn"
+                              data-mafia-night-target="${escapeHtml(t.id)}"
+                              data-mafia-action-type="kill"
+                              data-mafia-step-phase="${escapeHtml(stepActionPhase)}"
+                            >
+                              🎯 ${escapeHtml(t.name)}
+                            </button>
+                          `
+                            )
+                            .join("")}
+                        </div>
+                      `
+                  }
+                </section>
+              `;
+            }
+          } else if (isMySilencerTurn) {
             const targets = aliveIds
               .filter((id) => id !== this.playerId && !allyIdSet.has(id))
               .map((id) => playersById.get(id))
               .filter(Boolean);
-            const canAlsoKill = Boolean(!isRoundOne && secret && secret.silencerCanKill);
             bodyHtml = `
-              <section class="tvj-card tvj-night-card">
-                <span class="tvj-pill is-gold">🌙 الليلة ${nightNum} • 🤐 دور المُسكّت</span>
-                <h2 class="tvj-section-title">🤐 اختر لاعباً لتسكيته في الصباح</h2>
+              <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="silencer">
+                <span class="tvj-pill is-gold">🤐 دورك الآن • الليلة ${nightNum}</span>
+                <h2 class="tvj-section-title">🤐 دور المُسكّت: اختر من ستُسكِته غداً</h2>
                 ${
                   secret && Array.isArray(secret.mafiaAllies) && secret.mafiaAllies.length > 0
                     ? `<div class="tvj-allies-pill">🤝 فريق المافيا: <strong>${escapeHtml(secret.mafiaAllies.join("، "))}</strong></div>`
                     : ""
                 }
                 ${
-                  hasActed
-                    ? `<div class="tvj-alert is-info">✅ تم تسجيل قرار التسكيت بسرية تامة — انتظر بزوغ الفجر...</div>`
+                  hasActedStep
+                    ? `<div class="tvj-alert is-success">✅ تم تسجيل التسكيت بسرية تامة — ارجع للنوم...</div>`
                     : `
                       <div class="tvj-vote-list">
                         ${targets
@@ -1492,7 +1601,8 @@
                                 type="button"
                                 class="tvj-btn ${isBlockedPrev ? "tvj-btn-ghost" : "tvj-btn-danger-ghost"} tvj-vote-opt-btn"
                                 data-mafia-night-target="${escapeHtml(t.id)}"
-                                data-mafia-action-type="${canAlsoKill ? "kill" : "silence"}"
+                                data-mafia-action-type="silence"
+                                data-mafia-step-phase="${escapeHtml(stepActionPhase)}"
                                 ${isBlockedPrev ? "disabled" : ""}
                               >
                                 ${isBlockedPrev ? `🚫 ${escapeHtml(t.name)} (تم تسكيته الجولة السابقة)` : `🤐 تسكيت ${escapeHtml(t.name)}`}
@@ -1505,40 +1615,15 @@
                 }
               </section>
             `;
-          } else if (myRole === "mafia" || myRole === "doctor" || myRole === "detective") {
-            const actionType = myRole === "mafia" ? "kill" : myRole === "doctor" ? "protect" : "inspect";
-            const promptTitle =
-              myRole === "mafia"
-                ? "🕵️ دور المافيا: اختر ضحية الليلة سراً"
-                : myRole === "doctor"
-                  ? "🩺 دور الطبيب: اختر لاعباً لحمايته الليلة"
-                  : "🔍 دور المحقق: اختر لاعباً لفحصه الآن";
-            const targets = aliveIds
-              .filter((id) => {
-                if (myRole === "doctor") return true;
-                if (myRole === "mafia") return id !== this.playerId && !allyIdSet.has(id);
-                return id !== this.playerId;
-              })
-              .map((id) => playersById.get(id))
-              .filter(Boolean);
-
+          } else if (isMyDoctorTurn) {
+            const targets = aliveIds.map((id) => playersById.get(id)).filter(Boolean);
             bodyHtml = `
-              <section class="tvj-card tvj-night-card">
-                <span class="tvj-pill is-gold">🌙 الليلة ${nightNum}</span>
-                <h2 class="tvj-section-title">${promptTitle}</h2>
+              <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="doctor">
+                <span class="tvj-pill is-gold">🩺 دورك الآن • الليلة ${nightNum}</span>
+                <h2 class="tvj-section-title">🩺 دور الطبيب: اختر من ستحميه هذه الليلة</h2>
                 ${
-                  detRes
-                    ? `
-                      <div id="tvj-detective-result" class="tvj-alert ${detRes.isMafia ? "is-error" : "is-success"}" role="status">
-                        🔍 نتيجة الفحص السرية: <strong>${escapeHtml(detRes.targetName)}</strong> —
-                        <strong>${detRes.isMafia ? "🕵️ مافيا!" : "✅ بريء (مواطن)"}</strong>
-                      </div>
-                    `
-                    : ""
-                }
-                ${
-                  hasActed
-                    ? `<div class="tvj-alert is-info">✅ تم تسجيل قرارك الليلي بسرية تامة — انتظر بزوغ الفجر...</div>`
+                  hasActedStep
+                    ? `<div class="tvj-alert is-success">✅ تمت الحماية بسرية تامة — ارجع للنوم...</div>`
                     : `
                       <div class="tvj-vote-list">
                         ${targets
@@ -1546,11 +1631,12 @@
                             (t) => `
                           <button
                             type="button"
-                            class="tvj-btn ${myRole === "mafia" ? "tvj-btn-danger-ghost" : "tvj-btn-secondary"} tvj-vote-opt-btn"
+                            class="tvj-btn tvj-btn-secondary tvj-vote-opt-btn"
                             data-mafia-night-target="${escapeHtml(t.id)}"
-                            data-mafia-action-type="${actionType}"
+                            data-mafia-action-type="protect"
+                            data-mafia-step-phase="${escapeHtml(stepActionPhase)}"
                           >
-                            ${myRole === "mafia" ? "🎯" : myRole === "doctor" ? "🛡️" : "🔍"} ${escapeHtml(t.name)}${t.id === this.playerId ? " (نفسك)" : ""}
+                            🛡️ ${escapeHtml(t.name)}${t.id === this.playerId ? " (نفسك)" : ""}
                           </button>
                         `
                           )
@@ -1560,19 +1646,64 @@
                 }
               </section>
             `;
+          } else if (isMyDetectiveTurn) {
+            const targets = aliveIds
+              .filter((id) => id !== this.playerId)
+              .map((id) => playersById.get(id))
+              .filter(Boolean);
+            bodyHtml = `
+              <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="detective">
+                <span class="tvj-pill is-gold">🔍 دورك الآن • الليلة ${nightNum}</span>
+                <h2 class="tvj-section-title">🔍 دور المحقق: اختر لاعباً للتحقق منه</h2>
+                ${
+                  detRes
+                    ? `
+                      <div id="tvj-detective-result" class="tvj-alert ${detRes.isMafia ? "is-error" : "is-success"}" role="status">
+                        🔍 نتيجة الفحص السرية: <strong>${escapeHtml(detRes.targetName)}</strong> —
+                        <strong>${detRes.isMafia ? "🕵️ مافيا!" : "✅ بريء (مواطن)"}</strong>
+                      </div>
+                      ${
+                        hasActedStep
+                          ? `<div class="tvj-alert is-info">✅ تم التحقق — ارجع للنوم الآن...</div>`
+                          : `<button type="button" id="tvj-btn-detective-ack" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-mafia-night-target="${escapeHtml(detRes.targetId || "none")}" data-mafia-action-type="inspect_ack" data-mafia-step-phase="${escapeHtml(stepActionPhase)}">✅ فهمت — إنهاء الدور</button>`
+                      }
+                    `
+                    : hasActedStep
+                      ? `<div class="tvj-alert is-info">⏳ جاري استلام نتيجة التحقق السرية...</div>`
+                      : `
+                        <div class="tvj-vote-list">
+                          ${targets
+                            .map(
+                              (t) => `
+                            <button
+                              type="button"
+                              class="tvj-btn tvj-btn-secondary tvj-vote-opt-btn"
+                              data-mafia-night-target="${escapeHtml(t.id)}"
+                              data-mafia-action-type="inspect"
+                              data-mafia-step-phase="${escapeHtml(stepActionPhase)}"
+                            >
+                              🔍 ${escapeHtml(t.name)}
+                            </button>
+                          `
+                            )
+                            .join("")}
+                        </div>
+                      `
+                }
+              </section>
+            `;
           } else {
-            // المواطن يرى شاشة ليل موحّدة هادئة (مع زر تمويه خفيف) لعدم فضح هويته
+            // شاشة ليل موحّدة هادئة لبقية اللاعبين أثناء نومهم (أو انتظار تأكيد المُقدّم) لضمان Zero-Leak
             bodyHtml = `
               <section class="tvj-card tvj-night-card">
                 <span class="tvj-pill is-gold">🌙 الليلة ${nightNum}</span>
-                <div class="tvj-wait-ico">🌙</div>
-                <h2>المدينة نائمة... أغمض عينيك</h2>
-                <p>شاشة ليل موحّدة لحماية هويتك — راقب التلفزيون عند بزوغ الفجر.</p>
-                ${
-                  hasActed
-                    ? `<div class="tvj-alert is-info">✅ بانتظار شروق الصباح...</div>`
-                    : `<button type="button" class="tvj-btn tvj-btn-secondary" data-mafia-night-target="none" data-mafia-action-type="wait">🌙 جاهز للفجر</button>`
-                }
+                <div class="tvj-wait-ico">${step === "night_awaiting_host" ? "🌅" : "🌙"}</div>
+                <h2>${step === "night_awaiting_host" ? "انتهت جميع أدوار الليل..." : "المدينة نائمة... أغمض عينيك"}</h2>
+                <p>${
+                  step === "night_awaiting_host"
+                    ? "بانتظار المُقدّم لتأكيد انتهاء الليل وبدء النقاش النهاري."
+                    : "شاشة ليل موحّدة لحماية هويتك — انتظر دورك أو استمع للراوي على التلفزيون."
+                }</p>
               </section>
             `;
           }
@@ -2320,7 +2451,11 @@
                                  <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
                               : pair && pub.phase === "discussion"
                                 ? `<p class="tvj-q-text">💬 ${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
-                                : `<p class="tvj-q-text">${pub.phase === "night" ? "🌙 المدينة نائمة الآن... استعد للفجر!" : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"}</p>`
+                                : `<p class="tvj-q-text">${
+                                    pub.phase === "night"
+                                      ? escapeHtml(pub.narratorCaption || "🌙 المدينة نائمة الآن... استعد للفجر!")
+                                      : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"
+                                  }</p>`
                         }
                         ${
                           pub.silencedPlayerName
@@ -2800,7 +2935,7 @@
         });
       });
 
-      // إجراءات الليل السرية في المافيا (مافيا / طبيب / محقق / مواطن)
+      // إجراءات الليل السرية المتسلسلة في المافيا (مافيا / مُسكّت / طبيب / محقق — معزل تام بدون markActed في public!)
       this.root.querySelectorAll("[data-mafia-night-target]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const pub = this.room && this.room.partyGame && this.room.partyGame.public;
@@ -2808,18 +2943,28 @@
           const targetId = btn.dataset.mafiaNightTarget;
           const actionType = btn.dataset.mafiaActionType || "wait";
           const nightNum = Number(pub.nightNumber) || 1;
+          const stepPhase = btn.dataset.mafiaStepPhase || pub.nightStepActionPhase || `night_${nightNum}`;
+          const stepKey = `${pub.roundId}:${stepPhase}`;
           this._partyBusy = true;
-          this._submittedActionKey = `${pub.roundId}:night_${nightNum}`;
+          // للمحقق: عند إرسال inspect ننتظر ظهور النتيجة أولاً، وعند inspect_ack نعلّم الدور مكتمل
+          if (actionType !== "inspect") {
+            this._submittedNightSteps.add(stepKey);
+          }
           this._render(true);
           try {
+            const payload =
+              actionType === "inspect_ack"
+                ? { actionType: "inspect_ack", targetId, ack: true }
+                : { actionType, targetId };
             await sync.submitPartyAction({
               roundId: pub.roundId,
-              phase: `night_${nightNum}`,
-              actionPayload: { actionType, targetId },
-              markActed: true
+              phase: stepPhase,
+              actionPayload: payload,
+              markActed: false
             });
           } finally {
             this._partyBusy = false;
+            this._render(true);
           }
         });
       });
@@ -2877,6 +3022,8 @@
               });
               if (res && !res.ok) this.errorMsg = res.error || "";
             } else if (act === "mafia_night") await party.startMafiaNight(1);
+            else if (act === "mafia_skip_night_step") await party.skipCurrentMafiaNightStep();
+            else if (act === "mafia_confirm_morning") await party.confirmMafiaMorning();
             else if (act === "mafia_resolve_night") await party.resolveMafiaNight();
             else if (act === "mafia_discussion") await party.startMafiaDiscussion();
             else if (act === "mafia_voting") await party.startMafiaDayVoting({ isRevote: false });
@@ -2924,6 +3071,7 @@
       bindClick("tvj-btn-next-q", () => sync.goToNextQuestion({ isSkip: false }));
       bindClick("tvj-btn-skip-q", () => sync.goToNextQuestion({ isSkip: true }));
       bindClick("tvj-btn-mute-tv", () => sync.toggleTvMute());
+      bindClick("tvj-btn-mute-narrator", () => sync.toggleNarratorMute());
       bindClick("tvj-btn-end-round", () => sync.endRound({ backToLobby: false }));
       bindClick("tvj-btn-back-lobby", () => sync.endRound({ backToLobby: true }));
 
