@@ -293,6 +293,14 @@
       this._tone({ freq: 293.66, freqEnd: 440.0, duration: 0.28, type: "sine", vol: 0.22, delay: 0.18 });
     }
 
+    /** مؤثر مطرقة المحكمة الدرامي لمرحلة الدفاع عن النفس في المافيا */
+    playDefenseGavel() {
+      if (!this._canPlay()) return;
+      this._tone({ freq: 164.81, freqEnd: 98.0, duration: 0.22, type: "sawtooth", vol: 0.2, delay: 0 });
+      this._tone({ freq: 164.81, freqEnd: 92.5, duration: 0.26, type: "triangle", vol: 0.22, delay: 0.24 });
+      this._tone({ freq: 329.63, freqEnd: 293.66, duration: 0.35, type: "sine", vol: 0.16, delay: 0.42 });
+    }
+
     playByType(type, meta = {}) {
       if (type === "buzzer") return this.playBuzzer();
       if (type === "correct") return this.playCorrect();
@@ -303,6 +311,7 @@
       if (type === "night") return this.playNightFall();
       if (type === "morning") return this.playMorningDawn();
       if (type === "vote-reveal") return this.playVoteReveal();
+      if (type === "defense") return this.playDefenseGavel();
       return false;
     }
   }

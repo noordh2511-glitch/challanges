@@ -2630,6 +2630,7 @@
         const pgPub = this.tvRoom.partyGame && this.tvRoom.partyGame.public;
         if (pgPub && pgPub.gameType === "mafia") {
           if (pgPub.phase === "night") return "is-tv-party-night";
+          if (pgPub.phase === "day_defense") return "is-tv-party-defense";
           if (
             pgPub.phase === "day_reveal" ||
             pgPub.phase === "day_discussion" ||
@@ -3100,13 +3101,18 @@
             </section>
           `;
         } else if (phase === "night") {
+          const nightNum = Number(pub.nightNumber) || 1;
           const nightPct = Math.min(100, Math.round((actedCount / totalAlive) * 100));
           stageBody = `
             <section class="ttv-party-hero-card is-mafia-night">
               <div class="ttv-night-moon-wrap">${getGoldenCrescentLogoSvg()}</div>
-              <div class="ttv-step-pill">🌙 الليلة ${Number(pub.nightNumber) || 1} — صمت تام في المدينة</div>
+              <div class="ttv-step-pill">🌙 الليلة ${nightNum} ${nightNum === 1 ? "• ليلة تعارف (لا إقصاء في الجولة الأولى)" : "— صمت تام في المدينة"}</div>
               <h1 class="ttv-party-hero-title">المدينة نائمة... أغمضوا أعينكم</h1>
-              <p class="ttv-party-hero-sub">يتم الآن تنفيذ الإجراءات السرية عبر الهواتف بصمت تام دون كشف أي هوية</p>
+              <p class="ttv-party-hero-sub">${
+                nightNum === 1
+                  ? "الليلة الأولى بلا إقصاء — يتم الآن تنفيذ الإجراءات السرية (المحقق / المُسكّت) عبر الهواتف بصمت تام"
+                  : "يتم الآن تنفيذ الإجراءات السرية عبر الهواتف بصمت تام دون كشف أي هوية"
+              }</p>
               <div class="ttv-party-progress-box">
                 <div class="ttv-party-progress-head">
                   <span>تقدّم إجراءات الليل</span>
@@ -3118,18 +3124,26 @@
           `;
         } else if (phase === "day_reveal" || phase === "day_discussion") {
           const outcome = (rb && rb.outcome) || "peaceful";
+          const silencedId = pub.silencedPlayerId || null;
+          const silencedName = pub.silencedPlayerName || "";
           stageBody = `
             <section class="ttv-party-hero-card is-mafia-morning is-outcome-${escapeHtml(outcome)}">
               <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "☀️")}</div>
               <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
               <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
               <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+              ${
+                silencedName
+                  ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
+                  : ""
+              }
               <div class="ttv-party-roster-chips">
                 ${aliveIds
                   .map((id) => {
                     const p = playersById.get(id);
                     if (!p) return "";
-                    return `<div class="ttv-party-pchip is-alive"><span>🟢</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                    const isSil = Boolean(silencedId && id === silencedId);
+                    return `<div class="ttv-party-pchip is-alive${isSil ? " is-silenced" : ""}"><span>${isSil ? "🤐" : "🟢"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">مُسكّت</em>` : ""}</div>`;
                   })
                   .join("")}
                 ${elimIds
@@ -3144,11 +3158,17 @@
           `;
         } else if (phase === "day_voting") {
           const pct = Math.round((votedCount / totalAlive) * 100);
+          const silencedId = pub.silencedPlayerId || null;
           stageBody = `
             <section class="ttv-party-hero-card is-voting">
               <div class="ttv-party-hero-ico">⚖️</div>
-              <h1 class="ttv-party-hero-title">التصويت النهاري — من المافيا؟</h1>
-              <p class="ttv-party-hero-sub">الأحياء فقط يصوّتون سراً من جوالاتهم لإقصاء المشتبه به أو تخطي التصويت</p>
+              ${
+                pub.isRevote
+                  ? `<div id="ttv-revote-badge" class="ttv-step-pill is-revote-pill">🔄 تصويت الإعادة (بعد الدفاع)</div>`
+                  : ""
+              }
+              <h1 class="ttv-party-hero-title">${pub.isRevote ? "تصويت الإعادة — قراركم النهائي!" : "التصويت النهاري — من المافيا؟"}</h1>
+              <p class="ttv-party-hero-sub">الأحياء فقط يصوّتون سراً من جوالاتهم لاختيار المُتّهم للانتقال لمرحلة الدفاع عن النفس</p>
               <div class="ttv-party-progress-box">
                 <div class="ttv-party-progress-head">
                   <span>عداد التصويت الحي</span>
@@ -3162,10 +3182,57 @@
                     const p = playersById.get(id);
                     if (!p) return "";
                     const ok = Boolean(votedMap[id]);
-                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                    const isSil = Boolean(silencedId && id === silencedId);
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}${isSil ? " is-silenced" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">🤐 مُسكّت</em>` : ""}</div>`;
                   })
                   .join("")}
               </div>
+            </section>
+          `;
+        } else if (phase === "day_defense") {
+          const ds = pub.defenseState || {};
+          const accused = Array.isArray(ds.accused) ? ds.accused : [];
+          const tally = Array.isArray(ds.voteTally) ? ds.voteTally : [];
+          const silencedId = pub.silencedPlayerId || null;
+          const isPaused = Boolean(ds.timerPaused);
+          const pausedClock = formatTimerClock(Number(ds.remainingSec) || 0);
+          stageBody = `
+            <section class="ttv-party-hero-card is-defense">
+              <div class="ttv-party-hero-ico">⚖️</div>
+              <div class="ttv-step-pill">⚖️ الدفاع عن النفس ${isPaused ? `• ⏸️ المؤقت متوقف (${pausedClock})` : "• استمعوا للدفاع قبل الحسم!"}</div>
+              <h1 class="ttv-party-hero-title">الدفاع عن النفس</h1>
+              <div class="ttv-defense-accused-row">
+                ${accused
+                  .map((a) => {
+                    const isSilAccused = Boolean(silencedId && a.id === silencedId);
+                    return `
+                      <div class="ttv-defense-accused-card${isSilAccused ? " is-silenced" : ""}">
+                        <span class="ttv-defense-votes-pill">🗳️ ${Number(a.votes) || 0} صوت</span>
+                        <strong>${escapeHtml(a.name)}</strong>
+                        ${isSilAccused ? `<div class="ttv-silenced-defense-note">🤐 مُسكّت — يدافع بالإشارة فقط!</div>` : ""}
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+              ${
+                tally.length > 0
+                  ? `
+                    <div class="ttv-party-tally-grid">
+                      ${tally
+                        .map(
+                          (item) => `
+                        <div class="ttv-party-tally-pill">
+                          <strong>${escapeHtml(item.targetName)}</strong>
+                          <span>${Number(item.votes) || 0} صوت</span>
+                        </div>
+                      `
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : ""
+              }
             </section>
           `;
         } else if (phase === "day_result") {

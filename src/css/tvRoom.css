@@ -2948,3 +2948,105 @@
     border-radius: 12px !important;
   }
 }
+
+/* ============================================================================
+   7) أنماط ترقية المافيا: دور المُسكّت (Silencer) + مرحلة الدفاع عن النفس (day_defense)
+   ============================================================================ */
+.ttv-viewport-shell.is-tv-party-defense {
+  background: radial-gradient(circle at 50% 14%, rgba(245, 158, 11, 0.28) 0%, #1c1917 48%, #070a14 100%) !important;
+}
+
+.ttv-silenced-banner {
+  padding: clamp(10px, 1.3vh, 16px) clamp(16px, 2vw, 28px);
+  border-radius: 16px;
+  background: rgba(244, 63, 94, 0.2);
+  border: 2px solid rgba(251, 113, 133, 0.72);
+  color: #ffe4e6;
+  font-size: clamp(0.95rem, 1.35vw, 1.48rem);
+  font-weight: 900;
+  text-align: center;
+  max-width: 92%;
+}
+
+.ttv-party-pchip.is-silenced {
+  border-color: rgba(251, 113, 133, 0.85) !important;
+  background: rgba(159, 18, 57, 0.32) !important;
+  color: #ffe4e6 !important;
+}
+
+.ttv-silenced-tag {
+  font-style: normal;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.85);
+  color: #ffffff;
+  font-size: 0.78em;
+  font-weight: 900;
+}
+
+.ttv-step-pill.is-revote-pill {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+.ttv-party-hero-card.is-defense {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: radial-gradient(circle at 50% 18%, rgba(120, 53, 15, 0.34), rgba(9, 13, 28, 0.96));
+}
+
+.ttv-defense-accused-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.6vw, 22px);
+  max-width: 94%;
+}
+
+.ttv-defense-accused-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(14px, 1.8vh, 22px) clamp(22px, 2.6vw, 38px);
+  border-radius: 22px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 32px rgba(251, 191, 36, 0.24);
+}
+
+.ttv-defense-accused-card.is-silenced {
+  border-color: #fb7185;
+  box-shadow: 0 0 32px rgba(244, 63, 94, 0.3);
+}
+
+.ttv-defense-votes-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  font-size: clamp(0.85rem, 1.1vw, 1.15rem);
+  font-weight: 800;
+}
+
+.ttv-defense-accused-card strong {
+  font-size: clamp(1.5rem, 2.6vw, 2.8rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ttv-silenced-defense-note {
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.24);
+  border: 1.5px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+  font-size: clamp(0.85rem, 1.1vw, 1.15rem);
+  font-weight: 900;
+}
+
+.tvj-defense-card.is-accused-self {
+  border-color: rgba(244, 63, 94, 0.72);
+  background: linear-gradient(155deg, rgba(136, 19, 55, 0.3), rgba(15, 23, 42, 0.96));
+}

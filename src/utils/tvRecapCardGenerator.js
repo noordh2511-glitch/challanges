@@ -321,7 +321,9 @@
         finalWinnerName = mafiaWon ? "فازت المافيا بالمدينة!" : "فاز المواطنون!";
         partyHeadline = rb.title || finalWinnerName;
         const finalRoles = Array.isArray(pgPub.finalRoles) ? pgPub.finalRoles : [];
-        const mafiaNames = finalRoles.filter((r) => r.role === "mafia").map((r) => r.name);
+        const mafiaNames = finalRoles
+          .filter((r) => r.role === "mafia" || r.role === "silencer" || r.team === "mafia")
+          .map((r) => (r.role === "silencer" ? `${r.name} (🤐)` : r.name));
         const survivorNames = finalRoles.filter((r) => r.alive).map((r) => r.name);
         awards = [
           {
