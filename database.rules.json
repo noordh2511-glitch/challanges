@@ -528,6 +528,43 @@
         ".validate": "!newData.exists() || ($code.matches(/^[A-Z0-9]{4,6}$/) && newData.child('code').isString() && newData.child('code').val() === $code && newData.child('status').isString() && (newData.child('status').val() === 'waiting' || newData.child('status').val() === 'paired' || newData.child('status').val() === 'playing' || newData.child('status').val() === 'ended') && (!newData.child('gameId').exists() || newData.child('gameId').val() === null || newData.child('gameId').val() === 'audience-challenge' || newData.child('gameId').val() === 'trivia' || newData.child('gameId').val() === 'mafia') && (!newData.child('hostName').exists() || (newData.child('hostName').isString() && newData.child('hostName').val().length <= 48)) && (!newData.child('updatedAt').exists() || newData.child('updatedAt').isNumber()))"
       }
     },
+    "tvRooms": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      ".write": false,
+      "$roomCode": {
+        ".read": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/)",
+        ".write": "auth != null && $roomCode.matches(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/) && ((!data.exists() && newData.child('meta/tvUid').val() === auth.uid) || data.child('meta/tvUid').val() === auth.uid || (data.child('meta/status').val() === 'ended' && newData.child('meta/tvUid').val() === auth.uid) || (data.child('meta/expiresAt').isNumber() && data.child('meta/expiresAt').val() < now && newData.child('meta/tvUid').val() === auth.uid) || (auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous' && !newData.exists()))",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('tvUid').val() === auth.uid) || data.child('tvUid').val() === auth.uid || data.child('hostUid').val() === auth.uid || (!data.child('hostId').exists() && newData.child('hostUid').val() === auth.uid) || (data.child('hostId').isString() && root.child('tvRooms').child($roomCode).child('players').child(data.child('hostId').val()).child('online').val() === false && newData.child('hostUid').val() === auth.uid))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['createdAt', 'expiresAt', 'status']) && newData.child('createdAt').isNumber() && newData.child('expiresAt').isNumber() && (newData.child('status').val() === 'lobby' || newData.child('status').val() === 'playing' || newData.child('status').val() === 'ended') && (!newData.child('tvMuted').exists() || newData.child('tvMuted').isBoolean()))"
+        },
+        "players": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+          "$playerId": {
+            ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['name', 'team', 'online', 'joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 32 && (newData.child('team').val() === 'A' || newData.child('team').val() === 'B') && newData.child('online').isBoolean() && newData.child('joinedAt').isNumber())"
+          }
+        },
+        "state": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)"
+        },
+        "buzzer": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid || (data.child('open').val() === true && data.child('locked').val() !== true && newData.child('open').val() === false && newData.child('locked').val() === true && newData.child('winnerId').isString() && root.child('tvRooms').child($roomCode).child('players').child(newData.child('winnerId').val()).child('uid').val() === auth.uid && !data.child('blockedPlayerIds').child(newData.child('winnerId').val()).exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['open', 'locked']) && newData.child('open').isBoolean() && newData.child('locked').isBoolean())"
+        },
+        "commands": {
+          ".read": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+          ".write": "auth != null && (root.child('tvRooms').child($roomCode).child('meta/tvUid').val() === auth.uid || root.child('tvRooms').child($roomCode).child('meta/hostUid').val() === auth.uid)",
+          "$cmdId": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['type', 'hostId', 'ts']) && newData.child('type').isString() && newData.child('ts').isNumber())"
+          }
+        }
+      }
+    },
     "admin": {
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",
       ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com'",

@@ -214,8 +214,12 @@
           }
         } catch (_ep) {}
         var isTvRoute = initialPath === "/tv" || initialPath === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(initialSearch);
+        var isTvJoinRoute = /[?&](?:join=[^&]*|mode=tv-join)(?:&|$)/i.test(initialSearch);
         if (isTvRoute) {
           document.documentElement.classList.add("is-tv-route");
+        }
+        if (isTvJoinRoute) {
+          document.documentElement.classList.add("is-tv-join-route");
         }
         var gate = document.getElementById("auth-gate-screen");
         if (gate) {
@@ -234,6 +238,8 @@
 
   <!-- جذر شاشة تطبيق التلفزيون المستقلة «تعليلة TV» (/tv أو ?mode=tv) -->
   <div id="taaleelah-tv-root" class="taaleelah-tv-root" hidden aria-hidden="true"></div>
+  <!-- جذر الانضمام وريموت المُقدّم وجرس السرعة لغرف تعليلة TV (?join=XXXX أو ?mode=tv-join) -->
+  <div id="tv-room-join-root" class="tv-room-join-root" hidden aria-hidden="true"></div>
   <!-- جذر شاشة العرض التلفزيوني للجمهور (?mode=display - Phase 4 Pack 3) -->
   <div id="tv-display-root" class="tv-display-root" hidden aria-hidden="true"></div>
   <!-- جذر ريموت المقدّم على الهاتف (?mode=remote - Phase 4 Pack 9) -->
@@ -459,16 +465,22 @@
           </div>
         </div>
 
-        <!-- شريط دعوة الشلة السريع -->
+        <!-- شريط دعوة الشلة السريع والانضمام لشاشة التلفزيون -->
         <div class="hub-invite-bar">
           <div class="hub-invite-bar-text">
             <strong>جمعتكم أحلى مع تعليلة! 🌙</strong>
             <span>9 ألعاب جماعية مباشرة من المتصفح بدون تحميل</span>
           </div>
-          <button type="button" id="btn-invite-friends" class="btn btn-primary btn-sm hub-invite-btn">
-            <span aria-hidden="true">📤</span>
-            <span>ادعُ شلتك</span>
-          </button>
+          <div class="hub-invite-bar-actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button type="button" id="btn-join-tv-room" class="btn btn-gold-outline btn-sm hub-tv-join-btn">
+              <span aria-hidden="true">📺</span>
+              <span>انضم لشاشة التلفزيون</span>
+            </button>
+            <button type="button" id="btn-invite-friends" class="btn btn-primary btn-sm hub-invite-btn">
+              <span aria-hidden="true">📤</span>
+              <span>ادعُ شلتك</span>
+            </button>
+          </div>
         </div>
 
         <!-- شبكة البطاقات المنفصلة -->

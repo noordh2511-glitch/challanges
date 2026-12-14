@@ -173,6 +173,12 @@
       this.root = null;
       this.code = "";
       this.pairUrl = "";
+      this.joinUrl = "";
+      this.tvMode = "tvRoom"; // "tvRoom" (tvRooms/{code}) | "legacySession" (tvSessions/feudRooms/rooms/mafiaRooms)
+      this.tvRoom = null;
+      this.tvRoomTransport = "firebase";
+      this._lastTvRoomBuzzTs = 0;
+      this._lastTvRoomSfxTs = 0;
       this.connected = false;
       this.loading = true;
       this.errorMessage = "";
@@ -182,7 +188,7 @@
       this.keypadBusy = false;
       this.keypadError = "";
 
-      this.soundEnabled = false;
+      this.soundEnabled = true;
       this.narratorVoiceEnabled = true;
       this._audioCtx = null;
       this._lastSfxTs = 0;
@@ -256,6 +262,7 @@
         this._stopNarratorSpeech();
         this._destroyTriviaVideoPlayer();
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
+        if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
       });
 
       this._render();
@@ -263,6 +270,43 @@
     }
 
     async _startFreshSession() {
+      const roomSync = window.TaaleelahTvRoomSync;
+      if (roomSync) {
+        if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
+        this.tvMode = "tvRoom";
+        this.session = null;
+        this.tvRoom = null;
+        this.loading = true;
+        this.errorMessage = "";
+        this.keypadOpen = false;
+        this._lastTvRoomBuzzTs = 0;
+        this._lastTvRoomSfxTs = 0;
+        this._render();
+
+        try {
+          const res = await roomSync.createTvRoom({
+            onRoomUpdate: (roomData, info) => this._handleTvRoomUpdate(roomData, info),
+            onConnectionState: (isConn) => {
+              this.connected = Boolean(isConn);
+              this._updateConnectionPillOnly();
+            }
+          });
+          this.code = res.roomCode;
+          this.joinUrl = res.joinUrl;
+          this.pairUrl = res.joinUrl;
+          this.tvRoom = res.room;
+          this.tvRoomTransport = res.transport || "firebase";
+          this.loading = false;
+          this._render();
+          return;
+        } catch (err) {
+          this.loading = false;
+          this.errorMessage = (err && err.message) || "تعذّر إنشاء غرفة تعليلة TV، يرجى المحاولة مجدداً.";
+          this._render();
+          return;
+        }
+      }
+
       const sync = window.TaaleelahTvSync;
       if (!sync || !sync.isConfigured()) {
         this.loading = false;
@@ -270,6 +314,7 @@
         this._render();
         return;
       }
+      this.tvMode = "legacySession";
       this.loading = true;
       this.errorMessage = "";
       this.keypadOpen = false;
@@ -295,6 +340,45 @@
       }
     }
 
+    _handleTvRoomUpdate(roomData, info) {
+      if (!roomData || typeof roomData !== "object") return;
+      this.tvRoom = roomData;
+      if (info && info.transport) this.tvRoomTransport = info.transport;
+
+      const meta = roomData.meta || {};
+      const st = roomData.state || {};
+      const buzzer = roomData.buzzer || {};
+
+      // مزامنة كتم/تشغيل صوت شاشة التلفزيون من ريموت المُقدّم لحظياً
+      const nextSoundEnabled = !Boolean(meta.tvMuted);
+      if (this.soundEnabled !== nextSoundEnabled) {
+        this.soundEnabled = nextSoundEnabled;
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
+          window.SeenJeemAudio.setMuted(!this.soundEnabled, false);
+        }
+      }
+
+      // تشغيل صوت الجرس على التلفزيون فقط فور تسجيل فائز جديد (إلا إذا كان الصوت مكتوماً)
+      if (buzzer.locked && buzzer.winnerId && Number(buzzer.pressedAtServer) > this._lastTvRoomBuzzTs) {
+        this._lastTvRoomBuzzTs = Number(buzzer.pressedAtServer);
+        if (!meta.tvMuted) {
+          this._playTvSfx("buzzer");
+        }
+      }
+
+      // تشغيل مؤثرات التقييم / الفوز / الكشف على التلفزيون
+      if (st.sfx && st.sfx.type && Number(st.sfx.ts) > this._lastTvRoomSfxTs) {
+        const isFirstOld = this._lastTvRoomSfxTs === 0 && Date.now() - Number(st.sfx.ts) > 4000;
+        this._lastTvRoomSfxTs = Number(st.sfx.ts);
+        if (!isFirstOld && !meta.tvMuted) {
+          this._playTvSfx(st.sfx.type);
+        }
+      }
+
+      this._render();
+      this._syncTimerLoop();
+    }
+
     async _attachToRoomCode(rawCode) {
       const sync = window.TaaleelahTvSync;
       if (!sync) return;
@@ -309,6 +393,9 @@
       this._render();
 
       try {
+        if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
+        this.tvMode = "legacySession";
+        this.tvRoom = null;
         const res = await sync.attachTvToExistingCode(clean, {
           onSessionUpdate: (doc) => this._handleSessionUpdate(doc),
           onConnectionState: (isConn) => {
@@ -409,6 +496,9 @@
 
     toggleTvSound() {
       this.soundEnabled = !this.soundEnabled;
+      if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync) {
+        window.TaaleelahTvRoomSync.setTvMutedFromTv(!this.soundEnabled).catch(() => {});
+      }
       if (this._tvVideoController && typeof this._tvVideoController.setMuted === "function") {
         this._tvVideoController.setMuted(!this.soundEnabled);
       }
@@ -827,6 +917,31 @@
 
     _syncTimerLoop() {
       this._stopTimerLoop();
+      if (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.state) {
+        const timer = this.tvRoom.state.timer;
+        if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
+        const roomSync = window.TaaleelahTvRoomSync;
+        const tickTvRoom = () => {
+          const valEl = document.getElementById("ttv-room-timer-val");
+          if (!valEl) {
+            this._timerRaf = null;
+            return;
+          }
+          const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+          const remMs = Math.max(0, Number(timer.endsAtServer) - nowServer);
+          const remSec = Math.ceil(remMs / 1000);
+          valEl.textContent = formatTimerClock(remSec);
+          valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
+          if (remMs > 0) {
+            this._timerRaf = requestAnimationFrame(tickTvRoom);
+          } else {
+            this._timerRaf = null;
+          }
+        };
+        this._timerRaf = requestAnimationFrame(tickTvRoom);
+        return;
+      }
+
       const s = this.session;
       if (!s || !s.displayState) return;
       const sc = s.displayState.screen;
@@ -1111,8 +1226,10 @@
                 : ""
             }
             ${
-              s.status === "playing" || s.status === "paired"
-                ? `<button type="button" id="ttv-btn-new-session" class="ttv-dpad-btn ttv-ghost-btn" data-tv-focusable="true" data-tv-focus-id="new-session">🔄 شاشة جديدة</button>`
+              (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.status !== "lobby") ||
+              s.status === "playing" ||
+              s.status === "paired"
+                ? `<button type="button" id="ttv-btn-new-session" class="ttv-dpad-btn ttv-ghost-btn" data-tv-focusable="true" data-tv-focus-id="new-session">🔄 غرفة جديدة</button>`
                 : ""
             }
           </div>
@@ -2317,6 +2434,251 @@
       return "";
     }
 
+    /* =========================================================
+       4) مسرح غرف «تعليلة TV» المباشرة (tvRooms/{roomCode} — 10-Foot UI)
+       ========================================================= */
+    _getTvRoomPlayersList(room) {
+      const map = (room && room.players) || {};
+      const hostId = (room && room.meta && room.meta.hostId) || "";
+      return Object.keys(map)
+        .map((id) => ({
+          id,
+          ...map[id],
+          isHost: id === hostId || Boolean(map[id] && map[id].isHost)
+        }))
+        .filter((p) => p && p.name)
+        .sort((a, b) => {
+          if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+          if ((a.online !== false) !== (b.online !== false)) return a.online !== false ? -1 : 1;
+          return (Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0);
+        });
+    }
+
+    _renderTvRoomLobbyHtml(room) {
+      const players = this._getTvRoomPlayersList(room);
+      const onlineCount = players.filter((p) => p.online !== false).length;
+      const teamNames = (room && room.state && room.state.teamNames) || {
+        A: "الفريق الأول",
+        B: "الفريق الثاني"
+      };
+      const joinUrl = this.joinUrl || (this.code ? `https://meedanplay.app/?join=${this.code}` : "");
+      const qrSvg = joinUrl ? this._getQrSvg(joinUrl, 240) : "";
+
+      return `
+        <main class="ttv-landing-stage">
+          <div class="ttv-room-lobby-grid">
+            <section class="ttv-room-code-panel">
+              <div class="ttv-step-pill">📺 انضم من جوالك بالـ QR أو الكود القصير</div>
+              <h1 class="ttv-hero-heading">امسح الرمز للانضمام والتحكم فوراً!</h1>
+
+              <div class="ttv-room-join-top">
+                <div class="ttv-room-qr-wrap">
+                  ${qrSvg || `<div class="ttv-qr-placeholder">⏳</div>`}
+                </div>
+                <div class="ttv-room-code-meta">
+                  <div class="ttv-big-code-box" aria-label="كود الغرفة ${escapeHtml(this.code)}">
+                    ${this.loading ? `<span class="ttv-code-loading">⏳ جاري توليد الكود...</span>` : formatSpacedCode(this.code)}
+                  </div>
+                  <div class="ttv-room-url-chip" title="${escapeHtml(joinUrl)}">
+                    🔗 ${escapeHtml(joinUrl || "meedanplay.app/?join=...")}
+                  </div>
+                </div>
+              </div>
+
+              ${this.errorMessage ? `<div class="ttv-error-banner">⚠️ ${escapeHtml(this.errorMessage)}</div>` : ""}
+
+              <div class="ttv-landing-actions">
+                <button
+                  type="button"
+                  id="ttv-btn-open-keypad"
+                  class="ttv-dpad-btn ttv-primary-action-btn"
+                  data-tv-focusable="true"
+                  data-tv-focus-id="open-keypad"
+                >
+                  ⌨️ أدخل كود غرفة جاهزة
+                </button>
+                <button
+                  type="button"
+                  id="ttv-btn-refresh-code"
+                  class="ttv-dpad-btn ttv-secondary-action-btn"
+                  data-tv-focusable="true"
+                  data-tv-focus-id="refresh-code"
+                >
+                  🔄 توليد كود جديد
+                </button>
+              </div>
+            </section>
+
+            <section class="ttv-room-side-panel">
+              <div class="ttv-room-players-header">
+                <h2>👥 اللاعبون المنضمّون</h2>
+                <span class="ttv-room-players-count">${onlineCount} متصل</span>
+              </div>
+
+              ${
+                players.length === 0
+                  ? `
+                    <div class="ttv-room-empty-players">
+                      <span style="font-size:2.6rem;">📱</span>
+                      <div>بانتظار انضمام اللاعبين من هواتفهم...</div>
+                      <small style="color:#fde68a;">👑 أول لاعب ينضم يحصل تلقائياً على ريموت المُقدّم الذكي</small>
+                    </div>
+                  `
+                  : `
+                    <div class="ttv-room-players-grid">
+                      ${players
+                        .map((pl) => {
+                          const isOnline = pl.online !== false;
+                          const tClass = pl.team === "B" ? "is-team-b" : "is-team-a";
+                          const tName = pl.team === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+                          return `
+                            <div class="ttv-room-player-chip ${tClass}${pl.isHost ? " is-host" : ""}${!isOnline ? " is-offline" : ""}">
+                              <span style="font-size:1.5rem;flex-shrink:0;">${pl.isHost ? "👑" : pl.team === "B" ? "🟠" : "🔵"}</span>
+                              <div style="min-width:0;flex:1 1 auto;">
+                                <div class="ttv-room-player-name">${escapeHtml(pl.name)}</div>
+                                <div class="ttv-room-player-sub">
+                                  ${escapeHtml(tName)}${pl.isHost ? " • المُقدّم" : ""}${!isOnline ? " • غير متصل" : ""}
+                                </div>
+                              </div>
+                            </div>
+                          `;
+                        })
+                        .join("")}
+                    </div>
+                  `
+              }
+
+              <div class="ttv-games-badges">
+                <span>🎮 ريموت المُقدّم الذكي</span>
+                <span>🔔 جرس السرعة المتزامن</span>
+                <span>🔄 إعادة اتصال تلقائي</span>
+              </div>
+            </section>
+          </div>
+        </main>
+      `;
+    }
+
+    _renderTvRoomPlayStageHtml(room) {
+      const st = (room && room.state) || {};
+      const buzzer = (room && room.buzzer) || {};
+      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const teamScores = st.teamScores || { A: 0, B: 0 };
+      const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
+      const roomSync = window.TaaleelahTvRoomSync;
+      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+      const remSec =
+        timer.status === "running" && Number(timer.endsAtServer) > 0
+          ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
+          : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
+
+      const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
+      const buzzerTeamName = buzzer.winnerTeam === "B" ? teamNames.B : teamNames.A;
+      const reactionMs =
+        hasWinner && Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
+          ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
+          : null;
+      const recentAward =
+        st.lastAward && Date.now() - Number(st.lastAward.ts || 0) < 9000 ? st.lastAward : null;
+
+      return `
+        <main class="ttv-room-play-stage">
+          <section class="ttv-room-scores-bar">
+            <div class="ttv-room-team-card is-team-a">
+              <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+              <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
+            </div>
+
+            <div class="ttv-room-timer-box">
+              <span>${timer.status === "paused" ? "⏸️ متوقف" : "⏱️ المؤقت"}</span>
+              <strong id="ttv-room-timer-val" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
+            </div>
+
+            <div class="ttv-room-team-card is-team-b">
+              <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+              <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
+            </div>
+          </section>
+
+          <section class="ttv-room-q-panel">
+            <div class="ttv-room-q-meta">
+              <span class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
+              <span class="ttv-room-q-badge is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
+              <span class="ttv-room-q-badge${buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
+                ${hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
+              </span>
+            </div>
+
+            ${
+              recentAward
+                ? `<div class="ttv-room-award-toast">🎉 +${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</div>`
+                : ""
+            }
+
+            <h1 class="ttv-room-q-headline">${escapeHtml(st.questionText || "استعد للسؤال...")}</h1>
+
+            ${
+              hasWinner
+                ? `
+                  <div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
+                    <span class="ttv-buzz-bell">🔔</span>
+                    <strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
+                    <span>• ${buzzer.winnerTeam === "B" ? "🟠" : "🔵"} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}</span>
+                  </div>
+                `
+                : ""
+            }
+
+            ${
+              st.showHint && st.hintText
+                ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+                : ""
+            }
+
+            ${
+              st.showAnswer && st.answerText
+                ? `
+                  <div class="ttv-room-answer-banner">
+                    <span>✅ الإجابة الصحيحة</span>
+                    <strong>${escapeHtml(st.answerText)}</strong>
+                  </div>
+                `
+                : ""
+            }
+          </section>
+        </main>
+      `;
+    }
+
+    _renderTvRoomEndedStageHtml(room) {
+      const st = (room && room.state) || {};
+      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const teamScores = st.teamScores || { A: 0, B: 0 };
+      const scoreA = Number(teamScores.A) || 0;
+      const scoreB = Number(teamScores.B) || 0;
+      const isDraw = scoreA === scoreB;
+      const winTeam = scoreA > scoreB ? "A" : "B";
+      return `
+        <main class="ttv-game-stage ttv-winner-stage">
+          <div class="ttv-winner-trophy">🏆</div>
+          <div class="ttv-phase-pill">نهاية الجولة • تعليلة TV</div>
+          <h1 class="ttv-winner-headline">
+            ${isDraw ? "🤝 تعادل رائع بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`}
+          </h1>
+          <div class="ttv-winner-scores-grid">
+            <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
+              <span>🔵 ${escapeHtml(teamNames.A)}</span>
+              <strong>${scoreA}</strong>
+            </div>
+            <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
+              <span>🟠 ${escapeHtml(teamNames.B)}</span>
+              <strong>${scoreB}</strong>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
     _render() {
       if (!this.root) return;
       const s = this.session || {};
@@ -2324,7 +2686,17 @@
       const status = s.status || "waiting";
 
       let contentHtml = "";
-      if (status === "waiting" || status === "ended" || !s.code) {
+      if (this.tvMode === "tvRoom") {
+        const room = this.tvRoom || { meta: { status: "lobby" }, players: {}, state: {}, buzzer: {} };
+        const roomStatus = (room.meta && room.meta.status) || "lobby";
+        if (roomStatus === "playing") {
+          contentHtml = this._renderTvRoomPlayStageHtml(room);
+        } else if (roomStatus === "ended") {
+          contentHtml = this._renderTvRoomEndedStageHtml(room);
+        } else {
+          contentHtml = this._renderTvRoomLobbyHtml(room);
+        }
+      } else if (status === "waiting" || status === "ended" || !s.code) {
         contentHtml = this._renderLandingHtml();
       } else if (ds.screen === "lobby" || !s.gameId) {
         contentHtml = this._renderPairedLobbyHtml(s);

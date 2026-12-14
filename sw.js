@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.6";
+const CACHE_VERSION = "seen-jeem-v6.0.7";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -30,6 +30,7 @@ const APP_SHELL_URLS = [
   "./src/css/styles.css",
   "./src/css/editorial.css",
   "./src/css/adminStudio.css",
+  "./src/css/tvRoom.css",
   "./src/data/questions.js",
   "./src/data/extra-questions.js",
   "./src/data/crowd-packs/daily_life.js",
@@ -76,6 +77,7 @@ const APP_SHELL_URLS = [
   "./src/utils/quizRaceSync.js",
   "./src/utils/familyFeudSync.js",
   "./src/utils/tvSessionSync.js",
+  "./src/utils/tvRoomSync.js",
   "./src/utils/categoryThemes.js",
   "./src/utils/categoryBrowser.js",
   "./src/utils/backupManager.js",
@@ -98,6 +100,7 @@ const APP_SHELL_URLS = [
   "./src/js/confetti.js",
   "./src/js/displayView.js",
   "./src/js/taaleelahTvView.js",
+  "./src/js/tvRoomJoinView.js",
   "./src/js/remoteHostView.js",
   "./src/js/playerView.js",
   "./src/js/baraSalfaMode.js",

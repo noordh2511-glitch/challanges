@@ -72,7 +72,14 @@
   }
 
   var BUNDLES = {
-    "companion:tv": { scripts: ["src/js/taaleelahTvView.js"] },
+    "companion:tv": {
+      styles: ["src/css/tvRoom.css"],
+      scripts: ["src/utils/tvRoomSync.js", "src/js/taaleelahTvView.js"]
+    },
+    "companion:tv-join": {
+      styles: ["src/css/tvRoom.css"],
+      scripts: ["src/utils/tvRoomSync.js", "src/js/tvRoomJoinView.js"]
+    },
     "companion:display": { scripts: ["src/js/displayView.js"] },
     "companion:remote": { scripts: ["src/js/remoteHostView.js"] },
     "companion:player": { scripts: ["src/js/playerView.js"] },

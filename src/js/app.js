@@ -18917,13 +18917,17 @@
 
   function resolveInitialUrlMode() {
     let rawMode = "";
+    let hasJoinParam = false;
     try {
       const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
       if (pathStr === "/tv" || pathStr === "/tv/") return "tv";
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
-      rawMode = String(new URLSearchParams(searchStr).get("mode") || "").trim().toLowerCase();
+      const sp = new URLSearchParams(searchStr);
+      rawMode = String(sp.get("mode") || "").trim().toLowerCase();
+      hasJoinParam = sp.has("join");
     } catch (_err) {}
     if (rawMode === "tv") return "tv";
+    if (rawMode === "tv-join" || hasJoinParam) return "tv-join";
     if (rawMode === "ff-buzzer" || rawMode === "feud-player") return "feud-player";
     if (rawMode === "ff-host" || rawMode === "feud-host") return "feud-host";
     if (realtimeUtils && typeof realtimeUtils.getUrlMode === "function") {
@@ -18972,6 +18976,10 @@
 
     if (urlMode === "tv") {
       runCompanionBundle("companion:tv", () => window.TaaleelahTvView);
+      return;
+    }
+    if (urlMode === "tv-join") {
+      runCompanionBundle("companion:tv-join", () => window.TaaleelahTvJoinView, { standalone: true });
       return;
     }
     if (urlMode === "display") {
@@ -19403,6 +19411,22 @@
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
+    bindModalTrigger("btn-join-tv-room", () => {
+      const openJoin = () => {
+        if (window.TaaleelahTvJoinView && typeof window.TaaleelahTvJoinView.open === "function") {
+          window.TaaleelahTvJoinView.open({ standalone: false });
+        }
+      };
+      if (window.TaaleelahTvJoinView) {
+        openJoin();
+        return;
+      }
+      if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+        window.TaaleelahLazyLoader.ensureBundle("companion:tv-join").then(openJoin).catch(() => {
+          showToast("تعذّر تحميل واجهة الانضمام للتلفزيون — حاول مرة أخرى", "warning");
+        });
+      }
+    });
 
     const mobileNavEl = document.getElementById("mobile-bottom-nav");
     if (mobileNavEl) {
