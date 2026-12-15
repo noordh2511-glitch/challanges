@@ -2296,6 +2296,15 @@
         <div class="admin-ws-header-actions">
           <button
             type="button"
+            id="btn-admin-ws-open-play-sim"
+            class="btn btn-steal-win btn-xs"
+            hidden
+            title="فتح محاكي تعليلة TV المتكامل (أدمن فقط)"
+          >
+            🧪 محاكي اللعب
+          </button>
+          <button
+            type="button"
             id="btn-admin-sync-sheets"
             class="btn btn-primary btn-xs admin-ws-icon-btn"
             aria-label="تحديث الأسئلة"
@@ -2381,6 +2390,18 @@
           >
             <span aria-hidden="true">🎛️</span>
             <span>التحكم والمراقبة</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="play-simulator"
+            aria-selected="false"
+            id="admin-tab-btn-play-simulator"
+            hidden
+          >
+            <span aria-hidden="true">🧪</span>
+            <span>محاكي اللعب</span>
           </button>
           <button
             type="button"
@@ -2609,6 +2630,20 @@
           <!-- 6) التحكم والمراقبة وصحة الصور -->
           <div class="admin-ws-panel" data-admin-panel="controls" role="tabpanel" aria-labelledby="admin-tab-btn-controls" hidden>
             <div id="admin-ws-platform-controls-slot" class="admin-ws-slot" aria-label="المراقب الحي ومفاتيح التحكم والبنر وصحة الصور"></div>
+          </div>
+
+          <div class="admin-ws-panel" data-admin-panel="play-simulator" role="tabpanel" aria-labelledby="admin-tab-btn-play-simulator" hidden>
+            <div class="admin-action-banner is-sync-banner" style="margin-bottom:14px;">
+              <div>
+                <strong>🧪 محاكي لعب «تعليلة TV» المتكامل (أدمن فقط — جوال ولابتوب)</strong>
+                <p class="platform-muted-note" style="margin:6px 0 0;">
+                  ينشئ غرفة محاكاة حية بضغطة واحدة مع ريموت المُقدّم + 6 لاعبين وهميين + 2 جمهور وهمي وتشغيل تلقائي للبوتات بدون الحاجة لجهاز ثانٍ أو مسح QR.
+                </p>
+              </div>
+              <button type="button" id="btn-admin-ws-launch-sim-panel" class="btn btn-steal-win btn-sm">
+                🚀 تشغيل غرفة محاكاة مع 6 بوتات فوراً
+              </button>
+            </div>
           </div>
 
           <!-- 7) الاستيراد والتصدير -->

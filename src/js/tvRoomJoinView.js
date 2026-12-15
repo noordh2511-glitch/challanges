@@ -108,29 +108,54 @@
 
     _isCurrentUserAdmin() {
       try {
-        return Boolean(
+        if (
           window.SeenJeemAdminConfig &&
-            typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
-            window.SeenJeemAdminConfig.isCurrentUserAdmin()
-        );
-      } catch (_e) {
-        return false;
-      }
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return true;
+        }
+        if (
+          window.parent &&
+          window.parent !== window &&
+          window.parent.SeenJeemAdminConfig &&
+          typeof window.parent.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.parent.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return true;
+        }
+      } catch (_e) {}
+      return false;
     }
 
-    async _toggleAdminSimulator() {
+    async _toggleAdminSimulator(btnEl = null) {
       if (!this._isCurrentUserAdmin()) return false;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.dataset.prevLabel = btnEl.textContent || "";
+        btnEl.textContent = "⏳...";
+      }
       try {
         if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
           await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
         }
         if (window.TaaleelahTvSimulator && this._isCurrentUserAdmin()) {
-          return window.TaaleelahTvSimulator.toggle();
+          const opened = await window.TaaleelahTvSimulator.toggle();
+          return opened;
         }
+        this.errorMsg = "تعذّر تهيئة محاكي الأدمن — يرجى تحديث الصفحة والمحاولة مجدداً.";
+        this._render(true);
       } catch (err) {
         try {
           console.warn("[TaaleelahTvJoinView] failed to load admin simulator:", err);
         } catch (_e) {}
+        this.errorMsg = "تعذّر تحميل محاكي الأدمن، يرجى التحقق من الاتصال.";
+        this._render(true);
+      } finally {
+        if (btnEl && btnEl.isConnected) {
+          btnEl.disabled = false;
+          if (btnEl.dataset.prevLabel) btnEl.textContent = btnEl.dataset.prevLabel;
+        }
       }
       return false;
     }
@@ -180,9 +205,14 @@
       this.root.setAttribute("aria-hidden", "false");
 
       if (window.SeenJeemCloudSync) {
+        this._lastKnownAdminFlag = this._isCurrentUserAdmin();
         if (typeof window.SeenJeemCloudSync.onChange === "function" && !this._adminAuthUnsub) {
           this._adminAuthUnsub = window.SeenJeemCloudSync.onChange(() => {
-            if (this.isOpenFlag) this._render(true);
+            const nowAdmin = this._isCurrentUserAdmin();
+            if (nowAdmin !== this._lastKnownAdminFlag) {
+              this._lastKnownAdminFlag = nowAdmin;
+              if (this.isOpenFlag) this._render(true);
+            }
           });
         }
         if (typeof window.SeenJeemCloudSync.init === "function") {
@@ -192,23 +222,44 @@
         }
       }
 
-      // استخراج كود ?join= من الرابط أو من الخيارات
+      // استخراج كود ?join= وخيارات التضمين في محاكي الأدمن (simEmbed / simAutoHost)
       let urlCode = "";
+      let isSimEmbed = false;
+      let isSimAutoHost = false;
       try {
         const sp = new URLSearchParams(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
         urlCode = sync.normalizeRoomCode(opts.prefillCode || sp.get("join") || sp.get("room") || "");
+        isSimEmbed = sp.get("simEmbed") === "1";
+        isSimAutoHost = sp.get("simAutoHost") === "1";
       } catch (_e) {}
 
-      const saved = sync.loadPlayerSession();
+      this._simEmbedMode = Boolean(isSimEmbed && this._isCurrentUserAdmin());
+      if (this._simEmbedMode) {
+        document.body.classList.add("is-tv-sim-embed");
+      }
+
+      const saved = this._simEmbedMode ? null : sync.loadPlayerSession();
       this.formCode = urlCode || (saved && saved.roomCode) || "";
-      this.formName = (saved && saved.name) || this._getDefaultPlayerName();
+      this.formName = (saved && saved.name) || this._getDefaultPlayerName() || (this._simEmbedMode ? "المُقدّم" : "");
       this.formRole = (saved && saved.role === "audience") ? "audience" : "player";
       this.formTeam = this.formRole === "audience" ? "audience" : (saved && saved.team === "B" ? "B" : "A");
 
       this._render(true);
 
+      // الانضمام الفوري كمُقدّم عند الفتح من داخل محاكي لوحة الإدارة (خاص بالأدمن فقط)
+      if (this._simEmbedMode && isSimAutoHost && urlCode && !this.joined) {
+        this._executeJoin({
+          roomCode: urlCode,
+          name: this.formName || "المُقدّم",
+          team: "A",
+          role: "player"
+        });
+        return;
+      }
+
       // Auto-Reconnect تلقائي عند وجود جلسة محفوظة مطابقة (أو عند تحديث الصفحة داخل الغرفة)
       const shouldAutoReconnect =
+        !this._simEmbedMode &&
         Boolean(saved && saved.roomCode && saved.playerId && saved.name) &&
         (!urlCode || urlCode === saved.roomCode);
 
@@ -331,13 +382,24 @@
               ? "👑 تم تعيينك كمُقدّم الغرفة تلقائياً!"
               : `✅ انضممت إلى الغرفة ${res.roomCode}!`;
 
-        // تحديث الرابط إلى ?join=XXXX ليحافظ على Auto-Reconnect عند عمل Refresh
+        // تحديث الرابط إلى ?join=XXXX ليحافظ على Auto-Reconnect عند عمل Refresh (إلا في وضع التضمين)
         try {
-          if (this.standaloneMode && window.history && typeof window.history.replaceState === "function") {
+          if (!this._simEmbedMode && this.standaloneMode && window.history && typeof window.history.replaceState === "function") {
             const url = new URL(window.location.href);
             url.searchParams.set("join", res.roomCode);
             url.searchParams.delete("mode");
             window.history.replaceState({}, "", url.toString());
+          }
+          if (this._simEmbedMode && window.parent && window.parent !== window) {
+            window.parent.postMessage(
+              {
+                type: "TAALEELAH_REMOTE_SIM_READY",
+                roomCode: res.roomCode,
+                playerId: res.playerId,
+                isHost: Boolean(res.isHost)
+              },
+              window.location.origin
+            );
           }
         } catch (_e) {}
 
@@ -1932,7 +1994,7 @@
             </div>
             <div class="tvj-topbar-actions">
               ${
-                this._isCurrentUserAdmin()
+                this._isCurrentUserAdmin() && !this._simEmbedMode
                   ? `<button type="button" id="tvj-btn-open-sim" class="tvj-btn tvj-btn-admin-sim tvj-btn-compact">🧪 محاكي (أدمن)</button>`
                   : ""
               }
@@ -2690,7 +2752,7 @@
       const openSimBtn = document.getElementById("tvj-btn-open-sim");
       if (openSimBtn) {
         openSimBtn.addEventListener("click", () => {
-          this._toggleAdminSimulator();
+          this._toggleAdminSimulator(openSimBtn);
         });
       }
 

@@ -67,12 +67,24 @@
 
   function isAdminAuthorized() {
     try {
-      return Boolean(
-        typeof window !== "undefined" &&
-          window.SeenJeemAdminConfig &&
-          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
-          window.SeenJeemAdminConfig.isCurrentUserAdmin()
-      );
+      if (typeof window === "undefined") return false;
+      if (
+        window.SeenJeemAdminConfig &&
+        typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+        window.SeenJeemAdminConfig.isCurrentUserAdmin()
+      ) {
+        return true;
+      }
+      if (
+        window.parent &&
+        window.parent !== window &&
+        window.parent.SeenJeemAdminConfig &&
+        typeof window.parent.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+        window.parent.SeenJeemAdminConfig.isCurrentUserAdmin()
+      ) {
+        return true;
+      }
+      return false;
     } catch (_err) {
       return false;
     }
@@ -81,6 +93,8 @@
   class TaaleelahTvAdminSimulator {
     constructor() {
       this._open = false;
+      this._headless = false;
+      this._headlessListeners = new Set();
       this._collapsed = false;
       this._rootEl = null;
       this._roomUnsub = null;
@@ -131,6 +145,42 @@
       this._render(true);
     }
 
+    async attachHeadless({ onChange = null } = {}) {
+      if (!isAdminAuthorized()) return false;
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync) return false;
+      this._open = true;
+      this._headless = true;
+      if (typeof onChange === "function") this._headlessListeners.add(onChange);
+      if (typeof sync.enableAdminSimulatorHostMode === "function") {
+        await sync.enableAdminSimulatorHostMode({ claimHostUid: sync._role === "tv" });
+      }
+      this._room = sync._lastRoomData || null;
+      if (!this._roomUnsub && typeof sync.onSimRoomUpdate === "function") {
+        this._roomUnsub = sync.onSimRoomUpdate((snapshot) => {
+          if (!isAdminAuthorized()) {
+            this.close();
+            return;
+          }
+          this._room = snapshot;
+          this._onRoomSnapshotChanged(snapshot);
+        });
+      }
+      this._syncSecretsIfNeeded(this._room).catch(() => {});
+      this._scheduleAutoBotsIfNeeded(this._room);
+      this._emitHeadlessChange();
+      return true;
+    }
+
+    _emitHeadlessChange() {
+      if (this._headlessListeners.size === 0) return;
+      this._headlessListeners.forEach((cb) => {
+        try {
+          cb();
+        } catch (_e) {}
+      });
+    }
+
     async open() {
       if (!isAdminAuthorized()) {
         this.close();
@@ -140,6 +190,7 @@
       if (!sync) return false;
 
       this._open = true;
+      this._headless = false;
       this._collapsed = false;
 
       if (typeof sync.enableAdminSimulatorHostMode === "function") {
@@ -179,6 +230,8 @@
 
     close() {
       this._open = false;
+      this._headless = false;
+      this._headlessListeners.clear();
       this._autoPlay = false;
       this._clearAllBotTimers();
       if (this._roomUnsub) {
@@ -771,6 +824,10 @@
       const bots = this._getBotPlayers(room);
       if (bots.length === 0) return;
       const botIdSet = new Set(bots.map((b) => b.id));
+      // في محاكي لوحة الإدارة المتكامل: نضمّ معرّف المُقدّم للعب التلقائي الاحتياطي أيضاً حتى لا تتوقف جولة الليل إذا كان الأدمن يراقب شاشة التلفزيون
+      const sync = window.TaaleelahTvRoomSync;
+      const selfHostId = this._headless && sync && typeof sync.getPlayerId === "function" ? sync.getPlayerId() : "";
+      if (selfHostId) botIdSet.add(selfHostId);
       const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : [];
       const aliveBotIds = aliveIds.filter((id) => botIdSet.has(id));
       const roundId = pub.roundId;
@@ -1438,6 +1495,10 @@
 
     _render(force = false) {
       if (!this._open || !isAdminAuthorized()) return;
+      if (this._headless) {
+        this._emitHeadlessChange();
+        return;
+      }
       const el = this._ensureDrawerEl();
       if (!el) return;
 
@@ -1648,6 +1709,773 @@
         shield.addEventListener("click", () => {
           this._previewPeeking = !this._previewPeeking;
           this._render(true);
+        });
+      }
+    }
+
+    /* =========================================================================
+       7) بيئة «محاكي تعليلة TV المتكامل» مباشرة داخل لوحة الإدارة (Desktop + Mobile)
+       ========================================================================= */
+    _ensureWorkspaceStyles() {
+      if (document.getElementById("tv-admin-sim-workspace-style")) return;
+      const style = document.createElement("style");
+      style.id = "tv-admin-sim-workspace-style";
+      style.textContent = `
+        .tv-ws-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483000;
+          display: flex;
+          flex-direction: column;
+          background: linear-gradient(165deg, #040817 0%, #0b132b 55%, #050a18 100%);
+          color: #f8fafc;
+          font-family: "Cairo", system-ui, -apple-system, sans-serif;
+          direction: rtl;
+          overflow: hidden;
+          box-sizing: border-box;
+        }
+        .tv-ws-overlay *, .tv-ws-overlay *::before, .tv-ws-overlay *::after {
+          box-sizing: border-box;
+        }
+        .tv-ws-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+          background: rgba(9, 14, 30, 0.96);
+          border-bottom: 1.5px solid rgba(56, 189, 248, 0.36);
+          flex-shrink: 0;
+          flex-wrap: wrap;
+        }
+        .tv-ws-brand {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          flex-wrap: wrap;
+        }
+        .tv-ws-brand strong {
+          font-size: 0.96rem;
+          font-weight: 900;
+          color: #fef08a;
+          white-space: nowrap;
+        }
+        .tv-ws-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.88);
+          border: 1px solid rgba(148, 163, 184, 0.32);
+          color: #e2e8f0;
+          font-size: 0.76rem;
+          font-weight: 800;
+          white-space: nowrap;
+        }
+        .tv-ws-pill.is-gold {
+          border-color: rgba(251, 191, 36, 0.6);
+          color: #fde68a;
+        }
+        .tv-ws-pill.is-live {
+          border-color: rgba(52, 211, 153, 0.6);
+          color: #a7f3d0;
+        }
+        .tv-ws-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+        .tv-ws-hbtn {
+          min-height: 36px;
+          padding: 5px 10px;
+          border-radius: 10px;
+          border: 1px solid rgba(148, 163, 184, 0.34);
+          background: rgba(30, 41, 59, 0.9);
+          color: #f8fafc;
+          font-family: inherit;
+          font-size: 0.78rem;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .tv-ws-hbtn.is-audio {
+          background: rgba(217, 119, 6, 0.28);
+          border-color: rgba(251, 191, 36, 0.65);
+          color: #fef08a;
+        }
+        .tv-ws-hbtn.is-primary {
+          background: linear-gradient(135deg, #059669, #10b981);
+          border-color: rgba(52, 211, 153, 0.7);
+        }
+        .tv-ws-hbtn.is-close {
+          background: rgba(127, 29, 29, 0.45);
+          border-color: rgba(248, 113, 113, 0.55);
+          color: #fecaca;
+        }
+        .tv-ws-tabs {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+          padding: 8px 10px;
+          background: rgba(10, 17, 36, 0.94);
+          border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+          flex-shrink: 0;
+        }
+        .tv-ws-tab {
+          min-height: 44px;
+          padding: 6px 8px;
+          border-radius: 12px;
+          border: 1.5px solid rgba(148, 163, 184, 0.26);
+          background: rgba(15, 23, 42, 0.75);
+          color: #cbd5e1;
+          font-family: inherit;
+          font-size: 0.84rem;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .tv-ws-tab.is-active {
+          background: linear-gradient(135deg, rgba(14, 116, 144, 0.48), rgba(109, 40, 217, 0.48));
+          border-color: rgba(56, 189, 248, 0.85);
+          color: #ffffff;
+          box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+        }
+        .tv-ws-stage {
+          position: relative;
+          flex: 1 1 auto;
+          min-height: 0;
+          width: 100%;
+          overflow: hidden;
+        }
+        .tv-ws-pane {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          background: #040817;
+          visibility: hidden;
+          pointer-events: none;
+          z-index: 1;
+        }
+        .tv-ws-pane.is-active {
+          visibility: visible;
+          pointer-events: auto;
+          z-index: 3;
+        }
+        .tv-ws-iframe {
+          width: 100%;
+          height: 100%;
+          border: 0;
+          display: block;
+          background: #040817;
+        }
+        .tv-ws-loading-box {
+          margin: auto;
+          padding: 20px;
+          text-align: center;
+          color: #cbd5e1;
+          font-weight: 800;
+          font-size: 0.95rem;
+        }
+        .tv-ws-bots-scroll {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overflow-x: hidden;
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          max-width: 640px;
+          width: 100%;
+          margin: 0 auto;
+        }
+        .tv-ws-side-tabs-desktop {
+          display: none;
+        }
+        @media (min-width: 1024px) {
+          .tv-ws-tabs {
+            display: none;
+          }
+          .tv-ws-stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.9fr);
+            gap: 10px;
+            padding: 10px;
+          }
+          .tv-ws-pane-tv {
+            position: relative;
+            inset: auto;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            z-index: 2 !important;
+            border-radius: 16px;
+            border: 1.5px solid rgba(251, 191, 36, 0.35);
+            overflow: hidden;
+          }
+          .tv-ws-right-dock {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border-radius: 16px;
+            border: 1.5px solid rgba(56, 189, 248, 0.38);
+            background: rgba(9, 14, 30, 0.92);
+            overflow: hidden;
+          }
+          .tv-ws-side-tabs-desktop {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            padding: 8px;
+            background: rgba(15, 23, 42, 0.9);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            flex-shrink: 0;
+          }
+          .tv-ws-dock-stack {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+          }
+        }
+        @media (max-width: 1023px) {
+          .tv-ws-right-dock {
+            position: absolute;
+            inset: 0;
+            display: block;
+          }
+          .tv-ws-dock-stack {
+            position: absolute;
+            inset: 0;
+          }
+        }
+        .tv-ws-card {
+          padding: 11px 12px;
+          border-radius: 14px;
+          background: rgba(15, 23, 42, 0.78);
+          border: 1px solid rgba(148, 163, 184, 0.22);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .tv-ws-card-title {
+          font-size: 0.86rem;
+          font-weight: 900;
+          color: #fde68a;
+        }
+        .tv-ws-g2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .tv-ws-g3 {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .tv-ws-btn {
+          min-height: 44px;
+          padding: 8px 10px;
+          border-radius: 12px;
+          border: 1px solid rgba(148, 163, 184, 0.3);
+          background: rgba(30, 41, 59, 0.92);
+          color: #f8fafc;
+          font-family: inherit;
+          font-size: 0.84rem;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .tv-ws-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .tv-ws-btn.is-primary { background: linear-gradient(135deg, #2563eb, #4f46e5); border-color: rgba(129, 140, 248, 0.75); }
+        .tv-ws-btn.is-success { background: linear-gradient(135deg, #059669, #10b981); border-color: rgba(52, 211, 153, 0.75); }
+        .tv-ws-btn.is-amber { background: linear-gradient(135deg, #b45309, #d97706); border-color: rgba(251, 191, 36, 0.75); }
+        .tv-ws-btn.is-purple { background: linear-gradient(135deg, #7e22ce, #a855f7); border-color: rgba(216, 180, 254, 0.7); }
+        .tv-ws-btn.is-danger { background: rgba(127, 29, 29, 0.38); border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
+        .tv-ws-select {
+          width: 100%;
+          min-height: 44px;
+          padding: 8px 12px;
+          border-radius: 12px;
+          border: 1px solid rgba(148, 163, 184, 0.36);
+          background: rgba(2, 6, 23, 0.88);
+          color: #f8fafc;
+          font-family: inherit;
+          font-size: 0.88rem;
+          font-weight: 700;
+        }
+        .tv-ws-shield {
+          padding: 14px 12px;
+          border-radius: 14px;
+          border: 1.5px solid rgba(251, 191, 36, 0.52);
+          background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+          text-align: center;
+          cursor: pointer;
+          user-select: none;
+        }
+        .tv-ws-shield.is-open {
+          border-color: rgba(52, 211, 153, 0.75);
+          background: linear-gradient(145deg, rgba(6, 78, 59, 0.6), rgba(15, 23, 42, 0.96));
+        }
+        .tv-ws-toast {
+          padding: 9px 12px;
+          border-radius: 12px;
+          font-size: 0.82rem;
+          font-weight: 800;
+          background: rgba(6, 78, 59, 0.65);
+          border: 1px solid rgba(52, 211, 153, 0.55);
+          color: #d1fae5;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    openAdminWorkspace({ autoProvision = true, botCount = 6, audienceCount = 2 } = {}) {
+      if (!isAdminAuthorized()) return false;
+      this.closeAdminWorkspace();
+      this._ensureWorkspaceStyles();
+
+      const parentSp = new URLSearchParams(window.location.search || "");
+      const localSuffix = parentSp.get("tvLocal") === "1" ? "&tvLocal=1" : "";
+
+      this._ws = {
+        open: true,
+        roomCode: "",
+        mobileTab: "remote", // "tv" | "remote" | "bots"
+        desktopSideTab: "remote", // "remote" | "bots"
+        autoProvision: Boolean(autoProvision),
+        provisioned: false,
+        botCount: Math.max(4, Math.min(8, Number(botCount) || 6)),
+        audienceCount: Math.max(0, Math.min(4, Number(audienceCount) || 2)),
+        localSuffix,
+        statusText: "⏳ جاري إنشاء غرفة المحاكاة وتجهيز البوتات...",
+        previewPlayerId: "__none__",
+        previewPeeking: false,
+        remoteSim: null,
+        tvIframe: null,
+        remoteIframe: null,
+        el: null,
+        msgHandler: null,
+        pollTimer: null
+      };
+
+      const root = document.createElement("div");
+      root.id = "tv-admin-sim-workspace";
+      root.className = "tv-ws-overlay";
+      root.setAttribute("role", "dialog");
+      root.setAttribute("aria-modal", "true");
+      root.setAttribute("aria-label", "محاكي تعليلة TV المتكامل للأدمن");
+
+      root.innerHTML = `
+        <header class="tv-ws-header">
+          <div class="tv-ws-brand">
+            <strong>🧪 محاكي تعليلة TV</strong>
+            <span id="tv-ws-code-pill" class="tv-ws-pill is-gold">📺 جاري الإنشاء...</span>
+            <span id="tv-ws-count-pill" class="tv-ws-pill is-live">👥 0 لاعبين</span>
+          </div>
+          <div class="tv-ws-actions">
+            <button type="button" id="tv-ws-btn-unlock-audio" class="tv-ws-hbtn is-audio">🔊 تفعيل الصوت</button>
+            <button type="button" id="tv-ws-btn-fresh-room" class="tv-ws-hbtn is-primary">🚀 غرفة جديدة (6 بوتات)</button>
+            <button type="button" id="tv-ws-btn-close" class="tv-ws-hbtn is-close">✕ إغلاق</button>
+          </div>
+        </header>
+
+        <nav class="tv-ws-tabs" role="tablist" aria-label="أقسام محاكي الجوال">
+          <button type="button" id="tv-ws-tab-tv" class="tv-ws-tab" data-ws-mobile-tab="tv">📺 التلفزيون</button>
+          <button type="button" id="tv-ws-tab-remote" class="tv-ws-tab is-active" data-ws-mobile-tab="remote">🎮 الريموت</button>
+          <button type="button" id="tv-ws-tab-bots" class="tv-ws-tab" data-ws-mobile-tab="bots">🤖 البوتات</button>
+        </nav>
+
+        <div class="tv-ws-stage">
+          <section id="tv-ws-pane-tv" class="tv-ws-pane tv-ws-pane-tv">
+            <iframe
+              id="tv-ws-iframe-tv"
+              class="tv-ws-iframe"
+              title="شاشة تعليلة TV الحية"
+              allow="autoplay"
+              src="${window.location.origin}/?mode=tv&simEmbed=1${localSuffix}"
+            ></iframe>
+          </section>
+
+          <div class="tv-ws-right-dock">
+            <div class="tv-ws-side-tabs-desktop" role="tablist" aria-label="أقسام التحكم">
+              <button type="button" id="tv-ws-dtab-remote" class="tv-ws-tab is-active" data-ws-desktop-tab="remote">🎮 ريموت المُقدّم</button>
+              <button type="button" id="tv-ws-dtab-bots" class="tv-ws-tab" data-ws-desktop-tab="bots">🤖 البوتات والمعاينة</button>
+            </div>
+            <div class="tv-ws-dock-stack">
+              <section id="tv-ws-pane-remote" class="tv-ws-pane is-active">
+                <div id="tv-ws-remote-loading" class="tv-ws-loading-box">⏳ جاري تجهيز ريموت المُقدّم وربطه بالغرفة...</div>
+              </section>
+              <section id="tv-ws-pane-bots" class="tv-ws-pane">
+                <div id="tv-ws-bots-mount" class="tv-ws-bots-scroll"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(root);
+      this._ws.el = root;
+      this._ws.tvIframe = root.querySelector("#tv-ws-iframe-tv");
+
+      this._bindWorkspaceChromeEvents();
+      this._applyWorkspaceTabClasses();
+      this._renderWorkspaceBotsPanel();
+
+      this._ws.msgHandler = (ev) => {
+        if (!this._ws || !this._ws.open) return;
+        if (ev.origin !== window.location.origin) return;
+        const data = ev.data;
+        if (!data || typeof data !== "object") return;
+
+        if (data.type === "TAALEELAH_TV_SIM_ROOM_READY" && data.roomCode) {
+          this._onWorkspaceTvRoomReady(String(data.roomCode));
+        } else if (data.type === "TAALEELAH_REMOTE_SIM_READY" && data.roomCode) {
+          this._onWorkspaceRemoteReady(String(data.roomCode));
+        }
+      };
+      window.addEventListener("message", this._ws.msgHandler);
+      this._ws.resizeHandler = () => this._applyWorkspaceTabClasses();
+      window.addEventListener("resize", this._ws.resizeHandler);
+
+      // تحديث دوري خفيف لعداد الغرفة وحالة البوتات في الهيدر
+      this._ws.pollTimer = setInterval(() => {
+        if (!this._ws || !this._ws.open) return;
+        this._updateWorkspaceHeaderBadges();
+      }, 900);
+
+      return true;
+    }
+
+    closeAdminWorkspace() {
+      if (!this._ws) return;
+      this._ws.open = false;
+      if (this._ws.msgHandler) {
+        window.removeEventListener("message", this._ws.msgHandler);
+      }
+      if (this._ws.resizeHandler) {
+        window.removeEventListener("resize", this._ws.resizeHandler);
+      }
+      if (this._ws.pollTimer) {
+        clearInterval(this._ws.pollTimer);
+      }
+      try {
+        if (this._ws.remoteSim && typeof this._ws.remoteSim.close === "function") {
+          this._ws.remoteSim.close();
+        }
+      } catch (_e) {}
+      if (this._ws.el && this._ws.el.parentNode) {
+        this._ws.el.parentNode.removeChild(this._ws.el);
+      }
+      this._ws = null;
+    }
+
+    _onWorkspaceTvRoomReady(roomCode) {
+      if (!this._ws || !this._ws.open || !roomCode) return;
+      if (this._ws.roomCode === roomCode && this._ws.remoteIframe) return;
+      this._ws.roomCode = roomCode;
+      this._ws.statusText = `📺 الغرفة ${roomCode} جاهزة — جاري انضمام المُقدّم والبوتات...`;
+
+      const codePill = this._ws.el && this._ws.el.querySelector("#tv-ws-code-pill");
+      if (codePill) codePill.textContent = `📺 الغرفة: ${roomCode}`;
+
+      const remotePane = this._ws.el && this._ws.el.querySelector("#tv-ws-pane-remote");
+      if (remotePane) {
+        remotePane.innerHTML = `
+          <iframe
+            id="tv-ws-iframe-remote"
+            class="tv-ws-iframe"
+            title="ريموت المُقدّم الحي"
+            src="${window.location.origin}/?join=${encodeURIComponent(roomCode)}&simEmbed=1&simAutoHost=1${this._ws.localSuffix}"
+          ></iframe>
+        `;
+        this._ws.remoteIframe = remotePane.querySelector("#tv-ws-iframe-remote");
+      }
+      this._renderWorkspaceBotsPanel();
+    }
+
+    async _onWorkspaceRemoteReady(roomCode) {
+      if (!this._ws || !this._ws.open) return;
+      if (this._ws.roomCode && roomCode !== this._ws.roomCode) return;
+      const remoteWin = this._ws.remoteIframe && this._ws.remoteIframe.contentWindow;
+      if (!remoteWin) return;
+
+      try {
+        if (remoteWin.TaaleelahLazyLoader && typeof remoteWin.TaaleelahLazyLoader.ensureBundle === "function") {
+          await remoteWin.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+        }
+        const remoteSim = remoteWin.TaaleelahTvSimulator;
+        if (!remoteSim) return;
+        this._ws.remoteSim = remoteSim;
+
+        await remoteSim.attachHeadless({
+          onChange: () => {
+            if (!this._ws || !this._ws.open) return;
+            this._updateWorkspaceHeaderBadges();
+            this._renderWorkspaceBotsPanel();
+          }
+        });
+
+        if (this._ws.autoProvision && !this._ws.provisioned) {
+          this._ws.provisioned = true;
+          await remoteSim.addBots({ count: this._ws.botCount, role: "player" });
+          if (this._ws.audienceCount > 0) {
+            await remoteSim.addBots({ count: this._ws.audienceCount, role: "audience" });
+          }
+          remoteSim.setAutoPlay(true);
+          this._ws.statusText = `✅ الغرفة ${roomCode} جاهزة فوراً مع ${this._ws.botCount} بوتات + ${this._ws.audienceCount} جمهور (اللعب التلقائي مفعّل)!`;
+        }
+
+        this._updateWorkspaceHeaderBadges();
+        this._renderWorkspaceBotsPanel();
+      } catch (err) {
+        this._ws.statusText = `⚠️ تعذّر تجهيز البوتات تلقائياً: ${(err && err.message) || ""}`;
+        this._renderWorkspaceBotsPanel();
+      }
+    }
+
+    _updateWorkspaceHeaderBadges() {
+      if (!this._ws || !this._ws.el) return;
+      const remoteSim = this._ws.remoteSim;
+      const room = remoteSim && remoteSim._room;
+      const players = remoteSim && room ? remoteSim._getPlayersList(room) : [];
+      const activeCount = players.filter((p) => p.role !== "audience" && p.online !== false).length;
+      const audCount = players.filter((p) => p.role === "audience" && p.online !== false).length;
+
+      const countPill = this._ws.el.querySelector("#tv-ws-count-pill");
+      if (countPill) {
+        countPill.textContent = `👥 ${activeCount} لاعبين${audCount > 0 ? ` • 👀 ${audCount}` : ""}${remoteSim && remoteSim._autoPlay ? " • 🤖" : ""}`;
+      }
+    }
+
+    _applyWorkspaceTabClasses() {
+      if (!this._ws || !this._ws.el) return;
+      const el = this._ws.el;
+      const isDesktop = window.innerWidth >= 1024;
+      const tvPane = el.querySelector("#tv-ws-pane-tv");
+      const remotePane = el.querySelector("#tv-ws-pane-remote");
+      const botsPane = el.querySelector("#tv-ws-pane-bots");
+
+      if (isDesktop) {
+        if (tvPane) tvPane.classList.add("is-active");
+        if (remotePane) remotePane.classList.toggle("is-active", this._ws.desktopSideTab === "remote");
+        if (botsPane) botsPane.classList.toggle("is-active", this._ws.desktopSideTab === "bots");
+      } else {
+        if (tvPane) tvPane.classList.toggle("is-active", this._ws.mobileTab === "tv");
+        if (remotePane) remotePane.classList.toggle("is-active", this._ws.mobileTab === "remote");
+        if (botsPane) botsPane.classList.toggle("is-active", this._ws.mobileTab === "bots");
+      }
+
+      el.querySelectorAll("[data-ws-mobile-tab]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.wsMobileTab === this._ws.mobileTab);
+      });
+      el.querySelectorAll("[data-ws-desktop-tab]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.wsDesktopTab === this._ws.desktopSideTab);
+      });
+    }
+
+    _bindWorkspaceChromeEvents() {
+      if (!this._ws || !this._ws.el) return;
+      const el = this._ws.el;
+
+      const closeBtn = el.querySelector("#tv-ws-btn-close");
+      if (closeBtn) closeBtn.addEventListener("click", () => this.closeAdminWorkspace());
+
+      const freshBtn = el.querySelector("#tv-ws-btn-fresh-room");
+      if (freshBtn) {
+        freshBtn.addEventListener("click", () => {
+          this.openAdminWorkspace({ autoProvision: true, botCount: 6, audienceCount: 2 });
+        });
+      }
+
+      const audioBtn = el.querySelector("#tv-ws-btn-unlock-audio");
+      if (audioBtn) {
+        audioBtn.addEventListener("click", () => {
+          try {
+            const tvWin = this._ws && this._ws.tvIframe && this._ws.tvIframe.contentWindow;
+            if (tvWin && tvWin.TaaleelahTvAudio) {
+              tvWin.TaaleelahTvAudio.setMuted(false);
+              tvWin.TaaleelahTvAudio.unlock({ silent: true });
+              if (typeof tvWin.TaaleelahTvAudio.unlockSpeech === "function") {
+                tvWin.TaaleelahTvAudio.unlockSpeech({ playTestClip: true });
+              }
+            }
+            if (tvWin && tvWin.TaaleelahTvView) {
+              tvWin.TaaleelahTvView.soundEnabled = true;
+              tvWin.TaaleelahTvView._render();
+            }
+            audioBtn.textContent = "🔊 الصوت مفعّل";
+          } catch (_e) {}
+        });
+      }
+
+      el.querySelectorAll("[data-ws-mobile-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!this._ws) return;
+          this._ws.mobileTab = btn.dataset.wsMobileTab || "remote";
+          this._applyWorkspaceTabClasses();
+          if (this._ws.mobileTab === "bots") this._renderWorkspaceBotsPanel();
+        });
+      });
+
+      el.querySelectorAll("[data-ws-desktop-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!this._ws) return;
+          this._ws.desktopSideTab = btn.dataset.wsDesktopTab || "remote";
+          this._applyWorkspaceTabClasses();
+          if (this._ws.desktopSideTab === "bots") this._renderWorkspaceBotsPanel();
+        });
+      });
+    }
+
+    _renderWorkspaceBotsPanel() {
+      if (!this._ws || !this._ws.el) return;
+      const mount = this._ws.el.querySelector("#tv-ws-bots-mount");
+      if (!mount) return;
+
+      const remoteSim = this._ws.remoteSim;
+      if (!remoteSim) {
+        mount.innerHTML = `<div class="tv-ws-loading-box">${escapeHtml(this._ws.statusText || "⏳ جاري تجهيز محاكي البوتات...")}</div>`;
+        return;
+      }
+
+      const room = remoteSim._room || {};
+      const players = remoteSim._getPlayersList(room);
+      const activePlayers = players.filter((p) => p.role !== "audience" && p.online !== false);
+      const botPlayers = players.filter((p) => p.isBot);
+      const audCount = players.filter((p) => p.role === "audience" && p.online !== false).length;
+      const pub = room && room.partyGame && room.partyGame.public;
+      const selPlayer = players.find((p) => p.id === this._ws.previewPlayerId) || null;
+      const sec = selPlayer && remoteSim._secretsCache ? remoteSim._secretsCache[selPlayer.id] : null;
+
+      let previewHtml = "";
+      if (selPlayer) {
+        let inner = `<div style="font-size:0.82rem;color:#cbd5e1;">⏳ ابدأ جولة (مافيا / مين برا السالفة / من غير كلام) لمعاينة بطاقة «${escapeHtml(selPlayer.name)}» السرية.</div>`;
+        if (selPlayer.role === "audience") {
+          inner = `<div style="font-size:0.82rem;color:#cbd5e1;">👀 «${escapeHtml(selPlayer.name)}» في وضع الجمهور (تفاعل فقط — بدون أسرار).</div>`;
+        } else if (pub && pub.gameType) {
+          const isPeeking = Boolean(this._ws.previewPeeking);
+          let secretContent = "";
+          if (pub.gameType === "mafia") {
+            const roleLabel = (sec && sec.roleLabel) || "مواطن";
+            const roleIcon = (sec && sec.roleIcon) || "🧑";
+            const allies = sec && Array.isArray(sec.mafiaAllies) ? sec.mafiaAllies : [];
+            const detRes = sec && sec.detectiveResult;
+            secretContent = `
+              <div style="font-size:1.05rem;font-weight:900;color:#fff;">${escapeHtml(roleIcon)} ${escapeHtml(roleLabel)}</div>
+              ${allies.length > 0 ? `<div style="font-size:0.8rem;color:#cbd5e1;margin-top:4px;">🤝 فريق المافيا: ${escapeHtml(allies.join("، "))}</div>` : ""}
+              ${detRes ? `<div style="font-size:0.8rem;color:#fde68a;margin-top:4px;">🔍 فحص ${escapeHtml(detRes.targetName)}: ${detRes.isMafia ? "مافيا!" : "بريء"}</div>` : ""}
+            `;
+          } else if (pub.gameType === "out_of_loop") {
+            const isOut = Boolean(sec && sec.isOutOfLoop);
+            secretContent = `<div style="font-size:1.05rem;font-weight:900;color:#fff;">${isOut ? "🕵️ أنت برا السالفة!" : `🔑 ${escapeHtml((sec && sec.word) || "...")}`}</div>`;
+          } else if (pub.gameType === "charades") {
+            secretContent =
+              pub.actorPlayerId === selPlayer.id
+                ? `<div style="font-size:1.05rem;font-weight:900;color:#fff;">🎭 ${escapeHtml((sec && sec.secretWord) || "...")}</div>`
+                : `<div style="font-size:0.84rem;color:#cbd5e1;">🎬 الممثّل الحالي هو ${escapeHtml(pub.actorPlayerName || "لاعب")}</div>`;
+          }
+          inner = `
+            <div id="tv-ws-preview-shield" class="tv-ws-shield${isPeeking ? " is-open" : ""}">
+              ${isPeeking ? secretContent : `<div style="font-weight:800;color:#fde68a;">👁️ اضغط لكشف بطاقة «${escapeHtml(selPlayer.name)}» السرية</div>`}
+            </div>
+          `;
+        }
+        previewHtml = `<div id="tv-ws-preview-card" class="tv-ws-card">${inner}</div>`;
+      }
+
+      mount.innerHTML = `
+        <div class="tv-ws-toast">${escapeHtml(remoteSim._statusMsg || this._ws.statusText)}</div>
+
+        <div class="tv-ws-card">
+          <div class="tv-ws-card-title">📊 حالة الغرفة (${escapeHtml(this._ws.roomCode || "----")})</div>
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.84rem;color:#e2e8f0;">
+            <span>👥 اللاعبون: <strong style="color:#fde68a;">${activePlayers.length}</strong></span>
+            <span>🤖 بوتات: <strong style="color:#7dd3fc;">${botPlayers.length}</strong></span>
+            <span>👀 جمهور: <strong style="color:#a7f3d0;">${audCount}</strong></span>
+          </div>
+        </div>
+
+        <div class="tv-ws-card">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;">
+            <div>
+              <strong style="display:block;font-size:0.88rem;color:#fff;">🤖 تشغيل البوتات تلقائياً</strong>
+              <small style="font-size:0.76rem;color:#94a3b8;">جاهز + أدوار المافيا الليلية + التصويت والتخمين تلقائياً</small>
+            </div>
+            <input type="checkbox" id="tv-ws-chk-autoplay" style="width:22px;height:22px;accent-color:#38bdf8;cursor:pointer;" ${remoteSim._autoPlay ? "checked" : ""} />
+          </label>
+        </div>
+
+        <div class="tv-ws-card">
+          <div class="tv-ws-card-title">👥 إضافة لاعبين وجمهور وهمي</div>
+          <div class="tv-ws-g3">
+            <button type="button" id="tv-ws-add-4" class="tv-ws-btn">+4 لاعبين</button>
+            <button type="button" id="tv-ws-add-6" class="tv-ws-btn">+6 لاعبين</button>
+            <button type="button" id="tv-ws-add-aud" class="tv-ws-btn">+2 جمهور</button>
+          </div>
+        </div>
+
+        <div class="tv-ws-card">
+          <div class="tv-ws-card-title">⚡ اختبارات لحظية</div>
+          <div class="tv-ws-g2">
+            <button type="button" id="tv-ws-btn-buzz" class="tv-ws-btn is-amber">⚡ بوت يكبس الجرس</button>
+            <button type="button" id="tv-ws-btn-wave" class="tv-ws-btn is-purple">🔥 موجة تفاعلات</button>
+          </div>
+        </div>
+
+        <div class="tv-ws-card">
+          <label class="tv-ws-card-title" for="tv-ws-preview-sel">👤 معاينة شاشة أي بوت (معزولة عن التلفزيون)</label>
+          <select id="tv-ws-preview-sel" class="tv-ws-select">
+            <option value="__none__"${this._ws.previewPlayerId === "__none__" ? " selected" : ""}>— اختر لاعباً لمعاينة بطاقته السرية —</option>
+            ${players
+              .map(
+                (p) =>
+                  `<option value="${escapeHtml(p.id)}"${this._ws.previewPlayerId === p.id ? " selected" : ""}>${p.role === "audience" ? "👀" : p.isBot ? "🤖" : "👑"} ${escapeHtml(p.name)}</option>`
+              )
+              .join("")}
+          </select>
+          ${previewHtml}
+        </div>
+
+        <button type="button" id="tv-ws-btn-clear" class="tv-ws-btn is-danger">🧹 مسح البوتات وتصفير الغرفة</button>
+      `;
+
+      const bind = (sel, fn) => {
+        const n = mount.querySelector(sel);
+        if (n) n.addEventListener("click", fn);
+      };
+      bind("#tv-ws-add-4", () => remoteSim.addBots({ count: 4, role: "player" }));
+      bind("#tv-ws-add-6", () => remoteSim.addBots({ count: 6, role: "player" }));
+      bind("#tv-ws-add-aud", () => remoteSim.addBots({ count: 2, role: "audience" }));
+      bind("#tv-ws-btn-buzz", () => remoteSim.triggerBotBuzz());
+      bind("#tv-ws-btn-wave", () => remoteSim.triggerReactionWave());
+      bind("#tv-ws-btn-clear", () => remoteSim.clearBotsAndReset());
+
+      const autoChk = mount.querySelector("#tv-ws-chk-autoplay");
+      if (autoChk) {
+        autoChk.addEventListener("change", () => remoteSim.setAutoPlay(Boolean(autoChk.checked)));
+      }
+      const prevSel = mount.querySelector("#tv-ws-preview-sel");
+      if (prevSel) {
+        prevSel.addEventListener("change", () => {
+          this._ws.previewPlayerId = prevSel.value || "__none__";
+          this._ws.previewPeeking = false;
+          if (this._ws.previewPlayerId !== "__none__") {
+            remoteSim._syncSecretsIfNeeded(remoteSim._room, { force: true }).catch(() => {});
+          }
+          this._renderWorkspaceBotsPanel();
+        });
+      }
+      const shield = mount.querySelector("#tv-ws-preview-shield");
+      if (shield) {
+        shield.addEventListener("click", () => {
+          this._ws.previewPeeking = !this._ws.previewPeeking;
+          this._renderWorkspaceBotsPanel();
         });
       }
     }

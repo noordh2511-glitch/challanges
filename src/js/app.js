@@ -5104,8 +5104,39 @@
     });
   }
 
+  async function openAdminPlaySimulatorWorkspace() {
+    if (!isAdminAllowed()) return;
+    try {
+      if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+        await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+      }
+      if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.openAdminWorkspace === "function") {
+        window.TaaleelahTvSimulator.openAdminWorkspace({ autoProvision: true, botCount: 6, audienceCount: 2 });
+      }
+    } catch (_err) {
+      showToast("⚠️ تعذّر تحميل محاكي اللعب، يرجى المحاولة مجدداً.", "error");
+    }
+  }
+
+  function bindAdminPlaySimulatorButtons() {
+    ["btn-admin-ws-open-play-sim", "admin-tab-btn-play-simulator", "btn-admin-ws-launch-sim-panel"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn && btn.dataset.simBound !== "1") {
+        btn.dataset.simBound = "1";
+        btn.addEventListener("click", () => {
+          openAdminPlaySimulatorWorkspace();
+        });
+      }
+    });
+  }
+
   function openBankManagerModal(initialTab = null, focusSelector = null) {
     if (!isAdminAllowed()) return;
+    const simTopBtn = document.getElementById("btn-admin-ws-open-play-sim");
+    const simTabBtn = document.getElementById("admin-tab-btn-play-simulator");
+    if (simTopBtn) simTopBtn.hidden = false;
+    if (simTabBtn) simTabBtn.hidden = false;
+    bindAdminPlaySimulatorButtons();
     ensureFullBankLoaded();
     dom.bankImportFeedback.hidden = true;
     if (dom.backupFeedbackBox) dom.backupFeedbackBox.hidden = true;
@@ -18481,6 +18512,7 @@
         openBankManagerModal();
       });
     }
+    bindAdminPlaySimulatorButtons();
     const btnAdminSyncSheets = document.getElementById("btn-admin-sync-sheets");
     if (btnAdminSyncSheets) {
       btnAdminSyncSheets.addEventListener("click", () => {

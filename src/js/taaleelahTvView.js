@@ -403,14 +403,24 @@
 
     _isCurrentUserAdmin() {
       try {
-        return Boolean(
+        if (
           window.SeenJeemAdminConfig &&
-            typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
-            window.SeenJeemAdminConfig.isCurrentUserAdmin()
-        );
-      } catch (_e) {
-        return false;
-      }
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return true;
+        }
+        if (
+          window.parent &&
+          window.parent !== window &&
+          window.parent.SeenJeemAdminConfig &&
+          typeof window.parent.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.parent.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return true;
+        }
+      } catch (_e) {}
+      return false;
     }
 
     async _openAdminSimulator({ forceOpen = false } = {}) {
@@ -478,19 +488,29 @@
         } catch (_e) {}
       }
 
-      // فحص رابط ?sim=1 للأدمن فقط (لا يُحمَّل المحاكي أبداً لغير الأدمن)
+      // فحص رابط ?sim=1 و ?simEmbed=1 للأدمن فقط (لا يُحمَّل المحاكي أبداً لغير الأدمن)
       try {
         const sp = new URLSearchParams(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
         this._wantAutoOpenSim = sp.get("sim") === "1" || sp.get("sim") === "true";
+        this._simEmbedMode = sp.get("simEmbed") === "1" && this._isCurrentUserAdmin();
+        if (this._simEmbedMode) {
+          document.body.classList.add("is-tv-sim-embed");
+        }
       } catch (_e) {
         this._wantAutoOpenSim = false;
+        this._simEmbedMode = false;
       }
 
       // تهيئة صامتة لجلسة المصادقة للتحقق من صلاحية الأدمن دون أي نافذة منبثقة
       if (window.SeenJeemCloudSync) {
+        this._lastKnownAdminFlag = this._isCurrentUserAdmin();
         if (typeof window.SeenJeemCloudSync.onChange === "function" && !this._adminAuthUnsub) {
           this._adminAuthUnsub = window.SeenJeemCloudSync.onChange(() => {
-            this._render();
+            const nowAdmin = this._isCurrentUserAdmin();
+            if (nowAdmin !== this._lastKnownAdminFlag) {
+              this._lastKnownAdminFlag = nowAdmin;
+              this._render();
+            }
             this._maybeAutoOpenAdminSimulator();
           });
         }
@@ -565,6 +585,18 @@
           this.loading = false;
           this._render();
           this._maybeAutoOpenAdminSimulator();
+          try {
+            if (this._simEmbedMode && window.parent && window.parent !== window) {
+              window.parent.postMessage(
+                {
+                  type: "TAALEELAH_TV_SIM_ROOM_READY",
+                  roomCode: res.roomCode,
+                  transport: res.transport || "firebase"
+                },
+                window.location.origin
+              );
+            }
+          } catch (_e) {}
           return;
         } catch (err) {
           this.loading = false;

@@ -871,13 +871,26 @@
     }
 
     _isAdminSimulatorHostAllowed() {
-      return Boolean(
-        this._simHostActive &&
-          typeof window !== "undefined" &&
+      try {
+        if (!this._simHostActive || typeof window === "undefined") return false;
+        if (
           window.SeenJeemAdminConfig &&
           typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
           window.SeenJeemAdminConfig.isCurrentUserAdmin()
-      );
+        ) {
+          return true;
+        }
+        if (
+          window.parent &&
+          window.parent !== window &&
+          window.parent.SeenJeemAdminConfig &&
+          typeof window.parent.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.parent.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return true;
+        }
+      } catch (_e) {}
+      return false;
     }
 
     onSimRoomUpdate(cb) {
@@ -886,12 +899,22 @@
     }
 
     async enableAdminSimulatorHostMode({ claimHostUid = true } = {}) {
-      const isAdmin = Boolean(
-        typeof window !== "undefined" &&
-          window.SeenJeemAdminConfig &&
-          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
-          window.SeenJeemAdminConfig.isCurrentUserAdmin()
-      );
+      let isAdmin = false;
+      try {
+        isAdmin = Boolean(
+          typeof window !== "undefined" &&
+            ((window.SeenJeemAdminConfig &&
+              typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+              window.SeenJeemAdminConfig.isCurrentUserAdmin()) ||
+              (window.parent &&
+                window.parent !== window &&
+                window.parent.SeenJeemAdminConfig &&
+                typeof window.parent.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+                window.parent.SeenJeemAdminConfig.isCurrentUserAdmin()))
+        );
+      } catch (_e) {
+        isAdmin = false;
+      }
       if (!isAdmin) return false;
       this._simHostActive = true;
       if (claimHostUid && this._roomCode) {

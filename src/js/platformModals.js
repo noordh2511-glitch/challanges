@@ -1607,7 +1607,7 @@
               </p>
             </div>
             <button type="button" id="btn-admin-open-tv-simulator" class="btn btn-steal-win btn-sm">
-              🧪 فتح محاكي تعليلة TV
+              🧪 فتح محاكي اللعب المتكامل
             </button>
           </div>
 
@@ -1838,6 +1838,34 @@
                    </div>`
                 : ""
             }
+          </div>
+        `;
+      } else if (sectionKey === "playSimulator") {
+        tabContent = `
+          <div class="admin-action-banner is-sync-banner" style="margin-bottom:14px;">
+            <div>
+              <strong>🧪 محاكي لعب «تعليلة TV» المتكامل (أدمن فقط — جوال ولابتوب)</strong>
+              <p class="platform-muted-note" style="margin:6px 0 0;">
+                بيئة محاكاة كاملة تجمع شاشة التلفزيون الحية + ريموت المُقدّم + 6 بوتات تلقائية + 2 جمهور وهمي بضغطة واحدة بدون الحاجة لجهاز ثانٍ أو مسح QR.
+              </p>
+            </div>
+            <button type="button" id="btn-admin-launch-play-sim-workspace" class="btn btn-steal-win btn-sm">
+              🚀 تشغيل غرفة محاكاة مع 6 بوتات فوراً
+            </button>
+          </div>
+          <div class="admin-kpi-row">
+            <div class="admin-kpi-card">
+              <span>إعداد فوري بضغطة واحدة</span>
+              <strong style="color:#34d399;">👑 أنت + 6 بوتات + 2 جمهور</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>على الجوال</span>
+              <strong style="color:#38bdf8;">📺 التلفزيون • 🎮 الريموت • 🤖 البوتات</strong>
+            </div>
+            <div class="admin-kpi-card">
+              <span>على اللابتوب</span>
+              <strong style="color:#fbbf24;">عرض منقسم جنباً إلى جنب</strong>
+            </div>
           </div>
         `;
       } else if (sectionKey === "visualHealth") {
@@ -2415,6 +2443,9 @@
               <p class="bank-sources-summary">إدارة معلومات الموقع، كليك، طلبات التفعيل، الاقتراحات، والبلاغات</p>
             </div>
             <div class="bara-header-actions">
+              <button type="button" id="btn-admin-open-play-sim-top" class="btn btn-steal-win btn-xs">
+                🧪 محاكي اللعب
+              </button>
               <button type="button" id="btn-open-community-admin-fullpage" class="btn btn-ai-glow btn-xs" style="position:relative;">
                 📚 إدارة الأسئلة ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
               </button>
@@ -2457,6 +2488,9 @@
             <button type="button" class="admin-dash-tab${this._activeTab === "controls" ? " active" : ""}" data-admin-tab="controls">
               🎛️ التحكم والفئات
             </button>
+            <button type="button" class="admin-dash-tab${this._activeTab === "playSimulator" ? " active" : ""}" data-admin-tab="playSimulator">
+              🧪 محاكي اللعب
+            </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "visualHealth" ? " active" : ""}" data-admin-tab="visualHealth">
               🖼️ صحة الصور
             </button>
@@ -2483,6 +2517,31 @@
           </div>
         </div>
       `;
+
+      const launchAdminPlaySimulator = async () => {
+        if (
+          !window.SeenJeemAdminConfig ||
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin !== "function" ||
+          !window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return;
+        }
+        try {
+          if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+            await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+          }
+          if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.openAdminWorkspace === "function") {
+            window.TaaleelahTvSimulator.openAdminWorkspace({ autoProvision: true, botCount: 6, audienceCount: 2 });
+          }
+        } catch (err) {
+          showToast("⚠️ تعذّر تحميل محاكي اللعب، يرجى المحاولة مجدداً.", "error");
+        }
+      };
+
+      const topPlaySimBtn = this._el.querySelector("#btn-admin-open-play-sim-top");
+      if (topPlaySimBtn) {
+        topPlaySimBtn.addEventListener("click", () => launchAdminPlaySimulator());
+      }
 
       const closeBtn = this._el.querySelector("#btn-close-admin-dash");
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
@@ -2528,6 +2587,9 @@
           this._reviewingSub = null;
           this._feedback = "";
           this._render();
+          if (this._activeTab === "playSimulator") {
+            launchAdminPlaySimulator();
+          }
         });
       });
 
@@ -2852,14 +2914,28 @@
       }
 
       const openTvSimBtn = rootEl.querySelector("#btn-admin-open-tv-simulator");
-      if (openTvSimBtn) {
-        openTvSimBtn.addEventListener("click", () => {
-          const url = new URL(window.location.href);
-          url.search = "?mode=tv&sim=1";
-          url.hash = "";
-          window.open(url.toString(), "_blank", "noopener");
-        });
-      }
+      const launchWsBtn = rootEl.querySelector("#btn-admin-launch-play-sim-workspace");
+      const handleOpenIntegratedSim = async () => {
+        if (
+          !window.SeenJeemAdminConfig ||
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin !== "function" ||
+          !window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        ) {
+          return;
+        }
+        try {
+          if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+            await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+          }
+          if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.openAdminWorkspace === "function") {
+            window.TaaleelahTvSimulator.openAdminWorkspace({ autoProvision: true, botCount: 6, audienceCount: 2 });
+          }
+        } catch (_err) {
+          showToast("⚠️ تعذّر فتح محاكي اللعب.", "error");
+        }
+      };
+      if (openTvSimBtn) openTvSimBtn.addEventListener("click", handleOpenIntegratedSim);
+      if (launchWsBtn) launchWsBtn.addEventListener("click", handleOpenIntegratedSim);
 
       const settingsForm = rootEl.querySelector("#admin-site-settings-form");
       if (settingsForm) {
