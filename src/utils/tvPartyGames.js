@@ -387,7 +387,8 @@
       const hasDetective = roles.includes("detective");
       const order = ["night_intro", "mafia_turn"];
       if (hasSilencer) order.push("silencer_turn");
-      if (Number(nightNumber) >= 2 && hasDoctor) order.push("doctor_turn");
+      // تفعيل دور الطبيب في الليلة الأولى أيضاً (كحماية تدريبية + تشغيل doctor_wake/doctor_done مع بقاء قاعدة لا إقصاء في الليلة 1)
+      if (hasDoctor) order.push("doctor_turn");
       if (hasDetective) order.push("detective_turn");
       order.push("night_awaiting_host");
       return order;
@@ -421,7 +422,6 @@
         return alive.filter((id) => rm[id] === "silencer");
       }
       if (step === "doctor_turn") {
-        if (isRoundOne) return [];
         return alive.filter((id) => rm[id] === "doctor");
       }
       if (step === "detective_turn") {
@@ -483,9 +483,11 @@
           caption:
             stage === "closing"
               ? "تمت الحماية... الطبيب يرجع للنوم."
-              : "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة.",
+              : isRoundOne
+                ? "الطبيب يصحو الآن... اختر من ستحميه (حماية تدريبية — لا إقصاء في الليلة الأولى)."
+                : "الطبيب يصحو الآن... اختر من ستحميه هذه الليلة.",
           cueKey,
-          durationMs: durs[cueKey] || 5200,
+          durationMs: durs[cueKey] || (stage === "closing" ? 4776 : 5472),
           sfxType: null
         };
       }

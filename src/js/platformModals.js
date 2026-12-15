@@ -1599,6 +1599,18 @@
             </button>
           </div>
 
+          <div class="admin-action-banner is-sync-banner" style="margin-bottom:16px;">
+            <div>
+              <strong>🧪 محاكي اختبار «تعليلة TV» الفردي (أدمن فقط)</strong>
+              <p class="platform-muted-note" style="margin:4px 0 0;">
+                اختبر المافيا وصوت الراوي والطبيب، مين برا السالفة، الجرس، والتفاعلات الحية بمفردك مع بوتات تلقائية بدون هواتف إضافية.
+              </p>
+            </div>
+            <button type="button" id="btn-admin-open-tv-simulator" class="btn btn-steal-win btn-sm">
+              🧪 فتح محاكي تعليلة TV
+            </button>
+          </div>
+
           <form id="admin-site-settings-form" class="platform-form">
             <h4 class="admin-subhead">🎛️ مفاتيح التحكم الفورية (<code>config/siteSettings</code>)</h4>
             <div class="admin-toggles-grid">
@@ -2836,6 +2848,16 @@
             this._feedback = friendlyErr(err, "تعذّر فرض تحديث البيانات.");
             this._render();
           }
+        });
+      }
+
+      const openTvSimBtn = rootEl.querySelector("#btn-admin-open-tv-simulator");
+      if (openTvSimBtn) {
+        openTvSimBtn.addEventListener("click", () => {
+          const url = new URL(window.location.href);
+          url.search = "?mode=tv&sim=1";
+          url.hash = "";
+          window.open(url.toString(), "_blank", "noopener");
         });
       }
 

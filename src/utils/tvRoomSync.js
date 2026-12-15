@@ -650,6 +650,8 @@
       this._hostSubUnsubs = [];
       this._hostSubRoundId = "";
       this._onSecretUpdateCb = null;
+      this._simHostActive = false;
+      this._simRoomListeners = new Set();
       this._unsubs = [];
       this._heartbeatTimer = null;
       this._hostFailoverTimer = null;
@@ -864,7 +866,75 @@
       this._myPartySecret = null;
       this._hostPartyPrivate = null;
       this._hostPartyActions = {};
+      this._simHostActive = false;
       this._clearHostPartySubs();
+    }
+
+    _isAdminSimulatorHostAllowed() {
+      return Boolean(
+        this._simHostActive &&
+          typeof window !== "undefined" &&
+          window.SeenJeemAdminConfig &&
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.SeenJeemAdminConfig.isCurrentUserAdmin()
+      );
+    }
+
+    onSimRoomUpdate(cb) {
+      if (typeof cb === "function") this._simRoomListeners.add(cb);
+      return () => this._simRoomListeners.delete(cb);
+    }
+
+    async enableAdminSimulatorHostMode({ claimHostUid = true } = {}) {
+      const isAdmin = Boolean(
+        typeof window !== "undefined" &&
+          window.SeenJeemAdminConfig &&
+          typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+          window.SeenJeemAdminConfig.isCurrentUserAdmin()
+      );
+      if (!isAdmin) return false;
+      this._simHostActive = true;
+      if (claimHostUid && this._roomCode) {
+        const curMeta = (this._lastRoomData && this._lastRoomData.meta) || {};
+        if (!curMeta.hostUid || this._role === "tv") {
+          const now = this.getServerNow();
+          const hostUid = this._uid || "tv_sim_admin";
+          const patch = { hostUid, updatedAt: now };
+          if (!curMeta.hostId) patch.hostId = "sim_host_admin";
+          try {
+            await this._withFallback(
+              async ({ sdk, db }) => {
+                await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/meta`), patch);
+              },
+              async (driver) => {
+                await driver.update(`tvRooms/${this._roomCode}/meta`, patch);
+              }
+            );
+          } catch (_err) {}
+        }
+      }
+      if (this._roomCode && this._lastRoomData) {
+        const conn = await this._ensureFirebase().catch(() => null);
+        if (conn) {
+          this._syncHostPartyListeners({
+            code: this._roomCode,
+            snapshot: this._lastRoomData,
+            sdk: conn.sdk || null,
+            db: conn.db || null,
+            driver: conn.driver || null
+          });
+        }
+      }
+      return true;
+    }
+
+    disableAdminSimulatorHostMode() {
+      this._simHostActive = false;
+      if (this._role === "tv") {
+        this._clearHostPartySubs();
+        this._hostPartyPrivate = null;
+        this._hostPartyActions = {};
+      }
     }
 
     _clearHostPartySubs() {
@@ -920,10 +990,19 @@
           this._checkAutoHostPromotion(snapshot);
           this._syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport });
           // على Firebase الحي: عند تغيّر partyGame/public نُبلّغ متحكّم المُقدّم حتى لا تفوته أي خطوة ليلية أو فحص failsafe
-          const isHostNow = this._role === "player" && this._playerRole !== "audience" && snapshot.meta.hostId === this._playerId;
+          const isHostNow =
+            (this._role === "player" && this._playerRole !== "audience" && snapshot.meta.hostId === this._playerId) ||
+            this._isAdminSimulatorHostAllowed();
           if (isHostNow && this._hostPartyPrivate && window.TaaleelahTvPartyGames && typeof window.TaaleelahTvPartyGames.handleHostActionsUpdate === "function") {
             window.TaaleelahTvPartyGames.handleHostActionsUpdate(snapshot, this._hostPartyPrivate, this._hostPartyActions || {});
           }
+        }
+        if (this._simRoomListeners.size > 0) {
+          this._simRoomListeners.forEach((cb) => {
+            try {
+              cb(snapshot, { code, playerId, transport });
+            } catch (_e) {}
+          });
         }
         // إذا بدأت جولة partyGame جديدة ولم يصل سر اللاعب بعد (أو كان لجولة قديمة)، نجلبه فوراً بآلية أمان
         const pubRound = snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId;
@@ -998,8 +1077,9 @@
     }
 
     _syncHostPartyListeners({ code, snapshot, sdk, db, driver }) {
-      if (this._role !== "player" || this._playerRole === "audience") return;
-      const isHostNow = Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
+      const simAllowed = this._isAdminSimulatorHostAllowed();
+      if (!simAllowed && (this._role !== "player" || this._playerRole === "audience")) return;
+      const isHostNow = simAllowed || Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
       const roundId = (snapshot && snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId) || "";
 
       if (!isHostNow || !roundId) {

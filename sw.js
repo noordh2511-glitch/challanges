@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.14";
+const CACHE_VERSION = "seen-jeem-v6.0.15";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -81,6 +81,7 @@ const APP_SHELL_URLS = [
   "./src/utils/tvRecapCardGenerator.js",
   "./src/utils/tvRoomSync.js",
   "./src/utils/tvPartyGames.js",
+  "./src/utils/tvSimulator.js",
   "./src/utils/categoryThemes.js",
   "./src/utils/categoryBrowser.js",
   "./src/utils/backupManager.js",

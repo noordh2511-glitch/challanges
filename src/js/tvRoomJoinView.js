@@ -103,6 +103,36 @@
 
       this._timerRaf = null;
       this._lastRenderKey = "";
+      this._adminAuthUnsub = null;
+    }
+
+    _isCurrentUserAdmin() {
+      try {
+        return Boolean(
+          window.SeenJeemAdminConfig &&
+            typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+            window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        );
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    async _toggleAdminSimulator() {
+      if (!this._isCurrentUserAdmin()) return false;
+      try {
+        if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+          await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+        }
+        if (window.TaaleelahTvSimulator && this._isCurrentUserAdmin()) {
+          return window.TaaleelahTvSimulator.toggle();
+        }
+      } catch (err) {
+        try {
+          console.warn("[TaaleelahTvJoinView] failed to load admin simulator:", err);
+        } catch (_e) {}
+      }
+      return false;
     }
 
     init(opts = {}) {
@@ -148,6 +178,19 @@
 
       this.root.hidden = false;
       this.root.setAttribute("aria-hidden", "false");
+
+      if (window.SeenJeemCloudSync) {
+        if (typeof window.SeenJeemCloudSync.onChange === "function" && !this._adminAuthUnsub) {
+          this._adminAuthUnsub = window.SeenJeemCloudSync.onChange(() => {
+            if (this.isOpenFlag) this._render(true);
+          });
+        }
+        if (typeof window.SeenJeemCloudSync.init === "function") {
+          try {
+            window.SeenJeemCloudSync.init();
+          } catch (_e) {}
+        }
+      }
 
       // استخراج كود ?join= من الرابط أو من الخيارات
       let urlCode = "";
@@ -1517,7 +1560,7 @@
               ? myRole === "mafia" || myRole === "silencer"
               : myRole === "mafia" || (myRole === "silencer" && canSilencerKill));
           const isMySilencerTurn = isAlive && hasValidSecret && step === "silencer_turn" && stage === "active" && myRole === "silencer";
-          const isMyDoctorTurn = isAlive && hasValidSecret && !isRoundOne && step === "doctor_turn" && stage === "active" && myRole === "doctor";
+          const isMyDoctorTurn = isAlive && hasValidSecret && step === "doctor_turn" && stage === "active" && myRole === "doctor";
           const isMyDetectiveTurn = isAlive && hasValidSecret && step === "detective_turn" && stage === "active" && myRole === "detective";
 
           if (!hasValidSecret && isAlive) {
@@ -1646,8 +1689,9 @@
             const targets = aliveIds.map((id) => playersById.get(id)).filter(Boolean);
             bodyHtml = `
               <section id="tvj-active-night-turn" class="tvj-card tvj-night-card is-my-turn" data-active-role-turn="doctor">
-                <span class="tvj-pill is-gold">🩺 دورك الآن • الليلة ${nightNum}</span>
+                <span class="tvj-pill is-gold">🩺 دورك الآن • الليلة ${nightNum}${isRoundOne ? " (حماية تدريبية)" : ""}</span>
                 <h2 class="tvj-section-title">🩺 دور الطبيب: اختر من ستحميه هذه الليلة</h2>
+                ${isRoundOne ? `<p class="tvj-muted-sub">ملاحظة: الليلة الأولى بلا إقصاء — اختيارك الآن تدريبي لتجربة التسلسل الكامل.</p>` : ""}
                 ${
                   hasActedStep
                     ? `<div class="tvj-alert is-success">✅ تمت الحماية بسرية تامة — ارجع للنوم...</div>`
@@ -1886,9 +1930,16 @@
                 ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال..."}
               </span>
             </div>
-            <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
-              خروج
-            </button>
+            <div class="tvj-topbar-actions">
+              ${
+                this._isCurrentUserAdmin()
+                  ? `<button type="button" id="tvj-btn-open-sim" class="tvj-btn tvj-btn-admin-sim tvj-btn-compact">🧪 محاكي (أدمن)</button>`
+                  : ""
+              }
+              <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
+                خروج
+              </button>
+            </div>
           </header>
 
           ${
@@ -2635,7 +2686,14 @@
         });
       }
 
-      // 2) الخروج من الغرفة
+      // 2) الخروج من الغرفة + زر محاكي الأدمن (يظهر للأدمن فقط)
+      const openSimBtn = document.getElementById("tvj-btn-open-sim");
+      if (openSimBtn) {
+        openSimBtn.addEventListener("click", () => {
+          this._toggleAdminSimulator();
+        });
+      }
+
       const leaveBtn = document.getElementById("tvj-btn-leave");
       if (leaveBtn) {
         leaveBtn.addEventListener("click", async () => {

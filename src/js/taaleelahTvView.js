@@ -396,6 +396,47 @@
       this._qrCache = new Map();
       this._keyListener = null;
       this._lastFocusedId = "";
+      this._adminAuthUnsub = null;
+      this._wantAutoOpenSim = false;
+      this._simAutoOpened = false;
+    }
+
+    _isCurrentUserAdmin() {
+      try {
+        return Boolean(
+          window.SeenJeemAdminConfig &&
+            typeof window.SeenJeemAdminConfig.isCurrentUserAdmin === "function" &&
+            window.SeenJeemAdminConfig.isCurrentUserAdmin()
+        );
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    async _openAdminSimulator({ forceOpen = false } = {}) {
+      if (!this._isCurrentUserAdmin()) return false;
+      try {
+        if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+          await window.TaaleelahLazyLoader.ensureBundle("admin:tv-simulator");
+        }
+        if (window.TaaleelahTvSimulator && this._isCurrentUserAdmin()) {
+          return forceOpen
+            ? window.TaaleelahTvSimulator.open()
+            : window.TaaleelahTvSimulator.toggle();
+        }
+      } catch (err) {
+        try {
+          console.warn("[TaaleelahTvView] failed to load admin simulator:", err);
+        } catch (_e) {}
+      }
+      return false;
+    }
+
+    _maybeAutoOpenAdminSimulator() {
+      if (!this._wantAutoOpenSim || this._simAutoOpened) return;
+      if (!this._isCurrentUserAdmin() || !this.code || this.tvMode !== "tvRoom") return;
+      this._simAutoOpened = true;
+      this._openAdminSimulator({ forceOpen: true });
     }
 
     init() {
@@ -437,6 +478,29 @@
         } catch (_e) {}
       }
 
+      // فحص رابط ?sim=1 للأدمن فقط (لا يُحمَّل المحاكي أبداً لغير الأدمن)
+      try {
+        const sp = new URLSearchParams(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
+        this._wantAutoOpenSim = sp.get("sim") === "1" || sp.get("sim") === "true";
+      } catch (_e) {
+        this._wantAutoOpenSim = false;
+      }
+
+      // تهيئة صامتة لجلسة المصادقة للتحقق من صلاحية الأدمن دون أي نافذة منبثقة
+      if (window.SeenJeemCloudSync) {
+        if (typeof window.SeenJeemCloudSync.onChange === "function" && !this._adminAuthUnsub) {
+          this._adminAuthUnsub = window.SeenJeemCloudSync.onChange(() => {
+            this._render();
+            this._maybeAutoOpenAdminSimulator();
+          });
+        }
+        if (typeof window.SeenJeemCloudSync.init === "function") {
+          try {
+            window.SeenJeemCloudSync.init();
+          } catch (_e) {}
+        }
+      }
+
       this._bindGlobalDpad();
       if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.onStateChange === "function") {
         this._audioStateUnsub = window.TaaleelahTvAudio.onStateChange((audioState) => {
@@ -456,6 +520,10 @@
         this._stopNarratorSpeech();
         this._destroyTriviaVideoPlayer();
         if (this._audioStateUnsub) this._audioStateUnsub();
+        if (this._adminAuthUnsub) this._adminAuthUnsub();
+        if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.close === "function") {
+          window.TaaleelahTvSimulator.close();
+        }
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
         if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
       });
@@ -496,6 +564,7 @@
           this.tvRoomTransport = res.transport || "firebase";
           this.loading = false;
           this._render();
+          this._maybeAutoOpenAdminSimulator();
           return;
         } catch (err) {
           this.loading = false;
@@ -1724,6 +1793,20 @@
                     title="قراءة نصوص الراوي بالصوت العربي التلقائي على سماعات التلفزيون"
                   >
                     ${this.narratorVoiceEnabled ? "🎙️ الراوي: مفعّل" : "🔇 الراوي: مكتوم"}
+                  </button>`
+                : ""
+            }
+            ${
+              isTvRoom && this._isCurrentUserAdmin()
+                ? `<button
+                    type="button"
+                    id="ttv-btn-open-sim"
+                    class="ttv-dpad-btn ttv-admin-sim-btn"
+                    data-tv-focusable="true"
+                    data-tv-focus-id="open-admin-sim"
+                    title="محاكي الاختبار الفردي (خاص بالأدمن فقط)"
+                  >
+                    🧪 محاكي الاختبار (أدمن)
                   </button>`
                 : ""
             }
@@ -3974,6 +4057,13 @@
 
       const narratorBtn = document.getElementById("ttv-btn-narrator-toggle");
       if (narratorBtn) narratorBtn.addEventListener("click", () => this.toggleNarratorVoice());
+
+      const openSimBtn = document.getElementById("ttv-btn-open-sim");
+      if (openSimBtn) {
+        openSimBtn.addEventListener("click", () => {
+          this._openAdminSimulator({ forceOpen: false });
+        });
+      }
 
       const openKeypadBtn = document.getElementById("ttv-btn-open-keypad");
       if (openKeypadBtn) {

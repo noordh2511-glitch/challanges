@@ -150,6 +150,9 @@
         "src/utils/studioGameAdapters.js",
         "src/js/adminQuestionStudio.js"
       ]
+    },
+    "admin:tv-simulator": {
+      scripts: ["src/utils/baraSalfaBank.js", "src/utils/tvSimulator.js"]
     }
   };
 
