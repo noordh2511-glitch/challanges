@@ -284,20 +284,36 @@
         ];
       } else if (pgPub.gameType === "out_of_loop") {
         finalGameName = "مين برا السالفة • تعليلة TV";
-        finalIsDraw = false;
-        const scoresObj = pgPub.scores || {};
+        const scoresObj = pgPub.playerScores || pgPub.scores || st.playerScores || {};
         const rankedPlayers = activePlayers
-          .map((p) => ({ name: p.name, score: Number(scoresObj[p.id]) || 0 }))
-          .sort((a, b) => b.score - a.score);
+          .map((p) => ({ id: p.id, name: p.name, score: Number(scoresObj[p.id]) || 0 }))
+          .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
+        const topScore = rankedPlayers.length > 0 ? rankedPlayers[0].score : 0;
+        const topWinners = rankedPlayers.filter((p) => p.score === topScore && topScore > 0);
         const topPlayer = rankedPlayers[0] || null;
+        finalIsDraw = topWinners.length > 1;
         finalWinnerName =
-          pgPub.winnerTeam === "out_of_loop"
-            ? `خارج السالفة (${(pgPub.exposedOutOfLoopNames || []).join(" و ") || "البطل"})`
+          topWinners.length > 1
+            ? `تعادل: ${topWinners.map((w) => w.name).join(" و ")}`
             : topPlayer && topPlayer.score > 0
-              ? `المجموعة • ${topPlayer.name}`
-              : "فازت المجموعة!";
-        partyHeadline = rb.title || finalWinnerName;
+              ? `${topPlayer.name} (${topPlayer.score} نقطة)`
+              : topPlayer
+                ? topPlayer.name
+                : "أبطال مين برا السالفة";
+        partyHeadline =
+          topWinners.length > 1
+            ? `🤝 تعادل في الصدارة (${topScore} نقطة)`
+            : topPlayer && topPlayer.score > 0
+              ? `👑 متصدر السهرة: ${topPlayer.name} (${topPlayer.score} نقطة)`
+              : rb.title || finalWinnerName;
         awards = [
+          {
+            icon: "🥇",
+            title: "متصدر النقاط الفردية",
+            winner: topPlayer ? topPlayer.name : "لاعب",
+            detail: topPlayer ? `${topPlayer.score} نقطة في مين برا السالفة` : "جولة ممتعة ومثيرة",
+            accent: "#fbbf24"
+          },
           {
             icon: "🕵️",
             title: "خارج السالفة",
@@ -305,15 +321,10 @@
             detail: rb.revealedWord ? `الكلمة السرية: «${rb.revealedWord}»` : `الفئة: ${pgPub.categoryName || ""}`,
             accent: "#f43f5e"
           },
-          {
-            icon: "👑",
-            title: "أعلى نقاط",
-            winner: topPlayer ? topPlayer.name : winnerTeamName,
-            detail: topPlayer ? `${topPlayer.score} نقطة في مين برا السالفة` : "جولة ممتعة ومثيرة",
-            accent: "#fbbf24"
-          },
           awards[2]
         ];
+        // حفظ بيانات الترتيب الفردي لبطاقة 9:16 ومنصة التتويج
+        safeRoom._oolIndividualRanking = rankedPlayers;
       } else if (pgPub.gameType === "mafia") {
         finalGameName = "لعبة المافيا • تعليلة TV";
         finalIsDraw = false;
@@ -345,9 +356,19 @@
       }
     }
 
+    const isIndividualMode = Boolean(pgPub && pgPub.gameType === "out_of_loop");
+    const individualRanking = isIndividualMode
+      ? Array.isArray(safeRoom._oolIndividualRanking)
+        ? safeRoom._oolIndividualRanking
+        : []
+      : [];
+    if (safeRoom._oolIndividualRanking) delete safeRoom._oolIndividualRanking;
+
     return {
       roomCode: String(roomCode || "").toUpperCase(),
       gameName: finalGameName,
+      isIndividualMode,
+      individualRanking,
       teamNames,
       scoreA,
       scoreB,
@@ -457,50 +478,87 @@
     ctx.font = `900 62px ${FONT}`;
     drawWrappedCenteredText(ctx, summary.winnerTeamName, WIDTH / 2, heroY + 252, heroW - 80, 74, 2);
 
-    // 4) لوحة نقاط الفريقين جنباً إلى جنب
+    // 4) لوحة النقاط: فردية في «مين برا السالفة» أو فريقين لباقي الألعاب
     const sbY = 796;
-    const gap = 26;
-    const boxW = (WIDTH - 144 - gap) / 2;
     const boxH = 224;
+    if (summary.isIndividualMode && Array.isArray(summary.individualRanking) && summary.individualRanking.length > 0) {
+      const topList = summary.individualRanking.slice(0, 6);
+      const cols = topList.length <= 3 ? topList.length : 3;
+      const rows = Math.ceil(topList.length / cols);
+      const colGap = 18;
+      const rowGap = 14;
+      const cellW = (WIDTH - 144 - colGap * (cols - 1)) / cols;
+      const cellH = rows === 1 ? boxH : Math.floor((boxH - rowGap) / 2);
+      const medals = ["🥇", "🥈", "🥉"];
 
-    const teamsToDraw = [
-      {
-        x: 72 + boxW + gap, // الفريق الأول (يمين في RTL)
-        name: summary.teamNames.A || "الفريق الأول",
-        score: summary.scoreA,
-        accent: "#38bdf8",
-        bg: "rgba(14, 165, 233, 0.14)",
-        isChamp: !summary.isDraw && summary.winnerTeamKey === "A"
-      },
-      {
-        x: 72, // الفريق الثاني (يسار في RTL)
-        name: summary.teamNames.B || "الفريق الثاني",
-        score: summary.scoreB,
-        accent: "#fb923c",
-        bg: "rgba(249, 115, 22, 0.14)",
-        isChamp: !summary.isDraw && summary.winnerTeamKey === "B"
-      }
-    ];
+      topList.forEach((pl, idx) => {
+        const rIdx = Math.floor(idx / cols);
+        const cIdx = idx % cols;
+        // ترتيب RTL: المركز الأول يمين الصف
+        const x = WIDTH - 72 - cellW * (cIdx + 1) - colGap * cIdx;
+        const y = sbY + rIdx * (cellH + rowGap);
+        const isFirst = idx === 0;
+        drawRoundedRect(ctx, x, y, cellW, cellH, 24);
+        ctx.fillStyle = isFirst ? "rgba(251, 191, 36, 0.2)" : "rgba(15, 23, 42, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = isFirst ? "#fbbf24" : idx === 1 ? "#cbd5e1" : idx === 2 ? "#fb923c" : "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = isFirst ? 4 : 2.5;
+        ctx.stroke();
 
-    teamsToDraw.forEach((t) => {
-      drawRoundedRect(ctx, t.x, sbY, boxW, boxH, 30);
-      ctx.fillStyle = t.bg;
-      ctx.fill();
-      ctx.strokeStyle = t.isChamp ? "#fbbf24" : t.accent;
-      ctx.lineWidth = t.isChamp ? 4.5 : 2.5;
-      ctx.stroke();
+        const cx = x + cellW / 2;
+        const badge = medals[idx] || `#${idx + 1}`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = `800 ${rows === 1 ? 30 : 25}px ${FONT}`;
+        ctx.fillText(truncateArabic(ctx, `${badge} ${pl.name}`, cellW - 24), cx, y + (rows === 1 ? 74 : 36));
 
-      const cx = t.x + boxW / 2;
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = `800 34px ${FONT}`;
-      const label = t.isChamp ? `👑 ${t.name}` : t.name;
-      ctx.fillText(truncateArabic(ctx, label, boxW - 44), cx, sbY + 66);
+        ctx.fillStyle = "#fde047";
+        ctx.font = `900 ${rows === 1 ? 66 : 40}px ${FONT}`;
+        ctx.fillText(String(pl.score), cx, y + (rows === 1 ? 154 : 78));
+      });
+    } else {
+      const gap = 26;
+      const boxW = (WIDTH - 144 - gap) / 2;
 
-      ctx.fillStyle = "#fde047";
-      ctx.font = `900 84px ${FONT}`;
-      ctx.fillText(String(t.score), cx, sbY + 150);
-    });
+      const teamsToDraw = [
+        {
+          x: 72 + boxW + gap, // الفريق الأول (يمين في RTL)
+          name: summary.teamNames.A || "الفريق الأول",
+          score: summary.scoreA,
+          accent: "#38bdf8",
+          bg: "rgba(14, 165, 233, 0.14)",
+          isChamp: !summary.isDraw && summary.winnerTeamKey === "A"
+        },
+        {
+          x: 72, // الفريق الثاني (يسار في RTL)
+          name: summary.teamNames.B || "الفريق الثاني",
+          score: summary.scoreB,
+          accent: "#fb923c",
+          bg: "rgba(249, 115, 22, 0.14)",
+          isChamp: !summary.isDraw && summary.winnerTeamKey === "B"
+        }
+      ];
+
+      teamsToDraw.forEach((t) => {
+        drawRoundedRect(ctx, t.x, sbY, boxW, boxH, 30);
+        ctx.fillStyle = t.bg;
+        ctx.fill();
+        ctx.strokeStyle = t.isChamp ? "#fbbf24" : t.accent;
+        ctx.lineWidth = t.isChamp ? 4.5 : 2.5;
+        ctx.stroke();
+
+        const cx = t.x + boxW / 2;
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = `800 34px ${FONT}`;
+        const label = t.isChamp ? `👑 ${t.name}` : t.name;
+        ctx.fillText(truncateArabic(ctx, label, boxW - 44), cx, sbY + 66);
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = `900 84px ${FONT}`;
+        ctx.fillText(String(t.score), cx, sbY + 150);
+      });
+    }
 
     // 5) قسم الألقاب التلقائية (3 بطاقات)
     ctx.textAlign = "center";

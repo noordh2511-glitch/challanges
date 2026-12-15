@@ -210,6 +210,8 @@
       this._timerRaf = null;
       this._lastRenderKey = "";
       this._adminAuthUnsub = null;
+      this._bankUnsub = null;
+      this._boardBusy = false;
     }
 
     _isCurrentUserAdmin() {
@@ -277,6 +279,18 @@
 
       const sync = window.TaaleelahTvRoomSync;
       if (!sync) return;
+
+      // تحميل بنك فئات «التحدي الثقافي» الكامل (346+ فئة) فور فتح الريموت وإعادة الرسم لحظياً عند الجاهزية
+      if (typeof sync.onBankLoaded === "function" && !this._bankUnsub) {
+        this._bankUnsub = sync.onBankLoaded(() => {
+          if (this.isOpenFlag) this._render(true);
+        });
+      }
+      if (typeof sync.ensureFullCategoryBankLoaded === "function") {
+        sync.ensureFullCategoryBankLoaded().then(() => {
+          if (this.isOpenFlag) this._render(true);
+        }).catch(() => {});
+      }
 
       this.isOpenFlag = true;
       this.errorMsg = "";
@@ -387,6 +401,12 @@
       }
       this._unbindPeekReleaseListeners();
       this.secretPeeking = false;
+      if (this._bankUnsub) {
+        try {
+          this._bankUnsub();
+        } catch (_e) {}
+        this._bankUnsub = null;
+      }
       if (sync) sync.disconnect();
       this.joined = false;
       this.isOpenFlag = false;
@@ -643,7 +663,11 @@
       const gen = window.TaaleelahTvRecapCard;
       if (!gen || !this.room || !this.room.meta || this.room.meta.status !== "ended") return;
       const st = this.room.state || {};
-      const sig = `${this.roomCode}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(this.room.players || {}).length}|${st.updatedAt || 0}`;
+      const pgPub = this.room.partyGame && this.room.partyGame.public;
+      const oolScoresSig = pgPub && pgPub.gameType === "out_of_loop"
+        ? JSON.stringify(pgPub.playerScores || pgPub.scores || {})
+        : "";
+      const sig = `${this.roomCode}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${oolScoresSig}|${Object.keys(this.room.players || {}).length}|${st.updatedAt || 0}|${(pgPub && pgPub.updatedAt) || 0}`;
       if (sig === this._recapSig && this._recapDataUrl) return;
       this._recapSig = sig;
       try {
@@ -737,6 +761,27 @@
             <h2 class="tvj-recap-title">${summary ? (summary.isDraw ? "تعادل مثير!" : `بطل السهرة: ${escapeHtml(summary.winnerTeamName)}`) : "انتهت الجولة!"}</h2>
             <p class="tvj-recap-sub">بطاقة التتويج جاهزة بمقاس الستوري 9:16 لإنستغرام وتيك توك</p>
           </div>
+
+          ${
+            summary && summary.isIndividualMode && Array.isArray(summary.individualRanking) && summary.individualRanking.length > 0
+              ? `
+                <div class="tvj-ool-recap-ranking" id="tvj-ool-recap-ranking">
+                  ${summary.individualRanking
+                    .map((pl, idx) => {
+                      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                      return `
+                        <div class="tvj-ool-rank-row${idx === 0 ? " is-leader" : ""}">
+                          <span class="tvj-ool-rank-medal">${medal}</span>
+                          <strong class="tvj-ool-rank-name">${escapeHtml(pl.name)}</strong>
+                          <span class="tvj-ool-rank-pts">${pl.score} نقطة</span>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              `
+              : ""
+          }
 
           ${
             summary
@@ -996,24 +1041,41 @@
     /* =========================================================
        2) ريموت المُقدّم الذكي (Host Controller)
        ========================================================= */
-    _renderSubcategoryPickerHtml({ items = [], selectedIds = [], searchQuery = "", scope = "quiz", label = "🗂️ الفئات الفرعية" }) {
+    _renderSubcategoryPickerHtml({
+      items = [],
+      allItems = null,
+      selectedIds = [],
+      searchQuery = "",
+      scope = "quiz",
+      label = "🗂️ الفئات الفرعية",
+      mode = "chips",
+      maxSelect = 0
+    }) {
       const sync = window.TaaleelahTvRoomSync;
       const norm = sync && typeof sync.normalizeArabicText === "function"
         ? sync.normalizeArabicText
         : (s) => String(s || "").toLowerCase().trim();
       const q = norm(searchQuery);
       const selectedSet = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+      const searchPool = q && Array.isArray(allItems) && allItems.length > 0 ? allItems : items;
       const filtered = q
-        ? items.filter((it) => norm(`${it.name || ""} ${it.groupLabel || ""}`).includes(q))
+        ? searchPool.filter((it) => norm(`${it.name || ""} ${it.groupLabel || ""} ${it.description || ""}`).includes(q))
         : items;
       const selectedCount = selectedSet.size;
+      const hasMax = Number(maxSelect) > 0;
+      const totalAvailable = Array.isArray(allItems) && allItems.length > 0 ? allItems.length : items.length;
+      const countPillText = hasMax
+        ? `تم اختيار ${selectedCount} / ${maxSelect} فئات`
+        : selectedCount > 0
+          ? `تم اختيار ${selectedCount} فئات فرعية`
+          : `الكل (${totalAvailable}) • سحب عشوائي`;
 
       return `
-        <div class="tvj-subcat-box" data-subcat-scope="${escapeHtml(scope)}">
+        <div class="tvj-subcat-box${mode === "cards" ? " is-cards-mode" : ""}" data-subcat-scope="${escapeHtml(scope)}" data-total-available="${totalAvailable}">
           <div class="tvj-subcat-head">
             <span class="tvj-field-label">${escapeHtml(label)}</span>
             <span id="tvj-subcat-count-pill" class="tvj-pill${selectedCount > 0 ? " is-gold" : ""}">
-              ${selectedCount > 0 ? `تم اختيار ${selectedCount} فئات فرعية` : `الكل (${items.length}) • سحب عشوائي`}
+              ${countPillText}
             </span>
           </div>
           <div class="tvj-subcat-toolbar">
@@ -1021,43 +1083,401 @@
               type="search"
               id="tvj-subcat-search"
               class="tvj-input tvj-subcat-search-input"
-              placeholder="🔍 ابحث في الفئات الفرعية..."
+              placeholder="${mode === "cards" ? "🔍 ابحث بالاسم (مثل: عمّان، أحمد حلمي، دوري)..." : "🔍 ابحث في الفئات الفرعية..."}"
               value="${escapeHtml(searchQuery)}"
               autocomplete="off"
             />
-            <button type="button" id="tvj-subcat-select-all" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
-              ✅ تحديد الكل
-            </button>
+            ${
+              hasMax
+                ? `<button type="button" id="tvj-subcat-random-fill" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}" data-max-select="${maxSelect}">
+                    🎲 كمّلها ${maxSelect}
+                  </button>`
+                : `<button type="button" id="tvj-subcat-select-all" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
+                    ✅ تحديد الكل
+                  </button>`
+            }
             <button type="button" id="tvj-subcat-clear-all" class="tvj-btn tvj-btn-ghost tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
               ✖️ إلغاء
             </button>
           </div>
-          <div class="tvj-subcat-chips-grid" role="group" aria-label="قائمة الفئات الفرعية">
+          ${
+            mode === "cards"
+              ? `
+                <div id="tvj-cat-cards-grid" class="tvj-cat-cards-grid" role="group" aria-label="بطاقات الفئات الفرعية">
+                  ${
+                    filtered.length === 0
+                      ? `<p class="tvj-empty-note">لا توجد فئات فرعية مطابقة للبحث.</p>`
+                      : filtered
+                          .map((it) => {
+                            const isSel = selectedSet.has(it.id);
+                            const selDisabled = hasMax && !isSel && selectedCount >= maxSelect;
+                            const countVal = Number(it.questionsCount || it.wordsCount) || 0;
+                            const coverSrc = it.coverUrl || "src/assets/brand/default-card-cover.webp";
+                            return `
+                              <button
+                                type="button"
+                                class="tvj-cat-card${isSel ? " is-selected" : ""}${selDisabled ? " is-limit-reached" : ""}"
+                                data-toggle-subcat="${escapeHtml(it.id)}"
+                                data-subcat-scope="${escapeHtml(scope)}"
+                                data-max-select="${maxSelect}"
+                                aria-pressed="${isSel ? "true" : "false"}"
+                                style="--cat-accent:${escapeHtml(it.color || "#38bdf8")}"
+                              >
+                                <div class="tvj-cat-card-media">
+                                  <img
+                                    class="tvj-cat-card-img"
+                                    src="${escapeHtml(coverSrc)}"
+                                    alt="${escapeHtml(it.name)}"
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                  <div class="tvj-cat-card-scrim" aria-hidden="true"></div>
+                                  ${isSel ? `<span class="tvj-cat-card-check" aria-hidden="true">✓ مختارة</span>` : ""}
+                                  <span class="tvj-cat-card-group-tag">${escapeHtml(it.groupLabel || "")}</span>
+                                </div>
+                                <div class="tvj-cat-card-body">
+                                  <strong class="tvj-cat-card-title">${escapeHtml(it.icon || "🎯")} ${escapeHtml(it.name)}</strong>
+                                  ${countVal > 0 ? `<small class="tvj-cat-card-count">${countVal} سؤال</small>` : ""}
+                                </div>
+                              </button>
+                            `;
+                          })
+                          .join("")
+                  }
+                </div>
+              `
+              : `
+                <div class="tvj-subcat-chips-grid" role="group" aria-label="قائمة الفئات الفرعية">
+                  ${
+                    filtered.length === 0
+                      ? `<p class="tvj-empty-note">لا توجد فئات فرعية مطابقة للبحث.</p>`
+                      : filtered
+                          .map((it) => {
+                            const isSel = selectedSet.has(it.id);
+                            const countVal = Number(it.questionsCount || it.wordsCount) || 0;
+                            return `
+                              <button
+                                type="button"
+                                class="tvj-subcat-chip${isSel ? " is-selected" : ""}"
+                                data-toggle-subcat="${escapeHtml(it.id)}"
+                                data-subcat-scope="${escapeHtml(scope)}"
+                                aria-pressed="${isSel ? "true" : "false"}"
+                              >
+                                <span class="tvj-subcat-ico">${isSel ? "✅" : escapeHtml(it.icon || "🎯")}</span>
+                                <span class="tvj-subcat-name">${escapeHtml(it.name)}</span>
+                                ${countVal > 0 ? `<small class="tvj-subcat-num">(${countVal})</small>` : ""}
+                              </button>
+                            `;
+                          })
+                          .join("")
+                  }
+                </div>
+              `
+          }
+        </div>
+      `;
+    }
+
+    _renderOutOfLoopScoreboardCardHtml(pub, players, { allowEdit = false } = {}) {
+      const scoresObj = (pub && (pub.playerScores || pub.scores)) || {};
+      const activePlayers = (Array.isArray(players) ? players : []).filter((p) => p && p.role !== "audience");
+      const ranked = activePlayers
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          score: Number(scoresObj[p.id]) || 0,
+          isSelf: p.id === this.playerId
+        }))
+        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
+
+      return `
+        <section id="tvj-ool-player-scores" class="tvj-card tvj-ool-scores-card" aria-label="لوحة النقاط الفردية للاعبين">
+          <div class="tvj-section-head-inline">
+            <h3 class="tvj-section-subtitle">🏆 الترتيب الفردي للاعبين</h3>
+            <span class="tvj-pill is-gold">نقاط فردية لكل لاعب</span>
+          </div>
+          <div class="tvj-ool-scores-list">
             ${
-              filtered.length === 0
-                ? `<p class="tvj-empty-note">لا توجد فئات فرعية مطابقة للبحث.</p>`
-                : filtered
-                    .map((it) => {
-                      const isSel = selectedSet.has(it.id);
-                      const countVal = Number(it.questionsCount || it.wordsCount) || 0;
+              ranked.length === 0
+                ? `<p class="tvj-empty-note">لا يوجد لاعبون بعد...</p>`
+                : ranked
+                    .map((pl, idx) => {
+                      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
                       return `
-                        <button
-                          type="button"
-                          class="tvj-subcat-chip${isSel ? " is-selected" : ""}"
-                          data-toggle-subcat="${escapeHtml(it.id)}"
-                          data-subcat-scope="${escapeHtml(scope)}"
-                          aria-pressed="${isSel ? "true" : "false"}"
-                        >
-                          <span class="tvj-subcat-ico">${isSel ? "✅" : escapeHtml(it.icon || "🎯")}</span>
-                          <span class="tvj-subcat-name">${escapeHtml(it.name)}</span>
-                          ${countVal > 0 ? `<small class="tvj-subcat-num">(${countVal})</small>` : ""}
-                        </button>
+                        <div class="tvj-ool-player-row${idx === 0 && pl.score > 0 ? " is-leader" : ""}${pl.isSelf ? " is-self" : ""}" data-ool-player-id="${escapeHtml(pl.id)}">
+                          <div class="tvj-ool-player-left">
+                            <span class="tvj-ool-rank-medal">${medal}</span>
+                            <strong class="tvj-ool-player-name">${escapeHtml(pl.name)}${pl.isSelf ? " (أنت)" : ""}</strong>
+                          </div>
+                          <div class="tvj-ool-player-right">
+                            <strong class="tvj-ool-player-pts">${pl.score}</strong>
+                            ${
+                              allowEdit
+                                ? `
+                                  <div class="tvj-score-steppers">
+                                    <button type="button" class="tvj-mini-step" data-ool-score-player="${escapeHtml(pl.id)}" data-ool-score-delta="100" aria-label="إضافة 100 نقطة لـ ${escapeHtml(pl.name)}">+100</button>
+                                    <button type="button" class="tvj-mini-step" data-ool-score-player="${escapeHtml(pl.id)}" data-ool-score-delta="-100" aria-label="خصم 100 نقطة من ${escapeHtml(pl.name)}">-100</button>
+                                  </div>
+                                `
+                                : ""
+                            }
+                          </div>
+                        </div>
                       `;
                     })
                     .join("")
             }
           </div>
-        </div>
+        </section>
+      `;
+    }
+
+    _renderCulturalBoardRemoteHtml(st, buzzer, teamNames, isMuted, remSec, isTimerRunning) {
+      const board = st && st.board;
+      if (!board || !Array.isArray(board.columns)) return "";
+      const activeTeam = Number(board.activeTeam) === 2 ? 2 : 1;
+      const activeTeamName = activeTeam === 2 ? (teamNames.B || "الفريق الثاني") : (teamNames.A || "الفريق الأول");
+      const lifelines = board.lifelines || {
+        team1: { double2x: true, swapQuestion: true },
+        team2: { double2x: true, swapQuestion: true }
+      };
+      const curLife = activeTeam === 2 ? (lifelines.team2 || {}) : (lifelines.team1 || {});
+      const canDouble = curLife.double2x !== false && !board.doubleActiveForCurrent;
+      const canSwap = curLife.swapQuestion !== false && board.view === "question";
+      const totalTiles = Number(board.totalTiles) || board.columns.reduce((acc, c) => acc + ((c.tiles && c.tiles.length) || 0), 0);
+      const remainingTiles = Number.isFinite(Number(board.remainingTiles)) ? Number(board.remainingTiles) : totalTiles;
+      const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
+      const blockedCount = buzzer.blockedPlayerIds ? Object.keys(buzzer.blockedPlayerIds).length : 0;
+      const reactionMs =
+        hasWinner && Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
+          ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
+          : null;
+
+      if (board.view === "question") {
+        const effectivePts = Number(st.questionPoints) || 200;
+        const basePts = Number(st.baseQuestionPoints || (board.activeTile && board.activeTile.points)) || effectivePts;
+        const isDouble = Boolean(st.doubleActive || board.doubleActiveForCurrent);
+        return `
+          <section class="tvj-card tvj-board-turn-strip">
+            <div class="tvj-section-head-inline">
+              <span class="tvj-pill is-gold">🎯 الدور الآن: ${activeTeam === 2 ? "🟠" : "🔵"} ${escapeHtml(activeTeamName)}</span>
+              <span class="tvj-pill">متبقي ${remainingTiles} / ${totalTiles}</span>
+            </div>
+            ${isDouble ? `<div class="tvj-alert is-warn">⚡ مضاعفة النقاط 2x مفعّلة لهذا السؤال (${effectivePts} نقطة)!</div>` : ""}
+          </section>
+
+          ${
+            hasWinner
+              ? `
+                <section class="tvj-card tvj-buzzer-judge-card is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
+                  <div class="tvj-judge-header">
+                    <span class="tvj-judge-bell">🔔</span>
+                    <div>
+                      <div class="tvj-judge-eyebrow">صاحب أسرع جرس!</div>
+                      <strong class="tvj-judge-winner">${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
+                      <span class="tvj-judge-team">
+                        ${buzzer.winnerTeam === "B" ? `🟠 ${escapeHtml(teamNames.B)}` : `🔵 ${escapeHtml(teamNames.A)}`}
+                        ${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="tvj-judge-actions">
+                    <button type="button" id="tvj-btn-judge-correct" class="tvj-btn tvj-btn-success tvj-btn-lg">
+                      ✅ إجابة صحيحة (+${effectivePts})
+                    </button>
+                    <button type="button" id="tvj-btn-judge-wrong" class="tvj-btn tvj-btn-danger tvj-btn-lg">
+                      ❌ إجابة خاطئة (إعادة فتح الجرس)
+                    </button>
+                  </div>
+                </section>
+              `
+              : ""
+          }
+
+          <!-- معاينة السؤال والإجابة السرية للمُقدّم -->
+          <section id="tvj-host-board-q-card" class="tvj-card tvj-host-q-card">
+            <div class="tvj-q-meta-row">
+              <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+              <span class="tvj-pill is-gold">${effectivePts} نقطة${isDouble ? ` (2× ${basePts})` : ""}</span>
+            </div>
+            <p class="tvj-q-text">${escapeHtml(st.questionText || "")}</p>
+            <div class="tvj-host-secret-box">
+              <div class="tvj-secret-row">
+                <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
+                <strong class="tvj-secret-answer">${escapeHtml(st.answerText || "—")}</strong>
+              </div>
+              ${
+                st.hintText
+                  ? `<div class="tvj-secret-row is-hint">
+                      <span class="tvj-secret-label">💡 التلميح:</span>
+                      <span>${escapeHtml(st.hintText)}</span>
+                    </div>`
+                  : ""
+              }
+              ${
+                st.explanationText
+                  ? `<div class="tvj-secret-row">
+                      <span class="tvj-secret-label">📘 معلومة:</span>
+                      <span>${escapeHtml(st.explanationText)}</span>
+                    </div>`
+                  : ""
+              }
+            </div>
+          </section>
+
+          <!-- احتساب النقاط والعودة للوحة -->
+          <section class="tvj-card tvj-controls-card">
+            <h3 class="tvj-section-subtitle">🏆 احتساب النقاط وإغلاق الخانة</h3>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-board-award-a" class="tvj-btn tvj-btn-success" data-board-award="A">
+                🔵 ${escapeHtml(teamNames.A || "الفريق الأول")} (+${effectivePts})
+              </button>
+              <button type="button" id="tvj-btn-board-award-b" class="tvj-btn tvj-btn-amber" data-board-award="B">
+                🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")} (+${effectivePts})
+              </button>
+            </div>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-board-award-none" class="tvj-btn tvj-btn-secondary" data-board-award="none">
+                🚫 لا أحد • العودة للوحة
+              </button>
+              <button type="button" id="tvj-btn-board-return-unused" class="tvj-btn tvj-btn-ghost">
+                ↩️ رجوع بدون استهلاك
+              </button>
+            </div>
+          </section>
+
+          <!-- التلميح والإجابة ووسائل المساعدة -->
+          <section class="tvj-card tvj-controls-card">
+            <h3 class="tvj-section-subtitle">🎯 التحكم بالسؤال ووسائل المساعدة</h3>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}">
+                ${st.showHint ? "🙈 إخفاء التلميح" : "💡 إظهار التلميح"}
+              </button>
+              <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}">
+                ${st.showAnswer ? "🙈 إخفاء الإجابة" : "✅ إظهار الإجابة"}
+              </button>
+              <button type="button" id="tvj-btn-board-double2x" class="tvj-btn tvj-btn-gold" ${canDouble ? "" : "disabled"}>
+                ${board.doubleActiveForCurrent ? "⚡ 2x مفعّلة الآن" : curLife.double2x === false ? "⚡ 2x مستخدمة" : "⚡ تفعيل 2x"}
+              </button>
+              <button type="button" id="tvj-btn-board-swap" class="tvj-btn tvj-btn-secondary" ${canSwap ? "" : "disabled"}>
+                ${curLife.swapQuestion === false ? "🔄 تبديل مستخدم" : "🔄 تبديل السؤال"}
+              </button>
+            </div>
+          </section>
+
+          <!-- التحكم بالجرس وصوت التلفزيون -->
+          <section class="tvj-card tvj-controls-card">
+            <div class="tvj-section-head-inline">
+              <h3 class="tvj-section-subtitle">🔔 الجرس والصوت</h3>
+              ${blockedCount > 0 ? `<span class="tvj-pill is-danger-soft">🚫 مستبعدون: ${blockedCount}</span>` : ""}
+            </div>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-toggle-buzzer" class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}">
+                ${buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس"}
+              </button>
+              <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
+                ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+              </button>
+            </div>
+          </section>
+
+          <!-- التحكم بالمؤقت المتزامن -->
+          <section class="tvj-card tvj-controls-card">
+            <div class="tvj-timer-head">
+              <h3 class="tvj-section-subtitle">⏱️ المؤقت المتزامن</h3>
+              <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= 8 ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
+            </div>
+            <div class="tvj-ctrl-grid-3">
+              <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}">
+                ${isTimerRunning ? "⏸️ إيقاف مؤقت" : "▶️ تشغيل"}
+              </button>
+              <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary">
+                🔄 إعادة التوقيت
+              </button>
+              <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
+                🏆 إنهاء وإعلان النتائج
+              </button>
+            </div>
+          </section>
+        `;
+      }
+
+      // شاشة اللوحة التفاعلية على ريموت المُقدّم (اختيار الخانة المطلوبة 200 / 400 / 600)
+      return `
+        <section id="tvj-board-turn-bar" class="tvj-card tvj-board-turn-strip">
+          <div class="tvj-section-head-inline">
+            <span class="tvj-pill is-gold">🎯 الدور الآن: ${activeTeam === 2 ? "🟠" : "🔵"} ${escapeHtml(activeTeamName)}</span>
+            <span id="tvj-board-remaining-pill" class="tvj-pill">متبقي ${remainingTiles} / ${totalTiles}</span>
+          </div>
+          <div class="tvj-ctrl-grid-2">
+            <button type="button" id="tvj-btn-board-double2x" class="tvj-btn tvj-btn-gold" ${canDouble ? "" : "disabled"}>
+              ${board.doubleActiveForCurrent ? "⚡ 2x جاهزة للخانة التالية!" : curLife.double2x === false ? "⚡ 2x مستخدمة" : "⚡ تجهيز 2x للدور"}
+            </button>
+            <button type="button" id="tvj-btn-board-switch-turn" class="tvj-btn tvj-btn-secondary" data-switch-team="${activeTeam === 1 ? 2 : 1}">
+              🔄 تبديل الدور للفريق ${activeTeam === 1 ? "الثاني" : "الأول"}
+            </button>
+          </div>
+        </section>
+
+        <section id="tvj-cultural-board-card" class="tvj-card tvj-cultural-board-card">
+          <div class="tvj-section-head-inline">
+            <h2 class="tvj-section-title">🎯 لوحة التحدي الثقافي — اضغط على الخانة المطلوبة</h2>
+          </div>
+          <div class="tvj-board-columns-grid">
+            ${board.columns
+              .map((col, cIdx) => {
+                const tiles = Array.isArray(col.tiles) ? col.tiles : [];
+                const colRem = tiles.filter((t) => t && !t.used).length;
+                const coverSrc = col.coverUrl || "src/assets/brand/default-card-cover.webp";
+                return `
+                  <div class="tvj-board-col-card" data-board-col-idx="${cIdx}" data-category-id="${escapeHtml(col.categoryId)}">
+                    <div class="tvj-board-col-head">
+                      <img class="tvj-cat-card-img tvj-board-col-thumb" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(col.categoryName)}" loading="lazy" decoding="async" />
+                      <div class="tvj-board-col-meta">
+                        <strong>${escapeHtml(col.categoryIcon || "🎯")} ${escapeHtml(col.categoryName)}</strong>
+                        <small>${colRem}/${tiles.length} متبقي</small>
+                      </div>
+                    </div>
+                    <div class="tvj-board-tiles-grid">
+                      ${tiles
+                        .map((tile, tIdx) => {
+                          const pts = Number(tile.points) || 200;
+                          const ptsCls = pts >= 600 ? "is-pts-600" : pts >= 400 ? "is-pts-400" : "is-pts-200";
+                          const isUsed = Boolean(tile.used);
+                          return `
+                            <button
+                              type="button"
+                              class="tvj-board-tile-btn ${ptsCls}${isUsed ? " is-used" : ""}"
+                              data-board-col="${cIdx}"
+                              data-board-tile="${tIdx}"
+                              data-board-points="${pts}"
+                              data-board-cat="${escapeHtml(col.categoryId)}"
+                              ${isUsed || this._boardBusy ? "disabled" : ""}
+                              aria-label="${escapeHtml(col.categoryName)} ${pts} نقطة${isUsed ? " (مُستخدمة)" : ""}"
+                            >
+                              ${isUsed ? "✓" : pts}
+                            </button>
+                          `;
+                        })
+                        .join("")}
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </section>
+
+        <section class="tvj-card tvj-controls-card">
+          <div class="tvj-ctrl-grid-2">
+            <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
+              ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+            </button>
+            <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
+              🏆 إنهاء وإعلان النتائج
+            </button>
+          </div>
+        </section>
       `;
     }
 
@@ -1573,6 +1993,16 @@
         } else {
           img.addEventListener("error", markFallback, { once: true });
         }
+      });
+      container.querySelectorAll("img.tvj-cat-card-img").forEach((img) => {
+        const fallbackCover = "src/assets/brand/default-card-cover.webp";
+        const onErr = () => {
+          if (img.dataset.fallbackApplied) return;
+          img.dataset.fallbackApplied = "1";
+          img.src = fallbackCover;
+        };
+        if (img.complete && img.naturalWidth === 0) onErr();
+        else img.addEventListener("error", onErr, { once: true });
       });
     }
 
@@ -2178,10 +2608,17 @@
       const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
       const blockedCount = buzzer.blockedPlayerIds ? Object.keys(buzzer.blockedPlayerIds).length : 0;
       const mainGroups = sync && typeof sync.getMainCategoryGroups === "function" ? sync.getMainCategoryGroups() : [];
+      const allSubcats = mainGroups.reduce((acc, g) => acc.concat(g.subcategories || []), []);
       const visibleSubcats =
         this.selectedCategoryId && this.selectedCategoryId !== "all"
           ? (mainGroups.find((g) => g.id === this.selectedCategoryId) || { subcategories: [] }).subcategories
-          : mainGroups.reduce((acc, g) => acc.concat(g.subcategories || []), []);
+          : allSubcats;
+      const isOolPlayingOrEnded = Boolean(partyPublic && partyPublic.gameType === "out_of_loop");
+      const hideTeamScoreboard =
+        isPartyPlaying ||
+        isOolPlayingOrEnded ||
+        (!isPlaying && (this.selectedGameId === "out_of_loop" || this.selectedGameId === "mafia"));
+      const isBoardTriviaPlaying = Boolean(isPlaying && !isPartyPlaying && st.activeGame === "trivia" && st.board);
       const baseGames = (sync && sync.TV_ROOM_GAMES) || [];
       const games = [
         ...baseGames,
@@ -2277,21 +2714,21 @@
               ? this._renderPlayersRosterPanelHtml(players, buzzer, true)
               : `
                 ${
-                  isPartyPlaying
+                  hideTeamScoreboard
                     ? ""
                     : `
                 <!-- شريط النقاط والصوت السريع -->
                 <section class="tvj-card tvj-scoreboard-strip">
-                  <div class="tvj-score-box is-team-a">
-                    <span class="tvj-score-name">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                  <div class="tvj-score-box is-team-a${isBoardTriviaPlaying && Number(st.board.activeTeam) === 1 ? " is-active-turn" : ""}">
+                    <span class="tvj-score-name">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${isBoardTriviaPlaying && Number(st.board.activeTeam) === 1 ? " 🎯" : ""}</span>
                     <strong class="tvj-score-num">${Number(teamScores.A) || 0}</strong>
                     <div class="tvj-score-steppers">
                       <button type="button" class="tvj-mini-step" data-score-team="A" data-score-delta="100" aria-label="زيادة نقاط الفريق الأول">+100</button>
                       <button type="button" class="tvj-mini-step" data-score-team="A" data-score-delta="-100" aria-label="إنقاص نقاط الفريق الأول">-100</button>
                     </div>
                   </div>
-                  <div class="tvj-score-box is-team-b">
-                    <span class="tvj-score-name">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                  <div class="tvj-score-box is-team-b${isBoardTriviaPlaying && Number(st.board.activeTeam) === 2 ? " is-active-turn" : ""}">
+                    <span class="tvj-score-name">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${isBoardTriviaPlaying && Number(st.board.activeTeam) === 2 ? " 🎯" : ""}</span>
                     <strong class="tvj-score-num">${Number(teamScores.B) || 0}</strong>
                     <div class="tvj-score-steppers">
                       <button type="button" class="tvj-mini-step" data-score-team="B" data-score-delta="100" aria-label="زيادة نقاط الفريق الثاني">+100</button>
@@ -2333,9 +2770,31 @@
                             ? this._renderPartyGameLauncherExtraHtml(activePlayersCount)
                             : `
                               <div class="tvj-field">
-                                <label for="tvj-cat-select">📚 الفئة الرئيسية</label>
+                                <label for="tvj-cat-select">📚 الفئة الرئيسية (${mainGroups.length} مجموعة • ${allSubcats.length} فئة فرعية)</label>
+                                <div class="tvj-main-groups-bar" role="tablist" aria-label="فلتر المجموعات الرئيسية">
+                                  <button
+                                    type="button"
+                                    class="tvj-main-group-pill${this.selectedCategoryId === "all" ? " is-active" : ""}"
+                                    data-pick-main-group="all"
+                                  >
+                                    ✨ الكل (${allSubcats.length})
+                                  </button>
+                                  ${mainGroups
+                                    .map(
+                                      (g) => `
+                                        <button
+                                          type="button"
+                                          class="tvj-main-group-pill${this.selectedCategoryId === g.id ? " is-active" : ""}"
+                                          data-pick-main-group="${escapeHtml(g.id)}"
+                                        >
+                                          ${escapeHtml(g.icon)} ${escapeHtml(g.label)} (${g.subcategories.length})
+                                        </button>
+                                      `
+                                    )
+                                    .join("")}
+                                </div>
                                 <select id="tvj-cat-select" class="tvj-input tvj-select">
-                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عرض كل الفئات الرئيسية (${visibleSubcats.length} فرعية)</option>
+                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عرض كل الفئات الرئيسية (${allSubcats.length} فرعية)</option>
                                   ${mainGroups
                                     .map(
                                       (g) =>
@@ -2347,10 +2806,16 @@
 
                               ${this._renderSubcategoryPickerHtml({
                                 items: visibleSubcats,
+                                allItems: allSubcats,
                                 selectedIds: this.selectedSubcategoryIds,
                                 searchQuery: this.subcatSearchQuery,
                                 scope: "quiz",
-                                label: "🗂️ الفئات الفرعية (اختر واحدة أو أكثر)"
+                                label:
+                                  this.selectedGameId === "trivia"
+                                    ? "🗂️ اختر حتى 6 فئات لبناء لوحة التحدي الثقافي (36 سؤالاً)"
+                                    : "🗂️ الفئات الفرعية (اختر واحدة أو أكثر)",
+                                mode: this.selectedGameId === "trivia" ? "cards" : "chips",
+                                maxSelect: this.selectedGameId === "trivia" ? 6 : 0
                               })}
 
                               <div class="tvj-field">
@@ -2386,7 +2851,9 @@
                                 ? "🕵️ ابدأ مين برا السالفة"
                                 : this.selectedGameId === "mafia"
                                   ? "🕶️ ابدأ لعبة المافيا"
-                                  : "▶️ بدء الجولة على التلفزيون"
+                                  : this.selectedGameId === "trivia"
+                                    ? `🎯 بدء التحدي الثقافي (${this.selectedSubcategoryIds.length > 0 ? `${Math.min(6, this.selectedSubcategoryIds.length)} فئات` : "6 فئات تلقائية"})`
+                                    : "▶️ بدء الجولة على التلفزيون"
                           }
                         </button>
 
@@ -2398,9 +2865,12 @@
                     : isPartyPlaying
                       ? `
                         ${this._renderPartyHostControlsHtml(partyPublic, isMuted)}
+                        ${partyPublic.gameType === "out_of_loop" ? this._renderOutOfLoopScoreboardCardHtml(partyPublic, players, { allowEdit: true }) : ""}
                         ${this._renderPartyPlayerStageHtml(partyPublic, this.myPartySecret, players)}
                       `
-                      : `
+                      : isBoardTriviaPlaying
+                        ? this._renderCulturalBoardRemoteHtml(st, buzzer, teamNames, isMuted, remSec, isTimerRunning)
+                        : `
                       <!-- بطاقة تقييم صاحب الجرس (تظهر فوراً عند فوز أحد اللاعبين بالجرس) -->
                       ${
                         hasWinner
@@ -2657,8 +3127,10 @@
           }
 
           ${
-            isPartyPlaying
-              ? ""
+            isPartyPlaying || (partyPublic && partyPublic.gameType === "out_of_loop")
+              ? partyPublic && partyPublic.gameType === "out_of_loop" && isPlaying
+                ? this._renderOutOfLoopScoreboardCardHtml(partyPublic, players, { allowEdit: false })
+                : ""
               : `
           <!-- شريط النقاط والمؤقت -->
           <section class="tvj-card tvj-player-scores">
@@ -2677,7 +3149,15 @@
           </section>
 
           ${
-            isPlaying && st.questionText
+            isPlaying && st.activeGame === "trivia" && st.board && st.board.view === "board"
+              ? `
+                <section class="tvj-card tvj-wait-card">
+                  <div class="tvj-wait-ico">🎯</div>
+                  <h2>لوحة التحدي الثقافي على التلفزيون</h2>
+                  <p>الدور الآن لـ <strong>${Number(st.board.activeTeam) === 2 ? escapeHtml(teamNames.B || "الفريق الثاني") : escapeHtml(teamNames.A || "الفريق الأول")}</strong> لاختيار خانة من اللوحة (متبقي ${Number(st.board.remainingTiles) || 0} / ${Number(st.board.totalTiles) || 36})</p>
+                </section>
+              `
+              : isPlaying && st.questionText
               ? `
                 <section class="tvj-card tvj-player-q-card">
                   <div class="tvj-q-meta-row">
@@ -2776,6 +3256,10 @@
               : ""
           }
 
+          ${
+            partyPublic && partyPublic.gameType === "out_of_loop"
+              ? this._renderOutOfLoopScoreboardCardHtml(partyPublic, players, { allowEdit: false })
+              : `
           <!-- شريط النقاط والمؤقت -->
           <section class="tvj-card tvj-player-scores">
             <div class="tvj-pscore is-team-a">
@@ -2791,6 +3275,8 @@
               <strong>${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
+              `
+          }
 
           <div class="tvj-audience-badge-bar">
             <span>👥 أنت تشاهد في وضع الجمهور (${audienceCount} مشاهد) — تفاعل وشجّع الفرق!</span>
@@ -3053,6 +3539,14 @@
         });
       }
 
+      this.root.querySelectorAll("[data-pick-main-group]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.selectedCategoryId = btn.dataset.pickMainGroup || "all";
+          this.subcatSearchQuery = "";
+          this._render(true);
+        });
+      });
+
       // البحث والتحديد المتعدد للفئات الفرعية (لجميع الألعاب + من غير كلام + مين برا السالفة)
       const getSubcatStateKey = (scope) =>
         scope === "charades"
@@ -3081,15 +3575,46 @@
         btn.addEventListener("click", () => {
           const id = btn.dataset.toggleSubcat;
           const scope = btn.dataset.subcatScope || "quiz";
+          const maxSelect = Number(btn.dataset.maxSelect) || 0;
           const key = getSubcatStateKey(scope);
           const cur = Array.isArray(this[key]) ? this[key].slice() : [];
           const idx = cur.indexOf(id);
-          if (idx >= 0) cur.splice(idx, 1);
-          else cur.push(id);
+          if (idx >= 0) {
+            cur.splice(idx, 1);
+          } else {
+            if (maxSelect > 0 && cur.length >= maxSelect) {
+              this.errorMsg = `يمكنك اختيار ${maxSelect} فئات كحد أقصى للوحة التحدي الثقافي — ألغِ فئة أولاً لتبديلها.`;
+              this._render(true);
+              return;
+            }
+            this.errorMsg = "";
+            cur.push(id);
+          }
           this[key] = cur;
           this._render(true);
         });
       });
+
+      const randomFillBtn = document.getElementById("tvj-subcat-random-fill");
+      if (randomFillBtn) {
+        randomFillBtn.addEventListener("click", () => {
+          const scope = randomFillBtn.dataset.subcatScope || "quiz";
+          const maxSelect = Math.max(1, Number(randomFillBtn.dataset.maxSelect) || 6);
+          const key = getSubcatStateKey(scope);
+          const cur = Array.isArray(this[key]) ? this[key].slice(0, maxSelect) : [];
+          const curSet = new Set(cur);
+          const allCats = sync && typeof sync.getAvailableCategories === "function" ? sync.getAvailableCategories() : [];
+          const pool = allCats
+            .filter((c) => c && !curSet.has(c.id))
+            .sort(() => Math.random() - 0.5);
+          while (cur.length < maxSelect && pool.length > 0) {
+            cur.push(pool.shift().id);
+          }
+          this.errorMsg = "";
+          this[key] = cur;
+          this._render(true);
+        });
+      }
 
       const selAllBtn = document.getElementById("tvj-subcat-select-all");
       if (selAllBtn) {
@@ -3529,6 +4054,89 @@
       this.root.querySelectorAll("[data-score-team]").forEach((btn) => {
         btn.addEventListener("click", () => {
           sync.adjustTeamScore(btn.dataset.scoreTeam, Number(btn.dataset.scoreDelta) || 0);
+        });
+      });
+
+      // 5ب) أزرار لوحة التحدي الثقافي التفاعلية (6×6) على الريموت
+      this.root.querySelectorAll("[data-board-col][data-board-tile]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (this._boardBusy || btn.disabled) return;
+          const colIdx = Number(btn.dataset.boardCol);
+          const tileIdx = Number(btn.dataset.boardTile);
+          this._boardBusy = true;
+          btn.disabled = true;
+          try {
+            await sync.selectBoardTile(colIdx, tileIdx);
+          } finally {
+            this._boardBusy = false;
+            this._render(true);
+          }
+        });
+      });
+
+      this.root.querySelectorAll("[data-board-award]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (this._boardBusy) return;
+          const award = btn.dataset.boardAward || "none";
+          this._boardBusy = true;
+          try {
+            await sync.completeBoardQuestion({ awardTeam: award });
+          } finally {
+            this._boardBusy = false;
+            this._render(true);
+          }
+        });
+      });
+
+      bindClick("tvj-btn-board-return-unused", async () => {
+        if (this._boardBusy) return;
+        this._boardBusy = true;
+        try {
+          await sync.returnToBoardWithoutConsuming();
+        } finally {
+          this._boardBusy = false;
+          this._render(true);
+        }
+      });
+
+      bindClick("tvj-btn-board-double2x", async () => {
+        if (this._boardBusy) return;
+        this._boardBusy = true;
+        try {
+          await sync.activateBoardDouble2x();
+        } finally {
+          this._boardBusy = false;
+          this._render(true);
+        }
+      });
+
+      bindClick("tvj-btn-board-swap", async () => {
+        if (this._boardBusy) return;
+        this._boardBusy = true;
+        try {
+          await sync.swapBoardQuestion();
+        } finally {
+          this._boardBusy = false;
+          this._render(true);
+        }
+      });
+
+      const switchTurnBtn = document.getElementById("tvj-btn-board-switch-turn");
+      if (switchTurnBtn) {
+        switchTurnBtn.addEventListener("click", () => {
+          sync.setBoardActiveTeam(Number(switchTurnBtn.dataset.switchTeam) || 1);
+        });
+      }
+
+      // 5ج) أزرار تعديل النقاط الفردية (+100 / -100) في «مين برا السالفة»
+      this.root.querySelectorAll("[data-ool-score-player]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const pid = btn.dataset.oolScorePlayer;
+          const delta = Number(btn.dataset.oolScoreDelta) || 0;
+          const party = window.TaaleelahTvPartyGames;
+          if (pid && party && typeof party.adjustOutOfLoopPlayerScore === "function") {
+            party.adjustOutOfLoopPlayerScore(pid, delta);
+          }
         });
       });
 

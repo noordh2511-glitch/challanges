@@ -556,7 +556,11 @@
       const roundId = generateRoundId("ool");
 
       const prevPublic = (sync._lastRoomData.partyGame && sync._lastRoomData.partyGame.public) || {};
-      const prevScores = (prevPublic.scores && typeof prevPublic.scores === "object") ? { ...prevPublic.scores } : {};
+      const isContinuingOol = prevPublic.gameType === "out_of_loop";
+      const prevRawScores = isContinuingOol
+        ? (prevPublic.playerScores || prevPublic.scores || {})
+        : {};
+      const prevScores = (prevRawScores && typeof prevRawScores === "object") ? { ...prevRawScores } : {};
       players.forEach((p) => {
         if (!Number.isFinite(Number(prevScores[p.id]))) prevScores[p.id] = 0;
       });
@@ -596,7 +600,9 @@
         exposedOutOfLoopIds: null,
         exposedOutOfLoopNames: null,
         winnerTeam: null,
+        scoringMode: "individual",
         scores: prevScores,
+        playerScores: prevScores,
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       };
@@ -619,8 +625,37 @@
         activeGame: "out_of_loop",
         activeGameName: "مين برا السالفة"
       });
+      await sync._updateStatePatch({
+        scoringMode: "individual",
+        playerScores: prevScores,
+        updatedAt: now
+      });
 
       return { ok: true, roundId };
+    }
+
+    async adjustOutOfLoopPlayerScore(playerId, delta) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost() || !playerId) return false;
+      const pg = sync.getHostPartyBundle();
+      if (!pg.public || pg.public.gameType !== "out_of_loop") return false;
+      const pid = String(playerId).trim();
+      const baseScores = { ...(pg.public.playerScores || pg.public.scores || {}) };
+      const curVal = Number(baseScores[pid]) || 0;
+      const nextVal = Math.max(0, curVal + (Number(delta) || 0));
+      baseScores[pid] = nextVal;
+      const now = sync.getServerNow();
+      await sync.updatePartyPublic({
+        scores: baseScores,
+        playerScores: baseScores,
+        updatedAt: now
+      });
+      await sync._updateStatePatch({
+        scoringMode: "individual",
+        playerScores: baseScores,
+        updatedAt: now
+      });
+      return true;
     }
 
     async advanceOutOfLoopToDiscussion() {
@@ -701,12 +736,19 @@
       const oolSet = new Set(outOfLoopIds);
 
       const counts = Object.create(null);
-      const scores = { ...(pg.public.scores || {}) };
+      const scores = { ...(pg.public.playerScores || pg.public.scores || {}) };
+      const aliveList = Array.isArray(pg.public.alivePlayerIds) ? pg.public.alivePlayerIds : Object.keys(roomPlayers);
+      aliveList.forEach((pid) => {
+        if (roomPlayers[pid] && roomPlayers[pid].role !== "audience" && !Number.isFinite(Number(scores[pid]))) {
+          scores[pid] = 0;
+        }
+      });
+
       Object.keys(actions || {}).forEach((voterId) => {
         const act = actions[voterId];
         if (!act || !act.targetId) return;
         counts[act.targetId] = (counts[act.targetId] || 0) + 1;
-        // كل لاعب يصوّت بشكل صحيح على الخارج عن السالفة يكسب +100 نقطة
+        // كل لاعب يصوّت بشكل صحيح على الخارج عن السالفة يكسب +100 نقطة فردية
         if (!oolSet.has(voterId) && oolSet.has(act.targetId)) {
           scores[voterId] = (Number(scores[voterId]) || 0) + 100;
         }
@@ -720,6 +762,16 @@
         }))
         .sort((a, b) => b.votes - a.votes);
 
+      // إذا نجا الخارج عن السالفة من التصويت (لم يحصل على أعلى الأصوات) يكسب +100 نقطة نجاة
+      const topVotes = voteTally.length > 0 ? voteTally[0].votes : 0;
+      const topVotedIds = new Set(
+        voteTally.filter((v) => v.votes === topVotes && topVotes > 0).map((v) => v.targetId)
+      );
+      const survivedOutOfLoopIds = outOfLoopIds.filter((id) => !topVotedIds.has(id));
+      survivedOutOfLoopIds.forEach((id) => {
+        scores[id] = (Number(scores[id]) || 0) + 100;
+      });
+
       const exposedNames = outOfLoopIds.map((id) => (roomPlayers[id] && roomPlayers[id].name) || "لاعب");
       const now = sync.getServerNow();
       const guessDur = 25;
@@ -731,14 +783,24 @@
         exposedOutOfLoopIds: outOfLoopIds,
         exposedOutOfLoopNames: exposedNames,
         scores,
+        playerScores: scores,
         revealBanner: {
           icon: "🕵️",
           title: `اللي برا السالفة: ${exposedNames.join(" و ")}!`,
-          subtitle: "الفرصة الأخيرة الآن — هل سيخمّن الكلمة السرية الصحيحة؟",
+          subtitle:
+            survivedOutOfLoopIds.length > 0
+              ? "نجا من التصويت (+100 نقطة)! والفرصة الأخيرة الآن لتخمين الكلمة السرية (+150)"
+              : "الفرصة الأخيرة الآن — هل سيخمّن الكلمة السرية الصحيحة (+150)؟",
           outcome: "exposed",
+          survivedOutOfLoopIds,
           voteTally
         },
         sfx: { type: "vote-reveal", ts: now },
+        updatedAt: now
+      });
+      await sync._updateStatePatch({
+        scoringMode: "individual",
+        playerScores: scores,
         updatedAt: now
       });
 
@@ -771,7 +833,7 @@
       });
 
       const guessCorrect = Boolean(guessedWord && secretWord && guessedWord === secretWord);
-      const scores = { ...(pg.public.scores || {}) };
+      const scores = { ...(pg.public.playerScores || pg.public.scores || {}) };
       if (guessCorrect) {
         outOfLoopIds.forEach((id) => {
           scores[id] = (Number(scores[id]) || 0) + 150;
@@ -788,11 +850,12 @@
         phaseEndsAtServer: null,
         winnerTeam,
         scores,
+        playerScores: scores,
         revealBanner: {
           icon: guessCorrect ? "🔥" : "🏆",
           title: guessCorrect
             ? `نجا ${exposedNames.join(" و ")} وخمّن الكلمة بنجاح!`
-            : "فازت المجموعة! لم ينجح التخمين",
+            : "انكشف خارج السالفة! لم ينجح التخمين",
           subtitle: guessedWord
             ? `التخمين: «${guessedWord}» • الكلمة السرية كانت: «${secretWord}»`
             : `انتهى وقت التخمين • الكلمة السرية كانت: «${secretWord}»`,
@@ -807,16 +870,10 @@
         updatedAt: now
       });
 
-      // تحديث نقاط الفرق العامة أيضاً لبطاقة 9:16
-      const teamTotals = { A: 0, B: 0 };
-      Object.keys(scores).forEach((pid) => {
-        const p = roomPlayers[pid];
-        if (!p || p.role === "audience") return;
-        const t = p.team === "B" ? "B" : "A";
-        teamTotals[t] += Number(scores[pid]) || 0;
-      });
+      // حفظ النقاط الفردية للاعبين فقط (بدون أي تقسيم فريق أول / فريق ثاني في مين برا السالفة)
       await sync._updateStatePatch({
-        teamScores: teamTotals,
+        scoringMode: "individual",
+        playerScores: scores,
         updatedAt: now
       });
 

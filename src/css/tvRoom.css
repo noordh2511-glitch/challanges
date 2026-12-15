@@ -4631,3 +4631,778 @@
     opacity: 1 !important;
   }
 }
+
+/* ============================================================================
+   3) ترقيات تعليلة TV v6.0.18:
+      - منتقي بطاقات فئات التحدي الثقافي الكامل (346+ فئة)
+      - لوحة التحدي الثقافي الكاملة (6×6 = 36 سؤالاً: 200 / 400 / 600)
+      - النقاط الفردية للاعبين في لعبة «مين برا السالفة»
+   ============================================================================ */
+
+/* شريط فلتر المجموعات الرئيسية على ريموت المُقدّم */
+.tvj-main-groups-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 6px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.tvj-main-group-pill {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.tvj-main-group-pill.is-active {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.18);
+}
+
+/* شبكة بطاقات الفئات الفرعية المصوّرة في ريموت المُقدّم */
+.tvj-cat-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 390px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 2px 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tvj-cat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border-radius: 16px;
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  background: rgba(10, 18, 38, 0.96);
+  color: #ffffff;
+  font-family: inherit;
+  text-align: right;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tvj-cat-card:active {
+  transform: scale(0.97);
+}
+
+.tvj-cat-card.is-selected {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28), 0 10px 24px rgba(251, 191, 36, 0.2);
+}
+
+.tvj-cat-card.is-limit-reached {
+  opacity: 0.52;
+}
+
+.tvj-cat-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.tvj-cat-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tvj-cat-card-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.15) 0%, rgba(2, 6, 23, 0.78) 100%);
+  pointer-events: none;
+}
+
+.tvj-cat-card-check {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #091024;
+  font-size: 0.72rem;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.tvj-cat-card-group-tag {
+  position: absolute;
+  bottom: 6px;
+  right: 7px;
+  max-width: calc(100% - 14px);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvj-cat-card-body {
+  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tvj-cat-card-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #f8fafc;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tvj-cat-card-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+/* لوحة التحدي الثقافي التفاعلية (6×6) على ريموت المُقدّم */
+.tvj-score-box.is-active-turn {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.28);
+}
+
+.tvj-board-turn-strip {
+  border-color: rgba(251, 191, 36, 0.48);
+}
+
+.tvj-board-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tvj-board-col-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  min-width: 0;
+}
+
+.tvj-board-col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tvj-board-col-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.tvj-board-col-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tvj-board-col-meta strong {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tvj-board-col-meta small {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.tvj-board-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tvj-board-tile-btn {
+  min-height: 46px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+
+.tvj-board-tile-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.tvj-board-tile-btn.is-pts-200 {
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+  border-color: rgba(103, 232, 249, 0.65);
+  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.25);
+}
+
+.tvj-board-tile-btn.is-pts-400 {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+  border-color: rgba(253, 186, 116, 0.65);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);
+}
+
+.tvj-board-tile-btn.is-pts-600 {
+  background: linear-gradient(135deg, #c026d3 0%, #7e22ce 100%);
+  border-color: rgba(240, 171, 252, 0.65);
+  box-shadow: 0 4px 12px rgba(192, 38, 211, 0.25);
+}
+
+.tvj-board-tile-btn.is-used,
+.tvj-board-tile-btn:disabled {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(100, 116, 139, 0.3);
+  color: #64748b;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+@media (max-width: 390px) {
+  .tvj-board-columns-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   شاشة التلفزيون (?mode=tv): لوحة التحدي الثقافي الكاملة (6×6) بدون أي قصّ (100dvh)
+   ============================================================================ */
+.ttv-cultural-board-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vh, 16px);
+  overflow: hidden;
+}
+
+.ttv-board-topbar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(10px, 1.4vw, 22px);
+}
+
+.ttv-board-team-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(8px, 1.1vh, 14px) clamp(14px, 1.6vw, 24px);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  min-width: 0;
+}
+
+.ttv-board-team-card.is-team-a {
+  border-color: rgba(56, 189, 248, 0.58);
+}
+
+.ttv-board-team-card.is-team-b {
+  border-color: rgba(251, 146, 60, 0.58);
+}
+
+.ttv-board-team-card.is-active-turn {
+  border-color: #fbbf24;
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.34), inset 0 0 24px rgba(251, 191, 36, 0.14);
+}
+
+.ttv-board-team-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ttv-board-team-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ttv-board-team-label {
+  font-size: clamp(1rem, 1.45vw, 1.65rem);
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ttv-turn-now-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: clamp(0.72rem, 0.9vw, 0.96rem);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.ttv-turn-now-inline {
+  display: inline-block;
+  font-style: normal;
+  padding: 2px 9px;
+  margin-inline-start: 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: clamp(0.72rem, 0.85vw, 0.92rem);
+  font-weight: 900;
+}
+
+.ttv-room-team-card.is-active-turn {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.32), inset 0 0 20px rgba(251, 191, 36, 0.12);
+}
+
+.ttv-board-lifelines-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ttv-life-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  font-size: clamp(0.68rem, 0.85vw, 0.88rem);
+  font-weight: 800;
+}
+
+.ttv-life-pill.is-used {
+  background: rgba(30, 41, 59, 0.65);
+  border-color: rgba(100, 116, 139, 0.35);
+  color: #64748b;
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.ttv-board-team-score {
+  font-size: clamp(1.7rem, 2.7vw, 3rem);
+  font-weight: 900;
+  color: #fde047;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ttv-board-center-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: clamp(6px, 0.9vh, 12px) clamp(14px, 1.6vw, 24px);
+  border-radius: 18px;
+  background: rgba(2, 6, 23, 0.92);
+  border: 2px solid rgba(251, 191, 36, 0.48);
+  text-align: center;
+  min-width: clamp(148px, 13vw, 210px);
+}
+
+.ttv-board-brand-chip {
+  font-size: clamp(0.74rem, 0.9vw, 0.95rem);
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.ttv-board-center-pill strong {
+  font-size: clamp(1.05rem, 1.45vw, 1.55rem);
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.15;
+}
+
+.ttv-board-2x-armed,
+.ttv-board-mini-award {
+  font-size: clamp(0.68rem, 0.82vw, 0.88rem);
+  font-weight: 900;
+  color: #34d399;
+}
+
+/* شبكة الأعمدة الـ 6 المحصورة 100% داخل شاشة التلفزيون */
+.ttv-cultural-board-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  gap: clamp(6px, 0.85vw, 14px);
+  overflow: hidden;
+}
+
+.ttv-cultural-board-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.8vh, 10px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(6px, 0.8vh, 10px);
+  border-radius: 18px;
+  background: linear-gradient(175deg, rgba(15, 23, 42, 0.92), rgba(7, 12, 28, 0.96));
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.ttv-cultural-cat-card {
+  position: relative;
+  flex: 0 0 clamp(78px, 15.5vh, 150px);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: #0f172a;
+}
+
+.ttv-cultural-cat-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ttv-cultural-cat-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.12) 0%, rgba(2, 6, 23, 0.88) 100%);
+}
+
+.ttv-cultural-cat-rem {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  color: #fef08a;
+  font-size: clamp(0.68rem, 0.82vw, 0.9rem);
+  font-weight: 900;
+  direction: ltr;
+}
+
+.ttv-cultural-cat-caption {
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ttv-cultural-cat-ico {
+  font-size: clamp(0.95rem, 1.25vw, 1.35rem);
+  flex-shrink: 0;
+}
+
+.ttv-cultural-cat-name {
+  font-size: clamp(0.8rem, 1.05vw, 1.18rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ttv-cultural-tiles-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 0.7vh, 10px);
+}
+
+.ttv-cultural-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  height: 100%;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  font-size: clamp(1.15rem, 1.85vw, 2.15rem);
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.ttv-cultural-tile.is-pts-200 {
+  background: linear-gradient(145deg, #06b6d4 0%, #0e7490 100%);
+  border-color: rgba(165, 243, 252, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px rgba(6, 182, 212, 0.24);
+}
+
+.ttv-cultural-tile.is-pts-400 {
+  background: linear-gradient(145deg, #f97316 0%, #c2410c 100%);
+  border-color: rgba(254, 215, 170, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px rgba(249, 115, 22, 0.24);
+}
+
+.ttv-cultural-tile.is-pts-600 {
+  background: linear-gradient(145deg, #d946ef 0%, #7e22ce 100%);
+  border-color: rgba(245, 208, 254, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px rgba(192, 38, 211, 0.26);
+}
+
+.ttv-cultural-tile.is-used {
+  background: rgba(15, 23, 42, 0.58);
+  border-color: rgba(100, 116, 139, 0.28);
+  color: #64748b;
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.ttv-tile-done-mark {
+  font-size: clamp(1rem, 1.5vw, 1.7rem);
+}
+
+/* نص السؤال الكامل والوسائط على التلفزيون بدون أي قصّ */
+.ttv-room-q-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.4vh, 18px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+}
+
+.ttv-room-q-headline {
+  display: block !important;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+  text-overflow: clip !important;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+  line-height: 1.48 !important;
+  padding-block: 4px;
+}
+
+.ttv-room-q-headline.is-medium-text {
+  font-size: clamp(1.38rem, 2.35vw, 2.7rem) !important;
+  line-height: 1.46 !important;
+}
+
+.ttv-room-q-headline.is-long-text {
+  font-size: clamp(1.18rem, 1.9vw, 2.15rem) !important;
+  line-height: 1.44 !important;
+}
+
+.ttv-room-q-headline.is-with-media {
+  font-size: clamp(1.2rem, 2vw, 2.3rem) !important;
+  line-height: 1.4 !important;
+}
+
+.ttv-room-q-content.has-media .ttv-media-box,
+.ttv-room-q-content.has-media .ttv-multi-media-wrap {
+  max-height: clamp(180px, 34vh, 360px);
+}
+
+.ttv-room-q-content.has-media .ttv-question-img,
+.ttv-room-q-content.has-media .ttv-multi-img {
+  max-height: clamp(160px, 31vh, 330px);
+  object-fit: contain;
+}
+
+.ttv-room-answer-expl {
+  font-size: clamp(0.88rem, 1.15vw, 1.25rem);
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   النقاط الفردية للاعبين في لعبة «مين برا السالفة» (تلفزيون + ريموت + منصة التتويج)
+   ============================================================================ */
+.ttv-ool-leaderboard-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(6px, 0.8vw, 12px);
+  padding: clamp(6px, 0.8vh, 10px) clamp(10px, 1.2vw, 16px);
+  border-radius: 16px;
+  background: rgba(10, 17, 36, 0.88);
+  border: 1.5px solid rgba(251, 191, 36, 0.36);
+}
+
+.ttv-ool-lb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(5px, 0.7vh, 8px) clamp(10px, 1.1vw, 16px);
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.34);
+  font-size: clamp(0.88rem, 1.15vw, 1.25rem);
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.ttv-ool-lb-chip.is-leader {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: #fbbf24;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
+}
+
+.ttv-ool-lb-pts {
+  color: #fde047;
+  font-weight: 900;
+  font-size: 1.08em;
+}
+
+.ttv-recap-individual-podium {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: clamp(8px, 1vw, 14px);
+  width: 100%;
+}
+
+.ttv-indiv-podium-card {
+  padding: clamp(10px, 1.3vh, 16px) clamp(12px, 1.3vw, 18px);
+}
+
+/* بطاقة النقاط الفردية على ريموت المُقدّم واللاعبين */
+.tvj-ool-scores-card {
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.tvj-ool-scores-list,
+.tvj-ool-recap-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tvj-ool-player-row,
+.tvj-ool-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  min-width: 0;
+}
+
+.tvj-ool-player-row.is-leader,
+.tvj-ool-rank-row.is-leader {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.tvj-ool-player-row.is-self {
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.tvj-ool-player-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tvj-ool-rank-medal {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.tvj-ool-player-name,
+.tvj-ool-rank-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tvj-ool-player-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tvj-ool-player-pts,
+.tvj-ool-rank-pts {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fde047;
+  min-width: 34px;
+  text-align: center;
+}

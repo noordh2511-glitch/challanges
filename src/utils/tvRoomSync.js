@@ -213,48 +213,326 @@
       .replace(/\s+/g, " ");
   }
 
+  const DEFAULT_COVER_FALLBACK = "src/assets/brand/default-card-cover.webp";
+  const FULL_BANK_JSON_URL = "./src/data/taaleelah-seen-jeem.json";
+  const MANIFEST_JSON_URL = "./data/seen-jeem/manifest.json";
+  const CATEGORIES_DIR_URL = "./data/seen-jeem/categories";
+
+  let _fullBankLoaded = false;
+  let _fullBankPromise = null;
+  let _fullBankCategories = [];
+  const _fullCategoryQuestionsMap = new Map(); // catId -> full category object with all questions
+  const _bankLoadedListeners = new Set();
+
+  function _notifyBankLoaded() {
+    _bankLoadedListeners.forEach((cb) => {
+      try {
+        cb();
+      } catch (_e) {}
+    });
+  }
+
+  function resolveTvCategoryStatus(cat) {
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanPlatform &&
+      typeof window.AlMaidanPlatform.resolveCategoryStatus === "function"
+    ) {
+      return window.AlMaidanPlatform.resolveCategoryStatus(cat);
+    }
+    if (!cat || typeof cat !== "object") {
+      return { status: "published", isActive: true, archived: false };
+    }
+    const st = typeof cat.status === "string" ? cat.status.trim().toLowerCase() : "";
+    if (cat.archived === true || st === "archived") {
+      return { status: "archived", isActive: false, archived: true };
+    }
+    if (st === "draft" || cat.isActive === false) {
+      return { status: "draft", isActive: false, archived: false };
+    }
+    return { status: "published", isActive: true, archived: false };
+  }
+
+  function isLocalAssetVerified(src) {
+    if (typeof src !== "string") return false;
+    const trimmed = src.trim();
+    if (!trimmed) return false;
+    if (/^(?:https?:|data:|blob:)/i.test(trimmed)) return true;
+    const key = "/" + trimmed.split("?")[0].split("#")[0].replace(/^(\.\/|\/)+/, "");
+    if (/^\/src\/assets\/brand\//i.test(key)) return true;
+    if (/^\/images\/(categories|groups|games)\//i.test(key)) {
+      const coverSet =
+        typeof window !== "undefined" && window.SEEN_JEEM_VERIFIED_COVER_ASSETS instanceof Set
+          ? window.SEEN_JEEM_VERIFIED_COVER_ASSETS
+          : null;
+      if (coverSet && coverSet.size > 0) {
+        return coverSet.has(key);
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function resolveSafeCategoryCoverUrl(cat) {
+    if (cat && typeof cat === "object") {
+      try {
+        if (
+          window.SeenJeemCategoryBrowser &&
+          typeof window.SeenJeemCategoryBrowser.getCategoryCoverSources === "function"
+        ) {
+          const sources = window.SeenJeemCategoryBrowser.getCategoryCoverSources(cat);
+          if (Array.isArray(sources)) {
+            for (let i = 0; i < sources.length; i++) {
+              const cand = String(sources[i] || "").trim();
+              if (!cand) continue;
+              if (isLocalAssetVerified(cand)) {
+                return cand.replace(/^\/+/, "");
+              }
+            }
+          }
+        }
+      } catch (_e) {}
+
+      const rawCustom = String(cat.coverPhoto || cat.coverImage || cat.image || "").trim();
+      if (rawCustom && isLocalAssetVerified(rawCustom)) {
+        return rawCustom.replace(/^\/+/, "");
+      }
+      const cid = String(cat.id || "").trim();
+      if (cid) {
+        const localCover = `images/categories/${cid}.webp`;
+        if (isLocalAssetVerified(localCover)) {
+          return localCover;
+        }
+      }
+    }
+    return DEFAULT_COVER_FALLBACK;
+  }
+
   function isCharadesCategoryObj(cat) {
     if (!cat || typeof cat !== "object") return false;
     const id = String(cat.id || "").toLowerCase();
-    const grp = String(cat.group || cat.mainCategory || "").toLowerCase();
+    const grp = String(cat.group || cat.groupId || cat.mainCategory || "").toLowerCase();
     return id.startsWith("mgk-") || grp === "charades" || grp === "من غير كلام";
   }
 
   function resolveMainGroupForCat(cat) {
+    const cidLower = String((cat && cat.id) || "").trim().toLowerCase();
+    if (cidLower.startsWith("aud-")) {
+      return { id: "audio_challenge", label: "تحديات صوتية", icon: "🎵", color: "#06b6d4", order: 130 };
+    }
     try {
-      if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.resolveMainCategory === "function") {
-        const resolved = window.SeenJeemCategoryBrowser.resolveMainCategory(cat);
-        if (resolved && resolved.id && resolved.label) {
-          return {
-            id: String(resolved.id),
-            label: String(resolved.label),
-            icon: String(resolved.icon || "📂"),
-            color: String(resolved.color || "#38bdf8")
-          };
+      if (window.SeenJeemCategoryBrowser) {
+        const resolver =
+          typeof window.SeenJeemCategoryBrowser.resolveMainCategoryInfo === "function"
+            ? window.SeenJeemCategoryBrowser.resolveMainCategoryInfo
+            : typeof window.SeenJeemCategoryBrowser.resolveMainCategory === "function"
+              ? window.SeenJeemCategoryBrowser.resolveMainCategory
+              : null;
+        if (resolver) {
+          const resolved = resolver(cat);
+          if (resolved && resolved.id && resolved.label) {
+            const rid = String(resolved.id).toLowerCase();
+            if (rid === "uncategorized" || rid === "main-uncategorized") {
+              return { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8", order: 900 };
+            }
+            return {
+              id: String(resolved.id),
+              label: String(resolved.label),
+              icon: String(resolved.icon || "📂"),
+              color: String(resolved.color || "#38bdf8"),
+              order: Number.isFinite(Number(resolved.order)) ? Number(resolved.order) : 500
+            };
+          }
         }
       }
     } catch (_e) {}
 
-    const rawGrp = String((cat && (cat.group || cat.mainCategory)) || "").trim().toLowerCase();
+    const rawGrp = String((cat && (cat.group || cat.groupId || cat.mainCategory)) || "").trim().toLowerCase();
     const fallbackMap = {
-      "movies-series": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899" },
-      "arab-countries": { id: "arab-countries", label: "الدول العربية", icon: "🌍", color: "#10b981" },
-      jordan: { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444" },
-      islamic: { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6" },
-      "culture-geo": { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4" },
-      "science-tech": { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6" },
-      entertainment: { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899" },
-      football: { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a" },
-      sports: { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981" },
-      lifestyle: { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b" },
-      puzzles: { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b" },
-      visual: { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1" },
-      audio_challenge: { id: "audio_challenge", label: "تحديات صوتية", icon: "🎵", color: "#06b6d4" },
-      charades: { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316" }
+      "movies-series": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899", order: 10 },
+      "egyptian-art": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899", order: 10 },
+      "syrian-art": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899", order: 10 },
+      "foreign-cinema": { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899", order: 10 },
+      "arab-countries": { id: "arab-countries", label: "الدول العربية", icon: "🌍", color: "#10b981", order: 20 },
+      jordan: { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444", order: 30 },
+      "jordan-arab": { id: "jordan", label: "الأردن", icon: "🇯🇴", color: "#ef4444", order: 30 },
+      islamic: { id: "islamic", label: "إسلاميات", icon: "🕌", color: "#14b8a6", order: 40 },
+      football: { id: "football", label: "كرة القدم", icon: "⚽", color: "#16a34a", order: 50 },
+      "culture-geo": { id: "culture-geo", label: "ثقافة وجغرافيا وتاريخ", icon: "🌍", color: "#06b6d4", order: 60 },
+      "science-tech": { id: "science-tech", label: "علوم وتقنية وطب", icon: "🔬", color: "#8b5cf6", order: 70 },
+      entertainment: { id: "entertainment", label: "فنون وترفيه وذكريات", icon: "🎬", color: "#ec4899", order: 80 },
+      sports: { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981", order: 90 },
+      "sports-life": { id: "sports", label: "رياضات أخرى", icon: "🏅", color: "#10b981", order: 90 },
+      lifestyle: { id: "lifestyle", label: "لايف ستايل", icon: "✨", color: "#f59e0b", order: 100 },
+      puzzles: { id: "puzzles", label: "ألغاز وتحديات ذكاء", icon: "🧩", color: "#f59e0b", order: 110 },
+      visual: { id: "visual", label: "تحديات بصرية وصور", icon: "👁️", color: "#6366f1", order: 120 },
+      audio_challenge: { id: "audio_challenge", label: "تحديات صوتية", icon: "🎵", color: "#06b6d4", order: 130 },
+      charades: { id: "charades", label: "من غير كلام", icon: "🎭", color: "#f97316", order: 140 }
     };
     if (rawGrp && fallbackMap[rawGrp]) return fallbackMap[rawGrp];
-    if (rawGrp) return { id: rawGrp, label: String(cat.mainCategory || cat.group), icon: String(cat.icon || "📂"), color: String(cat.color || "#38bdf8") };
-    return { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8" };
+    if (rawGrp) return { id: rawGrp, label: String(cat.mainCategory || cat.group || cat.groupId), icon: String(cat.icon || "📂"), color: String(cat.color || "#38bdf8"), order: 500 };
+    return { id: "general-misc", label: "منوّعات عامة", icon: "📚", color: "#38bdf8", order: 900 };
+  }
+
+  function normalizeFullBankCategory(cat) {
+    if (!cat || typeof cat !== "object" || !cat.id) return null;
+    const cid = String(cat.id).trim();
+    if (!cid) return null;
+    const st = resolveTvCategoryStatus(cat);
+    const groupVal = String(cat.groupId || cat.group || "").trim();
+    const qs = Array.isArray(cat.questions)
+      ? cat.questions
+          .filter((q) => q && typeof q === "object" && (q.question || q.answer) && q.answer && q.disabled !== true)
+          .map((q, idx) => ({
+            ...q,
+            id: String(q.id || `${cid}_${idx}`).trim(),
+            categoryId: cid,
+            points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200
+          }))
+      : [];
+    return {
+      ...cat,
+      id: cid,
+      name: String(cat.name || cid).trim(),
+      icon: String(cat.icon || "🎯"),
+      color: String(cat.color || "#38bdf8"),
+      ...(groupVal ? { group: groupVal, groupId: groupVal } : {}),
+      status: st.status,
+      isActive: st.isActive,
+      archived: st.archived,
+      questions: qs
+    };
+  }
+
+  async function ensureFullCategoryBankLoaded() {
+    if (_fullBankLoaded && _fullBankCategories.length > 0) {
+      return _fullBankCategories;
+    }
+    if (_fullBankPromise) return _fullBankPromise;
+
+    _fullBankPromise = (async () => {
+      try {
+        // 1) إذا كان جسر الصفحة الرئيسية متاحاً نطلب تحميل البنك الكامل عبره أولاً
+        if (
+          typeof window !== "undefined" &&
+          window.SeenJeemHostBridge &&
+          typeof window.SeenJeemHostBridge.ensureFullBankLoaded === "function"
+        ) {
+          try {
+            await window.SeenJeemHostBridge.ensureFullBankLoaded();
+            const bridgeCats =
+              typeof window.SeenJeemHostBridge.getAllCategories === "function"
+                ? window.SeenJeemHostBridge.getAllCategories()
+                : [];
+            if (Array.isArray(bridgeCats) && bridgeCats.length > 50) {
+              _fullBankCategories = bridgeCats.map(normalizeFullBankCategory).filter(Boolean);
+              _fullBankCategories.forEach((c) => {
+                if (c.questions.length > 0) _fullCategoryQuestionsMap.set(c.id, c);
+              });
+              _fullBankLoaded = true;
+              _notifyBankLoaded();
+              return _fullBankCategories;
+            }
+          } catch (_e) {}
+        }
+
+        // 2) التحميل المباشر لملف البنك الكامل الموحّد (346+ فئة كاملة مع كل أسئلتها بطلب واحد سريع)
+        let loaded = [];
+        try {
+          const res = await fetch(FULL_BANK_JSON_URL, { cache: "no-cache" });
+          if (res.ok) {
+            const payload = await res.json();
+            const rawCats = Array.isArray(payload)
+              ? payload
+              : payload && Array.isArray(payload.categories)
+                ? payload.categories
+                : [];
+            if (rawCats.length > 0) {
+              loaded = rawCats.map(normalizeFullBankCategory).filter(Boolean);
+            }
+          }
+        } catch (_e) {}
+
+        // 3) Fallback تلقائي إلى data/seen-jeem/manifest.json + مجلد categories/ عند الحاجة
+        if (loaded.length === 0) {
+          try {
+            const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
+            if (mRes.ok) {
+              const manifest = await mRes.json();
+              const order = Array.isArray(manifest && manifest.categoryOrder) ? manifest.categoryOrder : [];
+              const batchSize = 24;
+              for (let i = 0; i < order.length; i += batchSize) {
+                const slice = order.slice(i, i + batchSize);
+                const chunk = await Promise.all(
+                  slice.map(async (cid) => {
+                    try {
+                      const cRes = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cid)}.json`, { cache: "no-cache" });
+                      if (!cRes.ok) return null;
+                      const data = await cRes.json();
+                      return normalizeFullBankCategory(data);
+                    } catch (_err) {
+                      return null;
+                    }
+                  })
+                );
+                chunk.forEach((c) => {
+                  if (c) loaded.push(c);
+                });
+              }
+            }
+          } catch (_e) {}
+        }
+
+        if (loaded.length > 0) {
+          _fullBankCategories = loaded;
+          loaded.forEach((c) => {
+            if (c.questions.length > 0) _fullCategoryQuestionsMap.set(c.id, c);
+          });
+          _fullBankLoaded = true;
+          _notifyBankLoaded();
+        }
+        return _fullBankCategories;
+      } finally {
+        if (!_fullBankLoaded) {
+          _fullBankPromise = null;
+        }
+      }
+    })();
+
+    return _fullBankPromise;
+  }
+
+  /**
+   * ضمان تحميل جميع أسئلة فئة فرعية محددة من ملف الفئة الحقيقي (data/seen-jeem/categories/<id>.json أو البنك الكامل)
+   */
+  async function loadFullCategoryQuestions(categoryId) {
+    const cleanId = String(categoryId || "").trim();
+    if (!cleanId) return null;
+
+    await ensureFullCategoryBankLoaded();
+
+    const cached = _fullCategoryQuestionsMap.get(cleanId);
+    if (cached && Array.isArray(cached.questions) && cached.questions.length >= 6) {
+      return cached;
+    }
+
+    try {
+      const res = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cleanId)}.json`, { cache: "no-cache" });
+      if (res.ok) {
+        const parsed = normalizeFullBankCategory(await res.json());
+        if (parsed && parsed.questions.length > 0) {
+          _fullCategoryQuestionsMap.set(cleanId, parsed);
+          return parsed;
+        }
+      }
+    } catch (_e) {}
+
+    const fromAll = _collectAllRawCategories().find((c) => c.id === cleanId);
+    if (fromAll) {
+      _fullCategoryQuestionsMap.set(cleanId, fromAll);
+      return fromAll;
+    }
+    return cached || null;
   }
 
   function _collectAllRawCategories() {
@@ -263,30 +541,49 @@
     const pushList = (list) => {
       if (!Array.isArray(list)) return;
       list.forEach((cat) => {
-        if (!cat || !cat.id || !cat.name || seen.has(cat.id)) return;
+        if (!cat || !cat.id || !cat.name) return;
+        const cid = String(cat.id).trim();
+        if (!cid || seen.has(cid)) return;
+
+        // احترام resolveCategoryStatus واستبعاد الفئات المؤرشفة فقط
+        const statusInfo = resolveTvCategoryStatus(cat);
+        if (statusInfo.archived || statusInfo.status === "archived") return;
+
         const qs = Array.isArray(cat.questions)
-          ? cat.questions.filter((q) => q && (q.question || q.answer) && q.answer)
+          ? cat.questions.filter((q) => q && (q.question || q.answer) && q.answer && q.disabled !== true)
           : [];
         if (qs.length === 0) return;
-        seen.add(cat.id);
+
+        seen.add(cid);
         const mainGrp = resolveMainGroupForCat(cat);
+        const coverUrl = resolveSafeCategoryCoverUrl(cat);
         raw.push({
-          id: String(cat.id),
+          id: cid,
           name: String(cat.name),
+          description: String(cat.description || "").trim(),
           icon: String(cat.icon || "🎯"),
           color: String(cat.color || "#38bdf8"),
-          group: String(cat.group || mainGrp.id),
+          coverUrl,
+          group: String(cat.group || cat.groupId || mainGrp.id),
           mainCategory: mainGrp.label,
           mainGroupId: mainGrp.id,
           mainGroupLabel: mainGrp.label,
           mainGroupIcon: mainGrp.icon,
           mainGroupColor: mainGrp.color,
+          mainGroupOrder: Number.isFinite(Number(mainGrp.order)) ? Number(mainGrp.order) : 500,
+          status: statusInfo.status,
+          isActive: statusInfo.isActive,
+          archived: false,
           isCharades: isCharadesCategoryObj(cat),
           questions: qs
         });
       });
     };
 
+    // الأولوية للبنك الكامل المحمّل (346+ فئة مع جميع أسئلتها) ثم جسر الصفحة الرئيسية ثم الفئات الأساسية والاحتياطية
+    if (_fullBankCategories.length > 0) {
+      pushList(_fullBankCategories);
+    }
     try {
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function") {
         pushList(window.SeenJeemHostBridge.getAllCategories());
@@ -321,20 +618,176 @@
           label: c.mainGroupLabel || "منوّعات عامة",
           icon: c.mainGroupIcon || "📚",
           color: c.mainGroupColor || "#38bdf8",
+          order: Number.isFinite(Number(c.mainGroupOrder)) ? Number(c.mainGroupOrder) : 500,
           subcategories: []
         });
       }
       groupMap.get(gid).subcategories.push({
         id: c.id,
         name: c.name,
+        description: c.description || "",
         icon: c.icon,
         color: c.color,
+        coverUrl: c.coverUrl || DEFAULT_COVER_FALLBACK,
         groupId: gid,
         groupLabel: c.mainGroupLabel || "منوّعات عامة",
         questionsCount: c.questions.length
       });
     });
-    return Array.from(groupMap.values()).filter((g) => g.subcategories.length > 0);
+    return Array.from(groupMap.values())
+      .filter((g) => g.subcategories.length > 0)
+      .sort((a, b) => (a.order - b.order) || (b.subcategories.length - a.subcategories.length));
+  }
+
+  function buildAutoHint(q, categoryName) {
+    const existing = String((q && (q.hint || q.clue)) || "").trim();
+    if (existing) return existing;
+    const ans = String((q && q.answer) || "").replace(/\s+/g, " ").trim();
+    if (!ans) return "";
+    const wordsCount = ans.split(" ").filter(Boolean).length;
+    const firstChar = ans.charAt(0);
+    return wordsCount > 1
+      ? `تبدأ الإجابة بحرف «${firstChar}» وتتكون من ${wordsCount} كلمات (${categoryName || ""}).`
+      : `تبدأ الإجابة بحرف «${firstChar}» وتتكون من ${ans.length} أحرف (${categoryName || ""}).`;
+  }
+
+  function extractQuestionStateFields(q, catMeta, { effectivePoints = null, doubleActive = false } = {}) {
+    const basePoints = [200, 400, 600].includes(Number(q && q.points)) ? Number(q.points) : 200;
+    const finalPoints = Number(effectivePoints) || (doubleActive ? basePoints * 2 : basePoints);
+    const catName = (catMeta && catMeta.categoryName) || (catMeta && catMeta.name) || (q && q.categoryName) || "التحدي الثقافي";
+    const catIcon = (catMeta && catMeta.categoryIcon) || (catMeta && catMeta.icon) || (q && q.categoryIcon) || "🎯";
+    const catId = (catMeta && catMeta.categoryId) || (catMeta && catMeta.id) || (q && q.categoryId) || "all";
+
+    const fields = {
+      categoryId: String(catId),
+      categoryName: String(catName),
+      categoryIcon: String(catIcon),
+      questionId: String((q && q.id) || generateId("q")),
+      questionText: String((q && q.question) || "").trim(),
+      questionPoints: finalPoints,
+      baseQuestionPoints: basePoints,
+      doubleActive: Boolean(doubleActive),
+      hintText: buildAutoHint(q, catName),
+      answerText: String((q && q.answer) || "").trim(),
+      explanationText: String((q && q.explanation) || "").trim(),
+      visualType: String((q && q.visualType) || "normal").trim().toLowerCase() || "normal",
+      questionImage: String((q && (q.questionImage || q.image || q.imageUrl)) || "").trim(),
+      answerImage: String((q && q.answerImage) || "").trim(),
+      images: Array.isArray(q && q.images) ? q.images.slice() : null,
+      blurLevel: Number.isFinite(Number(q && q.blurLevel)) ? Number(q.blurLevel) : null,
+      zoomLevel: Number.isFinite(Number(q && q.zoomLevel)) ? Number(q.zoomLevel) : null,
+      zoomOrigin: String((q && q.zoomOrigin) || "").trim() || null,
+      showPlus: q && q.showPlus === true ? true : null,
+      videoType: String((q && q.videoType) || "").trim().toLowerCase() || null,
+      videoUrl: String((q && q.videoUrl) || "").trim() || null,
+      videoId: String((q && q.videoId) || "").trim() || null,
+      videoMode: String((q && q.videoMode) || "").trim().toLowerCase() || null,
+      startTime: Number.isFinite(Number(q && q.startTime)) ? Number(q.startTime) : null,
+      endTime: Number.isFinite(Number(q && q.endTime)) ? Number(q.endTime) : null,
+      revealEndTime: Number.isFinite(Number(q && q.revealEndTime)) ? Number(q.revealEndTime) : null,
+      clues: Array.isArray(q && q.clues) && q.clues.length > 0 ? q.clues.slice(0, 6) : null
+    };
+    return fields;
+  }
+
+  function shuffleArray(arr) {
+    const out = Array.isArray(arr) ? arr.slice() : [];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function selectSixQuestionsForCategory(cat) {
+    const playable = (Array.isArray(cat && cat.questions) ? cat.questions : []).filter(
+      (q) => q && (q.question || q.answer) && q.answer && q.disabled !== true
+    );
+    const byPts = { 200: [], 400: [], 600: [] };
+    const others = [];
+    playable.forEach((q) => {
+      const p = Number(q.points);
+      if (p === 200 || p === 400 || p === 600) byPts[p].push(q);
+      else others.push(q);
+    });
+    byPts[200] = shuffleArray(byPts[200]);
+    byPts[400] = shuffleArray(byPts[400]);
+    byPts[600] = shuffleArray(byPts[600]);
+    const fallbackPool = shuffleArray(others);
+
+    const usedIds = new Set();
+    const takeForTier = (tierPts) => {
+      let picked = null;
+      while (byPts[tierPts].length > 0) {
+        const cand = byPts[tierPts].shift();
+        if (!usedIds.has(cand.id)) {
+          picked = cand;
+          break;
+        }
+      }
+      if (!picked) {
+        const allRem = [...byPts[200], ...byPts[400], ...byPts[600], ...fallbackPool];
+        for (let i = 0; i < allRem.length; i++) {
+          if (allRem[i] && !usedIds.has(allRem[i].id)) {
+            picked = allRem[i];
+            break;
+          }
+        }
+      }
+      if (!picked && playable.length > 0) {
+        picked = playable[Math.floor(Math.random() * playable.length)];
+      }
+      if (picked && picked.id) usedIds.add(picked.id);
+      return picked;
+    };
+
+    const tiers = [
+      { row: 0, slot: 0, points: 200 },
+      { row: 0, slot: 1, points: 200 },
+      { row: 1, slot: 0, points: 400 },
+      { row: 1, slot: 1, points: 400 },
+      { row: 2, slot: 0, points: 600 },
+      { row: 2, slot: 1, points: 600 }
+    ];
+
+    return tiers.map((t, idx) => {
+      const q = takeForTier(t.points);
+      return {
+        tileIdx: idx,
+        row: t.row,
+        slot: t.slot,
+        points: t.points,
+        question: q
+      };
+    });
+  }
+
+  function pickDiverseCategories(allCats, categoryId = "all", count = 6) {
+    let pool = allCats.filter((c) => c && Array.isArray(c.questions) && c.questions.length >= 6);
+    if (pool.length === 0) pool = allCats.slice();
+    if (categoryId && categoryId !== "all") {
+      const byMain = pool.filter((c) => c.mainGroupId === categoryId);
+      if (byMain.length > 0) {
+        return shuffleArray(byMain).slice(0, count);
+      }
+    }
+    const shuffled = shuffleArray(pool);
+    const chosen = [];
+    const usedGroups = new Set();
+    for (let i = 0; i < shuffled.length && chosen.length < count; i++) {
+      if (!usedGroups.has(shuffled[i].mainGroupId)) {
+        usedGroups.add(shuffled[i].mainGroupId);
+        chosen.push(shuffled[i]);
+      }
+    }
+    for (let i = 0; i < shuffled.length && chosen.length < count; i++) {
+      if (!chosen.some((x) => x.id === shuffled[i].id)) {
+        chosen.push(shuffled[i]);
+      }
+    }
+    return chosen;
   }
 
   function buildQuestionDeck(gameId, categoryId = "all", selectedSubcategoryIds = []) {
@@ -657,6 +1110,7 @@
       this._hostFailoverTimer = null;
       this._disconnectCancels = [];
       this._deck = [];
+      this._boardQuestionLookup = new Map(); // `${catId}::${qId}` -> full question object
       this._lastRoomData = null;
     }
 
@@ -1855,18 +2309,14 @@
       teamNames = null
     } = {}) {
       if (!this._roomCode || !this._isCurrentHost()) return false;
+      await ensureFullCategoryBankLoaded();
+
       const gameMeta = TV_ROOM_GAMES.find((g) => g.id === gameId) || TV_ROOM_GAMES[0];
       const cleanSubIds = Array.isArray(selectedSubcategoryIds)
         ? Array.from(new Set(selectedSubcategoryIds.map((x) => String(x || "").trim()).filter(Boolean)))
         : [];
-      const deck = buildQuestionDeck(gameMeta.id, categoryId, cleanSubIds);
-      this._deck = deck;
-
-      const firstQ = deck[0];
       const now = this.getServerNow();
       const dur = Math.max(5, Math.min(180, Number(durationSec) || gameMeta.defaultTimerSec || 30));
-      const roundId = generateId("r");
-
       const prevState = (this._lastRoomData && this._lastRoomData.state) || createInitialState(now);
       const resolvedTeamNames = {
         A:
@@ -1878,6 +2328,167 @@
           (prevState.teamNames && prevState.teamNames.B) ||
           "الفريق الثاني"
       };
+
+      // لوحة التحدي الثقافي الكاملة (حتى 6 فئات × 6 أزرار: 200/200، 400/400، 600/600 = 36 سؤالاً حقيقياً)
+      if (gameMeta.id === "trivia") {
+        const allCats = getAvailableCategories();
+        const subSet = new Set(cleanSubIds.slice(0, 6));
+        let chosenCats = [];
+        if (subSet.size > 0) {
+          cleanSubIds.slice(0, 6).forEach((cid) => {
+            const found = allCats.find((c) => c.id === cid);
+            if (found) chosenCats.push(found);
+          });
+        }
+        if (chosenCats.length === 0) {
+          chosenCats = pickDiverseCategories(allCats, categoryId, 6);
+        }
+
+        // التأكد من تحميل الملف الكامل لكل فئة مختارة من data/seen-jeem/categories/<id>.json
+        const hydratedCats = await Promise.all(
+          chosenCats.map(async (cat) => {
+            const fullCat = await loadFullCategoryQuestions(cat.id);
+            if (fullCat && Array.isArray(fullCat.questions) && fullCat.questions.length > 0) {
+              return {
+                ...cat,
+                questions: fullCat.questions
+              };
+            }
+            return cat;
+          })
+        );
+
+        this._boardQuestionLookup = new Map();
+        const columns = hydratedCats.map((cat, colIdx) => {
+          const pickedSix = selectSixQuestionsForCategory(cat);
+          const tiles = pickedSix.map((item) => {
+            const q = item.question;
+            const qId = String((q && q.id) || `${cat.id}_${colIdx}_${item.tileIdx}`);
+            if (q) {
+              this._boardQuestionLookup.set(`${cat.id}::${qId}`, { ...q, id: qId, categoryId: cat.id });
+            }
+            return {
+              tileId: `c${colIdx}_t${item.tileIdx}`,
+              colIdx,
+              tileIdx: item.tileIdx,
+              row: item.row,
+              slot: item.slot,
+              points: item.points,
+              categoryId: cat.id,
+              questionId: qId,
+              used: false
+            };
+          });
+          return {
+            colIdx,
+            categoryId: cat.id,
+            categoryName: cat.name,
+            categoryIcon: cat.icon || "🎯",
+            color: cat.color || "#38bdf8",
+            coverUrl: cat.coverUrl || resolveSafeCategoryCoverUrl(cat),
+            tiles
+          };
+        });
+
+        const totalTiles = columns.reduce((acc, col) => acc + col.tiles.length, 0);
+        const board = {
+          view: "board",
+          totalTiles,
+          remainingTiles: totalTiles,
+          activeTeam: 1,
+          lifelines: {
+            team1: { double2x: true, swapQuestion: true },
+            team2: { double2x: true, swapQuestion: true }
+          },
+          doubleActiveForCurrent: false,
+          activeTile: null,
+          columns
+        };
+
+        const nextState = {
+          activeGame: "trivia",
+          activeGameName: gameMeta.name,
+          categoryId: "board",
+          selectedMainCategoryId: categoryId || "all",
+          selectedSubcategoryIds: hydratedCats.map((c) => c.id),
+          categoryName: "لوحة التحدي الثقافي",
+          categoryIcon: "🎯",
+          roundId: null,
+          questionIndex: 0,
+          totalQuestions: totalTiles,
+          questionId: null,
+          questionText: "",
+          questionPoints: 200,
+          baseQuestionPoints: 200,
+          doubleActive: false,
+          hintText: "",
+          answerText: "",
+          explanationText: "",
+          showHint: false,
+          showAnswer: false,
+          visualType: "normal",
+          questionImage: "",
+          answerImage: "",
+          images: null,
+          videoType: null,
+          videoUrl: null,
+          videoId: null,
+          videoMode: null,
+          startTime: null,
+          endTime: null,
+          revealEndTime: null,
+          clues: null,
+          board,
+          teamNames: resolvedTeamNames,
+          teamScores: { A: 0, B: 0 },
+          lastAward: null,
+          sessionStats: {
+            totalQuestionsPlayed: 0,
+            totalReactions: Number(prevState.sessionStats && prevState.sessionStats.totalReactions) || 0,
+            fastestBuzz: null
+          },
+          timer: {
+            status: "idle",
+            durationSec: dur,
+            remainingSec: dur,
+            endsAtServer: null
+          },
+          sfx: { type: "reveal", ts: now },
+          updatedAt: now
+        };
+
+        const emptyBuzzer = createEmptyBuzzer(null);
+        await this._withFallback(
+          async ({ sdk, db }) => {
+            await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+              "meta/status": "playing",
+              "meta/updatedAt": now,
+              state: nextState,
+              buzzer: emptyBuzzer,
+              partyGame: null
+            });
+          },
+          async (driver) => {
+            await driver.update(`tvRooms/${this._roomCode}/meta`, { status: "playing", updatedAt: now });
+            await driver.set(`tvRooms/${this._roomCode}/state`, nextState);
+            await driver.set(`tvRooms/${this._roomCode}/buzzer`, emptyBuzzer);
+            await driver.set(`tvRooms/${this._roomCode}/partyGame`, null);
+          }
+        );
+
+        this._recordHostCommand("START_GAME", {
+          gameId: "trivia",
+          boardCategories: hydratedCats.map((c) => c.id),
+          totalTiles
+        }).catch(() => {});
+        return true;
+      }
+
+      const deck = buildQuestionDeck(gameMeta.id, categoryId, cleanSubIds);
+      this._deck = deck;
+
+      const firstQ = deck[0];
+      const roundId = generateId("r");
 
       const nextState = {
         activeGame: gameMeta.id,
@@ -1898,6 +2509,7 @@
         explanationText: firstQ.explanation || "",
         showHint: false,
         showAnswer: false,
+        board: null,
         teamNames: resolvedTeamNames,
         teamScores: { A: 0, B: 0 },
         lastAward: null,
@@ -1928,6 +2540,128 @@
             "meta/status": "playing",
             "meta/updatedAt": now,
             state: nextState,
+            buzzer: nextBuzzer,
+            partyGame: null
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, { status: "playing", updatedAt: now });
+          await driver.set(`tvRooms/${this._roomCode}/state`, nextState);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
+          await driver.set(`tvRooms/${this._roomCode}/partyGame`, null);
+        }
+      );
+
+      this._recordHostCommand("START_GAME", { gameId: gameMeta.id, categoryId }).catch(() => {});
+      return true;
+    }
+
+    async _resolveBoardQuestionObject(categoryId, questionId, fallbackPoints = 200) {
+      const key = `${categoryId}::${questionId}`;
+      if (this._boardQuestionLookup.has(key)) {
+        return this._boardQuestionLookup.get(key);
+      }
+      const fullCat = await loadFullCategoryQuestions(categoryId);
+      const qs = fullCat && Array.isArray(fullCat.questions) ? fullCat.questions : [];
+      const exact = qs.find((q) => q && String(q.id) === String(questionId));
+      if (exact) {
+        this._boardQuestionLookup.set(key, exact);
+        return exact;
+      }
+      const samePts = qs.find((q) => q && Number(q.points) === Number(fallbackPoints));
+      if (samePts) {
+        this._boardQuestionLookup.set(key, samePts);
+        return samePts;
+      }
+      if (qs.length > 0) {
+        this._boardQuestionLookup.set(key, qs[0]);
+        return qs[0];
+      }
+      return {
+        id: questionId || generateId("q"),
+        points: fallbackPoints,
+        question: "سؤال ثقافي مميز من هذه الفئة",
+        answer: "الإجابة غير متوفرة",
+        hint: ""
+      };
+    }
+
+    /**
+     * اختيار خانة محددة من لوحة التحدي الثقافي (6×6) وفتح سؤالها الحقيقي على التلفزيون والريموت
+     */
+    async selectBoardTile(colIdx, tileIdx) {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      const curBoard = curState.board;
+      if (!curBoard || !Array.isArray(curBoard.columns)) return false;
+
+      const cIdx = Number(colIdx);
+      const tIdx = Number(tileIdx);
+      const col = curBoard.columns[cIdx];
+      if (!col || !Array.isArray(col.tiles)) return false;
+      const tile = col.tiles[tIdx];
+      if (!tile || tile.used) return false;
+
+      const qObj = await this._resolveBoardQuestionObject(col.categoryId, tile.questionId, tile.points);
+      const now = this.getServerNow();
+      const dur = Math.max(5, Math.min(180, Number(curState.timer && curState.timer.durationSec) || 30));
+      const roundId = generateId("br");
+      const doubleArmed = Boolean(curBoard.doubleActiveForCurrent);
+      const basePts = [200, 400, 600].includes(Number(tile.points)) ? Number(tile.points) : 200;
+      const effectivePts = doubleArmed ? basePts * 2 : basePts;
+
+      const qFields = extractQuestionStateFields(
+        { ...qObj, points: basePts },
+        {
+          categoryId: col.categoryId,
+          categoryName: col.categoryName,
+          categoryIcon: col.categoryIcon
+        },
+        { effectivePoints: effectivePts, doubleActive: doubleArmed }
+      );
+
+      const nextBoard = deepClone(curBoard);
+      nextBoard.view = "question";
+      nextBoard.activeTile = {
+        colIdx: cIdx,
+        tileIdx: tIdx,
+        tileId: tile.tileId || `c${cIdx}_t${tIdx}`,
+        categoryId: col.categoryId,
+        categoryName: col.categoryName,
+        categoryIcon: col.categoryIcon || "🎯",
+        points: basePts,
+        questionId: qFields.questionId
+      };
+
+      const nextState = {
+        ...curState,
+        ...qFields,
+        roundId,
+        showHint: false,
+        showAnswer: false,
+        board: nextBoard,
+        timer: {
+          status: "running",
+          durationSec: dur,
+          remainingSec: dur,
+          endsAtServer: now + dur * 1000
+        },
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      };
+
+      const nextBuzzer = {
+        ...createEmptyBuzzer(roundId),
+        open: true,
+        openedAtServer: now
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+            "meta/status": "playing",
+            "meta/updatedAt": now,
+            state: nextState,
             buzzer: nextBuzzer
           });
         },
@@ -1938,7 +2672,321 @@
         }
       );
 
-      this._recordHostCommand("START_GAME", { gameId: gameMeta.id, categoryId }).catch(() => {});
+      this._recordHostCommand("SELECT_BOARD_TILE", { colIdx: cIdx, tileIdx: tIdx, categoryId: col.categoryId, points: basePts }).catch(() => {});
+      return true;
+    }
+
+    /**
+     * تفعيل وسيلة المساعدة «مضاعفة النقاط 2x» للفريق صاحب الدور
+     */
+    async activateBoardDouble2x() {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      const curBoard = curState.board;
+      if (!curBoard || !curBoard.lifelines) return false;
+
+      const teamKey = Number(curBoard.activeTeam) === 2 ? "team2" : "team1";
+      const teamLife = curBoard.lifelines[teamKey] || {};
+      if (teamLife.double2x === false || curBoard.doubleActiveForCurrent) return false;
+
+      const now = this.getServerNow();
+      const nextBoard = deepClone(curBoard);
+      nextBoard.lifelines[teamKey].double2x = false;
+      nextBoard.doubleActiveForCurrent = true;
+
+      const basePts = Number(curState.baseQuestionPoints || (nextBoard.activeTile && nextBoard.activeTile.points) || curState.questionPoints) || 200;
+      const patch = {
+        board: nextBoard,
+        doubleActive: true,
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      };
+      if (nextBoard.view === "question") {
+        patch.baseQuestionPoints = basePts;
+        patch.questionPoints = basePts * 2;
+      }
+
+      await this._updateStatePatch(patch);
+      this._recordHostCommand("BOARD_DOUBLE_2X", { activeTeam: nextBoard.activeTeam }).catch(() => {});
+      return true;
+    }
+
+    /**
+     * تفعيل وسيلة المساعدة «تبديل السؤال» بسؤال حقيقي آخر غير مستخدم من نفس الفئة الفرعية
+     */
+    async swapBoardQuestion() {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      const curBoard = curState.board;
+      if (!curBoard || curBoard.view !== "question" || !curBoard.activeTile) return false;
+
+      const teamKey = Number(curBoard.activeTeam) === 2 ? "team2" : "team1";
+      const teamLife = (curBoard.lifelines && curBoard.lifelines[teamKey]) || {};
+      if (teamLife.swapQuestion === false) return false;
+
+      const active = curBoard.activeTile;
+      const col = curBoard.columns && curBoard.columns[active.colIdx];
+      if (!col) return false;
+
+      const fullCat = await loadFullCategoryQuestions(col.categoryId);
+      const allQs = (fullCat && Array.isArray(fullCat.questions) ? fullCat.questions : []).filter(
+        (q) => q && (q.question || q.answer) && q.answer && q.disabled !== true
+      );
+      if (allQs.length === 0) return false;
+
+      const usedQIds = new Set();
+      (col.tiles || []).forEach((t) => {
+        if (t && t.questionId) usedQIds.add(String(t.questionId));
+      });
+      if (curState.questionId) usedQIds.add(String(curState.questionId));
+
+      const unusedSamePts = shuffleArray(
+        allQs.filter((q) => !usedQIds.has(String(q.id)) && Number(q.points) === Number(active.points))
+      );
+      const unusedAny = shuffleArray(allQs.filter((q) => !usedQIds.has(String(q.id))));
+      const replacement = unusedSamePts[0] || unusedAny[0] || allQs.find((q) => String(q.id) !== String(curState.questionId)) || allQs[0];
+      if (!replacement) return false;
+
+      this._boardQuestionLookup.set(`${col.categoryId}::${replacement.id}`, replacement);
+
+      const now = this.getServerNow();
+      const dur = Math.max(5, Math.min(180, Number(curState.timer && curState.timer.durationSec) || 30));
+      const roundId = generateId("br");
+      const basePts = [200, 400, 600].includes(Number(active.points)) ? Number(active.points) : 200;
+      const doubleArmed = Boolean(curBoard.doubleActiveForCurrent);
+      const effectivePts = doubleArmed ? basePts * 2 : basePts;
+
+      const qFields = extractQuestionStateFields(
+        { ...replacement, points: basePts },
+        {
+          categoryId: col.categoryId,
+          categoryName: col.categoryName,
+          categoryIcon: col.categoryIcon
+        },
+        { effectivePoints: effectivePts, doubleActive: doubleArmed }
+      );
+
+      const nextBoard = deepClone(curBoard);
+      nextBoard.lifelines[teamKey].swapQuestion = false;
+      nextBoard.activeTile.questionId = qFields.questionId;
+      if (nextBoard.columns[active.colIdx] && nextBoard.columns[active.colIdx].tiles[active.tileIdx]) {
+        nextBoard.columns[active.colIdx].tiles[active.tileIdx].questionId = qFields.questionId;
+      }
+
+      const nextState = {
+        ...curState,
+        ...qFields,
+        roundId,
+        showHint: false,
+        showAnswer: false,
+        board: nextBoard,
+        timer: {
+          status: "running",
+          durationSec: dur,
+          remainingSec: dur,
+          endsAtServer: now + dur * 1000
+        },
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      };
+
+      const nextBuzzer = {
+        ...createEmptyBuzzer(roundId),
+        open: true,
+        openedAtServer: now
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+            state: nextState,
+            buzzer: nextBuzzer
+          });
+        },
+        async (driver) => {
+          await driver.set(`tvRooms/${this._roomCode}/state`, nextState);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
+        }
+      );
+
+      this._recordHostCommand("BOARD_SWAP_QUESTION", { categoryId: col.categoryId, newQuestionId: qFields.questionId }).catch(() => {});
+      return true;
+    }
+
+    /**
+     * إنهاء سؤال اللوحة الحالي (احتساب للفريق الأول / الثاني / لا أحد)، تعليم الخانة كمُستخدمة، تبديل الدور والعودة للوحة
+     */
+    async completeBoardQuestion({
+      awardTeam = "none",
+      pointsOverride = null,
+      winnerName = null,
+      extraSessionStats = null
+    } = {}) {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      const curBoard = curState.board;
+      if (!curBoard || !Array.isArray(curBoard.columns)) return false;
+
+      const now = this.getServerNow();
+      const nextBoard = deepClone(curBoard);
+      const active = nextBoard.activeTile;
+      if (active && nextBoard.columns[active.colIdx] && nextBoard.columns[active.colIdx].tiles[active.tileIdx]) {
+        nextBoard.columns[active.colIdx].tiles[active.tileIdx].used = true;
+      }
+
+      let remaining = 0;
+      let total = 0;
+      nextBoard.columns.forEach((col) => {
+        (col.tiles || []).forEach((t) => {
+          total += 1;
+          if (t && !t.used) remaining += 1;
+        });
+      });
+
+      nextBoard.totalTiles = total;
+      nextBoard.remainingTiles = remaining;
+      nextBoard.view = "board";
+      nextBoard.activeTile = null;
+      nextBoard.doubleActiveForCurrent = false;
+      nextBoard.activeTeam = Number(curBoard.activeTeam) === 1 ? 2 : 1;
+
+      const curScores = curState.teamScores || { A: 0, B: 0 };
+      const pts = Number(pointsOverride) || Number(curState.questionPoints) || 200;
+      const cleanAward = awardTeam === "A" || awardTeam === "B" ? awardTeam : "none";
+      const nextScores = {
+        A: (Number(curScores.A) || 0) + (cleanAward === "A" ? pts : 0),
+        B: (Number(curScores.B) || 0) + (cleanAward === "B" ? pts : 0)
+      };
+
+      const curStats = curState.sessionStats || { totalQuestionsPlayed: 0, totalReactions: 0, fastestBuzz: null };
+      const playedCount = total - remaining;
+      const mergedStats = {
+        ...curStats,
+        ...(extraSessionStats || {}),
+        totalQuestionsPlayed: Math.max(Number(curStats.totalQuestionsPlayed) || 0, playedCount)
+      };
+
+      const dur = Math.max(5, Math.min(180, Number(curState.timer && curState.timer.durationSec) || 30));
+      const allDone = remaining === 0;
+      const nextStatus = allDone ? "ended" : "playing";
+
+      const nextState = {
+        ...curState,
+        board: nextBoard,
+        roundId: null,
+        questionIndex: playedCount,
+        questionId: null,
+        questionText: "",
+        hintText: "",
+        answerText: "",
+        explanationText: "",
+        showHint: false,
+        showAnswer: false,
+        doubleActive: false,
+        visualType: "normal",
+        questionImage: "",
+        answerImage: "",
+        images: null,
+        videoType: null,
+        videoUrl: null,
+        videoId: null,
+        videoMode: null,
+        clues: null,
+        teamScores: nextScores,
+        sessionStats: mergedStats,
+        lastAward:
+          cleanAward !== "none"
+            ? {
+                team: cleanAward,
+                points: pts,
+                playerName: winnerName || (cleanAward === "B" ? curState.teamNames?.B || "الفريق الثاني" : curState.teamNames?.A || "الفريق الأول"),
+                ts: now
+              }
+            : null,
+        timer: {
+          status: "idle",
+          durationSec: dur,
+          remainingSec: dur,
+          endsAtServer: null
+        },
+        sfx: { type: allDone ? "win" : cleanAward !== "none" ? "correct" : "tick", ts: now },
+        updatedAt: now
+      };
+
+      const emptyBuzzer = createEmptyBuzzer(null);
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+            "meta/status": nextStatus,
+            "meta/updatedAt": now,
+            state: nextState,
+            buzzer: emptyBuzzer
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, { status: nextStatus, updatedAt: now });
+          await driver.set(`tvRooms/${this._roomCode}/state`, nextState);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, emptyBuzzer);
+        }
+      );
+
+      this._recordHostCommand("COMPLETE_BOARD_QUESTION", { awardTeam: cleanAward, remaining }).catch(() => {});
+      return true;
+    }
+
+    async returnToBoardWithoutConsuming() {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      const curBoard = curState.board;
+      if (!curBoard) return false;
+      const now = this.getServerNow();
+      const dur = Math.max(5, Math.min(180, Number(curState.timer && curState.timer.durationSec) || 30));
+      const nextBoard = deepClone(curBoard);
+      nextBoard.view = "board";
+      nextBoard.activeTile = null;
+
+      const nextState = {
+        ...curState,
+        board: nextBoard,
+        roundId: null,
+        questionId: null,
+        questionText: "",
+        showHint: false,
+        showAnswer: false,
+        visualType: "normal",
+        questionImage: "",
+        answerImage: "",
+        images: null,
+        videoType: null,
+        videoUrl: null,
+        videoId: null,
+        timer: { status: "idle", durationSec: dur, remainingSec: dur, endsAtServer: null },
+        updatedAt: now
+      };
+
+      const emptyBuzzer = createEmptyBuzzer(null);
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+            state: nextState,
+            buzzer: emptyBuzzer
+          });
+        },
+        async (driver) => {
+          await driver.set(`tvRooms/${this._roomCode}/state`, nextState);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, emptyBuzzer);
+        }
+      );
+      return true;
+    }
+
+    async setBoardActiveTeam(teamNum) {
+      if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      if (!curState.board) return false;
+      const nextBoard = deepClone(curState.board);
+      nextBoard.activeTeam = Number(teamNum) === 2 ? 2 : 1;
+      await this._updateStatePatch({ board: nextBoard, updatedAt: this.getServerNow() });
       return true;
     }
 
@@ -2001,6 +3049,20 @@
     async goToNextQuestion({ isSkip = false, extraStatePatch = null } = {}) {
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
       const curState = this._lastRoomData.state || createInitialState(this.getServerNow());
+      if (curState.activeGame === "trivia" && curState.board && Array.isArray(curState.board.columns)) {
+        if (curState.board.view === "question") {
+          return this.completeBoardQuestion({ awardTeam: "none" });
+        }
+        for (let c = 0; c < curState.board.columns.length; c++) {
+          const tiles = curState.board.columns[c].tiles || [];
+          for (let t = 0; t < tiles.length; t++) {
+            if (tiles[t] && !tiles[t].used) {
+              return this.selectBoardTile(c, t);
+            }
+          }
+        }
+        return this.endRound({ backToLobby: false });
+      }
       if (!Array.isArray(this._deck) || this._deck.length === 0) {
         this._deck = buildQuestionDeck(
           curState.activeGame || "trivia",
@@ -2266,6 +3328,17 @@
           team: teamKey,
           reactionMs
         };
+      }
+
+      if (state.activeGame === "trivia" && state.board && state.board.view === "question") {
+        return this.completeBoardQuestion({
+          awardTeam: teamKey,
+          pointsOverride: pts,
+          winnerName: buzzer.winnerName || "لاعب",
+          extraSessionStats: {
+            fastestBuzz: nextFastest
+          }
+        });
       }
 
       const extraPatch = {
@@ -2791,6 +3864,14 @@
   engine.getAvailableCategories = getAvailableCategories;
   engine.getCharadesCategories = getCharadesCategories;
   engine.getMainCategoryGroups = getMainCategoryGroups;
+  engine.ensureFullCategoryBankLoaded = ensureFullCategoryBankLoaded;
+  engine.loadFullCategoryQuestions = loadFullCategoryQuestions;
+  engine.resolveSafeCategoryCoverUrl = resolveSafeCategoryCoverUrl;
+  engine.isFullBankLoaded = () => _fullBankLoaded;
+  engine.onBankLoaded = (cb) => {
+    if (typeof cb === "function") _bankLoadedListeners.add(cb);
+    return () => _bankLoadedListeners.delete(cb);
+  };
   engine.normalizeArabicText = normalizeArabicText;
   engine.buildQuestionDeck = buildQuestionDeck;
 

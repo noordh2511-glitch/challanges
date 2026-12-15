@@ -647,6 +647,9 @@
       });
 
       this._render();
+      if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.ensureFullCategoryBankLoaded === "function") {
+        window.TaaleelahTvRoomSync.ensureFullCategoryBankLoaded().catch(() => {});
+      }
       this._startFreshSession();
     }
 
@@ -830,6 +833,7 @@
 
       this._render();
       this._syncTimerLoop();
+      this._syncTriviaVideoPlayer();
 
       if (meta.status === "ended") {
         this._ensureTvRecapCardPreview(roomData);
@@ -905,8 +909,12 @@
       const gen = window.TaaleelahTvRecapCard;
       if (!gen || !roomData || !roomData.meta || roomData.meta.status !== "ended") return;
       const st = roomData.state || {};
-      const pgUpd = (roomData.partyGame && roomData.partyGame.public && roomData.partyGame.public.updatedAt) || 0;
-      const sig = `${this.code}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${Object.keys(roomData.players || {}).length}|${st.updatedAt || 0}|${pgUpd}`;
+      const pgPub = roomData.partyGame && roomData.partyGame.public;
+      const pgUpd = (pgPub && pgPub.updatedAt) || 0;
+      const oolScoresSig = pgPub && pgPub.gameType === "out_of_loop"
+        ? JSON.stringify(pgPub.playerScores || pgPub.scores || {})
+        : "";
+      const sig = `${this.code}|${(st.teamScores && st.teamScores.A) || 0}|${(st.teamScores && st.teamScores.B) || 0}|${oolScoresSig}|${Object.keys(roomData.players || {}).length}|${st.updatedAt || 0}|${pgUpd}`;
       if (sig === this._tvRecapSig && this._tvRecapDataUrl) return;
       this._tvRecapSig = sig;
       try {
@@ -1711,19 +1719,35 @@
     }
 
     _syncTriviaVideoPlayer() {
-      const s = this.session;
-      const ds = s && s.displayState;
-      const sc = ds && ds.screen;
-      const p = (ds && ds.payload) || {};
-      const qv = p.questionView || p.currentQuestion || null;
-      const vs = qv && (qv.videoScene || (qv.visualType === "video" ? qv : null));
-      const isVideoActive = Boolean(
-        s &&
-          s.gameId === "trivia" &&
-          (sc === "question" || sc === "reveal") &&
-          vs &&
-          (vs.videoId || vs.videoUrl)
-      );
+      let qv = null;
+      let vs = null;
+      let isVideoActive = false;
+
+      if (this.tvMode === "tvRoom") {
+        const room = this.tvRoom;
+        const meta = room && room.meta;
+        const st = room && room.state;
+        const hasBoardQ = Boolean(st && st.board && st.board.view === "question");
+        if (meta && meta.status === "playing" && st && (hasBoardQ || st.questionText)) {
+          qv = st;
+          vs = st.visualType === "video" ? st : null;
+          isVideoActive = Boolean(vs && (vs.videoId || vs.videoUrl));
+        }
+      } else {
+        const s = this.session;
+        const ds = s && s.displayState;
+        const sc = ds && ds.screen;
+        const p = (ds && ds.payload) || {};
+        qv = p.questionView || p.currentQuestion || null;
+        vs = qv && (qv.videoScene || (qv.visualType === "video" ? qv : null));
+        isVideoActive = Boolean(
+          s &&
+            s.gameId === "trivia" &&
+            (sc === "question" || sc === "reveal") &&
+            vs &&
+            (vs.videoId || vs.videoUrl)
+        );
+      }
 
       if (!isVideoActive) {
         this._destroyTriviaVideoPlayer();
@@ -1839,6 +1863,17 @@
         } else {
           img.addEventListener("error", activateFallback, { once: true });
         }
+      });
+
+      this.root.querySelectorAll("img.ttv-cultural-cat-img").forEach((img) => {
+        const fallbackCover = "src/assets/brand/default-card-cover.webp";
+        const onErr = () => {
+          if (img.dataset.fallbackApplied) return;
+          img.dataset.fallbackApplied = "1";
+          img.src = fallbackCover;
+        };
+        if (img.complete && img.naturalWidth === 0) onErr();
+        else img.addEventListener("error", onErr, { once: true });
       });
     }
 
@@ -3390,6 +3425,37 @@
       const phase = pub.phase;
       const rb = pub.revealBanner || null;
 
+      const oolLeaderboardStrip = isOol
+        ? (() => {
+            const scoresObj = pub.playerScores || pub.scores || {};
+            const rankedPlayers = players
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                score: Number(scoresObj[p.id]) || 0
+              }))
+              .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
+            if (rankedPlayers.length === 0) return "";
+            const medals = ["🥇", "🥈", "🥉"];
+            return `
+              <section id="ttv-ool-individual-scores" class="ttv-ool-leaderboard-strip" aria-label="النقاط الفردية للاعبين">
+                ${rankedPlayers
+                  .map((pl, idx) => {
+                    const rankBadge = medals[idx] || `#${idx + 1}`;
+                    return `
+                      <div class="ttv-ool-lb-chip${idx === 0 && pl.score > 0 ? " is-leader" : ""}" data-ool-tv-player="${escapeHtml(pl.id)}">
+                        <span class="ttv-ool-lb-rank">${rankBadge}</span>
+                        <span class="ttv-ool-lb-name">${escapeHtml(pl.name)}</span>
+                        <strong class="ttv-ool-lb-pts">${pl.score}</strong>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </section>
+            `;
+          })()
+        : "";
+
       const headerBar = `
         <section class="ttv-party-header-bar">
           <div class="ttv-party-badges">
@@ -3400,7 +3466,7 @@
                 ? `<span class="ttv-room-q-badge">🎬 الكلمة #${Number(pub.cardNumber) || 1} • ✅ ${Number(pub.guessedCount) || 0}</span>`
                 : !isOol
                   ? `<span class="ttv-room-q-badge">🌙 الليلة ${Number(pub.nightNumber) || 1} • 🟢 ${aliveIds.length} أحياء</span>`
-                  : `<span class="ttv-room-q-badge">👥 ${aliveIds.length} لاعبين</span>`
+                  : `<span class="ttv-room-q-badge">🏆 نقاط فردية • ${aliveIds.length} لاعبين</span>`
             }
           </div>
           ${
@@ -3414,6 +3480,7 @@
               : ""
           }
         </section>
+        ${oolLeaderboardStrip}
         ${
           hasTimer
             ? `<div class="ttv-party-timer-track"><div id="ttv-party-timer-fill" class="ttv-party-timer-fill" style="width:${timerPct.toFixed(1)}%"></div></div>`
@@ -3627,14 +3694,15 @@
             </section>
           `;
         } else if (phase === "summary") {
-          const scoresObj = pub.scores || {};
+          const scoresObj = pub.playerScores || pub.scores || {};
           const ranked = aliveIds
             .map((id) => ({
               id,
               name: (playersById.get(id) && playersById.get(id).name) || "لاعب",
               score: Number(scoresObj[id]) || 0
             }))
-            .sort((a, b) => b.score - a.score);
+            .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
+          const medals = ["🥇", "🥈", "🥉"];
           stageBody = `
             <section class="ttv-party-hero-card is-summary">
               <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🏆")}</div>
@@ -3651,7 +3719,7 @@
                   .map(
                     (pl, idx) => `
                   <div class="ttv-party-score-pill${idx === 0 ? " is-leader" : ""}">
-                    <span>${idx === 0 ? "👑" : `#${idx + 1}`} ${escapeHtml(pl.name)}</span>
+                    <span>${medals[idx] || `#${idx + 1}`} ${escapeHtml(pl.name)}</span>
                     <strong>${pl.score}</strong>
                   </div>
                 `
@@ -4010,6 +4078,109 @@
       `;
     }
 
+    _renderTvRoomCulturalBoardHtml(st, teamNames, teamScores) {
+      const board = st && st.board;
+      const cols = Array.isArray(board && board.columns) ? board.columns : [];
+      const colsCount = Math.max(1, Math.min(6, cols.length || 6));
+      const activeTeam = Number(board && board.activeTeam) === 2 ? 2 : 1;
+      const lifelines = (board && board.lifelines) || {
+        team1: { double2x: true, swapQuestion: true },
+        team2: { double2x: true, swapQuestion: true }
+      };
+      const t1Life = lifelines.team1 || { double2x: true, swapQuestion: true };
+      const t2Life = lifelines.team2 || { double2x: true, swapQuestion: true };
+      const totalTiles = Number(board && board.totalTiles) || cols.reduce((acc, c) => acc + ((c.tiles && c.tiles.length) || 0), 0);
+      const remainingTiles = Number.isFinite(Number(board && board.remainingTiles)) ? Number(board.remainingTiles) : totalTiles;
+      const recentAward = st.lastAward && Date.now() - Number(st.lastAward.ts || 0) < 7000 ? st.lastAward : null;
+
+      return `
+        <main id="ttv-cultural-board-stage" class="ttv-room-play-stage ttv-cultural-board-stage">
+          <section class="ttv-board-topbar">
+            <div class="ttv-board-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
+              <div class="ttv-board-team-info">
+                <div class="ttv-board-team-name-row">
+                  <span class="ttv-board-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                  ${activeTeam === 1 ? `<span class="ttv-turn-now-badge">🎯 الدور الآن</span>` : ""}
+                </div>
+                <div class="ttv-board-lifelines-row">
+                  <span class="ttv-life-pill${t1Life.double2x === false ? " is-used" : ""}">2x ⚡</span>
+                  <span class="ttv-life-pill${t1Life.swapQuestion === false ? " is-used" : ""}">تبديل 🔄</span>
+                </div>
+              </div>
+              <strong class="ttv-board-team-score">${Number(teamScores.A) || 0}</strong>
+            </div>
+
+            <div class="ttv-board-center-pill">
+              <span class="ttv-board-brand-chip">🎯 التحدي الثقافي</span>
+              <strong id="ttv-board-remaining-counter">متبقي ${remainingTiles} / ${totalTiles}</strong>
+              ${board.doubleActiveForCurrent ? `<span class="ttv-board-2x-armed">⚡ 2x جاهزة!</span>` : ""}
+              ${
+                recentAward
+                  ? `<span class="ttv-board-mini-award">🎉 +${Number(recentAward.points) || 200} لـ ${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}</span>`
+                  : ""
+              }
+            </div>
+
+            <div class="ttv-board-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
+              <div class="ttv-board-team-info">
+                <div class="ttv-board-team-name-row">
+                  <span class="ttv-board-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                  ${activeTeam === 2 ? `<span class="ttv-turn-now-badge">🎯 الدور الآن</span>` : ""}
+                </div>
+                <div class="ttv-board-lifelines-row">
+                  <span class="ttv-life-pill${t2Life.double2x === false ? " is-used" : ""}">2x ⚡</span>
+                  <span class="ttv-life-pill${t2Life.swapQuestion === false ? " is-used" : ""}">تبديل 🔄</span>
+                </div>
+              </div>
+              <strong class="ttv-board-team-score">${Number(teamScores.B) || 0}</strong>
+            </div>
+          </section>
+
+          <section id="ttv-cultural-board-grid" class="ttv-cultural-board-grid" style="grid-template-columns: repeat(${colsCount}, minmax(0, 1fr));">
+            ${cols
+              .map((col, cIdx) => {
+                const tiles = Array.isArray(col.tiles) ? col.tiles : [];
+                const colRem = tiles.filter((t) => t && !t.used).length;
+                const coverSrc = col.coverUrl || "src/assets/brand/default-card-cover.webp";
+                return `
+                  <div class="ttv-cultural-board-col" data-tv-board-col="${cIdx}" data-category-id="${escapeHtml(col.categoryId)}" style="--col-accent:${escapeHtml(col.color || "#38bdf8")}">
+                    <div class="ttv-cultural-cat-card">
+                      <img class="ttv-cultural-cat-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(col.categoryName)}" loading="eager" decoding="async" />
+                      <div class="ttv-cultural-cat-scrim" aria-hidden="true"></div>
+                      <span class="ttv-cultural-cat-rem">${colRem}/${tiles.length}</span>
+                      <div class="ttv-cultural-cat-caption">
+                        <span class="ttv-cultural-cat-ico">${escapeHtml(col.categoryIcon || "🎯")}</span>
+                        <strong class="ttv-cultural-cat-name">${escapeHtml(col.categoryName)}</strong>
+                      </div>
+                    </div>
+                    <div class="ttv-cultural-tiles-grid">
+                      ${tiles
+                        .map((tile, tIdx) => {
+                          const pts = Number(tile.points) || 200;
+                          const ptsCls = pts >= 600 ? "is-pts-600" : pts >= 400 ? "is-pts-400" : "is-pts-200";
+                          const isUsed = Boolean(tile.used);
+                          return `
+                            <div
+                              class="ttv-cultural-tile ${ptsCls}${isUsed ? " is-used" : ""}"
+                              data-tv-tile-col="${cIdx}"
+                              data-tv-tile-idx="${tIdx}"
+                              data-tv-tile-pts="${pts}"
+                            >
+                              ${isUsed ? `<span class="ttv-tile-done-mark">✓</span>` : `<span>${pts}</span>`}
+                            </div>
+                          `;
+                        })
+                        .join("")}
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </section>
+        </main>
+      `;
+    }
+
     _renderTvRoomPlayStageHtml(room) {
       if (room && room.partyGame && room.partyGame.public && room.partyGame.public.gameType) {
         return this._renderTvRoomPartyStageHtml(room, room.partyGame.public);
@@ -4018,6 +4189,12 @@
       const buzzer = (room && room.buzzer) || {};
       const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
       const teamScores = st.teamScores || { A: 0, B: 0 };
+
+      // لوحة التحدي الثقافي الكاملة (6 فئات × 6 خانات = 36 سؤالاً)
+      if (st.activeGame === "trivia" && st.board && st.board.view === "board") {
+        return this._renderTvRoomCulturalBoardHtml(st, teamNames, teamScores);
+      }
+
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
       const roomSync = window.TaaleelahTvRoomSync;
       const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
@@ -4035,11 +4212,23 @@
       const recentAward =
         st.lastAward && Date.now() - Number(st.lastAward.ts || 0) < 9000 ? st.lastAward : null;
 
+      const isBoardQ = Boolean(st.activeGame === "trivia" && st.board && st.board.view === "question");
+      const activeTeam = isBoardQ ? (Number(st.board.activeTeam) === 2 ? 2 : 1) : 0;
+      const mediaHtml = this._renderTriviaQuestionMediaHtml(st, Boolean(st.showAnswer));
+      const qLen = String(st.questionText || "").length;
+      const qSizeClass = mediaHtml
+        ? " is-with-media"
+        : qLen > 140
+          ? " is-long-text"
+          : qLen > 85
+            ? " is-medium-text"
+            : "";
+
       return `
-        <main class="ttv-room-play-stage">
+        <main class="ttv-room-play-stage${isBoardQ ? " is-board-question-stage" : ""}">
           <section class="ttv-room-scores-bar">
-            <div class="ttv-room-team-card is-team-a">
-              <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+            <div class="ttv-room-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
+              <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
               <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
             </div>
 
@@ -4048,16 +4237,16 @@
               <strong id="ttv-room-timer-val" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
             </div>
 
-            <div class="ttv-room-team-card is-team-b">
-              <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+            <div class="ttv-room-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
+              <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
               <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
 
-          <section class="ttv-room-q-panel">
+          <section id="ttv-room-q-panel" class="ttv-room-q-panel${mediaHtml ? " has-media" : ""}" data-question-category="${escapeHtml(st.categoryId || "")}" data-question-points="${Number(st.questionPoints) || 200}">
             <div class="ttv-room-q-meta">
-              <span class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
-              <span class="ttv-room-q-badge is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
+              <span id="ttv-room-q-cat-badge" class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
+              <span id="ttv-room-q-pts-badge" class="ttv-room-q-badge is-gold">${isBoardQ ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}` : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`}</span>
               <span class="ttv-room-q-badge${buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
                 ${hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
               </span>
@@ -4069,7 +4258,10 @@
                 : ""
             }
 
-            <h1 class="ttv-room-q-headline">${escapeHtml(st.questionText || "استعد للسؤال...")}</h1>
+            <div class="ttv-room-q-content${mediaHtml ? " has-media" : ""}">
+              <h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(st.questionText || "استعد للسؤال...")}</h1>
+              ${mediaHtml}
+            </div>
 
             ${
               hasWinner
@@ -4095,6 +4287,7 @@
                   <div class="ttv-room-answer-banner">
                     <span>✅ الإجابة الصحيحة</span>
                     <strong>${escapeHtml(st.answerText)}</strong>
+                    ${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}
                   </div>
                 `
                 : ""
@@ -4136,16 +4329,37 @@
               </div>
             </div>
 
-            <div class="ttv-recap-scores-row">
-              <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
-                <span>🔵 ${escapeHtml(teamNames.A)}</span>
-                <strong>${scoreA}</strong>
-              </div>
-              <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
-                <span>🟠 ${escapeHtml(teamNames.B)}</span>
-                <strong>${scoreB}</strong>
-              </div>
-            </div>
+            ${
+              summary && summary.isIndividualMode && Array.isArray(summary.individualRanking) && summary.individualRanking.length > 0
+                ? `
+                  <div id="ttv-recap-individual-podium" class="ttv-recap-individual-podium">
+                    ${summary.individualRanking
+                      .slice(0, 6)
+                      .map((pl, idx) => {
+                        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                        return `
+                          <div class="ttv-winner-card ttv-indiv-podium-card${idx === 0 ? " is-champ" : ""}">
+                            <span>${medal} ${escapeHtml(pl.name)}</span>
+                            <strong>${pl.score}</strong>
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>
+                `
+                : `
+                  <div class="ttv-recap-scores-row">
+                    <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
+                      <span>🔵 ${escapeHtml(teamNames.A)}</span>
+                      <strong>${scoreA}</strong>
+                    </div>
+                    <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
+                      <span>🟠 ${escapeHtml(teamNames.B)}</span>
+                      <strong>${scoreB}</strong>
+                    </div>
+                  </div>
+                `
+            }
 
             ${
               awards.length > 0
