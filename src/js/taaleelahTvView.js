@@ -10,6 +10,100 @@
 (function () {
   "use strict";
 
+  const TV_PARTY_CARDS_MANIFEST = Object.freeze({
+    mafia: {
+      file: "/assets/images/party-cards/mafia.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المافيا",
+      accentColor: "#ef4444",
+      glowColor: "rgba(239, 68, 68, 0.55)"
+    },
+    silencer: {
+      file: "/assets/images/party-cards/silencer.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المُسكّت",
+      accentColor: "#a855f7",
+      glowColor: "rgba(168, 85, 247, 0.55)"
+    },
+    doctor: {
+      file: "/assets/images/party-cards/doctor.webp",
+      width: 640,
+      height: 960,
+      titleAr: "الطبيب",
+      accentColor: "#10b981",
+      glowColor: "rgba(16, 185, 129, 0.55)"
+    },
+    detective: {
+      file: "/assets/images/party-cards/detective.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المحقق",
+      accentColor: "#38bdf8",
+      glowColor: "rgba(56, 189, 248, 0.55)"
+    },
+    citizen: {
+      file: "/assets/images/party-cards/citizen.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المواطن",
+      accentColor: "#f59e0b",
+      glowColor: "rgba(245, 158, 11, 0.50)"
+    },
+    narrator: {
+      file: "/assets/images/party-cards/narrator.webp",
+      width: 640,
+      height: 960,
+      titleAr: "الراوي",
+      accentColor: "#d4af37",
+      glowColor: "rgba(212, 175, 55, 0.60)"
+    },
+    out_of_loop_impostor: {
+      file: "/assets/images/party-cards/out_of_loop_impostor.webp",
+      width: 640,
+      height: 960,
+      titleAr: "أنت برا السالفة!",
+      accentColor: "#f43f5e",
+      glowColor: "rgba(244, 63, 94, 0.60)"
+    },
+    out_of_loop_insider: {
+      file: "/assets/images/party-cards/out_of_loop_insider.webp",
+      width: 640,
+      height: 960,
+      titleAr: "أنت داخل السالفة!",
+      accentColor: "#eab308",
+      glowColor: "rgba(234, 179, 8, 0.55)"
+    }
+  });
+
+  let _tvPartyCardsPreloaded = false;
+  function preloadTvPartyCardsOnce() {
+    if (_tvPartyCardsPreloaded || typeof Image === "undefined") return;
+    _tvPartyCardsPreloaded = true;
+    Object.keys(TV_PARTY_CARDS_MANIFEST).forEach((key) => {
+      const meta = TV_PARTY_CARDS_MANIFEST[key];
+      if (!meta || !meta.file) return;
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = meta.file;
+      } catch (_err) {}
+    });
+  }
+
+  function resolveTvPartyRoleKey(role, roleLabel) {
+    const raw = String(role || "").trim().toLowerCase();
+    if (TV_PARTY_CARDS_MANIFEST[raw]) return raw;
+    const lbl = String(roleLabel || "").trim();
+    if (/مسك[ّت]|المُسكّت|المسكت/.test(lbl)) return "silencer";
+    if (/مافيا/.test(lbl)) return "mafia";
+    if (/طبيب/.test(lbl)) return "doctor";
+    if (/محقق/.test(lbl)) return "detective";
+    if (/راوي/.test(lbl)) return "narrator";
+    return "citizen";
+  }
+
   const KEYPAD_ROWS = [
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
     ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
@@ -528,6 +622,10 @@
           if (waveEl && audioState) {
             waveEl.classList.toggle("is-speaking", Boolean(audioState.speaking));
           }
+          const nightCardEl = document.getElementById("ttv-mafia-character-card");
+          if (nightCardEl && audioState) {
+            nightCardEl.classList.toggle("is-narrator-speaking", Boolean(audioState.speaking));
+          }
           const unlockBanner = document.getElementById("ttv-studio-audio-banner");
           if (unlockBanner && audioState && audioState.unlocked) {
             this._render();
@@ -688,6 +786,9 @@
 
       // تشغيل مؤثرات ألعاب الحفلات + حزمة أصوات الراوي الاحترافية (MP3) عبر الطابور غير القاطع على التلفزيون فقط
       const pgPub = roomData.partyGame && roomData.partyGame.public;
+      if (pgPub && (pgPub.gameType === "mafia" || pgPub.gameType === "out_of_loop")) {
+        preloadTvPartyCardsOnce();
+      }
       if (pgPub && pgPub.sfx && pgPub.sfx.type && Number(pgPub.sfx.ts) > this._lastPartySfxTs) {
         const isFirstOldPg = this._lastPartySfxTs === 0 && Date.now() - Number(pgPub.sfx.ts) > 4000;
         this._lastPartySfxTs = Number(pgPub.sfx.ts);
@@ -1725,6 +1826,19 @@
             box.appendChild(fb);
           }
         });
+      });
+
+      this.root.querySelectorAll("img.ttv-party-art-img").forEach((img) => {
+        const activateFallback = () => {
+          img.hidden = true;
+          const card = img.closest(".ttv-party-art-card");
+          if (card) card.classList.add("is-img-fallback");
+        };
+        if (img.complete && img.naturalWidth === 0) {
+          activateFallback();
+        } else {
+          img.addEventListener("error", activateFallback, { once: true });
+        }
       });
     }
 
@@ -3203,6 +3317,54 @@
       `;
     }
 
+    /**
+     * بطاقة الكشف الدرامي ثلاثية الأبعاد (3D Flip Reveal) عند إقصاء لاعب في المافيا على التلفزيون
+     */
+    _renderTvEliminatedRoleFlipCardHtml(elimPlayer) {
+      if (!elimPlayer) return "";
+      const roleKey = resolveTvPartyRoleKey(elimPlayer.role, elimPlayer.roleLabel);
+      const cardMeta = TV_PARTY_CARDS_MANIFEST[roleKey] || TV_PARTY_CARDS_MANIFEST.citizen;
+      const fallbackArt =
+        roleKey === "citizen"
+          ? `<span class="ttv-elim-fallback-ico">${escapeHtml(elimPlayer.roleIcon || "🏘️")}</span>`
+          : getMafiaCharacterPortraitSvg(roleKey);
+      return `
+        <div id="ttv-mafia-elim-flip-card" class="ttv-elim-3d-stage" style="--card-accent:${cardMeta.accentColor};--card-glow:${cardMeta.glowColor};" data-revealed-role="${escapeHtml(roleKey)}">
+          <div class="ttv-party-card-aura is-elim-aura" aria-hidden="true"></div>
+          <div class="ttv-elim-3d-inner">
+            <div class="ttv-elim-3d-face ttv-elim-3d-back" aria-hidden="true">
+              <div class="ttv-elim-back-frame">
+                ${getGoldenCrescentLogoSvg()}
+                <span>كشف الهوية</span>
+              </div>
+            </div>
+            <div class="ttv-elim-3d-face ttv-elim-3d-front">
+              <div class="ttv-party-art-card is-elim-role-card is-char-${escapeHtml(roleKey)}">
+                <img
+                  class="ttv-party-art-img is-ken-burns"
+                  src="${cardMeta.file}"
+                  width="${cardMeta.width}"
+                  height="${cardMeta.height}"
+                  loading="eager"
+                  decoding="async"
+                  alt="${escapeHtml(elimPlayer.roleLabel || cardMeta.titleAr)}"
+                />
+                <div class="ttv-party-art-fallback" aria-hidden="true">
+                  ${fallbackArt}
+                </div>
+                <div class="ttv-card-foil-shimmer" aria-hidden="true"></div>
+                <div class="ttv-party-art-card-caption is-elim-caption">
+                  <span class="ttv-reveal-card-kicker">💀 تم كشف الدور</span>
+                  <strong class="ttv-reveal-card-name">${escapeHtml(elimPlayer.name || "لاعب")}</strong>
+                  <span class="ttv-reveal-card-role">${escapeHtml(elimPlayer.roleIcon || "🎭")} ${escapeHtml(elimPlayer.roleLabel || cardMeta.titleAr)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     _renderTvRoomPartyStageHtml(room, pub) {
       const players = this._getTvRoomPlayersList(room).filter((p) => p.role !== "audience");
       const playersById = new Map(players.map((p) => [p.id, p]));
@@ -3409,30 +3571,59 @@
           `;
         } else if (phase === "final_guess") {
           const tally = (rb && Array.isArray(rb.voteTally)) ? rb.voteTally : [];
+          const impMeta = TV_PARTY_CARDS_MANIFEST.out_of_loop_impostor;
+          const exposedNamesList = Array.isArray(pub.exposedOutOfLoopNames) ? pub.exposedOutOfLoopNames : [];
+          const exposedDisplayName = exposedNamesList.length > 0 ? exposedNamesList.join(" و ") : "";
           stageBody = `
-            <section class="ttv-party-hero-card is-reveal">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🕵️")}</div>
-              <div class="ttv-step-pill">🎯 الفرصة الأخيرة لتخمين الكلمة السرية!</div>
-              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف اللي برا السالفة!")}</h1>
-              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "بانتظار اختيار الكلمة من جوال اللاعب...")}</p>
-              ${
-                tally.length > 0
-                  ? `
-                    <div class="ttv-party-tally-grid">
-                      ${tally
-                        .map(
-                          (item) => `
-                        <div class="ttv-party-tally-pill">
-                          <strong>${escapeHtml(item.targetName)}</strong>
-                          <span>${Number(item.votes) || 0} صوت</span>
+            <section id="ttv-ool-impostor-reveal" class="ttv-party-hero-card is-reveal is-ool-impostor-reveal">
+              <div class="ttv-reveal-split-grid is-impostor-reveal-grid">
+                <div class="ttv-impostor-spotlight-stage card-stage-enter" style="--card-accent:${impMeta.accentColor};--card-glow:${impMeta.glowColor};">
+                  <div class="ttv-impostor-spotlight-pulse" aria-hidden="true"></div>
+                  <div class="ttv-party-art-card is-impostor-tv-card">
+                    <img
+                      class="ttv-party-art-img is-ken-burns"
+                      src="${impMeta.file}"
+                      width="${impMeta.width}"
+                      height="${impMeta.height}"
+                      loading="eager"
+                      decoding="async"
+                      alt="${escapeHtml(impMeta.titleAr)}"
+                    />
+                    <div class="ttv-party-art-fallback is-impostor-fallback" aria-hidden="true">
+                      <span>🎭</span>
+                    </div>
+                    <div class="ttv-card-foil-shimmer is-impostor-shimmer" aria-hidden="true"></div>
+                    <div class="ttv-party-art-card-caption is-impostor-caption">
+                      <span class="ttv-reveal-card-kicker">🎭 برا السالفة!</span>
+                      ${exposedDisplayName ? `<strong class="ttv-reveal-card-name">${escapeHtml(exposedDisplayName)}</strong>` : ""}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ttv-reveal-copy-col">
+                  <div class="ttv-step-pill is-impostor-pill">🎯 الفرصة الأخيرة لتخمين الكلمة السرية!</div>
+                  <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف اللي برا السالفة!")}</h1>
+                  <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "بانتظار اختيار الكلمة من جوال اللاعب...")}</p>
+                  ${
+                    tally.length > 0
+                      ? `
+                        <div class="ttv-party-tally-grid">
+                          ${tally
+                            .map(
+                              (item) => `
+                            <div class="ttv-party-tally-pill">
+                              <strong>${escapeHtml(item.targetName)}</strong>
+                              <span>${Number(item.votes) || 0} صوت</span>
+                            </div>
+                          `
+                            )
+                            .join("")}
                         </div>
                       `
-                        )
-                        .join("")}
-                    </div>
-                  `
-                  : ""
-              }
+                      : ""
+                  }
+                </div>
+              </div>
             </section>
           `;
         } else if (phase === "summary") {
@@ -3535,8 +3726,9 @@
                   ? "🤫 أغمضوا أعينكم — سيبدأ أول دور خلال لحظات..."
                   : "🔒 الواجهة مفعّلة على جوال صاحب الدور النشط فقط — عزل تام للأسرار";
 
+          const nightCardMeta = TV_PARTY_CARDS_MANIFEST[character] || TV_PARTY_CARDS_MANIFEST.narrator;
           stageBody = `
-            <section id="ttv-mafia-character-card" class="ttv-party-hero-card is-mafia-night is-night-step-${escapeHtml(character)}${stage === "closing" ? " is-step-closing" : ""}" data-character="${escapeHtml(character)}" data-night-step="${escapeHtml(step)}" data-night-stage="${escapeHtml(stage)}">
+            <section id="ttv-mafia-character-card" class="ttv-party-hero-card is-mafia-night is-night-step-${escapeHtml(character)}${stage === "closing" ? " is-step-closing" : ""}${isSpeaking ? " is-narrator-speaking" : ""}" data-character="${escapeHtml(character)}" data-night-step="${escapeHtml(step)}" data-night-stage="${escapeHtml(stage)}">
               <div class="ttv-night-stepper" aria-label="تسلسل أدوار الليل">
                 ${stepOrder
                   .map((sKey, idx) => {
@@ -3547,8 +3739,26 @@
               </div>
 
               <div class="ttv-night-stage-grid">
-                <div class="ttv-character-portrait-frame is-char-${escapeHtml(character)}">
-                  ${getMafiaCharacterPortraitSvg(character)}
+                <div class="ttv-night-card-stage card-stage-enter is-char-${escapeHtml(character)}" style="--card-accent:${nightCardMeta.accentColor};--card-glow:${nightCardMeta.glowColor};">
+                  <div class="ttv-party-card-aura" aria-hidden="true"></div>
+                  <div class="ttv-party-art-card is-night-card is-char-${escapeHtml(character)}">
+                    <img
+                      class="ttv-party-art-img is-ken-burns"
+                      src="${nightCardMeta.file}"
+                      width="${nightCardMeta.width}"
+                      height="${nightCardMeta.height}"
+                      loading="eager"
+                      decoding="async"
+                      alt="${escapeHtml(nightCardMeta.titleAr)}"
+                    />
+                    <div class="ttv-party-art-fallback" aria-hidden="true">
+                      ${getMafiaCharacterPortraitSvg(character)}
+                    </div>
+                    <div class="ttv-card-foil-shimmer" aria-hidden="true"></div>
+                    <div class="ttv-party-art-card-caption">
+                      <strong>${escapeHtml(nightCardMeta.titleAr)}</strong>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="ttv-narrator-copy-col">
@@ -3568,39 +3778,70 @@
           const outcome = (rb && rb.outcome) || "peaceful";
           const silencedId = pub.silencedPlayerId || null;
           const silencedName = pub.silencedPlayerName || "";
+          const elimPlayer = rb && rb.eliminatedPlayer ? rb.eliminatedPlayer : null;
+          const elimCardHtml = elimPlayer ? this._renderTvEliminatedRoleFlipCardHtml(elimPlayer) : "";
+          const rosterChipsHtml = `
+            <div class="ttv-party-roster-chips">
+              ${aliveIds
+                .map((id) => {
+                  const p = playersById.get(id);
+                  if (!p) return "";
+                  const isSil = Boolean(silencedId && id === silencedId);
+                  return `<div class="ttv-party-pchip is-alive${isSil ? " is-silenced" : ""}"><span>${isSil ? "🤐" : "🟢"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">مُسكّت</em>` : ""}</div>`;
+                })
+                .join("")}
+              ${elimIds
+                .map((id) => {
+                  const p = playersById.get(id);
+                  if (!p) return "";
+                  return `<div class="ttv-party-pchip is-eliminated"><span>💀</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                })
+                .join("")}
+            </div>
+          `;
           stageBody = `
-            <section class="ttv-party-hero-card is-mafia-morning is-outcome-${escapeHtml(outcome)}">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "☀️")}</div>
-              <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
-              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
-              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+            <section class="ttv-party-hero-card is-mafia-morning is-outcome-${escapeHtml(outcome)}${elimCardHtml ? " is-has-elim-reveal" : ""}">
               ${
-                phase === "day_reveal" && pub.narratorCaption
-                  ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
-                  : ""
+                elimCardHtml
+                  ? `
+                    <div class="ttv-reveal-split-grid is-mafia-elim-grid">
+                      ${elimCardHtml}
+                      <div class="ttv-reveal-copy-col">
+                        <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
+                        <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
+                        <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+                        ${
+                          phase === "day_reveal" && pub.narratorCaption
+                            ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
+                            : ""
+                        }
+                        ${
+                          silencedName
+                            ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
+                            : ""
+                        }
+                        ${rosterChipsHtml}
+                      </div>
+                    </div>
+                  `
+                  : `
+                    <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "☀️")}</div>
+                    <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
+                    <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
+                    <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
+                    ${
+                      phase === "day_reveal" && pub.narratorCaption
+                        ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
+                        : ""
+                    }
+                    ${
+                      silencedName
+                        ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
+                        : ""
+                    }
+                    ${rosterChipsHtml}
+                  `
               }
-              ${
-                silencedName
-                  ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
-                  : ""
-              }
-              <div class="ttv-party-roster-chips">
-                ${aliveIds
-                  .map((id) => {
-                    const p = playersById.get(id);
-                    if (!p) return "";
-                    const isSil = Boolean(silencedId && id === silencedId);
-                    return `<div class="ttv-party-pchip is-alive${isSil ? " is-silenced" : ""}"><span>${isSil ? "🤐" : "🟢"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">مُسكّت</em>` : ""}</div>`;
-                  })
-                  .join("")}
-                ${elimIds
-                  .map((id) => {
-                    const p = playersById.get(id);
-                    if (!p) return "";
-                    return `<div class="ttv-party-pchip is-eliminated"><span>💀</span><strong>${escapeHtml(p.name)}</strong></div>`;
-                  })
-                  .join("")}
-              </div>
             </section>
           `;
         } else if (phase === "day_voting") {
@@ -3684,28 +3925,46 @@
           `;
         } else if (phase === "day_result") {
           const tally = (rb && Array.isArray(rb.voteTally)) ? rb.voteTally : [];
-          stageBody = `
-            <section class="ttv-party-hero-card is-reveal">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "⚖️")}</div>
-              <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
-              <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
-              ${
-                tally.length > 0
-                  ? `
-                    <div class="ttv-party-tally-grid">
-                      ${tally
-                        .map(
-                          (item) => `
-                        <div class="ttv-party-tally-pill">
-                          <strong>${escapeHtml(item.targetName)}</strong>
-                          <span>${Number(item.votes) || 0} صوت</span>
-                        </div>
-                      `
-                        )
-                        .join("")}
+          const elimPlayer = rb && rb.eliminatedPlayer ? rb.eliminatedPlayer : null;
+          const elimCardHtml = elimPlayer ? this._renderTvEliminatedRoleFlipCardHtml(elimPlayer) : "";
+          const tallyHtml =
+            tally.length > 0
+              ? `
+                <div class="ttv-party-tally-grid">
+                  ${tally
+                    .map(
+                      (item) => `
+                    <div class="ttv-party-tally-pill">
+                      <strong>${escapeHtml(item.targetName)}</strong>
+                      <span>${Number(item.votes) || 0} صوت</span>
                     </div>
                   `
-                  : ""
+                    )
+                    .join("")}
+                </div>
+              `
+              : "";
+          stageBody = `
+            <section class="ttv-party-hero-card is-reveal${elimCardHtml ? " is-has-elim-reveal" : ""}">
+              ${
+                elimCardHtml
+                  ? `
+                    <div class="ttv-reveal-split-grid is-mafia-elim-grid">
+                      ${elimCardHtml}
+                      <div class="ttv-reveal-copy-col">
+                        <div class="ttv-step-pill">⚖️ الكشف الرسمي لدور المُقصى</div>
+                        <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
+                        <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
+                        ${tallyHtml}
+                      </div>
+                    </div>
+                  `
+                  : `
+                    <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "⚖️")}</div>
+                    <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
+                    <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
+                    ${tallyHtml}
+                  `
               }
             </section>
           `;

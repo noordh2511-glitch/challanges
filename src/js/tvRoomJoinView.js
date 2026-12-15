@@ -19,6 +19,110 @@
       .replace(/'/g, "&#39;");
   }
 
+  const PARTY_CARDS_MANIFEST = Object.freeze({
+    mafia: {
+      file: "/assets/images/party-cards/mafia.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المافيا",
+      accentColor: "#ef4444",
+      glowColor: "rgba(239, 68, 68, 0.55)"
+    },
+    silencer: {
+      file: "/assets/images/party-cards/silencer.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المُسكّت",
+      accentColor: "#a855f7",
+      glowColor: "rgba(168, 85, 247, 0.55)"
+    },
+    doctor: {
+      file: "/assets/images/party-cards/doctor.webp",
+      width: 640,
+      height: 960,
+      titleAr: "الطبيب",
+      accentColor: "#10b981",
+      glowColor: "rgba(16, 185, 129, 0.55)"
+    },
+    detective: {
+      file: "/assets/images/party-cards/detective.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المحقق",
+      accentColor: "#38bdf8",
+      glowColor: "rgba(56, 189, 248, 0.55)"
+    },
+    citizen: {
+      file: "/assets/images/party-cards/citizen.webp",
+      width: 640,
+      height: 960,
+      titleAr: "المواطن",
+      accentColor: "#f59e0b",
+      glowColor: "rgba(245, 158, 11, 0.50)"
+    },
+    narrator: {
+      file: "/assets/images/party-cards/narrator.webp",
+      width: 640,
+      height: 960,
+      titleAr: "الراوي",
+      accentColor: "#d4af37",
+      glowColor: "rgba(212, 175, 55, 0.60)"
+    },
+    out_of_loop_impostor: {
+      file: "/assets/images/party-cards/out_of_loop_impostor.webp",
+      width: 640,
+      height: 960,
+      titleAr: "أنت برا السالفة!",
+      accentColor: "#f43f5e",
+      glowColor: "rgba(244, 63, 94, 0.60)"
+    },
+    out_of_loop_insider: {
+      file: "/assets/images/party-cards/out_of_loop_insider.webp",
+      width: 640,
+      height: 960,
+      titleAr: "أنت داخل السالفة!",
+      accentColor: "#eab308",
+      glowColor: "rgba(234, 179, 8, 0.55)"
+    }
+  });
+
+  let _partyCardsPreloaded = false;
+  function preloadPartyCardsOnce() {
+    if (_partyCardsPreloaded || typeof Image === "undefined") return;
+    _partyCardsPreloaded = true;
+    Object.keys(PARTY_CARDS_MANIFEST).forEach((key) => {
+      const meta = PARTY_CARDS_MANIFEST[key];
+      if (!meta || !meta.file) return;
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = meta.file;
+      } catch (_err) {}
+    });
+  }
+
+  function getTvJoinCrescentSvg() {
+    return `
+      <svg class="tvj-shield-crescent-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+        <defs>
+          <linearGradient id="tvjGoldCrescent" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fef08a" />
+            <stop offset="50%" stop-color="#fbbf24" />
+            <stop offset="100%" stop-color="#b45309" />
+          </linearGradient>
+        </defs>
+        <path fill="url(#tvjGoldCrescent)" d="M40.5 8.5C27.2 8.5 16.5 19.2 16.5 32.5S27.2 56.5 40.5 56.5c4.8 0 9.3-1.4 13-3.9-2.8.8-5.8 1-8.8.4-11.2-2.2-18.5-13-16.3-24.2 1.6-8.1 7.8-14.4 15.8-16.2-1.2-.1-2.4-.1-3.7-.1z"/>
+        <circle cx="46.5" cy="21" r="3.2" fill="#fef08a"/>
+        <circle cx="52.5" cy="30" r="2" fill="#fde68a" opacity="0.85"/>
+      </svg>
+    `;
+  }
+
+  function resolveMafiaCardMeta(roleKey) {
+    const k = String(roleKey || "citizen").toLowerCase();
+    return PARTY_CARDS_MANIFEST[k] || PARTY_CARDS_MANIFEST.citizen;
+  }
+
   function formatClock(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     const m = Math.floor(s / 60);
@@ -93,6 +197,8 @@
       this._checkedNightStepActions = new Set();
       this._partyBusy = false;
       this._boundReleasePeek = null;
+      this._pendingRenderAfterPeek = false;
+      this._peekReleaseTimer = null;
 
       // حالة جرس اللاعب وردود الفعل
       this.buzzBusy = false;
@@ -455,6 +561,9 @@
 
       // Auto-Reconnect: التحقق من إجراء اللاعب الخاص للخطوة الليلية النشطة فقط دون قراءة أي بيانات للآخرين
       const pgPub = data && data.partyGame && data.partyGame.public;
+      if (pgPub && (pgPub.gameType === "mafia" || pgPub.gameType === "out_of_loop")) {
+        preloadPartyCardsOnce();
+      }
       if (
         this.playerRole !== "audience" &&
         pgPub &&
@@ -1299,14 +1408,13 @@
     }
 
     /**
-     * بطاقة الدور/الكلمة السرية بدرع الخصوصية «اضغط مطولاً للكشف» (Hold-to-Peek)
-     * - لا تظهر أي كلمة أو دور سري في DOM إلا لحظة الضغط المطول فقط!
+     * يبني محتوى الوجه الأمامي للبطاقة السرية لحظة الضغط المطوّل فقط (Zero-Leak)
+     * يُستدعى فقط عندما تكون this.secretPeeking === true ويُحذف من الـ DOM فور الإفلات.
      */
-    _renderSecretShieldCardHtml(pub, secret) {
-      const isCharades = pub.gameType === "charades";
+    _resolveEffectiveSecret(pub, secret) {
+      const isCharades = pub && pub.gameType === "charades";
       const sync = window.TaaleelahTvRoomSync;
       let effectiveSecret = secret;
-      // في «من غير كلام» عند اللعب بجوال المُقدّم وحده: يمكن قراءة الكلمة من hostPrivate داخل درع الخصوصية
       if (
         isCharades &&
         (!effectiveSecret || !effectiveSecret.secretWord) &&
@@ -1323,6 +1431,157 @@
           };
         }
       }
+      return effectiveSecret;
+    }
+
+    _getPeekCardMeta(pub, effectiveSecret) {
+      if (!pub || !effectiveSecret) return null;
+      if (pub.gameType === "out_of_loop") {
+        return effectiveSecret.isOutOfLoop
+          ? PARTY_CARDS_MANIFEST.out_of_loop_impostor
+          : PARTY_CARDS_MANIFEST.out_of_loop_insider;
+      }
+      if (pub.gameType === "mafia") {
+        return resolveMafiaCardMeta(effectiveSecret.role);
+      }
+      return null;
+    }
+
+    _buildSecretFrontFaceHtml(pub, effectiveSecret) {
+      if (!pub || !effectiveSecret) return "";
+      const isCharades = pub.gameType === "charades";
+      const isOol = pub.gameType === "out_of_loop";
+
+      if (isCharades) {
+        return `
+          <div class="tvj-secret-revealed is-safe">
+            <span class="tvj-secret-big-ico">🎭</span>
+            <span class="tvj-secret-mini-lbl">${escapeHtml(effectiveSecret.categoryName || pub.categoryName || "من غير كلام")} • ${escapeHtml(effectiveSecret.wordCountHint || pub.wordCountHint || "")}</span>
+            <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.secretWord || "")}</strong>
+            ${
+              effectiveSecret.explanation
+                ? `<p>💡 فكرة للتمثيل: ${escapeHtml(effectiveSecret.explanation)}</p>`
+                : effectiveSecret.hint
+                  ? `<p>💡 تلميح: ${escapeHtml(effectiveSecret.hint)}</p>`
+                  : `<p>مثّل الكلمة بالحركات فقط بدون كلام! 🤫</p>`
+            }
+          </div>
+        `;
+      }
+
+      if (isOol) {
+        const isImpostor = Boolean(effectiveSecret.isOutOfLoop);
+        const cardMeta = isImpostor
+          ? PARTY_CARDS_MANIFEST.out_of_loop_impostor
+          : PARTY_CARDS_MANIFEST.out_of_loop_insider;
+        const catName = effectiveSecret.categoryName || pub.categoryName || "";
+
+        if (isImpostor) {
+          return `
+            <div class="tvj-party-art-face is-impostor-card card-impostor-reveal" style="--card-accent:${cardMeta.accentColor};--card-glow:${cardMeta.glowColor};">
+              <div class="tvj-card-impostor-pulse" aria-hidden="true"></div>
+              <img
+                class="tvj-party-art-img"
+                src="${cardMeta.file}"
+                width="${cardMeta.width}"
+                height="${cardMeta.height}"
+                loading="eager"
+                decoding="async"
+                alt="أنت برا السالفة"
+              />
+              <div class="tvj-party-art-fallback is-danger" aria-hidden="true">
+                <span class="tvj-secret-big-ico">🎭</span>
+              </div>
+              <div class="tvj-card-foil-shimmer is-impostor-shimmer" aria-hidden="true"></div>
+              <div class="tvj-party-art-scrim is-impostor-scrim">
+                <span class="tvj-party-art-badge is-danger">🔥 كشف سري</span>
+                <strong class="tvj-party-art-title is-impostor-title">🎭 أنت برا السالفة!</strong>
+                <div class="tvj-party-art-cat-pill">الفئة: <strong>${escapeHtml(catName)}</strong></div>
+                <p class="tvj-party-art-desc">حاول الاندماج واكتشف الكلمة السرية بذكاء!</p>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="tvj-party-art-face is-insider-card" style="--card-accent:${cardMeta.accentColor};--card-glow:${cardMeta.glowColor};">
+            <div class="tvj-card-insider-aura" aria-hidden="true"></div>
+            <img
+              class="tvj-party-art-img"
+              src="${cardMeta.file}"
+              width="${cardMeta.width}"
+              height="${cardMeta.height}"
+              loading="eager"
+              decoding="async"
+              alt="أنت داخل السالفة"
+            />
+            <div class="tvj-party-art-fallback is-safe" aria-hidden="true">
+              <span class="tvj-secret-big-ico">🔑</span>
+            </div>
+            <div class="tvj-card-foil-shimmer is-insider-shimmer" aria-hidden="true"></div>
+            <div class="tvj-party-art-scrim is-insider-scrim">
+              <span class="tvj-party-art-badge is-safe">🔑 الكلمة السرية • ${escapeHtml(catName)}</span>
+              <strong class="tvj-party-art-word">${escapeHtml(effectiveSecret.word || "")}</strong>
+              <p class="tvj-party-art-desc">تكلّم بذكاء بدون كشف الكلمة لمن هو برا السالفة!</p>
+            </div>
+          </div>
+        `;
+      }
+
+      // لعبة المافيا — بطاقة الدور الفنية الفاخرة
+      const isMafiaSide = effectiveSecret.role === "mafia" || effectiveSecret.role === "silencer";
+      const cardMeta = resolveMafiaCardMeta(effectiveSecret.role);
+      return `
+        <div class="tvj-party-art-face is-mafia-role-card is-role-${escapeHtml(effectiveSecret.role || "citizen")}" style="--card-accent:${cardMeta.accentColor};--card-glow:${cardMeta.glowColor};">
+          <img
+            class="tvj-party-art-img"
+            src="${cardMeta.file}"
+            width="${cardMeta.width}"
+            height="${cardMeta.height}"
+            loading="eager"
+            decoding="async"
+            alt="${escapeHtml(effectiveSecret.roleLabel || cardMeta.titleAr)}"
+          />
+          <div class="tvj-party-art-fallback ${isMafiaSide ? "is-danger" : "is-safe"}" aria-hidden="true">
+            <span class="tvj-secret-big-ico">${escapeHtml(effectiveSecret.roleIcon || "🎭")}</span>
+          </div>
+          <div class="tvj-card-foil-shimmer" aria-hidden="true"></div>
+          <div class="tvj-party-art-scrim">
+            <span class="tvj-party-art-badge ${isMafiaSide ? "is-danger" : "is-safe"}">${isMafiaSide ? "دورك السري • فريق المافيا" : "دورك السري • المدينة"}</span>
+            <strong class="tvj-party-art-title">${escapeHtml(effectiveSecret.roleLabel || cardMeta.titleAr)}</strong>
+            <p class="tvj-party-art-desc">${escapeHtml(effectiveSecret.roleDescription || "")}</p>
+            ${
+              isMafiaSide && Array.isArray(effectiveSecret.mafiaAllies) && effectiveSecret.mafiaAllies.length > 0
+                ? `<div class="tvj-allies-pill">🤝 زملاؤك: <strong>${escapeHtml(effectiveSecret.mafiaAllies.join("، "))}</strong></div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    _wirePartyArtFallbacks(container) {
+      if (!container) return;
+      container.querySelectorAll("img.tvj-party-art-img").forEach((img) => {
+        const markFallback = () => {
+          img.hidden = true;
+          const face = img.closest(".tvj-party-art-face");
+          if (face) face.classList.add("is-img-fallback");
+        };
+        if (img.complete && img.naturalWidth === 0) {
+          markFallback();
+        } else {
+          img.addEventListener("error", markFallback, { once: true });
+        }
+      });
+    }
+
+    /**
+     * بطاقة الدور/الكلمة السرية بدرع الخصوصية ثلاثي الأبعاد «اضغط مطولاً للكشف» (3D Flip Hold-to-Peek)
+     * - Zero-Leak: لا تظهر أي صورة أو كلمة أو دور سري في DOM إلا لحظة الضغط المطوّل فقط!
+     */
+    _renderSecretShieldCardHtml(pub, secret) {
+      const effectiveSecret = this._resolveEffectiveSecret(pub, secret);
 
       if (!effectiveSecret || effectiveSecret.roundId !== pub.roundId) {
         return `
@@ -1331,79 +1590,51 @@
           </section>
         `;
       }
+      const isCharades = pub.gameType === "charades";
       const isOol = pub.gameType === "out_of_loop";
+      const isPartyArtCard = !isCharades;
       const isPeeking = Boolean(this.secretPeeking);
       const isReady = Boolean(pub.readyPlayerIds && pub.readyPlayerIds[this.playerId]);
       const showReadyBtn = pub.phase === "reveal" || pub.phase === "role_reveal";
-
-      let revealedBody = "";
-      if (isPeeking) {
-        if (isCharades) {
-          revealedBody = `
-            <div class="tvj-secret-revealed is-safe">
-              <span class="tvj-secret-big-ico">🎭</span>
-              <span class="tvj-secret-mini-lbl">${escapeHtml(effectiveSecret.categoryName || pub.categoryName || "من غير كلام")} • ${escapeHtml(effectiveSecret.wordCountHint || pub.wordCountHint || "")}</span>
-              <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.secretWord || "")}</strong>
-              ${
-                effectiveSecret.explanation
-                  ? `<p>💡 فكرة للتمثيل: ${escapeHtml(effectiveSecret.explanation)}</p>`
-                  : effectiveSecret.hint
-                    ? `<p>💡 تلميح: ${escapeHtml(effectiveSecret.hint)}</p>`
-                    : `<p>مثّل الكلمة بالحركات فقط بدون كلام! 🤫</p>`
-              }
-            </div>
-          `;
-        } else if (isOol) {
-          revealedBody = effectiveSecret.isOutOfLoop
-            ? `
-              <div class="tvj-secret-revealed is-danger">
-                <span class="tvj-secret-big-ico">🕵️</span>
-                <strong>أنت برا السالفة!</strong>
-                <p>الفئة: <strong>${escapeHtml(effectiveSecret.categoryName || pub.categoryName || "")}</strong> — حاول الاندماج واكتشف الكلمة!</p>
-              </div>
-            `
-            : `
-              <div class="tvj-secret-revealed is-safe">
-                <span class="tvj-secret-big-ico">🔑</span>
-                <span class="tvj-secret-mini-lbl">الكلمة السرية (${escapeHtml(effectiveSecret.categoryName || "")})</span>
-                <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.word || "")}</strong>
-                <p>تكلّم بذكاء بدون كشف الكلمة لمن هو برا السالفة!</p>
-              </div>
-            `;
-        } else {
-          const isMafiaSide = effectiveSecret.role === "mafia" || effectiveSecret.role === "silencer";
-          revealedBody = `
-            <div class="tvj-secret-revealed ${isMafiaSide ? "is-danger" : "is-safe"}">
-              <span class="tvj-secret-big-ico">${escapeHtml(effectiveSecret.roleIcon || "🎭")}</span>
-              <span class="tvj-secret-mini-lbl">${isMafiaSide ? "دورك السري (فريق المافيا)" : "دورك السري في المدينة"}</span>
-              <strong class="tvj-secret-word-huge">${escapeHtml(effectiveSecret.roleLabel || "مواطن")}</strong>
-              <p>${escapeHtml(effectiveSecret.roleDescription || "")}</p>
-              ${
-                isMafiaSide && Array.isArray(effectiveSecret.mafiaAllies) && effectiveSecret.mafiaAllies.length > 0
-                  ? `<div class="tvj-allies-pill">🤝 زملاؤك في فريق المافيا: <strong>${escapeHtml(effectiveSecret.mafiaAllies.join("، "))}</strong></div>`
-                  : ""
-              }
-            </div>
-          `;
-        }
-      }
+      const activeMeta = isPeeking && isPartyArtCard ? this._getPeekCardMeta(pub, effectiveSecret) : null;
+      const peekStyleAttr = activeMeta
+        ? ` style="--card-accent:${activeMeta.accentColor};--card-glow:${activeMeta.glowColor};"`
+        : "";
+      const revealedFrontHtml = isPeeking ? this._buildSecretFrontFaceHtml(pub, effectiveSecret) : "";
+      const ctaLabel = isCharades
+        ? "👁️ اضغط مطولاً لكشف الكلمة للتمثيل"
+        : "👁️ اضغط مطولاً لكشف بطاقتك";
 
       return `
-        <section class="tvj-card tvj-secret-card">
+        <section class="tvj-card tvj-secret-card${isPartyArtCard ? " is-has-3d-card" : ""}">
           <button
             type="button"
             id="tvj-secret-shield"
-            class="tvj-secret-shield-btn${isPeeking ? " is-peeking" : ""}"
+            class="tvj-secret-shield-btn${isPartyArtCard ? " is-3d-flip-card" : ""}${isPeeking ? " is-peeking" : ""}"
             aria-pressed="${isPeeking ? "true" : "false"}"
+            aria-label="${escapeHtml(ctaLabel)}"${peekStyleAttr}
           >
             ${
-              isPeeking
-                ? revealedBody
-                : `
-                  <span class="tvj-shield-ico">👁️</span>
-                  <strong>${isCharades ? "اضغط مطولاً لكشف الكلمة للتمثيل" : isOol ? "اضغط مطولاً لكشف كلمتك" : "اضغط مطولاً لكشف دورك"}</strong>
-                  <small>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+              isPartyArtCard
+                ? `
+                  <span class="tvj-flip-card-inner">
+                    <span class="tvj-flip-face tvj-flip-face-back">
+                      <span class="tvj-shield-frame-ornament" aria-hidden="true"></span>
+                      <span class="tvj-shield-brand-tag">تعليلة • درع الخصوصية</span>
+                      <span class="tvj-shield-emblem-wrap">${getTvJoinCrescentSvg()}</span>
+                      <span class="tvj-shield-cta-pill">${ctaLabel}</span>
+                      <small class="tvj-shield-privacy-note">تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+                    </span>
+                    <span id="tvj-secret-front-slot" class="tvj-flip-face tvj-flip-face-front">${revealedFrontHtml}</span>
+                  </span>
                 `
+                : isPeeking
+                  ? revealedFrontHtml
+                  : `
+                    <span class="tvj-shield-ico">👁️</span>
+                    <strong>${ctaLabel}</strong>
+                    <small>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+                  `
             }
           </button>
           ${
@@ -2660,18 +2891,42 @@
         html = isHost ? this._renderHostControllerHtml() : this._renderPlayerBuzzerHtml();
       }
 
+      if (!force && this.secretPeeking && document.getElementById("tvj-secret-front-slot")) {
+        this._pendingRenderAfterPeek = true;
+        return;
+      }
+
       if (!force && html === this._lastRenderKey) return;
       this._lastRenderKey = html;
       this.root.innerHTML = html;
       this._bindEvents();
+      this._wirePartyArtFallbacks(this.root);
     }
 
     _bindPeekReleaseListeners() {
       this._unbindPeekReleaseListeners();
       this._boundReleasePeek = () => {
         this._unbindPeekReleaseListeners();
-        if (this.secretPeeking) {
-          this.secretPeeking = false;
+        if (!this.secretPeeking) return;
+        this.secretPeeking = false;
+        const shieldBtn = document.getElementById("tvj-secret-shield");
+        const frontSlot = document.getElementById("tvj-secret-front-slot");
+        if (shieldBtn && frontSlot) {
+          // Zero-Leak: إزالة الصورة السرية والنص السري والألوان المميّزة فوراً من الـ DOM وإعادة قلب البطاقة للوجه الخلفي
+          shieldBtn.classList.remove("is-peeking");
+          shieldBtn.setAttribute("aria-pressed", "false");
+          shieldBtn.style.removeProperty("--card-accent");
+          shieldBtn.style.removeProperty("--card-glow");
+          frontSlot.innerHTML = "";
+          if (this._pendingRenderAfterPeek) {
+            this._pendingRenderAfterPeek = false;
+            if (this._peekReleaseTimer) clearTimeout(this._peekReleaseTimer);
+            this._peekReleaseTimer = setTimeout(() => {
+              this._peekReleaseTimer = null;
+              if (!this.secretPeeking) this._render(true);
+            }, 430);
+          }
+        } else {
           this._render(true);
         }
       };
@@ -2684,6 +2939,10 @@
     }
 
     _unbindPeekReleaseListeners() {
+      if (this._peekReleaseTimer) {
+        clearTimeout(this._peekReleaseTimer);
+        this._peekReleaseTimer = null;
+      }
       if (!this._boundReleasePeek) return;
       window.removeEventListener("pointerup", this._boundReleasePeek);
       window.removeEventListener("pointercancel", this._boundReleasePeek);
@@ -3008,15 +3267,39 @@
         });
       }
 
-      // 4ج) درع الخصوصية «اضغط مطولاً لكشف كلمتك/دورك» (Hold-to-Peek)
+      // 4ج) درع الخصوصية ثلاثي الأبعاد «اضغط مطولاً لكشف بطاقتك» (3D Flip Hold-to-Peek)
       const shieldBtn = document.getElementById("tvj-secret-shield");
       if (shieldBtn) {
         const startPeek = (e) => {
           if (e && e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
           if (e && e.cancelable && e.type !== "pointerdown") e.preventDefault();
           if (this.secretPeeking) return;
+          if (this._peekReleaseTimer) {
+            clearTimeout(this._peekReleaseTimer);
+            this._peekReleaseTimer = null;
+          }
           this.secretPeeking = true;
           this._bindPeekReleaseListeners();
+
+          const frontSlot = document.getElementById("tvj-secret-front-slot");
+          const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+          if (frontSlot && pub) {
+            const effectiveSecret = this._resolveEffectiveSecret(pub, this.myPartySecret);
+            if (effectiveSecret && effectiveSecret.roundId === pub.roundId) {
+              const cardMeta = this._getPeekCardMeta(pub, effectiveSecret);
+              if (cardMeta) {
+                shieldBtn.style.setProperty("--card-accent", cardMeta.accentColor);
+                shieldBtn.style.setProperty("--card-glow", cardMeta.glowColor);
+              }
+              frontSlot.innerHTML = this._buildSecretFrontFaceHtml(pub, effectiveSecret);
+              this._wirePartyArtFallbacks(frontSlot);
+              shieldBtn.setAttribute("aria-pressed", "true");
+              // إجبار المتصفح على قراءة الوضعية الابتدائية قبل التبديل لضمان تشغيل 3D Flip بسلاسة 420ms
+              void shieldBtn.offsetWidth;
+              shieldBtn.classList.add("is-peeking");
+              return;
+            }
+          }
           this._render(true);
         };
         shieldBtn.addEventListener("pointerdown", startPeek);

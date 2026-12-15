@@ -1,0 +1,66 @@
+{
+  "mafia": {
+    "file": "/assets/images/party-cards/mafia.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "المافيا",
+    "accentColor": "#ef4444",
+    "glowColor": "rgba(239, 68, 68, 0.55)"
+  },
+  "silencer": {
+    "file": "/assets/images/party-cards/silencer.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "المُسكّت",
+    "accentColor": "#a855f7",
+    "glowColor": "rgba(168, 85, 247, 0.55)"
+  },
+  "doctor": {
+    "file": "/assets/images/party-cards/doctor.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "الطبيب",
+    "accentColor": "#10b981",
+    "glowColor": "rgba(16, 185, 129, 0.55)"
+  },
+  "detective": {
+    "file": "/assets/images/party-cards/detective.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "المحقق",
+    "accentColor": "#38bdf8",
+    "glowColor": "rgba(56, 189, 248, 0.55)"
+  },
+  "citizen": {
+    "file": "/assets/images/party-cards/citizen.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "المواطن",
+    "accentColor": "#f59e0b",
+    "glowColor": "rgba(245, 158, 11, 0.50)"
+  },
+  "narrator": {
+    "file": "/assets/images/party-cards/narrator.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "الراوي",
+    "accentColor": "#d4af37",
+    "glowColor": "rgba(212, 175, 55, 0.60)"
+  },
+  "out_of_loop_impostor": {
+    "file": "/assets/images/party-cards/out_of_loop_impostor.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "أنت برا السالفة!",
+    "accentColor": "#f43f5e",
+    "glowColor": "rgba(244, 63, 94, 0.60)"
+  },
+  "out_of_loop_insider": {
+    "file": "/assets/images/party-cards/out_of_loop_insider.webp",
+    "width": 640,
+    "height": 960,
+    "titleAr": "أنت داخل السالفة!",
+    "accentColor": "#eab308",
+    "glowColor": "rgba(234, 179, 8, 0.55)"
+  }
+}

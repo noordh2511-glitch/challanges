@@ -3771,3 +3771,863 @@
     max-height: 78dvh;
   }
 }
+
+/* ============================================================================
+   9) بطاقات ألعاب الحفلات الفنية (WebP 2:3) + أنيميشن سينمائي 60fps (GPU-Only)
+      - جوال اللاعب: 3D Flip Hold-to-Peek (420ms) + Foil Shimmer + Impostor Reveal
+      - شاشة التلفزيون: Night Stage Ken Burns + Character Aura + 3D Flip Reveal
+   ============================================================================ */
+
+/* --- 9أ: بطاقة 3D Flip Hold-to-Peek على جوال اللاعب --- */
+.tvj-secret-card.is-has-3d-card {
+  align-items: center;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.tvj-secret-shield-btn.is-3d-flip-card {
+  width: min(264px, 74vw);
+  max-width: 100%;
+  min-height: 0;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  box-shadow: none;
+  perspective: 1000px;
+  -webkit-perspective: 1000px;
+  display: block;
+  position: relative;
+  overflow: visible;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tvj-secret-shield-btn.is-3d-flip-card:active {
+  transform: none;
+}
+
+.tvj-secret-shield-btn.is-3d-flip-card.is-peeking {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tvj-flip-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 24px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.tvj-secret-shield-btn.is-3d-flip-card.is-peeking .tvj-flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.tvj-flip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* الوجه الخلفي: درع الخصوصية الفاخر بهلال تعليلة والإطار الذهبي */
+.tvj-flip-face-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 16px 18px;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(212, 175, 55, 0.16), transparent 56%),
+    radial-gradient(circle at 50% 85%, rgba(30, 41, 59, 0.72), transparent 65%),
+    linear-gradient(160deg, #0b1124 0%, #070b18 55%, #111833 100%);
+  border: 1.5px solid rgba(212, 175, 55, 0.55);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.52),
+    inset 0 0 0 1px rgba(254, 240, 138, 0.12);
+  transform: rotateY(0deg);
+}
+
+.tvj-shield-frame-ornament {
+  position: absolute;
+  inset: 9px;
+  border-radius: 17px;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  pointer-events: none;
+}
+
+.tvj-shield-brand-tag {
+  position: relative;
+  z-index: 1;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: rgba(253, 230, 138, 0.85);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.tvj-shield-emblem-wrap {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.2) 0%, rgba(15, 23, 42, 0.65) 68%);
+  border: 1.5px solid rgba(251, 191, 36, 0.42);
+  animation: tvjShieldEmblemPulse 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.tvj-shield-crescent-svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+.tvj-shield-cta-pill {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.24), rgba(217, 119, 6, 0.28));
+  border: 1.5px solid rgba(251, 191, 36, 0.68);
+  color: #fef08a;
+  font-size: 0.94rem;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.tvj-shield-privacy-note {
+  position: relative;
+  z-index: 1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+/* الوجه الأمامي: فارغ تماماً عند الإغلاق (Zero-Leak) ومليء بالصورة عند الضغط المطوّل */
+.tvj-flip-face-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, #0b1124, #050814);
+  border: 2px solid var(--card-accent, #fbbf24);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.6),
+    0 0 30px var(--card-glow, rgba(251, 191, 36, 0.45));
+}
+
+.tvj-party-art-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, rgba(30, 41, 59, 0.9), #050814 82%);
+}
+
+.tvj-party-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  transform: scale(1.01);
+  will-change: transform;
+}
+
+.tvj-party-art-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 34%;
+  background: radial-gradient(circle at 50% 32%, var(--card-glow, rgba(251, 191, 36, 0.25)), #060a18 75%);
+}
+
+.tvj-party-art-face.is-img-fallback .tvj-party-art-fallback {
+  display: flex;
+}
+
+/* لمعة معدنية مائلة (Foil Shimmer Sweep) بـ transform + opacity فقط */
+.tvj-card-foil-shimmer,
+.ttv-card-foil-shimmer {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    112deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.08) 44%,
+    rgba(255, 248, 220, 0.38) 50%,
+    rgba(255, 255, 255, 0.08) 56%,
+    transparent 70%
+  );
+  transform: translate3d(-135%, 0, 0) skewX(-18deg);
+  opacity: 0;
+  animation: partyCardFoilSweep 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) 160ms infinite;
+  will-change: transform, opacity;
+}
+
+.tvj-card-foil-shimmer.is-impostor-shimmer,
+.ttv-card-foil-shimmer.is-impostor-shimmer {
+  background: linear-gradient(
+    112deg,
+    transparent 26%,
+    rgba(244, 63, 94, 0.16) 40%,
+    rgba(253, 224, 71, 0.52) 50%,
+    rgba(244, 63, 94, 0.16) 60%,
+    transparent 74%
+  );
+  animation-duration: 2.1s;
+}
+
+.tvj-card-foil-shimmer.is-insider-shimmer {
+  background: linear-gradient(
+    112deg,
+    transparent 28%,
+    rgba(16, 185, 129, 0.14) 42%,
+    rgba(254, 240, 138, 0.48) 50%,
+    rgba(16, 185, 129, 0.14) 58%,
+    transparent 72%
+  );
+}
+
+/* نبضة إضاءة قرمزية وذهبية + اهتزاز مشوّق لكشف «برا السالفة» */
+.tvj-card-impostor-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(244, 63, 94, 0.42), transparent 58%),
+    radial-gradient(circle at 50% 24%, rgba(251, 191, 36, 0.34), transparent 44%);
+  animation: impostorGlowPulse 1.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.tvj-card-insider-aura {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(234, 179, 8, 0.28), transparent 56%),
+    radial-gradient(circle at 50% 72%, rgba(16, 185, 129, 0.26), transparent 60%);
+  animation: insiderAuraPulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.card-impostor-reveal {
+  animation: cardImpostorReveal 560ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 180ms 1 both;
+  will-change: transform;
+}
+
+/* تدرّج داكن ناعم أسفل الصورة لعرض النص العربي بوضوح عالٍ */
+.tvj-party-art-scrim {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 46px 14px 14px;
+  background: linear-gradient(
+    to top,
+    rgba(4, 7, 18, 0.97) 0%,
+    rgba(4, 7, 18, 0.88) 54%,
+    rgba(4, 7, 18, 0.45) 82%,
+    transparent 100%
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+
+.tvj-party-art-scrim.is-impostor-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(28, 5, 16, 0.98) 0%,
+    rgba(20, 6, 18, 0.88) 56%,
+    rgba(12, 6, 18, 0.42) 84%,
+    transparent 100%
+  );
+}
+
+.tvj-party-art-scrim.is-insider-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(4, 20, 18, 0.97) 0%,
+    rgba(6, 18, 22, 0.86) 56%,
+    rgba(6, 16, 22, 0.4) 84%,
+    transparent 100%
+  );
+}
+
+.tvj-party-art-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fef08a;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid var(--card-accent, rgba(251, 191, 36, 0.6));
+}
+
+.tvj-party-art-badge.is-danger {
+  color: #fecdd3;
+  background: rgba(136, 19, 55, 0.72);
+  border-color: rgba(244, 63, 94, 0.78);
+}
+
+.tvj-party-art-badge.is-safe {
+  color: #d1fae5;
+  background: rgba(6, 78, 59, 0.72);
+  border-color: rgba(16, 185, 129, 0.65);
+}
+
+.tvj-party-art-title {
+  font-size: clamp(1.22rem, 4.8vw, 1.55rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.tvj-party-art-title.is-impostor-title {
+  color: #fda4af;
+  text-shadow: 0 0 18px rgba(244, 63, 94, 0.65), 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.tvj-party-art-word {
+  font-size: clamp(1.45rem, 5.8vw, 1.95rem);
+  font-weight: 900;
+  color: #fef08a;
+  line-height: 1.18;
+  text-shadow: 0 0 18px rgba(234, 179, 8, 0.45), 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.tvj-party-art-cat-pill {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.tvj-party-art-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  line-height: 1.42;
+}
+
+.tvj-party-art-scrim .tvj-allies-pill {
+  margin-top: 2px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+
+/* --- 9ب: بطاقات التلفزيون السينمائية (مسرح الليل + كشف الإقصاء + كشف برا السالفة) --- */
+.ttv-night-card-stage {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+  -webkit-perspective: 1100px;
+}
+
+.ttv-party-card-aura {
+  position: absolute;
+  inset: -16px;
+  border-radius: 34px;
+  background: radial-gradient(circle at 50% 45%, var(--card-glow, rgba(212, 175, 55, 0.55)), transparent 70%);
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 0;
+  animation: ttvCardAuraPulse 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ttv-party-hero-card.is-narrator-speaking .ttv-party-card-aura {
+  animation-duration: 1.35s;
+}
+
+.ttv-party-art-card {
+  position: relative;
+  z-index: 1;
+  height: clamp(205px, 43vh, 420px);
+  width: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 2px solid var(--card-accent, #d4af37);
+  background: #060a18;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.62),
+    0 0 34px var(--card-glow, rgba(212, 175, 55, 0.42));
+}
+
+.ttv-party-art-card.is-night-card {
+  animation: ttvNightCardFloat 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ttv-party-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.ttv-party-art-img.is-ken-burns {
+  animation: ttvCardKenBurns 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.ttv-party-art-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 35%, var(--card-glow, rgba(212, 175, 55, 0.25)), #060a18 78%);
+}
+
+.ttv-party-art-card.is-img-fallback .ttv-party-art-fallback {
+  display: flex;
+}
+
+.ttv-party-art-fallback.is-impostor-fallback span,
+.ttv-elim-fallback-ico {
+  font-size: clamp(3.2rem, 6vw, 5.2rem);
+  line-height: 1;
+}
+
+.ttv-party-art-card-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 34px 12px 12px;
+  background: linear-gradient(
+    to top,
+    rgba(4, 7, 18, 0.96) 0%,
+    rgba(4, 7, 18, 0.78) 58%,
+    transparent 100%
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+}
+
+.ttv-party-art-card-caption strong {
+  font-size: clamp(1rem, 1.45vw, 1.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.ttv-reveal-card-kicker {
+  font-size: clamp(0.72rem, 0.95vw, 0.92rem);
+  font-weight: 800;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+}
+
+.ttv-reveal-card-name {
+  font-size: clamp(1.1rem, 1.75vw, 1.8rem) !important;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.ttv-reveal-card-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--card-accent, #fbbf24);
+  color: #fef08a;
+  font-size: clamp(0.78rem, 1.05vw, 1.02rem);
+  font-weight: 900;
+}
+
+/* حركة دخول درامية لبطاقة الشخصية عند انتقال الراوي */
+.card-stage-enter {
+  animation: cardStageEnter 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* تخطيط الكشف الدرامي الأفقي على التلفزيون (يمنع أي قص عمودي على 1280×720) */
+.ttv-reveal-split-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 3vw, 48px);
+  width: 100%;
+  max-width: 1180px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.ttv-reveal-copy-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: right;
+  gap: clamp(8px, 1.3vh, 16px);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ttv-reveal-copy-col .ttv-party-hero-title {
+  max-width: 100%;
+  font-size: clamp(1.55rem, 2.75vw, 2.85rem);
+}
+
+.ttv-reveal-copy-col .ttv-party-hero-sub {
+  max-width: 100%;
+  font-size: clamp(0.95rem, 1.3vw, 1.4rem);
+}
+
+.ttv-reveal-copy-col .ttv-party-tally-grid,
+.ttv-reveal-copy-col .ttv-party-roster-chips {
+  justify-content: flex-start;
+  max-width: 100%;
+}
+
+.ttv-reveal-copy-col .ttv-morning-narrator-caption {
+  max-width: 100%;
+  text-align: right;
+}
+
+/* كشف الدور الحقيقي عند إقصاء لاعب في المافيا: 3D Flip Reveal */
+.ttv-elim-3d-stage {
+  position: relative;
+  flex-shrink: 0;
+  height: clamp(195px, 41vh, 390px);
+  aspect-ratio: 2 / 3;
+  perspective: 1100px;
+  -webkit-perspective: 1100px;
+}
+
+.ttv-elim-3d-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: ttvElim3dFlipReveal 880ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  will-change: transform;
+}
+
+.ttv-elim-3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ttv-elim-3d-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, #0f172a, #050814);
+  border: 2px solid rgba(212, 175, 55, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.ttv-elim-back-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #fde68a;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.ttv-elim-3d-front {
+  transform: rotateY(0deg);
+}
+
+.ttv-elim-3d-front .ttv-party-art-card {
+  width: 100%;
+  height: 100%;
+}
+
+/* كشف اللاعب «برا السالفة» على التلفزيون (Spotlight Pulse + Foil Shimmer) */
+.ttv-party-hero-card.is-ool-impostor-reveal {
+  border-color: rgba(244, 63, 94, 0.68);
+  background:
+    radial-gradient(circle at 75% 45%, rgba(244, 63, 94, 0.24), transparent 52%),
+    radial-gradient(circle at 25% 50%, rgba(251, 191, 36, 0.14), transparent 54%),
+    linear-gradient(160deg, rgba(22, 10, 26, 0.94), rgba(6, 9, 22, 0.97));
+}
+
+.ttv-impostor-spotlight-stage {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-impostor-spotlight-pulse {
+  position: absolute;
+  inset: -26px;
+  border-radius: 40px;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(244, 63, 94, 0.62), rgba(251, 191, 36, 0.28) 44%, transparent 72%);
+  animation: ttvImpostorSpotlightPulse 1.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ttv-party-art-card.is-impostor-tv-card {
+  height: clamp(200px, 42vh, 400px);
+  border-color: #f43f5e;
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.68),
+    0 0 42px rgba(244, 63, 94, 0.55);
+}
+
+.ttv-step-pill.is-impostor-pill {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: rgba(244, 63, 94, 0.72);
+  color: #fecdd3;
+}
+
+/* --- Keyframes حصرياً على transform و opacity لضمان 60fps على GPU --- */
+@keyframes tvjShieldEmblemPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.055);
+    opacity: 1;
+  }
+}
+
+@keyframes partyCardFoilSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  42% {
+    transform: translate3d(135%, 0, 0) skewX(-18deg);
+    opacity: 0.85;
+  }
+  50%, 100% {
+    transform: translate3d(135%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cardImpostorReveal {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.97);
+  }
+  18% {
+    transform: translate3d(-5px, 0, 0) rotateZ(-1.4deg) scale(1.02);
+  }
+  36% {
+    transform: translate3d(5px, 0, 0) rotateZ(1.4deg) scale(1.02);
+  }
+  54% {
+    transform: translate3d(-3px, 0, 0) rotateZ(-0.9deg) scale(1.01);
+  }
+  72% {
+    transform: translate3d(3px, 0, 0) rotateZ(0.7deg) scale(1.005);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1);
+  }
+}
+
+@keyframes impostorGlowPulse {
+  0%, 100% {
+    opacity: 0.52;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes insiderAuraPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes cardStageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.91) rotateY(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateY(0deg);
+  }
+}
+
+@keyframes ttvNightCardFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes ttvCardKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.065) translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes ttvCardAuraPulse {
+  0%, 100% {
+    opacity: 0.56;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ttvElim3dFlipReveal {
+  0% {
+    opacity: 0.35;
+    transform: rotateY(180deg) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+    transform: rotateY(82deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes ttvImpostorSpotlightPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+/* ضبط خاص للشاشات القصيرة أو المحمولة لمنع أي قص أو تمرير أفقي */
+@media (max-height: 740px) {
+  .ttv-party-art-card,
+  .ttv-party-art-card.is-impostor-tv-card,
+  .ttv-elim-3d-stage {
+    height: clamp(188px, 39vh, 300px);
+  }
+  .ttv-party-hero-card.is-mafia-night {
+    gap: 10px;
+    padding: 12px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tvj-secret-shield-btn.is-3d-flip-card {
+    width: min(244px, 72vw);
+  }
+}
+
+/* احترام تفضيل تقليل الحركة (Reduced Motion) */
+@media (prefers-reduced-motion: reduce) {
+  .tvj-flip-card-inner {
+    transition-duration: 0.01ms !important;
+  }
+  .tvj-shield-emblem-wrap,
+  .tvj-card-foil-shimmer,
+  .ttv-card-foil-shimmer,
+  .tvj-card-impostor-pulse,
+  .tvj-card-insider-aura,
+  .card-impostor-reveal,
+  .card-stage-enter,
+  .ttv-party-card-aura,
+  .ttv-party-art-card.is-night-card,
+  .ttv-party-art-img.is-ken-burns,
+  .ttv-elim-3d-inner,
+  .ttv-impostor-spotlight-pulse {
+    animation: none !important;
+  }
+  .ttv-elim-3d-inner {
+    transform: rotateY(0deg) !important;
+    opacity: 1 !important;
+  }
+}

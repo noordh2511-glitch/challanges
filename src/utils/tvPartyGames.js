@@ -1335,6 +1335,7 @@
           eliminatedInfo = {
             id: victimId,
             name: (roomPlayers[victimId] && roomPlayers[victimId].name) || "لاعب",
+            role: vRole.id,
             roleLabel: vRole.label,
             roleIcon: vRole.icon
           };
