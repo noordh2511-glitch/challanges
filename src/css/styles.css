@@ -35241,3 +35241,303 @@ html.is-tv-route #mobile-bottom-nav {
   content-visibility: auto;
   contain-intrinsic-size: auto 72px;
 }
+
+
+/* ============================================================================
+   تحدي الجمهور — Intro السينمائي + خلفيات الاستوديو + أنيميشنات 60fps
+   ============================================================================ */
+.ff-studio-stage.is-studio-bg {
+  background:
+    linear-gradient(165deg, rgba(6, 11, 28, 0.78) 0%, rgba(11, 18, 40, 0.84) 55%, rgba(5, 9, 22, 0.92) 100%),
+    url("../../assets/images/feud-intro-bg.webp") center / cover no-repeat;
+  transition: background-image 0.55s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.ff-studio-stage.is-fastmoney-bg {
+  background:
+    linear-gradient(165deg, rgba(16, 10, 4, 0.74) 0%, rgba(15, 20, 38, 0.84) 58%, rgba(6, 9, 22, 0.92) 100%),
+    url("../../assets/images/feud-fastmoney-bg.webp") center / cover no-repeat;
+}
+
+.ff-studio-stage.is-steal-mode {
+  animation: ffStealBorderPulse 1.35s ease-in-out infinite;
+}
+
+@keyframes ffStealBorderPulse {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.78);
+    box-shadow: 0 0 28px rgba(244, 63, 94, 0.25), inset 0 0 24px rgba(245, 158, 11, 0.14);
+  }
+  50% {
+    border-color: rgba(251, 191, 36, 0.95);
+    box-shadow: 0 0 46px rgba(244, 63, 94, 0.45), inset 0 0 36px rgba(244, 63, 94, 0.24);
+  }
+}
+
+/* شعاع التوهج الديناميكي نحو الفريق النشط */
+.ff-spotlight-beam {
+  position: absolute;
+  top: -30%;
+  width: 65%;
+  height: 70%;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 50%;
+  filter: blur(42px);
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, background 0.4s ease;
+}
+
+.ff-spotlight-beam.is-team-0 {
+  right: -8%;
+  opacity: 0.42;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.7), transparent 68%);
+  transform: translate3d(0, 0, 0);
+}
+
+.ff-spotlight-beam.is-team-1 {
+  right: -8%;
+  opacity: 0.42;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.72), transparent 68%);
+  transform: translate3d(-62%, 0, 0);
+}
+
+.ff-studio-stage > *:not(.ff-spotlight-beam):not(.ff-intro-overlay):not(.ff-mult-slam-overlay):not(.ff-strike-overlay):not(.ff-peek-overlay) {
+  position: relative;
+  z-index: 1;
+}
+
+/* شاشة الـ Intro السينمائية */
+.ff-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0;
+  background: #040817;
+  opacity: 1;
+  transition: opacity 0.34s ease;
+}
+
+.ff-intro-overlay.is-fading-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ff-intro-bg-layer {
+  position: absolute;
+  inset: -6%;
+  background: url("../../assets/images/feud-intro-bg.webp") center / cover no-repeat;
+  will-change: transform;
+  animation: ffIntroKenBurns 3.2s ease-out forwards;
+}
+
+@keyframes ffIntroKenBurns {
+  0% { transform: scale(1.12) translate3d(0, 1.5%, 0); }
+  100% { transform: scale(1.0) translate3d(0, -1%, 0); }
+}
+
+.ff-intro-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.32), rgba(2, 6, 23, 0.86) 82%);
+}
+
+.ff-intro-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 20px;
+  max-width: 92%;
+}
+
+.ff-intro-eyebrow {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+
+.ff-intro-logo {
+  margin: 0;
+  font-size: clamp(2.1rem, 5.2vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1.1;
+  animation: ffIntroSlam 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ffIntroSlam {
+  0% { opacity: 0; transform: scale(1.38) translate3d(0, -14px, 0); }
+  70% { opacity: 1; transform: scale(0.97) translate3d(0, 2px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+.ff-foil-text {
+  display: inline-block;
+  background: linear-gradient(110deg, #fbbf24 15%, #fef08a 38%, #ffffff 50%, #f59e0b 65%, #fbbf24 85%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(251, 191, 36, 0.45));
+  animation: ffFoilSweep 1.8s ease-in-out infinite;
+}
+
+@keyframes ffFoilSweep {
+  0% { background-position: 130% 0; }
+  100% { background-position: -90% 0; }
+}
+
+.ff-intro-sub {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  font-weight: 800;
+}
+
+.ff-intro-progress-track {
+  width: min(300px, 76vw);
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.ff-intro-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: right center;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  animation: ffIntroProgress 2.8s linear forwards;
+}
+
+@keyframes ffIntroProgress {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+.ff-intro-skip-btn {
+  margin-top: 4px;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+}
+
+/* Floating Score Pop + Shimmer على البطاقة المكشوفة */
+.ff-answer-card {
+  overflow: visible;
+}
+
+.ff-score-pop {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  z-index: 20;
+  pointer-events: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: 0.96rem;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(251, 191, 36, 0.65);
+  animation: ffScorePopFloat 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ffScorePopFloat {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.75); }
+  25% { opacity: 1; transform: translate3d(0, -6px, 0) scale(1.12); }
+  100% { opacity: 0; transform: translate3d(0, -34px, 0) scale(0.95); }
+}
+
+.ff-answer-card.is-shimmer-reveal .ff-answer-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.42) 50%, transparent 80%);
+  transform: translate3d(120%, 0, 0);
+  animation: ffCardShimmerSweep 0.72s ease-out 0.12s forwards;
+  pointer-events: none;
+}
+
+@keyframes ffCardShimmerSweep {
+  0% { transform: translate3d(120%, 0, 0); }
+  100% { transform: translate3d(-120%, 0, 0); }
+}
+
+.ff-pot-value.is-rolling,
+.ff-team-score.is-rolling {
+  color: #fef08a;
+  transform: scale(1.06);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+/* بانر المضاعفة ×2 / ×3 وتنبيه الريمونتادا */
+.ff-mult-slam-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+  background: rgba(2, 6, 23, 0.56);
+  border-radius: inherit;
+  transition: opacity 0.25s ease;
+}
+
+.ff-mult-slam-overlay.is-fading-out {
+  opacity: 0;
+}
+
+.ff-mult-slam-card {
+  padding: 18px 28px;
+  border-radius: 22px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.96), rgba(217, 70, 239, 0.94));
+  border: 3px solid #fef08a;
+  box-shadow: 0 22px 60px rgba(245, 158, 11, 0.55);
+  animation: ffIntroSlam 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ff-mult-slam-overlay.is-comeback .ff-mult-slam-card {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.96), rgba(245, 158, 11, 0.96));
+}
+
+.ff-mult-slam-title {
+  font-size: clamp(1.4rem, 3.2vw, 2.3rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.ff-mult-slam-sub {
+  margin-top: 6px;
+  font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+  font-weight: 800;
+  color: #fef9c3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-intro-bg-layer,
+  .ff-intro-logo,
+  .ff-foil-text,
+  .ff-intro-progress-bar,
+  .ff-score-pop,
+  .ff-mult-slam-card,
+  .ff-studio-stage.is-steal-mode,
+  .ff-answer-card.is-shimmer-reveal .ff-answer-back::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

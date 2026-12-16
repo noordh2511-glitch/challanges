@@ -484,6 +484,15 @@
       this._feudStrikeOverlayTimer = null;
       this._feudShaking = false;
       this._feudPrevFmWon = false;
+      this._feudMatchRoundId = "";
+      this._feudIntroActive = false;
+      this._feudIntroTimer = null;
+      this._feudMultBanner = null;
+      this._feudMultBannerTimer = null;
+      this._feudScorePop = null;
+      this._feudPrevPot = 0;
+      this._feudPrevScores = [0, 0];
+      this._feudOdometerRafs = [];
 
       this._timerRaf = null;
       this._mafiaLastTickSec = null;
@@ -811,15 +820,23 @@
           playedPartySfxNow = true;
         }
       }
-      if (pgPub && pgPub.gameType === "audience_challenge") {
+      if (pgPub && pgPub.gameType === "audience_challenge" && meta.status === "playing") {
         this._syncTvFeudAudioAndEffects(pgPub, Boolean(meta.tvMuted), playedPartySfxNow);
-      } else if (this._feudPrevRoundKey) {
+      } else if (this._feudPrevRoundKey || this._feudMatchRoundId) {
         this._feudPrevRoundKey = "";
+        this._feudMatchRoundId = "";
         this._feudPrevRevealedSet.clear();
         this._feudJustFlippedSet.clear();
         this._feudPrevStrikes = 0;
         this._feudPrevPhase = "";
         this._feudPrevFmWon = false;
+        this._feudScorePop = null;
+        this._dismissTvFeudIntro(true);
+        this._clearTvFeudMultBanner();
+        this._cancelTvFeudOdometers();
+        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopFeudBgm === "function") {
+          window.TaaleelahTvAudio.stopFeudBgm();
+        }
       }
       if (pgPub && pgPub.gameType === "mafia") {
         if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.preloadMafiaNarratorAudio === "function") {
@@ -1293,32 +1310,195 @@
       }, 1150);
     }
 
+    _startTvFeudIntro() {
+      this._dismissTvFeudIntro(true);
+      this._feudIntroActive = true;
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const dur = reduced ? 1200 : 2800;
+      this._feudIntroTimer = setTimeout(() => {
+        this._dismissTvFeudIntro(false);
+      }, dur);
+    }
+
+    _dismissTvFeudIntro(immediate = false) {
+      if (this._feudIntroTimer) {
+        clearTimeout(this._feudIntroTimer);
+        this._feudIntroTimer = null;
+      }
+      this._feudIntroActive = false;
+      const ov = document.getElementById("ttv-feud-intro-overlay");
+      if (!ov) return;
+      if (immediate) {
+        ov.remove();
+        return;
+      }
+      ov.classList.add("is-fading-out");
+      setTimeout(() => {
+        const el = document.getElementById("ttv-feud-intro-overlay");
+        if (el) el.remove();
+      }, 360);
+    }
+
+    _clearTvFeudMultBanner() {
+      if (this._feudMultBannerTimer) {
+        clearTimeout(this._feudMultBannerTimer);
+        this._feudMultBannerTimer = null;
+      }
+      this._feudMultBanner = null;
+    }
+
+    _triggerTvFeudMultBanner(multiplier, scores = [0, 0]) {
+      this._clearTvFeudMultBanner();
+      if (multiplier < 2) return;
+      const diff = Math.abs((Number(scores[0]) || 0) - (Number(scores[1]) || 0));
+      const isComeback = multiplier === 3 && diff >= 100;
+      this._feudMultBanner = {
+        multiplier,
+        title: multiplier === 3 ? "🔥 جولة الثلاثة أضعاف ×3!" : "⚡ جولة النقاط المضاعفة ×2!",
+        subtitle: isComeback
+          ? `🔥 فرصة الريمونتادا! الفارق ${diff} نقطة — كل شيء ممكن الآن!`
+          : multiplier === 3
+            ? "كل إجابة صحيحة تُضرب في 3!"
+            : "كل إجابة صحيحة تُضرب في 2!",
+        isComeback
+      };
+      this._feudMultBannerTimer = setTimeout(() => {
+        this._feudMultBanner = null;
+        this._feudMultBannerTimer = null;
+        const el = document.getElementById("ttv-feud-mult-overlay");
+        if (el) {
+          el.classList.add("is-fading-out");
+          setTimeout(() => {
+            if (el.parentNode) el.remove();
+          }, 260);
+        }
+      }, 1500);
+    }
+
+    _cancelTvFeudOdometers() {
+      if (!Array.isArray(this._feudOdometerRafs)) return;
+      this._feudOdometerRafs.forEach((id) => {
+        try { cancelAnimationFrame(id); } catch (_e) {}
+      });
+      this._feudOdometerRafs = [];
+    }
+
+    _animateTvOdometer(el, fromVal, toVal, durationMs = 450) {
+      if (!el) return;
+      const from = Number(fromVal) || 0;
+      const to = Number(toVal) || 0;
+      if (from === to || typeof requestAnimationFrame !== "function") {
+        el.textContent = String(to);
+        return;
+      }
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        el.textContent = String(to);
+        return;
+      }
+      const startedAt = performance.now();
+      el.classList.add("is-rolling");
+      const tick = (now) => {
+        const t = Math.min(1, (now - startedAt) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = String(Math.round(from + (to - from) * eased));
+        if (t < 1) {
+          this._feudOdometerRafs.push(requestAnimationFrame(tick));
+        } else {
+          el.textContent = String(to);
+          el.classList.remove("is-rolling");
+        }
+      };
+      this._feudOdometerRafs.push(requestAnimationFrame(tick));
+    }
+
+    _runTvFeudOdometers() {
+      const pgPub = this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+      if (!pgPub || pgPub.gameType !== "audience_challenge") return;
+      this._cancelTvFeudOdometers();
+      const targetPot = Number(pgPub.roundPot) || 0;
+      const sc = Array.isArray(pgPub.scores) ? pgPub.scores : [0, 0];
+      const targetS0 = Number(sc[0]) || 0;
+      const targetS1 = Number(sc[1]) || 0;
+
+      const potEl = document.getElementById("ttv-feud-pot-val");
+      const s0El = document.getElementById("ttv-feud-score-0");
+      const s1El = document.getElementById("ttv-feud-score-1");
+
+      if (potEl && targetPot > this._feudPrevPot) {
+        this._animateTvOdometer(potEl, this._feudPrevPot, targetPot, 450);
+      }
+      if (s0El && targetS0 > this._feudPrevScores[0]) {
+        this._animateTvOdometer(s0El, this._feudPrevScores[0], targetS0, 450);
+      }
+      if (s1El && targetS1 > this._feudPrevScores[1]) {
+        this._animateTvOdometer(s1El, this._feudPrevScores[1], targetS1, 450);
+      }
+
+      this._feudPrevPot = targetPot;
+      this._feudPrevScores = [targetS0, targetS1];
+    }
+
     _syncTvFeudAudioAndEffects(pgPub, isMuted, alreadyPlayedSfx = false) {
       if (!pgPub || pgPub.gameType !== "audience_challenge") return;
+      const matchRid = String(pgPub.roundId || "");
       const rk = String(pgPub.roundKey || "");
       const answers = Array.isArray(pgPub.answers) ? pgPub.answers : [];
       const curStrikes = Number(pgPub.strikes) || 0;
       const curPhase = String(pgPub.phase || "");
+      const mult = Number(pgPub.multiplier) || 1;
+      const scores = Array.isArray(pgPub.scores) ? pgPub.scores : [0, 0];
+
+      if (matchRid && matchRid !== this._feudMatchRoundId) {
+        this._feudMatchRoundId = matchRid;
+        this._feudPrevPot = Number(pgPub.roundPot) || 0;
+        this._feudPrevScores = [Number(scores[0]) || 0, Number(scores[1]) || 0];
+        this._startTvFeudIntro();
+        if (!isMuted && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.startFeudBgm === "function") {
+          window.TaaleelahTvAudio.startFeudBgm();
+        }
+      }
 
       if (rk !== this._feudPrevRoundKey) {
+        const hadPrevRound = Boolean(this._feudPrevRoundKey);
         this._feudPrevRoundKey = rk;
         this._feudPrevRevealedSet = new Set();
         this._feudJustFlippedSet = new Set();
+        this._feudScorePop = null;
+        this._feudPrevPot = Number(pgPub.roundPot) || 0;
         answers.forEach((a, i) => {
           if (a && a.revealed) this._feudPrevRevealedSet.add(i);
         });
         this._feudPrevStrikes = curStrikes;
         this._feudPrevPhase = curPhase;
         this._feudPrevFmWon = Boolean(pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize);
+        if (hadPrevRound && mult >= 2) {
+          this._triggerTvFeudMultBanner(mult, scores);
+        }
       } else {
         const newlyFlipped = new Set();
+        let firstFlippedIdx = -1;
         answers.forEach((a, i) => {
           if (a && a.revealed && !this._feudPrevRevealedSet.has(i)) {
             this._feudPrevRevealedSet.add(i);
             newlyFlipped.add(i);
+            if (firstFlippedIdx < 0) firstFlippedIdx = i;
           }
         });
         this._feudJustFlippedSet = newlyFlipped;
+        if (firstFlippedIdx >= 0 && answers[firstFlippedIdx]) {
+          this._feudScorePop = {
+            idx: firstFlippedIdx,
+            points: (Number(answers[firstFlippedIdx].points) || 0) * mult,
+            ts: Date.now()
+          };
+        }
 
         if (!isMuted && !alreadyPlayedSfx) {
           if (newlyFlipped.size > 0) {
@@ -2071,6 +2251,32 @@
             >
               ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
             </button>
+            ${
+              isTvRoom &&
+              this.tvRoom &&
+              this.tvRoom.partyGame &&
+              this.tvRoom.partyGame.public &&
+              this.tvRoom.partyGame.public.gameType === "audience_challenge"
+                ? (() => {
+                    const bgmMuted = Boolean(
+                      window.TaaleelahTvAudio &&
+                        typeof window.TaaleelahTvAudio.isFeudBgmMuted === "function" &&
+                        window.TaaleelahTvAudio.isFeudBgmMuted()
+                    );
+                    return `<button
+                      type="button"
+                      id="ttv-btn-feud-bgm-toggle"
+                      class="ttv-dpad-btn ttv-sound-btn${!bgmMuted ? " is-sound-on" : ""}"
+                      data-tv-focusable="true"
+                      data-tv-focus-id="feud-bgm-toggle"
+                      aria-pressed="${String(bgmMuted)}"
+                      title="كتم أو تشغيل موسيقى الخلفية"
+                    >
+                      ${bgmMuted ? "🎵 موسيقى: صامت" : "🎵 موسيقى: شغالة"}
+                    </button>`;
+                  })()
+                : ""
+            }
             ${
               isTvRoom
                 ? `<button
@@ -3546,6 +3752,29 @@
              </div>`
           : "";
 
+      const introOverlay = this._feudIntroActive
+        ? `<div id="ttv-feud-intro-overlay" class="ttv-feud-intro-overlay" role="dialog" aria-label="افتتاحية تحدي الجمهور">
+             <div class="ttv-feud-intro-bg" aria-hidden="true"></div>
+             <div class="ttv-feud-intro-vignette" aria-hidden="true"></div>
+             <div class="ttv-feud-intro-content">
+               <div class="ttv-feud-intro-eyebrow">✨ استوديو تعليلة TV المباشر ✨</div>
+               <h1 class="ttv-feud-intro-logo"><span class="ttv-feud-foil-text">تحدي الجمهور</span></h1>
+               <p class="ttv-feud-intro-sub">سألنا 100 شخص... استعدوا لأقوى مواجهة عائلية!</p>
+               <div class="ttv-feud-intro-progress" aria-hidden="true"><div class="ttv-feud-intro-progress-fill"></div></div>
+               <button type="button" id="ttv-btn-skip-feud-intro" class="ttv-dpad-btn ttv-secondary-action-btn ttv-feud-intro-skip">تخطي ⏭️</button>
+             </div>
+           </div>`
+        : "";
+
+      const multOverlay = this._feudMultBanner
+        ? `<div id="ttv-feud-mult-overlay" class="ttv-feud-mult-overlay${this._feudMultBanner.isComeback ? " is-comeback" : ""}" aria-live="assertive">
+             <div class="ttv-feud-mult-card">
+               <div class="ttv-feud-mult-title">${escapeHtml(this._feudMultBanner.title)}</div>
+               <div class="ttv-feud-mult-sub">${escapeHtml(this._feudMultBanner.subtitle)}</div>
+             </div>
+           </div>`
+        : "";
+
       // 1) شاشة نهاية المباراة (Game Over)
       if (phase === "game_over") {
         const s0 = Number(scores[0]) || 0;
@@ -3638,7 +3867,8 @@
           .join("");
 
         return `
-          <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-fast-money">
+          <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-fast-money is-studio-bg is-fastmoney-bg">
+            ${introOverlay}
             ${dupOverlay}
             <section class="ttv-feud-fm-top">
               <div class="ttv-feud-fm-title">
@@ -3720,13 +3950,16 @@
         `;
       }
 
+      const popInfo = this._feudScorePop && Date.now() - this._feudScorePop.ts < 1200 ? this._feudScorePop : null;
       const cardsHtml = answers
         .map((ans, idx) => {
           const isRev = Boolean(ans && ans.revealed);
           const isFresh = isRev && this._feudJustFlippedSet && this._feudJustFlippedSet.has(idx);
+          const hasPop = Boolean(popInfo && popInfo.idx === idx && isRev);
           const ptsShown = isRev ? (Number(ans.points) || 0) * mult : "";
           return `
-            <div class="ttv-feud-card${isRev ? " is-flipped" : ""}${isFresh ? " is-just-flipped" : ""}">
+            <div class="ttv-feud-card${isRev ? " is-flipped" : ""}${isFresh ? " is-just-flipped" : ""}${hasPop ? " is-shimmer-reveal" : ""}">
+              ${hasPop ? `<span class="ttv-feud-score-pop" aria-hidden="true">+${popInfo.points}</span>` : ""}
               <div class="ttv-feud-card-inner">
                 <div class="ttv-feud-face ttv-feud-front">
                   <span class="ttv-feud-rank">${ans.rank || idx + 1}</span>
@@ -3744,23 +3977,27 @@
         })
         .join("");
 
+      const beamClass = spotTeam === 0 ? "is-team-0" : spotTeam === 1 ? "is-team-1" : "is-neutral";
       return `
-        <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage${this._feudShaking ? " is-shaking" : ""}${phase === "steal" ? " is-steal-mode" : ""}">
+        <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-studio-bg${this._feudShaking ? " is-shaking" : ""}${phase === "steal" ? " is-steal-mode is-fastmoney-bg" : ""}">
+          <div class="ttv-feud-spotlight-beam ${beamClass}" aria-hidden="true"></div>
+          ${introOverlay}
+          ${multOverlay}
           ${strikeOverlay}
           <section class="ttv-feud-scoreboard">
             <div class="ttv-feud-pillar is-team-0${spotTeam === 0 ? " has-spotlight" : ""}">
               <span class="ttv-feud-team-name">🔵 ${escapeHtml(teamNames[0])}</span>
-              <strong class="ttv-feud-team-score">${Number(scores[0]) || 0}</strong>
+              <strong id="ttv-feud-score-0" class="ttv-feud-team-score">${Number(scores[0]) || 0}</strong>
               ${spotTeam === 0 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
             </div>
             <div class="ttv-feud-pot-box">
               <span class="ttv-feud-pot-lbl">نقاط الجولة</span>
-              <strong class="ttv-feud-pot-val">${roundPot}</strong>
+              <strong id="ttv-feud-pot-val" class="ttv-feud-pot-val">${roundPot}</strong>
               <span class="ttv-feud-mult-pill${mult >= 2 ? " is-boost" : ""}">${multLabel}</span>
             </div>
             <div class="ttv-feud-pillar is-team-1${spotTeam === 1 ? " has-spotlight" : ""}">
               <span class="ttv-feud-team-name">🟠 ${escapeHtml(teamNames[1])}</span>
-              <strong class="ttv-feud-team-score">${Number(scores[1]) || 0}</strong>
+              <strong id="ttv-feud-score-1" class="ttv-feud-team-score">${Number(scores[1]) || 0}</strong>
               ${spotTeam === 1 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
             </div>
           </section>
@@ -4885,6 +5122,7 @@
 
       this._bindEvents();
       this._bindTvImageFallbacks();
+      this._runTvFeudOdometers();
       this._ensureInitialFocus();
     }
 
@@ -4896,6 +5134,10 @@
           if (window.TaaleelahTvAudio) {
             window.TaaleelahTvAudio.setMuted(false);
             window.TaaleelahTvAudio.unlock({ silent: true });
+            const pgPub = this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+            if (pgPub && pgPub.gameType === "audience_challenge" && typeof window.TaaleelahTvAudio.startFeudBgm === "function") {
+              window.TaaleelahTvAudio.startFeudBgm();
+            }
             if (typeof window.TaaleelahTvAudio.unlockSpeech === "function") {
               window.TaaleelahTvAudio.unlockSpeech({ playTestClip: true });
             }
@@ -4941,6 +5183,21 @@
 
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) soundBtn.addEventListener("click", () => this.toggleTvSound());
+
+      const feudBgmBtn = document.getElementById("ttv-btn-feud-bgm-toggle");
+      if (feudBgmBtn) {
+        feudBgmBtn.addEventListener("click", () => {
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.toggleFeudBgmMute === "function") {
+            window.TaaleelahTvAudio.toggleFeudBgmMute();
+            this._render();
+          }
+        });
+      }
+
+      const skipFeudIntroBtn = document.getElementById("ttv-btn-skip-feud-intro");
+      if (skipFeudIntroBtn) {
+        skipFeudIntroBtn.addEventListener("click", () => this._dismissTvFeudIntro(false));
+      }
 
       const narratorBtn = document.getElementById("ttv-btn-narrator-toggle");
       if (narratorBtn) narratorBtn.addEventListener("click", () => this.toggleNarratorVoice());

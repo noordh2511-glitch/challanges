@@ -336,6 +336,7 @@
 
     /** تنبيه صوتي مميز عند فتح فرصة السرقة */
     playStealAlert() {
+      this.duckFeudBgm(1100);
       this.playTone({ freq: 493.88, duration: 0.09, type: "sawtooth", volume: 0.09, delay: 0, category: "uiEffects" });
       this.playTone({ freq: 659.25, duration: 0.09, type: "triangle", volume: 0.11, delay: 0.08, category: "uiEffects" });
       this.playTone({ freq: 987.77, duration: 0.22, type: "triangle", volume: 0.13, delay: 0.16, category: "uiEffects" });
@@ -348,6 +349,7 @@
 
     /** رنين كشف إجابة صحيحة على لوحة «تحدي الجمهور» (Classic Family Feud Ding!) */
     playFeudDing() {
+      this.duckFeudBgm(1100);
       this.playTone({ freq: 880, duration: 0.12, type: "sine", volume: 0.14, delay: 0, category: "celebrations" });
       this.playTone({ freq: 1318.51, duration: 0.34, type: "triangle", volume: 0.15, delay: 0.06, category: "celebrations" });
       this.playTone({ freq: 1760, duration: 0.22, type: "sine", volume: 0.075, delay: 0.08, category: "celebrations" });
@@ -355,12 +357,14 @@
 
     /** صوت الخطأ الثقيل المميز (Buzz X) لطور «تحدي الجمهور» */
     playFeudStrikeX() {
+      this.duckFeudBgm(1100);
       this.playTone({ freq: 155, freqEnd: 122, duration: 0.38, type: "sawtooth", volume: 0.16, delay: 0, category: "uiEffects" });
       this.playTone({ freq: 118, freqEnd: 92, duration: 0.42, type: "square", volume: 0.11, delay: 0.02, category: "uiEffects" });
     }
 
     /** صوت تنبيه الإجابة المكررة (Eh-Eh!) في الجولة السريعة Fast Money */
     playFeudDuplicate() {
+      this.duckFeudBgm(1100);
       this.playTone({ freq: 310, freqEnd: 245, duration: 0.13, type: "sawtooth", volume: 0.15, delay: 0, category: "uiEffects" });
       this.playTone({ freq: 195, freqEnd: 155, duration: 0.13, type: "square", volume: 0.1, delay: 0, category: "uiEffects" });
       this.playTone({ freq: 280, freqEnd: 215, duration: 0.18, type: "sawtooth", volume: 0.16, delay: 0.16, category: "uiEffects" });
@@ -369,6 +373,7 @@
 
     /** صوت الجرس المميز في مواجهة «تحدي الجمهور» (Face-Off Buzzer) */
     playFeudBuzzer() {
+      this.duckFeudBgm(1100);
       this.playTone({ freq: 587.33, duration: 0.09, type: "triangle", volume: 0.14, delay: 0, category: "uiEffects" });
       this.playTone({ freq: 880, duration: 0.12, type: "square", volume: 0.11, delay: 0.05, category: "uiEffects" });
       this.playTone({ freq: 1174.66, duration: 0.24, type: "sine", volume: 0.14, delay: 0.1, category: "uiEffects" });
@@ -426,6 +431,7 @@
 
     /** مقطوعة احتفالية قصيرة عند إعلان الفائز */
     playVictory() {
+      this.duckFeudBgm(1500);
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((n, idx) => {
         this.playTone({
@@ -864,6 +870,145 @@
         this.playTone({ freq: 155.56, freqEnd: 65, duration: 0.6, type: "sawtooth", volume: 0.11, delay: 0, category: "celebrations" });
         this.playTone({ freq: 110, freqEnd: 55, duration: 0.72, type: "triangle", volume: 0.15, delay: 0.08, category: "celebrations" });
       } catch (_err) {}
+    }
+    /* =========================================================
+       موسيقى خلفية تحدي الجمهور التفاعلية (BGM + Auto-Ducking)
+       ========================================================= */
+    _initFeudBgmState() {
+      if (this._feudBgmInited) return;
+      this._feudBgmInited = true;
+      this._feudBgmAudio = null;
+      this._feudBgmDefaultVol = 0.2;
+      this._feudBgmDuckVol = 0.06;
+      this._feudBgmWantPlaying = false;
+      this._feudBgmDuckTimer = null;
+      this._feudBgmRampRaf = null;
+      this._feudBgmMuted = false;
+      try {
+        this._feudBgmMuted = localStorage.getItem("feud-bgm-muted-v1") === "1";
+      } catch (_e) {}
+      if (typeof window !== "undefined") {
+        window.addEventListener("pagehide", () => this.stopFeudBgm());
+      }
+    }
+
+    _ensureFeudBgmAudio() {
+      this._initFeudBgmState();
+      if (this._feudBgmAudio || typeof Audio === "undefined") return this._feudBgmAudio;
+      const audio = new Audio("assets/audio/feud-bgm.mp3");
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = this._feudBgmDefaultVol;
+      this._feudBgmAudio = audio;
+      return audio;
+    }
+
+    _rampFeudBgmVolume(targetVol, rampMs = 220) {
+      const audio = this._feudBgmAudio;
+      if (!audio) return;
+      if (this._feudBgmRampRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._feudBgmRampRaf);
+        this._feudBgmRampRaf = null;
+      }
+      const clampedTarget = Math.max(0, Math.min(1, Number(targetVol) || 0));
+      const startVol = Number.isFinite(audio.volume) ? audio.volume : this._feudBgmDefaultVol;
+      if (rampMs <= 20 || typeof requestAnimationFrame !== "function" || Math.abs(startVol - clampedTarget) < 0.004) {
+        try { audio.volume = clampedTarget; } catch (_e) {}
+        return;
+      }
+      const startedAt = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startedAt) / rampMs);
+        const eased = 1 - Math.pow(1 - t, 2);
+        try { audio.volume = Math.max(0, Math.min(1, startVol + (clampedTarget - startVol) * eased)); } catch (_e) {}
+        if (t < 1 && this._feudBgmAudio === audio) {
+          this._feudBgmRampRaf = requestAnimationFrame(step);
+        } else {
+          this._feudBgmRampRaf = null;
+        }
+      };
+      this._feudBgmRampRaf = requestAnimationFrame(step);
+    }
+
+    isFeudBgmMuted() {
+      this._initFeudBgmState();
+      return Boolean(this._feudBgmMuted);
+    }
+
+    setFeudBgmMuted(muted, save = true) {
+      this._initFeudBgmState();
+      this._feudBgmMuted = Boolean(muted);
+      if (save) {
+        try { localStorage.setItem("feud-bgm-muted-v1", this._feudBgmMuted ? "1" : "0"); } catch (_e) {}
+      }
+      if (this._feudBgmMuted) {
+        if (this._feudBgmAudio) {
+          try { this._feudBgmAudio.pause(); } catch (_e) {}
+        }
+      } else if (this._feudBgmWantPlaying) {
+        this.startFeudBgm();
+      }
+      return this._feudBgmMuted;
+    }
+
+    toggleFeudBgmMute() {
+      return this.setFeudBgmMuted(!this.isFeudBgmMuted(), true);
+    }
+
+    startFeudBgm() {
+      this._initFeudBgmState();
+      this._feudBgmWantPlaying = true;
+      if (this._feudBgmMuted) return false;
+      const audio = this._ensureFeudBgmAudio();
+      if (!audio) return false;
+      try {
+        audio.volume = this._feudBgmDuckTimer ? this._feudBgmDuckVol : this._feudBgmDefaultVol;
+        if (audio.paused) {
+          const p = audio.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+        return true;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    stopFeudBgm() {
+      this._initFeudBgmState();
+      this._feudBgmWantPlaying = false;
+      if (this._feudBgmDuckTimer) {
+        clearTimeout(this._feudBgmDuckTimer);
+        this._feudBgmDuckTimer = null;
+      }
+      if (this._feudBgmRampRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._feudBgmRampRaf);
+        this._feudBgmRampRaf = null;
+      }
+      if (this._feudBgmAudio) {
+        try {
+          this._feudBgmAudio.pause();
+          this._feudBgmAudio.currentTime = 0;
+          this._feudBgmAudio.volume = this._feudBgmDefaultVol;
+        } catch (_e) {}
+      }
+    }
+
+    duckFeudBgm(durationMs = 1100) {
+      if (typeof window !== "undefined" && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.duckFeudBgm === "function") {
+        window.TaaleelahTvAudio.duckFeudBgm(durationMs);
+      }
+      this._initFeudBgmState();
+      if (!this._feudBgmAudio || this._feudBgmAudio.paused || this._feudBgmMuted) return;
+      this._rampFeudBgmVolume(this._feudBgmDuckVol, 120);
+      if (this._feudBgmDuckTimer) {
+        clearTimeout(this._feudBgmDuckTimer);
+      }
+      this._feudBgmDuckTimer = setTimeout(() => {
+        this._feudBgmDuckTimer = null;
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted) {
+          this._rampFeudBgmVolume(this._feudBgmDefaultVol, 320);
+        }
+      }, Math.max(250, Number(durationMs) || 1100));
     }
   }
 

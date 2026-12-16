@@ -97,6 +97,14 @@
       this._fmShowHostOptions = false;
       this._peekActive = false;
       this._peekGlobalCleanup = null;
+      this._introActive = false;
+      this._introTimer = null;
+      this._multBanner = null;
+      this._multBannerTimer = null;
+      this._lastScorePop = null;
+      this._prevRenderedPot = 0;
+      this._prevRenderedScores = [0, 0];
+      this._odometerRafs = [];
     }
 
     init() {
@@ -106,6 +114,7 @@
       const fullBtn = document.getElementById("btn-feud-full-display");
       const exitFullBtn = document.getElementById("btn-feud-exit-full-display");
       const muteBtn = document.getElementById("btn-feud-mute-toggle");
+      const bgmBtn = document.getElementById("btn-feud-bgm-toggle");
 
       if (closeBtn) closeBtn.addEventListener("click", () => this.close());
       if (fullBtn) fullBtn.addEventListener("click", () => this.toggleFullDisplay(true));
@@ -120,14 +129,31 @@
           }
         });
       }
+      if (bgmBtn) {
+        bgmBtn.addEventListener("click", () => {
+          if (window.SeenJeemAudio && typeof window.SeenJeemAudio.toggleFeudBgmMute === "function") {
+            const nextMuted = window.SeenJeemAudio.toggleFeudBgmMute();
+            this._updateBgmBtnUI();
+            this._toast(nextMuted ? "🔇 تم كتم موسيقى الخلفية" : "🎵 تم تشغيل موسيقى الخلفية", "info");
+          }
+        });
+      }
 
       this._keyListenerBound = (e) => this._handleKeyboardBuzzer(e);
       window.addEventListener("keydown", this._keyListenerBound);
 
       window.addEventListener("beforeunload", () => {
         this._stopFastMoneyTimer();
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
+          window.SeenJeemAudio.stopFeudBgm();
+        }
         if (this.room.active && window.SeenJeemFamilyFeudSync) {
           window.SeenJeemFamilyFeudSync.disconnect();
+        }
+      });
+      window.addEventListener("pagehide", () => {
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
+          window.SeenJeemAudio.stopFeudBgm();
         }
       });
     }
@@ -138,6 +164,14 @@
       const muted = window.SeenJeemAudio.isMuted();
       muteBtn.textContent = muted ? "🔇 صامت" : "🔊 الصوت";
       muteBtn.setAttribute("aria-pressed", String(muted));
+    }
+
+    _updateBgmBtnUI() {
+      const bgmBtn = document.getElementById("btn-feud-bgm-toggle");
+      if (!bgmBtn || !window.SeenJeemAudio || typeof window.SeenJeemAudio.isFeudBgmMuted !== "function") return;
+      const muted = window.SeenJeemAudio.isFeudBgmMuted();
+      bgmBtn.textContent = muted ? "🎵 موسيقى: صامت" : "🎵 موسيقى: شغالة";
+      bgmBtn.setAttribute("aria-pressed", String(muted));
     }
 
     isOpen() {
@@ -156,6 +190,7 @@
       document.body.classList.add("is-ff-open", "is-in-game");
       document.body.style.overflow = "";
       this._updateMuteBtnUI();
+      this._updateBgmBtnUI();
 
       if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
         if (!window.SeenJeemFamilyFeudBank.areCrowdPacksLoaded()) {
@@ -180,6 +215,12 @@
 
     async close() {
       this._hideHostPeek();
+      this._dismissIntro(true);
+      this._clearMultBanner();
+      this._cancelOdometers();
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
+        window.SeenJeemAudio.stopFeudBgm();
+      }
       this._clearStrikeTimer();
       this._clearDuplicateTimer();
       this._stopFastMoneyTimer();
@@ -753,6 +794,9 @@
     async startMatch() {
       const bank = window.SeenJeemFamilyFeudBank;
       if (!bank) return;
+      if (typeof bank.ensureCrowdPacksLoaded === "function" && typeof bank.areCrowdPacksLoaded === "function" && !bank.areCrowdPacksLoaded()) {
+        await bank.ensureCrowdPacksLoaded();
+      }
 
       const t1 = (this.config.teamNames[0] || "").trim() || "الفريق الأول";
       const t2 = (this.config.teamNames[1] || "").trim() || "الفريق الثاني";
@@ -778,15 +822,203 @@
       }
       this.deck = deck;
       this.scores = [0, 0];
+      this._prevRenderedPot = 0;
+      this._prevRenderedScores = [0, 0];
+      this._lastScorePop = null;
       this.roundIndex = 0;
       this._matchRecorded = false;
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.startFeudBgm === "function") {
+        window.SeenJeemAudio.startFeudBgm();
+        this._updateBgmBtnUI();
+      }
       if (typeof window.trackEvent === "function") {
         window.trackEvent("game_start", {
           game_name: "تحدي الجمهور",
           players_count: Array.isArray(this.config.teamNames) ? this.config.teamNames.length : 2
         });
       }
+      this._startIntroOverlay();
       await this._loadRound(0);
+    }
+
+    _startIntroOverlay() {
+      this._dismissIntro(true);
+      this._introActive = true;
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const dur = reduced ? 1200 : 2800;
+      if (typeof document !== "undefined" && document.body) {
+        const ov = document.createElement("div");
+        ov.id = "ff-intro-overlay";
+        ov.className = "ff-intro-overlay";
+        ov.setAttribute("role", "dialog");
+        ov.setAttribute("aria-label", "افتتاحية تحدي الجمهور");
+        ov.innerHTML = `
+          <div class="ff-intro-bg-layer" aria-hidden="true"></div>
+          <div class="ff-intro-vignette" aria-hidden="true"></div>
+          <div class="ff-intro-content">
+            <div class="ff-intro-eyebrow">✨ استوديو تعليلة المباشر ✨</div>
+            <h2 class="ff-intro-logo"><span class="ff-foil-text">تحدي الجمهور</span></h2>
+            <p class="ff-intro-sub">سألنا 100 شخص... هل أنتم جاهزون للتحدي؟</p>
+            <div class="ff-intro-progress-track" aria-hidden="true">
+              <div class="ff-intro-progress-bar"></div>
+            </div>
+            <button type="button" id="ff-btn-skip-intro" class="btn btn-secondary btn-sm ff-intro-skip-btn">تخطي ⏭️</button>
+          </div>
+        `;
+        document.body.appendChild(ov);
+        const skipBtn = ov.querySelector("#ff-btn-skip-intro");
+        if (skipBtn) {
+          skipBtn.addEventListener("click", () => this._dismissIntro(false));
+        }
+      }
+      this._introTimer = setTimeout(() => {
+        this._dismissIntro(false);
+      }, dur);
+    }
+
+    _dismissIntro(immediate = false) {
+      if (this._introTimer) {
+        clearTimeout(this._introTimer);
+        this._introTimer = null;
+      }
+      this._introActive = false;
+      const ov = document.getElementById("ff-intro-overlay");
+      if (!ov) return;
+      if (immediate) {
+        ov.remove();
+        return;
+      }
+      ov.classList.add("is-fading-out");
+      setTimeout(() => {
+        const el = document.getElementById("ff-intro-overlay");
+        if (el) el.remove();
+      }, 360);
+    }
+
+    _clearMultBanner() {
+      if (this._multBannerTimer) {
+        clearTimeout(this._multBannerTimer);
+        this._multBannerTimer = null;
+      }
+      this._multBanner = null;
+    }
+
+    _triggerMultBanner(multiplier) {
+      this._clearMultBanner();
+      if (multiplier < 2) return;
+      const diff = Math.abs((Number(this.scores[0]) || 0) - (Number(this.scores[1]) || 0));
+      const isComeback = multiplier === 3 && diff >= 100;
+      this._multBanner = {
+        multiplier,
+        title: multiplier === 3 ? "🔥 جولة الثلاثة أضعاف ×3!" : "⚡ جولة النقاط المضاعفة ×2!",
+        subtitle: isComeback
+          ? `🔥 فرصة الريمونتادا! الفارق ${diff} نقطة — كل شيء ممكن الآن!`
+          : multiplier === 3
+            ? "كل إجابة صحيحة تُضرب في 3!"
+            : "كل إجابة صحيحة تُضرب في 2!",
+        isComeback
+      };
+      this._multBannerTimer = setTimeout(() => {
+        this._multBanner = null;
+        this._multBannerTimer = null;
+        const el = document.getElementById("ff-mult-slam-overlay");
+        if (el) {
+          el.classList.add("is-fading-out");
+          setTimeout(() => {
+            if (el.parentNode) el.remove();
+          }, 260);
+        }
+      }, 1500);
+    }
+
+    _cancelOdometers() {
+      if (!Array.isArray(this._odometerRafs)) return;
+      this._odometerRafs.forEach((id) => {
+        try { cancelAnimationFrame(id); } catch (_e) {}
+      });
+      this._odometerRafs = [];
+    }
+
+    _animateOdometer(el, fromVal, toVal, durationMs = 450) {
+      if (!el) return;
+      const from = Number(fromVal) || 0;
+      const to = Number(toVal) || 0;
+      if (from === to || typeof requestAnimationFrame !== "function") {
+        el.textContent = String(to);
+        return;
+      }
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        el.textContent = String(to);
+        return;
+      }
+      const startedAt = performance.now();
+      el.classList.add("is-rolling");
+      const tick = (now) => {
+        const t = Math.min(1, (now - startedAt) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const cur = Math.round(from + (to - from) * eased);
+        el.textContent = String(cur);
+        if (t < 1) {
+          const id = requestAnimationFrame(tick);
+          this._odometerRafs.push(id);
+        } else {
+          el.textContent = String(to);
+          el.classList.remove("is-rolling");
+        }
+      };
+      const id = requestAnimationFrame(tick);
+      this._odometerRafs.push(id);
+    }
+
+    _runScoreOdometers() {
+      this._cancelOdometers();
+      const targetPot = this.round ? Number(this.round.roundPot) || 0 : 0;
+      const targetS0 = Number(this.scores[0]) || 0;
+      const targetS1 = Number(this.scores[1]) || 0;
+
+      const potEl = document.getElementById("ff-pot-value-num");
+      const s0El = document.getElementById("ff-team-score-0");
+      const s1El = document.getElementById("ff-team-score-1");
+
+      if (potEl && targetPot > this._prevRenderedPot) {
+        this._animateOdometer(potEl, this._prevRenderedPot, targetPot, 450);
+      }
+      if (s0El && targetS0 > this._prevRenderedScores[0]) {
+        this._animateOdometer(s0El, this._prevRenderedScores[0], targetS0, 450);
+      }
+      if (s1El && targetS1 > this._prevRenderedScores[1]) {
+        this._animateOdometer(s1El, this._prevRenderedScores[1], targetS1, 450);
+      }
+
+      this._prevRenderedPot = targetPot;
+      this._prevRenderedScores = [targetS0, targetS1];
+    }
+
+    _renderStudioOverlaysHtml() {
+      const mb = this._multBanner;
+      if (!mb) return "";
+      return `
+        <div id="ff-mult-slam-overlay" class="ff-mult-slam-overlay${mb.isComeback ? " is-comeback" : ""}" aria-live="assertive">
+          <div class="ff-mult-slam-card">
+            <div class="ff-mult-slam-title">${escapeHtml(mb.title)}</div>
+            <div class="ff-mult-slam-sub">${escapeHtml(mb.subtitle)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    _bindIntroEvents() {
+      const skipBtn = document.getElementById("ff-btn-skip-intro");
+      if (skipBtn) {
+        skipBtn.addEventListener("click", () => this._dismissIntro(false));
+      }
     }
 
     async _loadRound(idx) {
@@ -807,6 +1039,8 @@
       this._lastHandledBuzzTs = 0;
       this._matcherFeedback = null;
       this._lastMatchedIdx = -1;
+      this._lastScorePop = null;
+      this._prevRenderedPot = 0;
       this._clearStrikeTimer();
 
       this.round = {
@@ -841,6 +1075,7 @@
       this.phase = "faceoff";
       if (multiplier >= 2) {
         this._playSfx("playDoubleArm", true);
+        this._triggerMultBanner(multiplier);
       } else {
         this._playSfx("playReveal");
       }
@@ -888,7 +1123,9 @@
       const fo = this.round.faceOff;
 
       ans.revealed = true;
-      this.round.roundPot += ans.points * this.round.multiplier;
+      const addedPts = ans.points * this.round.multiplier;
+      this.round.roundPot += addedPts;
+      this._lastScorePop = { idx: answerIdx, points: addedPts, ts: Date.now() };
       this._playSfx("playFeudDing");
 
       if (fo.firstPoints === null) {
@@ -1023,7 +1260,9 @@
 
       ans.revealed = true;
       if (this.round.awardedToTeam === null && this.phase !== "round_end") {
-        this.round.roundPot += ans.points * this.round.multiplier;
+        const addedPts = ans.points * this.round.multiplier;
+        this.round.roundPot += addedPts;
+        this._lastScorePop = { idx: answerIdx, points: addedPts, ts: Date.now() };
         this._playSfx("playFeudDing");
 
         // في حالة السرقة: إجابة واحدة صحيحة تسرق كامل نقاط اللوحة فوراً!
@@ -1536,6 +1775,11 @@
       } else if (this.phase === "game_over") {
         this.bodyEl.innerHTML = this._renderGameOverHtml();
         this._bindGameOverEvents();
+      }
+      this._bindIntroEvents();
+      this._runScoreOdometers();
+      if (this._lastScorePop && Date.now() - this._lastScorePop.ts > 900) {
+        this._lastScorePop = null;
       }
     }
 
@@ -2219,24 +2463,28 @@
            </div>`
         : "";
 
+      const beamClass =
+        spotTeam === 0 ? "is-team-0" : spotTeam === 1 ? "is-team-1" : "is-neutral";
+
       return `
+        <div class="ff-spotlight-beam ${beamClass}" aria-hidden="true"></div>
         ${roomPill}
         <div class="ff-scoreboard-bar">
           <div class="ff-team-pillar is-team-0${spotTeam === 0 ? " has-spotlight" : ""}">
             <span class="ff-team-label">🔵 ${escapeHtml(this.config.teamNames[0])}</span>
-            <strong class="ff-team-score">${this.scores[0]}</strong>
+            <strong id="ff-team-score-0" class="ff-team-score">${this.scores[0]}</strong>
             ${spotTeam === 0 ? `<span class="ff-spot-badge">${this.phase === "steal" ? "⚡ دور السرقة" : "🔦 الدور الآن"}</span>` : ""}
           </div>
 
           <div class="ff-pot-center">
             <span class="ff-pot-label">نقاط الجولة</span>
-            <strong class="ff-pot-value">${r.roundPot}</strong>
+            <strong id="ff-pot-value-num" class="ff-pot-value">${r.roundPot}</strong>
             ${multBadge}
           </div>
 
           <div class="ff-team-pillar is-team-1${spotTeam === 1 ? " has-spotlight" : ""}">
             <span class="ff-team-label">🟠 ${escapeHtml(this.config.teamNames[1])}</span>
-            <strong class="ff-team-score">${this.scores[1]}</strong>
+            <strong id="ff-team-score-1" class="ff-team-score">${this.scores[1]}</strong>
             ${spotTeam === 1 ? `<span class="ff-spot-badge">${this.phase === "steal" ? "⚡ دور السرقة" : "🔦 الدور الآن"}</span>` : ""}
           </div>
         </div>
@@ -2251,18 +2499,21 @@
       const isPlayOrPass = this.phase === "play_or_pass";
       const winnerTeamIdx = fo.winnerTeamIdx !== null ? fo.winnerTeamIdx : bw ? bw.teamIdx : 0;
 
+      const popInfo = this._lastScorePop && Date.now() - this._lastScorePop.ts < 1200 ? this._lastScorePop : null;
       const boardPreviewHtml = `
         <div class="ff-answers-grid ff-faceoff-board-grid is-compact">
           ${r.answers
             .map((ans, idx) => {
               const ptsShown = ans.points * r.multiplier;
+              const hasPop = Boolean(popInfo && popInfo.idx === idx && ans.revealed);
               return `
                 <button
                   type="button"
-                  class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}"
+                  class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}${hasPop ? " is-shimmer-reveal" : ""}"
                   data-ff-fo-answer="${idx}"
                   ${isDisplayOnly || isPlayOrPass ? "disabled" : ""}
                 >
+                  ${hasPop ? `<span class="ff-score-pop" aria-hidden="true">+${popInfo.points}</span>` : ""}
                   <div class="ff-answer-inner">
                     <div class="ff-answer-face ff-answer-front">
                       <span class="ff-rank-badge">${idx + 1}</span>
@@ -2291,7 +2542,8 @@
 
       if (isPlayOrPass) {
         return `
-          <div id="ff-studio-stage" class="ff-studio-stage">
+          <div id="ff-studio-stage" class="ff-studio-stage is-studio-bg">
+            ${this._renderStudioOverlaysHtml()}
             ${this._renderStudioScoreHeader()}
             <div class="ff-faceoff-card ff-playpass-card">
               <div class="ff-phase-tag">🏆 الفائز بالمواجهة — قرار مصيري!</div>
@@ -2330,7 +2582,8 @@
           : "";
 
       return `
-        <div id="ff-studio-stage" class="ff-studio-stage${this._shakingBoard ? " is-shaking" : ""}">
+        <div id="ff-studio-stage" class="ff-studio-stage is-studio-bg${this._shakingBoard ? " is-shaking" : ""}">
+          ${this._renderStudioOverlaysHtml()}
           ${bigStrikeOverlay}
           ${this._renderStudioScoreHeader()}
 
@@ -2445,17 +2698,20 @@
         .map((i) => `<span class="ff-strike-slot${i < r.strikes ? " is-hit" : ""}" aria-hidden="true">✕</span>`)
         .join("");
 
+      const popInfo = this._lastScorePop && Date.now() - this._lastScorePop.ts < 1200 ? this._lastScorePop : null;
       const cardsHtml = r.answers
         .map((ans, idx) => {
           const ptsShown = ans.points * r.multiplier;
+          const hasPop = Boolean(popInfo && popInfo.idx === idx && ans.revealed);
           return `
             <button
               type="button"
-              class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}"
+              class="ff-answer-card${ans.revealed ? " is-flipped" : ""}${this._lastMatchedIdx === idx ? " is-match-flash" : ""}${hasPop ? " is-shimmer-reveal" : ""}"
               data-ff-answer-idx="${idx}"
               aria-pressed="${String(ans.revealed)}"
               ${isDisplayOnly ? "disabled" : ""}
             >
+              ${hasPop ? `<span class="ff-score-pop" aria-hidden="true">+${popInfo.points}</span>` : ""}
               <div class="ff-answer-inner">
                 <div class="ff-answer-face ff-answer-front">
                   <span class="ff-rank-badge">${idx + 1}</span>
@@ -2547,7 +2803,8 @@
       }
 
       return `
-        <div id="ff-studio-stage" class="ff-studio-stage${this._shakingBoard ? " is-shaking" : ""}${isSteal ? " is-steal-mode" : ""}">
+        <div id="ff-studio-stage" class="ff-studio-stage is-studio-bg${this._shakingBoard ? " is-shaking" : ""}${isSteal ? " is-steal-mode is-fastmoney-bg" : ""}">
+          ${this._renderStudioOverlaysHtml()}
           ${bigStrikeOverlay}
           ${this._renderStudioScoreHeader()}
 
@@ -2737,7 +2994,8 @@
         : `<div class="ff-display-only-footer">🎛️ وضع العرض للتلفزيون — المقدم يدير الجولة السريعة من هاتفه</div>`;
 
       return `
-        <div id="ff-studio-stage" class="ff-studio-stage ff-fm-stage">
+        <div id="ff-studio-stage" class="ff-studio-stage ff-fm-stage is-studio-bg is-fastmoney-bg">
+          ${this._renderStudioOverlaysHtml()}
           ${dupOverlay}
           <div class="ff-fm-top-bar">
             <div class="ff-fm-title-block">
@@ -2935,6 +3193,9 @@
       const backBtn = document.getElementById("ff-btn-back-setup");
       if (backBtn) {
         backBtn.addEventListener("click", () => {
+          if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
+            window.SeenJeemAudio.stopFeudBgm();
+          }
           this.phase = "setup";
           this.round = null;
           this.fastMoney = null;

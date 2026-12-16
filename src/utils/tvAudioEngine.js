@@ -118,6 +118,19 @@
       this._activeUtterance = null;
       this._utterancePool = [];
       this._speakDelayTimer = null;
+
+      // موسيقى خلفية تحدي الجمهور (Lazy Load + Auto-Ducking — على التلفزيون فقط)
+      this._feudBgmAudio = null;
+      this._feudBgmMuted = false;
+      this._feudBgmWantPlaying = false;
+      this._feudBgmDefaultVol = 0.2;
+      this._feudBgmDuckVol = 0.06;
+      this._feudBgmDuckTimer = null;
+      this._feudBgmRampRaf = null;
+      this._feudBgmPagehideBound = false;
+      try {
+        this._feudBgmMuted = localStorage.getItem("feud-bgm-muted-v1") === "1";
+      } catch (_e) {}
       this._speakWatchdog = null;
 
       // حزمة أصوات الراوي الاحترافية (MP3) بمشغّل HTMLAudioElement واحد مُعاد استخدامه + كاش Blob في الذاكرة
@@ -424,6 +437,11 @@
       this._muted = next;
       if (this._muted) {
         this.stopNarrator();
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused) {
+          try { this._feudBgmAudio.pause(); } catch (_e) {}
+        }
+      } else if (this._feudBgmWantPlaying && !this._feudBgmMuted) {
+        this.startFeudBgm();
       }
       this._syncGain();
       this._notify();
@@ -972,6 +990,122 @@
       } catch (_err) {}
     }
 
+    /* ==================== موسيقى خلفية تحدي الجمهور (BGM + Auto-Ducking) ==================== */
+    _ensureFeudBgmAudio() {
+      if (this._feudBgmAudio || typeof Audio === "undefined") return this._feudBgmAudio;
+      const audio = new Audio("assets/audio/feud-bgm.mp3");
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = this._feudBgmDefaultVol;
+      this._feudBgmAudio = audio;
+      if (!this._feudBgmPagehideBound && typeof window !== "undefined") {
+        this._feudBgmPagehideBound = true;
+        window.addEventListener("pagehide", () => this.stopFeudBgm());
+      }
+      return audio;
+    }
+
+    _rampFeudBgmVolume(targetVol, rampMs = 220) {
+      const audio = this._feudBgmAudio;
+      if (!audio) return;
+      if (this._feudBgmRampRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._feudBgmRampRaf);
+        this._feudBgmRampRaf = null;
+      }
+      const clampedTarget = Math.max(0, Math.min(1, Number(targetVol) || 0));
+      const startVol = Number.isFinite(audio.volume) ? audio.volume : this._feudBgmDefaultVol;
+      if (rampMs <= 20 || typeof requestAnimationFrame !== "function" || Math.abs(startVol - clampedTarget) < 0.004) {
+        try { audio.volume = clampedTarget; } catch (_e) {}
+        return;
+      }
+      const startedAt = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startedAt) / rampMs);
+        const eased = 1 - Math.pow(1 - t, 2);
+        try { audio.volume = Math.max(0, Math.min(1, startVol + (clampedTarget - startVol) * eased)); } catch (_e) {}
+        if (t < 1 && this._feudBgmAudio === audio) {
+          this._feudBgmRampRaf = requestAnimationFrame(step);
+        } else {
+          this._feudBgmRampRaf = null;
+        }
+      };
+      this._feudBgmRampRaf = requestAnimationFrame(step);
+    }
+
+    isFeudBgmMuted() {
+      return Boolean(this._feudBgmMuted);
+    }
+
+    setFeudBgmMuted(muted, save = true) {
+      this._feudBgmMuted = Boolean(muted);
+      if (save) {
+        try { localStorage.setItem("feud-bgm-muted-v1", this._feudBgmMuted ? "1" : "0"); } catch (_e) {}
+      }
+      if (this._feudBgmMuted) {
+        if (this._feudBgmAudio) {
+          try { this._feudBgmAudio.pause(); } catch (_e) {}
+        }
+      } else if (this._feudBgmWantPlaying && !this._muted) {
+        this.startFeudBgm();
+      }
+      this._notify();
+      return this._feudBgmMuted;
+    }
+
+    toggleFeudBgmMute() {
+      return this.setFeudBgmMuted(!this._feudBgmMuted, true);
+    }
+
+    startFeudBgm() {
+      this._feudBgmWantPlaying = true;
+      if (this._feudBgmMuted || this._muted) return false;
+      const audio = this._ensureFeudBgmAudio();
+      if (!audio) return false;
+      try {
+        audio.volume = this._feudBgmDuckTimer ? this._feudBgmDuckVol : this._feudBgmDefaultVol;
+        if (audio.paused) {
+          const p = audio.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+        return true;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    stopFeudBgm() {
+      this._feudBgmWantPlaying = false;
+      if (this._feudBgmDuckTimer) {
+        clearTimeout(this._feudBgmDuckTimer);
+        this._feudBgmDuckTimer = null;
+      }
+      if (this._feudBgmRampRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._feudBgmRampRaf);
+        this._feudBgmRampRaf = null;
+      }
+      if (this._feudBgmAudio) {
+        try {
+          this._feudBgmAudio.pause();
+          this._feudBgmAudio.currentTime = 0;
+          this._feudBgmAudio.volume = this._feudBgmDefaultVol;
+        } catch (_e) {}
+      }
+    }
+
+    duckFeudBgm(durationMs = 1100) {
+      if (!this._feudBgmAudio || this._feudBgmAudio.paused || this._feudBgmMuted || this._muted) return;
+      this._rampFeudBgmVolume(this._feudBgmDuckVol, 120);
+      if (this._feudBgmDuckTimer) {
+        clearTimeout(this._feudBgmDuckTimer);
+      }
+      this._feudBgmDuckTimer = setTimeout(() => {
+        this._feudBgmDuckTimer = null;
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted && !this._muted) {
+          this._rampFeudBgmVolume(this._feudBgmDefaultVol, 320);
+        }
+      }, Math.max(250, Number(durationMs) || 1100));
+    }
+
     /* ==================== المؤثرات الصوتية ==================== */
 
     /** نغمة خفيفة عند تفعيل صوت الاستوديو */
@@ -984,6 +1118,7 @@
     /** صوت جرس حماسي عند فوز لاعب بالـ Buzzer */
     playBuzzer() {
       if (!this._canPlay()) return;
+      this.duckFeudBgm(1100);
       this._tone({ freq: 587.33, freqEnd: 880, duration: 0.14, type: "sawtooth", vol: 0.22, delay: 0 });
       this._tone({ freq: 880, duration: 0.28, type: "triangle", vol: 0.28, delay: 0.06 });
       this._tone({ freq: 1174.66, duration: 0.34, type: "sine", vol: 0.22, delay: 0.1 });
@@ -1006,6 +1141,7 @@
     /** صوت إجابة صحيحة + تصفيق خفيف */
     playCorrect() {
       if (!this._canPlay()) return;
+      this.duckFeudBgm(1100);
       this._tone({ freq: 523.25, duration: 0.14, type: "triangle", vol: 0.22, delay: 0 });
       this._tone({ freq: 659.25, duration: 0.14, type: "triangle", vol: 0.22, delay: 0.09 });
       this._tone({ freq: 783.99, duration: 0.18, type: "triangle", vol: 0.24, delay: 0.18 });
@@ -1016,6 +1152,7 @@
     /** صوت إجابة خاطئة لطيف غير مزعج */
     playWrong() {
       if (!this._canPlay()) return;
+      this.duckFeudBgm(1100);
       this._tone({ freq: 311.13, freqEnd: 246.94, duration: 0.2, type: "triangle", vol: 0.22, delay: 0 });
       this._tone({ freq: 233.08, freqEnd: 174.61, duration: 0.3, type: "sine", vol: 0.24, delay: 0.14 });
     }
@@ -1029,6 +1166,7 @@
     /** صوت إعلان الفائز في نهاية الجولة */
     playWinner() {
       if (!this._canPlay()) return;
+      this.duckFeudBgm(1500);
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
       notes.forEach((f, idx) => {
         this._tone({
