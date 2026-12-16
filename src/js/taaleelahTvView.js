@@ -834,8 +834,12 @@
         this._dismissTvFeudIntro(true);
         this._clearTvFeudMultBanner();
         this._cancelTvFeudOdometers();
+        this._feudPendingFaceoff = false;
         if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopFeudBgm === "function") {
           window.TaaleelahTvAudio.stopFeudBgm();
+        }
+        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopFeudAnnouncer === "function") {
+          window.TaaleelahTvAudio.stopFeudAnnouncer();
         }
       }
       if (pgPub && pgPub.gameType === "mafia") {
@@ -1310,9 +1314,18 @@
       }, 1150);
     }
 
-    _startTvFeudIntro() {
+    _playTvFeudAnnouncer(key, isMuted = false) {
+      if (isMuted || !this.soundEnabled) return;
+      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playFeudAnnouncer === "function") {
+        window.TaaleelahTvAudio.playFeudAnnouncer(key);
+      }
+    }
+
+    _startTvFeudIntro(isMuted = false) {
       this._dismissTvFeudIntro(true);
       this._feudIntroActive = true;
+      this._feudPendingFaceoff = false;
+      this._playTvFeudAnnouncer("intro", isMuted);
       const reduced =
         typeof window !== "undefined" &&
         window.matchMedia &&
@@ -1329,17 +1342,27 @@
         this._feudIntroTimer = null;
       }
       this._feudIntroActive = false;
+      const shouldPlayFaceoff = !immediate && Boolean(this._feudPendingFaceoff);
+      this._feudPendingFaceoff = false;
       const ov = document.getElementById("ttv-feud-intro-overlay");
-      if (!ov) return;
-      if (immediate) {
-        ov.remove();
-        return;
+      if (ov) {
+        if (immediate) {
+          ov.remove();
+        } else {
+          ov.classList.add("is-fading-out");
+          setTimeout(() => {
+            const el = document.getElementById("ttv-feud-intro-overlay");
+            if (el) el.remove();
+          }, 360);
+        }
       }
-      ov.classList.add("is-fading-out");
-      setTimeout(() => {
-        const el = document.getElementById("ttv-feud-intro-overlay");
-        if (el) el.remove();
-      }, 360);
+      if (shouldPlayFaceoff) {
+        const pgPub = this.tvRoom && this.tvRoom.partyGame && this.tvRoom.partyGame.public;
+        const muted = Boolean(this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted);
+        if (pgPub && pgPub.gameType === "audience_challenge" && pgPub.phase === "faceoff" && (Number(pgPub.multiplier) || 1) === 1) {
+          this._playTvFeudAnnouncer("faceoff", muted);
+        }
+      }
     }
 
     _clearTvFeudMultBanner() {
@@ -1455,11 +1478,17 @@
       const mult = Number(pgPub.multiplier) || 1;
       const scores = Array.isArray(pgPub.scores) ? pgPub.scores : [0, 0];
 
+      const prevPhase = this._feudPrevPhase;
+      let startedIntroNow = false;
       if (matchRid && matchRid !== this._feudMatchRoundId) {
         this._feudMatchRoundId = matchRid;
         this._feudPrevPot = Number(pgPub.roundPot) || 0;
         this._feudPrevScores = [Number(scores[0]) || 0, Number(scores[1]) || 0];
-        this._startTvFeudIntro();
+        this._startTvFeudIntro(isMuted);
+        startedIntroNow = true;
+        if (curPhase === "faceoff" && mult === 1) {
+          this._feudPendingFaceoff = true;
+        }
         if (!isMuted && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.startFeudBgm === "function") {
           window.TaaleelahTvAudio.startFeudBgm();
         }
@@ -1480,6 +1509,13 @@
         this._feudPrevFmWon = Boolean(pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize);
         if (hadPrevRound && mult >= 2) {
           this._triggerTvFeudMultBanner(mult, scores);
+          this._playTvFeudAnnouncer(mult >= 3 ? "triple" : "double", isMuted);
+        } else if (curPhase === "fast_money" && prevPhase !== "fast_money") {
+          this._playTvFeudAnnouncer("fast_money", isMuted);
+        } else if (curPhase === "steal" && prevPhase !== "steal") {
+          this._playTvFeudAnnouncer("steal", isMuted);
+        } else if (curPhase === "faceoff" && !startedIntroNow) {
+          this._playTvFeudAnnouncer(mult >= 3 ? "triple" : mult === 2 ? "double" : "faceoff", isMuted);
         }
       } else {
         const newlyFlipped = new Set();
@@ -1500,16 +1536,22 @@
           };
         }
 
+        if (curPhase === "steal" && prevPhase !== "steal") {
+          this._playTvFeudAnnouncer("steal", isMuted);
+        } else if (curPhase === "fast_money" && prevPhase !== "fast_money") {
+          this._playTvFeudAnnouncer("fast_money", isMuted);
+        }
+
         if (!isMuted && !alreadyPlayedSfx) {
           if (newlyFlipped.size > 0) {
             this._playTvSfx("feud-ding");
-          } else if (curPhase === "steal" && this._feudPrevPhase !== "steal") {
+          } else if (curPhase === "steal" && prevPhase !== "steal") {
             this._playTvSfx("feud-steal");
           } else if (curStrikes > this._feudPrevStrikes) {
             this._playTvSfx("feud-strike");
           } else if (
-            (curPhase === "round_end" && this._feudPrevPhase !== "round_end") ||
-            (curPhase === "game_over" && this._feudPrevPhase !== "game_over")
+            (curPhase === "round_end" && prevPhase !== "round_end") ||
+            (curPhase === "game_over" && prevPhase !== "game_over")
           ) {
             this._playTvSfx("win");
           } else if (pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize && !this._feudPrevFmWon) {

@@ -155,6 +155,9 @@
       if (persist) {
         this._saveMutedState(this.muted);
       }
+      if (this.muted && typeof this.stopFeudAnnouncer === "function") {
+        this.stopFeudAnnouncer();
+      }
       this._syncMasterGain();
     }
 
@@ -888,7 +891,10 @@
         this._feudBgmMuted = localStorage.getItem("feud-bgm-muted-v1") === "1";
       } catch (_e) {}
       if (typeof window !== "undefined") {
-        window.addEventListener("pagehide", () => this.stopFeudBgm());
+        window.addEventListener("pagehide", () => {
+          this.stopFeudBgm();
+          this.stopFeudAnnouncer();
+        });
       }
     }
 
@@ -1009,6 +1015,93 @@
           this._rampFeudBgmVolume(this._feudBgmDefaultVol, 320);
         }
       }, Math.max(250, Number(durationMs) || 1100));
+    }
+
+    /* =========================================================
+       مذيع تحدي الجمهور العربي (Single Reusable Audio + Cache)
+       ========================================================= */
+    _initFeudAnnouncerState() {
+      if (this._feudAnnouncerInited) return;
+      this._feudAnnouncerInited = true;
+      this._feudAnnouncerAudio = null;
+      this._feudAnnouncerCache = new Map();
+      this._feudAnnouncerLastKey = "";
+      this._feudAnnouncerLastTs = 0;
+      this._feudAnnouncerPaths = {
+        intro: "assets/audio/feud-announcer/intro.mp3",
+        faceoff: "assets/audio/feud-announcer/faceoff.mp3",
+        double: "assets/audio/feud-announcer/double.mp3",
+        triple: "assets/audio/feud-announcer/triple.mp3",
+        steal: "assets/audio/feud-announcer/steal.mp3",
+        fast_money: "assets/audio/feud-announcer/fast_money.mp3"
+      };
+    }
+
+    stopFeudAnnouncer() {
+      this._initFeudAnnouncerState();
+      if (!this._feudAnnouncerAudio) return;
+      try {
+        this._feudAnnouncerAudio.pause();
+        this._feudAnnouncerAudio.currentTime = 0;
+      } catch (_e) {}
+    }
+
+    playFeudAnnouncer(key) {
+      this._initFeudAnnouncerState();
+      const cleanKey = String(key || "").trim();
+      const url = this._feudAnnouncerPaths[cleanKey];
+      if (!url || this.muted || typeof Audio === "undefined") return false;
+
+      const now = Date.now();
+      if (cleanKey === this._feudAnnouncerLastKey && now - this._feudAnnouncerLastTs < 350) {
+        return false;
+      }
+      this._feudAnnouncerLastKey = cleanKey;
+      this._feudAnnouncerLastTs = now;
+
+      let entry = this._feudAnnouncerCache.get(cleanKey);
+      if (!entry) {
+        entry = { url, blobUrl: "", fetching: false };
+        this._feudAnnouncerCache.set(cleanKey, entry);
+      }
+      if (!entry.blobUrl && !entry.fetching && typeof fetch === "function" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        entry.fetching = true;
+        fetch(url)
+          .then((res) => (res && res.ok ? res.blob() : null))
+          .then((blob) => {
+            if (blob && blob.size > 0) {
+              entry.blobUrl = URL.createObjectURL(blob);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            entry.fetching = false;
+          });
+      }
+
+      if (!this._feudAnnouncerAudio) {
+        const audio = new Audio();
+        audio.preload = "auto";
+        this._feudAnnouncerAudio = audio;
+      }
+
+      const audio = this._feudAnnouncerAudio;
+      const targetSrc = entry.blobUrl || entry.url;
+      try {
+        audio.pause();
+        if (audio.getAttribute("data-announcer-src") !== targetSrc) {
+          audio.src = targetSrc;
+          audio.setAttribute("data-announcer-src", targetSrc);
+        }
+        audio.currentTime = 0;
+        audio.volume = Math.max(0.35, Math.min(1, Number(this.volume) || 0.92));
+        this.duckFeudBgm(2600);
+        const p = audio.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+        return true;
+      } catch (_e) {
+        return false;
+      }
     }
   }
 

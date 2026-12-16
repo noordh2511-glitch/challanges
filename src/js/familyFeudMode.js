@@ -221,6 +221,9 @@
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
         window.SeenJeemAudio.stopFeudBgm();
       }
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudAnnouncer === "function") {
+        window.SeenJeemAudio.stopFeudAnnouncer();
+      }
       this._clearStrikeTimer();
       this._clearDuplicateTimer();
       this._stopFastMoneyTimer();
@@ -841,9 +844,17 @@
       await this._loadRound(0);
     }
 
+    _playAnnouncer(key) {
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playFeudAnnouncer === "function") {
+        window.SeenJeemAudio.playFeudAnnouncer(key);
+      }
+    }
+
     _startIntroOverlay() {
       this._dismissIntro(true);
       this._introActive = true;
+      this._pendingFaceoffAnnouncer = false;
+      this._playAnnouncer("intro");
       const reduced =
         typeof window !== "undefined" &&
         window.matchMedia &&
@@ -885,17 +896,23 @@
         this._introTimer = null;
       }
       this._introActive = false;
+      const shouldPlayFaceoff = !immediate && Boolean(this._pendingFaceoffAnnouncer);
+      this._pendingFaceoffAnnouncer = false;
       const ov = document.getElementById("ff-intro-overlay");
-      if (!ov) return;
-      if (immediate) {
-        ov.remove();
-        return;
+      if (ov) {
+        if (immediate) {
+          ov.remove();
+        } else {
+          ov.classList.add("is-fading-out");
+          setTimeout(() => {
+            const el = document.getElementById("ff-intro-overlay");
+            if (el) el.remove();
+          }, 360);
+        }
       }
-      ov.classList.add("is-fading-out");
-      setTimeout(() => {
-        const el = document.getElementById("ff-intro-overlay");
-        if (el) el.remove();
-      }, 360);
+      if (shouldPlayFaceoff && this.phase === "faceoff" && this.round && this.round.multiplier === 1 && !this.round.buzzWinner) {
+        this._playAnnouncer("faceoff");
+      }
     }
 
     _clearMultBanner() {
@@ -1076,8 +1093,14 @@
       if (multiplier >= 2) {
         this._playSfx("playDoubleArm", true);
         this._triggerMultBanner(multiplier);
+        this._playAnnouncer(multiplier >= 3 ? "triple" : "double");
       } else {
         this._playSfx("playReveal");
+        if (this._introActive) {
+          this._pendingFaceoffAnnouncer = true;
+        } else {
+          this._playAnnouncer("faceoff");
+        }
       }
 
       if (this.room.active && window.SeenJeemFamilyFeudSync) {
@@ -1314,6 +1337,7 @@
       this.phase = "steal";
       this.round.stealTeamIdx = this.round.activeTeamIdx === 0 ? 1 : 0;
       this._playSfx("playStealAlert");
+      this._playAnnouncer("steal");
       this._toast(`⚡ تم تفعيل السرقة لصالح «${this.config.teamNames[this.round.stealTeamIdx]}»!`, "warning");
       this._syncPublicState();
       this._render();
@@ -1367,7 +1391,10 @@
       if (nextStrikes >= 3) {
         this.phase = "steal";
         this.round.stealTeamIdx = this.round.activeTeamIdx === 0 ? 1 : 0;
-        setTimeout(() => this._playSfx("playStealAlert"), 450);
+        setTimeout(() => {
+          this._playSfx("playStealAlert");
+          this._playAnnouncer("steal");
+        }, 450);
         this._toast(`⚡ 3 أخطاء! فرصة السرقة الآن لـ «${this.config.teamNames[this.round.stealTeamIdx]}»!`, "warning");
       }
 
@@ -1452,6 +1479,7 @@
 
       this.phase = "fast_money";
       this._playSfx("playDoubleArm", true);
+      this._playAnnouncer("fast_money");
       this._toast(`⚡ أهلاً بكم في الجولة السريعة (Fast Money) — الهدف ${FAST_MONEY_TARGET} نقطة!`, "success");
       this._syncPublicState();
       this._render();
@@ -3195,6 +3223,9 @@
         backBtn.addEventListener("click", () => {
           if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
             window.SeenJeemAudio.stopFeudBgm();
+          }
+          if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudAnnouncer === "function") {
+            window.SeenJeemAudio.stopFeudAnnouncer();
           }
           this.phase = "setup";
           this.round = null;
