@@ -71,6 +71,85 @@
       this._matcherFeedback = null;
       this._lastMatchedIdx = -1;
       this._lastRoundKey = "";
+      this._lastStructuralKey = "";
+    }
+
+    _computeStructuralKey() {
+      const pub = this.publicState || {};
+      const priv = this.hostPrivate || {};
+      const bw = this.buzzerWinner || pub.buzzWinner || null;
+      const fo = pub.faceOff || {};
+      const pubAns = Array.isArray(pub.answers) ? pub.answers : [];
+      const privAns = Array.isArray(priv.allAnswers) ? priv.allAnswers : [];
+      const fm = priv.fastMoneyPrivate || pub.fastMoney || null;
+
+      const pubRevCount = pubAns.reduce((c, a) => c + (a && a.revealed ? 1 : 0), 0);
+      const privRevSig = privAns.map((a) => (a && a.revealed ? "1" : "0")).join("");
+
+      let fmSig = "";
+      if (fm) {
+        const p1Sig = (Array.isArray(fm.p1Answers) ? fm.p1Answers : [])
+          .map((a) => `${(a && a.text) || ""}:${a && a.points != null ? a.points : ""}`)
+          .join(",");
+        const p2Sig = (Array.isArray(fm.p2Answers) ? fm.p2Answers : [])
+          .map((a) => `${(a && a.text) || ""}:${a && a.points != null ? a.points : ""}`)
+          .join(",");
+        fmSig = [
+          fm.subPhase || "",
+          fm.activeQIdx ?? "",
+          fm.timerRunning ? "1" : "0",
+          fm.revealStep ?? "",
+          p1Sig,
+          p2Sig
+        ].join("|");
+      }
+
+      return JSON.stringify([
+        this.joined ? 1 : 0,
+        this.connecting ? 1 : 0,
+        this.connected ? 1 : 0,
+        this.errorMessage || "",
+        Object.keys(this.playersMap || {}).length,
+        pub.phase || "",
+        pub.roundKey || "",
+        pub.roundNumber || 0,
+        pub.multiplier || 1,
+        pub.roundPot || 0,
+        pub.strikes || 0,
+        pub.activeTeamIdx ?? "",
+        pub.stealTeamIdx ?? "",
+        pub.awardedToTeam ?? "",
+        Array.isArray(pub.scores) ? pub.scores.join(",") : "",
+        Array.isArray(pub.teamNames) ? pub.teamNames.join("|") : "",
+        bw ? `${bw.uid || ""}:${bw.ts || 0}` : "",
+        `${fo.firstTeamIdx ?? ""},${fo.firstPoints ?? ""},${fo.secondTeamIdx ?? ""},${fo.secondPoints ?? ""},${fo.winnerTeamIdx ?? ""},${fo.awaitingCounter ? 1 : 0}`,
+        pubRevCount,
+        priv.phase || "",
+        priv.roundKey || "",
+        priv.questionId || "",
+        privRevSig,
+        fmSig
+      ]);
+    }
+
+    _updateTimerDomOnly() {
+      const fm = (this.hostPrivate && this.hostPrivate.fastMoneyPrivate) || (this.publicState && this.publicState.fastMoney);
+      if (!fm) return;
+      const timerEl = document.getElementById("fh-fm-timer-val");
+      if (timerEl) {
+        const t = Number(fm.timeLeft) || 0;
+        timerEl.textContent = String(t);
+        timerEl.classList.toggle("is-urgent", t > 0 && t <= 5);
+      }
+    }
+
+    _handleStateUpdate() {
+      const nextKey = this._computeStructuralKey();
+      if (this.joined && nextKey === this._lastStructuralKey) {
+        this._updateTimerDomOnly();
+        return;
+      }
+      this._render();
     }
 
     init() {
@@ -122,23 +201,23 @@
           pin,
           onPublicState: (st) => {
             this.publicState = st;
-            this._render();
+            this._handleStateUpdate();
           },
           onHostPrivate: (priv) => {
             this.hostPrivate = priv;
-            this._render();
+            this._handleStateUpdate();
           },
           onPlayers: (map) => {
             this.playersMap = map || {};
-            this._render();
+            this._handleStateUpdate();
           },
           onBuzzerWinner: (w) => {
             this.buzzerWinner = w;
-            this._render();
+            this._handleStateUpdate();
           },
           onConnectionState: (isConn) => {
             this.connected = isConn;
-            this._render();
+            this._handleStateUpdate();
           }
         });
         this.roomCode = res.roomCode;
@@ -231,6 +310,7 @@
 
     _render() {
       if (!this.root) return;
+      this._lastStructuralKey = this._computeStructuralKey();
       const curRk = String((this.hostPrivate && this.hostPrivate.roundKey) || (this.publicState && this.publicState.roundKey) || "");
       if (curRk && curRk !== this._lastRoundKey) {
         this._lastRoundKey = curRk;
@@ -356,6 +436,59 @@
         `;
       } else if (phase === "board" || phase === "steal" || phase === "round_end") {
         const isAwarded = pub.awardedToTeam !== null && pub.awardedToTeam !== undefined;
+        const isSteal = phase === "steal";
+        const isRoundEnd = phase === "round_end";
+        const unrevealedCount = allAnswers.filter((a) => !a.revealed).length;
+
+        let contextualControlsHtml = "";
+        if (isRoundEnd) {
+          contextualControlsHtml = `
+            <div class="fh-btn-grid" style="margin-top:12px;">
+              ${
+                unrevealedCount > 0
+                  ? `<button type="button" class="btn btn-secondary pl-touch-btn" data-fh-cmd="REVEAL_ALL">👁️ كشف الإجابات المتبقية (${unrevealedCount})</button>`
+                  : ""
+              }
+              <button type="button" class="btn btn-primary pl-touch-btn${unrevealedCount === 0 ? " pl-full-btn" : ""}" data-fh-cmd="NEXT_ROUND">➡️ الجولة التالية</button>
+            </div>
+          `;
+        } else if (isSteal) {
+          contextualControlsHtml = `
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-danger pl-touch-btn pl-full-btn" data-fh-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
+                ❌ فشلت السرقة (منح النقاط للفريق الأصلي)
+              </button>
+            </div>
+            <details class="ff-more-controls" style="margin-top:10px;">
+              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <div class="fh-btn-grid" style="margin-top:8px;">
+                <button type="button" class="btn btn-primary btn-sm" data-fh-award="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
+                <button type="button" class="btn btn-amber btn-sm" data-fh-award="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
+                <button type="button" class="btn btn-gold-outline btn-sm" data-fh-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+              </div>
+            </details>
+          `;
+        } else {
+          contextualControlsHtml = `
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-danger pl-touch-btn pl-full-btn" data-fh-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
+                ❌ خطأ (X) (${pub.strikes || 0}/3)
+              </button>
+            </div>
+            <details class="ff-more-controls" style="margin-top:10px;">
+              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <div class="fh-btn-grid" style="margin-top:8px;">
+                <button type="button" class="btn btn-amber btn-sm" data-fh-cmd="ACTIVATE_STEAL">⚡ تفعيل السرقة يدوياً</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
+                <button type="button" class="btn btn-primary btn-sm" data-fh-award="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
+                <button type="button" class="btn btn-amber btn-sm" data-fh-award="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+              </div>
+              <button type="button" class="btn btn-gold-outline btn-sm pl-full-btn" style="margin-top:8px;" data-fh-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+            </details>
+          `;
+        }
+
         bodyHtml = `
           <section class="pl-card">
             <div class="fp-mini-scores">
@@ -364,7 +497,7 @@
               <div class="fp-mini-team is-team-1${pub.activeTeamIdx === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${scores[1]}</strong></div>
             </div>
             <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
-            ${phase === "steal" ? `<div class="ff-steal-banner">⚡ حالة السرقة: ${escapeHtml(teamNames[pub.stealTeamIdx] || "")}</div>` : ""}
+            ${isSteal ? `<div class="ff-steal-banner">⚡ حالة السرقة: ${escapeHtml(teamNames[pub.stealTeamIdx] || "")}</div>` : ""}
 
             ${this._renderHostSmartMatcherHtml(allAnswers, phase, isAwarded)}
 
@@ -382,35 +515,19 @@
                 .join("")}
             </div>
 
-            <div class="fh-btn-grid" style="margin-top:12px;">
-              <button type="button" class="btn btn-danger pl-touch-btn" data-fh-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
-                ❌ خطأ (X) (${pub.strikes || 0}/3)
-              </button>
-              <button type="button" class="btn btn-amber pl-touch-btn" data-fh-cmd="ACTIVATE_STEAL" ${phase !== "board" ? "disabled" : ""}>
-                ⚡ تفعيل السرقة
-              </button>
-            </div>
-
-            <div class="fh-btn-grid" style="margin-top:8px;">
-              <button type="button" class="btn btn-primary btn-sm" data-fh-award="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
-              <button type="button" class="btn btn-amber btn-sm" data-fh-award="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
-            </div>
-
-            <div class="fh-btn-grid" style="margin-top:8px;">
-              <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
-              <button type="button" class="btn btn-gold-outline btn-sm" data-fh-cmd="NEXT_ROUND">➡️ الجولة التالية</button>
-            </div>
+            ${contextualControlsHtml}
           </section>
         `;
       } else if (phase === "fast_money" && priv.fastMoneyPrivate) {
         const fm = priv.fastMoneyPrivate;
         const activeQ = fm.questions[fm.activeQIdx] || fm.questions[0];
         const pIdx = fm.subPhase === "p2" ? 1 : 0;
+        const fmSecs = Number(fm.durationSeconds) || (fm.subPhase === "p2" ? 25 : 20);
         const curAns = (pIdx === 0 ? fm.p1Answers : fm.p2Answers)[fm.activeQIdx] || { text: "", points: 0 };
 
         bodyHtml = `
           <section class="pl-card">
-            <div class="ff-phase-tag">⚡ الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"} • ⏱️ ${fm.timeLeft}ث</div>
+            <div class="ff-phase-tag">⚡ الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"} • ⏱️ <span id="fh-fm-timer-val" class="fh-fm-timer-val${fm.timeLeft > 0 && fm.timeLeft <= 5 ? " is-urgent" : ""}">${fm.timeLeft}</span>ث</div>
             ${
               fm.subPhase !== "reveal"
                 ? `
@@ -438,9 +555,12 @@
                   </div>
                   <div class="fh-btn-grid" style="margin-top:10px;">
                     <button type="button" class="btn ${fm.timerRunning ? "btn-amber" : "btn-primary"} btn-sm" data-fh-cmd="${fm.timerRunning ? "FM_PAUSE_TIMER" : "FM_START_TIMER"}">
-                      ${fm.timerRunning ? "⏸️ إيقاف 25ث" : "▶️ بدء 25ث"}
+                      ${fm.timerRunning ? `⏸️ إيقاف ${fmSecs}ث` : `▶️ بدء ${fmSecs}ث`}
                     </button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="FM_RESET_TIMER">🔄 إعادة 25ث</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-fh-cmd="FM_RESET_TIMER">🔄 إعادة ${fmSecs}ث</button>
+                  </div>
+                  <div style="margin-top:8px;">
+                    <button type="button" class="btn btn-secondary btn-sm pl-full-btn" data-fh-cmd="FM_PASS_QUESTION">⏭️ تخطي (Pass)</button>
                   </div>
                   <div class="fh-btn-grid" style="margin-top:8px;">
                     ${
@@ -565,11 +685,21 @@
           );
         });
         const saveBtn = document.getElementById("fh-fm-save");
+        const fmTextInp = document.getElementById("fh-fm-text");
+        const submitFmAnswer = () => {
+          const txt = document.getElementById("fh-fm-text")?.value || "";
+          const pts = Number(document.getElementById("fh-fm-pts")?.value) || 0;
+          this._cmd("FM_SET_ANSWER", { playerIdx: pIdx, qIdx: fm.activeQIdx, text: txt, points: pts });
+        };
         if (saveBtn) {
-          saveBtn.addEventListener("click", () => {
-            const txt = document.getElementById("fh-fm-text")?.value || "";
-            const pts = Number(document.getElementById("fh-fm-pts")?.value) || 0;
-            this._cmd("FM_SET_ANSWER", { playerIdx: pIdx, qIdx: fm.activeQIdx, text: txt, points: pts });
+          saveBtn.addEventListener("click", submitFmAnswer);
+        }
+        if (fmTextInp) {
+          fmTextInp.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              submitFmAnswer();
+            }
           });
         }
       }

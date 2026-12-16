@@ -12,7 +12,8 @@
   "use strict";
 
   const FAST_MONEY_TARGET = 200;
-  const FAST_MONEY_SECONDS = 25;
+  const FAST_MONEY_P1_SECONDS = 20;
+  const FAST_MONEY_P2_SECONDS = 25;
 
   function escapeHtml(str) {
     if (typeof str !== "string") return "";
@@ -48,8 +49,8 @@
       this.isOpenFlag = false;
       this.fullDisplayMode = false;
 
-      // "host" (غرفة جماعية / وضع المقدم) | "join" (انضمام كلاعب) | "local" (جهاز واحد)
-      this.entryTab = "host";
+      // "local" (جهاز واحد — الافتراضي) | "host" (غرفة جماعية / وضع المقدم) | "join" (انضمام كلاعب)
+      this.entryTab = "local";
 
       this.config = {
         teamNames: ["الفريق الأول", "الفريق الثاني"],
@@ -93,6 +94,9 @@
       this.showSmartMatcher = false;
       this._matcherFeedback = null;
       this._lastMatchedIdx = -1;
+      this._fmShowHostOptions = false;
+      this._peekActive = false;
+      this._peekGlobalCleanup = null;
     }
 
     init() {
@@ -175,6 +179,7 @@
     }
 
     async close() {
+      this._hideHostPeek();
       this._clearStrikeTimer();
       this._clearDuplicateTimer();
       this._stopFastMoneyTimer();
@@ -282,6 +287,30 @@
       return this._qrCache.get(key);
     }
 
+    _getFastMoneyDuration(subPhase = null) {
+      const sp = subPhase || (this.fastMoney && this.fastMoney.subPhase) || "p1";
+      return sp === "p2" ? FAST_MONEY_P2_SECONDS : FAST_MONEY_P1_SECONDS;
+    }
+
+    _matchFastMoneyAnswerIdx(answers, rawInput) {
+      if (!Array.isArray(answers) || answers.length === 0) return -1;
+      const typed = String(rawInput || "").trim();
+      if (!typed) return -1;
+      const bank = window.SeenJeemFamilyFeudBank;
+      if (bank && typeof bank.matchAnswer === "function") {
+        return bank.matchAnswer(answers, typed);
+      }
+      const qNorm = normalizeAr(typed);
+      if (!qNorm) return -1;
+      return answers.findIndex((a) => {
+        const pool = [a.text, ...(Array.isArray(a.aliases) ? a.aliases : [])];
+        return pool.some((c) => {
+          const cn = normalizeAr(c);
+          return cn && (cn === qNorm || (qNorm.length >= 3 && (cn.includes(qNorm) || qNorm.includes(cn))));
+        });
+      });
+    }
+
     /* =========================================================
        بناء الحالة العامة (غير المسربة) + الحالة الخاصة بالمقدم
        ========================================================= */
@@ -292,19 +321,19 @@
       const isReveal = fm.subPhase === "reveal";
 
       const p1Public = fm.p1Answers.map((a, idx) => {
-        const revealed = isReveal ? idx < fm.revealStep : fm.subPhase === "p1";
+        const revealed = isReveal && idx < fm.revealStep;
         return {
-          text: hideP1 ? null : revealed ? a.text : null,
-          points: hideP1 ? null : revealed ? a.points : null,
+          text: isReveal ? (revealed ? a.text : null) : hideP1 ? null : a.text || null,
+          points: revealed ? a.points : null,
           filled: Boolean(a.text),
-          revealed: Boolean(!hideP1 && revealed)
+          revealed: Boolean(revealed)
         };
       });
 
       const p2Public = fm.p2Answers.map((a, idx) => {
-        const revealed = isReveal ? idx + 5 < fm.revealStep : fm.subPhase === "p2";
+        const revealed = isReveal && idx + 5 < fm.revealStep;
         return {
-          text: revealed ? a.text : null,
+          text: isReveal ? (revealed ? a.text : null) : fm.subPhase === "p2" ? a.text || null : null,
           points: revealed ? a.points : null,
           filled: Boolean(a.text),
           revealed: Boolean(revealed)
@@ -319,8 +348,6 @@
         p2Public.forEach((a) => {
           if (a.revealed && Number.isFinite(a.points)) visibleTotal += Number(a.points);
         });
-      } else if (fm.subPhase === "p1") {
-        visibleTotal = fm.p1Answers.reduce((s, a) => s + (Number(a.points) || 0), 0);
       }
 
       return {
@@ -328,6 +355,7 @@
         teamName: this.config.teamNames[fm.teamIdx] || "الفريق الفائز",
         subPhase: fm.subPhase, // "p1" | "p2" | "reveal"
         timeLeft: fm.timeLeft,
+        durationSeconds: this._getFastMoneyDuration(fm.subPhase),
         timerRunning: fm.timerRunning,
         activeQIdx: fm.activeQIdx,
         revealStep: fm.revealStep,
@@ -413,6 +441,7 @@
               subPhase: fm.subPhase,
               activeQIdx: fm.activeQIdx,
               timeLeft: fm.timeLeft,
+              durationSeconds: this._getFastMoneyDuration(fm.subPhase),
               timerRunning: fm.timerRunning,
               revealStep: fm.revealStep,
               questions: fm.questions,
@@ -461,6 +490,7 @@
         return;
       }
 
+      this.config.hostMode = true;
       this.room.feedbackKind = "info";
       this.room.feedback = "⏳ جاري إنشاء الغرفة وتوليد رمزي QR (للاعبين وللمقدم)...";
       this._render();
@@ -596,6 +626,9 @@
           break;
         case "FM_SET_ACTIVE_Q":
           this.setFastMoneyActiveQ(Number(p.qIdx));
+          break;
+        case "FM_PASS_QUESTION":
+          this.passFastMoneyQuestion();
           break;
         case "FM_SET_ANSWER":
           this.setFastMoneyAnswer(Number(p.playerIdx), Number(p.qIdx), String(p.text || ""), Number(p.points) || 0);
@@ -737,7 +770,12 @@
       }
 
       this._stopFastMoneyTimer();
+      this._hideHostPeek();
       this.fastMoney = null;
+      this._fmShowHostOptions = false;
+      if (!this.room.active) {
+        this.showSmartMatcher = true;
+      }
       this.deck = deck;
       this.scores = [0, 0];
       this.roundIndex = 0;
@@ -745,7 +783,7 @@
       if (typeof window.trackEvent === "function") {
         window.trackEvent("game_start", {
           game_name: "تحدي الجمهور",
-          players_count: Array.isArray(this.teamNames) ? this.teamNames.length : 2
+          players_count: Array.isArray(this.config.teamNames) ? this.config.teamNames.length : 2
         });
       }
       await this._loadRound(0);
@@ -905,10 +943,21 @@
           this.phase = "play_or_pass";
           this._toast(`🏆 «${this.config.teamNames[fo.firstTeamIdx]}» فاز بالمواجهة!`, "success");
         } else {
-          // كلا الفريقين أخطآ -> إعادة فتح المواجهة
-          this._toast("❌ أخطأ الفريقان! جربوا مرة أخرى أو اختر الفريق يدوياً.", "warning");
+          // كلا الفريقين أخطآ -> إعادة فتح الجرس والمواجهة تلقائياً دون تعليق
           fo.firstPoints = null;
           fo.secondPoints = null;
+          fo.firstTeamIdx = null;
+          fo.secondTeamIdx = null;
+          fo.winnerTeamIdx = null;
+          fo.awaitingCounter = false;
+          this.round.buzzWinner = null;
+          this.round.roundKey = `r${this.roundIndex + 1}_${Date.now().toString(36)}`;
+          this.round.buzzOpenedAt = Date.now();
+          this._lastHandledBuzzTs = 0;
+          if (this.room.active && window.SeenJeemFamilyFeudSync) {
+            Promise.resolve(window.SeenJeemFamilyFeudSync.clearBuzzerWinner()).catch(() => {});
+          }
+          this._toast("❌ أخطأ الفريقان! تمت إعادة فتح الجرس تلقائياً لمحاولة جديدة.", "warning");
         }
       }
 
@@ -951,13 +1000,19 @@
       if (!this.round) return;
       if (this.phase === "faceoff") {
         const fo = this.round.faceOff;
+        if (!this.round.buzzWinner && fo.firstTeamIdx === null) {
+          this._toast("🔔 اضغط جرس أحد الفريقين أو اختر الفريق البادئ أولاً", "warning");
+          return;
+        }
         const activeFaceTeam = fo.awaitingCounter
           ? fo.secondTeamIdx !== null
             ? fo.secondTeamIdx
-            : 1
+            : fo.firstTeamIdx === 0
+              ? 1
+              : 0
           : this.round.buzzWinner
             ? this.round.buzzWinner.teamIdx
-            : 0;
+            : fo.firstTeamIdx;
         this.recordFaceOffAnswer(activeFaceTeam, answerIdx);
         return;
       }
@@ -1140,12 +1195,14 @@
       qs.forEach((q) => bank && bank.markFastMoneyPlayed && bank.markFastMoneyPlayed(q.id));
 
       this._stopFastMoneyTimer();
+      this._hideHostPeek();
+      this._fmShowHostOptions = false;
       const winningTeamIdx = this.scores[0] >= this.scores[1] ? 0 : 1;
 
       this.fastMoney = {
         teamIdx: winningTeamIdx,
         subPhase: "p1", // "p1" | "p2" | "reveal"
-        timeLeft: FAST_MONEY_SECONDS,
+        timeLeft: FAST_MONEY_P1_SECONDS,
         timerRunning: false,
         activeQIdx: 0,
         revealStep: 0, // 0..10
@@ -1172,7 +1229,8 @@
     startFastMoneyTimer() {
       if (!this.fastMoney || this.fastMoney.subPhase === "reveal") return;
       if (this.fastMoney.timerRunning) return;
-      if (this.fastMoney.timeLeft <= 0) this.fastMoney.timeLeft = FAST_MONEY_SECONDS;
+      const duration = this._getFastMoneyDuration(this.fastMoney.subPhase);
+      if (this.fastMoney.timeLeft <= 0) this.fastMoney.timeLeft = duration;
       this.fastMoney.timerRunning = true;
       this._playSfx("playTileOpen");
       this._syncPublicState();
@@ -1187,9 +1245,10 @@
         if (this.fastMoney.timeLeft > 0 && this.fastMoney.timeLeft <= 5) {
           this._playSfx("playFastMoneyTick", this.fastMoney.timeLeft);
         } else if (this.fastMoney.timeLeft === 0) {
+          const curDur = this._getFastMoneyDuration(this.fastMoney.subPhase);
           this._stopFastMoneyTimer();
           this._playSfx("playTimeUp");
-          this._toast("⏰ انتهى وقت الـ 25 ثانية!", "warning");
+          this._toast(`⏰ انتهى وقت الـ ${curDur} ثانية!`, "warning");
         }
         this._syncPublicState();
         this._updateFastMoneyTimerDom();
@@ -1215,10 +1274,50 @@
     resetFastMoneyTimer() {
       this._stopFastMoneyTimer();
       if (this.fastMoney) {
-        this.fastMoney.timeLeft = FAST_MONEY_SECONDS;
+        this.fastMoney.timeLeft = this._getFastMoneyDuration(this.fastMoney.subPhase);
       }
       this._syncPublicState();
       this._render();
+    }
+
+    passFastMoneyQuestion() {
+      if (!this.fastMoney || (this.fastMoney.subPhase !== "p1" && this.fastMoney.subPhase !== "p2")) return;
+      const total = this.fastMoney.questions.length;
+      if (!total) return;
+      const arr = this.fastMoney.subPhase === "p2" ? this.fastMoney.p2Answers : this.fastMoney.p1Answers;
+      const start = this.fastMoney.activeQIdx;
+      let nextIdx = -1;
+      for (let step = 1; step < total; step++) {
+        const cand = (start + step) % total;
+        if (!arr[cand] || !arr[cand].text) {
+          nextIdx = cand;
+          break;
+        }
+      }
+      if (nextIdx >= 0) {
+        this.fastMoney.activeQIdx = nextIdx;
+        this._playSfx("playTileOpen");
+        this._syncPublicState();
+        this._render();
+      } else {
+        const curEmpty = !arr[start] || !arr[start].text;
+        this._toast(
+          curEmpty ? "ℹ️ هذا هو السؤال الوحيد المتبقي بدون إجابة!" : "✅ تم تسجيل إجابات جميع الأسئلة الخمسة!",
+          "info"
+        );
+      }
+    }
+
+    submitFastMoneySmartAnswer(rawInput) {
+      if (!this.fastMoney || (this.fastMoney.subPhase !== "p1" && this.fastMoney.subPhase !== "p2")) return;
+      const typed = String(rawInput || "").trim();
+      if (!typed) return;
+      const activeQ = this.fastMoney.questions[this.fastMoney.activeQIdx];
+      if (!activeQ) return;
+      const activePlayerIdx = this.fastMoney.subPhase === "p2" ? 1 : 0;
+      const matchIdx = this._matchFastMoneyAnswerIdx(activeQ.answers || [], typed);
+      const pts = matchIdx >= 0 && activeQ.answers[matchIdx] ? Number(activeQ.answers[matchIdx].points) || 0 : 0;
+      this.setFastMoneyAnswer(activePlayerIdx, this.fastMoney.activeQIdx, typed, pts);
     }
 
     setFastMoneyActiveQ(qIdx) {
@@ -1236,10 +1335,23 @@
       const cleanText = String(text || "").trim().slice(0, 60);
       const cleanPts = Math.max(0, Math.min(100, Math.round(Number(points) || 0)));
 
-      // كشف تلقائي للتكرار عند اللاعب الثاني
+      // كشف تلقائي للتكرار عند اللاعب الثاني (بما في ذلك المرادفات المطابقة لنفس الإجابة)
       if (pIdx === 1 && cleanText) {
-        const p1Norm = normalizeAr(this.fastMoney.p1Answers[idx] && this.fastMoney.p1Answers[idx].text);
-        if (p1Norm && p1Norm === normalizeAr(cleanText)) {
+        const p1Text = (this.fastMoney.p1Answers[idx] && this.fastMoney.p1Answers[idx].text) || "";
+        const p1Norm = normalizeAr(p1Text);
+        const curNorm = normalizeAr(cleanText);
+        let isDup = Boolean(p1Norm && p1Norm === curNorm);
+        if (!isDup && p1Text) {
+          const activeQ = this.fastMoney.questions[idx];
+          if (activeQ && Array.isArray(activeQ.answers)) {
+            const p1Match = this._matchFastMoneyAnswerIdx(activeQ.answers, p1Text);
+            const curMatch = this._matchFastMoneyAnswerIdx(activeQ.answers, cleanText);
+            if (p1Match >= 0 && p1Match === curMatch) {
+              isDup = true;
+            }
+          }
+        }
+        if (isDup) {
           this.triggerFastMoneyDuplicate();
           return;
         }
@@ -1249,9 +1361,16 @@
       arr[idx] = { text: cleanText, points: cleanPts };
       this._playSfx("playTileOpen");
 
-      // التقدم التلقائي للسؤال التالي لتسريع إدخال المقدم
-      if (cleanText && idx < 4 && this.fastMoney.activeQIdx === idx) {
-        this.fastMoney.activeQIdx = idx + 1;
+      // التقدم التلقائي الدائري للسؤال التالي غير المُجاب لتسريع إدخال المقدم ودعم التخطي (Pass)
+      if (cleanText && this.fastMoney.activeQIdx === idx) {
+        const total = this.fastMoney.questions.length || 5;
+        for (let step = 1; step < total; step++) {
+          const cand = (idx + step) % total;
+          if (!arr[cand] || !arr[cand].text) {
+            this.fastMoney.activeQIdx = cand;
+            break;
+          }
+        }
       }
 
       this._syncPublicState();
@@ -1276,11 +1395,12 @@
     switchFastMoneyToPlayer2() {
       if (!this.fastMoney) return;
       this._stopFastMoneyTimer();
+      this._fmShowHostOptions = false;
       this.fastMoney.subPhase = "p2";
-      this.fastMoney.timeLeft = FAST_MONEY_SECONDS;
+      this.fastMoney.timeLeft = FAST_MONEY_P2_SECONDS;
       this.fastMoney.activeQIdx = 0;
       this._playSfx("playReveal");
-      this._toast("🙈 تم إخفاء إجابات اللاعب الأول! دور اللاعب الثاني (25 ثانية).", "info");
+      this._toast(`🙈 تم إخفاء إجابات اللاعب الأول! دور اللاعب الثاني (${FAST_MONEY_P2_SECONDS} ثانية).`, "info");
       this._syncPublicState();
       this._render();
     }
@@ -1399,6 +1519,7 @@
        ========================================================= */
     _render() {
       if (!this.bodyEl) return;
+      this._hideHostPeek();
 
       if (this.phase === "setup") {
         this.bodyEl.innerHTML = this._renderSetupHtml();
@@ -1659,14 +1780,14 @@
       return `
         <div class="ff-setup-wrap">
           <div class="bs-mode-switch ff-entry-tabs" role="tablist" aria-label="طريقة لعب تحدي الجمهور">
+            <button type="button" class="bs-mode-tab${this.entryTab === "local" ? " active" : ""}" data-ff-tab="local">
+              🖥️ جهاز واحد (A / L)
+            </button>
             <button type="button" class="bs-mode-tab${this.entryTab === "host" ? " active" : ""}" data-ff-tab="host">
               🎬 إنشاء غرفة / وضع المقدم
             </button>
             <button type="button" class="bs-mode-tab${this.entryTab === "join" ? " active" : ""}" data-ff-tab="join">
               📱 انضمام لغرفة (لاعب / مقدم)
-            </button>
-            <button type="button" class="bs-mode-tab${this.entryTab === "local" ? " active" : ""}" data-ff-tab="local">
-              🖥️ جهاز واحد (A / L)
             </button>
           </div>
           ${tabBodyHtml}
@@ -1850,6 +1971,12 @@
 
     _matchAndRevealSmartAnswer(rawInput) {
       if (!this.round || !Array.isArray(this.round.answers)) return;
+      if (this.phase === "faceoff" && !this.round.buzzWinner && this.round.faceOff.firstTeamIdx === null) {
+        this._matcherFeedback = { kind: "info", text: "🔔 اضغط جرس أحد الفريقين أو اختر الفريق البادئ أولاً" };
+        this._toast("🔔 اضغط جرس أحد الفريقين أو اختر الفريق البادئ أولاً", "warning");
+        this._render();
+        return;
+      }
       const typed = String(rawInput || "").trim();
       if (!typed) {
         this._matcherFeedback = { kind: "info", text: "⌨️ اكتب إجابة اللاعب للبحث عنها على اللوحة." };
@@ -1936,6 +2063,112 @@
       `;
     }
 
+    _renderHoldToPeekBtnHtml() {
+      if (this.room.active || this._isDisplayOnlyMode() || !this.round) return "";
+      if (this.phase !== "faceoff" && this.phase !== "board" && this.phase !== "steal") return "";
+      const hasUnrevealed = this.round.answers.some((a) => !a.revealed);
+      if (!hasUnrevealed) return "";
+      return `
+        <button
+          type="button"
+          id="ff-btn-hold-peek"
+          class="btn btn-secondary btn-sm ff-hold-peek-btn"
+          aria-label="كشف سري للمقدم بالضغط المطول"
+        >
+          👁️ كشف سري للمقدم (اضغط مطولاً)
+        </button>
+      `;
+    }
+
+    _showHostPeek() {
+      if (this.room.active || this._isDisplayOnlyMode() || !this.round) return;
+      if (this._peekActive) return;
+      this._peekActive = true;
+
+      const stage = document.getElementById("ff-studio-stage");
+      if (!stage) return;
+
+      const existing = document.getElementById("ff-host-peek-overlay");
+      if (existing) existing.remove();
+
+      const r = this.round;
+      const remaining = r.answers
+        .map((a, idx) => ({ ...a, rank: idx + 1 }))
+        .filter((a) => !a.revealed);
+
+      const overlay = document.createElement("div");
+      overlay.id = "ff-host-peek-overlay";
+      overlay.className = "ff-peek-overlay";
+      overlay.setAttribute("role", "status");
+      overlay.setAttribute("aria-live", "polite");
+      overlay.innerHTML = `
+        <div class="ff-peek-card">
+          <div class="ff-peek-head">
+            <strong>👁️ كشف سري للمقدم — الإجابات المتبقية (${remaining.length})</strong>
+            <span>اترك الزر للإخفاء الفوري</span>
+          </div>
+          <div class="ff-peek-list">
+            ${
+              remaining.length === 0
+                ? `<div class="ff-peek-empty">تم كشف جميع الإجابات!</div>`
+                : remaining
+                    .map((a) => {
+                      const aliasesStr =
+                        Array.isArray(a.aliases) && a.aliases.length > 0
+                          ? `<div class="ff-peek-aliases">مرادفات: ${escapeHtml(a.aliases.join("، "))}</div>`
+                          : "";
+                      return `
+                        <div class="ff-peek-item">
+                          <span class="ff-peek-rank">#${a.rank}</span>
+                          <div class="ff-peek-body">
+                            <strong>${escapeHtml(a.text)}</strong>
+                            ${aliasesStr}
+                          </div>
+                          <span class="ff-peek-pts">${a.points * r.multiplier}</span>
+                        </div>
+                      `;
+                    })
+                    .join("")
+            }
+          </div>
+        </div>
+      `;
+      stage.appendChild(overlay);
+
+      const onGlobalRelease = () => this._hideHostPeek();
+      window.addEventListener("pointerup", onGlobalRelease);
+      window.addEventListener("pointercancel", onGlobalRelease);
+      window.addEventListener("blur", onGlobalRelease);
+      this._peekGlobalCleanup = () => {
+        window.removeEventListener("pointerup", onGlobalRelease);
+        window.removeEventListener("pointercancel", onGlobalRelease);
+        window.removeEventListener("blur", onGlobalRelease);
+      };
+    }
+
+    _hideHostPeek() {
+      this._peekActive = false;
+      if (typeof this._peekGlobalCleanup === "function") {
+        this._peekGlobalCleanup();
+        this._peekGlobalCleanup = null;
+      }
+      const existing = document.getElementById("ff-host-peek-overlay");
+      if (existing) existing.remove();
+    }
+
+    _bindHoldToPeekEvents() {
+      const peekBtn = document.getElementById("ff-btn-hold-peek");
+      if (!peekBtn) return;
+      peekBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        this._showHostPeek();
+      });
+      peekBtn.addEventListener("pointerup", () => this._hideHostPeek());
+      peekBtn.addEventListener("pointerleave", () => this._hideHostPeek());
+      peekBtn.addEventListener("pointercancel", () => this._hideHostPeek());
+      peekBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+
     _bindSmartMatcherEvents() {
       const toggleBtn = document.getElementById("ff-btn-toggle-matcher");
       if (toggleBtn) {
@@ -2019,7 +2252,7 @@
       const winnerTeamIdx = fo.winnerTeamIdx !== null ? fo.winnerTeamIdx : bw ? bw.teamIdx : 0;
 
       const boardPreviewHtml = `
-        <div class="ff-answers-grid ff-faceoff-board-grid">
+        <div class="ff-answers-grid ff-faceoff-board-grid is-compact">
           ${r.answers
             .map((ans, idx) => {
               const ptsShown = ans.points * r.multiplier;
@@ -2141,9 +2374,10 @@
                            <button type="button" class="btn btn-amber btn-sm" data-ff-sim-buzz="1">🔔 جرس ${escapeHtml(this.config.teamNames[1])} (L)</button>`
                     }
                   </div>
-                  <div class="ff-manual-team-pick">
+                    <div class="ff-manual-team-pick">
                     <button type="button" class="btn btn-secondary btn-xs" data-ff-pick-team="0">🔵 بدء مباشر: ${escapeHtml(this.config.teamNames[0])}</button>
                     <button type="button" class="btn btn-secondary btn-xs" data-ff-pick-team="1">🟠 بدء مباشر: ${escapeHtml(this.config.teamNames[1])}</button>
+                    ${this._renderHoldToPeekBtnHtml()}
                   </div>
                 `
                 : `<p class="ff-local-hint">🎛️ الشاشة في وضع العرض للتلفزيون — المقدم يتحكم بالكشف و Play/Pass من هاتفه.</p>`
@@ -2159,6 +2393,7 @@
 
     _bindFaceOffEvents() {
       this._bindSmartMatcherEvents();
+      this._bindHoldToPeekEvents();
       const playBtn = document.getElementById("ff-btn-choose-play");
       const passBtn = document.getElementById("ff-btn-choose-pass");
       if (playBtn) playBtn.addEventListener("click", () => this.choosePlayOrPass("play"));
@@ -2245,6 +2480,72 @@
             </div>`
           : "";
 
+      const isRoundEnd = this.phase === "round_end";
+      const nextRoundLabel = isLastRound
+        ? this.config.enableFastMoney
+          ? "⚡ الجولة السريعة (Fast Money) ←"
+          : "🏆 إعلان البطل ←"
+        : "➡️ الجولة التالية ←";
+
+      let hostControlsHtml = "";
+      if (!isDisplayOnly) {
+        if (isRoundEnd) {
+          hostControlsHtml = `
+            <div class="ff-host-controls is-round-end">
+              ${
+                unrevealedCount > 0
+                  ? `<button type="button" id="ff-btn-reveal-rest" class="btn btn-secondary btn-lg">👁️ كشف الإجابات المتبقية (${unrevealedCount})</button>`
+                  : ""
+              }
+              <button type="button" id="ff-btn-next-round" class="btn btn-primary btn-lg">${nextRoundLabel}</button>
+            </div>
+          `;
+        } else if (isSteal) {
+          hostControlsHtml = `
+            <div class="ff-host-controls is-contextual">
+              <div class="ff-primary-controls-row">
+                <button type="button" id="ff-btn-strike" class="btn btn-danger btn-lg ff-strike-btn" ${isAwarded ? "disabled" : ""}>
+                  ❌ فشلت السرقة (منح النقاط للفريق الأصلي)
+                </button>
+                ${this._renderHoldToPeekBtnHtml()}
+              </div>
+              <details class="ff-more-controls">
+                <summary>⚙️ خيارات إضافية للمقدم</summary>
+                <div class="ff-more-controls-grid">
+                  <button type="button" id="ff-btn-award-0" class="btn btn-primary btn-sm" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(this.config.teamNames[0])}</button>
+                  <button type="button" id="ff-btn-award-1" class="btn btn-amber btn-sm" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(this.config.teamNames[1])}</button>
+                  <button type="button" id="ff-btn-reveal-rest" class="btn btn-secondary btn-sm" ${unrevealedCount === 0 ? "disabled" : ""}>👁️ كشف الباقي (${unrevealedCount})</button>
+                  <button type="button" id="ff-btn-next-round" class="btn btn-gold-outline btn-sm">➡️ تخطي للجولة التالية</button>
+                </div>
+              </details>
+            </div>
+          `;
+        } else {
+          hostControlsHtml = `
+            <div class="ff-host-controls is-contextual">
+              <div class="ff-primary-controls-row">
+                <button type="button" id="ff-btn-strike" class="btn btn-danger btn-lg ff-strike-btn" ${isAwarded ? "disabled" : ""}>
+                  ❌ خطأ (X) (${r.strikes}/3)
+                </button>
+                ${this._renderHoldToPeekBtnHtml()}
+              </div>
+              <details class="ff-more-controls">
+                <summary>⚙️ خيارات إضافية للمقدم</summary>
+                <div class="ff-more-controls-grid">
+                  <button type="button" id="ff-btn-steal-now" class="btn btn-amber btn-sm">⚡ تفعيل السرقة يدوياً</button>
+                  <button type="button" id="ff-btn-award-0" class="btn btn-primary btn-sm" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(this.config.teamNames[0])}</button>
+                  <button type="button" id="ff-btn-award-1" class="btn btn-amber btn-sm" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(this.config.teamNames[1])}</button>
+                  <button type="button" id="ff-btn-reveal-rest" class="btn btn-secondary btn-sm" ${unrevealedCount === 0 ? "disabled" : ""}>👁️ كشف الباقي (${unrevealedCount})</button>
+                  <button type="button" id="ff-btn-next-round" class="btn btn-gold-outline btn-sm">➡️ تخطي للجولة التالية</button>
+                </div>
+              </details>
+            </div>
+          `;
+        }
+      } else {
+        hostControlsHtml = `<div class="ff-display-only-footer">🎛️ وضع العرض الكامل (Host Mode) — المقدم يتحكم باللوحة لحظياً من هاتفه</div>`;
+      }
+
       return `
         <div id="ff-studio-stage" class="ff-studio-stage${this._shakingBoard ? " is-shaking" : ""}${isSteal ? " is-steal-mode" : ""}">
           ${bigStrikeOverlay}
@@ -2270,40 +2571,14 @@
 
           <div class="ff-answers-grid">${cardsHtml}</div>
 
-          ${
-            !isDisplayOnly
-              ? `
-                <div class="ff-host-controls">
-                  <button type="button" id="ff-btn-strike" class="btn btn-danger ff-strike-btn" ${isAwarded ? "disabled" : ""}>
-                    ❌ خطأ (X) (${r.strikes}/3)
-                  </button>
-                  ${
-                    this.phase === "board"
-                      ? `<button type="button" id="ff-btn-steal-now" class="btn btn-amber btn-sm">⚡ تفعيل السرقة (Steal)</button>`
-                      : ""
-                  }
-                  <button type="button" id="ff-btn-award-0" class="btn btn-primary btn-sm" ${isAwarded ? "disabled" : ""}>
-                    🏆 منح النقاط لـ ${escapeHtml(this.config.teamNames[0])}
-                  </button>
-                  <button type="button" id="ff-btn-award-1" class="btn btn-amber btn-sm" ${isAwarded ? "disabled" : ""}>
-                    🏆 منح النقاط لـ ${escapeHtml(this.config.teamNames[1])}
-                  </button>
-                  <button type="button" id="ff-btn-reveal-rest" class="btn btn-secondary btn-sm" ${unrevealedCount === 0 ? "disabled" : ""}>
-                    👁️ كشف الباقي (${unrevealedCount})
-                  </button>
-                  <button type="button" id="ff-btn-next-round" class="btn btn-gold-outline btn-sm">
-                    ${isLastRound ? (this.config.enableFastMoney ? "⚡ الجولة السريعة (Fast Money) ←" : "🏆 إعلان البطل ←") : "➡️ الجولة التالية ←"}
-                  </button>
-                </div>
-              `
-              : `<div class="ff-display-only-footer">🎛️ وضع العرض الكامل (Host Mode) — المقدم يتحكم باللوحة لحظياً من هاتفه</div>`
-          }
+          ${hostControlsHtml}
         </div>
       `;
     }
 
     _bindBoardEvents() {
       this._bindSmartMatcherEvents();
+      this._bindHoldToPeekEvents();
       this.bodyEl.querySelectorAll("[data-ff-answer-idx]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (this._isDisplayOnlyMode()) return;
@@ -2333,7 +2608,9 @@
       const isDisplayOnly = this._isDisplayOnlyMode();
       const pubFm = this._buildPublicFastMoneyState();
       const teamName = this.config.teamNames[fm.teamIdx] || "الفريق الفائز";
-      const pct = Math.min(100, Math.round((pubFm.visibleTotal / FAST_MONEY_TARGET) * 100));
+      const isReveal = fm.subPhase === "reveal";
+      const fmSecs = this._getFastMoneyDuration(fm.subPhase);
+      const pct = isReveal ? Math.min(100, Math.round((pubFm.visibleTotal / FAST_MONEY_TARGET) * 100)) : 0;
 
       const dupOverlay = this._showingDuplicateAlert
         ? `<div id="ff-duplicate-overlay" class="ff-strike-overlay is-duplicate" aria-live="assertive">
@@ -2343,25 +2620,41 @@
 
       const phaseBadge =
         fm.subPhase === "p1"
-          ? "⚡ الجولة السريعة — دور اللاعب الأول (25 ثانية)"
+          ? `⚡ الجولة السريعة — دور اللاعب الأول (${FAST_MONEY_P1_SECONDS} ثانية)`
           : fm.subPhase === "p2"
-            ? "🙈 الجولة السريعة — دور اللاعب الثاني (إجابات الأول مخفية!)"
+            ? `🙈 الجولة السريعة — دور اللاعب الثاني (${FAST_MONEY_P2_SECONDS} ثانية • إجابات الأول مخفية!)`
             : "🎉 الكشف الحماسي لنقاط الجولة السريعة!";
 
       const rowsHtml = fm.questions
         .map((q, idx) => {
           const a1 = pubFm.p1Answers[idx];
           const a2 = pubFm.p2Answers[idx];
-          const isActive = fm.subPhase !== "reveal" && fm.activeQIdx === idx;
+          const isActive = !isReveal && fm.activeQIdx === idx;
+          const p1TextShown = isReveal
+            ? a1.revealed
+              ? escapeHtml(a1.text || "—")
+              : "••••••"
+            : fm.subPhase === "p2"
+              ? "🙈 مخفية"
+              : a1.filled
+                ? escapeHtml(a1.text || "✓ مسجّلة")
+                : "••••••";
+          const p2TextShown = isReveal
+            ? a2.revealed
+              ? escapeHtml(a2.text || "—")
+              : "••••••"
+            : fm.subPhase === "p2" && a2.filled
+              ? escapeHtml(a2.text || "✓ مسجّلة")
+              : "••••••";
           return `
             <div class="ff-fm-board-row${isActive ? " is-active-row" : ""}" data-ff-fm-row="${idx}">
-              <div class="ff-fm-cell is-p1${a1.revealed ? " is-shown" : ""}">
-                <span class="ff-fm-ans-text">${a1.revealed ? escapeHtml(a1.text || "—") : fm.subPhase === "p2" ? "🙈 مخفية" : "••••••"}</span>
+              <div class="ff-fm-cell is-p1${a1.revealed ? " is-shown" : a1.filled && fm.subPhase === "p1" ? " is-filled" : ""}">
+                <span class="ff-fm-ans-text">${p1TextShown}</span>
                 <strong class="ff-fm-ans-pts">${a1.revealed ? a1.points : "—"}</strong>
               </div>
               <div class="ff-fm-q-num" title="${escapeHtml(q.question)}">#${idx + 1}</div>
-              <div class="ff-fm-cell is-p2${a2.revealed ? " is-shown" : ""}">
-                <span class="ff-fm-ans-text">${a2.revealed ? escapeHtml(a2.text || "—") : "••••••"}</span>
+              <div class="ff-fm-cell is-p2${a2.revealed ? " is-shown" : a2.filled && fm.subPhase === "p2" ? " is-filled" : ""}">
+                <span class="ff-fm-ans-text">${p2TextShown}</span>
                 <strong class="ff-fm-ans-pts">${a2.revealed ? a2.points : "—"}</strong>
               </div>
             </div>
@@ -2373,43 +2666,66 @@
       const activePlayerIdx = fm.subPhase === "p2" ? 1 : 0;
       const currentEntry = (activePlayerIdx === 0 ? fm.p1Answers : fm.p2Answers)[fm.activeQIdx] || { text: "", points: 0 };
 
+      const hostOptionsHtml = this._fmShowHostOptions
+        ? `
+          <div class="ff-fm-host-secret-drawer">
+            <div class="ff-fm-quick-chips">
+              ${activeQ.answers
+                .map(
+                  (a) =>
+                    `<button type="button" class="quick-filter-chip ff-fm-ans-chip" data-ff-fm-pick-text="${escapeHtml(a.text)}" data-ff-fm-pick-pts="${a.points}">${escapeHtml(a.text)} <strong>(${a.points})</strong></button>`
+                )
+                .join("")}
+            </div>
+            <div class="ff-fm-manual-entry">
+              <input type="text" id="ff-fm-custom-text" class="text-input" placeholder="إجابة مخصصة..." value="${escapeHtml(currentEntry.text)}" maxlength="60" />
+              <input type="number" id="ff-fm-custom-pts" class="text-input ff-fm-pts-inp" min="0" max="100" value="${currentEntry.points}" placeholder="النقاط" />
+              <button type="button" id="ff-fm-save-custom" class="btn btn-primary btn-sm">✓ حفظ يدوي</button>
+            </div>
+          </div>
+        `
+        : "";
+
       const hostControlsHtml = !isDisplayOnly
-        ? fm.subPhase !== "reveal"
+        ? !isReveal
           ? `
             <div class="ff-fm-host-panel">
               <div class="ff-fm-q-preview">
                 <span class="ff-fm-q-tag">السؤال ${fm.activeQIdx + 1} / 5</span>
                 <strong>${escapeHtml(activeQ.question)}</strong>
               </div>
-              <div class="ff-fm-quick-chips">
-                ${activeQ.answers
-                  .map(
-                    (a) =>
-                      `<button type="button" class="quick-filter-chip ff-fm-ans-chip" data-ff-fm-pick-text="${escapeHtml(a.text)}" data-ff-fm-pick-pts="${a.points}">${escapeHtml(a.text)} <strong>(${a.points})</strong></button>`
-                  )
-                  .join("")}
-              </div>
-              <div class="ff-fm-manual-entry">
-                <input type="text" id="ff-fm-custom-text" class="text-input" placeholder="أو اكتب إجابة اللاعب..." value="${escapeHtml(currentEntry.text)}" maxlength="60" />
-                <input type="number" id="ff-fm-custom-pts" class="text-input ff-fm-pts-inp" min="0" max="100" value="${currentEntry.points}" placeholder="النقاط" />
-                <button type="button" id="ff-fm-save-custom" class="btn btn-primary btn-sm">✓ حفظ الإجابة</button>
+              <div class="ff-fm-smart-bar">
+                <input
+                  type="text"
+                  id="ff-fm-smart-input"
+                  class="text-input ff-fm-smart-input"
+                  placeholder="اكتب إجابة اللاعب واضغط Enter..."
+                  autocomplete="off"
+                  maxlength="60"
+                />
+                <button type="button" id="ff-fm-smart-submit" class="btn btn-primary btn-sm">✓ تسجيل</button>
+                <button type="button" id="ff-fm-btn-pass" class="btn btn-secondary btn-sm">⏭️ تخطي (Pass)</button>
               </div>
               <div class="ff-fm-action-bar">
                 <button type="button" id="ff-fm-timer-toggle" class="btn ${fm.timerRunning ? "btn-amber" : "btn-primary"} btn-sm">
-                  ${fm.timerRunning ? "⏸️ إيقاف المؤقت" : "▶️ بدء 25 ثانية"}
+                  ${fm.timerRunning ? "⏸️ إيقاف المؤقت" : `▶️ بدء ${fmSecs} ثانية`}
                 </button>
-                <button type="button" id="ff-fm-timer-reset" class="btn btn-secondary btn-xs">🔄 25ث</button>
+                <button type="button" id="ff-fm-timer-reset" class="btn btn-secondary btn-xs">🔄 ${fmSecs}ث</button>
                 ${
                   fm.subPhase === "p2"
                     ? `<button type="button" id="ff-fm-btn-duplicate" class="btn btn-danger btn-sm">🔁 إجابة مكررة (Duplicate)</button>
                        <button type="button" id="ff-fm-btn-go-reveal" class="btn btn-gold-outline btn-sm">🎉 الانتقال للكشف النهائي ←</button>`
                     : `<button type="button" id="ff-fm-btn-switch-p2" class="btn btn-gold-outline btn-sm">🙈 إخفاء والانتقال للاعب الثاني ←</button>`
                 }
+                <button type="button" id="ff-fm-toggle-host-opts" class="btn btn-ghost btn-xs ff-fm-host-opts-toggle">
+                  ${this._fmShowHostOptions ? "🙈 إخفاء خيارات المقدم" : "👁️ إظهار خيارات المقدم"}
+                </button>
               </div>
+              ${hostOptionsHtml}
             </div>
           `
           : `
-            <div class="ff-fm-action-bar" style="justify-content:center;margin-top:14px;">
+            <div class="ff-fm-action-bar" style="justify-content:center;margin-top:12px;">
               ${
                 fm.revealStep < 10
                   ? `<button type="button" id="ff-fm-btn-reveal-next" class="btn btn-primary btn-lg">✨ كشف الإجابة التالية (${fm.revealStep + 1}/10)</button>
@@ -2429,16 +2745,16 @@
               <h2 class="ff-fm-team-heading">🏆 الفريق المتأهل: ${escapeHtml(teamName)}</h2>
             </div>
             ${
-              fm.subPhase !== "reveal"
+              !isReveal
                 ? `<div class="ff-fm-timer-box">
                      <span class="ff-fm-timer-lbl">الوقت</span>
                      <strong id="ff-fm-timer-value" class="ff-fm-timer-val${fm.timeLeft <= 5 ? " is-urgent" : ""}">${fm.timeLeft}</strong>
                    </div>`
                 : ""
             }
-            <div class="ff-fm-total-box${pubFm.visibleTotal >= FAST_MONEY_TARGET ? " is-won" : ""}">
+            <div class="ff-fm-total-box${isReveal && pubFm.visibleTotal >= FAST_MONEY_TARGET ? " is-won" : ""}">
               <span class="ff-fm-timer-lbl">المجموع / ${FAST_MONEY_TARGET}</span>
-              <strong>${pubFm.visibleTotal}</strong>
+              <strong>${isReveal ? pubFm.visibleTotal : "—"}</strong>
             </div>
           </div>
 
@@ -2449,7 +2765,7 @@
           ${
             pubFm.wonGrandPrize
               ? `<div class="ff-awarded-banner ff-grand-win-banner">🎊 مبرووووك! حققتم ${pubFm.visibleTotal} نقطة وفزتم بالجائزة الكبرى في الجولة السريعة! 🏆</div>`
-              : fm.subPhase === "reveal" && fm.revealStep >= 10
+              : isReveal && fm.revealStep >= 10
                 ? `<div class="ff-steal-banner">👏 محاولة رائعة! جمعتم ${pubFm.visibleTotal} من ${FAST_MONEY_TARGET} نقطة!</div>`
                 : ""
           }
@@ -2479,6 +2795,47 @@
       });
 
       const activePlayerIdx = fm.subPhase === "p2" ? 1 : 0;
+
+      const smartInp = document.getElementById("ff-fm-smart-input");
+      const smartSubmit = document.getElementById("ff-fm-smart-submit");
+      const runSmartSubmit = () => {
+        if (!smartInp) return;
+        const val = smartInp.value;
+        if (!val.trim()) {
+          smartInp.focus();
+          return;
+        }
+        this.submitFastMoneySmartAnswer(val);
+        const nextInp = document.getElementById("ff-fm-smart-input");
+        if (nextInp) nextInp.focus();
+      };
+      if (smartSubmit) smartSubmit.addEventListener("click", runSmartSubmit);
+      if (smartInp) {
+        smartInp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            runSmartSubmit();
+          }
+        });
+      }
+
+      const passBtn = document.getElementById("ff-fm-btn-pass");
+      if (passBtn) {
+        passBtn.addEventListener("click", () => {
+          this.passFastMoneyQuestion();
+          const nextInp = document.getElementById("ff-fm-smart-input");
+          if (nextInp) nextInp.focus();
+        });
+      }
+
+      const toggleHostOptsBtn = document.getElementById("ff-fm-toggle-host-opts");
+      if (toggleHostOptsBtn) {
+        toggleHostOptsBtn.addEventListener("click", () => {
+          this._fmShowHostOptions = !this._fmShowHostOptions;
+          this._render();
+        });
+      }
+
       this.bodyEl.querySelectorAll("[data-ff-fm-pick-text]").forEach((btn) => {
         btn.addEventListener("click", () => {
           this.setFastMoneyAnswer(

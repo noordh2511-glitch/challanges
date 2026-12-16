@@ -360,12 +360,13 @@
         `;
       } else if (phase === "fast_money" && pub.fastMoney) {
         const fm = pub.fastMoney;
+        const isReveal = fm.subPhase === "reveal";
         mainBody = `
           <section class="pl-card fp-board-mirror">
             <div class="ff-phase-tag">⚡ الجولة السريعة (Fast Money) • ⏱️ ${fm.timeLeft || 0}ث</div>
             <div class="fp-mini-scores">
               <div class="fp-mini-team is-team-0"><span>الفريق</span><strong>${escapeHtml(fm.teamName || "")}</strong></div>
-              <div class="fp-mini-pot"><span>المجموع / ${fm.target || 200}</span><strong>${fm.visibleTotal || 0}</strong></div>
+              <div class="fp-mini-pot"><span>المجموع / ${fm.target || 200}</span><strong>${isReveal ? fm.visibleTotal || 0 : "—"}</strong></div>
             </div>
             ${fm.duplicateFlash ? `<div class="ff-steal-banner">🔁 إجابة مكررة! غيّر الإجابة فوراً!</div>` : ""}
             <div class="fp-answers-list">
@@ -373,10 +374,22 @@
                 .map((_q, idx) => {
                   const a1 = (fm.p1Answers || [])[idx] || {};
                   const a2 = (fm.p2Answers || [])[idx] || {};
+                  const a1Str = a1.revealed
+                    ? `${escapeHtml(a1.text || "—")} (${a1.points})`
+                    : fm.subPhase === "p2"
+                      ? "🙈 مخفية"
+                      : a1.filled
+                        ? escapeHtml(a1.text || "✓ مسجّلة")
+                        : "••••";
+                  const a2Str = a2.revealed
+                    ? `${escapeHtml(a2.text || "—")} (${a2.points})`
+                    : fm.subPhase === "p2" && a2.filled
+                      ? escapeHtml(a2.text || "✓ مسجّلة")
+                      : "••••";
                   return `
                     <div class="fp-ans-row${a1.revealed || a2.revealed ? " is-revealed" : ""}">
                       <span class="fp-ans-rank">${idx + 1}</span>
-                      <span class="fp-ans-text">${a1.revealed ? `${escapeHtml(a1.text || "—")} (${a1.points})` : "••••"} | ${a2.revealed ? `${escapeHtml(a2.text || "—")} (${a2.points})` : "••••"}</span>
+                      <span class="fp-ans-text">${a1Str} | ${a2Str}</span>
                     </div>
                   `;
                 })
@@ -388,8 +401,19 @@
         const answers = Array.isArray(pub.answers) ? pub.answers : [];
         const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
         const spotTeam = phase === "steal" ? pub.stealTeamIdx : pub.activeTeamIdx;
+        let turnBannerHtml = "";
+        if (phase === "board" && spotTeam === this.teamIdx) {
+          turnBannerHtml = `<div class="fp-turn-banner is-my-turn" role="status">🔦 الدور على فريقك الآن — تشاوروا وجاوبوا!</div>`;
+        } else if (phase === "steal" && pub.stealTeamIdx === this.teamIdx) {
+          turnBannerHtml = `<div class="fp-turn-banner is-steal-turn" role="status">⚡ فرصة السرقة لفريقك الآن!</div>`;
+        } else if (phase === "board" || phase === "steal") {
+          turnBannerHtml = `<div class="fp-turn-banner is-opponent-turn" role="status">👀 دور الفريق الخصم — استعدوا للسرقة</div>`;
+        } else if (phase === "round_end" && pub.awardedToTeam !== null && pub.awardedToTeam !== undefined) {
+          turnBannerHtml = `<div class="fp-turn-banner is-round-end" role="status">🏆 ذهبت نقاط الجولة إلى «${escapeHtml(teamNames[pub.awardedToTeam] || "")}»!</div>`;
+        }
         mainBody = `
           <section class="pl-card fp-board-mirror">
+            ${turnBannerHtml}
             <div class="fp-mini-scores">
               <div class="fp-mini-team is-team-0${spotTeam === 0 ? " is-active" : ""}"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${scores[0]}</strong></div>
               <div class="fp-mini-pot"><span>النقاط</span><strong>${pub.roundPot || 0}</strong></div>

@@ -19353,14 +19353,14 @@ body.quick-player-mode {
   margin-top: 10px;
 }
 
-/* لوحة استوديو المسابقات الرئيسية */
+/* لوحة استوديو المسابقات الرئيسية (مضغوطة — Compact Studio Stage) */
 .ff-studio-stage {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 18px 28px;
-  border-radius: 22px;
+  gap: 10px;
+  padding: 12px 14px 20px;
+  border-radius: 20px;
   background:
     radial-gradient(ellipse at top center, rgba(56, 189, 248, 0.16), transparent 55%),
     radial-gradient(ellipse at bottom center, rgba(245, 158, 11, 0.14), transparent 55%),
@@ -19392,8 +19392,8 @@ body.quick-player-mode {
 
 .ff-scoreboard-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 210px) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 185px) minmax(0, 1fr);
+  gap: 8px;
   align-items: stretch;
 }
 
@@ -19403,11 +19403,12 @@ body.quick-player-mode {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: 16px;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 14px;
   background: rgba(15, 23, 42, 0.8);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
+  min-width: 0;
   transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
@@ -19426,26 +19427,30 @@ body.quick-player-mode {
 }
 
 .ff-team-label {
-  font-size: 0.92rem;
+  font-size: 0.85rem;
   font-weight: 800;
   color: #e2e8f0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ff-team-score {
-  font-size: 2rem;
+  font-size: 1.65rem;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .ff-spot-badge {
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: rgba(251, 191, 36, 0.24);
   border: 1px solid rgba(251, 191, 36, 0.65);
   color: #fde68a;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 900;
 }
 
@@ -19455,26 +19460,26 @@ body.quick-player-mode {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 10px 14px;
-  border-radius: 18px;
+  padding: 7px 12px;
+  border-radius: 14px;
   background: linear-gradient(160deg, rgba(245, 158, 11, 0.28), rgba(15, 23, 42, 0.95));
   border: 2px solid #fbbf24;
   box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
 }
 
 .ff-pot-label {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: #fde68a;
 }
 
 .ff-pot-value {
-  font-size: 2.35rem;
+  font-size: 1.95rem;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
   text-shadow: 0 2px 14px rgba(251, 191, 36, 0.55);
-  line-height: 1.05;
+  line-height: 1.02;
 }
 
 .ff-double-badge {
@@ -19492,33 +19497,33 @@ body.quick-player-mode {
   color: #cbd5e1;
 }
 
-/* مرحلة المواجهة (Face-Off) */
+/* مرحلة المواجهة (Face-Off) — مضغوطة لتظهر الأزرار بدون تمرير */
 .ff-faceoff-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 14px;
-  padding: 18px 14px;
+  gap: 9px;
+  padding: 10px 12px;
 }
 
 .ff-phase-tag {
   display: inline-block;
-  padding: 5px 14px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: rgba(251, 191, 36, 0.18);
   border: 1px solid rgba(251, 191, 36, 0.55);
   color: #fde68a;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 900;
 }
 
 .ff-question-banner {
   margin: 0;
-  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  font-size: clamp(1.1rem, 2vw, 1.58rem);
   font-weight: 900;
   color: #ffffff;
-  line-height: 1.45;
+  line-height: 1.35;
   max-width: 780px;
 }
 
@@ -19526,23 +19531,24 @@ body.quick-player-mode {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 18px 24px;
-  border-radius: 18px;
+  gap: 4px;
+  padding: 10px 18px;
+  border-radius: 16px;
   background: rgba(56, 189, 248, 0.12);
   border: 1.5px dashed rgba(56, 189, 248, 0.55);
+  font-size: 0.86rem;
 }
 
 .ff-buzz-pulse-ring {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: rgba(244, 63, 94, 0.24);
   border: 2px solid #f43f5e;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.9rem;
+  font-size: 1.45rem;
   animation: ffBuzzPulse 1.2s ease-in-out infinite;
 }
 
@@ -19555,30 +19561,30 @@ body.quick-player-mode {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 18px 28px;
-  border-radius: 20px;
+  gap: 3px;
+  padding: 11px 20px;
+  border-radius: 16px;
   border: 2px solid #fbbf24;
   background: linear-gradient(145deg, rgba(245, 158, 11, 0.24), rgba(15, 23, 42, 0.92));
-  box-shadow: 0 0 32px rgba(251, 191, 36, 0.35);
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.32);
 }
 
-.ff-buzz-winner-icon { font-size: 2.2rem; }
-.ff-buzz-winner-eyebrow { font-size: 0.85rem; color: #fde68a; font-weight: 800; }
-.ff-buzz-winner-name { font-size: 1.9rem; font-weight: 900; color: #ffffff; }
-.ff-buzz-winner-team { font-size: 1rem; font-weight: 800; color: #e2e8f0; }
+.ff-buzz-winner-icon { font-size: 1.65rem; }
+.ff-buzz-winner-eyebrow { font-size: 0.8rem; color: #fde68a; font-weight: 800; }
+.ff-buzz-winner-name { font-size: 1.45rem; font-weight: 900; color: #ffffff; }
+.ff-buzz-winner-team { font-size: 0.92rem; font-weight: 800; color: #e2e8f0; }
 
 .ff-faceoff-actions,
 .ff-manual-team-pick {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ff-local-hint {
   color: #cbd5e1;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   margin: 0;
 }
 
@@ -19587,19 +19593,19 @@ body.quick-player-mode {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 16px;
-  border-radius: 15px;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
   background: rgba(2, 6, 23, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .ff-question-text {
   margin: 0;
-  font-size: clamp(1.05rem, 1.7vw, 1.38rem);
+  font-size: clamp(1rem, 1.6vw, 1.28rem);
   font-weight: 900;
   color: #ffffff;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .ff-strikes-strip {
@@ -19658,11 +19664,11 @@ body.quick-player-mode {
   text-align: center;
 }
 
-/* بطاقات الإجابات بحركة 3D Flip — شبكة عمودين منضبطة بدون قص أو فيض أفقي */
+/* بطاقات الإجابات بحركة 3D Flip — شبكة عمودين مضغوطة ومنضبطة بدون قص أو فيض أفقي */
 .ff-answers-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -19673,7 +19679,7 @@ body.quick-player-mode {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  height: 74px;
+  height: 62px;
   padding: 0;
   border: none;
   background: transparent;
@@ -19682,7 +19688,29 @@ body.quick-player-mode {
   font-family: inherit;
   overflow: hidden;
   box-sizing: border-box;
-  border-radius: 15px;
+  border-radius: 14px;
+}
+
+.ff-faceoff-board-grid.is-compact {
+  margin-top: 4px;
+  gap: 6px;
+}
+
+.ff-faceoff-board-grid.is-compact .ff-answer-card {
+  height: 48px;
+  border-radius: 12px;
+}
+
+.ff-faceoff-board-grid.is-compact .ff-rank-badge {
+  width: 28px;
+  height: 28px;
+  font-size: 0.92rem;
+}
+
+.ff-faceoff-board-grid.is-compact .ff-back-pts {
+  min-width: 40px;
+  height: 32px;
+  font-size: 1rem;
 }
 
 .ff-answer-card.is-match-flash .ff-answer-back {
@@ -19733,16 +19761,17 @@ body.quick-player-mode {
 }
 
 .ff-rank-badge {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, #fbbf24, #d97706);
   color: #0b1228;
-  font-size: 1.25rem;
+  font-size: 1.08rem;
   font-weight: 900;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.45);
 }
 
@@ -19795,13 +19824,13 @@ body.quick-player-mode {
 }
 
 .ff-back-pts {
-  min-width: 52px;
-  height: 44px;
-  padding: 0 10px;
-  border-radius: 11px;
+  min-width: 46px;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 10px;
   background: linear-gradient(135deg, #fbbf24, #f59e0b);
   color: #0b1228;
-  font-size: 1.28rem;
+  font-size: 1.15rem;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
@@ -19846,8 +19875,192 @@ body.quick-player-mode {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ff-host-controls.is-contextual {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.ff-primary-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ff-more-controls {
+  width: 100%;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+
+.ff-more-controls > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.ff-more-controls > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ff-more-controls > summary::after {
+  content: "▾";
+  font-size: 0.85rem;
+  opacity: 0.75;
+  transition: transform 0.2s ease;
+}
+
+.ff-more-controls[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.ff-more-controls-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* زر الكشف السري بالضغط المطول (Hold-to-Peek) وطبقته المؤقتة */
+.ff-hold-peek-btn {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.ff-peek-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(2, 6, 23, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  pointer-events: none;
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+
+.ff-peek-card {
+  width: min(520px, 100%);
+  max-height: 92%;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.98), rgba(7, 13, 34, 0.98));
+  border: 2px solid #fbbf24;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ff-peek-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+  font-size: 0.88rem;
+}
+
+.ff-peek-head span {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ff-peek-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ff-peek-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.ff-peek-rank {
+  min-width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+  font-weight: 900;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ff-peek-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+}
+
+.ff-peek-body strong {
+  display: block;
+  color: #ffffff;
+  font-size: 0.94rem;
+}
+
+.ff-peek-aliases {
+  font-size: 0.76rem;
+  color: #93c5fd;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.ff-peek-pts {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  font-weight: 900;
+  font-size: 0.88rem;
+  flex-shrink: 0;
+}
+
+.ff-peek-empty {
+  text-align: center;
+  color: #a7f3d0;
+  font-weight: 800;
+  padding: 12px;
 }
 
 .ff-strike-btn {
@@ -20086,9 +20299,58 @@ body.quick-player-mode {
 }
 
 @media (max-width: 520px) {
-  .ff-answers-grid,
-  .ff-scoreboard-bar {
+  .ff-answers-grid {
     grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .ff-answer-card {
+    height: 54px;
+  }
+
+  .ff-faceoff-board-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ff-faceoff-board-grid.is-compact .ff-answer-card {
+    height: 44px;
+  }
+
+  .ff-faceoff-board-grid.is-compact .ff-front-dots {
+    display: none;
+  }
+
+  .ff-scoreboard-bar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ff-team-pillar {
+    padding: 6px 6px;
+  }
+
+  .ff-team-label {
+    font-size: 0.76rem;
+  }
+
+  .ff-team-score {
+    font-size: 1.35rem;
+  }
+
+  .ff-pot-center {
+    min-width: 82px;
+    padding: 6px 8px;
+  }
+
+  .ff-pot-value {
+    font-size: 1.5rem;
+  }
+
+  .ff-spot-badge {
+    white-space: nowrap;
+    font-size: 0.64rem;
+    padding: 1px 6px;
   }
 }
 
@@ -20243,6 +20505,17 @@ body.quick-player-mode {
   min-width: 0;
   padding: 8px 12px !important;
   font-size: 0.92rem !important;
+}
+
+@media (max-width: 520px) {
+  .ff-smart-matcher-bar {
+    flex-wrap: wrap;
+  }
+
+  .ff-smart-matcher-input {
+    flex: 1 1 100%;
+    font-size: 16px !important;
+  }
 }
 
 .ff-smart-matcher-feedback {
@@ -21429,6 +21702,84 @@ body:has(#seen-jeem-setup-view:not([hidden])) .floating-bug-btn {
   background: rgba(6, 182, 212, 0.14);
 }
 
+.ff-fm-cell.is-filled {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(30, 58, 138, 0.25);
+}
+
+.ff-fm-smart-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ff-fm-smart-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ff-fm-host-secret-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px dashed rgba(251, 191, 36, 0.35);
+}
+
+.fh-fm-timer-val.is-urgent {
+  color: #fb7185;
+  font-weight: 900;
+}
+
+/* لافتة حالة الدور في شاشة اللاعب (?mode=feud-player) */
+.fp-turn-banner {
+  margin-bottom: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-weight: 900;
+  font-size: 0.92rem;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.fp-turn-banner.is-my-turn {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.24));
+  border: 1.5px solid #34d399;
+  color: #ecfdf5;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.32);
+}
+
+.fp-turn-banner.is-steal-turn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(234, 179, 8, 0.24));
+  border: 1.5px solid #fbbf24;
+  color: #fef3c7;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.42);
+  animation: fpStealPulse 1.15s ease-in-out infinite;
+}
+
+.fp-turn-banner.is-opponent-turn {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
+}
+
+.fp-turn-banner.is-round-end {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #d1fae5;
+}
+
+@keyframes fpStealPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(251, 191, 36, 0.32); }
+  50% { transform: scale(1.015); box-shadow: 0 0 26px rgba(251, 191, 36, 0.62); }
+}
+
 .ff-fm-ans-text {
   font-weight: 700;
   font-size: 0.92rem;
@@ -21690,6 +22041,7 @@ body:has(#seen-jeem-setup-view:not([hidden])) .floating-bug-btn {
   }
   .feud-survey-form-row .text-input,
   .ff-fm-manual-entry .text-input,
+  .ff-fm-smart-input,
   .fh-fm-inputs .text-input {
     font-size: 16px; /* منع التكبير التلقائي في iOS Safari */
   }
