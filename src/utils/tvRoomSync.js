@@ -21,8 +21,10 @@
 
   const LIVE_REACTIONS = [
     { id: "fire", type: "emoji", content: "🔥", label: "حماس" },
-    { id: "laugh", type: "emoji", content: "😂", label: "ضحك" },
     { id: "clap", type: "emoji", content: "👏", label: "تصفيق" },
+    { id: "laugh", type: "emoji", content: "😂", label: "ضحك" },
+    { id: "shock", type: "emoji", content: "😱", label: "صدمة" },
+    { id: "eyes", type: "emoji", content: "👀", label: "ترقّب" },
     { id: "wow", type: "emoji", content: "😮", label: "دهشة" },
     { id: "kafo", type: "phrase", content: "كفو!", label: "كفو!" },
     { id: "yasater", type: "phrase", content: "يا ساتر!", label: "يا ساتر!" }
@@ -36,6 +38,15 @@
       defaultTimerSec: 30,
       autoOpenBuzzer: true,
       desc: "أسئلة معرفية متنوعة بنقاط 200 و 400 و 600 مع تلميحات وجرس السرعة"
+    },
+    {
+      id: "audience_challenge",
+      name: "تحدي الجمهور",
+      icon: "🎤",
+      defaultTimerSec: 20,
+      autoOpenBuzzer: true,
+      isPartyGame: true,
+      desc: "أشهر إجابات 100 شخص — مواجهة الجرس، الأخطاء الثلاثة والسرقة، والجولة السريعة!"
     },
     {
       id: "speed",
@@ -1465,7 +1476,7 @@
         this._lastRoomData = snapshot;
         if (snapshot.meta) {
           this._checkAutoHostPromotion(snapshot);
-          this._syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport });
+          this._syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport, onRoomUpdate, playerId });
           // على Firebase الحي: عند تغيّر partyGame/public نُبلّغ متحكّم المُقدّم حتى لا تفوته أي خطوة ليلية أو فحص failsafe
           const isHostNow =
             (this._role === "player" && this._playerRole !== "audience" && snapshot.meta.hostId === this._playerId) ||
@@ -1553,7 +1564,7 @@
       }
     }
 
-    _syncHostPartyListeners({ code, snapshot, sdk, db, driver }) {
+    _syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport = "firebase", onRoomUpdate = null, playerId = "" }) {
       const simAllowed = this._isAdminSimulatorHostAllowed();
       if (!simAllowed && (this._role !== "player" || this._playerRole === "audience")) return;
       const isHostNow = simAllowed || Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
@@ -1575,6 +1586,9 @@
         this._hostPartyPrivate = val || null;
         if (window.TaaleelahTvPartyGames && this._lastRoomData && this._hostPartyPrivate) {
           window.TaaleelahTvPartyGames.handleHostActionsUpdate(this._lastRoomData, this._hostPartyPrivate, this._hostPartyActions);
+        }
+        if (typeof onRoomUpdate === "function" && this._lastRoomData) {
+          onRoomUpdate(this._lastRoomData, { code, playerId, transport, secret: this._myPartySecret, hostPrivateUpdated: true });
         }
       };
       const onActs = (val) => {
@@ -3807,6 +3821,40 @@
           return (await driver.get(`tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}/${this._playerId}`)) || null;
         }
       );
+    }
+
+    async setPartyBuzzerState({ open = true, roundId = null } = {}) {
+      if (!this._roomCode || !this._isCurrentHost()) return false;
+      const now = this.getServerNow();
+      const nextBuzzer = {
+        ...createEmptyBuzzer(roundId),
+        open: Boolean(open),
+        locked: false,
+        openedAtServer: open ? now : null
+      };
+      if (this._lastRoomData) {
+        this._lastRoomData.buzzer = deepClone(nextBuzzer);
+      }
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.set(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/buzzer`), nextBuzzer);
+        },
+        async (driver) => {
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
+        }
+      );
+      return true;
+    }
+
+    async dispatchFeudHostAction(type, payload = {}) {
+      if (!this._roomCode || !this._isCurrentHost()) {
+        return { ok: false, reason: "not_host" };
+      }
+      const party = typeof window !== "undefined" ? window.TaaleelahTvPartyGames : null;
+      if (party && typeof party.dispatchFeudHostAction === "function") {
+        return party.dispatchFeudHostAction(type, payload);
+      }
+      return { ok: false, reason: "party_engine_missing" };
     }
 
     async exitPartyGame({ endSession = false } = {}) {

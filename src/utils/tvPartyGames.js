@@ -235,6 +235,167 @@
     };
   }
 
+  const FEUD_FAST_MONEY_TARGET = 200;
+  const FEUD_FAST_MONEY_P1_SECONDS = 20;
+  const FEUD_FAST_MONEY_P2_SECONDS = 25;
+  let _feudBankLoadPromise = null;
+
+  function normalizeFeudAr(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, " ")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function getFeudRoundMultiplier(roundIdx) {
+    if (roundIdx <= 1) return 1;
+    if (roundIdx === 2) return 2;
+    return 3;
+  }
+
+  async function ensureFeudBankLoaded() {
+    if (typeof window === "undefined") return null;
+    if (window.SeenJeemFamilyFeudBank) {
+      if (
+        typeof window.SeenJeemFamilyFeudBank.areCrowdPacksLoaded === "function" &&
+        !window.SeenJeemFamilyFeudBank.areCrowdPacksLoaded() &&
+        typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function"
+      ) {
+        try {
+          await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded();
+        } catch (_e) {}
+      }
+      return window.SeenJeemFamilyFeudBank;
+    }
+    if (_feudBankLoadPromise) return _feudBankLoadPromise;
+    _feudBankLoadPromise = (async () => {
+      try {
+        if (window.SeenJeemLazyLoader && typeof window.SeenJeemLazyLoader.loadScript === "function") {
+          await window.SeenJeemLazyLoader.loadScript("src/data/familyFeudQuestions.js");
+        } else if (typeof document !== "undefined") {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "src/data/familyFeudQuestions.js";
+            s.async = false;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("Failed to load familyFeudQuestions.js"));
+            document.head.appendChild(s);
+          });
+        }
+        if (
+          window.SeenJeemFamilyFeudBank &&
+          typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function"
+        ) {
+          try {
+            await window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded();
+          } catch (_e) {}
+        }
+      } catch (_err) {
+      } finally {
+        if (!window.SeenJeemFamilyFeudBank) _feudBankLoadPromise = null;
+      }
+      return window.SeenJeemFamilyFeudBank || null;
+    })();
+    return _feudBankLoadPromise;
+  }
+
+  function matchFeudAnswerList(answers, rawInput) {
+    if (!Array.isArray(answers) || answers.length === 0) return -1;
+    const typed = String(rawInput || "").trim();
+    if (!typed) return -1;
+    const bank = typeof window !== "undefined" ? window.SeenJeemFamilyFeudBank : null;
+    if (bank && typeof bank.matchAnswer === "function") {
+      return bank.matchAnswer(answers, typed);
+    }
+    const qNorm = normalizeFeudAr(typed);
+    if (!qNorm) return -1;
+    return answers.findIndex((a) => {
+      const pool = [a.text, ...(Array.isArray(a.aliases) ? a.aliases : [])];
+      return pool.some((c) => {
+        const cn = normalizeFeudAr(c);
+        return cn && (cn === qNorm || (qNorm.length >= 3 && (cn.includes(qNorm) || qNorm.includes(cn))));
+      });
+    });
+  }
+
+  function sanitizeFeudPublicAnswers(allAnswers) {
+    if (!Array.isArray(allAnswers)) return [];
+    return allAnswers.map((ans, idx) => ({
+      rank: idx + 1,
+      revealed: Boolean(ans && ans.revealed),
+      text: ans && ans.revealed ? String(ans.text || "") : null,
+      points: ans && ans.revealed ? Number(ans.points) || 0 : null
+    }));
+  }
+
+  function buildFeudFastMoneyPublic(fmPriv, teamNames, duplicateFlash = false) {
+    if (!fmPriv) return null;
+    const hideP1 = fmPriv.subPhase === "p2";
+    const isReveal = fmPriv.subPhase === "reveal";
+    const revealStep = Number(fmPriv.revealStep) || 0;
+    const p1Src = Array.isArray(fmPriv.p1Answers) ? fmPriv.p1Answers : [];
+    const p2Src = Array.isArray(fmPriv.p2Answers) ? fmPriv.p2Answers : [];
+
+    const p1Answers = p1Src.map((a, idx) => {
+      const revealed = isReveal && idx < revealStep;
+      return {
+        text: isReveal ? (revealed ? a.text || "" : null) : hideP1 ? null : a.text || null,
+        points: revealed ? Number(a.points) || 0 : null,
+        filled: Boolean(a && a.text),
+        revealed: Boolean(revealed)
+      };
+    });
+
+    const p2Answers = p2Src.map((a, idx) => {
+      const revealed = isReveal && idx + 5 < revealStep;
+      return {
+        text: isReveal ? (revealed ? a.text || "" : null) : fmPriv.subPhase === "p2" ? a.text || null : null,
+        points: revealed ? Number(a.points) || 0 : null,
+        filled: Boolean(a && a.text),
+        revealed: Boolean(revealed)
+      };
+    });
+
+    let visibleTotal = 0;
+    if (isReveal) {
+      p1Answers.forEach((a) => {
+        if (a.revealed && Number.isFinite(a.points)) visibleTotal += Number(a.points);
+      });
+      p2Answers.forEach((a) => {
+        if (a.revealed && Number.isFinite(a.points)) visibleTotal += Number(a.points);
+      });
+    }
+
+    const tIdx = Number(fmPriv.teamIdx) === 1 ? 1 : 0;
+    return {
+      teamIdx: tIdx,
+      teamName: (Array.isArray(teamNames) && teamNames[tIdx]) || (tIdx === 1 ? "الفريق الثاني" : "الفريق الأول"),
+      subPhase: fmPriv.subPhase || "p1",
+      timeLeft: Number(fmPriv.timeLeft) || 0,
+      durationSeconds: Number(fmPriv.durationSeconds) || (fmPriv.subPhase === "p2" ? FEUD_FAST_MONEY_P2_SECONDS : FEUD_FAST_MONEY_P1_SECONDS),
+      timerRunning: Boolean(fmPriv.timerRunning),
+      activeQIdx: Number(fmPriv.activeQIdx) || 0,
+      revealStep,
+      target: FEUD_FAST_MONEY_TARGET,
+      visibleTotal,
+      wonGrandPrize: Boolean(isReveal && revealStep >= 10 && visibleTotal >= FEUD_FAST_MONEY_TARGET),
+      duplicateFlash: Boolean(duplicateFlash),
+      questions: (Array.isArray(fmPriv.questions) ? fmPriv.questions : []).map((q) => ({
+        id: q.id || "",
+        question: q.question || ""
+      })),
+      p1Answers,
+      p2Answers
+    };
+  }
+
   class TaaleelahTvPartyGamesController {
     constructor() {
       this._autoResolveTimer = null;
@@ -243,6 +404,9 @@
       this._nightWatchdogInterval = null;
       this._nightStepTransitionBusy = false;
       this._lastResolvedKey = "";
+      this._feudFmTimerInterval = null;
+      this._feudDupTimer = null;
+      this._feudBuzzSyncBusy = false;
       // توقيتات مضبوطة على المدد الدقيقة لملفات MP3 في /assets/audio/mafia-narrator/manifest.json لمنع تقطّع الراوي نهائياً
       this._timingConfig = {
         introMs: 6800,
@@ -2162,6 +2326,911 @@
     }
 
     /* =========================================================================
+       2ج) لعبة «تحدي الجمهور» (Family Feud) الأصلية داخل غرف Taaleelah TV (Zero-Leak)
+       ========================================================================= */
+    async ensureFeudBank() {
+      return ensureFeudBankLoaded();
+    }
+
+    getFeudPacks() {
+      const bank = typeof window !== "undefined" ? window.SeenJeemFamilyFeudBank : null;
+      if (bank && typeof bank.getPackList === "function") {
+        return bank.getPackList().filter((p) => p && p.id !== "ff_fast_money");
+      }
+      return [{ id: "all", label: "شامل / عشوائي", icon: "🎲", count: 25 }];
+    }
+
+    _stopFeudFastMoneyTimer() {
+      if (this._feudFmTimerInterval) {
+        clearInterval(this._feudFmTimerInterval);
+        this._feudFmTimerInterval = null;
+      }
+    }
+
+    _clearFeudDupTimer() {
+      if (this._feudDupTimer) {
+        clearTimeout(this._feudDupTimer);
+        this._feudDupTimer = null;
+      }
+    }
+
+    _buildFeudRoundPayload(q, roundIndex, totalRounds, teamNames, scores, roundId, now) {
+      const multiplier = getFeudRoundMultiplier(roundIndex);
+      const roundKey = `feud_r${roundIndex + 1}_${now.toString(36)}`;
+      const allAnswers = (Array.isArray(q && q.answers) ? q.answers : []).map((a, idx) => ({
+        idx,
+        rank: idx + 1,
+        text: String(a.text || ""),
+        points: Number(a.points) || 0,
+        aliases: Array.isArray(a.aliases) ? a.aliases.slice() : [],
+        revealed: false
+      }));
+
+      const publicRound = {
+        gameType: "audience_challenge",
+        roundId,
+        phase: "faceoff",
+        roundIndex,
+        roundNumber: roundIndex + 1,
+        totalRounds,
+        roundKey,
+        multiplier,
+        question: String((q && q.question) || ""),
+        teamNames: teamNames.slice(),
+        scores: scores.slice(),
+        roundPot: 0,
+        activeTeamIdx: null,
+        stealTeamIdx: null,
+        strikes: 0,
+        awardedToTeam: null,
+        buzzWinner: null,
+        faceOff: {
+          firstTeamIdx: null,
+          firstPoints: null,
+          secondTeamIdx: null,
+          secondPoints: null,
+          winnerTeamIdx: null,
+          awaitingCounter: false
+        },
+        answers: sanitizeFeudPublicAnswers(allAnswers),
+        fastMoneyPublic: null,
+        lastStrikeEvent: null,
+        sfx: { type: multiplier >= 2 ? "reveal" : "reveal", ts: now },
+        updatedAt: now
+      };
+
+      return { publicRound, allAnswers, roundKey };
+    }
+
+    async startAudienceChallenge({ packId = "all", totalRounds = 4, enableFastMoney = true, teamNames = null } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost() || !sync._lastRoomData) {
+        return { ok: false, error: "المُقدّم فقط يمكنه بدء لعبة تحدي الجمهور." };
+      }
+
+      this._stopFeudFastMoneyTimer();
+      this._clearFeudDupTimer();
+
+      const bank = await ensureFeudBankLoaded();
+      const roundsCount = [3, 4, 5].includes(Number(totalRounds)) ? Number(totalRounds) : 4;
+      let deck = [];
+      if (bank && typeof bank.drawQuestionsForMatch === "function") {
+        deck = bank.drawQuestionsForMatch(roundsCount, packId || "all") || [];
+      }
+      if (!deck || deck.length === 0) {
+        return { ok: false, error: "تعذّر تحميل بنك أسئلة تحدي الجمهور — حاول اختيار حزمة «شامل»." };
+      }
+
+      const st = (sync._lastRoomData && sync._lastRoomData.state) || {};
+      const tA = String((teamNames && (teamNames.A || teamNames[0])) || (st.teamNames && st.teamNames.A) || "الفريق الأول").trim().slice(0, 22) || "الفريق الأول";
+      const tB = String((teamNames && (teamNames.B || teamNames[1])) || (st.teamNames && st.teamNames.B) || "الفريق الثاني").trim().slice(0, 22) || "الفريق الثاني";
+      const resolvedNames = [tA, tB];
+      const scores = [0, 0];
+      const roundId = generateRoundId("feud");
+      const now = sync.getServerNow();
+
+      const firstQ = deck[0];
+      if (bank && typeof bank.markQuestionPlayed === "function" && firstQ && firstQ.id) {
+        bank.markQuestionPlayed(firstQ.id);
+      }
+
+      const { publicRound, allAnswers, roundKey } = this._buildFeudRoundPayload(
+        firstQ,
+        0,
+        deck.length,
+        resolvedNames,
+        scores,
+        roundId,
+        now
+      );
+
+      const hostPrivate = {
+        gameType: "audience_challenge",
+        roundId,
+        roundKey,
+        packId: packId || "all",
+        enableFastMoney: enableFastMoney !== false,
+        deck: deck.map((q) => ({
+          id: q.id || "",
+          pack: q.pack || "daily_life",
+          question: q.question || "",
+          answers: (Array.isArray(q.answers) ? q.answers : []).map((a) => ({
+            text: a.text || "",
+            points: Number(a.points) || 0,
+            aliases: Array.isArray(a.aliases) ? a.aliases.slice() : []
+          }))
+        })),
+        question: publicRound.question,
+        allAnswers,
+        fastMoneyPrivate: null,
+        updatedAt: now
+      };
+
+      await sync.writePartyGameStart({
+        publicState: publicRound,
+        secretsMap: {},
+        hostPrivate,
+        activeGame: "audience_challenge",
+        activeGameName: "تحدي الجمهور"
+      });
+      await sync._updateStatePatch({
+        teamNames: { A: tA, B: tB },
+        teamScores: { A: 0, B: 0 },
+        roundId: roundKey,
+        updatedAt: now
+      });
+      await sync.setPartyBuzzerState({ open: true, roundId: roundKey });
+
+      return { ok: true, roundId, roundKey };
+    }
+
+    async _syncFeudState(publicPatch, hostPrivatePatch = null, { syncTeamScores = null } = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return false;
+      if (hostPrivatePatch) {
+        await sync.updatePartyHostPrivate(hostPrivatePatch);
+      }
+      if (publicPatch) {
+        await sync.updatePartyPublic(publicPatch);
+      }
+      if (Array.isArray(syncTeamScores)) {
+        await sync._updateStatePatch({
+          teamScores: { A: Number(syncTeamScores[0]) || 0, B: Number(syncTeamScores[1]) || 0 },
+          updatedAt: sync.getServerNow()
+        });
+      }
+      return true;
+    }
+
+    async _loadFeudRoundByIndex(nextIdx) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return { ok: false };
+      const pg = sync.getHostPartyBundle();
+      const pub = pg && pg.public;
+      const priv = pg && pg.hostPrivate;
+      if (!pub || !priv || pub.gameType !== "audience_challenge") return { ok: false };
+
+      const deck = Array.isArray(priv.deck) ? priv.deck : [];
+      if (nextIdx >= deck.length) {
+        if (priv.enableFastMoney !== false) {
+          return this.dispatchFeudHostAction("START_FAST_MONEY");
+        }
+        return this.dispatchFeudHostAction("FINISH_GAME");
+      }
+
+      const q = deck[nextIdx];
+      const bank = typeof window !== "undefined" ? window.SeenJeemFamilyFeudBank : null;
+      if (bank && typeof bank.markQuestionPlayed === "function" && q && q.id) {
+        bank.markQuestionPlayed(q.id);
+      }
+
+      const now = sync.getServerNow();
+      const teamNames = Array.isArray(pub.teamNames) ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
+      const { publicRound, allAnswers, roundKey } = this._buildFeudRoundPayload(
+        q,
+        nextIdx,
+        deck.length,
+        teamNames,
+        scores,
+        pub.roundId,
+        now
+      );
+
+      await this._syncFeudState(publicRound, {
+        roundKey,
+        question: publicRound.question,
+        allAnswers,
+        fastMoneyPrivate: null,
+        updatedAt: now
+      });
+      await sync._updateStatePatch({ roundId: roundKey, updatedAt: now });
+      await sync.setPartyBuzzerState({ open: true, roundId: roundKey });
+      return { ok: true };
+    }
+
+    async dispatchFeudHostAction(type, payload = {}) {
+      const sync = window.TaaleelahTvRoomSync;
+      if (!sync || !sync._isCurrentHost()) return { ok: false, error: "المُقدّم فقط يمكنه تنفيذ هذا الإجراء." };
+      const pg = sync.getHostPartyBundle();
+      const pub = pg && pg.public;
+      const priv = pg && pg.hostPrivate;
+      if (!pub || !priv || pub.gameType !== "audience_challenge") {
+        return { ok: false, error: "لا توجد جولة «تحدي الجمهور» نشطة حالياً." };
+      }
+
+      const now = sync.getServerNow();
+      const teamNames = Array.isArray(pub.teamNames) ? pub.teamNames.slice() : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) ? pub.scores.map((n) => Number(n) || 0) : [0, 0];
+      const allAnswers = (Array.isArray(priv.allAnswers) ? priv.allAnswers : []).map((a) => ({ ...a }));
+      const mult = Number(pub.multiplier) || 1;
+      const fo = {
+        firstTeamIdx: null,
+        firstPoints: null,
+        secondTeamIdx: null,
+        secondPoints: null,
+        winnerTeamIdx: null,
+        awaitingCounter: false,
+        ...(pub.faceOff || {})
+      };
+
+      switch (String(type || "")) {
+        case "SIM_BUZZ": {
+          if (pub.phase !== "faceoff" || pub.buzzWinner) return { ok: false };
+          const tIdx = Number(payload.teamIdx) === 1 ? 1 : 0;
+          const buzzWinner = {
+            playerId: `host_sim_${tIdx}`,
+            name: teamNames[tIdx],
+            teamIdx: tIdx,
+            teamName: teamNames[tIdx],
+            reactionMs: 0,
+            source: "host"
+          };
+          fo.firstTeamIdx = tIdx;
+          fo.secondTeamIdx = tIdx === 0 ? 1 : 0;
+          await sync.setPartyBuzzerState({ open: false, roundId: pub.roundKey });
+          await this._syncFeudState({
+            buzzWinner,
+            faceOff: fo,
+            sfx: { type: "buzzer", ts: now },
+            updatedAt: now
+          });
+          return { ok: true };
+        }
+
+        case "REOPEN_BUZZ": {
+          if (pub.phase !== "faceoff" && pub.phase !== "play_or_pass") return { ok: false };
+          const nextRoundKey = `feud_r${(Number(pub.roundIndex) || 0) + 1}_${now.toString(36)}`;
+          await this._syncFeudState(
+            {
+              phase: "faceoff",
+              roundKey: nextRoundKey,
+              buzzWinner: null,
+              faceOff: {
+                firstTeamIdx: null,
+                firstPoints: null,
+                secondTeamIdx: null,
+                secondPoints: null,
+                winnerTeamIdx: null,
+                awaitingCounter: false
+              },
+              sfx: { type: "reveal", ts: now },
+              updatedAt: now
+            },
+            { roundKey: nextRoundKey, updatedAt: now }
+          );
+          await sync._updateStatePatch({ roundId: nextRoundKey, updatedAt: now });
+          await sync.setPartyBuzzerState({ open: true, roundId: nextRoundKey });
+          return { ok: true };
+        }
+
+        case "REVEAL_ANSWER": {
+          const answerIdx = Number(payload.idx);
+          const ans = allAnswers[answerIdx];
+          if (!ans || ans.revealed) return { ok: false };
+
+          if (pub.phase === "faceoff") {
+            if (!pub.buzzWinner && fo.firstTeamIdx === null) {
+              return { ok: false, error: "🔔 اضغط جرس أحد الفريقين أو اختر الفريق البادئ أولاً" };
+            }
+            const tIdx = fo.awaitingCounter
+              ? fo.secondTeamIdx !== null
+                ? fo.secondTeamIdx
+                : fo.firstTeamIdx === 0
+                  ? 1
+                  : 0
+              : pub.buzzWinner
+                ? Number(pub.buzzWinner.teamIdx) === 1
+                  ? 1
+                  : 0
+                : Number(fo.firstTeamIdx) === 1
+                  ? 1
+                  : 0;
+
+            ans.revealed = true;
+            const nextPot = (Number(pub.roundPot) || 0) + ans.points * mult;
+            let nextPhase = "faceoff";
+
+            if (fo.firstPoints === null) {
+              fo.firstTeamIdx = tIdx;
+              fo.secondTeamIdx = tIdx === 0 ? 1 : 0;
+              fo.firstPoints = ans.points;
+              if (answerIdx === 0) {
+                fo.winnerTeamIdx = tIdx;
+                fo.awaitingCounter = false;
+                nextPhase = "play_or_pass";
+              } else {
+                fo.awaitingCounter = true;
+              }
+            } else {
+              fo.secondTeamIdx = tIdx;
+              fo.secondPoints = ans.points;
+              fo.awaitingCounter = false;
+              fo.winnerTeamIdx = fo.secondPoints > fo.firstPoints ? fo.secondTeamIdx : fo.firstTeamIdx;
+              nextPhase = "play_or_pass";
+            }
+
+            await this._syncFeudState(
+              {
+                phase: nextPhase,
+                roundPot: nextPot,
+                faceOff: fo,
+                answers: sanitizeFeudPublicAnswers(allAnswers),
+                sfx: { type: "feud-ding", ts: now },
+                updatedAt: now
+              },
+              { allAnswers, updatedAt: now }
+            );
+            return { ok: true };
+          }
+
+          if (pub.phase !== "board" && pub.phase !== "steal" && pub.phase !== "round_end") return { ok: false };
+          ans.revealed = true;
+          let nextPot = Number(pub.roundPot) || 0;
+          let nextPhase = pub.phase;
+          let awardedToTeam = pub.awardedToTeam ?? null;
+          let sfxType = "reveal";
+
+          if (awardedToTeam === null && pub.phase !== "round_end") {
+            nextPot += ans.points * mult;
+            sfxType = "feud-ding";
+            if (pub.phase === "steal" && pub.stealTeamIdx !== null && pub.stealTeamIdx !== undefined) {
+              const stealer = Number(pub.stealTeamIdx) === 1 ? 1 : 0;
+              scores[stealer] += nextPot;
+              awardedToTeam = stealer;
+              nextPhase = "round_end";
+              sfxType = "win";
+            } else if (pub.phase === "board" && allAnswers.every((a) => a.revealed)) {
+              const owner = Number(pub.activeTeamIdx) === 1 ? 1 : 0;
+              scores[owner] += nextPot;
+              awardedToTeam = owner;
+              nextPhase = "round_end";
+              sfxType = "win";
+            }
+          }
+
+          await this._syncFeudState(
+            {
+              phase: nextPhase,
+              roundPot: nextPot,
+              scores,
+              awardedToTeam,
+              answers: sanitizeFeudPublicAnswers(allAnswers),
+              sfx: { type: sfxType, ts: now },
+              updatedAt: now
+            },
+            { allAnswers, updatedAt: now },
+            { syncTeamScores: scores }
+          );
+          return { ok: true };
+        }
+
+        case "FACEOFF_MISS": {
+          if (pub.phase !== "faceoff") return { ok: false };
+          const activeT =
+            payload.teamIdx !== undefined && payload.teamIdx !== null
+              ? Number(payload.teamIdx) === 1
+                ? 1
+                : 0
+              : fo.awaitingCounter
+                ? fo.secondTeamIdx !== null
+                  ? fo.secondTeamIdx
+                  : 1
+                : pub.buzzWinner
+                  ? Number(pub.buzzWinner.teamIdx) === 1
+                    ? 1
+                    : 0
+                  : 0;
+
+          if (fo.firstPoints === null) {
+            fo.firstTeamIdx = activeT;
+            fo.secondTeamIdx = activeT === 0 ? 1 : 0;
+            fo.firstPoints = 0;
+            fo.awaitingCounter = true;
+            await this._syncFeudState({
+              faceOff: fo,
+              lastStrikeEvent: { count: 1, ts: now },
+              sfx: { type: "feud-strike", ts: now },
+              updatedAt: now
+            });
+            return { ok: true };
+          }
+
+          fo.secondTeamIdx = activeT;
+          fo.secondPoints = 0;
+          fo.awaitingCounter = false;
+
+          if (fo.firstPoints > 0) {
+            fo.winnerTeamIdx = fo.firstTeamIdx;
+            await this._syncFeudState({
+              phase: "play_or_pass",
+              faceOff: fo,
+              lastStrikeEvent: { count: 1, ts: now },
+              sfx: { type: "feud-strike", ts: now },
+              updatedAt: now
+            });
+            return { ok: true };
+          }
+
+          // كلا الفريقين أخطآ -> تصفير وإعادة فتح الجرس تلقائياً
+          const nextRoundKey = `feud_r${(Number(pub.roundIndex) || 0) + 1}_${now.toString(36)}`;
+          await this._syncFeudState(
+            {
+              phase: "faceoff",
+              roundKey: nextRoundKey,
+              buzzWinner: null,
+              faceOff: {
+                firstTeamIdx: null,
+                firstPoints: null,
+                secondTeamIdx: null,
+                secondPoints: null,
+                winnerTeamIdx: null,
+                awaitingCounter: false
+              },
+              lastStrikeEvent: { count: 1, ts: now },
+              sfx: { type: "feud-strike", ts: now },
+              updatedAt: now
+            },
+            { roundKey: nextRoundKey, updatedAt: now }
+          );
+          await sync._updateStatePatch({ roundId: nextRoundKey, updatedAt: now });
+          await sync.setPartyBuzzerState({ open: true, roundId: nextRoundKey });
+          return { ok: true, reopened: true };
+        }
+
+        case "PLAY_OR_PASS": {
+          if (pub.phase !== "play_or_pass") return { ok: false };
+          const winnerIdx = fo.winnerTeamIdx !== null ? Number(fo.winnerTeamIdx) : 0;
+          const playingTeam = payload.action === "pass" ? (winnerIdx === 0 ? 1 : 0) : winnerIdx;
+          return this.dispatchFeudHostAction("BEGIN_BOARD_TEAM", { teamIdx: playingTeam });
+        }
+
+        case "BEGIN_BOARD_TEAM": {
+          const teamIdx = Number(payload.teamIdx) === 1 ? 1 : 0;
+          await sync.setPartyBuzzerState({ open: false, roundId: pub.roundKey });
+          await this._syncFeudState({
+            phase: "board",
+            activeTeamIdx: teamIdx,
+            stealTeamIdx: null,
+            strikes: 0,
+            sfx: { type: "reveal", ts: now },
+            updatedAt: now
+          });
+          return { ok: true };
+        }
+
+        case "TRIGGER_STRIKE": {
+          if (pub.phase === "faceoff") {
+            return this.dispatchFeudHostAction("FACEOFF_MISS", payload);
+          }
+          if (pub.phase === "steal") {
+            const origTeam = Number(pub.activeTeamIdx) === 1 ? 1 : 0;
+            const pot = Number(pub.roundPot) || 0;
+            let awardedToTeam = pub.awardedToTeam ?? null;
+            if (awardedToTeam === null) {
+              scores[origTeam] += pot;
+              awardedToTeam = origTeam;
+            }
+            allAnswers.forEach((a) => {
+              a.revealed = true;
+            });
+            await this._syncFeudState(
+              {
+                phase: "round_end",
+                scores,
+                awardedToTeam,
+                answers: sanitizeFeudPublicAnswers(allAnswers),
+                lastStrikeEvent: { count: 1, ts: now },
+                sfx: { type: "feud-strike", ts: now },
+                updatedAt: now
+              },
+              { allAnswers, updatedAt: now },
+              { syncTeamScores: scores }
+            );
+            return { ok: true };
+          }
+          if (pub.phase !== "board") return { ok: false };
+          const nextStrikes = Math.min(3, (Number(pub.strikes) || 0) + 1);
+          const toSteal = nextStrikes >= 3;
+          const stealTeamIdx = toSteal ? (Number(pub.activeTeamIdx) === 1 ? 0 : 1) : null;
+          await this._syncFeudState({
+            strikes: nextStrikes,
+            phase: toSteal ? "steal" : "board",
+            stealTeamIdx,
+            lastStrikeEvent: { count: nextStrikes, ts: now },
+            sfx: { type: toSteal ? "feud-steal" : "feud-strike", ts: now },
+            updatedAt: now
+          });
+          return { ok: true };
+        }
+
+        case "ACTIVATE_STEAL": {
+          if (pub.phase !== "board") return { ok: false };
+          const stealTeamIdx = Number(pub.activeTeamIdx) === 1 ? 0 : 1;
+          await this._syncFeudState({
+            strikes: 3,
+            phase: "steal",
+            stealTeamIdx,
+            sfx: { type: "feud-steal", ts: now },
+            updatedAt: now
+          });
+          return { ok: true };
+        }
+
+        case "AWARD_POT": {
+          if (pub.awardedToTeam !== null && pub.awardedToTeam !== undefined) return { ok: false };
+          const idx = Number(payload.teamIdx) === 1 ? 1 : 0;
+          scores[idx] += Number(pub.roundPot) || 0;
+          await this._syncFeudState(
+            {
+              phase: "round_end",
+              scores,
+              awardedToTeam: idx,
+              sfx: { type: "win", ts: now },
+              updatedAt: now
+            },
+            null,
+            { syncTeamScores: scores }
+          );
+          return { ok: true };
+        }
+
+        case "REVEAL_ALL": {
+          allAnswers.forEach((a) => {
+            a.revealed = true;
+          });
+          await this._syncFeudState(
+            {
+              answers: sanitizeFeudPublicAnswers(allAnswers),
+              sfx: { type: "reveal", ts: now },
+              updatedAt: now
+            },
+            { allAnswers, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "NEXT_ROUND": {
+          return this._loadFeudRoundByIndex((Number(pub.roundIndex) || 0) + 1);
+        }
+
+        case "START_FAST_MONEY": {
+          this._stopFeudFastMoneyTimer();
+          this._clearFeudDupTimer();
+          const bank = await ensureFeudBankLoaded();
+          const qs = bank && typeof bank.drawFastMoneyQuestions === "function" ? bank.drawFastMoneyQuestions(5) : [];
+          if (!qs || qs.length < 5) {
+            return this.dispatchFeudHostAction("FINISH_GAME");
+          }
+          qs.forEach((q) => bank && bank.markFastMoneyPlayed && bank.markFastMoneyPlayed(q.id));
+          const winTeam = scores[0] >= scores[1] ? 0 : 1;
+          const fmPriv = {
+            teamIdx: winTeam,
+            subPhase: "p1",
+            timeLeft: FEUD_FAST_MONEY_P1_SECONDS,
+            durationSeconds: FEUD_FAST_MONEY_P1_SECONDS,
+            timerRunning: false,
+            activeQIdx: 0,
+            revealStep: 0,
+            questions: qs.map((q) => ({
+              id: q.id || "",
+              question: q.question || "",
+              answers: (Array.isArray(q.answers) ? q.answers : []).map((a) => ({
+                text: a.text || "",
+                points: Number(a.points) || 0,
+                aliases: Array.isArray(a.aliases) ? a.aliases.slice() : []
+              }))
+            })),
+            p1Answers: qs.map(() => ({ text: "", points: 0 })),
+            p2Answers: qs.map(() => ({ text: "", points: 0 }))
+          };
+          await sync.setPartyBuzzerState({ open: false, roundId: pub.roundKey });
+          await this._syncFeudState(
+            {
+              phase: "fast_money",
+              fastMoneyPublic: buildFeudFastMoneyPublic(fmPriv, teamNames, false),
+              sfx: { type: "reveal", ts: now },
+              updatedAt: now
+            },
+            { fastMoneyPrivate: fmPriv, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_START_TIMER": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm || fm.subPhase === "reveal" || fm.timerRunning) return { ok: false };
+          const dur = fm.subPhase === "p2" ? FEUD_FAST_MONEY_P2_SECONDS : FEUD_FAST_MONEY_P1_SECONDS;
+          if ((Number(fm.timeLeft) || 0) <= 0) fm.timeLeft = dur;
+          fm.durationSeconds = dur;
+          fm.timerRunning = true;
+          await this._syncFeudState(
+            {
+              fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false),
+              sfx: { type: "reveal", ts: now },
+              updatedAt: now
+            },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          this._stopFeudFastMoneyTimer();
+          this._feudFmTimerInterval = setInterval(async () => {
+            const curSync = window.TaaleelahTvRoomSync;
+            if (!curSync || !curSync._isCurrentHost()) {
+              this._stopFeudFastMoneyTimer();
+              return;
+            }
+            const curPg = curSync.getHostPartyBundle();
+            const curPub = curPg && curPg.public;
+            const curPriv = curPg && curPg.hostPrivate;
+            const curFm = curPriv && curPriv.fastMoneyPrivate ? { ...curPriv.fastMoneyPrivate } : null;
+            if (!curPub || curPub.gameType !== "audience_challenge" || curPub.phase !== "fast_money" || !curFm || !curFm.timerRunning) {
+              this._stopFeudFastMoneyTimer();
+              return;
+            }
+            const nextLeft = Math.max(0, (Number(curFm.timeLeft) || 0) - 1);
+            curFm.timeLeft = nextLeft;
+            let tickSfx = null;
+            const tickNow = curSync.getServerNow();
+            if (nextLeft > 0 && nextLeft <= 5) {
+              tickSfx = { type: "tick", ts: tickNow };
+            } else if (nextLeft === 0) {
+              curFm.timerRunning = false;
+              this._stopFeudFastMoneyTimer();
+              tickSfx = { type: "feud-strike", ts: tickNow };
+            }
+            const tNames = Array.isArray(curPub.teamNames) ? curPub.teamNames : teamNames;
+            const pubPatch = {
+              fastMoneyPublic: buildFeudFastMoneyPublic(curFm, tNames, Boolean(curPub.fastMoneyPublic && curPub.fastMoneyPublic.duplicateFlash)),
+              updatedAt: tickNow
+            };
+            if (tickSfx) pubPatch.sfx = tickSfx;
+            await this._syncFeudState(pubPatch, { fastMoneyPrivate: curFm, updatedAt: tickNow });
+          }, 1000);
+          return { ok: true };
+        }
+
+        case "FM_PAUSE_TIMER": {
+          this._stopFeudFastMoneyTimer();
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate, timerRunning: false } : null;
+          if (!fm) return { ok: false };
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_RESET_TIMER": {
+          this._stopFeudFastMoneyTimer();
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          const dur = fm.subPhase === "p2" ? FEUD_FAST_MONEY_P2_SECONDS : FEUD_FAST_MONEY_P1_SECONDS;
+          fm.timeLeft = dur;
+          fm.durationSeconds = dur;
+          fm.timerRunning = false;
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_SET_ACTIVE_Q": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          const total = (fm.questions && fm.questions.length) || 5;
+          fm.activeQIdx = Math.max(0, Math.min(total - 1, Number(payload.qIdx) || 0));
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_PASS_QUESTION": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm || (fm.subPhase !== "p1" && fm.subPhase !== "p2")) return { ok: false };
+          const total = (fm.questions && fm.questions.length) || 5;
+          const arr = fm.subPhase === "p2" ? fm.p2Answers : fm.p1Answers;
+          const start = Number(fm.activeQIdx) || 0;
+          let nextIdx = -1;
+          for (let step = 1; step < total; step++) {
+            const cand = (start + step) % total;
+            if (!arr[cand] || !arr[cand].text) {
+              nextIdx = cand;
+              break;
+            }
+          }
+          if (nextIdx < 0) return { ok: true, allAnswered: true };
+          fm.activeQIdx = nextIdx;
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), sfx: { type: "reveal", ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_SET_ANSWER": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          const pIdx = Number(payload.playerIdx) === 1 || fm.subPhase === "p2" ? 1 : 0;
+          const qIdx = Math.max(0, Math.min(4, payload.qIdx !== undefined ? Number(payload.qIdx) : Number(fm.activeQIdx) || 0));
+          const cleanText = String(payload.text || "").trim().slice(0, 60);
+          let cleanPts = payload.points !== undefined && payload.points !== null ? Math.max(0, Math.min(100, Math.round(Number(payload.points) || 0))) : null;
+          const activeQ = fm.questions && fm.questions[qIdx];
+
+          if (cleanPts === null && cleanText && activeQ && Array.isArray(activeQ.answers)) {
+            const mIdx = matchFeudAnswerList(activeQ.answers, cleanText);
+            cleanPts = mIdx >= 0 ? Number(activeQ.answers[mIdx].points) || 0 : 0;
+          }
+          cleanPts = Number(cleanPts) || 0;
+
+          if (pIdx === 1 && cleanText) {
+            const p1Text = (fm.p1Answers && fm.p1Answers[qIdx] && fm.p1Answers[qIdx].text) || "";
+            const p1Norm = normalizeFeudAr(p1Text);
+            const curNorm = normalizeFeudAr(cleanText);
+            let isDup = Boolean(p1Norm && p1Norm === curNorm);
+            if (!isDup && p1Text && activeQ && Array.isArray(activeQ.answers)) {
+              const p1M = matchFeudAnswerList(activeQ.answers, p1Text);
+              const curM = matchFeudAnswerList(activeQ.answers, cleanText);
+              if (p1M >= 0 && p1M === curM) isDup = true;
+            }
+            if (isDup) {
+              return this.dispatchFeudHostAction("FM_DUPLICATE");
+            }
+          }
+
+          const p1Answers = (fm.p1Answers || []).map((a) => ({ ...a }));
+          const p2Answers = (fm.p2Answers || []).map((a) => ({ ...a }));
+          const targetArr = pIdx === 0 ? p1Answers : p2Answers;
+          targetArr[qIdx] = { text: cleanText, points: cleanPts };
+          fm.p1Answers = p1Answers;
+          fm.p2Answers = p2Answers;
+
+          if (cleanText && Number(fm.activeQIdx) === qIdx) {
+            const total = (fm.questions && fm.questions.length) || 5;
+            for (let step = 1; step < total; step++) {
+              const cand = (qIdx + step) % total;
+              if (!targetArr[cand] || !targetArr[cand].text) {
+                fm.activeQIdx = cand;
+                break;
+              }
+            }
+          }
+
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), sfx: { type: "reveal", ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_DUPLICATE": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          this._clearFeudDupTimer();
+          await this._syncFeudState({
+            fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, true),
+            sfx: { type: "feud-duplicate", ts: now },
+            updatedAt: now
+          });
+          this._feudDupTimer = setTimeout(() => {
+            this._feudDupTimer = null;
+            const curSync = window.TaaleelahTvRoomSync;
+            if (!curSync || !curSync._isCurrentHost()) return;
+            const curPg = curSync.getHostPartyBundle();
+            const curFm = curPg && curPg.hostPrivate && curPg.hostPrivate.fastMoneyPrivate;
+            const curPub = curPg && curPg.public;
+            if (!curFm || !curPub || curPub.phase !== "fast_money") return;
+            this._syncFeudState({
+              fastMoneyPublic: buildFeudFastMoneyPublic(curFm, curPub.teamNames || teamNames, false),
+              updatedAt: curSync.getServerNow()
+            }).catch(() => {});
+          }, 1500);
+          return { ok: true, duplicate: true };
+        }
+
+        case "FM_SWITCH_P2": {
+          this._stopFeudFastMoneyTimer();
+          this._clearFeudDupTimer();
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          fm.subPhase = "p2";
+          fm.timeLeft = FEUD_FAST_MONEY_P2_SECONDS;
+          fm.durationSeconds = FEUD_FAST_MONEY_P2_SECONDS;
+          fm.timerRunning = false;
+          fm.activeQIdx = 0;
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), sfx: { type: "reveal", ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_START_REVEAL": {
+          this._stopFeudFastMoneyTimer();
+          this._clearFeudDupTimer();
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm) return { ok: false };
+          fm.subPhase = "reveal";
+          fm.timerRunning = false;
+          fm.revealStep = 0;
+          await this._syncFeudState(
+            { fastMoneyPublic: buildFeudFastMoneyPublic(fm, teamNames, false), sfx: { type: "reveal", ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_REVEAL_NEXT": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm || fm.subPhase !== "reveal" || (Number(fm.revealStep) || 0) >= 10) return { ok: false };
+          fm.revealStep = (Number(fm.revealStep) || 0) + 1;
+          const step = fm.revealStep;
+          const ans = step <= 5 ? fm.p1Answers[step - 1] : fm.p2Answers[step - 6];
+          const fmPub = buildFeudFastMoneyPublic(fm, teamNames, false);
+          const sfxType = fmPub.visibleTotal >= FEUD_FAST_MONEY_TARGET ? "win" : ans && ans.points > 0 ? "feud-ding" : "feud-strike";
+          await this._syncFeudState(
+            { fastMoneyPublic: fmPub, sfx: { type: sfxType, ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FM_REVEAL_ALL": {
+          const fm = priv.fastMoneyPrivate ? { ...priv.fastMoneyPrivate } : null;
+          if (!fm || fm.subPhase !== "reveal") return { ok: false };
+          fm.revealStep = 10;
+          const fmPub = buildFeudFastMoneyPublic(fm, teamNames, false);
+          await this._syncFeudState(
+            { fastMoneyPublic: fmPub, sfx: { type: fmPub.visibleTotal >= FEUD_FAST_MONEY_TARGET ? "win" : "reveal", ts: now }, updatedAt: now },
+            { fastMoneyPrivate: fm, updatedAt: now }
+          );
+          return { ok: true };
+        }
+
+        case "FINISH_GAME": {
+          this._stopFeudFastMoneyTimer();
+          this._clearFeudDupTimer();
+          await sync.setPartyBuzzerState({ open: false, roundId: pub.roundKey });
+          await this._syncFeudState(
+            {
+              phase: "game_over",
+              sfx: { type: "win", ts: now },
+              updatedAt: now
+            },
+            null,
+            { syncTeamScores: scores }
+          );
+          return { ok: true };
+        }
+
+        default:
+          return { ok: false, error: "أمر غير معروف" };
+      }
+    }
+
+    /* =========================================================================
        3) معالجة ردود المحقق الفورية والانتقال التلقائي (يعمل على هاتف المُقدّم فقط)
        ========================================================================= */
     handleHostActionsUpdate(roomData, hostPrivate, actionsByPhase) {
@@ -2345,6 +3414,59 @@
             }
           }
         }
+      }
+      // د) مزامنة الجرس الموحد لغرفة التلفزيون مع مرحلة المواجهة في «تحدي الجمهور»
+      if (pub.gameType === "audience_challenge") {
+        if (pub.phase !== "fast_money") {
+          this._stopFeudFastMoneyTimer();
+        }
+        const bz = roomData.buzzer;
+        if (
+          pub.phase === "faceoff" &&
+          bz &&
+          bz.locked &&
+          bz.winnerId &&
+          (!bz.roundId || bz.roundId === pub.roundKey) &&
+          (!pub.buzzWinner || pub.buzzWinner.playerId !== bz.winnerId) &&
+          !this._feudBuzzSyncBusy
+        ) {
+          this._feudBuzzSyncBusy = true;
+          const tIdx = bz.winnerTeam === "B" ? 1 : 0;
+          const teamNames = Array.isArray(pub.teamNames) ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+          const reactionMs =
+            Number(bz.pressedAtServer) && Number(bz.openedAtServer)
+              ? Math.max(1, Math.round(Number(bz.pressedAtServer) - Number(bz.openedAtServer)))
+              : null;
+          const nextFo = {
+            firstPoints: null,
+            secondPoints: null,
+            winnerTeamIdx: null,
+            awaitingCounter: false,
+            ...(pub.faceOff || {}),
+            firstTeamIdx: tIdx,
+            secondTeamIdx: tIdx === 0 ? 1 : 0
+          };
+          const now = sync.getServerNow();
+          sync
+            .updatePartyPublic({
+              buzzWinner: {
+                playerId: bz.winnerId,
+                name: String(bz.winnerName || "لاعب"),
+                teamIdx: tIdx,
+                teamName: teamNames[tIdx] || (tIdx === 1 ? "الفريق الثاني" : "الفريق الأول"),
+                reactionMs,
+                source: "mobile"
+              },
+              faceOff: nextFo,
+              updatedAt: now
+            })
+            .catch(() => {})
+            .finally(() => {
+              this._feudBuzzSyncBusy = false;
+            });
+        }
+      } else if (this._feudFmTimerInterval) {
+        this._stopFeudFastMoneyTimer();
       }
     }
   }

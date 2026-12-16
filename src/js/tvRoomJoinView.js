@@ -190,6 +190,14 @@
       this.mafiaNightSec = 35;
       this.mafiaDiscussionSec = 90;
       this.mafiaDefenseSec = 45;
+      this.feudPackId = "all";
+      this.feudTotalRounds = 4;
+      this.feudEnableFastMoney = true;
+      this._feudMatcherQuery = "";
+      this._feudMatcherFeedback = null;
+      this._feudLastMatchedIdx = -1;
+      this._feudLastRoundKey = "";
+      this._feudHostStructKey = "";
       this.myPartySecret = null;
       this.secretPeeking = false;
       this._submittedActionKey = "";
@@ -1483,6 +1491,50 @@
 
     _renderPartyGameLauncherExtraHtml(activePlayersCount) {
       const party = window.TaaleelahTvPartyGames;
+      if (this.selectedGameId === "audience_challenge") {
+        const packs = party && typeof party.getFeudPacks === "function" ? party.getFeudPacks() : [{ id: "all", label: "شامل / عشوائي", icon: "🎲", count: 25 }];
+        return `
+          <div class="tvj-party-config-box">
+            <div class="tvj-field">
+              <label for="tvj-feud-pack-select">🗂️ حزمة أسئلة «تحدي الجمهور»</label>
+              <select id="tvj-feud-pack-select" class="tvj-input tvj-select">
+                ${packs
+                  .map(
+                    (p) =>
+                      `<option value="${escapeHtml(p.id)}"${this.feudPackId === p.id ? " selected" : ""}>${escapeHtml(p.icon || "🎤")} ${escapeHtml(p.label)} (${Number(p.count) || 0} سؤال)</option>`
+                  )
+                  .join("")}
+              </select>
+            </div>
+            <div class="tvj-field">
+              <span class="tvj-field-label">🔢 عدد الجولات (×1 ثم ×2 ثم ×3)</span>
+              <div class="tvj-dur-pills">
+                ${[3, 4, 5]
+                  .map(
+                    (n) =>
+                      `<button type="button" class="tvj-dur-btn${this.feudTotalRounds === n ? " is-active" : ""}" data-feud-rounds="${n}">${n} جولات${n === 4 ? " (قياسي)" : ""}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <button type="button" id="tvj-toggle-feud-fm" class="tvj-btn ${this.feudEnableFastMoney ? "tvj-btn-success" : "tvj-btn-secondary"}">
+              ${this.feudEnableFastMoney ? "⚡ الجولة السريعة (Fast Money): مفعّلة" : "⚡ الجولة السريعة: معطّلة"}
+            </button>
+            <div class="tvj-two-col-inputs">
+              <div class="tvj-field">
+                <label for="tvj-team-a-name">🔵 اسم الفريق الأول</label>
+                <input type="text" id="tvj-team-a-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamANameInput)}" />
+              </div>
+              <div class="tvj-field">
+                <label for="tvj-team-b-name">🟠 اسم الفريق الثاني</label>
+                <input type="text" id="tvj-team-b-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamBNameInput)}" />
+              </div>
+            </div>
+            <div class="tvj-alert is-info">🔒 الإجابات السرية والمرادفات تظهر على جوالك كمقدّم فقط — واللاعبون يضغطون الجرس ويشاهدون اللوحة بدون أي تسريب!</div>
+          </div>
+        `;
+      }
+
       if (this.selectedGameId === "charades") {
         const charadesCats = party ? party.getCharadesCategories() : [];
         const players = this._getPlayersList().filter((p) => p.online !== false && p.role !== "audience");
@@ -1609,6 +1661,507 @@
       }
 
       return "";
+    }
+
+    _matchFeudHostInput(allAnswers, rawInput) {
+      if (!Array.isArray(allAnswers) || allAnswers.length === 0) return -1;
+      const typed = String(rawInput || "").trim();
+      if (!typed) return -1;
+      const bank = window.SeenJeemFamilyFeudBank;
+      if (bank && typeof bank.matchAnswer === "function") {
+        return bank.matchAnswer(allAnswers, typed);
+      }
+      const norm = (s) =>
+        String(s || "")
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+          .replace(/[أإآٱ]/g, "ا")
+          .replace(/ة/g, "ه")
+          .replace(/ى/g, "ي")
+          .toLowerCase()
+          .trim()
+          .replace(/\s+/g, " ");
+      const qn = norm(typed);
+      if (!qn) return -1;
+      return allAnswers.findIndex((a) => {
+        const pool = [a.text, ...(Array.isArray(a.aliases) ? a.aliases : [])];
+        return pool.some((c) => {
+          const cn = norm(c);
+          return cn && (cn === qn || (qn.length >= 3 && (cn.includes(qn) || qn.includes(cn))));
+        });
+      });
+    }
+
+    _computeFeudHostStructuralKey(pub, priv, buzzer) {
+      if (!pub || pub.gameType !== "audience_challenge") return "";
+      const p = priv || {};
+      const allAns = Array.isArray(p.allAnswers) ? p.allAnswers : [];
+      const fm = (p && p.fastMoneyPrivate) || pub.fastMoneyPublic || null;
+      const fo = pub.faceOff || {};
+      const bw = pub.buzzWinner || null;
+      let fmSig = "";
+      if (fm) {
+        const p1Sig = (Array.isArray(fm.p1Answers) ? fm.p1Answers : [])
+          .map((a) => `${(a && a.text) || ""}:${a && a.points != null ? a.points : ""}`)
+          .join(",");
+        const p2Sig = (Array.isArray(fm.p2Answers) ? fm.p2Answers : [])
+          .map((a) => `${(a && a.text) || ""}:${a && a.points != null ? a.points : ""}`)
+          .join(",");
+        fmSig = [fm.subPhase || "", fm.activeQIdx ?? "", fm.timerRunning ? 1 : 0, fm.revealStep ?? "", p1Sig, p2Sig].join("|");
+      }
+      return JSON.stringify([
+        this.hostSubTab,
+        this.statusBanner || "",
+        this.errorMsg || "",
+        this.reactionToast || "",
+        Date.now() < this.reactionCooldownUntil ? 1 : 0,
+        Boolean(this.room && this.room.meta && this.room.meta.tvMuted),
+        pub.phase || "",
+        pub.roundKey || "",
+        pub.roundNumber || 0,
+        pub.multiplier || 1,
+        pub.roundPot || 0,
+        pub.strikes || 0,
+        pub.activeTeamIdx ?? "",
+        pub.stealTeamIdx ?? "",
+        pub.awardedToTeam ?? "",
+        (pub.scores || []).join(","),
+        bw ? `${bw.playerId || ""}:${bw.name || ""}` : "",
+        buzzer && buzzer.winnerId ? `${buzzer.winnerId}:${buzzer.locked ? 1 : 0}` : "",
+        `${fo.firstTeamIdx ?? ""},${fo.firstPoints ?? ""},${fo.secondTeamIdx ?? ""},${fo.secondPoints ?? ""},${fo.winnerTeamIdx ?? ""},${fo.awaitingCounter ? 1 : 0}`,
+        allAns.map((a) => (a.revealed ? "1" : "0")).join(""),
+        (pub.answers || []).map((a) => (a.revealed ? "1" : "0")).join(""),
+        this._feudMatcherFeedback ? `${this._feudMatcherFeedback.kind}:${this._feudMatcherFeedback.text}` : "",
+        this._feudLastMatchedIdx,
+        fmSig
+      ]);
+    }
+
+    _renderFeudHostRemoteHtml(pub, priv, isMuted) {
+      const teamNames = Array.isArray(pub.teamNames) && pub.teamNames.length >= 2 ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) && pub.scores.length >= 2 ? pub.scores : [0, 0];
+      const phase = pub.phase || "faceoff";
+      const mult = Number(pub.multiplier) || 1;
+      const allAnswers = priv && Array.isArray(priv.allAnswers) ? priv.allAnswers : [];
+      const curRk = String(pub.roundKey || "");
+      if (curRk && curRk !== this._feudLastRoundKey) {
+        this._feudLastRoundKey = curRk;
+        this._feudMatcherQuery = "";
+        this._feudMatcherFeedback = null;
+        this._feudLastMatchedIdx = -1;
+      }
+
+      const isAwarded = pub.awardedToTeam !== null && pub.awardedToTeam !== undefined;
+      const unrevealedCount = allAnswers.filter((a) => !a.revealed).length;
+
+      const smartMatcherHtml =
+        !isAwarded && (phase === "faceoff" || phase === "board" || phase === "steal") && allAnswers.length > 0
+          ? `
+            <div class="tvj-feud-matcher" role="region" aria-label="المطابقة الذكية لإجابات الجمهور">
+              <div class="tvj-feud-matcher-row">
+                <input
+                  type="text"
+                  id="tvj-feud-smart-input"
+                  class="tvj-input tvj-feud-matcher-input"
+                  placeholder="🔍 اكتب إجابة اللاعب للمطابقة الفورية..."
+                  value="${escapeHtml(this._feudMatcherQuery || "")}"
+                  autocomplete="off"
+                  maxlength="60"
+                />
+                <button type="button" id="tvj-feud-smart-btn" class="tvj-btn tvj-btn-primary tvj-btn-compact">طابق</button>
+              </div>
+              ${
+                this._feudMatcherFeedback && this._feudMatcherFeedback.text
+                  ? `<div class="tvj-feud-matcher-fb is-${escapeHtml(this._feudMatcherFeedback.kind || "info")}" aria-live="polite">${escapeHtml(this._feudMatcherFeedback.text)}</div>`
+                  : ""
+              }
+            </div>
+          `
+          : "";
+
+      const secretAnswersListHtml =
+        allAnswers.length > 0
+          ? `
+            <div class="tvj-feud-secret-list" aria-label="الإجابات السرية للمُقدّم">
+              ${allAnswers
+                .map((a) => {
+                  const aliasesTxt =
+                    Array.isArray(a.aliases) && a.aliases.length > 0
+                      ? `<span class="tvj-feud-ans-aliases">مرادفات: ${escapeHtml(a.aliases.join("، "))}</span>`
+                      : "";
+                  return `
+                    <button
+                      type="button"
+                      class="tvj-feud-secret-btn${a.revealed ? " is-revealed" : ""}${this._feudLastMatchedIdx === a.idx ? " is-match-flash" : ""}"
+                      data-feud-reveal="${a.idx}"
+                      ${a.revealed ? "disabled" : ""}
+                    >
+                      <span class="tvj-feud-rank">${a.rank}</span>
+                      <span class="tvj-feud-ans-body">
+                        <strong class="tvj-feud-ans-main">${escapeHtml(a.text)}</strong>
+                        ${aliasesTxt}
+                      </span>
+                      <span class="tvj-feud-pts">${(Number(a.points) || 0) * mult}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+          : `<div class="tvj-alert is-info">🔐 جاري مزامنة قائمة الإجابات السرية للمقدم...</div>`;
+
+      let stageHtml = "";
+
+      if (phase === "faceoff" || phase === "play_or_pass") {
+        const bw = pub.buzzWinner || null;
+        const fo = pub.faceOff || {};
+        const activeFaceTeam = fo.awaitingCounter
+          ? fo.secondTeamIdx !== null
+            ? fo.secondTeamIdx
+            : 1
+          : bw
+            ? Number(bw.teamIdx) === 1
+              ? 1
+              : 0
+            : 0;
+        stageHtml = `
+          <section class="tvj-card tvj-feud-host-card">
+            <div class="tvj-section-head-inline">
+              <span class="tvj-pill is-gold">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</span>
+              <span class="tvj-pill">النقاط: ${Number(pub.roundPot) || 0}</span>
+            </div>
+            <h3 class="tvj-feud-q-title">${escapeHtml((priv && priv.question) || pub.question || "")}</h3>
+            ${
+              phase === "play_or_pass"
+                ? `
+                  <div class="tvj-alert is-success">🏆 فاز بالمواجهة: <strong>${escapeHtml(teamNames[fo.winnerTeamIdx ?? 0])}</strong></div>
+                  <div class="tvj-ctrl-grid-2">
+                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="play">🎯 العب الجولة (Play)</button>
+                    <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="pass">🔄 مرّر للخصم (Pass)</button>
+                  </div>
+                `
+                : `
+                  <div class="tvj-feud-buzz-bar${bw ? " has-winner" : ""}">
+                    ${
+                      bw && bw.name
+                        ? `🔔 أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[bw.teamIdx ?? 0])})${bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : ""}`
+                        : "🔔 الجرس مفتوح على هواتف اللاعبين الآن..."
+                    }
+                  </div>
+                  ${
+                    fo.awaitingCounter
+                      ? `<div class="tvj-alert is-warn">🔁 الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإعطاء إجابة أعلى!</div>`
+                      : ""
+                  }
+                  <div class="tvj-ctrl-grid-2">
+                    ${
+                      bw
+                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FACEOFF_MISS" data-feud-team="${activeFaceTeam}">❌ إجابة «${escapeHtml(teamNames[activeFaceTeam])}» خاطئة</button>
+                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="REOPEN_BUZZ">🔄 إعادة فتح الجرس</button>`
+                        : `<button type="button" class="tvj-btn tvj-btn-primary" data-feud-cmd="SIM_BUZZ" data-feud-team="0">🔔 جرس ${escapeHtml(teamNames[0])}</button>
+                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="SIM_BUZZ" data-feud-team="1">🔔 جرس ${escapeHtml(teamNames[1])}</button>`
+                    }
+                  </div>
+                  <div class="tvj-ctrl-grid-2">
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="0">🔵 بدء مباشر: ${escapeHtml(teamNames[0])}</button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="1">🟠 بدء مباشر: ${escapeHtml(teamNames[1])}</button>
+                  </div>
+                `
+            }
+            ${smartMatcherHtml}
+            ${secretAnswersListHtml}
+          </section>
+        `;
+      } else if (phase === "board" || phase === "steal" || phase === "round_end") {
+        const isSteal = phase === "steal";
+        const isRoundEnd = phase === "round_end";
+        const isLastRound = (Number(pub.roundIndex) || 0) + 1 >= (Number(pub.totalRounds) || 4);
+        const nextLbl = isLastRound
+          ? priv && priv.enableFastMoney !== false
+            ? "⚡ الجولة السريعة (Fast Money)"
+            : "🏆 إعلان النتيجة النهائية"
+          : "➡️ الجولة التالية";
+
+        let contextualHtml = "";
+        if (isRoundEnd) {
+          contextualHtml = `
+            <div class="tvj-ctrl-grid-2">
+              ${
+                unrevealedCount > 0
+                  ? `<button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-lg" data-feud-cmd="REVEAL_ALL">👁️ كشف الإجابات المتبقية (${unrevealedCount})</button>`
+                  : ""
+              }
+              <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg${unrevealedCount === 0 ? " tvj-span-2" : ""}" data-feud-cmd="NEXT_ROUND">${nextLbl}</button>
+            </div>
+          `;
+        } else if (isSteal) {
+          contextualHtml = `
+            <button type="button" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-feud-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
+              ❌ فشلت السرقة (منح النقاط للفريق الأصلي)
+            </button>
+            <details class="tvj-more-controls">
+              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <div class="tvj-more-controls-body">
+                <div class="tvj-ctrl-grid-2">
+                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+                </div>
+              </div>
+            </details>
+          `;
+        } else {
+          contextualHtml = `
+            <button type="button" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-feud-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
+              ❌ خطأ (X) (${Number(pub.strikes) || 0}/3)
+            </button>
+            <details class="tvj-more-controls">
+              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <div class="tvj-more-controls-body">
+                <div class="tvj-ctrl-grid-2">
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="ACTIVATE_STEAL">⚡ تفعيل السرقة يدوياً</button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">👁️ كشف الباقي (${unrevealedCount})</button>
+                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+                </div>
+                <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+              </div>
+            </details>
+          `;
+        }
+
+        stageHtml = `
+          <section class="tvj-card tvj-feud-host-card">
+            <h3 class="tvj-feud-q-title">${escapeHtml((priv && priv.question) || pub.question || "")}</h3>
+            ${isSteal ? `<div class="tvj-alert is-error">⚡ حالة السرقة الآن لصالح: <strong>${escapeHtml(teamNames[pub.stealTeamIdx ?? 0])}</strong></div>` : ""}
+            ${isAwarded ? `<div class="tvj-alert is-success">🏆 تم منح ${Number(pub.roundPot) || 0} نقطة إلى «${escapeHtml(teamNames[pub.awardedToTeam ?? 0])}»!</div>` : ""}
+            ${smartMatcherHtml}
+            ${secretAnswersListHtml}
+            ${contextualHtml}
+          </section>
+        `;
+      } else if (phase === "fast_money" && priv && priv.fastMoneyPrivate) {
+        const fm = priv.fastMoneyPrivate;
+        const activeQ = (fm.questions && fm.questions[fm.activeQIdx]) || (fm.questions && fm.questions[0]) || { question: "", answers: [] };
+        const pIdx = fm.subPhase === "p2" ? 1 : 0;
+        const fmSecs = Number(fm.durationSeconds) || (fm.subPhase === "p2" ? 25 : 20);
+        const curAns = ((pIdx === 0 ? fm.p1Answers : fm.p2Answers) || [])[fm.activeQIdx] || { text: "", points: 0 };
+
+        stageHtml = `
+          <section class="tvj-card tvj-feud-host-card">
+            <div class="tvj-section-head-inline">
+              <span class="tvj-pill is-gold">⚡ الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"}</span>
+              <span class="tvj-pill">⏱️ <strong id="tv-fm-timer-val" class="tvj-fm-timer-val${Number(fm.timeLeft) > 0 && Number(fm.timeLeft) <= 5 ? " is-urgent" : ""}">${Number(fm.timeLeft) || 0}</strong>ث</span>
+            </div>
+            ${
+              fm.subPhase !== "reveal"
+                ? `
+                  <div class="tvj-feud-fm-qtabs">
+                    ${(fm.questions || [])
+                      .map((_q, i) => {
+                        const ansArr = pIdx === 0 ? fm.p1Answers : fm.p2Answers;
+                        const done = Boolean(ansArr && ansArr[i] && ansArr[i].text);
+                        return `<button type="button" class="tvj-dur-btn${fm.activeQIdx === i ? " is-active" : ""}${done ? " is-done" : ""}" data-feud-fm-q="${i}">س${i + 1}${done ? " ✓" : ""}</button>`;
+                      })
+                      .join("")}
+                  </div>
+                  <h3 class="tvj-feud-q-title">${escapeHtml(activeQ.question || "")}</h3>
+                  ${
+                    fm.subPhase === "p2" && fm.p1Answers && fm.p1Answers[fm.activeQIdx] && fm.p1Answers[fm.activeQIdx].text
+                      ? `<div class="tvj-alert is-warn">👁️ إجابة اللاعب الأول (سري لك): <strong>${escapeHtml(fm.p1Answers[fm.activeQIdx].text)}</strong> (${fm.p1Answers[fm.activeQIdx].points})</div>`
+                      : ""
+                  }
+                  <div class="tvj-feud-fm-chips">
+                    ${(activeQ.answers || [])
+                      .map(
+                        (a) =>
+                          `<button type="button" class="tvj-feud-fm-chip" data-feud-fm-pick-text="${escapeHtml(a.text)}" data-feud-fm-pick-pts="${Number(a.points) || 0}">${escapeHtml(a.text)} <strong>(${Number(a.points) || 0})</strong></button>`
+                      )
+                      .join("")}
+                  </div>
+                  <div class="tvj-feud-fm-inputs">
+                    <input type="text" id="tvj-feud-fm-text" class="tvj-input" placeholder="اكتب إجابة اللاعب أو اختر شريحة..." value="${escapeHtml(curAns.text || "")}" maxlength="60" autocomplete="off" />
+                    <input type="number" id="tvj-feud-fm-pts" class="tvj-input tvj-feud-fm-pts-inp" min="0" max="100" value="${Number(curAns.points) || 0}" />
+                    <button type="button" id="tvj-feud-fm-save" class="tvj-btn tvj-btn-primary tvj-btn-compact">✓ حفظ</button>
+                  </div>
+                  <div class="tvj-ctrl-grid-3">
+                    <button type="button" class="tvj-btn ${fm.timerRunning ? "tvj-btn-amber" : "tvj-btn-primary"} tvj-btn-compact" data-feud-cmd="${fm.timerRunning ? "FM_PAUSE_TIMER" : "FM_START_TIMER"}">
+                      ${fm.timerRunning ? `⏸️ إيقاف ${fmSecs}ث` : `▶️ بدء ${fmSecs}ث`}
+                    </button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_RESET_TIMER">🔄 ${fmSecs}ث</button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_PASS_QUESTION">⏭️ تخطي (Pass)</button>
+                  </div>
+                  <div class="tvj-ctrl-grid-2">
+                    ${
+                      fm.subPhase === "p2"
+                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FM_DUPLICATE">🔁 مكررة (Duplicate)</button>
+                           <button type="button" class="tvj-btn tvj-btn-success" data-feud-cmd="FM_START_REVEAL">🎉 بدء الكشف</button>`
+                        : `<button type="button" class="tvj-btn tvj-btn-gold tvj-span-2" data-feud-cmd="FM_SWITCH_P2">🙈 إخفاء والانتقال للاعب الثاني (25ث)</button>`
+                    }
+                  </div>
+                `
+                : `
+                  <div class="tvj-ctrl-grid-2">
+                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="FM_REVEAL_NEXT" ${(Number(fm.revealStep) || 0) >= 10 ? "disabled" : ""}>✨ كشف التالي (${Number(fm.revealStep) || 0}/10)</button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary" data-feud-cmd="FM_REVEAL_ALL">👁️ كشف الكل</button>
+                  </div>
+                  <button type="button" class="tvj-btn tvj-btn-success tvj-btn-lg" data-feud-cmd="FINISH_GAME">🏆 إنهاء وعرض النتيجة</button>
+                `
+            }
+          </section>
+        `;
+      } else {
+        stageHtml = `
+          <section class="tvj-card tvj-party-summary-card">
+            <div class="tvj-wait-ico">🏆</div>
+            <h2>انتهت مباراة تحدي الجمهور!</h2>
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="feud_replay">🔁 مباراة جديدة</button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+            </div>
+          </section>
+        `;
+      }
+
+      return `
+        <div id="tvj-feud-host-stage" class="tvj-feud-host-stage">
+          <section class="tvj-card tvj-feud-mini-scorebar">
+            <div class="tvj-feud-ms-team is-a${pub.activeTeamIdx === 0 ? " is-active" : ""}">
+              <span>🔵 ${escapeHtml(teamNames[0])}</span>
+              <strong>${Number(scores[0]) || 0}</strong>
+            </div>
+            <div class="tvj-feud-ms-pot">
+              <span>النقاط (×${mult})</span>
+              <strong>${Number(pub.roundPot) || 0}</strong>
+            </div>
+            <div class="tvj-feud-ms-team is-b${pub.activeTeamIdx === 1 ? " is-active" : ""}">
+              <span>🟠 ${escapeHtml(teamNames[1])}</span>
+              <strong>${Number(scores[1]) || 0}</strong>
+            </div>
+          </section>
+
+          ${stageHtml}
+
+          <section class="tvj-card tvj-controls-card">
+            <div class="tvj-ctrl-grid-2">
+              <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
+                ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+              </button>
+              <button type="button" class="tvj-btn tvj-btn-danger-ghost" data-party-host-act="exit_lobby">
+                🏠 العودة للوبي
+              </button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    _renderFeudPublicBoardForMobileHtml(pub, { isAudience = false } = {}) {
+      const teamNames = Array.isArray(pub.teamNames) && pub.teamNames.length >= 2 ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) && pub.scores.length >= 2 ? pub.scores : [0, 0];
+      const phase = pub.phase || "faceoff";
+      const mult = Number(pub.multiplier) || 1;
+      const myTeamIdx = this.playerTeam === "B" ? 1 : 0;
+      const spotTeam = phase === "steal" ? pub.stealTeamIdx : pub.activeTeamIdx;
+
+      let turnBannerHtml = "";
+      if (!isAudience) {
+        if (phase === "board" && spotTeam === myTeamIdx) {
+          turnBannerHtml = `<div class="tvj-feud-turn-banner is-my-turn" role="status">🔦 الدور على فريقك الآن — تشاوروا وجاوبوا!</div>`;
+        } else if (phase === "steal" && pub.stealTeamIdx === myTeamIdx) {
+          turnBannerHtml = `<div class="tvj-feud-turn-banner is-steal-turn" role="status">⚡ فرصة السرقة لفريقك الآن!</div>`;
+        } else if (phase === "board" || phase === "steal") {
+          turnBannerHtml = `<div class="tvj-feud-turn-banner is-opponent-turn" role="status">👀 دور الفريق الخصم — استعدوا للسرقة</div>`;
+        } else if (phase === "play_or_pass") {
+          const wIdx = pub.faceOff && pub.faceOff.winnerTeamIdx !== null ? Number(pub.faceOff.winnerTeamIdx) : 0;
+          turnBannerHtml = `<div class="tvj-feud-turn-banner is-my-turn" role="status">🏆 «${escapeHtml(teamNames[wIdx])}» فاز بالمواجهة ويختار اللعب أو التمرير!</div>`;
+        } else if (phase === "round_end" && pub.awardedToTeam !== null && pub.awardedToTeam !== undefined) {
+          turnBannerHtml = `<div class="tvj-feud-turn-banner is-my-turn" role="status">🏆 ذهبت ${Number(pub.roundPot) || 0} نقطة إلى «${escapeHtml(teamNames[pub.awardedToTeam])}»!</div>`;
+        }
+      }
+
+      if (phase === "fast_money" && pub.fastMoneyPublic) {
+        const fm = pub.fastMoneyPublic;
+        const isReveal = fm.subPhase === "reveal";
+        return `
+          <section class="tvj-card tvj-feud-public-card">
+            <div class="tvj-section-head-inline">
+              <span class="tvj-pill is-gold">⚡ الجولة السريعة (Fast Money)</span>
+              <span class="tvj-pill">⏱️ ${Number(fm.timeLeft) || 0}ث • 🏆 ${isReveal ? Number(fm.visibleTotal) || 0 : "—"} / ${Number(fm.target) || 200}</span>
+            </div>
+            ${fm.duplicateFlash ? `<div class="tvj-alert is-error">🔁 إجابة مكررة! غيّر الإجابة فوراً!</div>` : ""}
+            <div class="tvj-feud-pub-list">
+              ${(fm.questions || [])
+                .map((_q, idx) => {
+                  const a1 = (fm.p1Answers && fm.p1Answers[idx]) || {};
+                  const a2 = (fm.p2Answers && fm.p2Answers[idx]) || {};
+                  const a1Txt = a1.revealed
+                    ? `${escapeHtml(a1.text || "—")} (${a1.points})`
+                    : fm.subPhase === "p2"
+                      ? "🙈 مخفية"
+                      : a1.filled
+                        ? escapeHtml(a1.text || "✓ مسجّلة")
+                        : "••••";
+                  const a2Txt = a2.revealed
+                    ? `${escapeHtml(a2.text || "—")} (${a2.points})`
+                    : fm.subPhase === "p2" && a2.filled
+                      ? escapeHtml(a2.text || "✓ مسجّلة")
+                      : "••••";
+                  return `
+                    <div class="tvj-feud-pub-row${a1.revealed || a2.revealed ? " is-revealed" : ""}">
+                      <span class="tvj-feud-rank">${idx + 1}</span>
+                      <span class="tvj-feud-pub-text">${a1Txt} | ${a2Txt}</span>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          </section>
+        `;
+      }
+
+      if (phase === "game_over") {
+        const s0 = Number(scores[0]) || 0;
+        const s1 = Number(scores[1]) || 0;
+        const winIdx = s0 >= s1 ? 0 : 1;
+        return `
+          <section class="tvj-card tvj-party-summary-card">
+            <div class="tvj-wait-ico">🏆</div>
+            <h2>${s0 === s1 ? "تعادل مثير!" : `الفائز: ${escapeHtml(teamNames[winIdx])}!`}</h2>
+            <p>🔵 ${escapeHtml(teamNames[0])}: <strong>${s0}</strong> • 🟠 ${escapeHtml(teamNames[1])}: <strong>${s1}</strong></p>
+          </section>
+        `;
+      }
+
+      const answers = Array.isArray(pub.answers) ? pub.answers : [];
+      const strikes = Number(pub.strikes) || 0;
+      return `
+        <section class="tvj-card tvj-feud-public-card">
+          ${turnBannerHtml}
+          <div class="tvj-feud-mini-scorebar is-inline">
+            <div class="tvj-feud-ms-team is-a${spotTeam === 0 ? " is-active" : ""}"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${Number(scores[0]) || 0}</strong></div>
+            <div class="tvj-feud-ms-pot"><span>النقاط (×${mult})</span><strong>${Number(pub.roundPot) || 0}</strong></div>
+            <div class="tvj-feud-ms-team is-b${spotTeam === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${Number(scores[1]) || 0}</strong></div>
+          </div>
+          <h3 class="tvj-feud-q-title">${escapeHtml(pub.question || "")}</h3>
+          <div class="tvj-feud-strikes-mini" aria-label="الأخطاء ${strikes} من 3">
+            ${[0, 1, 2].map((i) => `<span class="tvj-feud-strike-dot${i < strikes ? " is-hit" : ""}">✕</span>`).join("")}
+          </div>
+          <div class="tvj-feud-pub-list">
+            ${answers
+              .map(
+                (a) => `
+              <div class="tvj-feud-pub-row${a.revealed ? " is-revealed" : ""}">
+                <span class="tvj-feud-rank">${a.rank}</span>
+                <span class="tvj-feud-pub-text">${a.revealed ? escapeHtml(a.text || "") : "••••••••••"}</span>
+                <span class="tvj-feud-pts">${a.revealed ? (Number(a.points) || 0) * mult : "?"}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </section>
+      `;
     }
 
     _renderPartyHostControlsHtml(pub, isMuted) {
@@ -2102,6 +2655,70 @@
 
       let bodyHtml = "";
       const isCharades = pub.gameType === "charades";
+
+      if (pub.gameType === "audience_challenge") {
+        if (phase === "faceoff") {
+          const buzzer = (this.room && this.room.buzzer) || {};
+          const bw = pub.buzzWinner || null;
+          const isWinner = Boolean((buzzer.locked && buzzer.winnerId === this.playerId) || (bw && bw.playerId === this.playerId));
+          const someoneElseWon = Boolean(
+            (buzzer.locked && buzzer.winnerId && buzzer.winnerId !== this.playerId) ||
+              (bw && bw.playerId && bw.playerId !== this.playerId)
+          );
+          const canBuzz = Boolean(buzzer.open && !buzzer.locked && !bw && !this.buzzBusy);
+          const winName = (bw && bw.name) || buzzer.winnerName || "لاعب آخر";
+          const msTxt = bw && bw.reactionMs != null ? ` (${bw.reactionMs}ms)` : "";
+          let bClass = "is-closed";
+          let bIco = "🔒";
+          let bMain = "الجرس مغلق حالياً";
+          let bSub = "انتظر إعادة فتح الجرس من المُقدّم";
+          if (isWinner) {
+            bClass = `is-won${this._winFlashActive ? " is-flash" : ""}`;
+            bIco = "🎉";
+            bMain = `أنت الأسرع!${msTxt}`;
+            bSub = "قدّم إجابتك للمُقدّم بصوت واضح الآن!";
+          } else if (someoneElseWon) {
+            bClass = "is-lost";
+            bIco = "⚡";
+            bMain = `سبقك ${winName}!${msTxt}`;
+            bSub = "تم قفل الجرس — استعد للمواجهة أو الجولة";
+          } else if (canBuzz) {
+            bClass = "is-open";
+            bIco = "🔔";
+            bMain = "BUZZ!";
+            bSub = "اضغط بأقصى سرعة للفوز بالمواجهة!";
+          }
+          const teamNames = Array.isArray(pub.teamNames) ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+          const scores = Array.isArray(pub.scores) ? pub.scores : [0, 0];
+          bodyHtml = `
+            <section class="tvj-card tvj-feud-public-card">
+              <div class="tvj-feud-mini-scorebar is-inline">
+                <div class="tvj-feud-ms-team is-a"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${Number(scores[0]) || 0}</strong></div>
+                <div class="tvj-feud-ms-pot"><span>الجولة ${pub.roundNumber || 1} (×${pub.multiplier || 1})</span><strong>${Number(pub.roundPot) || 0}</strong></div>
+                <div class="tvj-feud-ms-team is-b"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${Number(scores[1]) || 0}</strong></div>
+              </div>
+              <div class="tvj-pill is-gold" style="align-self:center;">⚡ مواجهة الجرس (Face-Off)</div>
+              <h3 class="tvj-feud-q-title">${escapeHtml(pub.question || "")}</h3>
+            </section>
+            <section class="tvj-buzzer-stage">
+              <button
+                type="button"
+                id="tvj-buzzer-btn"
+                class="tvj-huge-buzzer ${bClass}"
+                ${canBuzz ? "" : "disabled"}
+                aria-live="assertive"
+              >
+                <span class="tvj-buzzer-ico">${bIco}</span>
+                <strong class="tvj-buzzer-main">${escapeHtml(bMain)}</strong>
+                <span class="tvj-buzzer-sub">${escapeHtml(bSub)}</span>
+              </button>
+            </section>
+          `;
+        } else {
+          bodyHtml = this._renderFeudPublicBoardForMobileHtml(pub, { isAudience: false });
+        }
+        return `${timerHeader}${bodyHtml}`;
+      }
 
       if (isCharades) {
         const isActor = pub.actorPlayerId === this.playerId;
@@ -2642,6 +3259,7 @@
         }
       ];
       const isPartySelected =
+        this.selectedGameId === "audience_challenge" ||
         this.selectedGameId === "out_of_loop" ||
         this.selectedGameId === "mafia" ||
         this.selectedGameId === "charades";
@@ -2845,15 +3463,17 @@
 
                         <button type="button" id="tvj-btn-start-round" class="tvj-btn tvj-btn-primary tvj-btn-lg">
                           ${
-                            this.selectedGameId === "charades"
-                              ? "🎭 ابدأ من غير كلام (بدون تسريب)"
-                              : this.selectedGameId === "out_of_loop"
-                                ? "🕵️ ابدأ مين برا السالفة"
-                                : this.selectedGameId === "mafia"
-                                  ? "🕶️ ابدأ لعبة المافيا"
-                                  : this.selectedGameId === "trivia"
-                                    ? `🎯 بدء التحدي الثقافي (${this.selectedSubcategoryIds.length > 0 ? `${Math.min(6, this.selectedSubcategoryIds.length)} فئات` : "6 فئات تلقائية"})`
-                                    : "▶️ بدء الجولة على التلفزيون"
+                            this.selectedGameId === "audience_challenge"
+                              ? "🎤 ابدأ «تحدي الجمهور» على التلفزيون"
+                              : this.selectedGameId === "charades"
+                                ? "🎭 ابدأ من غير كلام (بدون تسريب)"
+                                : this.selectedGameId === "out_of_loop"
+                                  ? "🕵️ ابدأ مين برا السالفة"
+                                  : this.selectedGameId === "mafia"
+                                    ? "🕶️ ابدأ لعبة المافيا"
+                                    : this.selectedGameId === "trivia"
+                                      ? `🎯 بدء التحدي الثقافي (${this.selectedSubcategoryIds.length > 0 ? `${Math.min(6, this.selectedSubcategoryIds.length)} فئات` : "6 فئات تلقائية"})`
+                                      : "▶️ بدء الجولة على التلفزيون"
                           }
                         </button>
 
@@ -2863,7 +3483,13 @@
                       </section>
                     `
                     : isPartyPlaying
-                      ? `
+                      ? partyPublic.gameType === "audience_challenge"
+                        ? this._renderFeudHostRemoteHtml(
+                            partyPublic,
+                            sync && typeof sync.getHostPartyBundle === "function" ? sync.getHostPartyBundle().hostPrivate : null,
+                            isMuted
+                          )
+                        : `
                         ${this._renderPartyHostControlsHtml(partyPublic, isMuted)}
                         ${partyPublic.gameType === "out_of_loop" ? this._renderOutOfLoopScoreboardCardHtml(partyPublic, players, { allowEdit: true }) : ""}
                         ${this._renderPartyPlayerStageHtml(partyPublic, this.myPartySecret, players)}
@@ -3288,6 +3914,9 @@
               : isPlaying && this.room && this.room.partyGame && this.room.partyGame.public && this.room.partyGame.public.gameType
                 ? (() => {
                     const pub = this.room.partyGame.public;
+                    if (pub.gameType === "audience_challenge") {
+                      return this._renderFeudPublicBoardForMobileHtml(pub, { isAudience: true });
+                    }
                     const rb = pub.revealBanner || null;
                     const pair = pub.turnPair || null;
                     return `
@@ -3366,14 +3995,49 @@
     _render(force = false) {
       if (!this.root || !this.isOpenFlag) return;
 
+      const hostId = this.room && this.room.meta ? this.room.meta.hostId : "";
+      const isHost = Boolean(this.joined && this.playerRole !== "audience" && hostId && hostId === this.playerId);
+      const partyPublic = this.room && this.room.partyGame && this.room.partyGame.public;
+      const isPlayingFeudHost = Boolean(
+        isHost &&
+          this.room &&
+          this.room.meta &&
+          this.room.meta.status === "playing" &&
+          partyPublic &&
+          partyPublic.gameType === "audience_challenge"
+      );
+
+      // حماية Focus للمُقدّم في «تحدي الجمهور» (تحديث #tv-fm-timer-val فقط عند تغيّر timeLeft دون إعادة رسم innerHTML)
+      if (isPlayingFeudHost) {
+        const sync = window.TaaleelahTvRoomSync;
+        const hostPriv = sync && typeof sync.getHostPartyBundle === "function" ? sync.getHostPartyBundle().hostPrivate : null;
+        const nextStructKey = this._computeFeudHostStructuralKey(partyPublic, hostPriv, this.room && this.room.buzzer);
+        if (!force && nextStructKey && nextStructKey === this._feudHostStructKey && document.getElementById("tvj-feud-host-stage")) {
+          const fm = (hostPriv && hostPriv.fastMoneyPrivate) || partyPublic.fastMoneyPublic;
+          const timerEl = document.getElementById("tv-fm-timer-val");
+          if (fm && timerEl) {
+            const t = Number(fm.timeLeft) || 0;
+            timerEl.textContent = String(t);
+            timerEl.classList.toggle("is-urgent", t > 0 && t <= 5);
+          }
+          const connPill = document.getElementById("tvj-conn-pill");
+          if (connPill) {
+            connPill.className = `tvj-conn-pill ${this.connected ? "is-on" : "is-off"}`;
+            connPill.textContent = this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال...";
+          }
+          return;
+        }
+        this._feudHostStructKey = nextStructKey;
+      } else {
+        this._feudHostStructKey = "";
+      }
+
       let html = "";
       if (!this.joined) {
         html = this._renderJoinFormHtml();
       } else if (this.playerRole === "audience") {
         html = this._renderAudienceViewHtml();
       } else {
-        const hostId = this.room && this.room.meta ? this.room.meta.hostId : "";
-        const isHost = Boolean(hostId && hostId === this.playerId);
         html = isHost ? this._renderHostControllerHtml() : this._renderPlayerBuzzerHtml();
       }
 
@@ -3526,6 +4190,16 @@
           this.selectedGameId = btn.dataset.selectGame || "trivia";
           const g = sync.TV_ROOM_GAMES.find((x) => x.id === this.selectedGameId);
           if (g && g.defaultTimerSec) this.selectedDurationSec = g.defaultTimerSec;
+          if (
+            this.selectedGameId === "audience_challenge" &&
+            window.TaaleelahTvPartyGames &&
+            typeof window.TaaleelahTvPartyGames.ensureFeudBank === "function" &&
+            !window.SeenJeemFamilyFeudBank
+          ) {
+            window.TaaleelahTvPartyGames.ensureFeudBank().then(() => {
+              if (this.isOpenFlag && this.selectedGameId === "audience_challenge") this._render(true);
+            });
+          }
           this._render(true);
         });
       });
@@ -3679,6 +4353,24 @@
         startRoundBtn.addEventListener("click", async () => {
           const party = window.TaaleelahTvPartyGames;
           this.errorMsg = "";
+          if (this.selectedGameId === "audience_challenge" && party) {
+            startRoundBtn.disabled = true;
+            const res = await party.startAudienceChallenge({
+              packId: this.feudPackId,
+              totalRounds: this.feudTotalRounds,
+              enableFastMoney: this.feudEnableFastMoney,
+              teamNames: {
+                A: this.teamANameInput,
+                B: this.teamBNameInput
+              }
+            });
+            startRoundBtn.disabled = false;
+            if (res && !res.ok) {
+              this.errorMsg = res.error || "تعذّر بدء لعبة تحدي الجمهور.";
+              this._render(true);
+            }
+            return;
+          }
           if (this.selectedGameId === "charades" && party) {
             const res = await party.startCharades({
               selectedSubcategoryIds: this.charadesSubcategoryIds,
@@ -3734,6 +4426,30 @@
               B: this.teamBNameInput
             }
           });
+        });
+      }
+
+      // 4أ) إعدادات لعبة «تحدي الجمهور» في لوحة بدء الجولة
+      const feudPackSel = document.getElementById("tvj-feud-pack-select");
+      if (feudPackSel) {
+        feudPackSel.addEventListener("change", () => {
+          this.feudPackId = feudPackSel.value || "all";
+        });
+      }
+      this.root.querySelectorAll("[data-feud-rounds]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const n = Number(btn.dataset.feudRounds);
+          if ([3, 4, 5].includes(n)) {
+            this.feudTotalRounds = n;
+            this._render(true);
+          }
+        });
+      });
+      const toggleFeudFmBtn = document.getElementById("tvj-toggle-feud-fm");
+      if (toggleFeudFmBtn) {
+        toggleFeudFmBtn.addEventListener("click", () => {
+          this.feudEnableFastMoney = !this.feudEnableFastMoney;
+          this._render(true);
         });
       }
 
@@ -4009,6 +4725,14 @@
                 defenseSec: this.mafiaDefenseSec
               });
               if (res && !res.ok) this.errorMsg = res.error || "";
+            } else if (act === "feud_replay") {
+              const res = await party.startAudienceChallenge({
+                packId: this.feudPackId,
+                totalRounds: this.feudTotalRounds,
+                enableFastMoney: this.feudEnableFastMoney,
+                teamNames: { A: this.teamANameInput, B: this.teamBNameInput }
+              });
+              if (res && !res.ok) this.errorMsg = res.error || "";
             } else if (act === "end_to_recap") {
               await sync.endRound({ backToLobby: false });
             } else if (act === "exit_lobby") {
@@ -4140,6 +4864,141 @@
         });
       });
 
+      // 5د) أزرار وإدخالات تحكم المُقدّم في لعبة «تحدي الجمهور» (Family Feud)
+      const feudSmartInp = document.getElementById("tvj-feud-smart-input");
+      const feudSmartBtn = document.getElementById("tvj-feud-smart-btn");
+      const runFeudSmartMatch = async () => {
+        const typed = String((feudSmartInp && feudSmartInp.value) || this._feudMatcherQuery || "").trim();
+        this._feudMatcherQuery = typed;
+        if (!typed) {
+          this._feudMatcherFeedback = { kind: "info", text: "⌨️ اكتب إجابة اللاعب للمطابقة." };
+          this._render(true);
+          return;
+        }
+        const pub = this.room && this.room.partyGame && this.room.partyGame.public;
+        const bundle = sync && typeof sync.getHostPartyBundle === "function" ? sync.getHostPartyBundle() : null;
+        const priv = bundle && bundle.hostPrivate;
+        const allAnswers = priv && Array.isArray(priv.allAnswers) ? priv.allAnswers : [];
+        const mult = Number(pub && pub.multiplier) || 1;
+        if (pub && pub.phase === "faceoff" && !pub.buzzWinner && (!pub.faceOff || pub.faceOff.firstTeamIdx === null)) {
+          this._feudMatcherFeedback = { kind: "info", text: "🔔 اضغط جرس أحد الفريقين أو اختر الفريق البادئ أولاً" };
+          this._render(true);
+          return;
+        }
+        const pos = this._matchFeudHostInput(allAnswers, typed);
+        if (pos >= 0 && allAnswers[pos]) {
+          const matched = allAnswers[pos];
+          const targetIdx = matched.idx !== undefined ? Number(matched.idx) : pos;
+          this._feudLastMatchedIdx = targetIdx;
+          if (matched.revealed) {
+            this._feudMatcherFeedback = { kind: "info", text: `ℹ️ الإجابة #${matched.rank || pos + 1} «${matched.text}» مكشوفة مسبقاً!` };
+            this._feudMatcherQuery = "";
+            this._render(true);
+            return;
+          }
+          this._feudMatcherFeedback = {
+            kind: "match",
+            text: `✅ تطابقت وتم الكشف: #${matched.rank || pos + 1} «${matched.text}» (+${(Number(matched.points) || 0) * mult})`
+          };
+          this._feudMatcherQuery = "";
+          const res = await sync.dispatchFeudHostAction("REVEAL_ANSWER", { idx: targetIdx });
+          if (res && !res.ok && res.error) {
+            this._feudMatcherFeedback = { kind: "info", text: res.error };
+          }
+          this._render(true);
+          const nextInp = document.getElementById("tvj-feud-smart-input");
+          if (nextInp) nextInp.focus();
+        } else {
+          this._feudLastMatchedIdx = -1;
+          this._feudMatcherFeedback = { kind: "miss", text: `❌ لا يوجد تطابق لـ «${typed}» — يمكنك احتساب خطأ (X).` };
+          this._render(true);
+        }
+      };
+      if (feudSmartInp) {
+        feudSmartInp.addEventListener("input", () => {
+          this._feudMatcherQuery = feudSmartInp.value;
+        });
+        feudSmartInp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            runFeudSmartMatch();
+          }
+        });
+      }
+      if (feudSmartBtn) feudSmartBtn.addEventListener("click", runFeudSmartMatch);
+
+      this.root.querySelectorAll("[data-feud-reveal]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.feudReveal);
+          const res = await sync.dispatchFeudHostAction("REVEAL_ANSWER", { idx });
+          if (res && !res.ok && res.error) {
+            this.errorMsg = res.error;
+            this._render(true);
+          }
+        });
+      });
+
+      this.root.querySelectorAll("[data-feud-cmd]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const cmd = btn.dataset.feudCmd;
+          if (!cmd) return;
+          const payload = {};
+          if (btn.dataset.feudAction) payload.action = btn.dataset.feudAction;
+          if (btn.dataset.feudTeam !== undefined) payload.teamIdx = Number(btn.dataset.feudTeam);
+          const res = await sync.dispatchFeudHostAction(cmd, payload);
+          if (res && !res.ok && res.error) {
+            this.errorMsg = res.error;
+            this._render(true);
+          }
+        });
+      });
+
+      this.root.querySelectorAll("[data-feud-fm-q]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sync.dispatchFeudHostAction("FM_SET_ACTIVE_Q", { qIdx: Number(btn.dataset.feudFmQ) });
+        });
+      });
+
+      this.root.querySelectorAll("[data-feud-fm-pick-text]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bundle = sync && typeof sync.getHostPartyBundle === "function" ? sync.getHostPartyBundle() : null;
+          const fm = bundle && bundle.hostPrivate && bundle.hostPrivate.fastMoneyPrivate;
+          const pIdx = fm && fm.subPhase === "p2" ? 1 : 0;
+          sync.dispatchFeudHostAction("FM_SET_ANSWER", {
+            playerIdx: pIdx,
+            qIdx: fm ? fm.activeQIdx : 0,
+            text: btn.dataset.feudFmPickText || "",
+            points: Number(btn.dataset.feudFmPickPts) || 0
+          });
+        });
+      });
+
+      const feudFmSave = document.getElementById("tvj-feud-fm-save");
+      const feudFmText = document.getElementById("tvj-feud-fm-text");
+      const submitFeudFmCustom = () => {
+        const bundle = sync && typeof sync.getHostPartyBundle === "function" ? sync.getHostPartyBundle() : null;
+        const fm = bundle && bundle.hostPrivate && bundle.hostPrivate.fastMoneyPrivate;
+        const pIdx = fm && fm.subPhase === "p2" ? 1 : 0;
+        const txt = document.getElementById("tvj-feud-fm-text")?.value || "";
+        const ptsRaw = document.getElementById("tvj-feud-fm-pts")?.value;
+        const pts = ptsRaw !== "" && ptsRaw !== undefined && Number(ptsRaw) > 0 ? Number(ptsRaw) : null;
+        sync.dispatchFeudHostAction("FM_SET_ANSWER", {
+          playerIdx: pIdx,
+          qIdx: fm ? fm.activeQIdx : 0,
+          text: txt,
+          points: pts
+        });
+      };
+      if (feudFmSave) feudFmSave.addEventListener("click", submitFeudFmCustom);
+      if (feudFmText) {
+        feudFmText.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submitFeudFmCustom();
+          }
+        });
+      }
+
       // 6) نقل دور المُقدّم
       this.root.querySelectorAll("[data-transfer-host]").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -4189,11 +5048,16 @@
           buzzerBtn.disabled = true;
           try {
             const st = (this.room && this.room.state) || {};
+            const pgPub = this.room && this.room.partyGame && this.room.partyGame.public;
+            const activeRoundId =
+              pgPub && pgPub.gameType === "audience_challenge"
+                ? pgPub.roundKey || st.roundId || null
+                : st.roundId || null;
             const res = await sync.pressBuzzer({
               playerId: this.playerId,
               playerName: this.playerName,
               playerTeam: this.playerTeam,
-              roundId: st.roundId || null
+              roundId: activeRoundId
             });
             if (res && res.won) {
               this._lastWinBuzzTs = (res.buzzer && Number(res.buzzer.pressedAtServer)) || Date.now();

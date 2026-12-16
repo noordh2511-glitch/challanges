@@ -474,6 +474,16 @@
       this._strikeOverlayTimer = null;
       this._prevStrikes = 0;
       this._prevRoundKey = "";
+      this._feudPrevRoundKey = "";
+      this._feudPrevRevealedSet = new Set();
+      this._feudJustFlippedSet = new Set();
+      this._feudPrevStrikes = 0;
+      this._feudPrevPhase = "";
+      this._feudLastStrikeTs = 0;
+      this._feudStrikeOverlayCount = 0;
+      this._feudStrikeOverlayTimer = null;
+      this._feudShaking = false;
+      this._feudPrevFmWon = false;
 
       this._timerRaf = null;
       this._mafiaLastTickSec = null;
@@ -792,12 +802,24 @@
       if (pgPub && (pgPub.gameType === "mafia" || pgPub.gameType === "out_of_loop")) {
         preloadTvPartyCardsOnce();
       }
+      let playedPartySfxNow = false;
       if (pgPub && pgPub.sfx && pgPub.sfx.type && Number(pgPub.sfx.ts) > this._lastPartySfxTs) {
         const isFirstOldPg = this._lastPartySfxTs === 0 && Date.now() - Number(pgPub.sfx.ts) > 4000;
         this._lastPartySfxTs = Number(pgPub.sfx.ts);
         if (!isFirstOldPg && !meta.tvMuted) {
           this._playTvSfx(pgPub.sfx.type);
+          playedPartySfxNow = true;
         }
+      }
+      if (pgPub && pgPub.gameType === "audience_challenge") {
+        this._syncTvFeudAudioAndEffects(pgPub, Boolean(meta.tvMuted), playedPartySfxNow);
+      } else if (this._feudPrevRoundKey) {
+        this._feudPrevRoundKey = "";
+        this._feudPrevRevealedSet.clear();
+        this._feudJustFlippedSet.clear();
+        this._feudPrevStrikes = 0;
+        this._feudPrevPhase = "";
+        this._feudPrevFmWon = false;
       }
       if (pgPub && pgPub.gameType === "mafia") {
         if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.preloadMafiaNarratorAudio === "function") {
@@ -1253,32 +1275,133 @@
       } catch (_err) {}
     }
 
+    _triggerTvFeudStrikeOverlay(count = 1) {
+      if (this._feudStrikeOverlayTimer) {
+        clearTimeout(this._feudStrikeOverlayTimer);
+        this._feudStrikeOverlayTimer = null;
+      }
+      this._feudStrikeOverlayCount = Math.max(1, Math.min(3, Number(count) || 1));
+      this._feudShaking = true;
+      this._feudStrikeOverlayTimer = setTimeout(() => {
+        this._feudStrikeOverlayCount = 0;
+        this._feudShaking = false;
+        this._feudStrikeOverlayTimer = null;
+        const ov = document.getElementById("ttv-feud-strike-overlay");
+        if (ov) ov.remove();
+        const stEl = document.getElementById("ttv-feud-stage");
+        if (stEl) stEl.classList.remove("is-shaking");
+      }, 1150);
+    }
+
+    _syncTvFeudAudioAndEffects(pgPub, isMuted, alreadyPlayedSfx = false) {
+      if (!pgPub || pgPub.gameType !== "audience_challenge") return;
+      const rk = String(pgPub.roundKey || "");
+      const answers = Array.isArray(pgPub.answers) ? pgPub.answers : [];
+      const curStrikes = Number(pgPub.strikes) || 0;
+      const curPhase = String(pgPub.phase || "");
+
+      if (rk !== this._feudPrevRoundKey) {
+        this._feudPrevRoundKey = rk;
+        this._feudPrevRevealedSet = new Set();
+        this._feudJustFlippedSet = new Set();
+        answers.forEach((a, i) => {
+          if (a && a.revealed) this._feudPrevRevealedSet.add(i);
+        });
+        this._feudPrevStrikes = curStrikes;
+        this._feudPrevPhase = curPhase;
+        this._feudPrevFmWon = Boolean(pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize);
+      } else {
+        const newlyFlipped = new Set();
+        answers.forEach((a, i) => {
+          if (a && a.revealed && !this._feudPrevRevealedSet.has(i)) {
+            this._feudPrevRevealedSet.add(i);
+            newlyFlipped.add(i);
+          }
+        });
+        this._feudJustFlippedSet = newlyFlipped;
+
+        if (!isMuted && !alreadyPlayedSfx) {
+          if (newlyFlipped.size > 0) {
+            this._playTvSfx("feud-ding");
+          } else if (curPhase === "steal" && this._feudPrevPhase !== "steal") {
+            this._playTvSfx("feud-steal");
+          } else if (curStrikes > this._feudPrevStrikes) {
+            this._playTvSfx("feud-strike");
+          } else if (
+            (curPhase === "round_end" && this._feudPrevPhase !== "round_end") ||
+            (curPhase === "game_over" && this._feudPrevPhase !== "game_over")
+          ) {
+            this._playTvSfx("win");
+          } else if (pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize && !this._feudPrevFmWon) {
+            this._playTvSfx("win");
+          }
+        }
+        this._feudPrevStrikes = curStrikes;
+        this._feudPrevPhase = curPhase;
+        this._feudPrevFmWon = Boolean(pgPub.fastMoneyPublic && pgPub.fastMoneyPublic.wonGrandPrize);
+      }
+
+      const lse = pgPub.lastStrikeEvent;
+      if (lse && Number(lse.ts) > this._feudLastStrikeTs) {
+        const isOldInitial = this._feudLastStrikeTs === 0 && Date.now() - Number(lse.ts) > 4000;
+        this._feudLastStrikeTs = Number(lse.ts);
+        if (!isOldInitial) {
+          this._triggerTvFeudStrikeOverlay(lse.count || curStrikes || 1);
+          if (!isMuted && !alreadyPlayedSfx) {
+            this._playTvSfx("feud-strike");
+          }
+        }
+      }
+    }
+
     _playTvSfx(type, meta = {}) {
       if (!this.soundEnabled) return;
+      const mappedTvType =
+        type === "feud-ding"
+          ? "correct"
+          : type === "feud-strike" || type === "feud-duplicate"
+            ? "wrong"
+            : type === "feud-steal"
+              ? "buzzer"
+              : type;
+      const eng = window.SeenJeemAudio;
+      if (eng) {
+        this._ensureAudioUnlocked();
+        if (type === "feud-ding" && typeof eng.playFeudDing === "function") return eng.playFeudDing();
+        if (type === "feud-strike" && typeof eng.playFeudStrikeX === "function") return eng.playFeudStrikeX();
+        if (type === "feud-duplicate" && typeof eng.playFeudDuplicate === "function") return eng.playFeudDuplicate();
+        if (type === "feud-steal") {
+          if (typeof eng.playStealAlert === "function") return eng.playStealAlert();
+          if (typeof eng.playFeudBuzzer === "function") return eng.playFeudBuzzer();
+        }
+        if (type === "win") {
+          if (typeof eng.playVictory === "function") return eng.playVictory();
+          if (typeof eng.playApplause === "function") return eng.playApplause();
+        }
+      }
       if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playByType === "function") {
         window.TaaleelahTvAudio.setMuted(false);
-        const handled = window.TaaleelahTvAudio.playByType(type, meta);
+        const handled = window.TaaleelahTvAudio.playByType(mappedTvType, meta);
         if (handled !== false) return;
       }
       this._ensureAudioUnlocked();
-      const eng = window.SeenJeemAudio;
       if (eng) {
-        if (type === "buzzer" && typeof eng.playFeudBuzzer === "function") return eng.playFeudBuzzer();
-        if (type === "buzzer" && typeof eng.playBuzzerWin === "function") return eng.playBuzzerWin();
-        if (type === "correct" && typeof eng.playFeudDing === "function") return eng.playFeudDing();
-        if (type === "correct" && typeof eng.playTestChime === "function") return eng.playTestChime();
-        if (type === "wrong" && typeof eng.playFeudStrikeX === "function") return eng.playFeudStrikeX();
-        if (type === "wrong" && typeof eng.playNoScore === "function") return eng.playNoScore();
-        if (type === "tick" && typeof eng.playTick === "function") return eng.playTick(true);
-        if (type === "win" && typeof eng.playVictory === "function") return eng.playVictory();
-        if (type === "reveal" && typeof eng.playReveal === "function") return eng.playReveal();
-        if (type === "mafia-night" && typeof eng.playMafiaNight === "function") return eng.playMafiaNight();
-        if (type === "mafia-morning" && typeof eng.playMafiaDawn === "function") return eng.playMafiaDawn();
-        if (type === "mafia-elim" && typeof eng.playMafiaElimination === "function") return eng.playMafiaElimination();
-        if (type === "mafia-vote" && typeof eng.playMafiaVotePulse === "function") return eng.playMafiaVotePulse();
+        if (mappedTvType === "buzzer" && typeof eng.playFeudBuzzer === "function") return eng.playFeudBuzzer();
+        if (mappedTvType === "buzzer" && typeof eng.playBuzzerWin === "function") return eng.playBuzzerWin();
+        if (mappedTvType === "correct" && typeof eng.playFeudDing === "function") return eng.playFeudDing();
+        if (mappedTvType === "correct" && typeof eng.playTestChime === "function") return eng.playTestChime();
+        if (mappedTvType === "wrong" && typeof eng.playFeudStrikeX === "function") return eng.playFeudStrikeX();
+        if (mappedTvType === "wrong" && typeof eng.playNoScore === "function") return eng.playNoScore();
+        if (mappedTvType === "tick" && typeof eng.playTick === "function") return eng.playTick(true);
+        if (mappedTvType === "win" && typeof eng.playVictory === "function") return eng.playVictory();
+        if (mappedTvType === "reveal" && typeof eng.playReveal === "function") return eng.playReveal();
+        if (mappedTvType === "mafia-night" && typeof eng.playMafiaNight === "function") return eng.playMafiaNight();
+        if (mappedTvType === "mafia-morning" && typeof eng.playMafiaDawn === "function") return eng.playMafiaDawn();
+        if (mappedTvType === "mafia-elim" && typeof eng.playMafiaElimination === "function") return eng.playMafiaElimination();
+        if (mappedTvType === "mafia-vote" && typeof eng.playMafiaVotePulse === "function") return eng.playMafiaVotePulse();
       }
       // بديل Web Audio فوري إذا لم تكن وحدة الصوت جاهزة
-      if (type === "buzzer") {
+      if (mappedTvType === "buzzer") {
         this._playToneFallback(520, 0.25, "sawtooth", 0.16, 0, 740);
       } else if (type === "correct") {
         this._playToneFallback(523.25, 0.14, "triangle", 0.16, 0);
@@ -3194,6 +3317,9 @@
         if (pgPub && pgPub.gameType === "charades") {
           return "is-tv-party-charades";
         }
+        if (pgPub && pgPub.gameType === "audience_challenge") {
+          return "is-tv-party-feud";
+        }
       }
       if (!session || !session.displayState) return "";
       const sc = session.displayState.screen || "";
@@ -3342,6 +3468,7 @@
               }
 
               <div class="ttv-games-badges">
+                <span>🎤 تحدي الجمهور</span>
                 <span>🎮 ريموت المُقدّم الذكي</span>
                 <span>🔔 جرس السرعة المتزامن</span>
                 <span>🔄 إعادة اتصال تلقائي</span>
@@ -3400,7 +3527,262 @@
       `;
     }
 
+    _renderTvRoomFeudStageHtml(room, pub) {
+      const teamNames = Array.isArray(pub.teamNames) && pub.teamNames.length >= 2 ? pub.teamNames : ["الفريق الأول", "الفريق الثاني"];
+      const scores = Array.isArray(pub.scores) && pub.scores.length >= 2 ? pub.scores : [0, 0];
+      const phase = pub.phase || "faceoff";
+      const mult = Number(pub.multiplier) || 1;
+      const roundPot = Number(pub.roundPot) || 0;
+      const strikes = Number(pub.strikes) || 0;
+      const answers = Array.isArray(pub.answers) ? pub.answers : [];
+      const fo = pub.faceOff || {};
+      const bw = pub.buzzWinner || null;
+      const spotTeam = phase === "steal" ? pub.stealTeamIdx : pub.activeTeamIdx;
+
+      const strikeOverlay =
+        this._feudStrikeOverlayCount > 0
+          ? `<div id="ttv-feud-strike-overlay" class="ttv-feud-strike-overlay" aria-live="assertive">
+               <div class="ttv-feud-strike-x-box">${"✕".repeat(this._feudStrikeOverlayCount)}</div>
+             </div>`
+          : "";
+
+      // 1) شاشة نهاية المباراة (Game Over)
+      if (phase === "game_over") {
+        const s0 = Number(scores[0]) || 0;
+        const s1 = Number(scores[1]) || 0;
+        const isDraw = s0 === s1;
+        const winIdx = s0 >= s1 ? 0 : 1;
+        const fmPub = pub.fastMoneyPublic;
+        return `
+          <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-gameover">
+            <div class="ttv-feud-gameover-card">
+              <div class="ttv-feud-trophy">🏆</div>
+              <div class="ttv-feud-mult-pill">🎤 نهاية تحدي الجمهور</div>
+              <h1 class="ttv-feud-winner-heading">${isDraw ? "🤝 تعادل مثير بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(teamNames[winIdx])}»!`}</h1>
+              <div class="ttv-feud-final-scores">
+                <div class="ttv-feud-final-box is-team-0${!isDraw && winIdx === 0 ? " is-winner" : ""}">
+                  <span>🔵 ${escapeHtml(teamNames[0])}</span>
+                  <strong>${s0}</strong>
+                </div>
+                <div class="ttv-feud-final-box is-team-1${!isDraw && winIdx === 1 ? " is-winner" : ""}">
+                  <span>🟠 ${escapeHtml(teamNames[1])}</span>
+                  <strong>${s1}</strong>
+                </div>
+              </div>
+              ${
+                fmPub
+                  ? `<div class="ttv-feud-banner is-win">⚡ نتيجة الجولة السريعة: <strong>${Number(fmPub.visibleTotal) || 0} / ${Number(fmPub.target) || 200}</strong>${fmPub.wonGrandPrize ? " — 🏆 أبطال الجائزة الكبرى!" : ""}</div>`
+                  : ""
+              }
+            </div>
+          </main>
+        `;
+      }
+
+      // 2) شاشة الجولة السريعة (Fast Money) — 10-Foot UI بدون Scroll
+      if (phase === "fast_money" && pub.fastMoneyPublic) {
+        const fm = pub.fastMoneyPublic;
+        const isReveal = fm.subPhase === "reveal";
+        const target = Number(fm.target) || 200;
+        const visTotal = isReveal ? Number(fm.visibleTotal) || 0 : 0;
+        const pct = isReveal ? Math.min(100, Math.round((visTotal / target) * 100)) : 0;
+        const durSec = Number(fm.durationSeconds) || (fm.subPhase === "p2" ? 25 : 20);
+        const phaseLabel =
+          fm.subPhase === "p1"
+            ? `⚡ الجولة السريعة — اللاعب الأول (${durSec}ث)`
+            : fm.subPhase === "p2"
+              ? `🙈 الجولة السريعة — اللاعب الثاني (${durSec}ث • إجابات الأول مخفية!)`
+              : "🎉 الكشف الحماسي لنقاط الجولة السريعة!";
+
+        const dupOverlay = fm.duplicateFlash
+          ? `<div class="ttv-feud-strike-overlay is-dup" aria-live="assertive">
+               <div class="ttv-feud-dup-box">🔁 إجابة مكررة! غيّر الإجابة فوراً!</div>
+             </div>`
+          : "";
+
+        const rowsHtml = (Array.isArray(fm.questions) ? fm.questions : [])
+          .map((_q, idx) => {
+            const a1 = (fm.p1Answers && fm.p1Answers[idx]) || {};
+            const a2 = (fm.p2Answers && fm.p2Answers[idx]) || {};
+            const isActive = !isReveal && Number(fm.activeQIdx) === idx;
+            const p1Txt = isReveal
+              ? a1.revealed
+                ? escapeHtml(a1.text || "—")
+                : "••••••"
+              : fm.subPhase === "p2"
+                ? "🙈 مخفية"
+                : a1.filled
+                  ? escapeHtml(a1.text || "✓ مسجّلة")
+                  : "••••••";
+            const p2Txt = isReveal
+              ? a2.revealed
+                ? escapeHtml(a2.text || "—")
+                : "••••••"
+              : fm.subPhase === "p2" && a2.filled
+                ? escapeHtml(a2.text || "✓ مسجّلة")
+                : "••••••";
+            return `
+              <div class="ttv-feud-fm-row${isActive ? " is-active" : ""}">
+                <div class="ttv-feud-fm-cell${a1.revealed ? " is-revealed" : a1.filled && fm.subPhase === "p1" ? " is-filled" : ""}">
+                  <span class="ttv-feud-fm-txt">${p1Txt}</span>
+                  <strong class="ttv-feud-fm-pts">${a1.revealed ? a1.points : "—"}</strong>
+                </div>
+                <div class="ttv-feud-fm-qnum">#${idx + 1}</div>
+                <div class="ttv-feud-fm-cell${a2.revealed ? " is-revealed" : a2.filled && fm.subPhase === "p2" ? " is-filled" : ""}">
+                  <span class="ttv-feud-fm-txt">${p2Txt}</span>
+                  <strong class="ttv-feud-fm-pts">${a2.revealed ? a2.points : "—"}</strong>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-fast-money">
+            ${dupOverlay}
+            <section class="ttv-feud-fm-top">
+              <div class="ttv-feud-fm-title">
+                <span class="ttv-feud-mult-pill">${phaseLabel}</span>
+                <h2>🏆 الفريق المتأهل: ${escapeHtml(fm.teamName || teamNames[0])}</h2>
+              </div>
+              <div class="ttv-feud-fm-meters">
+                ${
+                  !isReveal
+                    ? `<div class="ttv-feud-fm-meter">
+                         <span>الوقت</span>
+                         <strong id="ttv-feud-fm-timer" class="${Number(fm.timeLeft) > 0 && Number(fm.timeLeft) <= 5 ? "is-urgent" : ""}">${Number(fm.timeLeft) || 0}ث</strong>
+                       </div>`
+                    : ""
+                }
+                <div class="ttv-feud-fm-meter is-total${fm.wonGrandPrize ? " is-won" : ""}">
+                  <span>المجموع / ${target}</span>
+                  <strong>${isReveal ? visTotal : "—"}</strong>
+                </div>
+              </div>
+            </section>
+            <div class="ttv-feud-fm-progress"><div class="ttv-feud-fm-progress-fill" style="width:${pct}%"></div></div>
+            ${
+              fm.wonGrandPrize
+                ? `<div class="ttv-feud-banner is-win">🎊 مبرووووك! حققتم ${visTotal} نقطة وفزتم بالجائزة الكبرى! 🏆</div>`
+                : isReveal && Number(fm.revealStep) >= 10
+                  ? `<div class="ttv-feud-banner is-steal">👏 محاولة رائعة! جمعتم ${visTotal} من ${target} نقطة!</div>`
+                  : ""
+            }
+            <div class="ttv-feud-fm-head">
+              <span>👤 اللاعب الأول</span>
+              <span>السؤال</span>
+              <span>👤 اللاعب الثاني</span>
+            </div>
+            <div class="ttv-feud-fm-grid">${rowsHtml}</div>
+          </main>
+        `;
+      }
+
+      // 3) اللوحة الرئيسية (faceoff | play_or_pass | board | steal | round_end)
+      const multLabel = mult === 3 ? "🔥 ×3 ثلاثة أضعاف" : mult === 2 ? "⚡ ×2 مضاعفة" : `×1 • الجولة ${pub.roundNumber || 1}/${pub.totalRounds || 4}`;
+      const strikesHtml = [0, 1, 2]
+        .map((i) => `<span class="ttv-feud-strike-slot${i < strikes ? " is-hit" : ""}">✕</span>`)
+        .join("");
+
+      let phaseBannerHtml = "";
+      if (phase === "faceoff") {
+        if (bw && bw.name) {
+          const msTxt = bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : "";
+          phaseBannerHtml = `
+            <div class="ttv-feud-banner is-buzz is-team-${Number(bw.teamIdx) === 1 ? "1" : "0"}">
+              🔔 أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[Number(bw.teamIdx) === 1 ? 1 : 0])}${msTxt})
+              ${fo.awaitingCounter ? ` — 🔁 الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإجابة أعلى!` : ""}
+            </div>
+          `;
+        } else {
+          phaseBannerHtml = `<div class="ttv-feud-banner is-faceoff-open">🔔 مرحلة المواجهة (Face-Off) — الجرس مفتوح على هواتف اللاعبين الآن!</div>`;
+        }
+      } else if (phase === "play_or_pass") {
+        const wIdx = fo.winnerTeamIdx !== null && fo.winnerTeamIdx !== undefined ? Number(fo.winnerTeamIdx) : 0;
+        phaseBannerHtml = `
+          <div class="ttv-feud-banner is-playpass is-team-${wIdx}">
+            🏆 <strong>${escapeHtml(teamNames[wIdx])}</strong> فاز بالمواجهة! القرار الآن: <strong>العب الجولة (Play)</strong> أم <strong>مرّر للخصم (Pass)</strong>؟
+          </div>
+        `;
+      } else if (phase === "steal") {
+        const sIdx = Number(pub.stealTeamIdx) === 1 ? 1 : 0;
+        phaseBannerHtml = `
+          <div class="ttv-feud-banner is-steal">
+            ⚡ 3 أخطاء! فرصة السرقة الآن لـ «<strong>${escapeHtml(teamNames[sIdx])}</strong>» — إجابة واحدة تسرق ${roundPot} نقطة!
+          </div>
+        `;
+      } else if (phase === "round_end" && pub.awardedToTeam !== null && pub.awardedToTeam !== undefined) {
+        const aIdx = Number(pub.awardedToTeam) === 1 ? 1 : 0;
+        phaseBannerHtml = `
+          <div class="ttv-feud-banner is-win">
+            🏆 تمت إضافة ${roundPot} نقطة إلى «<strong>${escapeHtml(teamNames[aIdx])}</strong>»!
+          </div>
+        `;
+      }
+
+      const cardsHtml = answers
+        .map((ans, idx) => {
+          const isRev = Boolean(ans && ans.revealed);
+          const isFresh = isRev && this._feudJustFlippedSet && this._feudJustFlippedSet.has(idx);
+          const ptsShown = isRev ? (Number(ans.points) || 0) * mult : "";
+          return `
+            <div class="ttv-feud-card${isRev ? " is-flipped" : ""}${isFresh ? " is-just-flipped" : ""}">
+              <div class="ttv-feud-card-inner">
+                <div class="ttv-feud-face ttv-feud-front">
+                  <span class="ttv-feud-rank">${ans.rank || idx + 1}</span>
+                  <span class="ttv-feud-dots" aria-hidden="true">• • • • • •</span>
+                  <span class="ttv-feud-front-badge">🎤</span>
+                </div>
+                <div class="ttv-feud-face ttv-feud-back">
+                  <span class="ttv-feud-back-rank">${ans.rank || idx + 1}</span>
+                  <span class="ttv-feud-back-text">${isRev ? escapeHtml(ans.text || "") : ""}</span>
+                  <span class="ttv-feud-back-pts">${ptsShown}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage${this._feudShaking ? " is-shaking" : ""}${phase === "steal" ? " is-steal-mode" : ""}">
+          ${strikeOverlay}
+          <section class="ttv-feud-scoreboard">
+            <div class="ttv-feud-pillar is-team-0${spotTeam === 0 ? " has-spotlight" : ""}">
+              <span class="ttv-feud-team-name">🔵 ${escapeHtml(teamNames[0])}</span>
+              <strong class="ttv-feud-team-score">${Number(scores[0]) || 0}</strong>
+              ${spotTeam === 0 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
+            </div>
+            <div class="ttv-feud-pot-box">
+              <span class="ttv-feud-pot-lbl">نقاط الجولة</span>
+              <strong class="ttv-feud-pot-val">${roundPot}</strong>
+              <span class="ttv-feud-mult-pill${mult >= 2 ? " is-boost" : ""}">${multLabel}</span>
+            </div>
+            <div class="ttv-feud-pillar is-team-1${spotTeam === 1 ? " has-spotlight" : ""}">
+              <span class="ttv-feud-team-name">🟠 ${escapeHtml(teamNames[1])}</span>
+              <strong class="ttv-feud-team-score">${Number(scores[1]) || 0}</strong>
+              ${spotTeam === 1 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
+            </div>
+          </section>
+
+          <section class="ttv-feud-question-bar">
+            <h1 class="ttv-feud-question-text">${escapeHtml(pub.question || "")}</h1>
+            <div class="ttv-feud-strikes" aria-label="الأخطاء ${strikes} من 3">${strikesHtml}</div>
+          </section>
+
+          ${phaseBannerHtml}
+
+          <section class="ttv-feud-grid" aria-label="لوحة إجابات الجمهور">
+            ${cardsHtml}
+          </section>
+        </main>
+      `;
+    }
+
     _renderTvRoomPartyStageHtml(room, pub) {
+      if (pub && pub.gameType === "audience_challenge") {
+        return this._renderTvRoomFeudStageHtml(room, pub);
+      }
       const players = this._getTvRoomPlayersList(room).filter((p) => p.role !== "audience");
       const playersById = new Map(players.map((p) => [p.id, p]));
       const aliveIds = Array.isArray(pub.alivePlayerIds) ? pub.alivePlayerIds : players.map((p) => p.id);

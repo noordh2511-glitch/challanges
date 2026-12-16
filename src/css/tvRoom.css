@@ -5406,3 +5406,995 @@
   min-width: 34px;
   text-align: center;
 }
+
+
+/* ============================================================================
+   تحدي الجمهور (Family Feud) الأصيل داخل نظام Taaleelah TV (10-Foot UI + Mobile)
+   ============================================================================ */
+.ttv-viewport-shell.is-tv-party-feud {
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(56, 189, 248, 0.24), transparent 52%),
+    radial-gradient(ellipse at 50% 95%, rgba(245, 158, 11, 0.22), transparent 52%),
+    linear-gradient(160deg, #050b1f 0%, #0d1633 52%, #050a1a 100%) !important;
+}
+
+.ttv-feud-stage {
+  position: relative;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.1vh, 14px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  padding: clamp(6px, 0.9vh, 12px) clamp(8px, 1vw, 14px);
+  border-radius: 22px;
+  border: 2px solid rgba(251, 191, 36, 0.42);
+  background: linear-gradient(165deg, rgba(8, 15, 38, 0.88), rgba(15, 23, 42, 0.85));
+  box-shadow: inset 0 0 40px rgba(56, 189, 248, 0.1), 0 0 36px rgba(251, 191, 36, 0.12);
+  box-sizing: border-box;
+}
+
+.ttv-feud-stage.is-steal-mode {
+  border-color: rgba(244, 63, 94, 0.8);
+  box-shadow: inset 0 0 46px rgba(244, 63, 94, 0.18), 0 0 42px rgba(244, 63, 94, 0.3);
+}
+
+.ttv-feud-stage.is-shaking {
+  animation: ttvFeudShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes ttvFeudShake {
+  10%, 90% { transform: translate3d(-5px, 0, 0); }
+  20%, 80% { transform: translate3d(8px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-10px, 0, 0); }
+  40%, 60% { transform: translate3d(10px, 0, 0); }
+}
+
+.ttv-feud-scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 250px) minmax(0, 1fr);
+  gap: clamp(8px, 1vw, 16px);
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.ttv-feud-pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: clamp(6px, 0.9vh, 12px) clamp(10px, 1.2vw, 18px);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 2px solid rgba(148, 163, 184, 0.22);
+  min-width: 0;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.ttv-feud-pillar.is-team-0.has-spotlight {
+  border-color: #38bdf8;
+  background: radial-gradient(circle at top, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.94) 75%);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.48);
+  transform: scale(1.02);
+}
+
+.ttv-feud-pillar.is-team-1.has-spotlight {
+  border-color: #fb923c;
+  background: radial-gradient(circle at top, rgba(251, 146, 60, 0.34), rgba(15, 23, 42, 0.94) 75%);
+  box-shadow: 0 0 28px rgba(251, 146, 60, 0.48);
+  transform: scale(1.02);
+}
+
+.ttv-feud-team-name {
+  font-size: clamp(0.95rem, 1.4vw, 1.35rem);
+  font-weight: 900;
+  color: #e2e8f0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-feud-team-score {
+  font-size: clamp(1.6rem, 2.8vw, 2.8rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.ttv-feud-spot-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.25);
+  border: 1px solid rgba(251, 191, 36, 0.7);
+  color: #fde68a;
+  font-size: clamp(0.7rem, 0.9vw, 0.92rem);
+  font-weight: 900;
+}
+
+.ttv-feud-pot-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: clamp(6px, 0.8vh, 10px) 14px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(245, 158, 11, 0.32), rgba(15, 23, 42, 0.96));
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.32);
+}
+
+.ttv-feud-pot-lbl {
+  font-size: clamp(0.75rem, 1vw, 0.95rem);
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.ttv-feud-pot-val {
+  font-size: clamp(1.9rem, 3.2vw, 3.2rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgba(251, 191, 36, 0.6);
+}
+
+.ttv-feud-mult-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+  font-size: clamp(0.72rem, 0.95vw, 0.95rem);
+  font-weight: 900;
+}
+
+.ttv-feud-mult-pill.is-boost {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  border-color: #fde68a;
+  color: #ffffff;
+}
+
+.ttv-feud-question-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(8px, 1.1vh, 14px) clamp(14px, 1.6vw, 22px);
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.74);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.ttv-feud-question-text {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.05vw, 2rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.ttv-feud-strikes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ttv-feud-strike-slot {
+  width: clamp(36px, 3.2vw, 52px);
+  height: clamp(36px, 3.2vw, 52px);
+  border-radius: 12px;
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: rgba(148, 163, 184, 0.26);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1.3rem, 2vw, 2rem);
+  font-weight: 900;
+}
+
+.ttv-feud-strike-slot.is-hit {
+  border-color: #f43f5e;
+  background: rgba(225, 29, 72, 0.34);
+  color: #fb7185;
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.65);
+}
+
+.ttv-feud-banner {
+  padding: clamp(6px, 0.9vh, 11px) 16px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: clamp(0.95rem, 1.35vw, 1.3rem);
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.ttv-feud-banner.is-faceoff-open {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1.5px dashed rgba(56, 189, 248, 0.6);
+  color: #e0f2fe;
+}
+
+.ttv-feud-banner.is-buzz,
+.ttv-feud-banner.is-playpass {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(15, 23, 42, 0.92));
+  border: 2px solid #fbbf24;
+  color: #fef3c7;
+}
+
+.ttv-feud-banner.is-steal {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.36), rgba(245, 158, 11, 0.3));
+  border: 2px solid #fb7185;
+  color: #ffffff;
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.35);
+}
+
+.ttv-feud-banner.is-win {
+  background: rgba(16, 185, 129, 0.25);
+  border: 2px solid #34d399;
+  color: #ecfdf5;
+}
+
+.ttv-feud-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(8px, 1.2vh, 14px);
+  width: 100%;
+}
+
+.ttv-feud-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 54px;
+  perspective: 1100px;
+}
+
+.ttv-feud-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ttv-feud-card.is-flipped .ttv-feud-card-inner {
+  transform: rotateX(180deg);
+}
+
+.ttv-feud-card.is-just-flipped .ttv-feud-card-inner {
+  animation: ttvFeudFlipIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ttvFeudFlipIn {
+  0% { transform: rotateX(0deg); }
+  100% { transform: rotateX(180deg); }
+}
+
+.ttv-feud-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(12px, 1.4vw, 22px);
+  gap: 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ttv-feud-front {
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 2.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.2), 0 8px 20px rgba(2, 6, 23, 0.5);
+  color: #e2e8f0;
+}
+
+.ttv-feud-rank {
+  width: clamp(38px, 3.3vw, 54px);
+  height: clamp(38px, 3.3vw, 54px);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #0b1228;
+  font-size: clamp(1.2rem, 1.8vw, 1.85rem);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ttv-feud-dots {
+  letter-spacing: 0.32em;
+  opacity: 0.45;
+  font-weight: 900;
+  font-size: clamp(1rem, 1.4vw, 1.45rem);
+}
+
+.ttv-feud-front-badge {
+  font-size: clamp(1.1rem, 1.5vw, 1.5rem);
+  opacity: 0.65;
+}
+
+.ttv-feud-back {
+  transform: rotateX(180deg);
+  background: linear-gradient(145deg, #065f46, #0f172a);
+  border: 2.5px solid #34d399;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28);
+  color: #ffffff;
+}
+
+.ttv-feud-back-rank {
+  width: clamp(32px, 2.6vw, 44px);
+  height: clamp(32px, 2.6vw, 44px);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.ttv-feud-back-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: clamp(1rem, 1.65vw, 1.75rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+
+.ttv-feud-back-pts {
+  min-width: clamp(54px, 4.6vw, 82px);
+  height: clamp(40px, 4.8vh, 58px);
+  padding: 0 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #0b1228;
+  font-size: clamp(1.25rem, 2vw, 2rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ttv-feud-strike-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(2, 6, 23, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.ttv-feud-strike-x-box {
+  font-size: clamp(5.5rem, 13vw, 10rem);
+  font-weight: 900;
+  color: #f43f5e;
+  letter-spacing: 0.12em;
+  padding: 18px 42px;
+  border-radius: 28px;
+  border: 6px solid #f43f5e;
+  background: rgba(15, 23, 42, 0.94);
+  box-shadow: 0 0 46px rgba(244, 63, 94, 0.85);
+}
+
+.ttv-feud-dup-box {
+  padding: 20px 36px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #dc2626, #f59e0b);
+  color: #ffffff;
+  font-size: clamp(1.4rem, 2.8vw, 2.6rem);
+  font-weight: 900;
+  box-shadow: 0 20px 50px rgba(220, 38, 38, 0.6);
+}
+
+/* Fast Money على التلفزيون (10-Foot UI — 0 Scroll) */
+.ttv-feud-fm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(8px, 1vh, 14px) 18px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px solid rgba(56, 189, 248, 0.38);
+  flex-shrink: 0;
+}
+
+.ttv-feud-fm-title h2 {
+  margin: 4px 0 0;
+  font-size: clamp(1.1rem, 1.7vw, 1.65rem);
+  color: #ffffff;
+}
+
+.ttv-feud-fm-meters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.ttv-feud-fm-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 112px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+}
+
+.ttv-feud-fm-meter.is-won {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.24);
+}
+
+.ttv-feud-fm-meter span {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 800;
+}
+
+.ttv-feud-fm-meter strong {
+  font-size: clamp(1.5rem, 2.4vw, 2.4rem);
+  font-weight: 900;
+  color: #38bdf8;
+  line-height: 1.05;
+}
+
+.ttv-feud-fm-meter strong.is-urgent {
+  color: #fb7185;
+}
+
+.ttv-feud-fm-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ttv-feud-fm-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #10b981, #fbbf24);
+  transition: width 0.35s ease;
+}
+
+.ttv-feud-fm-head {
+  display: grid;
+  grid-template-columns: 1fr 68px 1fr;
+  gap: 10px;
+  text-align: center;
+  font-size: clamp(0.88rem, 1.15vw, 1.15rem);
+  font-weight: 900;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.ttv-feud-fm-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: clamp(6px, 1vh, 12px);
+}
+
+.ttv-feud-fm-row {
+  display: grid;
+  grid-template-columns: 1fr 68px 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.ttv-feud-fm-qnum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  font-weight: 900;
+  color: #e2e8f0;
+}
+
+.ttv-feud-fm-row.is-active .ttv-feud-fm-qnum {
+  background: #06b6d4;
+  color: #020617;
+  box-shadow: 0 0 18px rgba(6, 182, 212, 0.65);
+}
+
+.ttv-feud-fm-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  min-width: 0;
+}
+
+.ttv-feud-fm-cell.is-filled {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(30, 58, 138, 0.35);
+}
+
+.ttv-feud-fm-cell.is-revealed {
+  border-color: #34d399;
+  background: rgba(6, 95, 70, 0.42);
+}
+
+.ttv-feud-fm-txt {
+  font-size: clamp(1rem, 1.5vw, 1.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-feud-fm-pts {
+  min-width: 48px;
+  text-align: center;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.8);
+  color: #fde047;
+  font-size: clamp(1.05rem, 1.5vw, 1.55rem);
+  font-weight: 900;
+}
+
+.ttv-feud-stage.is-gameover {
+  align-items: center;
+  justify-content: center;
+}
+
+.ttv-feud-gameover-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  width: min(760px, 100%);
+}
+
+.ttv-feud-trophy { font-size: clamp(3.5rem, 7vw, 5.5rem); line-height: 1; }
+.ttv-feud-winner-heading { margin: 0; font-size: clamp(1.8rem, 3.2vw, 3rem); color: #ffffff; }
+
+.ttv-feud-final-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+.ttv-feud-final-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.ttv-feud-final-box.is-winner {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 32px rgba(251, 191, 36, 0.35);
+}
+
+.ttv-feud-final-box span { font-size: 1.2rem; font-weight: 800; color: #e2e8f0; }
+.ttv-feud-final-box strong { font-size: clamp(2.2rem, 4vw, 3.6rem); font-weight: 900; color: #ffffff; }
+
+/* ============================================================================
+   واجهة الجوال لتحدي الجمهور (المُقدّم السري + اللاعب + الجمهور — Zero-Leak)
+   ============================================================================ */
+.tvj-feud-host-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvj-feud-mini-scorebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px !important;
+}
+
+.tvj-feud-mini-scorebar.is-inline {
+  padding: 0 !important;
+  margin-bottom: 8px;
+}
+
+.tvj-feud-ms-team,
+.tvj-feud-ms-pot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 6px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.2);
+  min-width: 0;
+  text-align: center;
+}
+
+.tvj-feud-ms-team span,
+.tvj-feud-ms-pot span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tvj-feud-ms-team strong,
+.tvj-feud-ms-pot strong {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.tvj-feud-ms-team.is-active {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.34);
+}
+
+.tvj-feud-ms-pot {
+  min-width: 78px;
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.tvj-feud-host-card,
+.tvj-feud-public-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvj-feud-q-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.tvj-feud-buzz-bar {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-align: center;
+  color: #e0f2fe;
+}
+
+.tvj-feud-buzz-bar.has-winner {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.tvj-feud-matcher {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tvj-feud-matcher-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tvj-feud-matcher-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px !important;
+}
+
+.tvj-feud-matcher-fb {
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.tvj-feud-matcher-fb.is-match {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.tvj-feud-matcher-fb.is-miss {
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  color: #fecdd3;
+}
+
+.tvj-feud-matcher-fb.is-info {
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.tvj-feud-secret-list,
+.tvj-feud-pub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tvj-feud-secret-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  color: #f8fafc;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: right;
+  touch-action: manipulation;
+}
+
+.tvj-feud-secret-btn.is-revealed {
+  opacity: 0.52;
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.tvj-feud-secret-btn.is-match-flash {
+  border-color: #fbbf24;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+}
+
+.tvj-feud-ans-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tvj-feud-ans-main {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.tvj-feud-ans-aliases {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #93c5fd;
+  line-height: 1.3;
+}
+
+.tvj-feud-rank {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  font-weight: 900;
+  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tvj-feud-pts {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  font-weight: 900;
+  font-size: 0.88rem;
+  flex-shrink: 0;
+}
+
+.tvj-feud-pub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(30, 58, 138, 0.42);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.tvj-feud-pub-row.is-revealed {
+  background: rgba(6, 95, 70, 0.52);
+  border-color: #34d399;
+}
+
+.tvj-feud-pub-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #ffffff;
+}
+
+.tvj-feud-strikes-mini {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tvj-feud-strike-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.7);
+  color: rgba(148, 163, 184, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+}
+
+.tvj-feud-strike-dot.is-hit {
+  border-color: #f43f5e;
+  background: rgba(225, 29, 72, 0.3);
+  color: #fb7185;
+}
+
+.tvj-feud-turn-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 0.9rem;
+}
+
+.tvj-feud-turn-banner.is-my-turn {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.24));
+  border: 1.5px solid #34d399;
+  color: #ecfdf5;
+}
+
+.tvj-feud-turn-banner.is-steal-turn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(234, 179, 8, 0.26));
+  border: 1.5px solid #fbbf24;
+  color: #fef3c7;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.4);
+}
+
+.tvj-feud-turn-banner.is-opponent-turn {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
+}
+
+.tvj-more-controls {
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 8px 10px;
+}
+
+.tvj-more-controls > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-align: center;
+  list-style: none;
+  user-select: none;
+}
+
+.tvj-more-controls > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tvj-more-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tvj-span-2 {
+  grid-column: 1 / -1;
+}
+
+.tvj-feud-fm-qtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tvj-feud-fm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tvj-feud-fm-chip {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tvj-feud-fm-inputs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tvj-feud-fm-inputs .tvj-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px !important;
+}
+
+.tvj-feud-fm-pts-inp {
+  flex: 0 0 74px !important;
+  max-width: 74px !important;
+  text-align: center;
+}
+
+.tvj-fm-timer-val.is-urgent {
+  color: #fb7185;
+}
