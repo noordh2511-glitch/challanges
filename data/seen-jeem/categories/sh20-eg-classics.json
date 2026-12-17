@@ -1041,10 +1041,13 @@
       "hint": "يتعلق الأمر بمناسبة اجتماعية دُعيت إليها البنات خارج دائرة معارفهم.",
       "explanation": "يعترض عبد الوهاب بشدة على ذهاب أخواته لحفل عيد ميلاد أناس لا تربطهم بهم قرابة أو صداقة وتختلف تربيتهم وتفكيرهم عن أسرة عبد الغفور البرعي.",
       "videoType": "youtube",
-      "videoId": "DLqqNSmrrbI",
+      "videoId": "k4HcZPe6-AA",
       "videoMode": "scene-question",
-      "startTime": 3,
-      "endTime": 35
+      "startTime": 1115,
+      "endTime": 1141,
+      "videoUrl": "https://www.youtube.com/watch?v=k4HcZPe6-AA",
+      "questionEndTime": 1130,
+      "answerEndTime": 1141
     },
     {
       "id": "sh20-eg-classics-vid-04",
@@ -1264,11 +1267,13 @@
       "hint": "رافقه منذ بداياته في الوكالة وساعده في القراءة والحسابات وإدارة أمواله.",
       "explanation": "كان «فهيم أفندي» سنداً أميناً لعبد الغفور البرعي طوال رحلة صعوده، وشكّلت وفاته لحظة انكسار مؤثرة في المسلسل.",
       "videoType": "youtube",
-      "videoId": "GFyx77WdVkg",
+      "videoId": "RSckf6EDYmM",
       "videoMode": "scene-question",
-      "startTime": 15,
-      "endTime": 40,
-      "disabled": true
+      "startTime": 124,
+      "endTime": 150,
+      "videoUrl": "https://www.youtube.com/watch?v=RSckf6EDYmM",
+      "questionEndTime": 139,
+      "answerEndTime": 150
     },
     {
       "id": "sh20-eg-classics-vid-19",

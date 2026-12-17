@@ -1284,10 +1284,13 @@
       "hint": "رقم يعود لسبعينيات القرن الماضي ويمثّل عام ميلاده.",
       "explanation": "فاجأ اللمبي الضابط أدهم بتوجهه إلى زنزانة 74 مبرراً ذلك بأنها سنة ميلاده.",
       "videoType": "youtube",
-      "videoId": "d4XKhE8HAjM",
+      "videoId": "PrbRiHtaY9c",
       "videoMode": "scene-question",
-      "startTime": 1,
-      "endTime": 16
+      "startTime": 187,
+      "endTime": 213,
+      "videoUrl": "https://www.youtube.com/watch?v=PrbRiHtaY9c",
+      "questionEndTime": 202,
+      "answerEndTime": 213
     },
     {
       "id": "sh20-eg-henedy-vid-19",

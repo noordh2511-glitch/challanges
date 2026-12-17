@@ -1045,10 +1045,13 @@
       "hint": "مهنة تُعنى بدراسة المشكلات الأسرية والاجتماعية للطلاب في المدارس والجامعات.",
       "explanation": "سخر اللواء نجدت من اهتمام بسيوني بظروف الطلبة العائلية بدل تعقّب المخدرات، قائلاً له «ده مش تقرير ظابط، ده تقرير أخصائي اجتماعي».",
       "videoType": "youtube",
-      "videoId": "BHRoONz8q4M",
+      "videoId": "oUKRee8tKjA",
       "videoMode": "scene-question",
-      "startTime": 0,
-      "endTime": 26
+      "startTime": 3475,
+      "endTime": 3501,
+      "videoUrl": "https://www.youtube.com/watch?v=oUKRee8tKjA",
+      "questionEndTime": 3490,
+      "answerEndTime": 3501
     },
     {
       "id": "sh20-eg-karim-vid-04",

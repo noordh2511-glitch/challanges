@@ -1301,10 +1301,13 @@
       "hint": "يحمل اسم زهرة شهيرة بلون ناصع.",
       "explanation": "ذكر المقدم أحمد عبد السلام في التحقيق أن عنايات كانت ترقص في «كباريه الوردة البيضاء» قبل أن يبدأ حوار «التفتيح» الكوميدي.",
       "videoType": "youtube",
-      "videoId": "KhVKio0wwt4",
+      "videoId": "srW-QXTbFlU",
       "videoMode": "scene-question",
-      "startTime": 0,
-      "endTime": 18
+      "startTime": 981,
+      "endTime": 1007,
+      "videoUrl": "https://www.youtube.com/watch?v=srW-QXTbFlU",
+      "questionEndTime": 996,
+      "answerEndTime": 1007
     },
     {
       "id": "sh20-eg-plays-vid-20",

@@ -1161,10 +1161,13 @@
       "hint": "رقم فردي أصغر من خمسة.",
       "explanation": "رفض القائد عودة سيف للميدان بعد إصابته وإجرائه 3 عمليات جراحية في قدمه، وخيّره بين غرفة العمليات أو تمديد إجازته.",
       "videoType": "youtube",
-      "videoId": "bkYCrn0EoQQ",
+      "videoId": "eIpixDQcQGQ",
       "videoMode": "scene-question",
-      "startTime": 0,
-      "endTime": 20
+      "startTime": 2237,
+      "endTime": 2263,
+      "videoUrl": "https://www.youtube.com/watch?v=eIpixDQcQGQ",
+      "questionEndTime": 2251,
+      "answerEndTime": 2263
     },
     {
       "id": "sh20-eg-ezz-vid-11",
