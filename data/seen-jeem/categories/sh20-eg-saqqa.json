@@ -1106,7 +1106,9 @@
       "videoId": "BPXGgk5tLdA",
       "videoMode": "scene-question",
       "startTime": 40,
-      "endTime": 70
+      "endTime": 70,
+      "questionEndTime": 57,
+      "answerEndTime": 70
     },
     {
       "id": "sh20-eg-saqqa-vid-09",
@@ -1218,8 +1220,10 @@
       "videoType": "youtube",
       "videoId": "C_-rdoQjAVc",
       "videoMode": "scene-question",
-      "startTime": 348,
-      "endTime": 362
+      "startTime": 333,
+      "endTime": 362,
+      "questionEndTime": 349,
+      "answerEndTime": 362
     },
     {
       "id": "sh20-eg-saqqa-vid-16",

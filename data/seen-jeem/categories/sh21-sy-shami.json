@@ -1054,7 +1054,9 @@
       "videoId": "m11VghH9sGI",
       "videoMode": "scene-question",
       "startTime": 28,
-      "endTime": 86
+      "endTime": 86,
+      "questionEndTime": 62,
+      "answerEndTime": 86
     },
     {
       "id": "sh21-sy-shami-vid-06",
@@ -1084,7 +1086,9 @@
       "videoId": "R4CFtIRVqLk",
       "videoMode": "scene-question",
       "startTime": 122,
-      "endTime": 178
+      "endTime": 178,
+      "questionEndTime": 154,
+      "answerEndTime": 178
     },
     {
       "id": "sh21-sy-shami-vid-08",
@@ -1259,7 +1263,9 @@
       "videoId": "wQC2cgLDpNE",
       "videoMode": "scene-question",
       "startTime": 475,
-      "endTime": 532
+      "endTime": 532,
+      "questionEndTime": 508,
+      "answerEndTime": 532
     },
     {
       "id": "sh21-sy-shami-vid-19",
@@ -1321,7 +1327,9 @@
       "videoId": "vzdZJoMIdGs",
       "videoMode": "scene-question",
       "startTime": 360,
-      "endTime": 412
+      "endTime": 412,
+      "questionEndTime": 408,
+      "answerEndTime": 412
     },
     {
       "id": "sh21-sy-shami-vid-23",

@@ -1337,7 +1337,9 @@
       "videoId": "KPstOsT3E4U",
       "videoMode": "scene-question",
       "startTime": 418,
-      "endTime": 444
+      "endTime": 444,
+      "questionEndTime": 433,
+      "answerEndTime": 444
     },
     {
       "id": "sh20-eg-henedy-vid-22",

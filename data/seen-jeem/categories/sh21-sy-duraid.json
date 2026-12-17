@@ -1291,7 +1291,9 @@
       "videoId": "wtloJgMgFho",
       "videoMode": "scene-question",
       "startTime": 88,
-      "endTime": 170
+      "endTime": 170,
+      "questionEndTime": 163,
+      "answerEndTime": 170
     },
     {
       "id": "sh21-sy-duraid-vid-23",

@@ -511,7 +511,9 @@
       "videoId": "S9c5BIZDqDw",
       "videoMode": "scene-question",
       "startTime": 20,
-      "endTime": 42
+      "endTime": 42,
+      "questionEndTime": 33,
+      "answerEndTime": 42
     },
     {
       "id": "gf-kw-200-2",
@@ -775,7 +777,9 @@
       "videoId": "nSnkjZSTFvE",
       "videoMode": "scene-question",
       "startTime": 30,
-      "endTime": 52
+      "endTime": 52,
+      "questionEndTime": 43,
+      "answerEndTime": 52
     },
     {
       "id": "gf-kw-600-2",

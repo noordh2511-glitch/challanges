@@ -1221,8 +1221,10 @@
       "videoType": "youtube",
       "videoId": "eqgsIX8M6Ts",
       "videoMode": "scene-question",
-      "startTime": 55,
-      "endTime": 85
+      "startTime": 40,
+      "endTime": 85,
+      "questionEndTime": 58,
+      "answerEndTime": 85
     },
     {
       "id": "sh20-eg-mekky-vid-15",
@@ -1317,7 +1319,9 @@
       "videoId": "Og4Jg70Fk-g",
       "videoMode": "scene-question",
       "startTime": 470,
-      "endTime": 486
+      "endTime": 486,
+      "questionEndTime": 479,
+      "answerEndTime": 486
     },
     {
       "id": "sh20-eg-mekky-vid-21",

@@ -1166,7 +1166,9 @@
       "videoId": "PXgGQbsXQNA",
       "videoMode": "scene-question",
       "startTime": 20,
-      "endTime": 45
+      "endTime": 45,
+      "questionEndTime": 34,
+      "answerEndTime": 45
     },
     {
       "id": "sh20-eg-classics-vid-12",
@@ -1332,7 +1334,9 @@
       "videoId": "Rl56R4Lqoj8",
       "videoMode": "scene-question",
       "startTime": 180,
-      "endTime": 205
+      "endTime": 205,
+      "questionEndTime": 194,
+      "answerEndTime": 205
     },
     {
       "id": "sh20-eg-classics-vid-23",

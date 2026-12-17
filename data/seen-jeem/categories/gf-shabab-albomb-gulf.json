@@ -96,7 +96,9 @@
       "videoId": "z6sZHrsV6sU",
       "videoMode": "scene-question",
       "startTime": 30,
-      "endTime": 52
+      "endTime": 52,
+      "questionEndTime": 43,
+      "answerEndTime": 52
     },
     {
       "id": "gf-sb-200-2",
@@ -247,7 +249,8 @@
       "videoId": "cYTb0CkofD4",
       "videoMode": "scene-question",
       "startTime": 80,
-      "endTime": 102
+      "endTime": 102,
+      "questionEndTime": 102
     },
     {
       "id": "gf-sb-400-2",

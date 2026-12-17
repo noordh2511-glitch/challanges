@@ -1217,7 +1217,9 @@
       "videoId": "IUrbcVL_yZ0",
       "videoMode": "scene-question",
       "startTime": 345,
-      "endTime": 385
+      "endTime": 385,
+      "questionEndTime": 377,
+      "answerEndTime": 385
     },
     {
       "id": "sh21-sy-social-vid-15",

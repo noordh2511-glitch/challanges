@@ -1242,7 +1242,9 @@
       "videoId": "C_sEb2HP20Q",
       "videoMode": "scene-question",
       "startTime": 560,
-      "endTime": 584
+      "endTime": 584,
+      "questionEndTime": 574,
+      "answerEndTime": 584
     },
     {
       "id": "sh20-eg-plays-vid-16",
@@ -1338,7 +1340,9 @@
       "videoId": "C_sEb2HP20Q",
       "videoMode": "scene-question",
       "startTime": 495,
-      "endTime": 524
+      "endTime": 524,
+      "questionEndTime": 512,
+      "answerEndTime": 524
     },
     {
       "id": "sh20-eg-plays-vid-22",
