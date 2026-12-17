@@ -4830,6 +4830,13 @@
 
     const contentArea = modal.querySelector(".admin-ws-content");
     if (contentArea) contentArea.scrollTop = 0;
+    if (
+      nextTab === "reports" &&
+      window.TaaleelahQuestionReportsAdmin &&
+      typeof window.TaaleelahQuestionReportsAdmin.refresh === "function"
+    ) {
+      window.TaaleelahQuestionReportsAdmin.refresh();
+    }
   }
 
   function updateAdminWorkspaceOverview() {
@@ -4851,6 +4858,9 @@
     const under50Count = state.allCategories.filter(
       (c) => (Array.isArray(c.questions) ? c.questions.length : 0) < 50
     ).length;
+    if (window.TaaleelahQuestionReportsAdmin && typeof window.TaaleelahQuestionReportsAdmin.refreshBadge === "function") {
+      window.TaaleelahQuestionReportsAdmin.refreshBadge();
+    }
     const reportsCount = flaggedStore ? flaggedStore.getAll().length : 0;
 
     const elCats = document.getElementById("admin-kpi-categories");
@@ -11914,7 +11924,49 @@
   }
 
   function openFlagDrawer() {
-    if (!state.currentQ || !dom.flagQuestionDrawer) return;
+    if (!state.currentQ) return;
+    if (window.TaaleelahQuestionReporter && typeof window.TaaleelahQuestionReporter.open === "function") {
+      const cq = state.currentQ;
+      const q = cq.question || {};
+      const cat = cq.category || {};
+      const isCustomOrAi = Boolean(cat.isCustom || cat.isAi || q.isCustom || q.isAi || String(cat.id || "").startsWith("ai_") || String(cat.id || "").startsWith("custom_"));
+      const gameId = isCustomOrAi ? "custom-ai" : cq.isCharades ? "charades" : "seen-jeem";
+      window.TaaleelahQuestionReporter.open({
+        gameId,
+        gameName: isCustomOrAi ? "فئات مخصصة / ذكاء اصطناعي" : cq.isCharades ? "من غير كلام" : "التحدي الثقافي (سين جيم)",
+        categoryId: cat.id || "",
+        categoryName: cat.name || "",
+        questionId: q.id || "",
+        points: Number(q.points) || 200,
+        questionText: q.question || "",
+        sourceMode: "normal",
+        questionSnapshot: {
+          ...q,
+          categoryId: cat.id || "",
+          categoryName: cat.name || "",
+          visualType: cq.visualType || q.visualType || "normal",
+          isCustom: Boolean(cat.isCustom || q.isCustom),
+          isAi: Boolean(cat.isAi || q.isAi)
+        },
+        onPauseTimer: () => {
+          if (state.timerRunning) {
+            pauseTimer();
+            return true;
+          }
+          return false;
+        },
+        onResumeTimer: () => {
+          if (state.currentQ && !state.timerRunning && state.timerRemaining > 0 && state.timerStatus === "paused") {
+            resumeTimer();
+          }
+        },
+        onSubmitted: () => {
+          renderQuestionFlagUI();
+        }
+      });
+      return;
+    }
+    if (!dom.flagQuestionDrawer) return;
     renderQuestionFlagUI();
     state.flagDrawerOpen = true;
     dom.flagQuestionDrawer.hidden = false;
@@ -14468,6 +14520,40 @@
     renderBlitzView();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
+  }
+
+  function openBlitzReportModal() {
+    const s = state.blitz;
+    if (!s || !s.currentQuestion || !window.TaaleelahQuestionReporter) return;
+    const q = s.currentQuestion;
+    window.TaaleelahQuestionReporter.open({
+      gameId: "lightning",
+      gameName: "جولة البرق",
+      categoryId: q.categoryId || "",
+      categoryName: q.categoryName || "جولة البرق",
+      questionId: q.id || "",
+      points: Number(q.points) || 100,
+      questionText: q.question || "",
+      sourceMode: "normal",
+      questionSnapshot: {
+        ...q,
+        id: q.id || "",
+        categoryId: q.categoryId || "",
+        categoryName: q.categoryName || ""
+      },
+      onPauseTimer: () => {
+        if (s.phase === "playing" && s.timerRunning) {
+          toggleBlitzPause();
+          return true;
+        }
+        return false;
+      },
+      onResumeTimer: () => {
+        if (state.blitz && state.blitz.phase === "playing" && !state.blitz.timerRunning && state.blitz.timerRemaining > 0) {
+          toggleBlitzPause();
+        }
+      }
+    });
   }
 
   function toggleBlitzPause() {
@@ -18058,6 +18144,8 @@
     }
     if (dom.btnBlitzBeginTurn) dom.btnBlitzBeginTurn.addEventListener("click", beginBlitzTurn);
     if (dom.btnBlitzPause) dom.btnBlitzPause.addEventListener("click", toggleBlitzPause);
+    const btnBlitzReport = document.getElementById("btn-blitz-report-question");
+    if (btnBlitzReport) btnBlitzReport.addEventListener("click", openBlitzReportModal);
     if (dom.btnBlitzCorrect) dom.btnBlitzCorrect.addEventListener("click", () => handleBlitzJudge("correct"));
     if (dom.btnBlitzSkip) dom.btnBlitzSkip.addEventListener("click", () => handleBlitzJudge("skip"));
     if (dom.btnBlitzWrong) dom.btnBlitzWrong.addEventListener("click", () => handleBlitzJudge("wrong"));

@@ -68,6 +68,9 @@
   <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://www.youtube.com" crossorigin />
+  <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
+  <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
   <link rel="stylesheet" href="src/css/styles.css" />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -1597,12 +1600,12 @@
             type="button"
             id="btn-flag-question"
             class="q-flag-btn"
-            title="تحديد هذا السؤال للمراجعة لاحقاً (دون مقاطعة اللعب)"
-            aria-label="تحديد السؤال للمراجعة"
+            title="تبليغ عن خطأ بالسؤال (دون مقاطعة اللعب)"
+            aria-label="تبليغ عن خطأ بالسؤال"
             aria-expanded="false"
           >
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
-            <span id="btn-flag-question-label">مراجعة</span>
+            <span aria-hidden="true">🚩</span>
+            <span id="btn-flag-question-label">تبليغ عن خطأ</span>
           </button>
           <button
             type="button"
@@ -2377,7 +2380,7 @@
             id="admin-tab-btn-reports"
           >
             <span aria-hidden="true">🚩</span>
-            <span>البلاغات</span>
+            <span>بلاغات الأسئلة</span>
             <span id="admin-tab-reports-badge" class="admin-ws-tab-badge" hidden>0</span>
           </button>
           <button
@@ -2555,8 +2558,9 @@
             <div id="admin-ws-platform-community-slot" class="admin-ws-slot" aria-label="طلبات فئات اللاعبين والاقتراحات واستطلاعات الجمهور"></div>
           </div>
 
-          <!-- 5) البلاغات -->
+          <!-- 5) بلاغات الأسئلة -->
           <div class="admin-ws-panel" data-admin-panel="reports" role="tabpanel" aria-labelledby="admin-tab-btn-reports" hidden>
+            <div id="admin-ws-question-reports-slot" class="admin-ws-slot" aria-label="لوحة تقارير بلاغات الأسئلة والتصدير وإعادة الرفع"></div>
             <div id="admin-ws-platform-reports-slot" class="admin-ws-slot" aria-label="بلاغات الأسئلة والمشاكل السحابية"></div>
             <section id="bank-flagged-section" class="bank-section bank-flagged-section" aria-label="أسئلة للمراجعة">
               <div class="bank-section-header">
@@ -3182,7 +3186,10 @@
 
           <div id="blitz-live-buzzer-banner" class="qg-host-buzzer-banner" hidden></div>
           <div class="blitz-question-stage">
-            <span id="blitz-q-cat-pill" class="q-category-pill">⚡ فئة</span>
+            <div class="blitz-q-meta-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;">
+              <span id="blitz-q-cat-pill" class="q-category-pill">⚡ فئة</span>
+              <button type="button" id="btn-blitz-report-question" class="qrep-trigger-btn is-compact" title="تبليغ عن خطأ بالسؤال" aria-label="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             <p id="blitz-q-text" class="blitz-q-text"></p>
             <div id="blitz-answer-cockpit" class="host-cockpit-card blitz-answer-cockpit">
               <span id="blitz-answer-cockpit-label" class="host-cockpit-field-label">✅ الإجابة الصحيحة (تُخفى تلقائياً في العرض الكامل وعند تعيين حكم):</span>
@@ -4242,6 +4249,9 @@
   <script defer src="src/utils/pwaManager.js"></script>
   <script defer src="src/utils/platformService.js"></script>
   <script defer src="src/utils/videoScenePlayer.js"></script>
+  <script defer src="src/utils/questionReportsService.js"></script>
+  <script defer src="src/js/questionReportModal.js"></script>
+  <script defer src="src/js/questionReportsAdminTab.js"></script>
   <script defer src="src/js/adInterstitialModal.js"></script>
   <script defer src="src/js/adBlockDetector.js"></script>
   <script defer src="src/js/platformModals.js"></script>

@@ -99,9 +99,116 @@
   function extractRawImageValue(entry) {
     if (typeof entry === "string") return entry.trim();
     if (entry && typeof entry === "object") {
-      return String(entry.url || entry.src || entry.image || "").trim();
+      if (entry.media && typeof entry.media === "object") {
+        var nested = String(entry.media.url || entry.media.src || entry.media.image || "").trim();
+        if (nested) return nested;
+      }
+      return String(entry.url || entry.src || entry.image || entry.imageUrl || entry.img || entry.mediaUrl || entry.photo || "").trim();
     }
     return "";
+  }
+
+  function toOrderedArray(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (raw && typeof raw === "object") {
+      return Object.keys(raw)
+        .sort(function (a, b) {
+          return Number(a) - Number(b);
+        })
+        .map(function (k) {
+          return raw[k];
+        });
+    }
+    return [];
+  }
+
+  function extractQuestionImages(question) {
+    if (!question || typeof question !== "object") return [];
+    var results = [];
+    var seen = {};
+    function pushImg(rawVal, label) {
+      var rawStr = extractRawImageValue(rawVal);
+      if (!rawStr) return;
+      var normalized = normalizeUrl(rawStr);
+      if (!normalized || seen[normalized]) return;
+      seen[normalized] = true;
+      results.push({ url: normalized, label: String(label || "").trim() });
+    }
+
+    // 1) مصفوفة images (تدعم نصوصاً أو كائنات أو خريطة Firebase رقمية أو سلسلة مفصولة بـ |)
+    var multiSource = question.images;
+    if (typeof multiSource === "string" && multiSource.trim()) {
+      var parts = multiSource.split("|");
+      for (var p = 0; p < parts.length; p++) {
+        pushImg(parts[p]);
+      }
+    } else {
+      var imgArr = toOrderedArray(multiSource);
+      for (var i = 0; i < imgArr.length; i++) {
+        var entry = imgArr[i];
+        if (!entry) continue;
+        if (typeof entry === "string") {
+          pushImg(entry);
+        } else if (typeof entry === "object") {
+          pushImg(entry, entry.label || entry.title || entry.name || "");
+        }
+      }
+    }
+
+    // 2) الحقول الثنائية البديلة (اربط بين الصورتين / أعلام / مقارنات)
+    var pairs = [
+      [question.image1, question.image2],
+      [question.leftImage, question.rightImage],
+      [question.firstImage, question.secondImage]
+    ];
+    for (var k = 0; k < pairs.length; k++) {
+      if (pairs[k][0]) pushImg(pairs[k][0], pairs[k][0] && pairs[k][0].label);
+      if (pairs[k][1]) pushImg(pairs[k][1], pairs[k][1] && pairs[k][1].label);
+    }
+
+    // 3) حقل items إن كان يحتوي على روابط صور
+    var itemsArr = toOrderedArray(question.items);
+    for (var m = 0; m < itemsArr.length; m++) {
+      var it = itemsArr[m];
+      if (!it) continue;
+      if (
+        typeof it === "string" &&
+        (IMAGE_EXT_RE.test(it) || /^(https?:|data:image\/|\/?(?:images|assets|src\/assets)\/)/i.test(it))
+      ) {
+        pushImg(it);
+      } else if (typeof it === "object") {
+        var itemUrl = extractRawImageValue(it);
+        if (itemUrl) pushImg(itemUrl, it.label || it.title || it.name || "");
+      }
+    }
+
+    // 4) حقول الصورة المفردة (بما فيها questionImage, image, imageUrl, img, media.url, mediaUrl, photo)
+    if (results.length === 0) {
+      var singleCandidates = [
+        question.questionImage,
+        question.image,
+        question.imageUrl,
+        question.img,
+        question.media && typeof question.media === "object" ? question.media.url || question.media.src || question.media.image : "",
+        question.mediaUrl,
+        question.photo
+      ];
+      for (var s = 0; s < singleCandidates.length; s++) {
+        if (singleCandidates[s]) {
+          pushImg(singleCandidates[s]);
+          if (results.length > 0) break;
+        }
+      }
+    }
+
+    return results;
+  }
+
+  function extractAnswerImage(question) {
+    if (!question || typeof question !== "object") return "";
+    var raw = extractRawImageValue(question.answerImage);
+    if (!raw) return "";
+    return normalizeUrl(raw);
   }
 
   function collectQuestionRawImages(question) {
@@ -125,12 +232,28 @@
       for (var j = 0; j < parts.length; j++) {
         pushRaw(parts[j]);
       }
+    } else if (multiSource && typeof multiSource === "object") {
+      var ordered = toOrderedArray(multiSource);
+      for (var o = 0; o < ordered.length; o++) {
+        pushRaw(ordered[o]);
+      }
     }
 
     pushRaw(question.questionImage);
     pushRaw(question.image);
     pushRaw(question.imageUrl);
     pushRaw(question.img);
+    if (question.media && typeof question.media === "object") {
+      pushRaw(question.media.url || question.media.src || question.media.image);
+    }
+    pushRaw(question.mediaUrl);
+    pushRaw(question.photo);
+    pushRaw(question.image1);
+    pushRaw(question.image2);
+    pushRaw(question.leftImage);
+    pushRaw(question.rightImage);
+    pushRaw(question.firstImage);
+    pushRaw(question.secondImage);
 
     var ansImg = extractRawImageValue(question.answerImage);
     if (ansImg && (/^https?:\/\//i.test(ansImg) || ansImg.includes("/") || IMAGE_EXT_RE.test(ansImg))) {
@@ -192,9 +315,15 @@
   }
 
   function normalizeUrl(rawPath) {
-    if (typeof rawPath !== "string") return "";
-    var p = rawPath.trim();
+    var input = typeof rawPath === "string" ? rawPath : extractRawImageValue(rawPath);
+    if (typeof input !== "string") return "";
+    var p = input.trim();
     if (!p) return "";
+
+    // دعم الروابط بدون بروتوكول //example.com/...
+    if (p.indexOf("//") === 0) {
+      p = "https:" + p;
+    }
 
     // رفض النصوص العربية العادية التي لا تمثّل رابطاً أو مسار ملف صورة
     if (!/^(https?:|data:|blob:|file:)/i.test(p) && !p.includes("/") && !IMAGE_EXT_RE.test(p)) {
@@ -213,17 +342,24 @@
     }
 
     if (/^https?:\/\//i.test(p)) {
-      return p;
+      // إزالة التكرار العرضي للسلاش بعد النطاق بدون المساس بالبروتوكول أو بارامترات الاستعلام
+      return p.replace(/^(https?:\/\/[^/?#]+)(\/\/+)/i, "$1/");
     }
 
-    // توحيد المسارات المحلية لتبدأ بـ /images/... أو /src/... على HTTP/HTTPS مع حل /assets/visuals/
-    var stripped = p.replace(/^(\.\/|\/)+/, "");
+    // توحيد المسارات المحلية بدون تكرار سلاش أو مسار ناقص، مع حل /assets/visuals/ -> /src/assets/visuals/
+    var stripped = p
+      .replace(/\\/g, "/")
+      .replace(/^(\.\/|\/)+/, "")
+      .replace(/\/{2,}/g, "/");
     if (!stripped) return "";
     if (/^assets\/visuals\//i.test(stripped)) {
       var lookup = getVerifiedManifestLookup();
       var directKey = "/" + stripped;
       var srcAltKey = "/src/" + stripped;
-      if (!hasExactVerifiedPath(lookup, directKey) && hasExactVerifiedPath(lookup, srcAltKey)) {
+      if (
+        (!lookup.verifiedSet && !lookup.verifiedList) ||
+        (!hasExactVerifiedPath(lookup, directKey) && hasExactVerifiedPath(lookup, srcAltKey))
+      ) {
         stripped = "src/" + stripped;
       }
     }
@@ -253,6 +389,12 @@
     try {
       imgEl.referrerPolicy = "no-referrer";
       imgEl.setAttribute("referrerpolicy", "no-referrer");
+      // عدم وضع crossorigin="anonymous" إلا عند الحاجة الفعلية حتى لا تنكسر الصور الخارجية التي لا ترسل ترويسات CORS
+      if (o.crossOrigin) {
+        imgEl.setAttribute("crossorigin", String(o.crossOrigin));
+      } else {
+        imgEl.removeAttribute("crossorigin");
+      }
       imgEl.loading = o.loading || "eager";
       imgEl.decoding = o.decoding || "async";
     } catch (_err) {}
@@ -261,8 +403,53 @@
 
   function logBrokenImage(url, context) {
     try {
-      console.error("Broken image URL:", url || "(empty)", context ? "(" + context + ")" : "");
+      console.warn("[TaaleelahImage] تعذّر تحميل الصورة:", url || "(empty)", context ? "(" + context + ")" : "");
     } catch (_err) {}
+  }
+
+  function attachRetryAndFallback(imgEl, opts) {
+    if (!imgEl || imgEl.dataset.smartRetryBound === "1") return;
+    imgEl.dataset.smartRetryBound = "1";
+    var o = opts && typeof opts === "object" ? opts : {};
+    applyImageProps(imgEl, o);
+
+    var origSrc = imgEl.getAttribute("data-orig-src") || imgEl.getAttribute("src") || "";
+    if (origSrc) imgEl.setAttribute("data-orig-src", origSrc);
+
+    var handleError = function () {
+      var failedSrc = imgEl.currentSrc || imgEl.getAttribute("src") || origSrc;
+      var retried = imgEl.dataset.smartRetried === "1";
+
+      if (!retried && origSrc && !/^(data:|blob:)/i.test(origSrc)) {
+        imgEl.dataset.smartRetried = "1";
+        try {
+          console.warn("[TaaleelahImage] محاولة إعادة تحميل تلقائية للصورة:", origSrc, o.context ? "(" + o.context + ")" : "");
+        } catch (_e) {}
+
+        var nextUrl = "";
+        if (isExternalHttpUrl(origSrc)) {
+          nextUrl = buildProxyUrl(origSrc) || addRetryParam(origSrc, 1);
+        } else if (/^\/assets\//i.test(origSrc) && !/^\/src\/assets\//i.test(origSrc)) {
+          nextUrl = "/src" + origSrc;
+        } else {
+          nextUrl = addRetryParam(origSrc, 1);
+        }
+        if (nextUrl && nextUrl !== failedSrc) {
+          imgEl.src = nextUrl;
+          return;
+        }
+      }
+
+      logBrokenImage(origSrc || failedSrc, o.context || "ImageRetry");
+      if (typeof o.onFallback === "function") {
+        o.onFallback(imgEl, origSrc || failedSrc);
+      }
+    };
+
+    imgEl.addEventListener("error", handleError);
+    if (imgEl.complete && imgEl.naturalWidth === 0 && origSrc) {
+      handleError();
+    }
   }
 
   /**
@@ -349,6 +536,9 @@
   var api = {
     extractGoogleDriveId: extractGoogleDriveId,
     normalizeUrl: normalizeUrl,
+    resolveImageUrl: normalizeUrl,
+    extractQuestionImages: extractQuestionImages,
+    extractAnswerImage: extractAnswerImage,
     isExternalHttpUrl: isExternalHttpUrl,
     resolveVerifiedLocalPath: resolveVerifiedLocalPath,
     isVerifiedLocalAsset: isVerifiedLocalAsset,
@@ -359,6 +549,7 @@
     buildProxyUrl: buildProxyUrl,
     addRetryParam: addRetryParam,
     applyImageProps: applyImageProps,
+    attachRetryAndFallback: attachRetryAndFallback,
     logBrokenImage: logBrokenImage,
     createSmartImage: createSmartImage
   };

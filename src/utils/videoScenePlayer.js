@@ -112,7 +112,29 @@
     };
   }
 
+  let _ytPreconnected = false;
+  function preconnectYouTube() {
+    if (_ytPreconnected || typeof document === "undefined" || !document.head) return;
+    _ytPreconnected = true;
+    const origins = [
+      "https://www.youtube.com",
+      "https://www.youtube-nocookie.com",
+      "https://i.ytimg.com"
+    ];
+    origins.forEach((href) => {
+      try {
+        if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) return;
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = href;
+        link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+      } catch (_e) {}
+    });
+  }
+
   function ensureYouTubeIframeAPI() {
+    preconnectYouTube();
     if (window.YT && typeof window.YT.Player === "function") {
       return Promise.resolve(window.YT);
     }
@@ -747,7 +769,7 @@
       }
       if (state.muted) params.set("mute", "1");
 
-      els.mediaSlot.innerHTML = `<iframe class="vsp-yt-fallback-iframe vsp-yt-iframe-cropped" tabindex="-1" src="https://www.youtube.com/embed/${encodeURIComponent(
+      els.mediaSlot.innerHTML = `<iframe class="vsp-yt-fallback-iframe vsp-yt-iframe-cropped" tabindex="-1" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(
         cfg.videoId
       )}?${params.toString()}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="مشهد الفيديو"></iframe>`;
       enforceYoutubeAntiSpoilerCrop();
@@ -756,6 +778,7 @@
       forceUnblurMedia();
       scheduleMediaSessionOverride();
       startWatchLoop();
+      safeCall(options.onReady, { videoType: "youtube", fallback: true });
       safeCall(options.onClipStart, state.segment);
     }
 
@@ -979,6 +1002,21 @@
           updateProgressUI(state.activeStart);
         });
 
+        let firedReady = false;
+        videoEl.addEventListener("canplay", () => {
+          if (state.destroyed || firedReady) return;
+          firedReady = true;
+          safeCall(options.onReady, { videoType: "mp4" });
+        });
+
+        videoEl.addEventListener("playing", () => {
+          if (state.destroyed) return;
+          if (!firedReady) {
+            firedReady = true;
+            safeCall(options.onReady, { videoType: "mp4" });
+          }
+        });
+
         els.mediaSlot.appendChild(videoEl);
         videoEl.src = cfg.videoUrl;
         videoEl.load();
@@ -1021,19 +1059,24 @@
               : undefined;
 
           const playerVars = {
-            autoplay: 0,
+            autoplay: autoplay ? 1 : 0,
+            enablejsapi: 1,
             controls: 0,
             rel: 0,
             modestbranding: 1,
             iv_load_policy: 3,
             disablekb: 1,
             fs: 0,
-            playsinline: 1,
-            start: Math.floor(cfg.startTime)
+            playsinline: 1
           };
+          if (cfg.startTime > 0) playerVars.start = Math.floor(cfg.startTime);
+          if (cfg.endTime !== null && !cfg.hasRevealSegment) playerVars.end = Math.ceil(cfg.endTime);
+          if (state.muted) playerVars.mute = 1;
           if (origin) playerVars.origin = origin;
 
+          let ytReadySignaled = false;
           ytPlayer = new YT.Player(`${uid}-yt-host`, {
+            host: "https://www.youtube-nocookie.com",
             videoId: cfg.videoId,
             width: "100%",
             height: "100%",
@@ -1072,6 +1115,10 @@
                   hidePlayOverlayImmediately();
                   forceUnblurMedia();
                   scheduleMediaSessionOverride();
+                  if (!ytReadySignaled) {
+                    ytReadySignaled = true;
+                    safeCall(options.onReady, { videoType: "youtube" });
+                  }
                   if (!pollIntervalId) startWatchLoop();
                   return;
                 }
@@ -1217,6 +1264,8 @@
     extractYouTubeId,
     resolveVideoConfig,
     formatSeconds,
+    preconnectYouTube,
+    preloadYouTubeAPI: ensureYouTubeIframeAPI,
     mount
   };
 })();

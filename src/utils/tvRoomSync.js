@@ -662,12 +662,100 @@
       : `تبدأ الإجابة بحرف «${firstChar}» وتتكون من ${ans.length} أحرف (${categoryName || ""}).`;
   }
 
+  function resolveUnifiedImageUrl(rawVal) {
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.resolveImageUrl === "function"
+    ) {
+      return window.AlMaidanSmartImage.resolveImageUrl(rawVal);
+    }
+    if (typeof rawVal !== "string") return "";
+    const p = rawVal.trim();
+    if (!p) return "";
+    if (/^(https?:|data:|blob:|file:)/i.test(p)) return p;
+    if (p.startsWith("//")) return `https:${p}`;
+    const stripped = p.replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").replace(/\/{2,}/g, "/");
+    return stripped ? `/${stripped}` : "";
+  }
+
+  function extractUnifiedImagesForState(q) {
+    if (!q || typeof q !== "object") return { questionImage: "", answerImage: "", images: null };
+    const smart = typeof window !== "undefined" ? window.AlMaidanSmartImage : null;
+    let extracted = [];
+    if (smart && typeof smart.extractQuestionImages === "function") {
+      extracted = smart.extractQuestionImages(q);
+    }
+    const rawSingle =
+      q.questionImage ||
+      q.image ||
+      q.imageUrl ||
+      q.img ||
+      (q.media && typeof q.media === "object" ? q.media.url || q.media.src || q.media.image : "") ||
+      q.mediaUrl ||
+      q.photo ||
+      "";
+    const resolvedSingle = resolveUnifiedImageUrl(rawSingle) || (extracted[0] ? extracted[0].url : "");
+    const resolvedAnswer =
+      smart && typeof smart.extractAnswerImage === "function"
+        ? smart.extractAnswerImage(q)
+        : resolveUnifiedImageUrl(q.answerImage || "");
+
+    let normalizedImages = null;
+    if (extracted.length >= 2) {
+      normalizedImages = extracted.map((item) => (item.label ? { url: item.url, label: item.label } : item.url));
+    } else if (Array.isArray(q.images) && q.images.length > 0) {
+      normalizedImages = q.images
+        .map((entry) => {
+          if (typeof entry === "string") return resolveUnifiedImageUrl(entry);
+          if (entry && typeof entry === "object") {
+            const u = resolveUnifiedImageUrl(entry);
+            return u ? (entry.label || entry.title ? { url: u, label: String(entry.label || entry.title) } : u) : "";
+          }
+          return "";
+        })
+        .filter(Boolean);
+      if (normalizedImages.length === 0) normalizedImages = null;
+    }
+
+    return {
+      questionImage: resolvedSingle || "",
+      answerImage: resolvedAnswer || "",
+      images: normalizedImages
+    };
+  }
+
+  function isVideoQuestionState(fields) {
+    if (!fields || typeof fields !== "object") return false;
+    return fields.visualType === "video" && Boolean(fields.videoId || fields.videoUrl);
+  }
+
+  function buildInitialTimerForQuestion(fields, dur, now) {
+    if (isVideoQuestionState(fields)) {
+      return {
+        status: "paused",
+        awaitingVideoReady: true,
+        durationSec: dur,
+        remainingSec: dur,
+        endsAtServer: null
+      };
+    }
+    return {
+      status: "running",
+      awaitingVideoReady: false,
+      durationSec: dur,
+      remainingSec: dur,
+      endsAtServer: now + dur * 1000
+    };
+  }
+
   function extractQuestionStateFields(q, catMeta, { effectivePoints = null, doubleActive = false } = {}) {
     const basePoints = [200, 400, 600].includes(Number(q && q.points)) ? Number(q.points) : 200;
     const finalPoints = Number(effectivePoints) || (doubleActive ? basePoints * 2 : basePoints);
     const catName = (catMeta && catMeta.categoryName) || (catMeta && catMeta.name) || (q && q.categoryName) || "التحدي الثقافي";
     const catIcon = (catMeta && catMeta.categoryIcon) || (catMeta && catMeta.icon) || (q && q.categoryIcon) || "🎯";
     const catId = (catMeta && catMeta.categoryId) || (catMeta && catMeta.id) || (q && q.categoryId) || "all";
+    const mediaInfo = extractUnifiedImagesForState(q);
 
     const fields = {
       categoryId: String(catId),
@@ -682,9 +770,9 @@
       answerText: String((q && q.answer) || "").trim(),
       explanationText: String((q && q.explanation) || "").trim(),
       visualType: String((q && q.visualType) || "normal").trim().toLowerCase() || "normal",
-      questionImage: String((q && (q.questionImage || q.image || q.imageUrl)) || "").trim(),
-      answerImage: String((q && q.answerImage) || "").trim(),
-      images: Array.isArray(q && q.images) ? q.images.slice() : null,
+      questionImage: mediaInfo.questionImage,
+      answerImage: mediaInfo.answerImage,
+      images: mediaInfo.images,
       blurLevel: Number.isFinite(Number(q && q.blurLevel)) ? Number(q.blurLevel) : null,
       zoomLevel: Number.isFinite(Number(q && q.zoomLevel)) ? Number(q.zoomLevel) : null,
       zoomOrigin: String((q && q.zoomOrigin) || "").trim() || null,
@@ -831,6 +919,7 @@
       c.questions.forEach((q, idx) => {
         if (!q || !q.question || !q.answer) return;
         pool.push({
+          ...q,
           id: String(q.id || `${c.id}_${idx}`),
           question: String(q.question || "").trim(),
           answer: String(q.answer || "").trim(),
@@ -2503,24 +2592,25 @@
 
       const firstQ = deck[0];
       const roundId = generateId("r");
+      const firstQFields = extractQuestionStateFields(
+        firstQ,
+        {
+          categoryId: firstQ.categoryId || categoryId || "all",
+          categoryName: firstQ.categoryName || "كل الفئات",
+          categoryIcon: firstQ.categoryIcon || gameMeta.icon
+        },
+        { effectivePoints: firstQ.points }
+      );
 
       const nextState = {
+        ...firstQFields,
         activeGame: gameMeta.id,
         activeGameName: gameMeta.name,
-        categoryId: firstQ.categoryId || categoryId || "all",
         selectedMainCategoryId: categoryId || "all",
         selectedSubcategoryIds: cleanSubIds,
-        categoryName: firstQ.categoryName || "كل الفئات",
-        categoryIcon: firstQ.categoryIcon || gameMeta.icon,
         roundId,
         questionIndex: 0,
         totalQuestions: deck.length,
-        questionId: firstQ.id,
-        questionText: firstQ.question,
-        questionPoints: firstQ.points,
-        hintText: firstQ.hint || "",
-        answerText: firstQ.answer || "",
-        explanationText: firstQ.explanation || "",
         showHint: false,
         showAnswer: false,
         board: null,
@@ -2532,12 +2622,7 @@
           totalReactions: Number(prevState.sessionStats && prevState.sessionStats.totalReactions) || 0,
           fastestBuzz: null
         },
-        timer: {
-          status: "running",
-          durationSec: dur,
-          remainingSec: dur,
-          endsAtServer: now + dur * 1000
-        },
+        timer: buildInitialTimerForQuestion(firstQFields, dur, now),
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       };
@@ -2654,12 +2739,7 @@
         showHint: false,
         showAnswer: false,
         board: nextBoard,
-        timer: {
-          status: "running",
-          durationSec: dur,
-          remainingSec: dur,
-          endsAtServer: now + dur * 1000
-        },
+        timer: buildInitialTimerForQuestion(qFields, dur, now),
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       };
@@ -2794,12 +2874,7 @@
         showHint: false,
         showAnswer: false,
         board: nextBoard,
-        timer: {
-          status: "running",
-          durationSec: dur,
-          remainingSec: dur,
-          endsAtServer: now + dur * 1000
-        },
+        timer: buildInitialTimerForQuestion(qFields, dur, now),
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       };
@@ -3102,30 +3177,27 @@
         totalQuestionsPlayed: Math.max(Number(curSessionStats.totalQuestionsPlayed) || 0, nextIndex + 1)
       };
 
+      const nextQFields = extractQuestionStateFields(
+        q,
+        {
+          categoryId: q.categoryId || curState.categoryId,
+          categoryName: q.categoryName || curState.categoryName,
+          categoryIcon: q.categoryIcon || curState.categoryIcon
+        },
+        { effectivePoints: q.points }
+      );
+
       const nextState = {
         ...curState,
+        ...nextQFields,
         ...(extraStatePatch || {}),
         sessionStats: mergedSessionStats,
         roundId,
         questionIndex: nextIndex,
         totalQuestions: Math.max(this._deck.length, nextIndex + 1),
-        questionId: q.id,
-        questionText: q.question,
-        questionPoints: q.points,
-        categoryId: q.categoryId || curState.categoryId,
-        categoryName: q.categoryName || curState.categoryName,
-        categoryIcon: q.categoryIcon || curState.categoryIcon,
-        hintText: q.hint || "",
-        answerText: q.answer || "",
-        explanationText: q.explanation || "",
         showHint: false,
         showAnswer: false,
-        timer: {
-          status: "running",
-          durationSec: dur,
-          remainingSec: dur,
-          endsAtServer: now + dur * 1000
-        },
+        timer: buildInitialTimerForQuestion(nextQFields, dur, now),
         sfx: (extraStatePatch && extraStatePatch.sfx) || { type: isSkip ? "tick" : "reveal", ts: now },
         updatedAt: now
       };
@@ -3208,6 +3280,32 @@
 
       await this._updateStatePatch({ timer: nextTimer, updatedAt: now });
       this._recordHostCommand("TIMER", { action, durationSec: baseDur }).catch(() => {});
+      return true;
+    }
+
+    /**
+     * يُستدعى من شاشة التلفاز (?mode=tv) فور جاهزية وبدء تشغيل الفيديو (أو عند تعذّر الفيديو)
+     * حتى لا يسبق العداد الزمني تشغيل الفيديو على الشاشة الكبيرة
+     */
+    async notifyTvVideoReady(questionId) {
+      if (!this._roomCode || this._role !== "tv" || !this._lastRoomData) return false;
+      const curState = this._lastRoomData.state || {};
+      if (questionId && String(curState.questionId || "") !== String(questionId)) return false;
+      const t = curState.timer || {};
+      if (!t.awaitingVideoReady || t.status === "running") return false;
+      const now = this.getServerNow();
+      const baseDur = Math.max(5, Math.min(180, Number(t.durationSec) || 30));
+      const rem = Number(t.remainingSec) > 0 ? Number(t.remainingSec) : baseDur;
+      await this._updateStatePatch({
+        timer: {
+          status: "running",
+          awaitingVideoReady: false,
+          durationSec: baseDur,
+          remainingSec: rem,
+          endsAtServer: now + rem * 1000
+        },
+        updatedAt: now
+      });
       return true;
     }
 
@@ -3916,6 +4014,15 @@
   engine.loadFullCategoryQuestions = loadFullCategoryQuestions;
   engine.resolveSafeCategoryCoverUrl = resolveSafeCategoryCoverUrl;
   engine.isFullBankLoaded = () => _fullBankLoaded;
+  engine.invalidateBankCache = () => {
+    _fullBankLoaded = false;
+    _fullBankPromise = null;
+    _fullBankCategories = [];
+    _fullCategoryQuestionsMap.clear();
+    if (engine._boardQuestionLookup && typeof engine._boardQuestionLookup.clear === "function") {
+      engine._boardQuestionLookup.clear();
+    }
+  };
   engine.onBankLoaded = (cb) => {
     if (typeof cb === "function") _bankLoadedListeners.add(cb);
     return () => _bankLoadedListeners.delete(cb);

@@ -1307,6 +1307,7 @@
             <div class="tvj-q-meta-row">
               <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
               <span class="tvj-pill is-gold">${effectivePts} نقطة${isDouble ? ` (2× ${basePts})` : ""}</span>
+              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
             </div>
             <p class="tvj-q-text">${escapeHtml(st.questionText || "")}</p>
             <div class="tvj-host-secret-box">
@@ -1932,6 +1933,9 @@
 
         stageHtml = `
           <section class="tvj-card tvj-feud-host-card">
+            <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="feud" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             <h3 class="tvj-feud-q-title">${escapeHtml((priv && priv.question) || pub.question || "")}</h3>
             ${isSteal ? `<div class="tvj-alert is-error">⚡ حالة السرقة الآن لصالح: <strong>${escapeHtml(teamNames[pub.stealTeamIdx ?? 0])}</strong></div>` : ""}
             ${isAwarded ? `<div class="tvj-alert is-success">🏆 تم منح ${Number(pub.roundPot) || 0} نقطة إلى «${escapeHtml(teamNames[pub.awardedToTeam ?? 0])}»!</div>` : ""}
@@ -3531,6 +3535,7 @@
                         <div class="tvj-q-meta-row">
                           <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
                           <span class="tvj-pill is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
+                          <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                         </div>
                         <p class="tvj-q-text">${escapeHtml(st.questionText || "")}</p>
                         <div class="tvj-host-secret-box">
@@ -3789,6 +3794,7 @@
                   <div class="tvj-q-meta-row">
                     <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
                     <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
+                    <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="player" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                   </div>
                   <p class="tvj-q-text">${escapeHtml(st.questionText)}</p>
                   ${
@@ -4157,7 +4163,68 @@
         });
       }
 
-      // 2) الخروج من الغرفة + زر محاكي الأدمن (يظهر للأدمن فقط)
+      // 2) الخروج من الغرفة + زر محاكي الأدمن + أزرار التبليغ عن خطأ بالسؤال (في الهوست واللاعب بدون تسريب)
+      this.root.querySelectorAll("[data-tvj-report-q]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!window.TaaleelahQuestionReporter || !this.room) return;
+          const kind = btn.getAttribute("data-tvj-report-q");
+          const st = this.room.state || {};
+          if (kind === "feud") {
+            const pub = (this.room.partyGame && this.room.partyGame.public) || {};
+            const priv = (sync && typeof sync.getHostPartyPrivate === "function" ? sync.getHostPartyPrivate() : null) || {};
+            const qId = String(priv.questionId || pub.questionId || pub.roundKey || "").trim();
+            if (!qId) return;
+            window.TaaleelahQuestionReporter.open({
+              gameId: "audience-challenge",
+              gameName: "تحدي الجمهور (تعليلة TV)",
+              categoryId: String(priv.pack || pub.packId || "daily_life"),
+              categoryName: String(priv.packName || pub.packName || "تحدي الجمهور"),
+              questionId: qId,
+              points: 100,
+              questionText: String(priv.question || pub.question || ""),
+              sourceMode: "tv",
+              questionSnapshot: {
+                id: qId,
+                pack: String(priv.pack || pub.packId || "daily_life"),
+                question: String(priv.question || pub.question || ""),
+                answers: Array.isArray(priv.answers)
+                  ? priv.answers.map((a) => ({ text: a.text, points: a.points, aliases: a.aliases || [] }))
+                  : []
+              }
+            });
+            return;
+          }
+          if (!st.questionId && !st.questionText) return;
+          const isPlayer = kind === "player";
+          window.TaaleelahQuestionReporter.open({
+            gameId: "seen-jeem",
+            gameName: st.activeGameName || "التحدي الثقافي (تعليلة TV)",
+            categoryId: String(st.categoryId || ""),
+            categoryName: String(st.categoryName || "التحدي الثقافي"),
+            questionId: String(st.questionId || `tv_q_${Date.now()}`),
+            points: Number(st.baseQuestionPoints || st.questionPoints) || 200,
+            questionText: String(st.questionText || ""),
+            sourceMode: "tv",
+            questionSnapshot: {
+              id: String(st.questionId || ""),
+              categoryId: String(st.categoryId || ""),
+              categoryName: String(st.categoryName || ""),
+              question: String(st.questionText || ""),
+              answer: isPlayer && !st.showAnswer ? "" : String(st.answerText || ""),
+              hint: isPlayer && !st.showHint ? "" : String(st.hintText || ""),
+              explanation: isPlayer && !st.showAnswer ? "" : String(st.explanationText || ""),
+              points: Number(st.baseQuestionPoints || st.questionPoints) || 200,
+              questionImage: String(st.questionImage || ""),
+              videoUrl: String(st.videoUrl || ""),
+              videoId: String(st.videoId || ""),
+              visualType: String(st.visualType || "normal")
+            }
+          });
+        });
+      });
+
       const openSimBtn = document.getElementById("tvj-btn-open-sim");
       if (openSimBtn) {
         openSimBtn.addEventListener("click", () => {

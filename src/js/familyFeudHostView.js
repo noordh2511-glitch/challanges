@@ -387,7 +387,10 @@
 
         bodyHtml = `
           <section class="pl-card">
-            <div class="ff-phase-tag">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div class="ff-phase-tag">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</div>
+              <button type="button" class="qrep-trigger-btn is-compact" data-fh-report-q="round" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
 
             ${
@@ -496,7 +499,10 @@
               <div class="fp-mini-pot"><span>النقاط (×${mult})</span><strong>${pub.roundPot || 0}</strong></div>
               <div class="fp-mini-team is-team-1${pub.activeTeamIdx === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${scores[1]}</strong></div>
             </div>
-            <h3 class="fp-question-title is-sm">${escapeHtml(priv.question || pub.question || "")}</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;">
+              <h3 class="fp-question-title is-sm" style="margin:0;">${escapeHtml(priv.question || pub.question || "")}</h3>
+              <button type="button" class="qrep-trigger-btn is-compact" data-fh-report-q="round" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             ${isSteal ? `<div class="ff-steal-banner">⚡ حالة السرقة: ${escapeHtml(teamNames[pub.stealTeamIdx] || "")}</div>` : ""}
 
             ${this._renderHostSmartMatcherHtml(allAnswers, phase, isAwarded)}
@@ -666,6 +672,32 @@
       });
       this.root.querySelectorAll("[data-fh-sfx]").forEach((btn) => {
         btn.addEventListener("click", () => this._cmd("PLAY_SFX", { sfx: btn.dataset.fhSfx }));
+      });
+      this.root.querySelectorAll("[data-fh-report-q]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (!window.TaaleelahQuestionReporter) return;
+          const priv = this.hostPrivate || {};
+          const pub = this.publicState || {};
+          const qId = String(priv.questionId || pub.questionId || pub.roundKey || "").trim();
+          if (!qId) return;
+          window.TaaleelahQuestionReporter.open({
+            gameId: "audience-challenge",
+            gameName: "تحدي الجمهور (ريموت المقدم)",
+            categoryId: String(priv.pack || pub.packId || "daily_life"),
+            categoryName: String(priv.packName || pub.packName || "تحدي الجمهور"),
+            questionId: qId,
+            points: 100,
+            questionText: String(priv.question || pub.question || ""),
+            sourceMode: "tv",
+            questionSnapshot: {
+              id: qId,
+              pack: String(priv.pack || pub.packId || "daily_life"),
+              question: String(priv.question || pub.question || ""),
+              answers: Array.isArray(priv.answers) ? priv.answers : []
+            }
+          });
+        });
       });
 
       const fm = this.hostPrivate && this.hostPrivate.fastMoneyPrivate;

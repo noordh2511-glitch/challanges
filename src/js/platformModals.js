@@ -1421,105 +1421,12 @@
           `;
         }
       } else if (sectionKey === "flaggedQueue") {
-        const disabledEntries = Object.values(disabledMap || {}).filter((x) => x && x.questionId);
-        const reasonMetaFn = (rid) =>
-          window.SeenJeemFlaggedStore && typeof window.SeenJeemFlaggedStore.getReasonMeta === "function"
-            ? window.SeenJeemFlaggedStore.getReasonMeta(rid)
-            : { icon: "🚩", label: rid || "ملاحظة" };
-
-        tabContent = `
-          <div class="admin-kpi-row">
-            <div class="admin-kpi-card">
-              <span>بلاغات مفتوحة</span>
-              <strong style="color:#fb7185;">${openFlaggedCount}</strong>
-            </div>
-            <div class="admin-kpi-card">
-              <span>إجمالي البلاغات</span>
-              <strong>${flaggedList.length}</strong>
-            </div>
-            <div class="admin-kpi-card">
-              <span>أسئلة مخفية مؤقتاً</span>
-              <strong style="color:#fbbf24;">${disabledEntries.length}</strong>
-            </div>
-          </div>
-
-          <h4 class="admin-subhead">🚩 صندوق بلاغات الأسئلة (${flaggedList.length})</h4>
-          ${
-            flaggedList.length === 0
-              ? `<div class="platform-empty-box">لا توجد بلاغات أسئلة مسجّلة حالياً — كل الأسئلة سليمة!</div>`
-              : `<div class="admin-records-list">
-                  ${flaggedList
-                    .map((item) => {
-                      const rm = reasonMetaFn(item.reason);
-                      const isDisabled = typeof p.isQuestionDisabled === "function" && p.isQuestionDisabled(item.questionId);
-                      const isReviewed = item.status === "reviewed";
-                      return `
-                        <div class="admin-record-card${isReviewed ? " is-processed" : ""}" style="flex-direction:column;align-items:stretch;gap:8px;">
-                          <div class="admin-record-main">
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                              <strong>${escapeHtml(rm.icon)} ${escapeHtml(rm.label)} — ${escapeHtml(item.categoryName || item.categoryId || "فئة")}</strong>
-                              <span class="platform-muted-note">
-                                <code>${escapeHtml(item.questionId || "")}</code> • ${Number(item.points) || 200} نقطة • ${escapeHtml(formatDateTimeAr(item.createdAt))}
-                              </span>
-                            </div>
-                            ${item.questionText ? `<div class="admin-q-preview"><strong>السؤال:</strong> ${escapeHtml(item.questionText)}</div>` : ""}
-                            ${item.answerText ? `<div class="platform-muted-note"><strong>الإجابة:</strong> ${escapeHtml(item.answerText)}</div>` : ""}
-                            ${item.note ? `<div class="platform-muted-note" style="color:#fde68a;">📝 ملاحظة اللاعب: ${escapeHtml(item.note)}</div>` : ""}
-                          </div>
-                          <div class="admin-record-actions" style="justify-content:flex-start;">
-                            ${
-                              isReviewed
-                                ? `<span class="flagged-sync-pill is-sent">✓ تمت المراجعة</span>`
-                                : `<button type="button" class="btn btn-primary btn-xs" data-review-qflag="${escapeHtml(item.id)}" data-qflag-source="${escapeHtml(item._source || "firebase")}" data-qflag-qid="${escapeHtml(item.questionId || "")}">
-                                     ✓ تمت المراجعة / إغلاق البلاغ
-                                   </button>`
-                            }
-                            <button
-                              type="button"
-                              class="btn ${isDisabled ? "btn-secondary" : "btn-danger-outline"} btn-xs"
-                              data-toggle-disable-q="${escapeHtml(item.questionId || "")}"
-                              data-disable-next="${isDisabled ? "0" : "1"}"
-                              data-disable-cat="${escapeHtml(item.categoryId || "")}"
-                              data-disable-catname="${escapeHtml(item.categoryName || "")}"
-                              data-disable-reason="${escapeHtml(rm.label || "")}"
-                            >
-                              ${isDisabled ? "↩️ إعادة تفعيل السؤال" : "🚫 إخفاء السؤال مؤقتاً"}
-                            </button>
-                          </div>
-                        </div>
-                      `;
-                    })
-                    .join("")}
-                </div>`
+        tabContent = `<div id="admin-dash-qrep-slot" class="admin-ws-slot"></div>`;
+        setTimeout(() => {
+          if (window.TaaleelahQuestionReportsAdmin && typeof window.TaaleelahQuestionReportsAdmin.refresh === "function") {
+            window.TaaleelahQuestionReportsAdmin.refresh();
           }
-
-          ${
-            disabledEntries.length > 0
-              ? `
-                <h4 class="admin-subhead" style="margin-top:18px;">🚫 الأسئلة المخفية مؤقتاً من اللوحة (${disabledEntries.length})</h4>
-                <div class="admin-records-list">
-                  ${disabledEntries
-                    .map(
-                      (dq) => `
-                    <div class="admin-record-card">
-                      <div class="admin-record-main">
-                        <strong><code>${escapeHtml(dq.questionId)}</code> ${dq.categoryName ? `— ${escapeHtml(dq.categoryName)}` : ""}</strong>
-                        <span class="platform-muted-note">${escapeHtml(dq.reason || "")} • ${escapeHtml(formatDateTimeAr(dq.disabledAt))}</span>
-                      </div>
-                      <div class="admin-record-actions">
-                        <button type="button" class="btn btn-secondary btn-xs" data-toggle-disable-q="${escapeHtml(dq.questionId)}" data-disable-next="0">
-                          ↩️ إعادة التفعيل
-                        </button>
-                      </div>
-                    </div>
-                  `
-                    )
-                    .join("")}
-                </div>
-              `
-              : ""
-          }
-        `;
+        }, 0);
       } else if (sectionKey === "controls") {
         const allCats = this._getUnifiedSeenJeemCategories(settings);
         const totalQuestions = allCats.reduce((s, c) => s + (c.questionsCount || 0), 0);
@@ -2275,8 +2182,12 @@
       const repBadge = document.getElementById("admin-tab-reports-badge");
       const totalReports = ctx.openFlaggedCount + ctx.openBugsCount;
       if (repBadge) {
-        repBadge.textContent = String(totalReports);
-        repBadge.hidden = totalReports === 0;
+        if (window.TaaleelahQuestionReportsAdmin && typeof window.TaaleelahQuestionReportsAdmin.refreshBadge === "function") {
+          window.TaaleelahQuestionReportsAdmin.refreshBadge();
+        } else {
+          repBadge.textContent = String(totalReports);
+          repBadge.hidden = totalReports === 0;
+        }
       }
 
       const kpiRep = document.getElementById("admin-kpi-reports");
@@ -2363,20 +2274,16 @@
       }
 
       if (reportsSlot) {
+        if (window.TaaleelahQuestionReportsAdmin && typeof window.TaaleelahQuestionReportsAdmin.refresh === "function") {
+          window.TaaleelahQuestionReportsAdmin.refresh();
+        }
         reportsSlot.innerHTML = `
           ${feedbackBanner}
           ${loadingBanner}
-          <section id="admin-ws-card-flagged-queue" class="bank-section" aria-label="صندوق بلاغات الأسئلة السحابي">
-            <div class="bank-section-header">
-              <h3 class="bank-section-title">🚩 صندوق بلاغات الأسئلة السحابي والإخفاء المؤقت</h3>
-              ${renderRefreshBtn()}
-            </div>
-            ${this._buildSectionHtml("flaggedQueue", ctx)}
-          </section>
-
           <section id="admin-ws-card-bugs" class="bank-section" aria-label="سجل بلاغات المشاكل والأعطال">
             <div class="bank-section-header">
               <h3 class="bank-section-title">🐞 بلاغات المشاكل والأعطال (${ctx.openBugsCount} مفتوح)</h3>
+              ${renderRefreshBtn()}
             </div>
             ${this._buildSectionHtml("bugs", ctx)}
           </section>
@@ -2483,7 +2390,7 @@
               📥 طلبات فئات اللاعبين ${pendingPlayerSubsCount > 0 ? `<span class="admin-tab-red-badge">${pendingPlayerSubsCount}</span>` : ""}
             </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "flaggedQueue" ? " active" : ""}" data-admin-tab="flaggedQueue">
-              🚩 بلاغات الأسئلة ${openFlaggedCount > 0 ? `(${openFlaggedCount})` : ""}
+              🚩 بلاغات الأسئلة <span id="admin-dash-qrep-badge" class="admin-tab-red-badge"${openFlaggedCount > 0 ? "" : " hidden"}>${openFlaggedCount}</span>
             </button>
             <button type="button" class="admin-dash-tab${this._activeTab === "controls" ? " active" : ""}" data-admin-tab="controls">
               🎛️ التحكم والفئات

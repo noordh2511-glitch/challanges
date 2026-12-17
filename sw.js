@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.22";
+const CACHE_VERSION = "seen-jeem-v6.0.23";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -95,7 +95,10 @@ const APP_SHELL_URLS = [
   "./src/utils/platformService.js",
   "./src/utils/mediaLibraryService.js",
   "./src/utils/videoScenePlayer.js",
+  "./src/utils/questionReportsService.js",
   "./src/utils/studioGameAdapters.js",
+  "./src/js/questionReportModal.js",
+  "./src/js/questionReportsAdminTab.js",
   "./src/js/adInterstitialModal.js",
   "./src/js/adBlockDetector.js",
   "./src/js/platformModals.js",
@@ -179,7 +182,21 @@ self.addEventListener("message", (event) => {
   }
 });
 
-function isGoogleSheetsRequest(url) {
+function isImageRequest(request, url) {
+  if (request && request.destination === "image") return true;
+  return /\.(webp|png|jpe?g|gif|svg|avif|bmp|ico)$/i.test(url.pathname);
+}
+
+function isGoogleImageHost(url) {
+  return (
+    /^lh[0-9]+\.googleusercontent\.com$/i.test(url.hostname) ||
+    url.hostname === "drive.usercontent.google.com" ||
+    (url.hostname.includes("googleusercontent.com") && /\/(d|img|a|p|ogw)\//i.test(url.pathname))
+  );
+}
+
+function isGoogleSheetsRequest(url, request) {
+  if (isImageRequest(request, url) || isGoogleImageHost(url)) return false;
   return (
     url.hostname.includes("docs.google.com") ||
     url.hostname.includes("googleusercontent.com") ||
@@ -230,15 +247,26 @@ async function trimCacheEntries(cache, maxEntries) {
   } catch (_err) {}
 }
 
+function isValidImageResponse(response) {
+  if (!response) return false;
+  if (response.type === "opaque") return true;
+  if (!response.ok) return false;
+  const ct = String(response.headers.get("content-type") || "").toLowerCase();
+  // منع تخزين صفحة HTML (مثل SPA fallback) كصورة في الكاش
+  if (ct && !ct.startsWith("image/") && !ct.includes("octet-stream")) return false;
+  return true;
+}
+
 async function cacheImageWithTimestamp(cache, request, response) {
   try {
-    if (!response || (!response.ok && response.type !== "opaque")) return;
+    if (!isValidImageResponse(response)) return;
     if (response.type === "opaque") {
       await cache.put(request, response.clone());
     } else {
       const headers = new Headers(response.headers);
       headers.set("x-sw-cached-at", String(Date.now()));
       const body = await response.clone().arrayBuffer();
+      if (!body || body.byteLength === 0) return;
       const stamped = new Response(body, {
         status: response.status,
         statusText: response.statusText,
@@ -254,27 +282,38 @@ async function cacheFirstImages(request, cacheName, maxAgeMs) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   if (cached) {
-    const cachedAt = Number(cached.headers.get("x-sw-cached-at")) || 0;
-    const isExpired = cachedAt > 0 && Date.now() - cachedAt > maxAgeMs;
-    if (!isExpired) {
-      return cached;
+    if (!isValidImageResponse(cached)) {
+      cache.delete(request).catch(() => {});
+    } else {
+      const cachedAt = Number(cached.headers.get("x-sw-cached-at")) || 0;
+      const isExpired = cachedAt > 0 && Date.now() - cachedAt > maxAgeMs;
+      if (!isExpired) {
+        return cached;
+      }
     }
   }
 
   try {
     const response = await fetch(request);
-    if (response && (response.ok || response.type === "opaque")) {
+    if (isValidImageResponse(response)) {
       cacheImageWithTimestamp(cache, request, response);
     }
     return response;
   } catch (_err) {
-    if (cached) return cached;
+    if (cached && isValidImageResponse(cached)) return cached;
     throw _err;
   }
 }
 
-function isLocalImagesRequest(url) {
-  return url.origin === self.location.origin && (url.pathname.startsWith("/images/") || url.pathname.includes("/images/"));
+function isLocalImagesRequest(url, request) {
+  if (url.origin !== self.location.origin) return false;
+  if (isImageRequest(request, url)) return true;
+  return (
+    url.pathname.startsWith("/images/") ||
+    url.pathname.includes("/images/") ||
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/src/assets/")
+  );
 }
 
 async function cacheFirst(request, cacheName) {
@@ -333,8 +372,14 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // 0) تمرير مباشر لطلبات Firebase RTDB وAuth وطلبات الصوت / Range (لضمان عمل 206 Partial Content دون تعطل)
+  // 0) تمرير مباشر لطلبات Firebase RTDB وAuth وطلبات الصوت / Range، وكذلك جميع الصور الخارجية وطلبات الصور في وضع TV (?mode=tv)
   if (isFirebaseRealtimeOrAuthRequest(url) || isAudioOrRangeRequest(request, url)) {
+    return;
+  }
+  if (isImageRequest(request, url) && url.origin !== self.location.origin) {
+    return;
+  }
+  if (isImageRequest(request, url) && request.referrer && /[?&]mode=tv(?:&|$)/i.test(request.referrer)) {
     return;
   }
 
@@ -372,7 +417,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 2) طلبات بنك الأسئلة المجمّع و Google Sheets: NetworkFirst مع fallback فوري للكاش
-  if (isBundledBankRequest(url) || isGoogleSheetsRequest(url)) {
+  if (isBundledBankRequest(url) || isGoogleSheetsRequest(url, request)) {
     event.respondWith(networkFirst(request, SHEETS_CACHE, 10000));
     return;
   }
@@ -383,8 +428,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 4) صور الفئات والمجموعات (/images/): CacheFirst (بحد أقصى 250 صورة وصلاحية 30 يوماً)
-  if (isLocalImagesRequest(url)) {
+  // 4) صور الفئات والمجموعات (/images/ و /assets/): CacheFirst آمن يتحقق من content-type
+  if (isLocalImagesRequest(url, request)) {
     event.respondWith(cacheFirstImages(request, IMAGES_CACHE, IMAGES_MAX_AGE_MS));
     return;
   }

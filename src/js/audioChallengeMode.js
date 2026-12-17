@@ -1514,6 +1514,55 @@
         case "voice-skip":
           this.skipLiveVoiceRound();
           break;
+        case "report-question": {
+          const curClip = this.deck && this.deck[this.currentIndex];
+          if (curClip && window.TaaleelahQuestionReporter) {
+            const wasVoiceRunning = Boolean(this.voiceTimerRunning);
+            const wasPlayingAudio = Boolean(this.player && typeof this.player.getState === "function" && this.player.getState().playing);
+            window.TaaleelahQuestionReporter.open({
+              gameId: "audio-challenge",
+              gameName: "تحدي الصوت",
+              categoryId: curClip.categoryId || "",
+              categoryName: curClip.categoryName || "تحدي الصوت",
+              questionId: curClip.id || "",
+              points: Number(curClip.basePoints) || 200,
+              questionText: curClip.questionText || "",
+              sourceMode: "normal",
+              questionSnapshot: {
+                id: curClip.id || "",
+                categoryId: curClip.categoryId || "",
+                categoryName: curClip.categoryName || "",
+                question: curClip.questionText || "",
+                answer: curClip.answer || "",
+                hint: curClip.hint || "",
+                explanation: curClip.explanation || "",
+                audioUrl: curClip.audioUrl || "",
+                audioStart: curClip.audioStart,
+                audioEnd: curClip.audioEnd,
+                points: Number(curClip.basePoints) || 200
+              },
+              onPauseTimer: () => {
+                let paused = false;
+                if (wasVoiceRunning) {
+                  this._pauseVoiceTimer();
+                  paused = true;
+                }
+                if (wasPlayingAudio && this.player && typeof this.player.pause === "function") {
+                  this.player.pause();
+                  paused = true;
+                }
+                return paused;
+              },
+              onResumeTimer: () => {
+                if (wasVoiceRunning) {
+                  this._startVoiceTimer();
+                }
+              }
+            });
+          }
+          break;
+        }
+          break;
         case "open-pack-builder":
           this.close();
           if (window.SeenJeemCustomPackBuilder) window.SeenJeemCustomPackBuilder.open();
@@ -2170,8 +2219,9 @@
 
           <!-- بطاقة التحدي الصوتي الحي -->
           <div class="ac-live-hero-card" style="--ac-cat-color:${escapeHtml(catColor)}">
-            <div class="ac-live-instruction-eyebrow">
-              ${clip.isTongueTwister ? "🗣️ تحدي النطق السريع (اقرأها 3 مرات بأقصى سرعة!)" : "🎭 تعليمات التحدي الصوتي الحي"}
+            <div class="ac-live-instruction-eyebrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span>${clip.isTongueTwister ? "🗣️ تحدي النطق السريع (اقرأها 3 مرات بأقصى سرعة!)" : "🎭 تعليمات التحدي الصوتي الحي"}</span>
+              <button type="button" class="qrep-trigger-btn is-compact" data-ac-act="report-question" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
             </div>
             <h2 class="ac-live-question-text">${escapeHtml(clip.questionText)}</h2>
 
@@ -2351,6 +2401,9 @@
 
           <!-- لوحة المشغّل الصوتي والموجة -->
           <div class="ac-player-panel">
+            <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+              <button type="button" class="qrep-trigger-btn is-compact" data-ac-act="report-question" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             <div id="ac-host-visualizer" class="tv-audio-visualizer ac-host-visualizer${st.playing ? " is-playing" : ""}" aria-hidden="true">
               <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
             </div>

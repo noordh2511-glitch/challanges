@@ -2449,6 +2449,32 @@
         case "next-question":
           this.startQuestionRound(this.questionIndex + 1);
           break;
+        case "report-question": {
+          const curQ = this._secretDeck && this._secretDeck[this.questionIndex];
+          if (curQ && window.TaaleelahQuestionReporter) {
+            window.TaaleelahQuestionReporter.open({
+              gameId: "tournament",
+              gameName: "تحدي الكل",
+              categoryId: curQ.categoryId || "",
+              categoryName: curQ.categoryName || "تحدي الكل",
+              questionId: curQ.id || "",
+              points: Number(curQ.points) || 200,
+              questionText: curQ.prompt || "",
+              sourceMode: "normal",
+              questionSnapshot: {
+                id: curQ.id || "",
+                categoryId: curQ.categoryId || "",
+                categoryName: curQ.categoryName || "",
+                question: curQ.prompt || "",
+                answer: curQ.correctAnswer || (Array.isArray(curQ.options) ? curQ.options[curQ.correctIndex] : "") || "",
+                options: Array.isArray(curQ.options) ? curQ.options : [],
+                questionImage: curQ.imageUrl || "",
+                points: Number(curQ.points) || 200
+              }
+            });
+          }
+          break;
+        }
         case "open-result-card":
           if (this.finalSummary && window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.openQuizRaceResultCard === "function") {
             window.SeenJeemHostBridge.openQuizRaceResultCard(this.finalSummary);
@@ -2664,6 +2690,7 @@
           <div class="qr-live-topbar">
             <span class="mafia-phase-pill">السؤال ${this.questionIndex + 1} / ${this._secretDeck.length} • ${escapeHtml(q.categoryIcon)} ${escapeHtml(q.categoryName)}</span>
             <span id="qr-answered-counter" class="qr-answered-pill">📩 ${answered} / ${total} أجابوا</span>
+            <button type="button" class="qrep-trigger-btn is-compact" data-qr-act="report-question" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
             <div id="qr-live-timer-num" class="qr-timer-circle${this._remainingSeconds <= 5 ? " danger" : ""}">${this._remainingSeconds}</div>
           </div>
 
@@ -2713,7 +2740,10 @@
 
       return `
         <div class="qr-stage qr-reveal-stage">
-          <div class="mafia-phase-pill">✅ كشف الإجابة الصحيحة — السؤال ${this.questionIndex + 1} / ${this._secretDeck.length}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+            <div class="mafia-phase-pill">✅ كشف الإجابة الصحيحة — السؤال ${this.questionIndex + 1} / ${this._secretDeck.length}</div>
+            <button type="button" class="qrep-trigger-btn is-compact" data-qr-act="report-question" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+          </div>
           <h2 class="qr-question-text is-compact">${escapeHtml(q.prompt)}</h2>
 
           <!-- مخطط أعمدة توزيع اختيارات اللاعبين -->

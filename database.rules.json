@@ -456,6 +456,14 @@
         ".validate": "!newData.exists() || (newData.hasChildren(['questionId', 'reason', 'createdAt']) && newData.child('questionId').isString())"
       }
     },
+    "questionReports": {
+      ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      ".write": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
+      "$reportId": {
+        ".write": "auth != null && ((auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous') || (!data.exists() && newData.child('questionId').isString() && newData.child('questionId').val().length >= 1 && newData.child('status').val() === 'pending'))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['reportId', 'questionId', 'reason', 'status', 'createdAt']) && newData.child('questionId').isString() && newData.child('reason').isString() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'fixed' || newData.child('status').val() === 'rejected' || newData.child('status').val() === 'reviewed'))"
+      }
+    },
     "analyticsStats": {
       ".read": "auth != null && auth.token.email === 'noor.dh2511@gmail.com' && auth.token.firebase.sign_in_provider != 'anonymous'",
       "categorySelections": {

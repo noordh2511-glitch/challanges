@@ -1805,6 +1805,7 @@
         this._bindGameOverEvents();
       }
       this._bindIntroEvents();
+      this._bindReportQuestionButtons();
       this._runScoreOdometers();
       if (this._lastScorePop && Date.now() - this._lastScorePop.ts > 900) {
         this._lastScorePop = null;
@@ -2574,7 +2575,10 @@
             ${this._renderStudioOverlaysHtml()}
             ${this._renderStudioScoreHeader()}
             <div class="ff-faceoff-card ff-playpass-card">
-              <div class="ff-phase-tag">🏆 الفائز بالمواجهة — قرار مصيري!</div>
+              <div class="ff-phase-row">
+                <div class="ff-phase-tag">🏆 الفائز بالمواجهة — قرار مصيري!</div>
+                <button type="button" class="qrep-trigger-btn is-compact" data-ff-report-q="round" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+              </div>
               <h2 class="ff-question-banner">${escapeHtml(r.question)}</h2>
               <div class="ff-playpass-hero is-team-${winnerTeamIdx}">
                 <strong>${winnerTeamIdx === 0 ? "🔵" : "🟠"} ${escapeHtml(this.config.teamNames[winnerTeamIdx])} فاز بالمواجهة!</strong>
@@ -2616,7 +2620,10 @@
           ${this._renderStudioScoreHeader()}
 
           <div class="ff-faceoff-card">
-            <div class="ff-phase-tag">⚡ مرحلة المواجهة (Face-Off)${r.multiplier > 1 ? ` • نقاط ×${r.multiplier}` : ""}</div>
+            <div class="ff-phase-row">
+              <div class="ff-phase-tag">⚡ مرحلة المواجهة (Face-Off)${r.multiplier > 1 ? ` • نقاط ×${r.multiplier}` : ""}</div>
+              <button type="button" class="qrep-trigger-btn is-compact" data-ff-report-q="round" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+            </div>
             <h2 class="ff-question-banner">${escapeHtml(r.question)}</h2>
 
             ${
@@ -2838,7 +2845,10 @@
 
           <div class="ff-question-strip">
             <h2 class="ff-question-text">${escapeHtml(r.question)}</h2>
-            <div class="ff-strikes-strip" aria-label="الأخطاء: ${r.strikes} من 3">${strikesHtml}</div>
+            <div class="ff-question-strip-end">
+              <button type="button" class="qrep-trigger-btn is-compact" data-ff-report-q="round" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+              <div class="ff-strikes-strip" aria-label="الأخطاء: ${r.strikes} من 3">${strikesHtml}</div>
+            </div>
           </div>
 
           ${
@@ -3058,7 +3068,7 @@
 
           <div class="ff-fm-board-cols-head">
             <span>👤 اللاعب الأول</span>
-            <span>السؤال</span>
+            <span>السؤال <button type="button" class="qrep-trigger-btn is-compact" data-ff-report-q="fastmoney" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button></span>
             <span>👤 اللاعب الثاني</span>
           </div>
           <div class="ff-fm-board-grid">${rowsHtml}</div>
@@ -3066,6 +3076,63 @@
           ${hostControlsHtml}
         </div>
       `;
+    }
+
+    _bindReportQuestionButtons() {
+      if (!this.bodyEl || !window.TaaleelahQuestionReporter) return;
+      this.bodyEl.querySelectorAll("[data-ff-report-q]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const kind = btn.getAttribute("data-ff-report-q");
+          if (kind === "fastmoney" && this.fastMoney && Array.isArray(this.fastMoney.questions)) {
+            const fmQ = this.fastMoney.questions[this.fastMoney.activeQIdx] || this.fastMoney.questions[0];
+            if (!fmQ) return;
+            window.TaaleelahQuestionReporter.open({
+              gameId: "audience-challenge",
+              gameName: "تحدي الجمهور (الجولة السريعة)",
+              categoryId: fmQ.pack || "ff_fast_money",
+              categoryName: "تحدي الجمهور — الجولة السريعة",
+              questionId: fmQ.id || "",
+              points: 100,
+              questionText: fmQ.question || "",
+              sourceMode: "normal",
+              questionSnapshot: {
+                id: fmQ.id || "",
+                pack: fmQ.pack || "ff_fast_money",
+                question: fmQ.question || "",
+                answers: Array.isArray(fmQ.answers) ? fmQ.answers : []
+              }
+            });
+            return;
+          }
+          const r = this.round;
+          if (!r || !r.questionId) return;
+          const packId = r.pack || this.config.packId || "daily_life";
+          window.TaaleelahQuestionReporter.open({
+            gameId: "audience-challenge",
+            gameName: "تحدي الجمهور",
+            categoryId: packId,
+            categoryName: packId,
+            questionId: r.questionId,
+            points: 100,
+            questionText: r.question || "",
+            sourceMode: "normal",
+            questionSnapshot: {
+              id: r.questionId,
+              pack: packId,
+              question: r.question || "",
+              answers: Array.isArray(r.answers)
+                ? r.answers.map((a) => ({
+                    text: a.text,
+                    points: a.points,
+                    aliases: Array.isArray(a.aliases) ? a.aliases : []
+                  }))
+                : []
+            }
+          });
+        });
+      });
     }
 
     _bindFastMoneyEvents() {

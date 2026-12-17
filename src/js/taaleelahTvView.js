@@ -146,6 +146,13 @@
   }
 
   function normalizeMediaUrl(rawSrc) {
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.resolveImageUrl === "function"
+    ) {
+      return window.AlMaidanSmartImage.resolveImageUrl(rawSrc);
+    }
     if (typeof rawSrc !== "string") return "";
     const clean = rawSrc.trim();
     if (!clean) return "";
@@ -160,7 +167,7 @@
         window.location.origin !== "null"
           ? window.location.origin
           : "https://meedanplay.app";
-      const rel = clean.replace(/^\.\//, "");
+      const rel = clean.replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").replace(/\/{2,}/g, "/");
       return new URL(rel, `${origin}/`).href;
     } catch (_err) {
       return clean;
@@ -168,6 +175,13 @@
   }
 
   function extractQuestionImages(q) {
+    if (
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.extractQuestionImages === "function"
+    ) {
+      return window.AlMaidanSmartImage.extractQuestionImages(q);
+    }
     if (!q || typeof q !== "object") return [];
     const results = [];
     const seen = new Set();
@@ -178,7 +192,6 @@
       results.push({ url: normalized, label: String(label || "").trim() });
     };
 
-    // 1) مصفوفة images (تدعم نصوصاً أو كائنات {url/src/image/label} أو خريطة Firebase رقمية)
     const imgArr = toOrderedList(q.images);
     imgArr.forEach((entry) => {
       if (!entry) return;
@@ -189,7 +202,6 @@
       }
     });
 
-    // 2) الحقول الثنائية البديلة (اربط بين الصورتين / أعلام / مقارنات)
     [
       [q.image1, q.image2],
       [q.leftImage, q.rightImage],
@@ -199,7 +211,6 @@
       if (b) pushImg(typeof b === "string" ? b : b.url || b.src || "");
     });
 
-    // 3) items إن كانت تحتوي على روابط صور
     const itemsArr = toOrderedList(q.items);
     itemsArr.forEach((it) => {
       if (!it) return;
@@ -211,9 +222,16 @@
       }
     });
 
-    // 4) حقول الصورة المفردة (إذا لم توجد صور متعددة)
     if (results.length === 0) {
-      const single = q.questionImage || q.image || q.imageUrl || q.img || q.mediaUrl || q.photo || "";
+      const single =
+        q.questionImage ||
+        q.image ||
+        q.imageUrl ||
+        q.img ||
+        (q.media && typeof q.media === "object" ? q.media.url || q.media.src : "") ||
+        q.mediaUrl ||
+        q.photo ||
+        "";
       if (single) pushImg(single);
     }
 
@@ -503,6 +521,8 @@
       this._tvVideoDomEl = null;
       this._tvVideoKey = "";
       this._tvVideoLastActionTs = 0;
+      this._mountedPlayQuestionKey = "";
+      this._lastNonReactionSig = "";
       this._prevHintQuestionId = "";
       this._prevHintCount = 0;
       this._lastRenderedHtml = "";
@@ -664,6 +684,16 @@
         if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
         if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
       });
+
+      // تهيئة مسبقة لنطاقات يوتيوب وتحميل مشغّل الفيديو مسبقاً عند دخول ?mode=tv للأداء الفوري
+      if (window.AlMaidanVideoScenePlayer) {
+        if (typeof window.AlMaidanVideoScenePlayer.preconnectYouTube === "function") {
+          window.AlMaidanVideoScenePlayer.preconnectYouTube();
+        }
+        if (typeof window.AlMaidanVideoScenePlayer.preloadYouTubeAPI === "function") {
+          window.AlMaidanVideoScenePlayer.preloadYouTubeAPI().catch(() => {});
+        }
+      }
 
       this._render();
       if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.ensureFullCategoryBankLoaded === "function") {
@@ -874,9 +904,22 @@
         window.TaaleelahTvRoomSync.pruneOldReactions(roomData);
       }
 
-      this._render();
-      this._syncTimerLoop();
-      this._syncTriviaVideoPlayer();
+      // منع إعادة رسم الشاشة بالكامل عند وصول تفاعلات حية (Reactions) فقط بدون تغيّر حالة اللعب
+      const nonReactionSig = JSON.stringify({
+        meta: roomData.meta || null,
+        state: roomData.state || null,
+        buzzer: roomData.buzzer || null,
+        partyGame: roomData.partyGame ? roomData.partyGame.public || null : null,
+        players: roomData.players || null
+      });
+      const onlyReactionsChanged = Boolean(this._lastNonReactionSig && nonReactionSig === this._lastNonReactionSig);
+      this._lastNonReactionSig = nonReactionSig;
+
+      if (!onlyReactionsChanged) {
+        this._render();
+        this._syncTimerLoop();
+        this._syncTriviaVideoPlayer();
+      }
 
       if (meta.status === "ended") {
         this._ensureTvRecapCardPreview(roomData);
@@ -2110,6 +2153,16 @@
         slot.innerHTML = "";
         slot.appendChild(this._tvVideoDomEl);
         this._tvVideoKey = vKey;
+        const activeQId = String(qv.questionId || "");
+        const notifyVideoReadyOnTv = () => {
+          if (
+            this.tvMode === "tvRoom" &&
+            window.TaaleelahTvRoomSync &&
+            typeof window.TaaleelahTvRoomSync.notifyTvVideoReady === "function"
+          ) {
+            window.TaaleelahTvRoomSync.notifyTvVideoReady(activeQId).catch(() => {});
+          }
+        };
         this._tvVideoController = window.AlMaidanVideoScenePlayer.mount(this._tvVideoDomEl, {
           videoType: vs.videoType,
           videoUrl: vs.videoUrl,
@@ -2121,7 +2174,10 @@
           isTvMode: true,
           autoplay: true,
           muted: !this.soundEnabled,
-          maxReplays: Infinity
+          maxReplays: Infinity,
+          onReady: notifyVideoReadyOnTv,
+          onClipStart: notifyVideoReadyOnTv,
+          onError: notifyVideoReadyOnTv
         });
       } else if (this._tvVideoDomEl.parentElement !== slot) {
         // إعادة إلحاق عنصر الفيديو المستمر بدون تدمير أو وميض أثناء تحديثات التلميحات أو المؤقت
@@ -2176,16 +2232,9 @@
 
     _bindTvImageFallbacks() {
       if (!this.root) return;
+      const smart = window.AlMaidanSmartImage;
       this.root.querySelectorAll("img.ttv-managed-img").forEach((img) => {
-        img.addEventListener("error", () => {
-          const retried = img.dataset.ttvRetried === "1";
-          const origSrc = img.getAttribute("src") || "";
-          if (!retried && origSrc && !origSrc.startsWith("data:")) {
-            img.dataset.ttvRetried = "1";
-            const sep = origSrc.includes("?") ? "&" : "?";
-            img.src = `${origSrc}${sep}tvretry=${Date.now()}`;
-            return;
-          }
+        const showFallbackBox = () => {
           const box = img.closest(".ttv-multi-img-card, .ttv-media-box, .ttv-answer-img-wrap");
           img.hidden = true;
           if (box && !box.querySelector(".ttv-img-fallback-box")) {
@@ -2194,7 +2243,33 @@
             fb.innerHTML = `<span>🖼️</span><strong>تعذّر تحميل الصورة</strong>`;
             box.appendChild(fb);
           }
-        });
+        };
+        if (smart && typeof smart.attachRetryAndFallback === "function") {
+          smart.attachRetryAndFallback(img, {
+            context: "TaaleelahTV",
+            onFallback: showFallbackBox
+          });
+          return;
+        }
+        if (img.dataset.ttvFallbackBound === "1") return;
+        img.dataset.ttvFallbackBound = "1";
+        img.setAttribute("referrerpolicy", "no-referrer");
+        img.removeAttribute("crossorigin");
+        const onErr = () => {
+          const retried = img.dataset.ttvRetried === "1";
+          const origSrc = img.getAttribute("src") || "";
+          if (!retried && origSrc && !origSrc.startsWith("data:")) {
+            img.dataset.ttvRetried = "1";
+            console.warn("[TaaleelahTV] إعادة محاولة تحميل الصورة:", origSrc);
+            const sep = origSrc.includes("?") ? "&" : "?";
+            img.src = `${origSrc}${sep}tvretry=${Date.now()}`;
+            return;
+          }
+          console.warn("[TaaleelahTV] تعذّر تحميل الصورة بعد المحاولة:", origSrc);
+          showFallbackBox();
+        };
+        img.addEventListener("error", onErr);
+        if (img.complete && img.naturalWidth === 0) onErr();
       });
 
       this.root.querySelectorAll("img.ttv-party-art-img").forEach((img) => {
@@ -4885,22 +4960,28 @@
             ? " is-medium-text"
             : "";
 
+      const timerLabelText = timer.awaitingVideoReady
+        ? "🎬 تجهيز الفيديو..."
+        : timer.status === "paused"
+          ? "⏸️ متوقف"
+          : "⏱️ المؤقت";
+
       return `
         <main class="ttv-room-play-stage${isBoardQ ? " is-board-question-stage" : ""}">
           <section class="ttv-room-scores-bar">
-            <div class="ttv-room-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
-              <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
-              <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
+            <div id="ttv-room-team-card-a" class="ttv-room-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
+              <span id="ttv-room-team-label-a" class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
+              <strong id="ttv-room-score-a" class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
             </div>
 
             <div class="ttv-room-timer-box">
-              <span>${timer.status === "paused" ? "⏸️ متوقف" : "⏱️ المؤقت"}</span>
+              <span id="ttv-room-timer-label">${timerLabelText}</span>
               <strong id="ttv-room-timer-val" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
             </div>
 
-            <div class="ttv-room-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
-              <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
-              <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
+            <div id="ttv-room-team-card-b" class="ttv-room-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
+              <span id="ttv-room-team-label-b" class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
+              <strong id="ttv-room-score-b" class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
 
@@ -4908,23 +4989,23 @@
             <div class="ttv-room-q-meta">
               <span id="ttv-room-q-cat-badge" class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
               <span id="ttv-room-q-pts-badge" class="ttv-room-q-badge is-gold">${isBoardQ ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}` : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`}</span>
-              <span class="ttv-room-q-badge${buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
+              <span id="ttv-room-buzzer-badge" class="ttv-room-q-badge${buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
                 ${hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
               </span>
             </div>
 
-            ${
+            <div id="ttv-room-award-slot">${
               recentAward
                 ? `<div class="ttv-room-award-toast">🎉 +${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</div>`
                 : ""
-            }
+            }</div>
 
             <div class="ttv-room-q-content${mediaHtml ? " has-media" : ""}">
               <h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(st.questionText || "استعد للسؤال...")}</h1>
               ${mediaHtml}
             </div>
 
-            ${
+            <div id="ttv-room-buzzer-slot">${
               hasWinner
                 ? `
                   <div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
@@ -4934,15 +5015,15 @@
                   </div>
                 `
                 : ""
-            }
+            }</div>
 
-            ${
+            <div id="ttv-room-hint-slot">${
               st.showHint && st.hintText
                 ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
                 : ""
-            }
+            }</div>
 
-            ${
+            <div id="ttv-room-answer-slot">${
               st.showAnswer && st.answerText
                 ? `
                   <div class="ttv-room-answer-banner">
@@ -4952,7 +5033,7 @@
                   </div>
                 `
                 : ""
-            }
+            }</div>
           </section>
         </main>
       `;
@@ -5113,12 +5194,257 @@
       }
     }
 
+    _computeActiveQuestionMediaKey() {
+      if (this.keypadOpen) return "";
+      if (this.tvMode === "tvRoom") {
+        const room = this.tvRoom;
+        if (!room || !room.meta || room.meta.status !== "playing") return "";
+        if (room.partyGame && room.partyGame.public && room.partyGame.public.gameType) return "";
+        const st = room.state || {};
+        if (st.activeGame === "trivia" && st.board && st.board.view === "board") return "";
+        const mediaSig = [
+          st.visualType || "normal",
+          st.questionImage || "",
+          st.videoType || "",
+          st.videoId || "",
+          st.videoUrl || "",
+          st.startTime || 0,
+          st.endTime || "",
+          Array.isArray(st.images) ? st.images.length : 0
+        ].join("|");
+        return `tvRoom::${st.questionId || st.questionText || ""}::${mediaSig}`;
+      }
+      const s = this.session || {};
+      const ds = s.displayState || {};
+      if (s.gameId === "trivia" && (ds.screen === "question" || ds.screen === "reveal")) {
+        const p = ds.payload || {};
+        const qv = p.questionView || p.currentQuestion || p;
+        const vt = String((qv && (qv.visualType || qv.type)) || "normal").trim().toLowerCase();
+        const vs = qv && (qv.videoScene || (vt === "video" ? qv : null));
+        if (vt === "video" && vs && (vs.videoId || vs.videoUrl)) {
+          return `legacyVideo::${qv.questionId || qv.id || ""}::${vs.videoType || ""}|${vs.videoId || ""}|${vs.videoUrl || ""}|${vs.startTime || 0}|${vs.endTime || ""}`;
+        }
+      }
+      return "";
+    }
+
+    _patchActiveTvRoomQuestionDom(room) {
+      if (!room) return false;
+      const panel = document.getElementById("ttv-room-q-panel");
+      if (!panel) return false;
+
+      const st = room.state || {};
+      const buzzer = room.buzzer || {};
+      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const teamScores = st.teamScores || { A: 0, B: 0 };
+      const isBoardQ = Boolean(st.activeGame === "trivia" && st.board && st.board.view === "question");
+      const activeTeam = isBoardQ ? (Number(st.board.activeTeam) === 2 ? 2 : 1) : 0;
+
+      // 1) Topbar audience & sound controls
+      const allParticipants = this._getTvRoomPlayersList(room);
+      const audienceCount = allParticipants.filter((p) => p.role === "audience" && p.online !== false).length;
+      const audPill = document.getElementById("ttv-audience-pill");
+      if (audPill) audPill.innerHTML = `👥 الجمهور: <strong>${audienceCount}</strong>`;
+      const soundBtn = document.getElementById("ttv-btn-sound-toggle");
+      if (soundBtn) {
+        soundBtn.classList.toggle("is-sound-on", Boolean(this.soundEnabled));
+        soundBtn.textContent = this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم";
+      }
+
+      // 2) Scores & active turn
+      const scoreA = document.getElementById("ttv-room-score-a");
+      const scoreB = document.getElementById("ttv-room-score-b");
+      if (scoreA) scoreA.textContent = String(Number(teamScores.A) || 0);
+      if (scoreB) scoreB.textContent = String(Number(teamScores.B) || 0);
+      const cardA = document.getElementById("ttv-room-team-card-a");
+      const cardB = document.getElementById("ttv-room-team-card-b");
+      if (cardA) cardA.classList.toggle("is-active-turn", activeTeam === 1);
+      if (cardB) cardB.classList.toggle("is-active-turn", activeTeam === 2);
+      const lblA = document.getElementById("ttv-room-team-label-a");
+      const lblB = document.getElementById("ttv-room-team-label-b");
+      if (lblA) lblA.innerHTML = `🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}`;
+      if (lblB) lblB.innerHTML = `🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}`;
+
+      // 3) Timer label & clock (without touching video/image DOM)
+      const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
+      const roomSync = window.TaaleelahTvRoomSync;
+      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+      const remSec =
+        timer.status === "running" && Number(timer.endsAtServer) > 0
+          ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
+          : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
+      const timerLbl = document.getElementById("ttv-room-timer-label");
+      if (timerLbl) {
+        timerLbl.textContent = timer.awaitingVideoReady
+          ? "🎬 تجهيز الفيديو..."
+          : timer.status === "paused"
+            ? "⏸️ متوقف"
+            : "⏱️ المؤقت";
+      }
+      const timerVal = document.getElementById("ttv-room-timer-val");
+      if (timerVal) {
+        timerVal.textContent = formatTimerClock(remSec);
+        timerVal.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
+      }
+
+      // 4) Points badge, buzzer badge, buzzer spotlight, award toast, hint, answer
+      const ptsBadge = document.getElementById("ttv-room-q-pts-badge");
+      if (ptsBadge) {
+        ptsBadge.textContent = isBoardQ
+          ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}`
+          : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`;
+      }
+
+      const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
+      const buzzerTeamName = buzzer.winnerTeam === "B" ? teamNames.B : teamNames.A;
+      const reactionMs =
+        hasWinner && Number(buzzer.pressedAtServer) && Number(buzzer.openedAtServer)
+          ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
+          : null;
+
+      const buzzerBadge = document.getElementById("ttv-room-buzzer-badge");
+      if (buzzerBadge) {
+        buzzerBadge.classList.toggle("is-buzzer-open", Boolean(buzzer.open && !buzzer.locked));
+        buzzerBadge.textContent = hasWinner
+          ? `🔔 الفائز بالجرس: ${buzzer.winnerName || ""}`
+          : buzzer.open
+            ? "🔔 الجرس مفتوح الآن!"
+            : "🔒 الجرس مغلق";
+      }
+
+      const buzzerSlot = document.getElementById("ttv-room-buzzer-slot");
+      if (buzzerSlot) {
+        const nextBuzzHtml = hasWinner
+          ? `<div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert"><span class="ttv-buzz-bell">🔔</span><strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong><span>• ${buzzer.winnerTeam === "B" ? "🟠" : "🔵"} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}</span></div>`
+          : "";
+        if (buzzerSlot.innerHTML !== nextBuzzHtml) buzzerSlot.innerHTML = nextBuzzHtml;
+      }
+
+      const recentAward = st.lastAward && Date.now() - Number(st.lastAward.ts || 0) < 9000 ? st.lastAward : null;
+      const awardSlot = document.getElementById("ttv-room-award-slot");
+      if (awardSlot) {
+        const nextAwardHtml = recentAward
+          ? `<div class="ttv-room-award-toast">🎉 +${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</div>`
+          : "";
+        if (awardSlot.innerHTML !== nextAwardHtml) awardSlot.innerHTML = nextAwardHtml;
+      }
+
+      const hintSlot = document.getElementById("ttv-room-hint-slot");
+      if (hintSlot) {
+        const nextHintHtml = st.showHint && st.hintText
+          ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+          : "";
+        if (hintSlot.innerHTML !== nextHintHtml) hintSlot.innerHTML = nextHintHtml;
+      }
+
+      const answerSlot = document.getElementById("ttv-room-answer-slot");
+      if (answerSlot) {
+        const nextAnsHtml = st.showAnswer && st.answerText
+          ? `<div class="ttv-room-answer-banner"><span>✅ الإجابة الصحيحة</span><strong>${escapeHtml(st.answerText)}</strong>${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}</div>`
+          : "";
+        if (answerSlot.innerHTML !== nextAnsHtml) answerSlot.innerHTML = nextAnsHtml;
+      }
+
+      // 5) تحديث مؤثر الصورة (blur/zoom/invert/silhouette) عند إظهار الإجابة بدون إعادة إنشاء الوسائط
+      const qImg = panel.querySelector("img.ttv-question-img");
+      if (qImg && st.visualType !== "video") {
+        const mediaBox = qImg.closest(".ttv-media-box");
+        const isRevealed = Boolean(st.showAnswer);
+        if (isRevealed) {
+          qImg.style.filter = "none";
+          qImg.style.transform = "scale(1)";
+          if (mediaBox) mediaBox.classList.add("is-fx-cleared");
+          const ansUrl = st.answerImage ? normalizeMediaUrl(st.answerImage) : "";
+          if (ansUrl && qImg.getAttribute("data-orig-src") !== ansUrl) {
+            qImg.setAttribute("data-orig-src", ansUrl);
+            qImg.dataset.smartRetried = "0";
+            qImg.src = ansUrl;
+          }
+        }
+      }
+
+      return true;
+    }
+
+    _patchLegacyVideoQuestionDom(s) {
+      const slot = document.getElementById("ttv-trivia-video-slot");
+      if (!slot || !this._tvVideoDomEl || !slot.contains(this._tvVideoDomEl)) return false;
+      const ds = (s && s.displayState) || {};
+      const p = ds.payload || {};
+      const qv = p.questionView || p.currentQuestion || p;
+      const isRevealed = Boolean(ds.screen === "reveal" || qv.answerRevealed || p.answerRevealed);
+      const timer = qv.timer || {};
+      const isUnlimited = timer.status === "unlimited";
+      const totalSec = Math.max(1, Number(timer.totalSeconds || qv.timerMax) || 60);
+      const offsetMs =
+        window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
+          ? window.TaaleelahTvSync.getServerTimeOffsetMs()
+          : 0;
+      const remSec = isUnlimited
+        ? 0
+        : timer.status === "running" && timer.endAtMs
+          ? Math.max(0, Math.ceil((Number(timer.endAtMs) - (Date.now() + offsetMs)) / 1000))
+          : Math.max(0, Number(timer.remainingSeconds ?? qv.timerRemaining ?? totalSec));
+      const pct = isUnlimited ? 100 : Math.max(0, Math.min(100, Math.round((remSec / totalSec) * 100)));
+
+      const numEl = document.getElementById("ttv-trivia-timer-num");
+      const fillEl = document.getElementById("ttv-trivia-timer-fill");
+      if (numEl) {
+        numEl.textContent = isUnlimited ? "∞" : String(remSec);
+        numEl.classList.toggle("is-urgent", !isUnlimited && remSec <= 10 && remSec > 0);
+      }
+      if (fillEl) {
+        fillEl.style.width = `${pct}%`;
+        fillEl.classList.toggle("is-urgent", !isUnlimited && remSec <= 10 && remSec > 0);
+      }
+
+      const textCol = slot.closest(".ttv-trivia-q-body")?.querySelector(".ttv-video-text-col");
+      if (textCol) {
+        const hints = extractRevealedHints(qv, p);
+        const existingHints = textCol.querySelector("#ttv-clues-list");
+        const nextHintsHtml =
+          hints.length > 0
+            ? `<div id="ttv-clues-list" class="ttv-clues-list" aria-live="polite">${hints
+                .map(
+                  (hintStr, idx) =>
+                    `<div class="ttv-clue-card"><span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span><span class="ttv-clue-text">${escapeHtml(hintStr)}</span></div>`
+                )
+                .join("")}</div>`
+            : "";
+        if (nextHintsHtml && !existingHints) {
+          textCol.insertAdjacentHTML("beforeend", nextHintsHtml);
+        } else if (existingHints && nextHintsHtml && existingHints.outerHTML !== nextHintsHtml) {
+          existingHints.outerHTML = nextHintsHtml;
+        }
+        const existingRev = textCol.querySelector(".ttv-answer-reveal-box");
+        if (isRevealed && qv.answerText && !existingRev) {
+          textCol.insertAdjacentHTML(
+            "beforeend",
+            `<div class="ttv-answer-reveal-box is-side-reveal"><span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span><strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}</div>`
+          );
+        }
+      }
+      return true;
+    }
+
     _render() {
       if (!this.root) return;
       this._ensureRootMounts();
       const s = this.session || {};
       const ds = s.displayState || {};
       const status = s.status || "waiting";
+
+      // الحفاظ التام على عنصر الفيديو (iframe / <video>) وصور السؤال بدون إعادة إنشاء عند تحديث العداد أو التفاعلات أو الجرس أو النقاط
+      const nextMediaKey = this._computeActiveQuestionMediaKey();
+      if (nextMediaKey && nextMediaKey === this._mountedPlayQuestionKey) {
+        if (nextMediaKey.startsWith("tvRoom::") && this._patchActiveTvRoomQuestionDom(this.tvRoom)) {
+          return;
+        }
+        if (nextMediaKey.startsWith("legacyVideo::") && this._patchLegacyVideoQuestionDom(s)) {
+          return;
+        }
+      }
+      this._mountedPlayQuestionKey = nextMediaKey;
 
       let contentHtml = "";
       if (this.tvMode === "tvRoom") {
