@@ -1172,7 +1172,9 @@
       "videoId": "jt7MGJ8e8ig",
       "videoMode": "scene-question",
       "startTime": 140,
-      "endTime": 156
+      "endTime": 156,
+      "questionEndTime": 147,
+      "answerEndTime": 156
     },
     {
       "id": "sh20-eg-adel-vid-11",
@@ -1186,7 +1188,9 @@
       "videoId": "huQ1JI_dfuw",
       "videoMode": "scene-question",
       "startTime": 200,
-      "endTime": 225
+      "endTime": 225,
+      "questionEndTime": 210,
+      "answerEndTime": 225
     },
     {
       "id": "sh20-eg-adel-vid-12",

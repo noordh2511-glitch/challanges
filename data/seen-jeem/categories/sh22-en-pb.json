@@ -664,8 +664,10 @@
       "videoType": "youtube",
       "videoId": "tQp1n28DoK8",
       "videoMode": "scene-question",
-      "startTime": 30,
-      "endTime": 48
+      "startTime": 15,
+      "endTime": 48,
+      "questionEndTime": 32,
+      "answerEndTime": 48
     }
   ]
 }

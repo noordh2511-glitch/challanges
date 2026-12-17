@@ -712,7 +712,9 @@
       "videoId": "yx7jY_8uyI8",
       "videoMode": "scene-question",
       "startTime": 117,
-      "endTime": 136
+      "endTime": 136,
+      "questionEndTime": 132,
+      "answerEndTime": 136
     },
     {
       "id": "sh21-sy-heiba-vid-02",

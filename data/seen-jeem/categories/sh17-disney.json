@@ -952,7 +952,8 @@
       "videoId": "h5lJTcChkoA",
       "videoMode": "scene-question",
       "startTime": 152,
-      "endTime": 170
+      "endTime": 170,
+      "questionEndTime": 170
     },
     {
       "id": "sh22-en-disney-exp-01",

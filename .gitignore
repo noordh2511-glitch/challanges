@@ -6,4 +6,5 @@ Thumbs.db
 .env.*.local
 images/questions/
 work/
+__pycache__/
 

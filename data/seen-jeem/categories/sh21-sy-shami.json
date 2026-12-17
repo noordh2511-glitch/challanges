@@ -1098,7 +1098,9 @@
       "videoId": "T2HZa4rDqEY",
       "videoMode": "scene-question",
       "startTime": 32,
-      "endTime": 78
+      "endTime": 78,
+      "questionEndTime": 44,
+      "answerEndTime": 78
     },
     {
       "id": "sh21-sy-shami-vid-09",
@@ -1144,7 +1146,9 @@
       "videoId": "oYBQ8KZBq5o",
       "videoMode": "scene-question",
       "startTime": 54,
-      "endTime": 108
+      "endTime": 108,
+      "questionEndTime": 64,
+      "answerEndTime": 108
     },
     {
       "id": "sh21-sy-shami-vid-12",

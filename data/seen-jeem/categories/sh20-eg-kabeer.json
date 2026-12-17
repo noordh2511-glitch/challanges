@@ -1104,7 +1104,9 @@
       "videoId": "Bc7XU0rZDHA",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 50
+      "endTime": 50,
+      "questionEndTime": 25,
+      "answerEndTime": 50
     },
     {
       "id": "sh20-eg-kabeer-vid-08",
@@ -1150,7 +1152,9 @@
       "videoId": "eMomj_dDC0U",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 45
+      "endTime": 45,
+      "questionEndTime": 18,
+      "answerEndTime": 45
     },
     {
       "id": "sh20-eg-kabeer-vid-11",
@@ -1205,8 +1209,10 @@
       "videoType": "youtube",
       "videoId": "V3W1f6g0Ni8",
       "videoMode": "scene-question",
-      "startTime": 15,
-      "endTime": 50
+      "startTime": 0,
+      "endTime": 50,
+      "questionEndTime": 9,
+      "answerEndTime": 50
     },
     {
       "id": "sh20-eg-kabeer-vid-15",

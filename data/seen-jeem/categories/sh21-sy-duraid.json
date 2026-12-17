@@ -1305,7 +1305,9 @@
       "videoId": "Vsgc91cEhLA",
       "videoMode": "scene-question",
       "startTime": 268,
-      "endTime": 302
+      "endTime": 302,
+      "questionEndTime": 293,
+      "answerEndTime": 302
     },
     {
       "id": "sh21-sy-duraid-vid-24",

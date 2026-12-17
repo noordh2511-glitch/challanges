@@ -665,7 +665,9 @@
       "videoId": "klctWwSVmk8",
       "videoMode": "scene-question",
       "startTime": 90,
-      "endTime": 108
+      "endTime": 108,
+      "questionEndTime": 98,
+      "answerEndTime": 108
     }
   ]
 }

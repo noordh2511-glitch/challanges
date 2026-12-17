@@ -1100,7 +1100,9 @@
       "videoId": "wGWHRi5hDW4",
       "videoMode": "scene-question",
       "startTime": 75,
-      "endTime": 115
+      "endTime": 115,
+      "questionEndTime": 79,
+      "answerEndTime": 115
     },
     {
       "id": "sh20-eg-ezz-vid-07",
@@ -1255,8 +1257,10 @@
       "videoType": "youtube",
       "videoId": "NtVgMY1VEh8",
       "videoMode": "scene-question",
-      "startTime": 158,
-      "endTime": 178
+      "startTime": 143,
+      "endTime": 178,
+      "questionEndTime": 160,
+      "answerEndTime": 178
     },
     {
       "id": "sh20-eg-ezz-vid-17",

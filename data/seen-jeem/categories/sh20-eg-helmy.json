@@ -1348,7 +1348,9 @@
       "videoId": "-s0iX8aBgcI",
       "videoMode": "scene-question",
       "startTime": 292,
-      "endTime": 307
+      "endTime": 307,
+      "questionEndTime": 296,
+      "answerEndTime": 307
     },
     {
       "id": "sh20-eg-helmy-vid-23",

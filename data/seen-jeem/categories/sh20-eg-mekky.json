@@ -1125,7 +1125,9 @@
       "videoId": "Og4Jg70Fk-g",
       "videoMode": "scene-question",
       "startTime": 726,
-      "endTime": 746
+      "endTime": 746,
+      "questionEndTime": 741,
+      "answerEndTime": 746
     },
     {
       "id": "sh20-eg-mekky-vid-09",

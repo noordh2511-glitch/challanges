@@ -737,7 +737,8 @@
       "videoId": "F1ulK8f1XpE",
       "videoMode": "scene-question",
       "startTime": 255,
-      "endTime": 273
+      "endTime": 273,
+      "questionEndTime": 273
     },
     {
       "id": "sh22-en-dc-vid-03",

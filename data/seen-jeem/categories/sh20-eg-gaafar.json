@@ -1089,7 +1089,9 @@
       "videoId": "E398mdUnyMI",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 55
+      "endTime": 55,
+      "questionEndTime": 22,
+      "answerEndTime": 55
     },
     {
       "id": "sh20-eg-gaafar-vid-07",
@@ -1147,7 +1149,9 @@
       "videoId": "0dryfGKn77M",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 50
+      "endTime": 50,
+      "questionEndTime": 43,
+      "answerEndTime": 50
     },
     {
       "id": "sh20-eg-gaafar-vid-11",

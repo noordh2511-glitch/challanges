@@ -1270,7 +1270,8 @@
       "videoId": "tmZzPjIofcU",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 45
+      "endTime": 45,
+      "questionEndTime": 45
     },
     {
       "id": "sh20-eg-ostora-vid-19",
@@ -1284,7 +1285,9 @@
       "videoId": "Qe_xrDOxJMU",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 42
+      "endTime": 42,
+      "questionEndTime": 28,
+      "answerEndTime": 42
     },
     {
       "id": "sh20-eg-ostora-vid-20",
