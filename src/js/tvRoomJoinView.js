@@ -868,8 +868,77 @@
       }
     }
 
+    _getMemoryPreviewInfo(st = null) {
+      const s = st || (this.room && this.room.state) || null;
+      if (!s || typeof s !== "object") {
+        return { isMemory: false, isMemPreview: false, isMemQuestion: false, remSec: 0, totalSec: 15, endsAt: 0 };
+      }
+      const smart = window.AlMaidanSmartImage;
+      const isMemory = Boolean(
+        String(s.visualType || "").trim().toLowerCase() === "memory" ||
+        (smart &&
+          typeof smart.isMemoryQuestion === "function" &&
+          smart.isMemoryQuestion(s, { categoryId: s.categoryId, categoryName: s.categoryName }))
+      );
+      if (!isMemory) {
+        return { isMemory: false, isMemPreview: false, isMemQuestion: false, remSec: 0, totalSec: 15, endsAt: 0 };
+      }
+      const totalSec =
+        smart && typeof smart.resolveMemoryPreviewSeconds === "function"
+          ? smart.resolveMemoryPreviewSeconds(s)
+          : Math.max(15, Number(s.memoryPreviewDurationSec || s.memorySeconds) || 15);
+      if (s.showAnswer) {
+        return { isMemory: true, isMemPreview: false, isMemQuestion: false, remSec: 0, totalSec, endsAt: 0 };
+      }
+      if (s.memoryPhase === "viewing") {
+        const endsAt = Number(s.memoryPreviewEndsAtServer) || 0;
+        const sync = window.TaaleelahTvRoomSync;
+        const nowServer = sync ? sync.getServerNow() : Date.now();
+        if (endsAt > nowServer) {
+          return {
+            isMemory: true,
+            isMemPreview: true,
+            isMemQuestion: false,
+            remSec: Math.ceil((endsAt - nowServer) / 1000),
+            totalSec,
+            endsAt
+          };
+        }
+        return { isMemory: true, isMemPreview: false, isMemQuestion: true, remSec: 0, totalSec, endsAt: 0 };
+      }
+      return {
+        isMemory: true,
+        isMemPreview: false,
+        isMemQuestion: s.memoryPhase === "question",
+        remSec: 0,
+        totalSec,
+        endsAt: 0
+      };
+    }
+
+    _getSanitizedVisualQuestion(st) {
+      if (!st || typeof st !== "object") {
+        return { cleanQuestion: "", mergedHint: "" };
+      }
+      const smart = window.AlMaidanSmartImage;
+      if (smart && typeof smart.splitVisualQuestionCaption === "function") {
+        return smart.splitVisualQuestionCaption(st, {
+          categoryId: st.categoryId,
+          categoryName: st.categoryName
+        });
+      }
+      return {
+        cleanQuestion: String(st.questionText || "").trim(),
+        mergedHint: String(st.hintText || "").trim()
+      };
+    }
+
     _computeRemainingSec(timer) {
+      const st = this.room && this.room.state;
+      const mem = this._getMemoryPreviewInfo(st);
+      if (mem.isMemPreview) return mem.remSec;
       if (!timer || typeof timer !== "object") return 0;
+      if (timer.status === "unlimited" || Number(timer.durationSec) === 0) return 0;
       const sync = window.TaaleelahTvRoomSync;
       const nowServer = sync ? sync.getServerNow() : Date.now();
       if (timer.status === "running" && Number(timer.endsAtServer) > 0) {
@@ -882,31 +951,52 @@
       this._stopTimerLoop();
       const pubParty = this.room && this.room.partyGame && this.room.partyGame.public;
       const partyEndsAt = pubParty && Number(pubParty.phaseEndsAtServer);
-      const timer = this.room && this.room.state && this.room.state.timer;
+      const st = this.room && this.room.state;
+      const mem = this._getMemoryPreviewInfo(st);
+      const timer = st && st.timer;
+      const isMemoryLoop = Boolean(!partyEndsAt && mem.isMemPreview && mem.endsAt > 0);
       const targetEndsAt =
         partyEndsAt && partyEndsAt > 0
           ? partyEndsAt
-          : timer && timer.status === "running" && Number(timer.endsAtServer) > 0
-            ? Number(timer.endsAtServer)
-            : 0;
+          : isMemoryLoop
+            ? mem.endsAt
+            : timer && timer.status === "running" && Number(timer.endsAtServer) > 0
+              ? Number(timer.endsAtServer)
+              : 0;
       if (!targetEndsAt) return;
       const sync = window.TaaleelahTvRoomSync;
+      const expectedRoundId = (st && st.roundId) || null;
 
       const tick = () => {
         const el = document.getElementById("tvj-timer-clock");
-        if (!el) {
+        const memSecEl = document.getElementById("tvj-mem-preview-secs");
+        if (!el && !memSecEl) {
           this._timerRaf = null;
           return;
         }
         const nowServer = sync ? sync.getServerNow() : Date.now();
         const remMs = Math.max(0, targetEndsAt - nowServer);
         const remSec = Math.ceil(remMs / 1000);
-        el.textContent = formatClock(remSec);
-        el.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
+        if (el) {
+          el.textContent = formatClock(remSec);
+          el.classList.toggle("is-urgent", remSec > 0 && remSec <= (isMemoryLoop ? 3 : 8));
+        }
+        if (memSecEl) {
+          memSecEl.textContent = String(remSec);
+        }
         if (remMs > 0) {
           this._timerRaf = requestAnimationFrame(tick);
         } else {
           this._timerRaf = null;
+          if (isMemoryLoop) {
+            const hostId = this.room && this.room.meta ? this.room.meta.hostId : "";
+            const isHost = Boolean(hostId && hostId === this.playerId);
+            if (isHost && sync && typeof sync.finishMemoryPreview === "function") {
+              sync.finishMemoryPreview({ fromTimer: true, expectedRoundId }).catch(() => {});
+            }
+            this._render(true);
+            this._syncTimerLoop();
+          }
         }
       };
       this._timerRaf = requestAnimationFrame(tick);
@@ -1265,6 +1355,9 @@
         const effectivePts = Number(st.questionPoints) || 200;
         const basePts = Number(st.baseQuestionPoints || (board.activeTile && board.activeTile.points)) || effectivePts;
         const isDouble = Boolean(st.doubleActive || board.doubleActiveForCurrent);
+        const memInfo = this._getMemoryPreviewInfo(st);
+        const visSplit = this._getSanitizedVisualQuestion(st);
+        const effHint = visSplit.mergedHint || st.hintText || "";
         return `
           <section class="tvj-card tvj-board-turn-strip">
             <div class="tvj-section-head-inline">
@@ -1275,7 +1368,7 @@
           </section>
 
           ${
-            hasWinner
+            hasWinner && !memInfo.isMemPreview
               ? `
                 <section class="tvj-card tvj-buzzer-judge-card is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
                   <div class="tvj-judge-header">
@@ -1309,21 +1402,31 @@
               <span class="tvj-pill is-gold">${effectivePts} نقطة${isDouble ? ` (2× ${basePts})` : ""}</span>
               <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
             </div>
-            <p class="tvj-q-text">${escapeHtml(
-              window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-                ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
-                : st.questionText || ""
-            )}</p>
+            ${
+              memInfo.isMemPreview
+                ? `
+                  <div class="tvj-memory-wait-card">
+                    <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${memInfo.remSec}</strong> ث)</p>
+                    <button type="button" id="tvj-btn-skip-memory-preview" class="tvj-btn tvj-btn-secondary tvj-btn-compact">
+                      ⏭️ أنا جاهز / تخطي المعاينة
+                    </button>
+                  </div>
+                `
+                : `
+                  ${memInfo.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                  <p class="tvj-q-text">${escapeHtml(visSplit.cleanQuestion || st.questionText || "")}</p>
+                `
+            }
             <div class="tvj-host-secret-box">
               <div class="tvj-secret-row">
                 <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
                 <strong class="tvj-secret-answer">${escapeHtml(st.answerText || "—")}</strong>
               </div>
               ${
-                st.hintText
+                effHint
                   ? `<div class="tvj-secret-row is-hint">
                       <span class="tvj-secret-label">💡 التلميح:</span>
-                      <span>${escapeHtml(st.hintText)}</span>
+                      <span>${escapeHtml(effHint)}</span>
                     </div>`
                   : ""
               }
@@ -1363,10 +1466,10 @@
           <section class="tvj-card tvj-controls-card">
             <h3 class="tvj-section-subtitle">🎯 التحكم بالسؤال ووسائل المساعدة</h3>
             <div class="tvj-ctrl-grid-2">
-              <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}">
-                ${st.showHint ? "🙈 إخفاء التلميح" : "💡 إظهار التلميح"}
+              <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
+                ${st.showHint ? "🙈 إخفاء التلميح" : "💡 كشف التلميح"}
               </button>
-              <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}">
+              <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
                 ${st.showAnswer ? "🙈 إخفاء الإجابة" : "✅ إظهار الإجابة"}
               </button>
               <button type="button" id="tvj-btn-board-double2x" class="tvj-btn tvj-btn-gold" ${canDouble ? "" : "disabled"}>
@@ -1385,8 +1488,8 @@
               ${blockedCount > 0 ? `<span class="tvj-pill is-danger-soft">🚫 مستبعدون: ${blockedCount}</span>` : ""}
             </div>
             <div class="tvj-ctrl-grid-2">
-              <button type="button" id="tvj-btn-toggle-buzzer" class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}">
-                ${buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس"}
+              <button type="button" id="tvj-btn-toggle-buzzer" class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}" ${memInfo.isMemPreview ? "disabled" : ""}>
+                ${memInfo.isMemPreview ? "👁️ الجرس مقفل أثناء المعاينة" : buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس"}
               </button>
               <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
                 ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
@@ -1397,14 +1500,14 @@
           <!-- التحكم بالمؤقت المتزامن -->
           <section class="tvj-card tvj-controls-card">
             <div class="tvj-timer-head">
-              <h3 class="tvj-section-subtitle">⏱️ المؤقت المتزامن</h3>
-              <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= 8 ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
+              <h3 class="tvj-section-subtitle">${memInfo.isMemPreview ? "👁️ عدّاد معاينة المشهد" : "⏱️ المؤقت المتزامن"}</h3>
+              <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= (memInfo.isMemPreview ? 3 : 8) ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
             </div>
             <div class="tvj-ctrl-grid-3">
-              <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}">
+              <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
                 ${isTimerRunning ? "⏸️ إيقاف مؤقت" : "▶️ تشغيل"}
               </button>
-              <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary">
+              <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary" ${memInfo.isMemPreview ? "disabled" : ""}>
                 🔄 إعادة التوقيت
               </button>
               <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
@@ -3535,27 +3638,42 @@
                       }
 
                       <!-- معاينة السؤال والإجابة السرية للمُقدّم -->
+                      ${(() => {
+                        const quickMem = this._getMemoryPreviewInfo(st);
+                        const quickVis = this._getSanitizedVisualQuestion(st);
+                        const quickHint = quickVis.mergedHint || st.hintText || "";
+                        return `
                       <section class="tvj-card tvj-host-q-card">
                         <div class="tvj-q-meta-row">
                           <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
                           <span class="tvj-pill is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
                           <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                         </div>
-                        <p class="tvj-q-text">${escapeHtml(
-              window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-                ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
-                : st.questionText || ""
-            )}</p>
+                        ${
+                          quickMem.isMemPreview
+                            ? `
+                              <div class="tvj-memory-wait-card">
+                                <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${quickMem.remSec}</strong> ث)</p>
+                                <button type="button" id="tvj-btn-skip-memory-preview" class="tvj-btn tvj-btn-secondary tvj-btn-compact">
+                                  ⏭️ أنا جاهز / تخطي المعاينة
+                                </button>
+                              </div>
+                            `
+                            : `
+                              ${quickMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                              <p class="tvj-q-text">${escapeHtml(quickVis.cleanQuestion || st.questionText || "")}</p>
+                            `
+                        }
                         <div class="tvj-host-secret-box">
                           <div class="tvj-secret-row">
                             <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
                             <strong class="tvj-secret-answer">${escapeHtml(st.answerText || "—")}</strong>
                           </div>
                           ${
-                            st.hintText
+                            quickHint
                               ? `<div class="tvj-secret-row is-hint">
                                   <span class="tvj-secret-label">💡 التلميح:</span>
-                                  <span>${escapeHtml(st.hintText)}</span>
+                                  <span>${escapeHtml(quickHint)}</span>
                                 </div>`
                               : ""
                           }
@@ -3566,10 +3684,10 @@
                       <section class="tvj-card tvj-controls-card">
                         <h3 class="tvj-section-subtitle">🎯 التحكم بالسؤال</h3>
                         <div class="tvj-ctrl-grid-2">
-                          <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}">
-                            ${st.showHint ? "🙈 إخفاء التلميح" : "💡 إظهار التلميح"}
+                          <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
+                            ${st.showHint ? "🙈 إخفاء التلميح" : "💡 كشف التلميح"}
                           </button>
-                          <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}">
+                          <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
                             ${st.showAnswer ? "🙈 إخفاء الإجابة" : "✅ إظهار الإجابة"}
                           </button>
                           <button type="button" id="tvj-btn-next-q" class="tvj-btn tvj-btn-primary">
@@ -3596,8 +3714,9 @@
                             type="button"
                             id="tvj-btn-toggle-buzzer"
                             class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}"
+                            ${quickMem.isMemPreview ? "disabled" : ""}
                           >
-                            ${buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس للاعبين"}
+                            ${quickMem.isMemPreview ? "👁️ الجرس مقفل أثناء المعاينة" : buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس للاعبين"}
                           </button>
                           <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
                             ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
@@ -3608,14 +3727,14 @@
                       <!-- التحكم بالمؤقت المتزامن -->
                       <section class="tvj-card tvj-controls-card">
                         <div class="tvj-timer-head">
-                          <h3 class="tvj-section-subtitle">⏱️ المؤقت المتزامن</h3>
-                          <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= 8 ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
+                          <h3 class="tvj-section-subtitle">${quickMem.isMemPreview ? "👁️ عدّاد معاينة المشهد" : "⏱️ المؤقت المتزامن"}</h3>
+                          <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= (quickMem.isMemPreview ? 3 : 8) ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
                         </div>
                         <div class="tvj-ctrl-grid-3">
-                          <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}">
+                          <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
                             ${isTimerRunning ? "⏸️ إيقاف مؤقت" : "▶️ تشغيل"}
                           </button>
-                          <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary">
+                          <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary" ${quickMem.isMemPreview ? "disabled" : ""}>
                             🔄 إعادة التوقيت
                           </button>
                           <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
@@ -3623,6 +3742,8 @@
                           </button>
                         </div>
                       </section>
+                        `;
+                      })()}
                     `
                 }
 
@@ -3708,17 +3829,24 @@
       const partyPublic = this.room && this.room.partyGame && this.room.partyGame.public;
       const isPartyPlaying = Boolean(isPlaying && partyPublic && partyPublic.gameType);
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
+      const playerMem = this._getMemoryPreviewInfo(st);
+      const playerVis = this._getSanitizedVisualQuestion(st);
+      const playerEffHint = playerVis.mergedHint || st.hintText || "";
       const remSec = this._computeRemainingSec(timer);
 
       const isBlocked = Boolean(buzzer.blockedPlayerIds && buzzer.blockedPlayerIds[this.playerId]);
       const isWinner = Boolean(buzzer.locked && buzzer.winnerId === this.playerId);
       const someoneElseWon = Boolean(buzzer.locked && buzzer.winnerId && buzzer.winnerId !== this.playerId);
-      const canBuzz = Boolean(isPlaying && buzzer.open && !buzzer.locked && !isBlocked && !this.buzzBusy);
+      const canBuzz = Boolean(isPlaying && !playerMem.isMemPreview && buzzer.open && !buzzer.locked && !isBlocked && !this.buzzBusy);
 
       let buzzerStateClass = "is-closed";
-      let buzzerIcon = "🔒";
-      let buzzerMainText = "الجرس مغلق حالياً";
-      let buzzerSubText = isPlaying ? "انتظر فتح الجرس من المُقدّم" : "بانتظار بدء الجولة من المُقدّم...";
+      let buzzerIcon = playerMem.isMemPreview ? "👁️" : "🔒";
+      let buzzerMainText = playerMem.isMemPreview ? "ركّز في الصورة الآن" : "الجرس مغلق حالياً";
+      let buzzerSubText = playerMem.isMemPreview
+        ? "سيظهر السؤال ويُفتح الجرس بعد انتهاء وقت المعاينة"
+        : isPlaying
+          ? "انتظر فتح الجرس من المُقدّم"
+          : "بانتظار بدء الجولة من المُقدّم...";
 
       if (isWinner) {
         buzzerStateClass = `is-won${this._winFlashActive ? " is-flash" : ""}`;
@@ -3796,7 +3924,7 @@
                   <p>الدور الآن لـ <strong>${Number(st.board.activeTeam) === 2 ? escapeHtml(teamNames.B || "الفريق الثاني") : escapeHtml(teamNames.A || "الفريق الأول")}</strong> لاختيار خانة من اللوحة (متبقي ${Number(st.board.remainingTiles) || 0} / ${Number(st.board.totalTiles) || 36})</p>
                 </section>
               `
-              : isPlaying && st.questionText
+              : isPlaying && (st.questionText || playerMem.isMemPreview)
               ? `
                 <section class="tvj-card tvj-player-q-card">
                   <div class="tvj-q-meta-row">
@@ -3804,24 +3932,25 @@
                     <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
                     <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="player" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                   </div>
-                  <p class="tvj-q-text">${escapeHtml(
-                    window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-                      ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
-                      : st.questionText || ""
-                  )}</p>
                   ${
-                    st.showHint && st.hintText
-                      ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(
-                          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-                            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).mergedHint || st.hintText
-                            : st.hintText
-                        )}</div>`
-                      : ""
-                  }
-                  ${
-                    st.showAnswer && st.answerText
-                      ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
-                      : ""
+                    playerMem.isMemPreview
+                      ? `<div class="tvj-memory-wait-card">
+                           <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${playerMem.remSec}</strong> ث)</p>
+                         </div>`
+                      : `
+                        ${playerMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                        <p class="tvj-q-text">${escapeHtml(playerVis.cleanQuestion || st.questionText || "")}</p>
+                        ${
+                          st.showHint && playerEffHint
+                            ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(playerEffHint)}</div>`
+                            : ""
+                        }
+                        ${
+                          st.showAnswer && st.answerText
+                            ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
+                            : ""
+                        }
+                      `
                   }
                 </section>
               `
@@ -3973,31 +4102,45 @@
                       </section>
                     `;
                   })()
-                : isPlaying && st.questionText
-                ? `
+                : isPlaying && (st.questionText || this._getMemoryPreviewInfo(st).isMemPreview)
+                ? (() => {
+                    const audMem = this._getMemoryPreviewInfo(st);
+                    const audVis = this._getSanitizedVisualQuestion(st);
+                    const audHint = audVis.mergedHint || st.hintText || "";
+                    return `
                   <section class="tvj-card tvj-player-q-card">
                     <div class="tvj-q-meta-row">
                       <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
                       <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
                     </div>
-                    <p class="tvj-q-text">${escapeHtml(st.questionText)}</p>
                     ${
-                      buzzer.locked && buzzer.winnerName
-                        ? `<div class="tvj-reveal-chip is-buzz-info">🔔 صاحب الجرس الآن: <strong>${escapeHtml(buzzer.winnerName)}</strong></div>`
-                        : ""
-                    }
-                    ${
-                      st.showHint && st.hintText
-                        ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
-                        : ""
-                    }
-                    ${
-                      st.showAnswer && st.answerText
-                        ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
-                        : ""
+                      audMem.isMemPreview
+                        ? `<div class="tvj-memory-wait-card">
+                             <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${audMem.remSec}</strong> ث)</p>
+                           </div>`
+                        : `
+                          ${audMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                          <p class="tvj-q-text">${escapeHtml(audVis.cleanQuestion || st.questionText || "")}</p>
+                          ${
+                            buzzer.locked && buzzer.winnerName
+                              ? `<div class="tvj-reveal-chip is-buzz-info">🔔 صاحب الجرس الآن: <strong>${escapeHtml(buzzer.winnerName)}</strong></div>`
+                              : ""
+                          }
+                          ${
+                            st.showHint && audHint
+                              ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(audHint)}</div>`
+                              : ""
+                          }
+                          ${
+                            st.showAnswer && st.answerText
+                              ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
+                              : ""
+                          }
+                        `
                     }
                   </section>
-                `
+                    `;
+                  })()
                 : `
                   <section class="tvj-card tvj-wait-card">
                     <div class="tvj-wait-ico">👀</div>
@@ -4836,6 +4979,11 @@
 
       bindClick("tvj-btn-toggle-hint", () => sync.toggleHint());
       bindClick("tvj-btn-toggle-answer", () => sync.toggleAnswer());
+      bindClick("tvj-btn-skip-memory-preview", () => {
+        if (typeof sync.finishMemoryPreview === "function") {
+          sync.finishMemoryPreview({ fromTimer: false });
+        }
+      });
       bindClick("tvj-btn-next-q", () => sync.goToNextQuestion({ isSkip: false }));
       bindClick("tvj-btn-skip-q", () => sync.goToNextQuestion({ isSkip: true }));
       bindClick("tvj-btn-mute-tv", () => sync.toggleTvMute());

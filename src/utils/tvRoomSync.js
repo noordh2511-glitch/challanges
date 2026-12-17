@@ -188,6 +188,9 @@
       explanationText: "",
       showHint: false,
       showAnswer: false,
+      memoryPhase: null,
+      memoryPreviewDurationSec: null,
+      memoryPreviewEndsAtServer: null,
       teamNames: {
         A: "الفريق الأول",
         B: "الفريق الثاني"
@@ -759,19 +762,77 @@
     return fields.visualType === "video" && Boolean(fields.videoId || fields.videoUrl);
   }
 
+  function resolveMemoryPreviewSecondsForTv(q) {
+    const smart = typeof window !== "undefined" ? window.AlMaidanSmartImage : null;
+    if (smart && typeof smart.resolveMemoryPreviewSeconds === "function") {
+      return smart.resolveMemoryPreviewSeconds(q);
+    }
+    const raw = Number(q && (q.memorySeconds || q.memoryPreviewDurationSec));
+    return Number.isFinite(raw) && raw >= 12 ? Math.min(60, Math.round(raw)) : 15;
+  }
+
+  function isMemoryQuestionState(fields, catMeta = null) {
+    if (!fields || typeof fields !== "object") return false;
+    const smart = typeof window !== "undefined" ? window.AlMaidanSmartImage : null;
+    const isMem =
+      smart && typeof smart.isMemoryQuestion === "function"
+        ? smart.isMemoryQuestion(fields, catMeta || fields.categoryId)
+        : String(fields.visualType || "").trim().toLowerCase() === "memory";
+    if (!isMem) return false;
+    return Boolean(fields.questionImage || (Array.isArray(fields.images) && fields.images.length > 0));
+  }
+
+  function buildMemoryPreviewStateFields(fields, now) {
+    if (!isMemoryQuestionState(fields)) {
+      return {
+        memoryPhase: null,
+        memoryPreviewDurationSec: null,
+        memoryPreviewEndsAtServer: null
+      };
+    }
+    const sec = resolveMemoryPreviewSecondsForTv(fields);
+    return {
+      memoryPhase: "viewing",
+      memoryPreviewDurationSec: sec,
+      memoryPreviewEndsAtServer: now + sec * 1000
+    };
+  }
+
   function buildInitialTimerForQuestion(fields, dur, now) {
+    if (isMemoryQuestionState(fields)) {
+      return {
+        status: "paused",
+        awaitingVideoReady: false,
+        awaitingMemoryPreview: true,
+        durationSec: dur,
+        remainingSec: dur,
+        endsAtServer: null
+      };
+    }
     if (isVideoQuestionState(fields)) {
       return {
         status: "paused",
         awaitingVideoReady: true,
+        awaitingMemoryPreview: false,
         durationSec: dur,
         remainingSec: dur,
+        endsAtServer: null
+      };
+    }
+    if (Number(dur) === 0) {
+      return {
+        status: "unlimited",
+        awaitingVideoReady: false,
+        awaitingMemoryPreview: false,
+        durationSec: 0,
+        remainingSec: 0,
         endsAtServer: null
       };
     }
     return {
       status: "running",
       awaitingVideoReady: false,
+      awaitingMemoryPreview: false,
       durationSec: dur,
       remainingSec: dur,
       endsAtServer: now + dur * 1000
@@ -786,14 +847,20 @@
     const catId = (catMeta && catMeta.categoryId) || (catMeta && catMeta.id) || (q && q.categoryId) || "all";
     const mediaInfo = extractUnifiedImagesForState(q);
     const smart = typeof window !== "undefined" ? window.AlMaidanSmartImage : null;
+    const catContext = { categoryId: catId, categoryName: catName };
     const splitVisual =
       smart && typeof smart.splitVisualQuestionCaption === "function"
-        ? smart.splitVisualQuestionCaption(q)
+        ? smart.splitVisualQuestionCaption(q, catContext)
         : {
             cleanQuestion: String((q && q.question) || "").trim(),
             mergedHint: String((q && (q.hint || q.clue)) || "").trim()
           };
     const finalHintText = splitVisual.mergedHint || buildAutoHint(q, catName);
+    const rawVisualType = String((q && q.visualType) || "normal").trim().toLowerCase() || "normal";
+    const isMemQ =
+      smart && typeof smart.isMemoryQuestion === "function"
+        ? smart.isMemoryQuestion(q, catContext)
+        : rawVisualType === "memory";
 
     const fields = {
       categoryId: String(catId),
@@ -807,7 +874,8 @@
       hintText: finalHintText,
       answerText: String((q && q.answer) || "").trim(),
       explanationText: String((q && q.explanation) || "").trim(),
-      visualType: String((q && q.visualType) || "normal").trim().toLowerCase() || "normal",
+      visualType: isMemQ ? "memory" : rawVisualType,
+      memorySeconds: isMemQ ? resolveMemoryPreviewSecondsForTv(q) : null,
       questionImage: mediaInfo.questionImage,
       answerImage: mediaInfo.answerImage,
       images: mediaInfo.images,
@@ -1246,6 +1314,7 @@
       this._unsubs = [];
       this._heartbeatTimer = null;
       this._hostFailoverTimer = null;
+      this._memoryPreviewTimer = null;
       this._disconnectCancels = [];
       this._deck = [];
       this._boardQuestionLookup = new Map(); // `${catId}::${qId}` -> full question object
@@ -1452,6 +1521,7 @@
         clearTimeout(this._hostFailoverTimer);
         this._hostFailoverTimer = null;
       }
+      this._clearMemoryPreviewTimer();
       this._roomCode = "";
       this._role = "";
       this._lastRoomData = null;
@@ -1460,6 +1530,98 @@
       this._hostPartyActions = {};
       this._simHostActive = false;
       this._clearHostPartySubs();
+    }
+
+    _clearMemoryPreviewTimer() {
+      if (this._memoryPreviewTimer) {
+        clearTimeout(this._memoryPreviewTimer);
+        this._memoryPreviewTimer = null;
+      }
+    }
+
+    isMemoryPreviewActive(st = null) {
+      const s = st || (this._lastRoomData && this._lastRoomData.state) || null;
+      if (!s || s.showAnswer) return false;
+      if (s.memoryPhase !== "viewing") return false;
+      const endsAt = Number(s.memoryPreviewEndsAtServer) || 0;
+      if (!endsAt) return true;
+      return endsAt > this.getServerNow();
+    }
+
+    _scheduleMemoryPreviewAutoFinish(roundId, endsAtServer) {
+      this._clearMemoryPreviewTimer();
+      const targetMs = Number(endsAtServer) || 0;
+      if (!targetMs) return;
+      const delayMs = Math.max(250, targetMs - this.getServerNow() + 60);
+      this._memoryPreviewTimer = setTimeout(() => {
+        this._memoryPreviewTimer = null;
+        this.finishMemoryPreview({ fromTimer: true, expectedRoundId: roundId }).catch(() => {});
+      }, delayMs);
+    }
+
+    async finishMemoryPreview({ fromTimer = false, expectedRoundId = null } = {}) {
+      if (!this._roomCode || !this._lastRoomData || !this._lastRoomData.state) return false;
+      if (!this._isCurrentHost() && this._role !== "tv") return false;
+      const curState = this._lastRoomData.state;
+      if (expectedRoundId && String(curState.roundId || "") !== String(expectedRoundId)) return false;
+      if (curState.memoryPhase !== "viewing") return false;
+      this._clearMemoryPreviewTimer();
+
+      const now = this.getServerNow();
+      const curTimer = curState.timer || { durationSec: 30 };
+      const dur = curTimer.durationSec === 0 ? 0 : Math.max(5, Math.min(180, Number(curTimer.durationSec) || 30));
+      const nextTimer =
+        dur === 0
+          ? {
+              status: "unlimited",
+              awaitingVideoReady: false,
+              awaitingMemoryPreview: false,
+              durationSec: 0,
+              remainingSec: 0,
+              endsAtServer: null
+            }
+          : {
+              status: "running",
+              awaitingVideoReady: false,
+              awaitingMemoryPreview: false,
+              durationSec: dur,
+              remainingSec: dur,
+              endsAtServer: now + dur * 1000
+            };
+
+      const nextBuzzer = {
+        ...createEmptyBuzzer(curState.roundId || null),
+        open: true,
+        openedAtServer: now
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
+            "state/memoryPhase": "question",
+            "state/memoryPreviewEndsAtServer": null,
+            "state/timer": nextTimer,
+            "state/sfx": { type: "reveal", ts: now },
+            "state/updatedAt": now,
+            buzzer: nextBuzzer
+          });
+        },
+        async (driver) => {
+          const st = (await driver.get(`tvRooms/${this._roomCode}/state`)) || curState;
+          st.memoryPhase = "question";
+          st.memoryPreviewEndsAtServer = null;
+          st.timer = nextTimer;
+          st.sfx = { type: "reveal", ts: now };
+          st.updatedAt = now;
+          await driver.set(`tvRooms/${this._roomCode}/state`, st);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
+        }
+      );
+
+      if (this._isCurrentHost()) {
+        this._recordHostCommand("FINISH_MEMORY_PREVIEW", { fromTimer: Boolean(fromTimer) }).catch(() => {});
+      }
+      return true;
     }
 
     _isAdminSimulatorHostAllowed() {
@@ -2567,6 +2729,9 @@
           explanationText: "",
           showHint: false,
           showAnswer: false,
+          memoryPhase: null,
+          memoryPreviewDurationSec: null,
+          memoryPreviewEndsAtServer: null,
           visualType: "normal",
           questionImage: "",
           answerImage: "",
@@ -2640,8 +2805,10 @@
         { effectivePoints: firstQ.points }
       );
 
+      const firstQMem = buildMemoryPreviewStateFields(firstQFields, now);
       const nextState = {
         ...firstQFields,
+        ...firstQMem,
         activeGame: gameMeta.id,
         activeGameName: gameMeta.name,
         selectedMainCategoryId: categoryId || "all",
@@ -2665,10 +2832,11 @@
         updatedAt: now
       };
 
+      const isFirstMemPreview = firstQMem.memoryPhase === "viewing";
       const nextBuzzer = {
         ...createEmptyBuzzer(roundId),
-        open: Boolean(gameMeta.autoOpenBuzzer),
-        openedAtServer: gameMeta.autoOpenBuzzer ? now : null
+        open: isFirstMemPreview ? false : Boolean(gameMeta.autoOpenBuzzer),
+        openedAtServer: !isFirstMemPreview && gameMeta.autoOpenBuzzer ? now : null
       };
 
       await this._withFallback(
@@ -2688,6 +2856,12 @@
           await driver.set(`tvRooms/${this._roomCode}/partyGame`, null);
         }
       );
+
+      if (isFirstMemPreview) {
+        this._scheduleMemoryPreviewAutoFinish(roundId, firstQMem.memoryPreviewEndsAtServer);
+      } else {
+        this._clearMemoryPreviewTimer();
+      }
 
       this._recordHostCommand("START_GAME", { gameId: gameMeta.id, categoryId }).catch(() => {});
       return true;
@@ -2772,9 +2946,12 @@
         questionId: qFields.questionId
       };
 
+      const memFields = buildMemoryPreviewStateFields(qFields, now);
+      const isMemPreview = memFields.memoryPhase === "viewing";
       const nextState = {
         ...curState,
         ...qFields,
+        ...memFields,
         roundId,
         showHint: false,
         showAnswer: false,
@@ -2786,8 +2963,8 @@
 
       const nextBuzzer = {
         ...createEmptyBuzzer(roundId),
-        open: true,
-        openedAtServer: now
+        open: !isMemPreview,
+        openedAtServer: isMemPreview ? null : now
       };
 
       await this._withFallback(
@@ -2805,6 +2982,12 @@
           await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
         }
       );
+
+      if (isMemPreview) {
+        this._scheduleMemoryPreviewAutoFinish(roundId, memFields.memoryPreviewEndsAtServer);
+      } else {
+        this._clearMemoryPreviewTimer();
+      }
 
       this._recordHostCommand("SELECT_BOARD_TILE", { colIdx: cIdx, tileIdx: tIdx, categoryId: col.categoryId, points: basePts }).catch(() => {});
       return true;
@@ -2907,9 +3090,12 @@
         nextBoard.columns[active.colIdx].tiles[active.tileIdx].questionId = qFields.questionId;
       }
 
+      const swapMemFields = buildMemoryPreviewStateFields(qFields, now);
+      const isSwapMemPreview = swapMemFields.memoryPhase === "viewing";
       const nextState = {
         ...curState,
         ...qFields,
+        ...swapMemFields,
         roundId,
         showHint: false,
         showAnswer: false,
@@ -2921,8 +3107,8 @@
 
       const nextBuzzer = {
         ...createEmptyBuzzer(roundId),
-        open: true,
-        openedAtServer: now
+        open: !isSwapMemPreview,
+        openedAtServer: isSwapMemPreview ? null : now
       };
 
       await this._withFallback(
@@ -2937,6 +3123,12 @@
           await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
         }
       );
+
+      if (isSwapMemPreview) {
+        this._scheduleMemoryPreviewAutoFinish(roundId, swapMemFields.memoryPreviewEndsAtServer);
+      } else {
+        this._clearMemoryPreviewTimer();
+      }
 
       this._recordHostCommand("BOARD_SWAP_QUESTION", { categoryId: col.categoryId, newQuestionId: qFields.questionId }).catch(() => {});
       return true;
@@ -3011,6 +3203,9 @@
         explanationText: "",
         showHint: false,
         showAnswer: false,
+        memoryPhase: null,
+        memoryPreviewDurationSec: null,
+        memoryPreviewEndsAtServer: null,
         doubleActive: false,
         visualType: "normal",
         questionImage: "",
@@ -3059,6 +3254,7 @@
         }
       );
 
+      this._clearMemoryPreviewTimer();
       this._recordHostCommand("COMPLETE_BOARD_QUESTION", { awardTeam: cleanAward, remaining }).catch(() => {});
       return true;
     }
@@ -3082,6 +3278,9 @@
         questionText: "",
         showHint: false,
         showAnswer: false,
+        memoryPhase: null,
+        memoryPreviewDurationSec: null,
+        memoryPreviewEndsAtServer: null,
         visualType: "normal",
         questionImage: "",
         answerImage: "",
@@ -3106,6 +3305,7 @@
           await driver.set(`tvRooms/${this._roomCode}/buzzer`, emptyBuzzer);
         }
       );
+      this._clearMemoryPreviewTimer();
       return true;
     }
 
@@ -3121,6 +3321,7 @@
 
     async endRound({ backToLobby = false } = {}) {
       if (!this._roomCode || !this._isCurrentHost()) return false;
+      this._clearMemoryPreviewTimer();
       const now = this.getServerNow();
       const nextStatus = backToLobby ? "lobby" : "ended";
 
@@ -3129,6 +3330,9 @@
           await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}`), {
             "meta/status": nextStatus,
             "meta/updatedAt": now,
+            "state/memoryPhase": null,
+            "state/memoryPreviewDurationSec": null,
+            "state/memoryPreviewEndsAtServer": null,
             "state/timer/status": "idle",
             "state/timer/endsAtServer": null,
             "state/sfx": { type: backToLobby ? "reveal" : "win", ts: now },
@@ -3139,6 +3343,9 @@
         async (driver) => {
           await driver.update(`tvRooms/${this._roomCode}/meta`, { status: nextStatus, updatedAt: now });
           const st = (await driver.get(`tvRooms/${this._roomCode}/state`)) || createInitialState(now);
+          st.memoryPhase = null;
+          st.memoryPreviewDurationSec = null;
+          st.memoryPreviewEndsAtServer = null;
           st.timer = { ...(st.timer || {}), status: "idle", endsAtServer: null };
           st.sfx = { type: backToLobby ? "reveal" : "win", ts: now };
           st.updatedAt = now;
@@ -3153,6 +3360,7 @@
 
     async toggleHint() {
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData || !this._lastRoomData.state) return false;
+      if (this.isMemoryPreviewActive(this._lastRoomData.state)) return false;
       const nextVal = !Boolean(this._lastRoomData.state.showHint);
       const now = this.getServerNow();
       await this._updateStatePatch({
@@ -3165,6 +3373,7 @@
 
     async toggleAnswer() {
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData || !this._lastRoomData.state) return false;
+      if (this.isMemoryPreviewActive(this._lastRoomData.state)) return false;
       const nextVal = !Boolean(this._lastRoomData.state.showAnswer);
       const now = this.getServerNow();
       await this._updateStatePatch({
@@ -3227,9 +3436,12 @@
         { effectivePoints: q.points }
       );
 
+      const nextMemFields = buildMemoryPreviewStateFields(nextQFields, now);
+      const isNextMemPreview = nextMemFields.memoryPhase === "viewing";
       const nextState = {
         ...curState,
         ...nextQFields,
+        ...nextMemFields,
         ...(extraStatePatch || {}),
         sessionStats: mergedSessionStats,
         roundId,
@@ -3244,8 +3456,8 @@
 
       const nextBuzzer = {
         ...createEmptyBuzzer(roundId),
-        open: true,
-        openedAtServer: now
+        open: !isNextMemPreview,
+        openedAtServer: isNextMemPreview ? null : now
       };
 
       await this._withFallback(
@@ -3263,6 +3475,12 @@
           await driver.set(`tvRooms/${this._roomCode}/buzzer`, nextBuzzer);
         }
       );
+
+      if (isNextMemPreview) {
+        this._scheduleMemoryPreviewAutoFinish(roundId, nextMemFields.memoryPreviewEndsAtServer);
+      } else {
+        this._clearMemoryPreviewTimer();
+      }
 
       this._recordHostCommand(isSkip ? "SKIP_QUESTION" : "NEXT_QUESTION", { questionIndex: nextIndex }).catch(() => {});
       return true;

@@ -260,12 +260,21 @@
 
               <div id="tv-memory-bar" class="tv-memory-bar" hidden>
                 <div class="tv-memory-bar-top">
-                  <span class="memory-badge">🧠 ركّز في الصورة!</span>
-                  <strong id="tv-memory-secs" class="tv-memory-secs">10</strong>
-                  <span>ثوانٍ متبقية</span>
+                  <span class="memory-badge">🧠 معاينة المشهد</span>
+                  <strong id="tv-memory-secs" class="tv-memory-secs">15</strong>
+                  <span>ثانية متبقية</span>
                 </div>
+                <p class="tv-memory-wait-sub">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</p>
                 <div class="memory-progress-track">
                   <div id="tv-memory-progress" class="memory-progress-bar"></div>
+                </div>
+              </div>
+
+              <div id="tv-memory-locked" class="memory-locked-panel" hidden>
+                <span class="memory-locked-icon" aria-hidden="true">🧠</span>
+                <div class="memory-locked-copy">
+                  <strong>انتهى وقت المعاينة — أجب من ذاكرتك</strong>
+                  <span>أُخفيت الصورة الآن؛ ستعود للظهور عند كشف الإجابة.</span>
                 </div>
               </div>
 
@@ -611,6 +620,7 @@
 
         memoryReady: $("tv-memory-ready"),
         memoryBar: $("tv-memory-bar"),
+        memoryLocked: $("tv-memory-locked"),
         memorySecs: $("tv-memory-secs"),
         memoryProgress: $("tv-memory-progress"),
 
@@ -1505,6 +1515,7 @@
         this.dom.charadesStage.hidden = true;
         this.dom.memoryReady.hidden = true;
         this.dom.memoryBar.hidden = true;
+        if (this.dom.memoryLocked) this.dom.memoryLocked.hidden = true;
         this.dom.qText.textContent = "";
         this.dom.qText.hidden = true;
         this.dom.qSingleMedia.hidden = true;
@@ -1574,7 +1585,7 @@
       this.dom.qTimerProgress.classList.toggle("steal", inSteal && !isDanger);
 
       if (qv.timerMode === "waiting-memory") {
-        this.dom.qTimerLabel.textContent = "🧠 بانتظار عرض الصورة";
+        this.dom.qTimerLabel.textContent = qv.memoryPhase === "viewing" ? "👁️ عدّاد المعاينة" : "🧠 تحضير المشهد";
       } else if (qv.timerMode === "waiting-video") {
         this.dom.qTimerLabel.textContent = "🎬 جاري عرض المشهد...";
       } else if (isUnlimited) {
@@ -1600,6 +1611,7 @@
         this.dom.charadesStage.hidden = false;
         this.dom.memoryReady.hidden = true;
         this.dom.memoryBar.hidden = true;
+        if (this.dom.memoryLocked) this.dom.memoryLocked.hidden = true;
         this.dom.qText.hidden = true;
         this.dom.qSingleMedia.hidden = true;
         if (this.dom.audioStage) this.dom.audioStage.hidden = true;
@@ -1638,17 +1650,20 @@
       } else {
         this.dom.charadesStage.hidden = true;
         const isMemory = qv.visualType === "memory";
+        const isMemViewing = isMemory && !qv.answerRevealed && (qv.memoryPhase === "viewing" || qv.memoryPhase === "loading");
+        const isMemLocked = isMemory && !qv.answerRevealed && qv.memoryPhase === "question";
 
         this.dom.memoryReady.hidden = !(isMemory && qv.memoryPhase === "ready");
-        this.dom.memoryBar.hidden = !(isMemory && qv.memoryPhase === "viewing");
+        this.dom.memoryBar.hidden = !isMemViewing;
+        if (this.dom.memoryLocked) this.dom.memoryLocked.hidden = !isMemLocked;
 
-        if (isMemory && qv.memoryPhase === "viewing") {
+        if (isMemViewing) {
           this.dom.memorySecs.textContent = String(qv.memoryRemaining);
           const mPct = qv.memoryTotal > 0 ? (qv.memoryRemaining / qv.memoryTotal) * 100 : 0;
           this.dom.memoryProgress.style.width = `${mPct}%`;
         }
 
-        if (qv.questionText) {
+        if (qv.questionText && !isMemViewing && !(isMemory && qv.memoryPhase === "ready")) {
           this.dom.qText.textContent = qv.questionText;
           this.dom.qText.hidden = false;
         } else {

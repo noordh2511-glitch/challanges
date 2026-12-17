@@ -1917,6 +1917,57 @@
       }, 6500);
     }
 
+    _resolveTvMemoryPhase(st, isRevealed = false) {
+      if (!st || typeof st !== "object") {
+        return { isMemory: false, phase: null, remSec: 0, totalSec: 15, endsAt: 0 };
+      }
+      const smart = window.AlMaidanSmartImage;
+      const vt = String(st.visualType || st.type || "normal").trim().toLowerCase();
+      const isMem =
+        vt === "memory" ||
+        (smart &&
+          typeof smart.isMemoryQuestion === "function" &&
+          smart.isMemoryQuestion(st, { categoryId: st.categoryId, categoryName: st.categoryName }));
+      if (!isMem) {
+        return { isMemory: false, phase: null, remSec: 0, totalSec: 15, endsAt: 0 };
+      }
+      const totalSec =
+        smart && typeof smart.resolveMemoryPreviewSeconds === "function"
+          ? smart.resolveMemoryPreviewSeconds(st)
+          : Math.max(15, Number(st.memoryPreviewDurationSec || st.memorySeconds) || 15);
+      if (isRevealed) {
+        return { isMemory: true, phase: "revealed", remSec: 0, totalSec, endsAt: 0 };
+      }
+      const rawPhase = String(st.memoryPhase || "").trim().toLowerCase();
+      if (rawPhase === "viewing") {
+        const endsAt = Number(st.memoryPreviewEndsAtServer) || 0;
+        if (endsAt > 0) {
+          const roomSync = window.TaaleelahTvRoomSync;
+          const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+          const remMs = endsAt - nowServer;
+          if (remMs > 0) {
+            return {
+              isMemory: true,
+              phase: "viewing",
+              remSec: Math.ceil(remMs / 1000),
+              totalSec,
+              endsAt
+            };
+          }
+          return { isMemory: true, phase: "question", remSec: 0, totalSec, endsAt: 0 };
+        }
+        const fallbackRem = Math.max(0, Number(st.memoryRemaining ?? totalSec) || 0);
+        return { isMemory: true, phase: fallbackRem > 0 ? "viewing" : "question", remSec: fallbackRem, totalSec, endsAt: 0 };
+      }
+      if (rawPhase === "ready" || rawPhase === "loading") {
+        return { isMemory: true, phase: rawPhase, remSec: totalSec, totalSec, endsAt: 0 };
+      }
+      if (rawPhase === "question") {
+        return { isMemory: true, phase: "question", remSec: 0, totalSec, endsAt: 0 };
+      }
+      return { isMemory: true, phase: "question", remSec: 0, totalSec, endsAt: 0 };
+    }
+
     _syncTimerLoop() {
       this._stopTimerLoop();
       if (this.tvMode === "tvRoom" && this.tvRoom) {
@@ -1972,9 +2023,55 @@
         }
       }
       if (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.state) {
-        const timer = this.tvRoom.state.timer;
-        if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
+        const st = this.tvRoom.state;
         const roomSync = window.TaaleelahTvRoomSync;
+        const memInfo = this._resolveTvMemoryPhase(st, Boolean(st.showAnswer));
+        if (memInfo.isMemory && memInfo.phase === "viewing" && memInfo.endsAt > 0) {
+          this._tvRoomLastTickSec = null;
+          const totalDurMs = Math.max(1000, memInfo.totalSec * 1000);
+          const expectedRoundId = st.roundId || null;
+          const tickMemoryPreview = () => {
+            const valEl = document.getElementById("ttv-room-timer-val");
+            const secEl = document.getElementById("ttv-memory-preview-secs");
+            const fillEl = document.getElementById("ttv-memory-preview-fill");
+            if (!valEl && !secEl) {
+              this._timerRaf = null;
+              return;
+            }
+            const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+            const remMs = Math.max(0, memInfo.endsAt - nowServer);
+            const remSec = Math.ceil(remMs / 1000);
+            if (valEl) {
+              valEl.textContent = formatTimerClock(remSec);
+              valEl.classList.toggle("is-urgent", remSec > 0 && remSec <= 3);
+            }
+            if (secEl) {
+              secEl.textContent = String(remSec);
+            }
+            if (fillEl) {
+              const pct = Math.max(0, Math.min(100, (remMs / totalDurMs) * 100));
+              fillEl.style.width = `${pct.toFixed(1)}%`;
+            }
+            if (remSec >= 1 && remSec <= 3 && remSec !== this._tvRoomLastTickSec) {
+              this._tvRoomLastTickSec = remSec;
+              this._playTvSfx("tick", { secRemaining: remSec });
+            }
+            if (remMs > 0) {
+              this._timerRaf = requestAnimationFrame(tickMemoryPreview);
+            } else {
+              this._timerRaf = null;
+              if (roomSync && typeof roomSync.finishMemoryPreview === "function") {
+                roomSync.finishMemoryPreview({ fromTimer: true, expectedRoundId }).catch(() => {});
+              }
+              this._render();
+              this._syncTimerLoop();
+            }
+          };
+          this._timerRaf = requestAnimationFrame(tickMemoryPreview);
+          return;
+        }
+        const timer = st.timer;
+        if (!timer || timer.status !== "running" || !Number(timer.endsAtServer)) return;
         this._tvRoomLastTickSec = null;
         const tickTvRoom = () => {
           const valEl = document.getElementById("ttv-room-timer-val");
@@ -2798,12 +2895,13 @@
         `;
       }
 
-      // 2) وضع الذاكرة عند إخفاء الصورة قبل الكشف
-      if (visualType === "memory" && !isRevealed && qv.memoryPhase === "question") {
+      // 2) وضع الذاكرة عند إخفاء الصورة بعد انتهاء المعاينة وقبل كشف الإجابة
+      const memInfo = this._resolveTvMemoryPhase(qv, isRevealed);
+      if (memInfo.isMemory && !isRevealed && memInfo.phase === "question") {
         return `
           <div class="ttv-memory-hidden-banner">
             <span>🧠</span>
-            <strong>اختفت الصورة — أجب من ذاكرتك الآن!</strong>
+            <strong>انتهى وقت المعاينة — أجب من ذاكرتك</strong>
           </div>
         `;
       }
@@ -2955,29 +3053,39 @@
       if (screen === "question" || screen === "reveal") {
         const qv = p.questionView || p.currentQuestion || p;
         const isRevealed = Boolean(screen === "reveal" || qv.answerRevealed || p.answerRevealed);
+        const legacyMemInfo = this._resolveTvMemoryPhase(qv, isRevealed);
+        const isLegacyMemPreview = Boolean(
+          legacyMemInfo.isMemory && !isRevealed && (legacyMemInfo.phase === "viewing" || legacyMemInfo.phase === "loading" || legacyMemInfo.phase === "ready")
+        );
         const timer = qv.timer || {};
-        const isUnlimited = timer.status === "unlimited";
-        const isPaused = timer.status === "paused";
-        const totalSec = Math.max(1, Number(timer.totalSeconds || qv.timerMax) || 60);
+        const isUnlimited = !isLegacyMemPreview && timer.status === "unlimited";
+        const isPaused = !isLegacyMemPreview && timer.status === "paused";
+        const totalSec = isLegacyMemPreview
+          ? Math.max(1, Number(qv.memoryTotal || legacyMemInfo.totalSec) || 15)
+          : Math.max(1, Number(timer.totalSeconds || qv.timerMax) || 60);
         const offsetMs =
           window.TaaleelahTvSync && typeof window.TaaleelahTvSync.getServerTimeOffsetMs === "function"
             ? window.TaaleelahTvSync.getServerTimeOffsetMs()
             : 0;
-        const remSec = isUnlimited
-          ? 0
-          : timer.status === "running" && timer.endAtMs
-            ? Math.max(0, Math.ceil((Number(timer.endAtMs) - (Date.now() + offsetMs)) / 1000))
-            : Math.max(0, Number(timer.remainingSeconds ?? qv.timerRemaining ?? totalSec));
+        const remSec = isLegacyMemPreview
+          ? Math.max(0, Number(qv.memoryRemaining ?? legacyMemInfo.remSec ?? totalSec))
+          : isUnlimited
+            ? 0
+            : timer.status === "running" && timer.endAtMs
+              ? Math.max(0, Math.ceil((Number(timer.endAtMs) - (Date.now() + offsetMs)) / 1000))
+              : Math.max(0, Number(timer.remainingSeconds ?? qv.timerRemaining ?? totalSec));
         const pct = isUnlimited ? 100 : Math.max(0, Math.min(100, Math.round((remSec / totalSec) * 100)));
 
-        const hints = extractRevealedHints(qv, p);
+        const hints = isLegacyMemPreview ? [] : extractRevealedHints(qv, p);
         const mediaHtml = this._renderTriviaQuestionMediaHtml(qv, isRevealed);
         const smartVis =
           window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv)
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv, { categoryId: qv.categoryId, categoryName: qv.categoryName })
             : { cleanQuestion: String((qv && qv.questionText) || "").trim(), captionHint: "" };
-        const displayQuestionText = smartVis.cleanQuestion || String((qv && qv.questionText) || "").trim();
-        if (hints.length > 0 && smartVis.captionHint && !hints.some((h) => String(h).includes(smartVis.captionHint))) {
+        const displayQuestionText = isLegacyMemPreview
+          ? ""
+          : smartVis.cleanQuestion || String((qv && qv.questionText) || "").trim();
+        if (!isLegacyMemPreview && hints.length > 0 && smartVis.captionHint && !hints.some((h) => String(h).includes(smartVis.captionHint))) {
           hints.unshift(smartVis.captionHint);
         }
         const visualType = String((qv && (qv.visualType || qv.type)) || "normal")
@@ -3061,11 +3169,13 @@
                   : `
                     <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
                       ${
-                        displayQuestionText || qv.isCharades
-                          ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
-                              ${escapeHtml(displayQuestionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
-                             </h1>`
-                          : ""
+                        isLegacyMemPreview
+                          ? `<div class="ttv-memory-wait-banner">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</div>`
+                          : displayQuestionText || qv.isCharades
+                            ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
+                                ${escapeHtml(displayQuestionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
+                               </h1>`
+                            : ""
                       }
                       ${mediaHtml}
                       ${hintsHtml}
@@ -4942,10 +5052,16 @@
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
       const roomSync = window.TaaleelahTvRoomSync;
       const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
-      const remSec =
-        timer.status === "running" && Number(timer.endsAtServer) > 0
-          ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
-          : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
+      const memInfo = this._resolveTvMemoryPhase(st, Boolean(st.showAnswer));
+      const isMemViewing = Boolean(memInfo.isMemory && memInfo.phase === "viewing");
+      const isTimerUnlimited = !isMemViewing && (timer.status === "unlimited" || Number(timer.durationSec) === 0);
+      const remSec = isMemViewing
+        ? memInfo.remSec
+        : isTimerUnlimited
+          ? 0
+          : timer.status === "running" && Number(timer.endsAtServer) > 0
+            ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
+            : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
 
       const hasWinner = Boolean(buzzer.locked && buzzer.winnerId);
       const buzzerTeamName = buzzer.winnerTeam === "B" ? teamNames.B : teamNames.A;
@@ -4961,9 +5077,9 @@
       const mediaHtml = this._renderTriviaQuestionMediaHtml(st, Boolean(st.showAnswer));
       const tvRoomSplit =
         window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st)
+          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st, { categoryId: st.categoryId, categoryName: st.categoryName })
           : { cleanQuestion: String(st.questionText || "").trim(), mergedHint: String(st.hintText || "").trim() };
-      const cleanTvQText = tvRoomSplit.cleanQuestion || String(st.questionText || "").trim();
+      const cleanTvQText = isMemViewing ? "" : tvRoomSplit.cleanQuestion || String(st.questionText || "").trim();
       const effectiveTvHintText = tvRoomSplit.mergedHint || String(st.hintText || "").trim();
       const qLen = cleanTvQText.length;
       const qSizeClass = mediaHtml
@@ -4974,11 +5090,18 @@
             ? " is-medium-text"
             : "";
 
-      const timerLabelText = timer.awaitingVideoReady
-        ? "🎬 تجهيز الفيديو..."
-        : timer.status === "paused"
-          ? "⏸️ متوقف"
-          : "⏱️ المؤقت";
+      const timerLabelText = isMemViewing
+        ? "👁️ معاينة المشهد"
+        : timer.awaitingVideoReady
+          ? "🎬 تجهيز الفيديو..."
+          : isTimerUnlimited
+            ? "∞ بدون مؤقت"
+            : timer.status === "paused"
+              ? "⏸️ متوقف"
+              : "⏱️ المؤقت";
+      const memPct = isMemViewing && memInfo.totalSec > 0
+        ? Math.max(0, Math.min(100, Math.round((memInfo.remSec / memInfo.totalSec) * 100)))
+        : 0;
 
       return `
         <main class="ttv-room-play-stage${isBoardQ ? " is-board-question-stage" : ""}">
@@ -4988,9 +5111,9 @@
               <strong id="ttv-room-score-a" class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
             </div>
 
-            <div class="ttv-room-timer-box">
+            <div class="ttv-room-timer-box${isMemViewing ? " is-memory-preview" : ""}">
               <span id="ttv-room-timer-label">${timerLabelText}</span>
-              <strong id="ttv-room-timer-val" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
+              <strong id="ttv-room-timer-val" class="${!isTimerUnlimited && remSec > 0 && remSec <= (isMemViewing ? 3 : 8) ? "is-urgent" : ""}">${isTimerUnlimited ? "∞" : formatTimerClock(remSec)}</strong>
             </div>
 
             <div id="ttv-room-team-card-b" class="ttv-room-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
@@ -4999,12 +5122,12 @@
             </div>
           </section>
 
-          <section id="ttv-room-q-panel" class="ttv-room-q-panel${mediaHtml ? " has-media" : ""}" data-question-category="${escapeHtml(st.categoryId || "")}" data-question-points="${Number(st.questionPoints) || 200}">
+          <section id="ttv-room-q-panel" class="ttv-room-q-panel${mediaHtml ? " has-media" : ""}${isMemViewing ? " is-memory-preview-phase" : ""}" data-question-category="${escapeHtml(st.categoryId || "")}" data-question-points="${Number(st.questionPoints) || 200}">
             <div class="ttv-room-q-meta">
               <span id="ttv-room-q-cat-badge" class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
               <span id="ttv-room-q-pts-badge" class="ttv-room-q-badge is-gold">${isBoardQ ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}` : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`}</span>
-              <span id="ttv-room-buzzer-badge" class="ttv-room-q-badge${buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
-                ${hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
+              <span id="ttv-room-buzzer-badge" class="ttv-room-q-badge${!isMemViewing && buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
+                ${isMemViewing ? "👁️ وقت المعاينة — الجرس مقفل" : hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
               </span>
             </div>
 
@@ -5015,12 +5138,26 @@
             }</div>
 
             <div class="ttv-room-q-content${mediaHtml ? " has-media" : ""}">
-              <h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(cleanTvQText || "استعد للسؤال...")}</h1>
+              ${
+                isMemViewing
+                  ? `
+                    <div id="ttv-room-memory-wait" class="ttv-memory-wait-banner">
+                      <div class="ttv-memory-wait-top">
+                        <span>👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</span>
+                        <strong class="ttv-memory-wait-secs"><span id="ttv-memory-preview-secs">${memInfo.remSec}</span> ث</strong>
+                      </div>
+                      <div class="ttv-memory-preview-track" aria-hidden="true">
+                        <div id="ttv-memory-preview-fill" class="ttv-memory-preview-fill" style="width:${memPct}%"></div>
+                      </div>
+                    </div>
+                  `
+                  : `<h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(cleanTvQText || "استعد للسؤال...")}</h1>`
+              }
               ${mediaHtml}
             </div>
 
             <div id="ttv-room-buzzer-slot">${
-              hasWinner
+              !isMemViewing && hasWinner
                 ? `
                   <div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
                     <span class="ttv-buzz-bell">🔔</span>
@@ -5032,13 +5169,13 @@
             }</div>
 
             <div id="ttv-room-hint-slot">${
-              st.showHint && effectiveTvHintText
+              !isMemViewing && st.showHint && effectiveTvHintText
                 ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effectiveTvHintText)}</div>`
                 : ""
             }</div>
 
             <div id="ttv-room-answer-slot">${
-              st.showAnswer && st.answerText
+              !isMemViewing && st.showAnswer && st.answerText
                 ? `
                   <div class="ttv-room-answer-banner">
                     <span>✅ الإجابة الصحيحة</span>
@@ -5216,8 +5353,10 @@
         if (room.partyGame && room.partyGame.public && room.partyGame.public.gameType) return "";
         const st = room.state || {};
         if (st.activeGame === "trivia" && st.board && st.board.view === "board") return "";
+        const memSig = this._resolveTvMemoryPhase(st, Boolean(st.showAnswer));
         const mediaSig = [
           st.visualType || "normal",
+          memSig.isMemory ? `mem:${memSig.phase || "none"}` : "",
           st.questionImage || "",
           st.videoType || "",
           st.videoId || "",
@@ -5283,22 +5422,32 @@
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
       const roomSync = window.TaaleelahTvRoomSync;
       const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
-      const remSec =
-        timer.status === "running" && Number(timer.endsAtServer) > 0
-          ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
-          : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
+      const memInfo = this._resolveTvMemoryPhase(st, Boolean(st.showAnswer));
+      const isMemViewing = Boolean(memInfo.isMemory && memInfo.phase === "viewing");
+      const isTimerUnlimited = !isMemViewing && (timer.status === "unlimited" || Number(timer.durationSec) === 0);
+      const remSec = isMemViewing
+        ? memInfo.remSec
+        : isTimerUnlimited
+          ? 0
+          : timer.status === "running" && Number(timer.endsAtServer) > 0
+            ? Math.max(0, Math.ceil((Number(timer.endsAtServer) - nowServer) / 1000))
+            : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
       const timerLbl = document.getElementById("ttv-room-timer-label");
       if (timerLbl) {
-        timerLbl.textContent = timer.awaitingVideoReady
-          ? "🎬 تجهيز الفيديو..."
-          : timer.status === "paused"
-            ? "⏸️ متوقف"
-            : "⏱️ المؤقت";
+        timerLbl.textContent = isMemViewing
+          ? "👁️ معاينة المشهد"
+          : timer.awaitingVideoReady
+            ? "🎬 تجهيز الفيديو..."
+            : isTimerUnlimited
+              ? "∞ بدون مؤقت"
+              : timer.status === "paused"
+                ? "⏸️ متوقف"
+                : "⏱️ المؤقت";
       }
       const timerVal = document.getElementById("ttv-room-timer-val");
       if (timerVal) {
-        timerVal.textContent = formatTimerClock(remSec);
-        timerVal.classList.toggle("is-urgent", remSec > 0 && remSec <= 8);
+        timerVal.textContent = isTimerUnlimited ? "∞" : formatTimerClock(remSec);
+        timerVal.classList.toggle("is-urgent", !isTimerUnlimited && remSec > 0 && remSec <= (isMemViewing ? 3 : 8));
       }
 
       // 4) Points badge, buzzer badge, buzzer spotlight, award toast, hint, answer
@@ -5347,10 +5496,10 @@
       if (hintSlot) {
         const patchSplit =
           window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st)
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st, { categoryId: st.categoryId, categoryName: st.categoryName })
             : { mergedHint: String(st.hintText || "").trim() };
         const effHint = patchSplit.mergedHint || String(st.hintText || "").trim();
-        const nextHintHtml = st.showHint && effHint
+        const nextHintHtml = !isMemViewing && st.showHint && effHint
           ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effHint)}</div>`
           : "";
         if (hintSlot.innerHTML !== nextHintHtml) hintSlot.innerHTML = nextHintHtml;

@@ -1877,33 +1877,44 @@
             </div>
           </div>
 
-          <!-- المرحلة الأولى لنوع memory: شاشة الاستعداد قبل بدء العرض -->
+          <!-- المرحلة الأولى لنوع memory: شاشة الاستعداد الاحتياطية -->
           <div id="memory-ready-panel" class="memory-ready-panel" hidden>
             <div class="memory-ready-icon" aria-hidden="true">🧠</div>
             <h3 class="memory-ready-title">استعد لاختبار ذاكرة الصورة!</h3>
             <p class="memory-ready-desc">
-              تأكّد من انتباه الفريق بالكامل؛ عند الضغط على البدء ستظهر الصورة لفترة محدودة ثم تختفي ليظهر السؤال ويبدأ المؤقت.
+              تأكّد من انتباه الفريق بالكامل؛ ستظهر الصورة لمدة 15 ثانية ثم تختفي تلقائياً ليظهر السؤال.
             </p>
             <button type="button" id="btn-memory-start" class="btn btn-primary btn-lg">
-              👁️ ابدأ عرض الصورة (10 ثوانٍ)
+              👁️ ابدأ عرض الصورة (15 ثانية)
             </button>
           </div>
 
-          <!-- شريط عداد الذاكرة (المرحلة الثانية لنوع memory) -->
+          <!-- شريط عداد المعاينة وبطاقة الانتظار (المرحلة الأولى لنوع memory) -->
           <div id="memory-countdown-panel" class="memory-countdown-panel" hidden>
             <div class="memory-countdown-top">
               <div class="memory-countdown-info">
-                <span class="memory-badge">🧠 وضع الذاكرة</span>
-                <span>ركّز جيداً في الصورة! ستختفي خلال</span>
-                <strong id="memory-seconds-display" class="memory-seconds-display">10</strong>
-                <span>ثوانٍ</span>
+                <span class="memory-badge">🧠 معاينة المشهد</span>
+                <strong id="memory-seconds-display" class="memory-seconds-display">15</strong>
+                <span>ثانية متبقية</span>
               </div>
               <button type="button" id="btn-memory-skip" class="btn btn-secondary btn-sm">
-                ⏭️ انتهيت - اعرض السؤال
+                ⏭️ أنا جاهز / تخطي المعاينة
               </button>
+            </div>
+            <div class="memory-wait-note" id="memory-wait-note">
+              👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة
             </div>
             <div class="memory-progress-track" aria-hidden="true">
               <div id="memory-progress-bar" class="memory-progress-bar"></div>
+            </div>
+          </div>
+
+          <!-- المرحلة الثانية لنوع memory: حالة قفل الصورة بعد انتهاء المعاينة -->
+          <div id="memory-locked-panel" class="memory-locked-panel" hidden>
+            <span class="memory-locked-icon" aria-hidden="true">🧠</span>
+            <div class="memory-locked-copy">
+              <strong>انتهى وقت المعاينة — أجب من ذاكرتك</strong>
+              <span>أُخفيت الصورة الآن؛ ستعود للظهور بجانب الإجابة عند كشفها للتحقق من التفاصيل.</span>
             </div>
           </div>
 

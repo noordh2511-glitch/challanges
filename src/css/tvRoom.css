@@ -6684,3 +6684,91 @@
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   مرحلة معاينة «ذاكرة الصورة والمشهد» على شاشة التلفزيون والريموت واللاعبين
+   ============================================================================ */
+.ttv-room-timer-box.is-memory-preview {
+  border-color: rgba(167, 139, 250, 0.85);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.32);
+}
+
+.ttv-memory-wait-banner {
+  width: 100%;
+  max-width: 960px;
+  padding: clamp(10px, 1.3vh, 16px) clamp(14px, 1.8vw, 24px);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.26), rgba(6, 182, 212, 0.16));
+  border: 1.5px solid rgba(196, 181, 253, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  color: #f8fafc;
+  font-size: clamp(1rem, 1.65vw, 1.65rem);
+  font-weight: 900;
+  box-sizing: border-box;
+}
+
+.ttv-memory-wait-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ttv-memory-wait-secs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ttv-memory-preview-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  overflow: hidden;
+}
+
+.ttv-memory-preview-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a855f7, #38bdf8);
+  transition: width 0.2s linear;
+}
+
+.tvj-memory-wait-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  margin: 8px 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(15, 23, 42, 0.78));
+  border: 1.5px solid rgba(167, 139, 250, 0.55);
+  text-align: center;
+}
+
+.tvj-memory-wait-title {
+  margin: 0;
+  color: #f5f3ff;
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.tvj-memory-wait-title strong {
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}

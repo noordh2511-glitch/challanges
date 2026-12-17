@@ -404,26 +404,168 @@
     return rootedPath;
   }
 
+  var DEFAULT_MEMORY_PREVIEW_SECONDS = 15;
+  var MIN_CUSTOM_MEMORY_SECONDS = 12;
+  var MAX_CUSTOM_MEMORY_SECONDS = 60;
+
+  var MEMORY_CATEGORY_IDS = {
+    "sh16-mem-scene": true,
+    "sh16-mem-logo": true,
+    "sh5-flags-mem": true,
+    "memory-images": true
+  };
+
+  var VISUAL_IDENTIFICATION_PROMPTS = {
+    "sh16-zoom-ani": "تعرّف على الحيوان الظاهر في الصورة المُقرّبة؟",
+    "sh16-zoom-brand": "تعرّف على العلامة التجارية الظاهرة في الصورة المُقرّبة؟",
+    "sh16-zoom-car": "تعرّف على السيارة أو الشركة من هذه التفصيلة المُقرّبة؟",
+    "sh16-zoom-cur": "تعرّف على العملة الورقية الظاهرة في الصورة المُقرّبة؟",
+    "sh16-zoom-food": "تعرّف على الأكلة أو الفاكهة الظاهرة في الصورة المُقرّبة؟",
+    "sh16-zoom-land": "تعرّف على المعلم الأثري الظاهر في الصورة المُقرّبة؟",
+    "sh16-zoom-obj": "تعرّف على الأداة أو الجهاز الظاهر في الصورة المُقرّبة؟",
+    "sh5-flags-zoom": "تعرّف على الدولة من هذا الجزء المُقرّب من علمها؟",
+    "extreme-zoom": "تعرّف على الشيء الظاهر في هذه اللقطة المُقرّبة؟",
+    "sh16-blur-brand": "تعرّف على الشركة صاحبة هذا الشعار المموّه؟",
+    "sh16-blur-car": "تعرّف على شركة السيارات صاحبة هذا الشعار المموّه؟",
+    "sh16-blur-cart": "تعرّف على الشخصية الكرتونية الظاهرة خلف التمويه؟",
+    "sh16-blur-celeb": "تعرّف على الشخصية المشهورة الظاهرة خلف التمويه؟",
+    "sh16-blur-club": "تعرّف على نادي كرة القدم صاحب هذا الشعار المموّه؟",
+    "sh16-blur-land": "تعرّف على المعلم السياحي الظاهر خلف التمويه؟",
+    "sh16-blur-movie": "تعرّف على الفيلم صاحب هذا البوستر المموّه؟",
+    "sh5-flags-blur": "ما هي الدولة صاحبة هذا العلم المموّه؟",
+    "blur-images": "تعرّف على ما يظهر في هذه الصورة المغبّشة؟",
+    "sh16-jersey": "تعرّف على النادي صاحب هذا القميص؟",
+    "sh16-map-shape": "تعرّف على الدولة من خريطتها الصمّاء؟",
+    "sh16-signs": "ما معنى إشارة المرور الظاهرة في الصورة؟",
+    "sh16-link-word": "ادمج الصورتين معاً: ما الكلمة أو الشيء الناتج؟",
+    "sh16-link-3pic": "اكتشف الرابط المشترك بين الصور الثلاث؟"
+  };
+
+  var VISUAL_TYPE_CLEAN_PROMPTS = {
+    blur: "تعرّف على ما يظهر في هذه الصورة المغبّشة؟",
+    zoom: "تعرّف على ما يظهر في الصورة المُقرّبة؟",
+    silhouette: "تعرّف على ما يظهر في هذا الظل؟",
+    invert: "تعرّف على ما يظهر في الصورة بعد عكس ألوانها؟"
+  };
+
+  function resolveCategoryIdFromArgs(question, catMetaOrId) {
+    var raw = "";
+    if (typeof catMetaOrId === "string") {
+      raw = catMetaOrId;
+    } else if (catMetaOrId && typeof catMetaOrId === "object") {
+      raw = catMetaOrId.categoryId || catMetaOrId.id || "";
+    }
+    if (!raw && question && typeof question === "object") {
+      raw = question._sourceCategoryId || question.categoryId || "";
+    }
+    return String(raw || "").trim().toLowerCase();
+  }
+
+  function resolveCategoryNameFromArgs(question, catMetaOrId) {
+    var raw = "";
+    if (catMetaOrId && typeof catMetaOrId === "object") {
+      raw = catMetaOrId.categoryName || catMetaOrId.name || "";
+    }
+    if (!raw && question && typeof question === "object") {
+      raw = question._sourceCategoryName || question.categoryName || "";
+    }
+    return String(raw || "").trim();
+  }
+
+  function isMemoryQuestion(question, catMetaOrId) {
+    if (!question || typeof question !== "object") return false;
+    var vt = String(question.visualType || question.type || "normal").trim().toLowerCase();
+    if (vt === "memory") return true;
+    var catId = resolveCategoryIdFromArgs(question, catMetaOrId);
+    if (catId && MEMORY_CATEGORY_IDS[catId]) return true;
+    var catName = resolveCategoryNameFromArgs(question, catMetaOrId);
+    if (catName && /ذاكرة\s+(?:الصورة|الشعارات|الأعلام|المشهد)/.test(catName)) return true;
+    return false;
+  }
+
+  function resolveMemoryPreviewSeconds(question) {
+    var raw = Number(question && (question.memorySeconds || question.memoryPreviewDurationSec || question.previewSeconds));
+    if (Number.isFinite(raw) && raw >= MIN_CUSTOM_MEMORY_SECONDS) {
+      return Math.min(MAX_CUSTOM_MEMORY_SECONDS, Math.round(raw));
+    }
+    return DEFAULT_MEMORY_PREVIEW_SECONDS;
+  }
+
   function isNeutralImageLabel(lbl) {
     var t = String(lbl || "").trim();
     if (!t) return true;
     return /^(?:الصورة\s*(?:\d+|[أابجدهـ])|صورة\s*\d+)$/i.test(t);
   }
 
+  function normalizeHintCompare(text) {
+    return String(text || "")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/[^\u0600-\u06FFa-zA-Z0-9]+/g, " ")
+      .toLowerCase()
+      .trim();
+  }
+
+  function stripRedundantVisualPrefix(text) {
+    return String(text || "")
+      .replace(
+        /^(?:زوم\s+على\s+[^:：]{2,40}|احزر\s+[^:：]{2,45}|تحدي\s+الصور|صورة\s+مغب[ّ]?شة|اربط\s+الصور(?:تين)?\s+لتكوين\s+الكلمة\s+المرك[ّ]?بة|اكتشف\s+الرابط\s+بين\s+\d+\s+صور|اختبار\s+الذاكرة(?:\s+البصرية)?(?:\s*\([^)]*\))?)\s*[:：]\s*/i,
+        ""
+      )
+      .trim();
+  }
+
+  function isGenericNonSpoilerVisualPrompt(text) {
+    var t = String(text || "").trim();
+    if (!t) return true;
+    var keys = Object.keys(VISUAL_IDENTIFICATION_PROMPTS);
+    for (var i = 0; i < keys.length; i++) {
+      if (t === VISUAL_IDENTIFICATION_PROMPTS[keys[i]]) return true;
+    }
+    var vtKeys = Object.keys(VISUAL_TYPE_CLEAN_PROMPTS);
+    for (var j = 0; j < vtKeys.length; j++) {
+      if (t === VISUAL_TYPE_CLEAN_PROMPTS[vtKeys[j]]) return true;
+    }
+    if (/^(?:من\s+هذه\s+اللقطة\s+المُ?قر[ّ]?بة|تعر[ّ]?ف\s+على|ما\s+(?:اسم|معنى|هي|هو)|ادمج\s+الصور|اربط\s+الصور|اكتشف\s+الرابط|دق[ّ]?ق\s+في\s+هذا\s+الجزء)/.test(t) && t.length <= 72) {
+      if (!/(?:لون|شكل|يظهر\s+في\s+التقريب|تظهر\s+في\s+التقريب|صاحب(?:ة)?\s+هذ[اه]\s+ال(?:شعار|بوستر|صورة|نجمة|قوس)|مكو[ّ]?ن|خطوط|بقع|فراء|ريش|تاج|نجمة|شعارها|حذاء|شريط|ثماني|مثلث|دائري|رمادي|أحمر|أزرق|أخضر|أصفر|أبيض|أسود|ذهبي|فضي|وردي|بني|برتقالي)/.test(t)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function looksLikeDescriptiveVisualSpoiler(text, vt) {
+    var t = String(text || "").trim();
+    if (!t || isGenericNonSpoilerVisualPrompt(t)) return false;
+    if (/^(?:زوم\s+على|احزر\s+النادي|احزر\s+الدولة|احزر\s+إشارة)/.test(t) && t.length > 52) return true;
+    if (/(?:يظهر\s+في\s+التقريب|تظهر\s+في\s+التقريب|في\s+هذه\s+اللقطة\s+المقر[ّ]?بة\s+يظهر|تبدو\s+في\s+اللقطة\s+المقر[ّ]?بة|يظهر\s+خلف\s+التغبيش|خلف\s+التغبيش\s+تبدو|يظهر\s+ظل\s+|بعد\s+عكس\s+ألوانه\s+ب|صاحبة\s+هذا\s+الشعار\s+الممو[ّ]?ه|صاحب\s+هذا\s+الشعار\s+الممو[ّ]?ه|صاحب\s+هذا\s+البوستر\s+الممو[ّ]?ه|صاحبة\s+هذه\s+الصورة\s+الممو[ّ]?هة|تظهر\s+خريطتها\s+الصم[ّ]?اء|تبدو\s+خريطتها\s+الصم[ّ]?اء|إشارة\s+(?:مرور|تحذيرية)|قميص\s+(?:أبيض|أحمر|أزرق|أصفر|أسود|أخضر|مخطط|بلون))/.test(t)) {
+      return true;
+    }
+    if ((vt === "blur" || vt === "zoom" || vt === "silhouette" || vt === "invert") && t.length > 68) {
+      return true;
+    }
+    return false;
+  }
+
   /**
-   * إزالة أي كابشن/وصف تلميحي للصور من نص السؤال في تحديات الصور
-   * ونقله إلى التلميح (Hint) ليظهر فقط عند الضغط على «أظهر التلميح»
+   * إزالة أي كابشن/وصف تلميحي للصور من نص السؤال في تحديات الصور (جميع فئات «تحديات بصرية وصور»)
+   * ونقله إلى التلميح (Hint) ليظهر فقط عند الضغط على «كشف التلميح»
+   * مع الحفاظ الكامل على السؤال الفعلي عن التفاصيل في فئات الذاكرة وفئات الربط الثقافي.
    */
-  function splitVisualQuestionCaption(question) {
+  function splitVisualQuestionCaption(question, catMetaOrId) {
     if (!question || typeof question !== "object") {
       return { cleanQuestion: "", captionHint: "", mergedHint: "", hasExtractedCaption: false };
     }
     var origQ = String(question.question || question.questionText || "").trim();
     var origHint = String(question.hint || question.hintText || "").trim();
     var vt = String(question.visualType || question.type || "normal").trim().toLowerCase();
+    var catId = resolveCategoryIdFromArgs(question, catMetaOrId);
+    var rawImgs = collectQuestionRawImages(question);
     var hasImages =
       Boolean(VISUAL_IMAGE_TYPES[vt]) ||
-      collectQuestionRawImages(question).length > 0;
+      rawImgs.length > 0;
 
     if (!hasImages) {
       return {
@@ -436,48 +578,108 @@
 
     var working = origQ;
     var extractedParts = [];
+    var isMemQ = isMemoryQuestion(question, catMetaOrId);
 
     function pushCaption(txt) {
       var c = String(txt || "").replace(/\s+/g, " ").trim();
       if (!c) return;
-      if (extractedParts.indexOf(c) === -1) {
-        extractedParts.push(c);
+      var normC = normalizeHintCompare(c);
+      if (!normC) return;
+      for (var i = 0; i < extractedParts.length; i++) {
+        var existingNorm = normalizeHintCompare(extractedParts[i]);
+        if (existingNorm === normC || existingNorm.indexOf(normC) !== -1) return;
       }
+      extractedParts.push(c);
     }
 
-    // 1) إزالة الأوصاف بين قوسين التي تصف محتوى الصور مثل (صورة كرة + صورة قدم إنسان) أو (برج إيفل + فرنسا)
-    working = working.replace(/\s*\(([^()]{3,160})\)/g, function (fullMatch, inner) {
-      var t = String(inner || "").trim();
-      var looksLikeImageJoin = /\+/.test(t);
-      var looksLikeImageDesc = /^(?:صورة|صورتين|صور|لقطة|مشهد|شعار|علم|أيقونة)\b/.test(t) ||
-        /(?:صورة\s+[^+]+|شعار\s+[^+]+)/.test(t);
-      if (looksLikeImageJoin || looksLikeImageDesc) {
-        pushCaption(t);
-        return "";
+    // 0) حماية خاصة لأسئلة «اختبار الذاكرة»: الاحتفاظ بالسؤال الفعلي وإزالة أي كابشن/وصف مشهد يسرّب الإجابة فقط
+    if (isMemQ) {
+      // إزالة جمل مثل: «اختبار الذاكرة البصرية (10 ثوانٍ): تأمّل مشهد مائدة الإفطار (سلة خبز، 4 بيضات...). كم عدد البيضات...؟»
+      var memSceneSpoilerMatch = working.match(
+        /^(?:اختبار\s+الذاكرة(?:\s+البصرية)?(?:\s*\([^)]*\))?\s*[:：]\s*)?تأم[ّ]?ل\s+مشهد\s+([^.؟?]+(?:\([^)]*\))?)\s*[.،!]\s*(.+)$/
+      );
+      if (memSceneSpoilerMatch && memSceneSpoilerMatch[2]) {
+        working = memSceneSpoilerMatch[2].trim();
+      } else {
+        // إزالة الكابشن بين قوسين من نوع (مشهد ...) أو (صورة ...) مع الحفاظ على سؤال التفصيل
+        working = working.replace(/\s*\(((?:مشهد|صورة|لقطة)\s+[^()]{2,140})\)/g, function (_full, inner) {
+          pushCaption(inner);
+          return "";
+        });
       }
-      return fullMatch;
-    });
-
-    // 2) إزالة وصف الصور بعد النقطتين في فئات مثل «اربط الصورتين (الكلمة المركّبة)» و«اكتشف الرابط بين 3 صور»
-    // مثال: "اربط الصورتين لتكوين الكلمة المركّبة: صورة «كرة» + صورة «قدم»."
-    // مثال: "اكتشف الرابط بين 3 صور: «برج إيفل» + «كرواسون» + «لوحة الموناليزا»."
-    var colonPlusMatch = working.match(/^([^:؟?]{4,110}):\s*([^؟?]*\+[^؟?]+?)[.،!\s]*$/);
-    if (colonPlusMatch && colonPlusMatch[1] && colonPlusMatch[2]) {
-      var prefix = colonPlusMatch[1].trim();
-      var spoilerBody = colonPlusMatch[2].trim();
-      if (/(?:صور|صورتين|اربط|ادمج|الرابط)/.test(prefix) || /صورة|«/.test(spoilerBody)) {
-        pushCaption(spoilerBody);
-        if (/الكلمة\s*المرك/.test(prefix)) {
-          working = prefix + ": ما هي الكلمة الناتجة؟";
-        } else if (/الرابط/.test(prefix)) {
-          working = prefix + ": ما هو الرابط المشترك؟";
-        } else {
-          working = prefix + ": ما الإجابة الناتجة؟";
+    } else if (catId && Object.prototype.hasOwnProperty.call(VISUAL_IDENTIFICATION_PROMPTS, catId)) {
+      // 1) جميع فئات التعرّف البصري المباشر ضمن «تحديات بصرية وصور» -> صيغة سؤال قصيرة نظيفة ونقل الوصف للتلميح
+      var cleanPrompt = VISUAL_IDENTIFICATION_PROMPTS[catId];
+      if (working && working !== cleanPrompt && !isGenericNonSpoilerVisualPrompt(working)) {
+        var strippedDesc = stripRedundantVisualPrefix(working);
+        if (strippedDesc && strippedDesc !== cleanPrompt && !isGenericNonSpoilerVisualPrompt(strippedDesc)) {
+          pushCaption(strippedDesc);
         }
       }
+      working = cleanPrompt;
+    } else if (catId === "multi-image-connect") {
+      // 1-ب) فئة «اربط الصور» (قد تكون صورتين أو 3 صور، وتدعم الأقواس المتداخلة)
+      var imgCount = extractQuestionImages(question).length;
+      for (var pass = 0; pass < 3; pass++) {
+        var nextMulti = working.replace(/\s*\(([^()]{2,180})\)/g, function (_m, inner) {
+          pushCaption(inner);
+          return "";
+        });
+        if (nextMulti === working) break;
+        working = nextMulti;
+      }
+      var cleanMulti = working.replace(/\s+([:؟?!،.])/g, "$1").replace(/\s{2,}/g, " ").trim();
+      if (!cleanMulti || looksLikeDescriptiveVisualSpoiler(cleanMulti, vt)) {
+        if (cleanMulti) pushCaption(stripRedundantVisualPrefix(cleanMulti));
+        working = imgCount >= 3
+          ? "اربط الصور معاً: ما الكلمة أو المثل الناتج؟"
+          : "ادمج الصورتين معاً: ما الكلمة أو الشيء الناتج؟";
+      } else {
+        working = cleanMulti;
+      }
+    } else {
+      // 2) إزالة الأوصاف بين قوسين التي تصف محتوى الصور مثل (صورة كرة + صورة قدم إنسان) أو (برج إيفل + فرنسا)
+      working = working.replace(/\s*\(([^()]{3,160})\)/g, function (fullMatch, inner) {
+        var t = String(inner || "").trim();
+        var looksLikeImageJoin = /[^\s+()]{2,}\s*\+\s*[^\s+()]{2,}/.test(t);
+        var looksLikeImageDesc =
+          /^(?:صورة|صورتين|صور|لقطة|مشهد|شعار|علم|أيقونة)\b/.test(t) ||
+          /(?:صورة\s+[^+]+|شعار\s+[^+]+)/.test(t);
+        if (looksLikeImageJoin || looksLikeImageDesc) {
+          pushCaption(t);
+          return "";
+        }
+        return fullMatch;
+      });
+
+      // 3) إزالة وصف الصور بعد النقطتين في فئات مثل «اربط الصورتين (الكلمة المركّبة)» و«اكتشف الرابط بين 3 صور»
+      var colonPlusMatch = working.match(/^([^:؟?]{4,110}):\s*([^؟?]*\+[^؟?]+?)[.،!\s]*$/);
+      if (colonPlusMatch && colonPlusMatch[1] && colonPlusMatch[2]) {
+        var prefix = colonPlusMatch[1].trim();
+        var spoilerBody = colonPlusMatch[2].trim();
+        if (/(?:صور|صورتين|اربط|ادمج|الرابط)/.test(prefix) || /صورة|«/.test(spoilerBody)) {
+          pushCaption(spoilerBody);
+          if (/الكلمة\s*المرك/.test(prefix)) {
+            working = "ادمج الصورتين معاً: ما الكلمة أو الشيء الناتج؟";
+          } else if (/الرابط/.test(prefix)) {
+            working = "اكتشف الرابط المشترك بين الصور؟";
+          } else {
+            working = "ادمج الصور معاً: ما الإجابة الناتجة؟";
+          }
+        }
+      }
+
+      // 4) أسئلة التعرّف البصري المختلطة (مثل «تحدي الصور» أو «تحديات بصرية منوعة» عند blur/zoom/silhouette/invert)
+      if (
+        (vt === "blur" || vt === "zoom" || vt === "silhouette" || vt === "invert") &&
+        looksLikeDescriptiveVisualSpoiler(working, vt)
+      ) {
+        pushCaption(stripRedundantVisualPrefix(working));
+        working = VISUAL_TYPE_CLEAN_PROMPTS[vt] || "تعرّف على ما يظهر في الصورة؟";
+      }
     }
 
-    // 3) جمع أي كابشن نصي موجود على كائنات الصور (images[].label / caption) لإخفائه فوق الصور ونقله للتلميح
+    // 5) جمع أي كابشن نصي موجود على كائنات الصور (images[].label / caption) لإخفائه فوق الصور ونقله للتلميح
     var imgObjs = extractQuestionImages(question);
     var labelParts = [];
     for (var i = 0; i < imgObjs.length; i++) {
@@ -489,19 +691,23 @@
       pushCaption(labelParts.join(" + "));
     }
 
-    // تنظيف الفراغات وعلامات الترقيم بعد الإزالة (مثل "ادمج الصورتين معاً : ما اسم..." -> "ادمج الصورتين معاً: ما اسم...")
+    // تنظيف الفراغات وعلامات الترقيم بعد الإزالة
     var cleanQuestion = working
       .replace(/\s+([:؟?!،.])/g, "$1")
       .replace(/\s{2,}/g, " ")
       .trim();
     if (!cleanQuestion) cleanQuestion = origQ;
 
-    var captionHint = extractedParts.length > 0 ? "وصف الصور: " + extractedParts.join(" — ") : "";
+    var captionHint = extractedParts.length > 0 ? extractedParts.join(" — ") : "";
     var mergedHint = origHint;
     if (captionHint) {
-      if (origHint && origHint.indexOf(extractedParts[0]) === -1) {
+      var normOrigHint = normalizeHintCompare(origHint);
+      var normCap = normalizeHintCompare(captionHint);
+      if (!origHint) {
+        mergedHint = captionHint;
+      } else if (normCap && normOrigHint.indexOf(normCap) === -1 && normCap.indexOf(normOrigHint) === -1) {
         mergedHint = captionHint + " • " + origHint;
-      } else if (!origHint) {
+      } else if (normCap && normCap.indexOf(normOrigHint) !== -1 && captionHint.length > origHint.length) {
         mergedHint = captionHint;
       }
     }
@@ -688,6 +894,11 @@
     extractQuestionImages: extractQuestionImages,
     extractAnswerImage: extractAnswerImage,
     splitVisualQuestionCaption: splitVisualQuestionCaption,
+    isMemoryQuestion: isMemoryQuestion,
+    resolveMemoryPreviewSeconds: resolveMemoryPreviewSeconds,
+    MEMORY_CATEGORY_IDS: MEMORY_CATEGORY_IDS,
+    VISUAL_IDENTIFICATION_PROMPTS: VISUAL_IDENTIFICATION_PROMPTS,
+    DEFAULT_MEMORY_PREVIEW_SECONDS: DEFAULT_MEMORY_PREVIEW_SECONDS,
     isExternalHttpUrl: isExternalHttpUrl,
     resolveVerifiedLocalPath: resolveVerifiedLocalPath,
     isVerifiedLocalAsset: isVerifiedLocalAsset,

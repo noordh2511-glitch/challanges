@@ -31,7 +31,7 @@
   const CUSTOM_CATEGORIES_STORAGE_KEY = "seenJeem_customCategories_v1";
   const REQUIRED_CATEGORIES = 6;
   const MAIN_TIMER_SECONDS = 60;
-  const DEFAULT_MEMORY_SECONDS = 10;
+  const DEFAULT_MEMORY_SECONDS = 15;
   const DEFAULT_BLUR_LEVEL = 10;
   const DEFAULT_ZOOM_LEVEL = 3.8;
   const CLOSING_REVEAL_DELAY_MS = 1350;
@@ -720,6 +720,7 @@
     memoryReadyPanel: document.getElementById("memory-ready-panel"),
     btnMemoryStart: document.getElementById("btn-memory-start"),
     memoryCountdownPanel: document.getElementById("memory-countdown-panel"),
+    memoryLockedPanel: document.getElementById("memory-locked-panel"),
     memorySecondsDisplay: document.getElementById("memory-seconds-display"),
     memoryProgressBar: document.getElementById("memory-progress-bar"),
     btnMemorySkip: document.getElementById("btn-memory-skip"),
@@ -5275,8 +5276,8 @@
             originalPreviouslyPlayed: Boolean(state.preQuestionSnapshot.originalPreviouslyPlayed)
           }
         : null,
-      timerRemaining: state.timerRemaining,
-      timerMax: state.timerMax,
+      timerRemaining: state.timerMode === "waiting-memory" ? state.memoryRemaining : state.timerRemaining,
+      timerMax: state.timerMode === "waiting-memory" ? state.memoryTotal : state.timerMax,
       timerMode: state.timerMode,
       timerRunning: Boolean(state.timerRunning),
       memoryPhase: state.memoryPhase,
@@ -6730,8 +6731,10 @@
 
     dom.memoryReadyPanel.hidden = true;
     dom.memoryCountdownPanel.hidden = true;
+    if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = true;
     dom.memoryProgressBar.style.width = "100%";
     dom.timerProgressBar.style.width = "100%";
+    dom.modalQuestionText.textContent = "";
     dom.modalQuestionText.hidden = false;
 
     dom.visualImageStage.className = "visual-image-stage";
@@ -6824,15 +6827,16 @@
     dom.singleImageZoomHint.hidden = !canZoom;
   }
 
-  function getVisualSanitizedQuestion(q) {
+  function getVisualSanitizedQuestion(q, cat = null) {
     if (!q || typeof q !== "object") {
       return { cleanQuestion: "", captionHint: "", mergedHint: "", hasExtractedCaption: false };
     }
+    const effectiveCat = cat || (state.currentQ && state.currentQ.category) || null;
     if (
       window.AlMaidanSmartImage &&
       typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
     ) {
-      return window.AlMaidanSmartImage.splitVisualQuestionCaption(q);
+      return window.AlMaidanSmartImage.splitVisualQuestionCaption(q, effectiveCat);
     }
     return {
       cleanQuestion: String(q.question || "").trim(),
@@ -6840,6 +6844,17 @@
       mergedHint: String(q.hint || "").trim(),
       hasExtractedCaption: false
     };
+  }
+
+  function resolveMemorySecondsForQuestion(q) {
+    if (
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.resolveMemoryPreviewSeconds === "function"
+    ) {
+      return window.AlMaidanSmartImage.resolveMemoryPreviewSeconds(q);
+    }
+    const raw = Number(q && q.memorySeconds);
+    return Number.isFinite(raw) && raw >= 12 ? Math.min(60, Math.round(raw)) : DEFAULT_MEMORY_SECONDS;
   }
 
   function createGalleryImageCard(item, galleryItems, idx) {
@@ -7226,8 +7241,8 @@
       isCharades: Boolean(cq.isCharades),
       charadesDuration: cq.charadesDuration,
       charadesTimerStarted: Boolean(cq.charadesTimerStarted),
-      timerRemaining: state.timerRemaining,
-      timerMax: state.timerMax,
+      timerRemaining: state.timerMode === "waiting-memory" ? state.memoryRemaining : state.timerRemaining,
+      timerMax: state.timerMode === "waiting-memory" ? state.memoryTotal : state.timerMax,
       timerMode: state.timerMode,
       timerRunning: Boolean(state.timerRunning),
       memoryPhase: state.memoryPhase,
@@ -7535,31 +7550,37 @@
     return `${n} ثانية`;
   }
 
-  /** المرحلة الأولى لنوع memory: الاستعداد مع بدء التحميل المسبق للصورة بالخلفية */
+  /** المرحلة الأولى الاحتياطية لنوع memory: الاستعداد (عند الاستدعاء اليدوي) */
   function prepareMemoryReadyPhase(seconds) {
     stopMemoryInterval();
     stopTimerInterval();
 
-    state.memoryTotal = Math.max(1, Math.floor(Number(seconds) || DEFAULT_MEMORY_SECONDS));
-    state.memoryRemaining = state.memoryTotal;
+    const previewSecs =
+      Number.isFinite(Number(seconds)) && Number(seconds) >= 12
+        ? Math.min(60, Math.round(Number(seconds)))
+        : DEFAULT_MEMORY_SECONDS;
+    state.memoryTotal = previewSecs;
+    state.memoryRemaining = previewSecs;
     state.memoryPhase = "ready";
 
     state.timerRunning = false;
-    const configuredMain = getConfiguredMainTimerSeconds();
-    state.timerRemaining = configuredMain;
-    state.timerMax = configuredMain > 0 ? configuredMain : MAIN_TIMER_SECONDS;
+    state.timerRemaining = previewSecs;
+    state.timerMax = previewSecs;
     state.timerMode = "waiting-memory";
 
+    dom.modalQuestionText.textContent = "";
     dom.modalQuestionText.hidden = true;
     dom.modalQuestionImageWrap.hidden = true;
     dom.modalQuestionImage.removeAttribute("src");
     dom.memoryCountdownPanel.hidden = true;
+    if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = true;
     dom.memoryReadyPanel.hidden = false;
     dom.btnMemoryStart.textContent = `👁️ ابدأ عرض الصورة (${formatSecondsLabel(state.memoryTotal)})`;
 
     dom.btnRevealAnswer.disabled = true;
     if (dom.btnWrongAnswer) dom.btnWrongAnswer.disabled = true;
     dom.btnTimerReset.disabled = true;
+    if (dom.btnTimerToggle) dom.btnTimerToggle.disabled = true;
 
     if (state.currentQ && state.currentQ.question.questionImage) {
       imagePreloader.preloadOne(state.currentQ.question.questionImage).catch(() => {});
@@ -7570,22 +7591,50 @@
   }
 
   /**
-   * المرحلة الثانية لنوع memory:
-   * عدالة مؤقت الذاكرة: لا يبدأ العدّاد التنازلي مطلقاً قبل اكتمال تحميل الصورة فعلياً!
+   * المرحلة الأولى التلقائية لنوع memory:
+   * - تعرض الصورة/المشهد فقط بوضوح وتخفي نص السؤال بالكامل من DOM
+   * - تشغّل عدّاداً إجبارياً ومستقلاً (15 ثانية افتراضياً) حتى لو كان مؤقت اللعبة «بدون مؤقت زمني»
+   * - لا يبدأ العدّ التنازلي قبل اكتمال تحميل الصورة لضمان العدالة
    */
-  function startMemoryViewingPhase(isRetry = false) {
+  function startMemoryViewingPhase(isRetry = false, customSeconds = null) {
     if (!state.currentQ) return;
-    if (!isRetry && state.memoryPhase !== "ready") return;
     if (isRetry && state.memoryPhase !== "loading") return;
 
     stopMemoryInterval();
+    stopTimerInterval();
+
+    if (!isRetry) {
+      const targetSecs =
+        Number.isFinite(Number(customSeconds)) && Number(customSeconds) >= 12
+          ? Math.min(60, Math.round(Number(customSeconds)))
+          : resolveMemorySecondsForQuestion(state.currentQ.question);
+      state.memoryTotal = targetSecs;
+    }
     state.memoryRemaining = state.memoryTotal;
     state.memoryPhase = "loading";
+    state.memoryTimerStatus = "idle";
+    state.memoryTimerDurationMs = state.memoryTotal * 1000;
+    state.memoryTimerRemainingMs = state.memoryTotal * 1000;
+    state.memoryTimerEndAtMs = null;
+
+    state.timerRunning = false;
+    state.timerMax = state.memoryTotal;
+    state.timerRemaining = state.memoryTotal;
+    state.timerMode = "waiting-memory";
 
     dom.memoryReadyPanel.hidden = true;
+    if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = true;
+    dom.modalQuestionText.textContent = "";
     dom.modalQuestionText.hidden = true;
-    dom.memoryCountdownPanel.hidden = true;
+    dom.memoryCountdownPanel.hidden = false;
+    dom.memorySecondsDisplay.textContent = String(state.memoryTotal);
+    dom.memoryProgressBar.style.width = "100%";
     dom.visualImageStage.classList.add("visual-mode-memory-viewing");
+
+    dom.btnRevealAnswer.disabled = true;
+    if (dom.btnWrongAnswer) dom.btnWrongAnswer.disabled = true;
+    dom.btnTimerReset.disabled = true;
+    if (dom.btnTimerToggle) dom.btnTimerToggle.disabled = true;
 
     renderTimerUI();
     updateTacticalControlsUI();
@@ -7594,12 +7643,15 @@
 
     loadQuestionStageImage(state.currentQ.question.questionImage, {
       retryAttempt: attempt,
-      loadingLabel: "⏳ جاري تحضير الصورة... لن يبدأ العدّاد قبل اكتمال التحميل",
+      loadingLabel: "⏳ جاري تحضير المشهد... سيبدأ عدّاد المعاينة فور اكتمال التحميل",
       isMemory: true,
       onLoaded: () => {
         if (!state.currentQ || state.memoryPhase !== "loading") return;
         state.memoryPhase = "viewing";
         state.memoryRemaining = state.memoryTotal;
+        state.timerRemaining = state.memoryTotal;
+        state.timerMax = state.memoryTotal;
+        state.timerMode = "waiting-memory";
         state.memoryTimerStatus = "running";
         state.memoryTimerDurationMs = Math.max(0, state.memoryTotal) * 1000;
         state.memoryTimerRemainingMs = state.memoryTimerDurationMs;
@@ -7620,6 +7672,9 @@
         stopMemoryInterval();
         state.memoryInterval = setInterval(() => {
           state.memoryRemaining = Math.max(0, state.memoryRemaining - 1);
+          state.timerRemaining = state.memoryRemaining;
+          state.memoryTimerRemainingMs = state.memoryRemaining * 1000;
+          renderTimerUI();
           renderMemoryCountdownUI(true);
 
           if (state.memoryRemaining > 0 && state.memoryRemaining <= 3) {
@@ -7651,9 +7706,9 @@
     }
   }
 
-  /** المرحلة الثالثة لنوع memory: إخفاء الصورة وإظهار السؤال وبدء مؤقت الـ 60 ثانية */
+  /** المرحلة الثانية لنوع memory: إخفاء المشهد تماماً وإظهار السؤال وتفعيل الأزرار وبدء مؤقت الإجابة إن كان مفعّلاً */
   function finishMemoryViewingPhase() {
-    if (!state.currentQ || (state.memoryPhase !== "viewing" && state.memoryPhase !== "loading")) {
+    if (!state.currentQ || (state.memoryPhase !== "viewing" && state.memoryPhase !== "loading" && state.memoryPhase !== "ready")) {
       return;
     }
     stopMemoryInterval();
@@ -7667,12 +7722,17 @@
       closeLightbox();
     }
 
+    dom.memoryReadyPanel.hidden = true;
     dom.memoryCountdownPanel.hidden = true;
+    if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = false;
     dom.visualImageStage.classList.remove("visual-mode-memory-viewing", "is-loading", "has-error");
     if (dom.visualImageSkeleton) dom.visualImageSkeleton.hidden = true;
     if (dom.visualImageError) dom.visualImageError.hidden = true;
     dom.modalQuestionImageWrap.hidden = true;
     dom.modalQuestionImage.removeAttribute("src");
+
+    const visClean = getVisualSanitizedQuestion(state.currentQ.question, state.currentQ.category);
+    dom.modalQuestionText.textContent = visClean.cleanQuestion || state.currentQ.question.question || "";
     dom.modalQuestionText.hidden = false;
 
     dom.btnRevealAnswer.disabled = false;
@@ -7680,12 +7740,16 @@
     dom.btnTimerReset.disabled = false;
 
     updateTacticalControlsUI();
+    renderHostCockpitUI();
 
     if (window.SeenJeemAudio) {
       window.SeenJeemAudio.playReveal();
     }
 
     startMainQuestionTimer();
+    if (isAnyTvConnected() || state.wireless.active) {
+      broadcastLiveDisplayState();
+    }
     persistActiveMatch();
   }
 
@@ -7761,11 +7825,20 @@
     const rawVisualType =
       typeof q.visualType === "string" ? q.visualType.trim().toLowerCase() : "normal";
     const isWhoAmI = isWhoAmIQuestion(q, cq.category);
+    const isMemoryDetected = Boolean(
+      !isWhoAmI &&
+      (rawVisualType === "memory" ||
+        (window.AlMaidanSmartImage &&
+          typeof window.AlMaidanSmartImage.isMemoryQuestion === "function" &&
+          window.AlMaidanSmartImage.isMemoryQuestion(q, cq.category)))
+    );
     const visualType = isWhoAmI
       ? "who-am-i"
-      : Object.prototype.hasOwnProperty.call(VISUAL_TYPE_META, rawVisualType)
-        ? rawVisualType
-        : "normal";
+      : isMemoryDetected
+        ? "memory"
+        : Object.prototype.hasOwnProperty.call(VISUAL_TYPE_META, rawVisualType)
+          ? rawVisualType
+          : "normal";
 
     const parsedBlur = Number(q.blurLevel);
     // معايرة شدة التغبيش لتبقى قابلة للتخمين (تخفيف قيم الشيت العالية 18-24px إلى نطاق متوازن 6-12px)
@@ -7834,8 +7907,18 @@
       }
       hideCharadesSecret();
     } else {
-      const visClean = getVisualSanitizedQuestion(q);
-      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question, q) : (visClean.cleanQuestion || q.question);
+      const visClean = getVisualSanitizedQuestion(q, cq.category);
+      const shouldHideQuestionForMemoryPreview = Boolean(
+        isMemoryWithImage &&
+        !(restoredState && (restoredState.memoryPhase === "question" || restoredState.revealed))
+      );
+      if (shouldHideQuestionForMemoryPreview) {
+        dom.modalQuestionText.textContent = "";
+        dom.modalQuestionText.hidden = true;
+      } else {
+        dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question, q) : (visClean.cleanQuestion || q.question);
+        dom.modalQuestionText.hidden = false;
+      }
 
       if (visualType === "audio") {
         loadQuestionStageImage("");
@@ -7987,6 +8070,7 @@
     } else if (isMemoryWithImage) {
       if (restoredState && restoredState.memoryPhase === "question") {
         state.memoryPhase = "question";
+        if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = false;
         const configuredMain = getConfiguredMainTimerSeconds();
         if (restoredState.timerMode === "unlimited" || configuredMain === 0) {
           startMainQuestionTimer();
@@ -8006,7 +8090,7 @@
           }
         }
       } else {
-        prepareMemoryReadyPhase(q.memorySeconds || DEFAULT_MEMORY_SECONDS);
+        startMemoryViewingPhase(false, resolveMemorySecondsForQuestion(q));
       }
     } else if (visualType === "video" && !restoredState) {
       // إيقاف المؤقت تلقائياً أثناء تشغيل مقطع الفيديو والبدء التلقائي فور انتهاء المقطع عند endTime
@@ -8823,7 +8907,11 @@
       }
       updateSingleImageZoomability();
     } else if (vType === "memory") {
+      dom.memoryReadyPanel.hidden = true;
       dom.memoryCountdownPanel.hidden = true;
+      if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = true;
+      const visCleanAns = getVisualSanitizedQuestion(q, state.currentQ && state.currentQ.category);
+      dom.modalQuestionText.textContent = visCleanAns.cleanQuestion || q.question || "";
       dom.modalQuestionText.hidden = false;
       dom.modalQuestionImageWrap.hidden = true;
     }
@@ -9743,20 +9831,27 @@
 
   function renderTimerUI() {
     const isSteal = state.timerMode === "steal" || Boolean(state.currentQ && state.currentQ.phase === "steal-active");
-    const isUnlimited = state.timerMode === "unlimited" && !isSteal;
-    const formatted = isUnlimited ? "∞" : formatTime(state.timerRemaining);
+    const isWaitingMemory = state.timerMode === "waiting-memory";
+    const isUnlimited = state.timerMode === "unlimited" && !isSteal && !isWaitingMemory;
+    const displayedSecs = isWaitingMemory
+      ? Math.max(0, Math.floor(Number(state.memoryRemaining) || 0))
+      : state.timerRemaining;
+    const displayedMax = isWaitingMemory
+      ? Math.max(1, Math.floor(Number(state.memoryTotal) || DEFAULT_MEMORY_SECONDS))
+      : state.timerMax;
+    const formatted = isUnlimited ? "∞" : formatTime(displayedSecs);
     dom.timerDisplay.textContent = formatted;
 
     const pct = isUnlimited
       ? 100
-      : state.timerMax > 0
-        ? Math.min(100, (state.timerRemaining / state.timerMax) * 100)
+      : displayedMax > 0
+        ? Math.min(100, (displayedSecs / displayedMax) * 100)
         : 0;
     dom.timerProgressBar.style.width = `${pct}%`;
 
-    const isDanger = !isUnlimited && state.timerRemaining <= 10 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
-    const isWarning = !isUnlimited && !isDanger && !isSteal && state.timerRemaining <= 15 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
-    const isUrgent5s = !isUnlimited && state.timerRunning && state.timerRemaining > 0 && state.timerRemaining <= 5 && state.timerMode !== "waiting-memory" && state.timerMode !== "waiting-video";
+    const isDanger = !isUnlimited && (isWaitingMemory ? displayedSecs > 0 && displayedSecs <= 3 : state.timerRemaining <= 10 && state.timerMode !== "waiting-video");
+    const isWarning = !isUnlimited && !isDanger && !isSteal && (isWaitingMemory ? false : state.timerRemaining <= 15 && state.timerMode !== "waiting-video");
+    const isUrgent5s = !isUnlimited && ((isWaitingMemory && state.memoryPhase === "viewing" && displayedSecs > 0 && displayedSecs <= 3) || (state.timerRunning && state.timerRemaining > 0 && state.timerRemaining <= 5 && !isWaitingMemory && state.timerMode !== "waiting-video"));
 
     if (dom.timerSection) {
       dom.timerSection.classList.toggle("steal-active", isSteal && !isDanger);
@@ -9766,7 +9861,7 @@
     dom.timerDisplay.classList.toggle("danger", isDanger);
     dom.timerDisplay.classList.toggle("warning", isWarning);
     dom.timerDisplay.classList.toggle("steal", isSteal && !isDanger);
-    dom.timerDisplay.classList.toggle("paused", !isUnlimited && !state.timerRunning && state.timerRemaining > 0);
+    dom.timerDisplay.classList.toggle("paused", !isUnlimited && !isWaitingMemory && !state.timerRunning && state.timerRemaining > 0);
     dom.timerDisplay.classList.toggle("timer-urgent-5s", isUrgent5s);
 
     dom.timerProgressBar.classList.toggle("danger", isDanger);
@@ -9775,13 +9870,13 @@
     dom.timerProgressBar.classList.toggle("timer-urgent-5s", isUrgent5s);
 
     dom.timerModeLabel.classList.remove("steal-mode", "ended-mode");
-    if (state.timerMode === "waiting-memory") {
+    if (isWaitingMemory) {
       if (state.memoryPhase === "ready") {
         dom.timerModeLabel.textContent = "🧠 اضغط «ابدأ عرض الصورة» للبدء";
       } else if (state.memoryPhase === "loading") {
-        dom.timerModeLabel.textContent = "⏳ بانتظار اكتمال تحميل الصورة قبل بدء العداد...";
+        dom.timerModeLabel.textContent = "⏳ جاري تحميل المشهد قبل بدء العدّاد...";
       } else {
-        dom.timerModeLabel.textContent = "👁️ جاري عرض الصورة للمعاينة...";
+        dom.timerModeLabel.textContent = "👁️ عدّاد المعاينة — ركّز في تفاصيل الصورة";
       }
     } else if (state.timerMode === "waiting-video") {
       dom.timerModeLabel.textContent = state.videoScene.hasError
@@ -10279,7 +10374,9 @@
       : 0;
     const whoAmIRevealedList = whoAmIActive ? whoAmIAllClues.slice(0, whoAmIRevealedCount) : [];
 
-    const visCleanLive = getVisualSanitizedQuestion(q);
+    const visCleanLive = getVisualSanitizedQuestion(q, cq.category);
+    const hideMemoryQuestionText = Boolean(cq.visualType === "memory" && isMemoryLockedPhase() && !allowAnswer);
+    const hideMemorySceneImage = Boolean(cq.visualType === "memory" && state.memoryPhase === "question" && !allowAnswer);
     const singleHintClean = visCleanLive.mergedHint;
     const revealedHints = whoAmIActive
       ? whoAmIRevealedList.slice()
@@ -10365,13 +10462,15 @@
       revealedHints,
       hintUpdatedAt: cq.hintUpdatedAt || null,
       answerRevealed: allowAnswer,
-      questionText: cq.isCharades
+      questionText: cq.isCharades || hideMemoryQuestionText
         ? null
         : whoAmIActive
           ? cleanWhoAmIQuestionText(q.question, q)
           : visCleanLive.cleanQuestion || q.question,
       // جميع حقول الصور المفردة والمتعددة مطبّعة نسبةً إلى جذر النطاق (لـ اربط بين الصورتين وجميع الفئات البصرية)
-      questionImage: normalizeAssetPath(q.questionImage || q.image || q.imageUrl || q.img || (q.media && q.media.url) || q.mediaUrl || q.photo || "") || null,
+      questionImage: hideMemorySceneImage
+        ? null
+        : normalizeAssetPath(q.questionImage || q.image || q.imageUrl || q.img || (q.media && q.media.url) || q.mediaUrl || q.photo || "") || null,
       image: normalizeAssetPath(q.image || "") || null,
       imageUrl: normalizeAssetPath(q.imageUrl || "") || null,
       img: normalizeAssetPath(q.img || "") || null,
@@ -10427,8 +10526,8 @@
       zoomOrigin: cq.zoomOrigin || "center center",
       zoomReduced: Boolean(cq.zoomReduced),
       crop: q.crop || null,
-      timerRemaining: state.timerRemaining,
-      timerMax: state.timerMax,
+      timerRemaining: state.timerMode === "waiting-memory" ? state.memoryRemaining : state.timerRemaining,
+      timerMax: state.timerMode === "waiting-memory" ? state.memoryTotal : state.timerMax,
       timerMode: state.timerMode,
       timerRunning: Boolean(state.timerRunning),
       timer: buildTimerDescriptor(

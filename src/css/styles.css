@@ -3432,6 +3432,63 @@ button:disabled {
   overflow: hidden;
 }
 
+.memory-wait-note {
+  margin: 4px 0 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px dashed rgba(196, 181, 253, 0.45);
+  color: #f8fafc;
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.memory-locked-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(15, 23, 42, 0.72));
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  text-align: right;
+}
+
+.memory-locked-icon {
+  font-size: 2rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.memory-locked-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.memory-locked-copy strong {
+  color: #eef2ff;
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+.memory-locked-copy span {
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.memory-locked-panel[hidden],
+.memory-countdown-panel[hidden],
+.memory-ready-panel[hidden] {
+  display: none !important;
+}
+
 .memory-progress-bar {
   width: 100%;
   height: 100%;
