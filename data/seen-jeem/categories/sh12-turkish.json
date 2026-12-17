@@ -888,7 +888,8 @@
       "videoId": "U-AQrVVOxJs",
       "videoMode": "scene-question",
       "startTime": 248,
-      "endTime": 266
+      "endTime": 266,
+      "questionEndTime": 266
     }
   ]
 }

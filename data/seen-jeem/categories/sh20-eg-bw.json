@@ -1012,7 +1012,8 @@
       "videoId": "0_n_dqxJvWQ",
       "videoMode": "scene-question",
       "startTime": 44,
-      "endTime": 62
+      "endTime": 62,
+      "questionEndTime": 62
     },
     {
       "id": "sh20-eg-bw-vid-02",

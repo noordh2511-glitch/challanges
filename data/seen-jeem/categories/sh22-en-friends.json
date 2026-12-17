@@ -729,7 +729,8 @@
       "videoId": "dGLObch14e4",
       "videoMode": "scene-question",
       "startTime": 50,
-      "endTime": 68
+      "endTime": 68,
+      "questionEndTime": 68
     }
   ]
 }

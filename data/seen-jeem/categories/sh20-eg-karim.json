@@ -1244,7 +1244,9 @@
       "videoId": "swsLHJ7IjuI",
       "videoMode": "scene-question",
       "startTime": 580,
-      "endTime": 596
+      "endTime": 596,
+      "questionEndTime": 591,
+      "answerEndTime": 596
     },
     {
       "id": "sh20-eg-karim-vid-16",

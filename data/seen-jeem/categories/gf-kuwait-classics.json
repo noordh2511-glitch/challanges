@@ -496,7 +496,8 @@
       "videoId": "FD1MCKVy-Bc",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 32
+      "endTime": 32,
+      "questionEndTime": 32
     },
     {
       "id": "gf-kw-200-17",

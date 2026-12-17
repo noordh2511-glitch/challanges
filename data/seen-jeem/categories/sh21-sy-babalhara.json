@@ -713,7 +713,9 @@
       "videoId": "y0gVr7sJM9A",
       "videoMode": "scene-question",
       "startTime": 213,
-      "endTime": 232
+      "endTime": 232,
+      "questionEndTime": 224,
+      "answerEndTime": 232
     },
     {
       "id": "sh21-sy-babalhara-vid-03",
@@ -727,7 +729,9 @@
       "videoId": "b1mlRptTgLU",
       "videoMode": "scene-question",
       "startTime": 98,
-      "endTime": 128
+      "endTime": 128,
+      "questionEndTime": 109,
+      "answerEndTime": 128
     },
     {
       "id": "sh21-sy-babalhara-vid-04",

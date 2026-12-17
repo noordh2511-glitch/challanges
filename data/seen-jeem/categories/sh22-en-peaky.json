@@ -681,7 +681,8 @@
       "videoId": "VvxG5VMA4hg",
       "videoMode": "scene-question",
       "startTime": 112,
-      "endTime": 130
+      "endTime": 130,
+      "questionEndTime": 130
     }
   ]
 }

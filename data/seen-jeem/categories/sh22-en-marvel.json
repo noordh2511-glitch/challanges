@@ -713,7 +713,9 @@
       "videoId": "oDUa1Bw-hok",
       "videoMode": "scene-question",
       "startTime": 28,
-      "endTime": 48
+      "endTime": 48,
+      "questionEndTime": 36,
+      "answerEndTime": 48
     }
   ]
 }

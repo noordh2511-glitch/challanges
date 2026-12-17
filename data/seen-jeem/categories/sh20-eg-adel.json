@@ -1045,7 +1045,8 @@
       "videoId": "9Lm4f_7k5mo",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 35
+      "endTime": 35,
+      "questionEndTime": 35
     },
     {
       "id": "sh20-eg-adel-vid-03",
@@ -1199,7 +1200,9 @@
       "videoId": "GkvFxleF0fo",
       "videoMode": "scene-question",
       "startTime": 178,
-      "endTime": 206
+      "endTime": 206,
+      "questionEndTime": 190,
+      "answerEndTime": 206
     },
     {
       "id": "sh20-eg-adel-vid-13",
@@ -1292,8 +1295,10 @@
       "videoType": "youtube",
       "videoId": "uNAa-YQuaps",
       "videoMode": "scene-question",
-      "startTime": 300,
-      "endTime": 325
+      "startTime": 285,
+      "endTime": 325,
+      "questionEndTime": 303,
+      "answerEndTime": 325
     },
     {
       "id": "sh20-eg-adel-vid-19",
@@ -1307,7 +1312,9 @@
       "videoId": "UaYWN3rzs0A",
       "videoMode": "scene-question",
       "startTime": 100,
-      "endTime": 116
+      "endTime": 116,
+      "questionEndTime": 108,
+      "answerEndTime": 116
     },
     {
       "id": "sh20-eg-adel-vid-20",
@@ -1337,7 +1344,9 @@
       "videoId": "AjnaX8gWEWA",
       "videoMode": "scene-question",
       "startTime": 65,
-      "endTime": 90
+      "endTime": 90,
+      "questionEndTime": 74,
+      "answerEndTime": 90
     },
     {
       "id": "sh20-eg-adel-vid-22",
@@ -1351,7 +1360,9 @@
       "videoId": "9fcZsbcM7Ks",
       "videoMode": "scene-question",
       "startTime": 1,
-      "endTime": 36
+      "endTime": 36,
+      "questionEndTime": 15,
+      "answerEndTime": 36
     }
   ]
 }

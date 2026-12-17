@@ -688,7 +688,8 @@
       "videoId": "bV0RAcuG2Ao",
       "videoMode": "scene-question",
       "startTime": 28,
-      "endTime": 46
+      "endTime": 46,
+      "questionEndTime": 46
     },
     {
       "id": "sh22-en-stranger-vid-02",

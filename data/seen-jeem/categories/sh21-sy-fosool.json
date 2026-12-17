@@ -649,7 +649,9 @@
       "videoId": "8fjzsxgiOXw",
       "videoMode": "scene-question",
       "startTime": 205,
-      "endTime": 224
+      "endTime": 224,
+      "questionEndTime": 211,
+      "answerEndTime": 224
     },
     {
       "id": "sh21-sy-fosool-vid-03",
@@ -662,8 +664,10 @@
       "videoType": "youtube",
       "videoId": "gYo5-P5_cOY",
       "videoMode": "scene-question",
-      "startTime": 168,
-      "endTime": 235
+      "startTime": 153,
+      "endTime": 235,
+      "questionEndTime": 169,
+      "answerEndTime": 235
     }
   ]
 }

@@ -1110,7 +1110,8 @@
       "videoId": "xdCCI63WMV0",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 26
+      "endTime": 26,
+      "questionEndTime": 26
     },
     {
       "id": "sh22-en-disney-vid-02",

@@ -848,7 +848,8 @@
       "videoId": "zAjJYkUnTEs",
       "videoMode": "scene-question",
       "startTime": 20,
-      "endTime": 36
+      "endTime": 36,
+      "questionEndTime": 36
     }
   ]
 }

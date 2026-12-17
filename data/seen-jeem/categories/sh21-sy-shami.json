@@ -1004,8 +1004,10 @@
       "videoType": "youtube",
       "videoId": "8GPvEO3q8dE",
       "videoMode": "scene-question",
-      "startTime": 474,
-      "endTime": 492
+      "startTime": 459,
+      "endTime": 492,
+      "questionEndTime": 474,
+      "answerEndTime": 492
     },
     {
       "id": "sh21-sy-shami-vid-03",
@@ -1110,7 +1112,9 @@
       "videoId": "vyvO9Yta82I",
       "videoMode": "scene-question",
       "startTime": 495,
-      "endTime": 535
+      "endTime": 535,
+      "questionEndTime": 530,
+      "answerEndTime": 535
     },
     {
       "id": "sh21-sy-shami-vid-10",
@@ -1187,7 +1191,9 @@
       "videoId": "Mkv6mNh5eCY",
       "videoMode": "scene-question",
       "startTime": 55,
-      "endTime": 85
+      "endTime": 85,
+      "questionEndTime": 74,
+      "answerEndTime": 85
     },
     {
       "id": "sh21-sy-shami-vid-15",
@@ -1201,7 +1207,9 @@
       "videoId": "C9QFAazGtZE",
       "videoMode": "scene-question",
       "startTime": 6,
-      "endTime": 47
+      "endTime": 47,
+      "questionEndTime": 27,
+      "answerEndTime": 47
     },
     {
       "id": "sh21-sy-shami-vid-16",
@@ -1215,7 +1223,9 @@
       "videoId": "WVRS3cBYdi0",
       "videoMode": "scene-question",
       "startTime": 155,
-      "endTime": 192
+      "endTime": 192,
+      "questionEndTime": 174,
+      "answerEndTime": 192
     },
     {
       "id": "sh21-sy-shami-vid-17",
@@ -1259,7 +1269,9 @@
       "videoId": "wQC2cgLDpNE",
       "videoMode": "scene-question",
       "startTime": 736,
-      "endTime": 780
+      "endTime": 780,
+      "questionEndTime": 762,
+      "answerEndTime": 780
     },
     {
       "id": "sh21-sy-shami-vid-20",
@@ -1289,7 +1301,9 @@
       "videoId": "Xk8_ZvOZ7rU",
       "videoMode": "scene-question",
       "startTime": 94,
-      "endTime": 134
+      "endTime": 134,
+      "questionEndTime": 103,
+      "answerEndTime": 134
     },
     {
       "id": "sh21-sy-shami-vid-22",
@@ -1333,7 +1347,9 @@
       "videoId": "WVRS3cBYdi0",
       "videoMode": "scene-question",
       "startTime": 338,
-      "endTime": 368
+      "endTime": 368,
+      "questionEndTime": 346,
+      "answerEndTime": 368
     }
   ]
 }

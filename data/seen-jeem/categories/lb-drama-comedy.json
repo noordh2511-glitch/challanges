@@ -94,7 +94,8 @@
       "videoId": "25Oxu26ZF3Y",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 32
+      "endTime": 32,
+      "questionEndTime": 32
     },
     {
       "id": "lb-dc-200-2",

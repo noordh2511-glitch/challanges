@@ -704,7 +704,8 @@
       "videoId": "0m3h3Cjx_tQ",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 28
+      "endTime": 28,
+      "questionEndTime": 28
     },
     {
       "id": "sh22-en-squid-vid-02",

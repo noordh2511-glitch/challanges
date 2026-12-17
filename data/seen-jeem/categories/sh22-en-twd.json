@@ -697,7 +697,8 @@
       "videoId": "zUNaLKEKfi4",
       "videoMode": "scene-question",
       "startTime": 222,
-      "endTime": 240
+      "endTime": 240,
+      "questionEndTime": 240
     }
   ]
 }

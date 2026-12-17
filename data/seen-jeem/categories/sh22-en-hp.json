@@ -713,7 +713,8 @@
       "videoId": "ESspqpksoNQ",
       "videoMode": "scene-question",
       "startTime": 78,
-      "endTime": 96
+      "endTime": 96,
+      "questionEndTime": 96
     }
   ]
 }

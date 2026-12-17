@@ -117,7 +117,8 @@ function main() {
         questionEndTime: explicitQuestionEnd,
         endTime,
         answerEndTime,
-        currentDurationSec
+        currentDurationSec,
+        disabled: q.disabled === true
       });
     }
   }
@@ -151,7 +152,8 @@ function main() {
     "questionEndTime",
     "endTime",
     "answerEndTime",
-    "currentDurationSec"
+    "currentDurationSec",
+    "disabled"
   ];
   const csvLines = [headers.join(",")];
   for (const row of items) {

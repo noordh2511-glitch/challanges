@@ -696,7 +696,8 @@
       "videoId": "JhMWopjJiI8",
       "videoMode": "scene-question",
       "startTime": 40,
-      "endTime": 58
+      "endTime": 58,
+      "questionEndTime": 58
     },
     {
       "id": "sh22-en-horror-vid-02",

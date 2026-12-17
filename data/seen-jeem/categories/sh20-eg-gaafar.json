@@ -1012,7 +1012,8 @@
       "videoId": "edBVbJ8v2Gw",
       "videoMode": "scene-question",
       "startTime": 125,
-      "endTime": 143
+      "endTime": 143,
+      "questionEndTime": 143
     },
     {
       "id": "sh20-eg-gaafar-vid-02",
@@ -1174,7 +1175,9 @@
       "videoId": "UcUn8m78l9M",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 55
+      "endTime": 55,
+      "questionEndTime": 41,
+      "answerEndTime": 55
     },
     {
       "id": "sh20-eg-gaafar-vid-13",
@@ -1232,7 +1235,9 @@
       "videoId": "GX5ZtUdZrC8",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 50
+      "endTime": 50,
+      "questionEndTime": 24,
+      "answerEndTime": 50
     },
     {
       "id": "sh20-eg-gaafar-vid-17",
@@ -1246,7 +1251,9 @@
       "videoId": "bRtmwDFDrIA",
       "videoMode": "scene-question",
       "startTime": 5,
-      "endTime": 35
+      "endTime": 35,
+      "questionEndTime": 14,
+      "answerEndTime": 35
     },
     {
       "id": "sh20-eg-gaafar-vid-18",
@@ -1274,7 +1281,9 @@
       "videoId": "sQeePQYY89U",
       "videoMode": "scene-question",
       "startTime": 5,
-      "endTime": 30
+      "endTime": 30,
+      "questionEndTime": 25,
+      "answerEndTime": 30
     },
     {
       "id": "sh20-eg-gaafar-vid-20",

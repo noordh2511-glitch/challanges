@@ -1021,7 +1021,8 @@
       "videoId": "0ncTzUvMgJo",
       "videoMode": "scene-question",
       "startTime": 58,
-      "endTime": 78
+      "endTime": 78,
+      "questionEndTime": 78
     },
     {
       "id": "sh20-eg-helmy-vid-03",
@@ -1100,7 +1101,9 @@
       "videoId": "6RM-ukf9Z3o",
       "videoMode": "scene-question",
       "startTime": 485,
-      "endTime": 538
+      "endTime": 538,
+      "questionEndTime": 521,
+      "answerEndTime": 538
     },
     {
       "id": "sh20-eg-helmy-vid-08",
@@ -1114,7 +1117,9 @@
       "videoId": "8mv6ca06Yl4",
       "videoMode": "scene-question",
       "startTime": 288,
-      "endTime": 306
+      "endTime": 306,
+      "questionEndTime": 304,
+      "answerEndTime": 306
     },
     {
       "id": "sh20-eg-helmy-vid-09",

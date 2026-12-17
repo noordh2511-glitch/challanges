@@ -656,7 +656,8 @@
       "videoId": "k2PsfXZ3wyY",
       "videoMode": "scene-question",
       "startTime": 30,
-      "endTime": 46
+      "endTime": 46,
+      "questionEndTime": 46
     },
     {
       "id": "sh22-en-fast-vid-02",

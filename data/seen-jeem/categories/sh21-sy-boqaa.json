@@ -617,7 +617,9 @@
       "videoId": "78ZhUTI6Lk4",
       "videoMode": "scene-question",
       "startTime": 714,
-      "endTime": 734
+      "endTime": 734,
+      "questionEndTime": 728,
+      "answerEndTime": 734
     },
     {
       "id": "sh21-sy-boqaa-vid-03",

@@ -1136,8 +1136,10 @@
       "videoType": "youtube",
       "videoId": "LkeRNrfLESE",
       "videoMode": "scene-question",
-      "startTime": 116,
-      "endTime": 135
+      "startTime": 101,
+      "endTime": 135,
+      "questionEndTime": 119,
+      "answerEndTime": 135
     },
     {
       "id": "sh20-eg-saqqa-vid-11",
@@ -1278,21 +1280,9 @@
       "videoId": "I916_GUD0YI",
       "videoMode": "scene-question",
       "startTime": 67,
-      "endTime": 86
-    },
-    {
-      "id": "sh20-eg-saqqa-vid-20",
-      "points": 600,
-      "question": "في هذا المشهد المشحون بالغضب من فيلم «الخلية»، كم عملية جراحية خضع لها ضابط العمليات الخاصة «سيف» (أحمد عز) في قدمه بعد إصابة الانفجار الذي استشهد فيه زميله عمرو؟",
-      "answer": "3 عمليات جراحية",
-      "visualType": "video",
-      "hint": "ذكّره قائده بهذا الرقم ليمنعه من النزول إلى الميدان قبل اكتمال تأهيله.",
-      "explanation": "رغم خضوعه لثلاث عمليات في قدمه، أصرّ الضابط سيف على العودة لمطاردة الإرهابي مروان والثأر لاستشهاد صديقه عمرو.",
-      "videoType": "youtube",
-      "videoId": "bkYCrn0EoQQ",
-      "videoMode": "scene-question",
-      "startTime": 0,
-      "endTime": 14
+      "endTime": 86,
+      "questionEndTime": 77,
+      "answerEndTime": 86
     },
     {
       "id": "sh20-eg-saqqa-vid-21",
@@ -1339,7 +1329,9 @@
       "videoId": "bEzyerr3g3k",
       "videoMode": "scene-question",
       "startTime": 22,
-      "endTime": 45
+      "endTime": 45,
+      "questionEndTime": 31,
+      "answerEndTime": 45
     },
     {
       "id": "sh20-eg-saqqa-vid-24",

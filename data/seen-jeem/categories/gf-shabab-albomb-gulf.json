@@ -79,8 +79,10 @@
       "videoType": "youtube",
       "videoId": "pcoOEuB2fAI",
       "videoMode": "scene-question",
-      "startTime": 15,
-      "endTime": 37
+      "startTime": 0,
+      "endTime": 37,
+      "questionEndTime": 16,
+      "answerEndTime": 37
     },
     {
       "id": "gf-sb-200-17",
@@ -388,7 +390,8 @@
       "videoId": "dIpHfcHoNLg",
       "videoMode": "scene-question",
       "startTime": 20,
-      "endTime": 42
+      "endTime": 42,
+      "questionEndTime": 42
     },
     {
       "id": "gf-sb-600-2",

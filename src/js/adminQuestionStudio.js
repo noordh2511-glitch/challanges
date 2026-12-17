@@ -2272,7 +2272,7 @@
     }
 
     _questionNeedsVideoCutoff(q) {
-      if (!q || typeof q !== "object") return false;
+      if (!q || typeof q !== "object" || q.disabled === true) return false;
       const vt = String(q.visualType || "normal").toLowerCase();
       const hasVid = vt === "video" || Boolean(q.videoId || q.videoUrl);
       if (!hasVid) return false;

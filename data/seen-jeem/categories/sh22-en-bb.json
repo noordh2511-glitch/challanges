@@ -689,7 +689,9 @@
       "videoId": "MPYlxeG-8_w",
       "videoMode": "scene-question",
       "startTime": 71,
-      "endTime": 88
+      "endTime": 88,
+      "questionEndTime": 85,
+      "answerEndTime": 88
     }
   ]
 }

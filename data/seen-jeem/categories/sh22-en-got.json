@@ -737,7 +737,8 @@
       "videoId": "uvX4k_3Cmvs",
       "videoMode": "scene-question",
       "startTime": 41,
-      "endTime": 59
+      "endTime": 59,
+      "questionEndTime": 59
     }
   ]
 }
