@@ -617,7 +617,9 @@
       "videoMode": "complete-scene",
       "startTime": 597,
       "endTime": 615,
-      "revealEndTime": 630
+      "revealEndTime": 630,
+      "questionEndTime": 615,
+      "answerEndTime": 630
     },
     {
       "id": "sh21-sy-dayaa-vid-02",
@@ -631,7 +633,9 @@
       "videoId": "YmmkHaiWscY",
       "videoMode": "scene-question",
       "startTime": 148,
-      "endTime": 166
+      "endTime": 166,
+      "questionEndTime": 159,
+      "answerEndTime": 166
     },
     {
       "id": "sh21-sy-dayaa-vid-03",
@@ -645,7 +649,9 @@
       "videoId": "DXpDHUMpyPg",
       "videoMode": "scene-question",
       "startTime": 262,
-      "endTime": 296
+      "endTime": 296,
+      "questionEndTime": 281,
+      "answerEndTime": 296
     }
   ]
 }

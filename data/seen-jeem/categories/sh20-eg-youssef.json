@@ -1027,7 +1027,9 @@
       "videoMode": "complete-scene",
       "startTime": 155,
       "endTime": 171,
-      "revealEndTime": 182
+      "revealEndTime": 182,
+      "questionEndTime": 171,
+      "answerEndTime": 182
     },
     {
       "id": "sh20-eg-youssef-vid-03",
@@ -1041,7 +1043,9 @@
       "videoId": "LXfzI7-ORvI",
       "videoMode": "scene-question",
       "startTime": 30,
-      "endTime": 62
+      "endTime": 62,
+      "questionEndTime": 37,
+      "answerEndTime": 62
     },
     {
       "id": "sh20-eg-youssef-vid-04",

@@ -601,7 +601,9 @@
       "videoMode": "complete-scene",
       "startTime": 301,
       "endTime": 312,
-      "revealEndTime": 318
+      "revealEndTime": 318,
+      "questionEndTime": 312,
+      "answerEndTime": 318
     },
     {
       "id": "sh21-sy-boqaa-vid-02",
@@ -630,7 +632,9 @@
       "videoMode": "complete-scene",
       "startTime": 2475,
       "endTime": 2491,
-      "revealEndTime": 2500
+      "revealEndTime": 2500,
+      "questionEndTime": 2491,
+      "answerEndTime": 2500
     }
   ]
 }

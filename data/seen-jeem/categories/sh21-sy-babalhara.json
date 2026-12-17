@@ -697,7 +697,9 @@
       "videoMode": "complete-scene",
       "startTime": 425,
       "endTime": 439,
-      "revealEndTime": 446
+      "revealEndTime": 446,
+      "questionEndTime": 439,
+      "answerEndTime": 446
     },
     {
       "id": "sh21-sy-babalhara-vid-02",
@@ -739,7 +741,9 @@
       "videoId": "1Y0ufNL-kN8",
       "videoMode": "scene-question",
       "startTime": 162,
-      "endTime": 200
+      "endTime": 200,
+      "questionEndTime": 184,
+      "answerEndTime": 200
     }
   ]
 }

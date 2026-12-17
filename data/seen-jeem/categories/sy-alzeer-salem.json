@@ -472,7 +472,9 @@
       "videoId": "UiFU5OlSaZo",
       "videoMode": "scene-question",
       "startTime": 25,
-      "endTime": 48
+      "endTime": 48,
+      "questionEndTime": 43,
+      "answerEndTime": 48
     },
     {
       "id": "sy-zs-200-6",
@@ -494,7 +496,9 @@
       "videoId": "UmT6VhaWsEg",
       "videoMode": "scene-question",
       "startTime": 30,
-      "endTime": 52
+      "endTime": 52,
+      "questionEndTime": 34,
+      "answerEndTime": 52
     },
     {
       "id": "sy-zs-200-61",
@@ -551,7 +555,9 @@
       "videoMode": "complete-scene",
       "startTime": 30,
       "endTime": 50,
-      "revealEndTime": 66
+      "revealEndTime": 66,
+      "questionEndTime": 50,
+      "answerEndTime": 66
     },
     {
       "id": "sy-zs-200-65",
@@ -816,7 +822,9 @@
       "videoMode": "complete-scene",
       "startTime": 20,
       "endTime": 40,
-      "revealEndTime": 56
+      "revealEndTime": 56,
+      "questionEndTime": 40,
+      "answerEndTime": 56
     },
     {
       "id": "sy-zs-400-31",
@@ -1185,7 +1193,9 @@
       "videoMode": "complete-scene",
       "startTime": 35,
       "endTime": 55,
-      "revealEndTime": 72
+      "revealEndTime": 72,
+      "questionEndTime": 55,
+      "answerEndTime": 72
     },
     {
       "id": "sy-zs-400-7",
@@ -1678,7 +1688,9 @@
       "videoMode": "complete-scene",
       "startTime": 40,
       "endTime": 60,
-      "revealEndTime": 78
+      "revealEndTime": 78,
+      "questionEndTime": 60,
+      "answerEndTime": 78
     },
     {
       "id": "sy-zs-600-61",
@@ -1721,7 +1733,9 @@
       "videoMode": "complete-scene",
       "startTime": 35,
       "endTime": 55,
-      "revealEndTime": 72
+      "revealEndTime": 72,
+      "questionEndTime": 55,
+      "answerEndTime": 72
     },
     {
       "id": "sy-zs-600-64",
@@ -1801,7 +1815,9 @@
       "videoId": "-l8CJn2-Phg",
       "videoMode": "scene-question",
       "startTime": 68,
-      "endTime": 100
+      "endTime": 100,
+      "questionEndTime": 75,
+      "answerEndTime": 100
     }
   ]
 }

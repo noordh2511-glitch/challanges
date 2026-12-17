@@ -641,7 +641,9 @@
       "videoMode": "complete-scene",
       "startTime": 50,
       "endTime": 64,
-      "revealEndTime": 74
+      "revealEndTime": 74,
+      "questionEndTime": 64,
+      "answerEndTime": 74
     },
     {
       "id": "sh22-en-vikings-vid-02",

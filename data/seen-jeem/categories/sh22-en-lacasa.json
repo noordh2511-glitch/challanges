@@ -649,7 +649,9 @@
       "videoMode": "complete-scene",
       "startTime": 260,
       "endTime": 270,
-      "revealEndTime": 279
+      "revealEndTime": 279,
+      "questionEndTime": 270,
+      "answerEndTime": 279
     },
     {
       "id": "sh22-en-lacasa-vid-02",

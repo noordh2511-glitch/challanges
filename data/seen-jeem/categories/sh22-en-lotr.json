@@ -681,7 +681,9 @@
       "videoMode": "complete-scene",
       "startTime": 148,
       "endTime": 162,
-      "revealEndTime": 174
+      "revealEndTime": 174,
+      "questionEndTime": 162,
+      "answerEndTime": 174
     },
     {
       "id": "sh22-en-lotr-vid-02",

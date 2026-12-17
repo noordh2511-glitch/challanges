@@ -616,7 +616,9 @@
       "videoId": "HsmjRYSsmo0",
       "videoMode": "scene-question",
       "startTime": 45,
-      "endTime": 64
+      "endTime": 64,
+      "questionEndTime": 58,
+      "answerEndTime": 64
     },
     {
       "id": "sh21-sy-maraya-vid-02",
@@ -631,7 +633,9 @@
       "videoMode": "complete-scene",
       "startTime": 402,
       "endTime": 414,
-      "revealEndTime": 422
+      "revealEndTime": 422,
+      "questionEndTime": 414,
+      "answerEndTime": 422
     },
     {
       "id": "sh21-sy-maraya-vid-03",
@@ -646,7 +650,9 @@
       "videoMode": "complete-scene",
       "startTime": 360,
       "endTime": 382,
-      "revealEndTime": 392
+      "revealEndTime": 392,
+      "questionEndTime": 382,
+      "answerEndTime": 392
     }
   ]
 }

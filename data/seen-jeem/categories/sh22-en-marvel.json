@@ -697,7 +697,9 @@
       "videoMode": "complete-scene",
       "startTime": 243,
       "endTime": 263,
-      "revealEndTime": 274
+      "revealEndTime": 274,
+      "questionEndTime": 263,
+      "answerEndTime": 274
     },
     {
       "id": "sh22-en-marvel-vid-02",

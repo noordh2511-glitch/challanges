@@ -703,7 +703,9 @@
       "videoMode": "complete-scene",
       "startTime": 66,
       "endTime": 84,
-      "revealEndTime": 102
+      "revealEndTime": 102,
+      "questionEndTime": 84,
+      "answerEndTime": 102
     }
   ]
 }

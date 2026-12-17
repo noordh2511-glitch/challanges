@@ -713,7 +713,9 @@
       "videoMode": "complete-scene",
       "startTime": 158,
       "endTime": 172,
-      "revealEndTime": 187
+      "revealEndTime": 187,
+      "questionEndTime": 172,
+      "answerEndTime": 187
     },
     {
       "id": "sh22-en-friends-vid-02",

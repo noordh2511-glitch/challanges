@@ -229,7 +229,9 @@
       "videoMode": "complete-scene",
       "startTime": 30,
       "endTime": 50,
-      "revealEndTime": 66
+      "revealEndTime": 66,
+      "questionEndTime": 50,
+      "answerEndTime": 66
     },
     {
       "id": "lb-dc-400-17",
@@ -370,7 +372,9 @@
       "videoMode": "complete-scene",
       "startTime": 35,
       "endTime": 55,
-      "revealEndTime": 72
+      "revealEndTime": 72,
+      "questionEndTime": 55,
+      "answerEndTime": 72
     },
     {
       "id": "lb-dc-600-16",

@@ -697,7 +697,9 @@
       "videoMode": "complete-scene",
       "startTime": 58,
       "endTime": 72,
-      "revealEndTime": 97
+      "revealEndTime": 97,
+      "questionEndTime": 72,
+      "answerEndTime": 97
     },
     {
       "id": "sh22-en-hp-vid-02",

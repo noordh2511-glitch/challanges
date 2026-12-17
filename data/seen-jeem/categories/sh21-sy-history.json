@@ -665,7 +665,9 @@
       "videoMode": "complete-scene",
       "startTime": 57,
       "endTime": 67,
-      "revealEndTime": 73
+      "revealEndTime": 73,
+      "questionEndTime": 67,
+      "answerEndTime": 73
     },
     {
       "id": "sh21-sy-history-vid-02",
@@ -679,7 +681,9 @@
       "videoId": "elOoon8WoOg",
       "videoMode": "scene-question",
       "startTime": 704,
-      "endTime": 722
+      "endTime": 722,
+      "questionEndTime": 715,
+      "answerEndTime": 722
     },
     {
       "id": "sh21-sy-history-vid-03",
@@ -694,7 +698,9 @@
       "videoMode": "complete-scene",
       "startTime": 128,
       "endTime": 146,
-      "revealEndTime": 152
+      "revealEndTime": 152,
+      "questionEndTime": 146,
+      "answerEndTime": 152
     }
   ]
 }

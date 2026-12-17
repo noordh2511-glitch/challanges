@@ -229,7 +229,9 @@
       "videoMode": "complete-scene",
       "startTime": 90,
       "endTime": 110,
-      "revealEndTime": 126
+      "revealEndTime": 126,
+      "questionEndTime": 110,
+      "answerEndTime": 126
     },
     {
       "id": "gf-sb-400-17",
@@ -370,7 +372,9 @@
       "videoMode": "complete-scene",
       "startTime": 100,
       "endTime": 120,
-      "revealEndTime": 136
+      "revealEndTime": 136,
+      "questionEndTime": 120,
+      "answerEndTime": 136
     },
     {
       "id": "gf-sb-600-16",

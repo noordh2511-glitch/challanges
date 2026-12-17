@@ -721,7 +721,9 @@
       "videoMode": "complete-scene",
       "startTime": 64,
       "endTime": 79,
-      "revealEndTime": 89
+      "revealEndTime": 89,
+      "questionEndTime": 79,
+      "answerEndTime": 89
     },
     {
       "id": "sh22-en-nolan-vid-02",
@@ -750,7 +752,9 @@
       "videoMode": "complete-scene",
       "startTime": 125,
       "endTime": 141,
-      "revealEndTime": 150
+      "revealEndTime": 150,
+      "questionEndTime": 141,
+      "answerEndTime": 150
     }
   ]
 }

@@ -5,4 +5,5 @@ Thumbs.db
 .env.local
 .env.*.local
 images/questions/
+work/
 

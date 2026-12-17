@@ -721,7 +721,9 @@
       "videoMode": "complete-scene",
       "startTime": 5,
       "endTime": 18,
-      "revealEndTime": 26
+      "revealEndTime": 26,
+      "questionEndTime": 18,
+      "answerEndTime": 26
     },
     {
       "id": "sh22-en-dc-vid-02",
@@ -750,7 +752,9 @@
       "videoMode": "complete-scene",
       "startTime": 10,
       "endTime": 36,
-      "revealEndTime": 58
+      "revealEndTime": 58,
+      "questionEndTime": 36,
+      "answerEndTime": 58
     }
   ]
 }

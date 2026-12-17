@@ -1013,7 +1013,9 @@
       "videoMode": "complete-scene",
       "startTime": 165,
       "endTime": 178,
-      "revealEndTime": 187
+      "revealEndTime": 187,
+      "questionEndTime": 178,
+      "answerEndTime": 187
     },
     {
       "id": "sh20-eg-henedy-vid-02",
@@ -1041,7 +1043,9 @@
       "videoId": "tQoLDme7ex4",
       "videoMode": "scene-question",
       "startTime": 1,
-      "endTime": 28
+      "endTime": 28,
+      "questionEndTime": 6,
+      "answerEndTime": 28
     },
     {
       "id": "sh20-eg-henedy-vid-04",
@@ -1055,7 +1059,9 @@
       "videoId": "6p2S1FQ2NHM",
       "videoMode": "scene-question",
       "startTime": 374,
-      "endTime": 412
+      "endTime": 412,
+      "questionEndTime": 400,
+      "answerEndTime": 412
     },
     {
       "id": "sh20-eg-henedy-vid-05",
@@ -1070,7 +1076,9 @@
       "videoMode": "complete-scene",
       "startTime": 195,
       "endTime": 207,
-      "revealEndTime": 213
+      "revealEndTime": 213,
+      "questionEndTime": 207,
+      "answerEndTime": 213
     },
     {
       "id": "sh20-eg-henedy-vid-06",
@@ -1084,7 +1092,9 @@
       "videoId": "Eics2rz1-Ds",
       "videoMode": "scene-question",
       "startTime": 35,
-      "endTime": 54
+      "endTime": 54,
+      "questionEndTime": 49,
+      "answerEndTime": 54
     },
     {
       "id": "sh20-eg-henedy-vid-07",
@@ -1098,7 +1108,9 @@
       "videoId": "ojDdltrZjnM",
       "videoMode": "scene-question",
       "startTime": 46,
-      "endTime": 58
+      "endTime": 58,
+      "questionEndTime": 50,
+      "answerEndTime": 58
     },
     {
       "id": "sh20-eg-henedy-vid-08",
@@ -1112,7 +1124,9 @@
       "videoId": "ojDdltrZjnM",
       "videoMode": "scene-question",
       "startTime": 72,
-      "endTime": 88
+      "endTime": 88,
+      "questionEndTime": 81,
+      "answerEndTime": 88
     },
     {
       "id": "sh20-eg-henedy-vid-09",
@@ -1141,7 +1155,9 @@
       "videoMode": "complete-scene",
       "startTime": 448,
       "endTime": 459,
-      "revealEndTime": 465
+      "revealEndTime": 465,
+      "questionEndTime": 459,
+      "answerEndTime": 465
     },
     {
       "id": "sh20-eg-henedy-vid-11",
@@ -1155,7 +1171,9 @@
       "videoId": "EVAXfSIQARE",
       "videoMode": "scene-question",
       "startTime": 230,
-      "endTime": 248
+      "endTime": 248,
+      "questionEndTime": 240,
+      "answerEndTime": 248
     },
     {
       "id": "sh20-eg-henedy-vid-12",
@@ -1170,7 +1188,9 @@
       "videoMode": "complete-scene",
       "startTime": 315,
       "endTime": 325,
-      "revealEndTime": 330
+      "revealEndTime": 330,
+      "questionEndTime": 325,
+      "answerEndTime": 330
     },
     {
       "id": "sh20-eg-henedy-vid-13",
@@ -1184,7 +1204,9 @@
       "videoId": "_sNeZO3udus",
       "videoMode": "scene-question",
       "startTime": 80,
-      "endTime": 100
+      "endTime": 100,
+      "questionEndTime": 90,
+      "answerEndTime": 100
     },
     {
       "id": "sh20-eg-henedy-vid-14",
@@ -1212,7 +1234,9 @@
       "videoId": "Eics2rz1-Ds",
       "videoMode": "scene-question",
       "startTime": 322,
-      "endTime": 345
+      "endTime": 345,
+      "questionEndTime": 336,
+      "answerEndTime": 345
     },
     {
       "id": "sh20-eg-henedy-vid-16",
@@ -1226,7 +1250,9 @@
       "videoId": "CO4OezSpgWI",
       "videoMode": "scene-question",
       "startTime": 258,
-      "endTime": 282
+      "endTime": 282,
+      "questionEndTime": 271,
+      "answerEndTime": 282
     },
     {
       "id": "sh20-eg-henedy-vid-17",
@@ -1269,7 +1295,9 @@
       "videoMode": "complete-scene",
       "startTime": 345,
       "endTime": 356,
-      "revealEndTime": 362
+      "revealEndTime": 362,
+      "questionEndTime": 356,
+      "answerEndTime": 362
     },
     {
       "id": "sh20-eg-henedy-vid-20",
@@ -1283,7 +1311,9 @@
       "videoId": "kBo6JRxmIbg",
       "videoMode": "scene-question",
       "startTime": 122,
-      "endTime": 152
+      "endTime": 152,
+      "questionEndTime": 129,
+      "answerEndTime": 152
     },
     {
       "id": "sh20-eg-henedy-vid-21",
@@ -1339,7 +1369,9 @@
       "videoId": "EVAXfSIQARE",
       "videoMode": "scene-question",
       "startTime": 300,
-      "endTime": 316
+      "endTime": 316,
+      "questionEndTime": 313,
+      "answerEndTime": 316
     }
   ]
 }

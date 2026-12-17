@@ -721,7 +721,9 @@
       "videoMode": "complete-scene",
       "startTime": 124,
       "endTime": 138,
-      "revealEndTime": 145
+      "revealEndTime": 145,
+      "questionEndTime": 138,
+      "answerEndTime": 145
     },
     {
       "id": "sh22-en-got-vid-02",

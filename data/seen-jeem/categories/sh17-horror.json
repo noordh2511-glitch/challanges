@@ -864,7 +864,9 @@
       "videoId": "BHrUhgJn-hs",
       "videoMode": "scene-question",
       "startTime": 8,
-      "endTime": 24
+      "endTime": 24,
+      "questionEndTime": 18,
+      "answerEndTime": 24
     }
   ]
 }

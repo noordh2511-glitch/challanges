@@ -1027,7 +1027,9 @@
       "videoMode": "complete-scene",
       "startTime": 60,
       "endTime": 74,
-      "revealEndTime": 86
+      "revealEndTime": 86,
+      "questionEndTime": 74,
+      "answerEndTime": 86
     },
     {
       "id": "sh20-eg-classics-vid-03",
@@ -1321,7 +1323,9 @@
       "videoId": "GksuSvNWb-U",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 40
+      "endTime": 40,
+      "questionEndTime": 21,
+      "answerEndTime": 40
     },
     {
       "id": "sh20-eg-classics-vid-24",

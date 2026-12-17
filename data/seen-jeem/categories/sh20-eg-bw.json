@@ -1027,7 +1027,9 @@
       "videoMode": "complete-scene",
       "startTime": 86,
       "endTime": 99,
-      "revealEndTime": 109
+      "revealEndTime": 109,
+      "questionEndTime": 99,
+      "answerEndTime": 109
     },
     {
       "id": "sh20-eg-bw-vid-03",
@@ -1042,7 +1044,9 @@
       "videoMode": "complete-scene",
       "startTime": 175,
       "endTime": 195,
-      "revealEndTime": 212
+      "revealEndTime": 212,
+      "questionEndTime": 195,
+      "answerEndTime": 212
     },
     {
       "id": "sh20-eg-bw-vid-04",
@@ -1056,7 +1060,9 @@
       "videoId": "J8aeHPC_v9o",
       "videoMode": "scene-question",
       "startTime": 14,
-      "endTime": 33
+      "endTime": 33,
+      "questionEndTime": 24,
+      "answerEndTime": 33
     },
     {
       "id": "sh20-eg-bw-vid-05",
@@ -1070,7 +1076,9 @@
       "videoId": "aBiU9mqi__o",
       "videoMode": "scene-question",
       "startTime": 14,
-      "endTime": 36
+      "endTime": 36,
+      "questionEndTime": 27,
+      "answerEndTime": 36
     },
     {
       "id": "sh20-eg-bw-vid-06",
@@ -1084,7 +1092,9 @@
       "videoId": "0aBL4_IpoT8",
       "videoMode": "scene-question",
       "startTime": 32,
-      "endTime": 48
+      "endTime": 48,
+      "questionEndTime": 41,
+      "answerEndTime": 48
     },
     {
       "id": "sh20-eg-bw-vid-07",
@@ -1098,7 +1108,9 @@
       "videoId": "HvUq0JThp90",
       "videoMode": "scene-question",
       "startTime": 42,
-      "endTime": 60
+      "endTime": 60,
+      "questionEndTime": 49,
+      "answerEndTime": 60
     },
     {
       "id": "sh20-eg-bw-vid-08",
@@ -1112,7 +1124,9 @@
       "videoId": "u9PnLmTeuFg",
       "videoMode": "scene-question",
       "startTime": 230,
-      "endTime": 250
+      "endTime": 250,
+      "questionEndTime": 242,
+      "answerEndTime": 250
     },
     {
       "id": "sh20-eg-bw-vid-09",
@@ -1126,7 +1140,9 @@
       "videoId": "2Vphmn_RtCE",
       "videoMode": "scene-question",
       "startTime": 162,
-      "endTime": 182
+      "endTime": 182,
+      "questionEndTime": 173,
+      "answerEndTime": 182
     },
     {
       "id": "sh20-eg-bw-vid-10",
@@ -1141,7 +1157,9 @@
       "videoMode": "complete-scene",
       "startTime": 33,
       "endTime": 44,
-      "revealEndTime": 52
+      "revealEndTime": 52,
+      "questionEndTime": 44,
+      "answerEndTime": 52
     },
     {
       "id": "sh20-eg-bw-vid-11",
@@ -1155,7 +1173,9 @@
       "videoId": "aBiU9mqi__o",
       "videoMode": "scene-question",
       "startTime": 48,
-      "endTime": 70
+      "endTime": 70,
+      "questionEndTime": 62,
+      "answerEndTime": 70
     },
     {
       "id": "sh20-eg-bw-vid-12",
@@ -1169,7 +1189,9 @@
       "videoId": "MlKOpglkG_Y",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 28
+      "endTime": 28,
+      "questionEndTime": 15,
+      "answerEndTime": 28
     },
     {
       "id": "sh20-eg-bw-vid-13",
@@ -1183,7 +1205,9 @@
       "videoId": "0aBL4_IpoT8",
       "videoMode": "scene-question",
       "startTime": 158,
-      "endTime": 180
+      "endTime": 180,
+      "questionEndTime": 175,
+      "answerEndTime": 180
     },
     {
       "id": "sh20-eg-bw-vid-14",
@@ -1198,7 +1222,9 @@
       "videoMode": "complete-scene",
       "startTime": 270,
       "endTime": 283,
-      "revealEndTime": 295
+      "revealEndTime": 295,
+      "questionEndTime": 283,
+      "answerEndTime": 295
     },
     {
       "id": "sh20-eg-bw-vid-15",
@@ -1212,7 +1238,9 @@
       "videoId": "Kzechqpb3QE",
       "videoMode": "scene-question",
       "startTime": 85,
-      "endTime": 110
+      "endTime": 110,
+      "questionEndTime": 89,
+      "answerEndTime": 110
     },
     {
       "id": "sh20-eg-bw-vid-16",
@@ -1226,7 +1254,9 @@
       "videoId": "Lh4-y57IjG0",
       "videoMode": "scene-question",
       "startTime": 35,
-      "endTime": 80
+      "endTime": 80,
+      "questionEndTime": 72,
+      "answerEndTime": 80
     },
     {
       "id": "sh20-eg-bw-vid-17",
@@ -1240,7 +1270,9 @@
       "videoId": "J8aeHPC_v9o",
       "videoMode": "scene-question",
       "startTime": 58,
-      "endTime": 82
+      "endTime": 82,
+      "questionEndTime": 67,
+      "answerEndTime": 82
     },
     {
       "id": "sh20-eg-bw-vid-18",
@@ -1254,7 +1286,9 @@
       "videoId": "aBiU9mqi__o",
       "videoMode": "scene-question",
       "startTime": 96,
-      "endTime": 122
+      "endTime": 122,
+      "questionEndTime": 110,
+      "answerEndTime": 122
     },
     {
       "id": "sh20-eg-bw-vid-19",
@@ -1268,7 +1302,9 @@
       "videoId": "MlKOpglkG_Y",
       "videoMode": "scene-question",
       "startTime": 148,
-      "endTime": 170
+      "endTime": 170,
+      "questionEndTime": 153,
+      "answerEndTime": 170
     },
     {
       "id": "sh20-eg-bw-vid-20",
@@ -1282,7 +1318,9 @@
       "videoId": "HvUq0JThp90",
       "videoMode": "scene-question",
       "startTime": 452,
-      "endTime": 484
+      "endTime": 484,
+      "questionEndTime": 464,
+      "answerEndTime": 484
     },
     {
       "id": "sh20-eg-bw-vid-21",
@@ -1296,7 +1334,9 @@
       "videoId": "Kzechqpb3QE",
       "videoMode": "scene-question",
       "startTime": 156,
-      "endTime": 176
+      "endTime": 176,
+      "questionEndTime": 167,
+      "answerEndTime": 176
     },
     {
       "id": "sh20-eg-bw-vid-22",
@@ -1310,7 +1350,9 @@
       "videoId": "u9PnLmTeuFg",
       "videoMode": "scene-question",
       "startTime": 455,
-      "endTime": 484
+      "endTime": 484,
+      "questionEndTime": 474,
+      "answerEndTime": 484
     },
     {
       "id": "sh20-eg-bw-vid-23",
@@ -1324,7 +1366,9 @@
       "videoId": "Lh4-y57IjG0",
       "videoMode": "scene-question",
       "startTime": 255,
-      "endTime": 312
+      "endTime": 312,
+      "questionEndTime": 264,
+      "answerEndTime": 312
     },
     {
       "id": "sh20-eg-bw-vid-24",
@@ -1338,7 +1382,9 @@
       "videoId": "2Vphmn_RtCE",
       "videoMode": "scene-question",
       "startTime": 244,
-      "endTime": 274
+      "endTime": 274,
+      "questionEndTime": 264,
+      "answerEndTime": 274
     }
   ]
 }

@@ -597,7 +597,9 @@
       "videoMode": "complete-scene",
       "startTime": 15,
       "endTime": 35,
-      "revealEndTime": 50
+      "revealEndTime": 50,
+      "questionEndTime": 35,
+      "answerEndTime": 50
     },
     {
       "id": "gf-tm-400-17",
@@ -728,7 +730,9 @@
       "videoMode": "complete-scene",
       "startTime": 40,
       "endTime": 60,
-      "revealEndTime": 76
+      "revealEndTime": 76,
+      "questionEndTime": 60,
+      "answerEndTime": 76
     },
     {
       "id": "gf-tm-600-2",

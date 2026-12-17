@@ -633,7 +633,9 @@
       "videoMode": "complete-scene",
       "startTime": 31,
       "endTime": 41,
-      "revealEndTime": 47
+      "revealEndTime": 47,
+      "questionEndTime": 41,
+      "answerEndTime": 47
     },
     {
       "id": "sh21-sy-fosool-vid-02",

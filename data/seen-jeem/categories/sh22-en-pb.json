@@ -649,7 +649,9 @@
       "videoMode": "complete-scene",
       "startTime": 100,
       "endTime": 113,
-      "revealEndTime": 128
+      "revealEndTime": 128,
+      "questionEndTime": 113,
+      "answerEndTime": 128
     },
     {
       "id": "sh22-en-pb-vid-02",

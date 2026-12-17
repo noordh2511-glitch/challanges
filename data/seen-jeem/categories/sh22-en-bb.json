@@ -673,7 +673,9 @@
       "videoMode": "complete-scene",
       "startTime": 160,
       "endTime": 173,
-      "revealEndTime": 190
+      "revealEndTime": 190,
+      "questionEndTime": 173,
+      "answerEndTime": 190
     },
     {
       "id": "sh22-en-bb-vid-02",

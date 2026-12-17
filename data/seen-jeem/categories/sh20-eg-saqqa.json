@@ -1007,7 +1007,9 @@
       "videoMode": "complete-scene",
       "startTime": 158,
       "endTime": 170,
-      "revealEndTime": 179
+      "revealEndTime": 179,
+      "questionEndTime": 170,
+      "answerEndTime": 179
     },
     {
       "id": "sh20-eg-saqqa-vid-03",
@@ -1022,7 +1024,9 @@
       "videoMode": "complete-scene",
       "startTime": 92,
       "endTime": 109,
-      "revealEndTime": 115
+      "revealEndTime": 115,
+      "questionEndTime": 109,
+      "answerEndTime": 115
     },
     {
       "id": "sh20-eg-saqqa-vid-04",
@@ -1036,7 +1040,9 @@
       "videoId": "AY1LCFch5LI",
       "videoMode": "scene-question",
       "startTime": 258,
-      "endTime": 292
+      "endTime": 292,
+      "questionEndTime": 263,
+      "answerEndTime": 292
     },
     {
       "id": "sh20-eg-saqqa-vid-05",
@@ -1051,7 +1057,9 @@
       "videoMode": "complete-scene",
       "startTime": 84,
       "endTime": 93,
-      "revealEndTime": 103
+      "revealEndTime": 103,
+      "questionEndTime": 93,
+      "answerEndTime": 103
     },
     {
       "id": "sh20-eg-saqqa-vid-06",
@@ -1066,7 +1074,9 @@
       "videoMode": "complete-scene",
       "startTime": 148,
       "endTime": 154,
-      "revealEndTime": 161
+      "revealEndTime": 161,
+      "questionEndTime": 154,
+      "answerEndTime": 161
     },
     {
       "id": "sh20-eg-saqqa-vid-07",
@@ -1080,7 +1090,9 @@
       "videoId": "BPXGgk5tLdA",
       "videoMode": "scene-question",
       "startTime": 274,
-      "endTime": 295
+      "endTime": 295,
+      "questionEndTime": 279,
+      "answerEndTime": 295
     },
     {
       "id": "sh20-eg-saqqa-vid-08",
@@ -1109,7 +1121,9 @@
       "videoMode": "complete-scene",
       "startTime": 188,
       "endTime": 203,
-      "revealEndTime": 216
+      "revealEndTime": 216,
+      "questionEndTime": 203,
+      "answerEndTime": 216
     },
     {
       "id": "sh20-eg-saqqa-vid-10",
@@ -1137,7 +1151,9 @@
       "videoId": "TW84tCVwRVM",
       "videoMode": "scene-question",
       "startTime": 163,
-      "endTime": 182
+      "endTime": 182,
+      "questionEndTime": 171,
+      "answerEndTime": 182
     },
     {
       "id": "sh20-eg-saqqa-vid-12",
@@ -1152,7 +1168,9 @@
       "videoMode": "complete-scene",
       "startTime": 46,
       "endTime": 53,
-      "revealEndTime": 59
+      "revealEndTime": 59,
+      "questionEndTime": 53,
+      "answerEndTime": 59
     },
     {
       "id": "sh20-eg-saqqa-vid-13",
@@ -1166,7 +1184,9 @@
       "videoId": "y-YJgH1O0-8",
       "videoMode": "scene-question",
       "startTime": 85,
-      "endTime": 119
+      "endTime": 119,
+      "questionEndTime": 110,
+      "answerEndTime": 119
     },
     {
       "id": "sh20-eg-saqqa-vid-14",
@@ -1181,7 +1201,9 @@
       "videoMode": "complete-scene",
       "startTime": 280,
       "endTime": 291,
-      "revealEndTime": 297
+      "revealEndTime": 297,
+      "questionEndTime": 291,
+      "answerEndTime": 297
     },
     {
       "id": "sh20-eg-saqqa-vid-15",
@@ -1224,7 +1246,9 @@
       "videoMode": "complete-scene",
       "startTime": 212,
       "endTime": 222,
-      "revealEndTime": 231
+      "revealEndTime": 231,
+      "questionEndTime": 222,
+      "answerEndTime": 231
     },
     {
       "id": "sh20-eg-saqqa-vid-18",
@@ -1238,7 +1262,9 @@
       "videoId": "aVSPHQxGaiI",
       "videoMode": "scene-question",
       "startTime": 158,
-      "endTime": 173
+      "endTime": 173,
+      "questionEndTime": 165,
+      "answerEndTime": 173
     },
     {
       "id": "sh20-eg-saqqa-vid-19",
@@ -1281,7 +1307,9 @@
       "videoMode": "complete-scene",
       "startTime": 86,
       "endTime": 96,
-      "revealEndTime": 105
+      "revealEndTime": 105,
+      "questionEndTime": 96,
+      "answerEndTime": 105
     },
     {
       "id": "sh20-eg-saqqa-vid-22",
@@ -1295,7 +1323,9 @@
       "videoId": "YqgegOIhQJY",
       "videoMode": "scene-question",
       "startTime": 108,
-      "endTime": 127
+      "endTime": 127,
+      "questionEndTime": 117,
+      "answerEndTime": 127
     },
     {
       "id": "sh20-eg-saqqa-vid-23",
@@ -1323,7 +1353,9 @@
       "videoId": "YEX2zsrtit8",
       "videoMode": "scene-question",
       "startTime": 18,
-      "endTime": 38
+      "endTime": 38,
+      "questionEndTime": 24,
+      "answerEndTime": 38
     },
     {
       "id": "sh20-eg-saqqa-vid-25",
@@ -1351,7 +1383,9 @@
       "videoId": "qATxvmS9X1Q",
       "videoMode": "scene-question",
       "startTime": 100,
-      "endTime": 135
+      "endTime": 135,
+      "questionEndTime": 115,
+      "answerEndTime": 135
     }
   ]
 }

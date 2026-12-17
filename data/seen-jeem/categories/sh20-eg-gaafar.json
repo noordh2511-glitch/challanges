@@ -1027,7 +1027,9 @@
       "videoMode": "complete-scene",
       "startTime": 185,
       "endTime": 199,
-      "revealEndTime": 211
+      "revealEndTime": 211,
+      "questionEndTime": 199,
+      "answerEndTime": 211
     },
     {
       "id": "sh20-eg-gaafar-vid-03",
@@ -1042,7 +1044,9 @@
       "videoMode": "complete-scene",
       "startTime": 136,
       "endTime": 157,
-      "revealEndTime": 166
+      "revealEndTime": 166,
+      "questionEndTime": 157,
+      "answerEndTime": 166
     },
     {
       "id": "sh20-eg-gaafar-vid-04",
@@ -1126,7 +1130,9 @@
       "videoId": "GzZ2a__TuHA",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 55
+      "endTime": 55,
+      "questionEndTime": 31,
+      "answerEndTime": 55
     },
     {
       "id": "sh20-eg-gaafar-vid-10",
@@ -1196,7 +1202,9 @@
       "videoId": "eGALraQbdaw",
       "videoMode": "scene-question",
       "startTime": 15,
-      "endTime": 55
+      "endTime": 55,
+      "questionEndTime": 47,
+      "answerEndTime": 55
     },
     {
       "id": "sh20-eg-gaafar-vid-15",

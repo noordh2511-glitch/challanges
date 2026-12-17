@@ -710,7 +710,7 @@
         els.btnBarReplay.textContent = state.answerRevealed ? "🔄 إعادة المشهد" : replayLabel;
       }
       if (els.btnBarWatchAnswer) {
-        els.btnBarWatchAnswer.hidden = !showWatchAnswer || state.status === "loading";
+        els.btnBarWatchAnswer.hidden = !showWatchAnswer;
         els.btnBarWatchAnswer.textContent =
           state.segment === "reveal" && state.status === "ended"
             ? "🔄 إعادة مشهد الجواب ▶"
@@ -1274,6 +1274,7 @@
       state.hasError = false;
       state.errorMessage = "";
       state.status = "loading";
+      updateProgressUI(state.activeStart);
       syncOverlays();
 
       if (cfg.videoType === "mp4") {

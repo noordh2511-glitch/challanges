@@ -1027,7 +1027,9 @@
       "videoMode": "complete-scene",
       "startTime": 95,
       "endTime": 109,
-      "revealEndTime": 116
+      "revealEndTime": 116,
+      "questionEndTime": 109,
+      "answerEndTime": 116
     },
     {
       "id": "sh20-eg-ostora-vid-03",
@@ -1041,7 +1043,9 @@
       "videoId": "6kvaiGZ15uo",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 38
+      "endTime": 38,
+      "questionEndTime": 34,
+      "answerEndTime": 38
     },
     {
       "id": "sh20-eg-ostora-vid-04",
@@ -1056,7 +1060,9 @@
       "videoMode": "complete-scene",
       "startTime": 85,
       "endTime": 100,
-      "revealEndTime": 107
+      "revealEndTime": 107,
+      "questionEndTime": 100,
+      "answerEndTime": 107
     },
     {
       "id": "sh20-eg-ostora-vid-05",
@@ -1224,7 +1230,9 @@
       "videoId": "CcHDI_rPypg",
       "videoMode": "scene-question",
       "startTime": 10,
-      "endTime": 45
+      "endTime": 45,
+      "questionEndTime": 33,
+      "answerEndTime": 45
     },
     {
       "id": "sh20-eg-ostora-vid-17",

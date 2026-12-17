@@ -665,7 +665,9 @@
       "videoMode": "complete-scene",
       "startTime": 328,
       "endTime": 340,
-      "revealEndTime": 353
+      "revealEndTime": 353,
+      "questionEndTime": 340,
+      "answerEndTime": 353
     },
     {
       "id": "sh22-en-peaky-vid-02",

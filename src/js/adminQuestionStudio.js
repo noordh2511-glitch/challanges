@@ -2271,10 +2271,33 @@
         });
     }
 
+    _questionNeedsVideoCutoff(q) {
+      if (!q || typeof q !== "object") return false;
+      const vt = String(q.visualType || "normal").toLowerCase();
+      const hasVid = vt === "video" || Boolean(q.videoId || q.videoUrl);
+      if (!hasVid) return false;
+      const rawStop = q.questionEndTime !== undefined && q.questionEndTime !== null && q.questionEndTime !== ""
+        ? Number(q.questionEndTime)
+        : q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null && q.stopBeforeAnswer !== ""
+          ? Number(q.stopBeforeAnswer)
+          : NaN;
+      return !Number.isFinite(rawStop) || rawStop <= 0;
+    }
+
+    _countCategoryVideosNeedingCutoff(cat) {
+      if (!cat || !Array.isArray(cat.questions)) return 0;
+      let n = 0;
+      for (let i = 0; i < cat.questions.length; i++) {
+        if (this._questionNeedsVideoCutoff(cat.questions[i])) n++;
+      }
+      return n;
+    }
+
     _passesStatusFilter(cat) {
       if (this._catStatusFilter === "published") return Boolean(cat.isActive && !cat.archived);
       if (this._catStatusFilter === "draft") return Boolean(!cat.isActive && !cat.archived);
       if (this._catStatusFilter === "archived") return Boolean(cat.archived);
+      if (this._catStatusFilter === "needs-video-cutoff") return this._countCategoryVideosNeedingCutoff(cat) > 0;
       return true;
     }
 
@@ -2294,6 +2317,7 @@
           const hasImg = Boolean(q.questionImage || q.answerImage || (Array.isArray(q.images) && q.images.length > 0) || imgTypes.has(vt));
           if (this._browserType === "who-am-i" && vt !== "who-am-i") return false;
           if (this._browserType === "video" && !hasVid) return false;
+          if (this._browserType === "video-needs-cutoff" && !this._questionNeedsVideoCutoff(q)) return false;
           if (this._browserType === "image" && !hasImg) return false;
           if (this._browserType === "text" && (hasVid || hasImg || vt === "who-am-i")) return false;
         }
@@ -2554,6 +2578,14 @@
       const publishedCount = this._catalog.filter((c) => c.isActive && !c.archived).length;
       const draftCount = this._catalog.filter((c) => !c.isActive && !c.archived).length;
       const archivedCount = this._catalog.filter((c) => c.archived).length;
+      const needsVideoCutoffCatsCount =
+        game.id === "seen-jeem"
+          ? this._catalog.filter((c) => this._countCategoryVideosNeedingCutoff(c) > 0).length
+          : 0;
+      const needsVideoCutoffQsTotal =
+        game.id === "seen-jeem"
+          ? this._catalog.reduce((s, c) => s + this._countCategoryVideosNeedingCutoff(c), 0)
+          : 0;
       const nonPublishedCount = archivedCount + draftCount;
       const visibleCatIdsInOrder = [];
 
@@ -2737,6 +2769,11 @@
               <button type="button" class="aqs-pill${this._catStatusFilter === "published" ? " active" : ""}" data-cat-filter="published">منشورة (${publishedCount})</button>
               <button type="button" class="aqs-pill${this._catStatusFilter === "draft" ? " active" : ""}" data-cat-filter="draft">مسودات (${draftCount})</button>
               <button type="button" class="aqs-pill${this._catStatusFilter === "archived" ? " active" : ""}" data-cat-filter="archived">أرشيف (${archivedCount})</button>
+              ${
+                game.id === "seen-jeem"
+                  ? `<button type="button" class="aqs-pill${this._catStatusFilter === "needs-video-cutoff" ? " active" : ""}" data-cat-filter="needs-video-cutoff" title="الفئات التي تحتوي على أسئلة فيديو بدون توقيت توقف قبل الجواب">🎬 بحاجة لضبط التوقف (${needsVideoCutoffQsTotal} سؤال / ${needsVideoCutoffCatsCount} فئة)</button>`
+                  : ""
+              }
               ${game.usesGroups ? `<button type="button" class="aqs-pill" data-aqs-action="toggle-all-groups">📁 طي / فتح الكل</button>` : ""}
             </div>
           </div>
@@ -2950,6 +2987,7 @@
     _renderItemsBrowser(game, cat) {
       const items = this._getFilteredItemsForSelectedCat(cat);
       const visible = items.slice(0, this._browserLimit);
+      const needsCutoffInCat = game.id === "seen-jeem" ? this._countCategoryVideosNeedingCutoff(cat) : 0;
 
       return `
         <div class="aqs-panel">
@@ -2972,8 +3010,10 @@
                     <option value="text"${this._browserType === "text" ? " selected" : ""}>📝 نصي</option>
                     <option value="image"${this._browserType === "image" ? " selected" : ""}>🖼️ صور</option>
                     <option value="video"${this._browserType === "video" ? " selected" : ""}>🎬 فيديو</option>
+                    <option value="video-needs-cutoff"${this._browserType === "video-needs-cutoff" ? " selected" : ""}>🎬 بحاجة لضبط التوقف (${needsCutoffInCat})</option>
                     <option value="who-am-i"${this._browserType === "who-am-i" ? " selected" : ""}>🕵️ من أنا؟</option>
-                  </select>`
+                  </select>
+                  <button type="button" class="aqs-btn aqs-btn-xs${this._browserType === "video-needs-cutoff" ? " aqs-btn-gold" : ""}" data-aqs-action="toggle-video-needs-cutoff" title="تصفية أسئلة الفيديو التي لم يُضبط لها questionEndTime بعد">🎬 بحاجة لضبط التوقف (${needsCutoffInCat})</button>`
                 : ""
             }
             <button type="button" class="aqs-btn aqs-btn-primary aqs-btn-xs" data-aqs-action="new-item-tab">➕ إضافة جديد</button>
@@ -3085,7 +3125,13 @@
               <code style="font-size:0.72rem;color:#94a3b8;">${escapeHtml(item.id)}</code>
               ${vt !== "normal" ? `<span class="aqs-badge aqs-badge-whoami">${escapeHtml(vt)}</span>` : ""}
               ${item.questionImage ? `<span class="aqs-badge aqs-badge-pub">🖼️ صورة</span>` : ""}
-              ${item.videoId || item.videoUrl ? `<span class="aqs-badge aqs-badge-draft">🎬 فيديو</span>` : ""}
+              ${
+                item.videoId || item.videoUrl
+                  ? this._questionNeedsVideoCutoff(item)
+                    ? `<span class="aqs-badge aqs-badge-draft">🎬 فيديو • ⚠️ بحاجة لضبط التوقف</span>`
+                    : `<span class="aqs-badge aqs-badge-pub">🎬 فيديو • 🔒 توقف ${escapeHtml(item.questionEndTime !== undefined ? item.questionEndTime : item.stopBeforeAnswer)}ث</span>`
+                  : ""
+              }
               ${item.audioUrl ? `<span class="aqs-badge aqs-badge-pub">🎵 صوت</span>` : ""}
               ${Array.isArray(item.options) && item.options.length > 0 ? `<span class="aqs-badge aqs-badge-pub">🏁 ${item.options.length} خيارات</span>` : ""}
               ${item.disabled ? `<span class="aqs-badge aqs-badge-archived">⏸️ معطّل</span>` : ""}
@@ -4268,6 +4314,10 @@
             this._render();
           } else if (act === "load-more-q") {
             this._browserLimit += 60;
+            this._render();
+          } else if (act === "toggle-video-needs-cutoff") {
+            this._browserType = this._browserType === "video-needs-cutoff" ? "all" : "video-needs-cutoff";
+            this._browserLimit = 60;
             this._render();
           } else if (act === "confirm-move-q") {
             const sel = root.querySelector("#aqs-move-q-target");
