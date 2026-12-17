@@ -224,10 +224,39 @@
       .replace(/\s+/g, " ");
   }
 
-  const DEFAULT_COVER_FALLBACK = "src/assets/brand/default-card-cover.webp";
-  const FULL_BANK_JSON_URL = "./src/data/taaleelah-seen-jeem.json";
-  const MANIFEST_JSON_URL = "./data/seen-jeem/manifest.json";
-  const CATEGORIES_DIR_URL = "./data/seen-jeem/categories";
+  function isFileProtocolEnv() {
+    try {
+      return typeof window !== "undefined" && window.location && window.location.protocol === "file:";
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function toRootUrl(relPath) {
+    const clean = String(relPath || "").replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").replace(/\/{2,}/g, "/");
+    if (!clean) return "";
+    return isFileProtocolEnv() ? clean : `/${clean}`;
+  }
+
+  const DEFAULT_COVER_FALLBACK = toRootUrl("src/assets/brand/default-card-cover.webp");
+  const FULL_BANK_JSON_URL = toRootUrl("src/data/taaleelah-seen-jeem.json");
+  const MANIFEST_JSON_URL = toRootUrl("data/seen-jeem/manifest.json");
+  const CATEGORIES_DIR_URL = toRootUrl("data/seen-jeem/categories");
+
+  function isPlayableVisualQuestion(q) {
+    if (!q || typeof q !== "object") return false;
+    if (!(q.question || q.answer) || !q.answer || q.disabled === true) return false;
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.AlMaidanSmartImage &&
+        typeof window.AlMaidanSmartImage.isQuestionVisualAssetReady === "function"
+      ) {
+        return window.AlMaidanSmartImage.isQuestionVisualAssetReady(q);
+      }
+    } catch (_e) {}
+    return true;
+  }
 
   let _fullBankLoaded = false;
   let _fullBankPromise = null;
@@ -297,7 +326,7 @@
               const cand = String(sources[i] || "").trim();
               if (!cand) continue;
               if (isLocalAssetVerified(cand)) {
-                return cand.replace(/^\/+/, "");
+                return /^(?:https?:|data:|blob:)/i.test(cand) ? cand : toRootUrl(cand);
               }
             }
           }
@@ -306,13 +335,13 @@
 
       const rawCustom = String(cat.coverPhoto || cat.coverImage || cat.image || "").trim();
       if (rawCustom && isLocalAssetVerified(rawCustom)) {
-        return rawCustom.replace(/^\/+/, "");
+        return /^(?:https?:|data:|blob:)/i.test(rawCustom) ? rawCustom : toRootUrl(rawCustom);
       }
       const cid = String(cat.id || "").trim();
       if (cid) {
         const localCover = `images/categories/${cid}.webp`;
         if (isLocalAssetVerified(localCover)) {
-          return localCover;
+          return toRootUrl(localCover);
         }
       }
     }
@@ -393,7 +422,7 @@
     const groupVal = String(cat.groupId || cat.group || "").trim();
     const qs = Array.isArray(cat.questions)
       ? cat.questions
-          .filter((q) => q && typeof q === "object" && (q.question || q.answer) && q.answer && q.disabled !== true)
+          .filter((q) => isPlayableVisualQuestion(q))
           .map((q, idx) => ({
             ...q,
             id: String(q.id || `${cid}_${idx}`).trim(),
@@ -561,7 +590,7 @@
         if (statusInfo.archived || statusInfo.status === "archived") return;
 
         const qs = Array.isArray(cat.questions)
-          ? cat.questions.filter((q) => q && (q.question || q.answer) && q.answer && q.disabled !== true)
+          ? cat.questions.filter((q) => isPlayableVisualQuestion(q))
           : [];
         if (qs.length === 0) return;
 
@@ -703,14 +732,14 @@
 
     let normalizedImages = null;
     if (extracted.length >= 2) {
-      normalizedImages = extracted.map((item) => (item.label ? { url: item.url, label: item.label } : item.url));
+      // إرسال روابط الصور النظيفة المطبّعة فقط بدون كابشن/وصف يظهر فوق الصورة
+      normalizedImages = extracted.map((item) => item.url);
     } else if (Array.isArray(q.images) && q.images.length > 0) {
       normalizedImages = q.images
         .map((entry) => {
           if (typeof entry === "string") return resolveUnifiedImageUrl(entry);
           if (entry && typeof entry === "object") {
-            const u = resolveUnifiedImageUrl(entry);
-            return u ? (entry.label || entry.title ? { url: u, label: String(entry.label || entry.title) } : u) : "";
+            return resolveUnifiedImageUrl(entry);
           }
           return "";
         })
@@ -756,17 +785,26 @@
     const catIcon = (catMeta && catMeta.categoryIcon) || (catMeta && catMeta.icon) || (q && q.categoryIcon) || "🎯";
     const catId = (catMeta && catMeta.categoryId) || (catMeta && catMeta.id) || (q && q.categoryId) || "all";
     const mediaInfo = extractUnifiedImagesForState(q);
+    const smart = typeof window !== "undefined" ? window.AlMaidanSmartImage : null;
+    const splitVisual =
+      smart && typeof smart.splitVisualQuestionCaption === "function"
+        ? smart.splitVisualQuestionCaption(q)
+        : {
+            cleanQuestion: String((q && q.question) || "").trim(),
+            mergedHint: String((q && (q.hint || q.clue)) || "").trim()
+          };
+    const finalHintText = splitVisual.mergedHint || buildAutoHint(q, catName);
 
     const fields = {
       categoryId: String(catId),
       categoryName: String(catName),
       categoryIcon: String(catIcon),
       questionId: String((q && q.id) || generateId("q")),
-      questionText: String((q && q.question) || "").trim(),
+      questionText: splitVisual.cleanQuestion || String((q && q.question) || "").trim(),
       questionPoints: finalPoints,
       baseQuestionPoints: basePoints,
       doubleActive: Boolean(doubleActive),
-      hintText: buildAutoHint(q, catName),
+      hintText: finalHintText,
       answerText: String((q && q.answer) || "").trim(),
       explanationText: String((q && q.explanation) || "").trim(),
       visualType: String((q && q.visualType) || "normal").trim().toLowerCase() || "normal",
@@ -802,7 +840,7 @@
 
   function selectSixQuestionsForCategory(cat) {
     const playable = (Array.isArray(cat && cat.questions) ? cat.questions : []).filter(
-      (q) => q && (q.question || q.answer) && q.answer && q.disabled !== true
+      (q) => isPlayableVisualQuestion(q)
     );
     const byPts = { 200: [], 400: [], 600: [] };
     const others = [];
@@ -917,7 +955,7 @@
     const pool = [];
     selectedCats.forEach((c) => {
       c.questions.forEach((q, idx) => {
-        if (!q || !q.question || !q.answer) return;
+        if (!isPlayableVisualQuestion(q) || !q.question) return;
         pool.push({
           ...q,
           id: String(q.id || `${c.id}_${idx}`),
@@ -2661,7 +2699,9 @@
         return this._boardQuestionLookup.get(key);
       }
       const fullCat = await loadFullCategoryQuestions(categoryId);
-      const qs = fullCat && Array.isArray(fullCat.questions) ? fullCat.questions : [];
+      const qs = (fullCat && Array.isArray(fullCat.questions) ? fullCat.questions : []).filter((q) =>
+        isPlayableVisualQuestion(q)
+      );
       const exact = qs.find((q) => q && String(q.id) === String(questionId));
       if (exact) {
         this._boardQuestionLookup.set(key, exact);
@@ -2824,7 +2864,7 @@
 
       const fullCat = await loadFullCategoryQuestions(col.categoryId);
       const allQs = (fullCat && Array.isArray(fullCat.questions) ? fullCat.questions : []).filter(
-        (q) => q && (q.question || q.answer) && q.answer && q.disabled !== true
+        (q) => isPlayableVisualQuestion(q)
       );
       if (allQs.length === 0) return false;
 

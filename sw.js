@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.23";
+const CACHE_VERSION = "seen-jeem-v6.0.24";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -372,14 +372,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // 0) تمرير مباشر لطلبات Firebase RTDB وAuth وطلبات الصوت / Range، وكذلك جميع الصور الخارجية وطلبات الصور في وضع TV (?mode=tv)
+  // 0) تمرير مباشر لطلبات Firebase RTDB وAuth وطلبات الصوت / Range، وكذلك جميع الصور الخارجية وطلبات الصور في وضع TV (?mode=tv أو /tv)
   if (isFirebaseRealtimeOrAuthRequest(url) || isAudioOrRangeRequest(request, url)) {
     return;
   }
   if (isImageRequest(request, url) && url.origin !== self.location.origin) {
     return;
   }
-  if (isImageRequest(request, url) && request.referrer && /[?&]mode=tv(?:&|$)/i.test(request.referrer)) {
+  if (
+    isImageRequest(request, url) &&
+    request.referrer &&
+    (/(?:[?&]mode=tv(?:&|$)|\/tv(?:\/|\?|#|$))/i.test(request.referrer))
+  ) {
     return;
   }
 

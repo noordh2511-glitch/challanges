@@ -6824,16 +6824,36 @@
     dom.singleImageZoomHint.hidden = !canZoom;
   }
 
+  function getVisualSanitizedQuestion(q) {
+    if (!q || typeof q !== "object") {
+      return { cleanQuestion: "", captionHint: "", mergedHint: "", hasExtractedCaption: false };
+    }
+    if (
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+    ) {
+      return window.AlMaidanSmartImage.splitVisualQuestionCaption(q);
+    }
+    return {
+      cleanQuestion: String(q.question || "").trim(),
+      captionHint: "",
+      mergedHint: String(q.hint || "").trim(),
+      hasExtractedCaption: false
+    };
+  }
+
   function createGalleryImageCard(item, galleryItems, idx) {
     const card = document.createElement("div");
     card.className = "multi-img-card";
     card.setAttribute("role", "button");
     card.tabIndex = 0;
-    card.title = `${item.caption} — اضغط للتكبير`;
+    card.title = "اضغط للتكبير";
 
+    const isNeutralSpotLabel = /^(?:الصورة\s*(?:أ|ب|\d+))$/.test(String(item.caption || "").trim());
     const label = document.createElement("span");
     label.className = "multi-img-label";
-    label.textContent = item.caption;
+    label.textContent = isNeutralSpotLabel ? item.caption : "";
+    if (!isNeutralSpotLabel) label.hidden = true;
 
     const img = document.createElement("img");
     img.className = "multi-img-el";
@@ -7308,10 +7328,7 @@
     if (state.currentQ.phase !== "answering") return;
     if (!state.matchSettings.hintEnabled || state.currentQ.hintUsed) return;
 
-    const hintText =
-      typeof state.currentQ.question.hint === "string"
-        ? state.currentQ.question.hint.trim()
-        : "";
+    const hintText = getVisualSanitizedQuestion(state.currentQ.question).mergedHint;
     if (!hintText) return;
 
     state.currentQ.inModalSnapshots.push(captureInModalSnapshot("hint"));
@@ -7817,7 +7834,8 @@
       }
       hideCharadesSecret();
     } else {
-      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question, q) : q.question;
+      const visClean = getVisualSanitizedQuestion(q);
+      dom.modalQuestionText.textContent = isWhoAmI ? cleanWhoAmIQuestionText(q.question, q) : (visClean.cleanQuestion || q.question);
 
       if (visualType === "audio") {
         loadQuestionStageImage("");
@@ -8369,8 +8387,8 @@
         dom.whoAmICluesList.innerHTML = "";
       }
 
-      // 1-ب) زر التلميح القياسي وبطاقته (يعرض hint فقط ولا يكشف explanation أبداً!)
-      const hintText = typeof q.hint === "string" ? q.hint.trim() : "";
+      // 1-ب) زر التلميح القياسي وبطاقته (يعرض hint + أي وصف صور مستخرج فقط عند الضغط، ولا يكشف explanation أبداً!)
+      const hintText = getVisualSanitizedQuestion(q).mergedHint;
       const hasHint = hintText.length > 0;
 
       if (hasHint && (state.matchSettings.hintEnabled || cq.hintUsed) && !memoryLocked) {
@@ -10191,7 +10209,7 @@
       dom.hostCockpitAnswerText.textContent = q.answer || "";
     }
 
-    const hintText = typeof q.hint === "string" ? q.hint.trim() : "";
+    const hintText = getVisualSanitizedQuestion(q).mergedHint;
     if (dom.hostCockpitHintRow && dom.hostCockpitHintText && dom.btnHostProjectHint) {
       if (hintText) {
         dom.hostCockpitHintRow.hidden = false;
@@ -10261,7 +10279,8 @@
       : 0;
     const whoAmIRevealedList = whoAmIActive ? whoAmIAllClues.slice(0, whoAmIRevealedCount) : [];
 
-    const singleHintClean = typeof q.hint === "string" ? q.hint.trim() : "";
+    const visCleanLive = getVisualSanitizedQuestion(q);
+    const singleHintClean = visCleanLive.mergedHint;
     const revealedHints = whoAmIActive
       ? whoAmIRevealedList.slice()
       : allowHint && singleHintClean
@@ -10350,15 +10369,18 @@
         ? null
         : whoAmIActive
           ? cleanWhoAmIQuestionText(q.question, q)
-          : q.question,
-      // جميع حقول الصور المفردة والمتعددة (لـ اربط بين الصورتين وجميع الفئات البصرية)
-      questionImage: q.questionImage || q.image || q.imageUrl || q.img || q.mediaUrl || q.photo || null,
-      image: q.image || null,
-      imageUrl: q.imageUrl || null,
-      img: q.img || null,
-      mediaUrl: q.mediaUrl || null,
-      photo: q.photo || null,
-      images: rawImagesList && rawImagesList.length > 0 ? rawImagesList : null,
+          : visCleanLive.cleanQuestion || q.question,
+      // جميع حقول الصور المفردة والمتعددة مطبّعة نسبةً إلى جذر النطاق (لـ اربط بين الصورتين وجميع الفئات البصرية)
+      questionImage: normalizeAssetPath(q.questionImage || q.image || q.imageUrl || q.img || (q.media && q.media.url) || q.mediaUrl || q.photo || "") || null,
+      image: normalizeAssetPath(q.image || "") || null,
+      imageUrl: normalizeAssetPath(q.imageUrl || "") || null,
+      img: normalizeAssetPath(q.img || "") || null,
+      mediaUrl: normalizeAssetPath(q.mediaUrl || "") || null,
+      photo: normalizeAssetPath(q.photo || "") || null,
+      images:
+        rawImagesList && rawImagesList.length > 0
+          ? rawImagesList.map((entry) => normalizeAssetPath(typeof entry === "string" ? entry : (entry && (entry.url || entry.src || entry.image)) || "")).filter(Boolean)
+          : null,
       image1: q.image1 || null,
       image2: q.image2 || null,
       leftImage: q.leftImage || null,

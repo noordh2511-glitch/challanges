@@ -1309,7 +1309,11 @@
               <span class="tvj-pill is-gold">${effectivePts} نقطة${isDouble ? ` (2× ${basePts})` : ""}</span>
               <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
             </div>
-            <p class="tvj-q-text">${escapeHtml(st.questionText || "")}</p>
+            <p class="tvj-q-text">${escapeHtml(
+              window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+                ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
+                : st.questionText || ""
+            )}</p>
             <div class="tvj-host-secret-box">
               <div class="tvj-secret-row">
                 <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
@@ -3537,7 +3541,11 @@
                           <span class="tvj-pill is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
                           <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                         </div>
-                        <p class="tvj-q-text">${escapeHtml(st.questionText || "")}</p>
+                        <p class="tvj-q-text">${escapeHtml(
+              window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+                ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
+                : st.questionText || ""
+            )}</p>
                         <div class="tvj-host-secret-box">
                           <div class="tvj-secret-row">
                             <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
@@ -3796,10 +3804,18 @@
                     <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
                     <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="player" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
                   </div>
-                  <p class="tvj-q-text">${escapeHtml(st.questionText)}</p>
+                  <p class="tvj-q-text">${escapeHtml(
+                    window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+                      ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).cleanQuestion || st.questionText || ""
+                      : st.questionText || ""
+                  )}</p>
                   ${
                     st.showHint && st.hintText
-                      ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+                      ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(
+                          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+                            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st).mergedHint || st.hintText
+                            : st.hintText
+                        )}</div>`
                       : ""
                   }
                   ${

@@ -69,8 +69,26 @@
   function resolveVerifiedLocalPath(rawPath) {
     if (typeof rawPath !== "string") return "";
     var p = rawPath.trim();
-    if (!p || /^(https?:|data:|blob:|file:)/i.test(p)) return "";
-    var key = "/" + p.replace(/^(\.\/|\/)+/, "");
+    if (!p || /^(data:|blob:|file:)/i.test(p)) return "";
+    // دعم الروابط المطلقة لنفس النطاق (window.location.origin + "/images/...") لفحصها مقابل الـ Manifest
+    if (/^https?:\/\//i.test(p)) {
+      try {
+        if (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") {
+          var parsed = new URL(p);
+          if (parsed.origin === window.location.origin) {
+            p = parsed.pathname || "";
+          } else {
+            return "";
+          }
+        } else {
+          return "";
+        }
+      } catch (_e) {
+        return "";
+      }
+    }
+    var cleanNoQuery = p.split("?")[0].split("#")[0];
+    var key = "/" + cleanNoQuery.replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").replace(/\/{2,}/g, "/");
     var lookup = getVerifiedManifestLookup();
     if (!lookup.verifiedSet && !lookup.verifiedList) {
       // إذا لم تُحمَّل القائمة المرجعية بعد، نرفض مسارات /assets/ غير الموجودة ونسمح فقط بالمسارات المحلية الأساسية
@@ -91,8 +109,19 @@
   function isVerifiedImageUrl(rawPath) {
     var clean = normalizeUrl(rawPath);
     if (!clean) return false;
-    if (/^https?:\/\//i.test(clean)) return true;
     if (/^(data:image\/|blob:)/i.test(clean)) return true;
+    if (/^https?:\/\//i.test(clean)) {
+      // إذا كان الرابط المطلق يشير لنفس النطاق (origin) نتحقق من وجوده فعلياً في الأصول المحلية
+      try {
+        if (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") {
+          var parsed = new URL(clean);
+          if (parsed.origin === window.location.origin) {
+            return isVerifiedLocalAsset(parsed.pathname);
+          }
+        }
+      } catch (_e) {}
+      return true;
+    }
     return isVerifiedLocalAsset(clean);
   }
 
@@ -346,7 +375,7 @@
       return p.replace(/^(https?:\/\/[^/?#]+)(\/\/+)/i, "$1/");
     }
 
-    // توحيد المسارات المحلية بدون تكرار سلاش أو مسار ناقص، مع حل /assets/visuals/ -> /src/assets/visuals/
+    // توحيد المسارات المحلية نسبةً إلى جذر النطاق (تبدأ دائماً بـ / مثل /images/... و /assets/... حتى لا تنكسر على /tv أو أي مسار فرعي)
     var stripped = p
       .replace(/\\/g, "/")
       .replace(/^(\.\/|\/)+/, "")
@@ -363,7 +392,126 @@
         stripped = "src/" + stripped;
       }
     }
-    return isFileProtocol() ? stripped : "/" + stripped;
+    if (isFileProtocol()) return stripped;
+    var rootedPath = "/" + stripped;
+    try {
+      if (typeof window !== "undefined" && window.location && /^https?:$/i.test(window.location.protocol) && window.location.origin && window.location.origin !== "null") {
+        // التحقق عبر URL نسبةً إلى window.location.origin لضمان مسار جذري صحيح يبدأ بـ /
+        var resolved = new URL(rootedPath, window.location.origin);
+        return resolved.pathname + resolved.search + resolved.hash;
+      }
+    } catch (_e) {}
+    return rootedPath;
+  }
+
+  function isNeutralImageLabel(lbl) {
+    var t = String(lbl || "").trim();
+    if (!t) return true;
+    return /^(?:الصورة\s*(?:\d+|[أابجدهـ])|صورة\s*\d+)$/i.test(t);
+  }
+
+  /**
+   * إزالة أي كابشن/وصف تلميحي للصور من نص السؤال في تحديات الصور
+   * ونقله إلى التلميح (Hint) ليظهر فقط عند الضغط على «أظهر التلميح»
+   */
+  function splitVisualQuestionCaption(question) {
+    if (!question || typeof question !== "object") {
+      return { cleanQuestion: "", captionHint: "", mergedHint: "", hasExtractedCaption: false };
+    }
+    var origQ = String(question.question || question.questionText || "").trim();
+    var origHint = String(question.hint || question.hintText || "").trim();
+    var vt = String(question.visualType || question.type || "normal").trim().toLowerCase();
+    var hasImages =
+      Boolean(VISUAL_IMAGE_TYPES[vt]) ||
+      collectQuestionRawImages(question).length > 0;
+
+    if (!hasImages) {
+      return {
+        cleanQuestion: origQ,
+        captionHint: "",
+        mergedHint: origHint,
+        hasExtractedCaption: false
+      };
+    }
+
+    var working = origQ;
+    var extractedParts = [];
+
+    function pushCaption(txt) {
+      var c = String(txt || "").replace(/\s+/g, " ").trim();
+      if (!c) return;
+      if (extractedParts.indexOf(c) === -1) {
+        extractedParts.push(c);
+      }
+    }
+
+    // 1) إزالة الأوصاف بين قوسين التي تصف محتوى الصور مثل (صورة كرة + صورة قدم إنسان) أو (برج إيفل + فرنسا)
+    working = working.replace(/\s*\(([^()]{3,160})\)/g, function (fullMatch, inner) {
+      var t = String(inner || "").trim();
+      var looksLikeImageJoin = /\+/.test(t);
+      var looksLikeImageDesc = /^(?:صورة|صورتين|صور|لقطة|مشهد|شعار|علم|أيقونة)\b/.test(t) ||
+        /(?:صورة\s+[^+]+|شعار\s+[^+]+)/.test(t);
+      if (looksLikeImageJoin || looksLikeImageDesc) {
+        pushCaption(t);
+        return "";
+      }
+      return fullMatch;
+    });
+
+    // 2) إزالة وصف الصور بعد النقطتين في فئات مثل «اربط الصورتين (الكلمة المركّبة)» و«اكتشف الرابط بين 3 صور»
+    // مثال: "اربط الصورتين لتكوين الكلمة المركّبة: صورة «كرة» + صورة «قدم»."
+    // مثال: "اكتشف الرابط بين 3 صور: «برج إيفل» + «كرواسون» + «لوحة الموناليزا»."
+    var colonPlusMatch = working.match(/^([^:؟?]{4,110}):\s*([^؟?]*\+[^؟?]+?)[.،!\s]*$/);
+    if (colonPlusMatch && colonPlusMatch[1] && colonPlusMatch[2]) {
+      var prefix = colonPlusMatch[1].trim();
+      var spoilerBody = colonPlusMatch[2].trim();
+      if (/(?:صور|صورتين|اربط|ادمج|الرابط)/.test(prefix) || /صورة|«/.test(spoilerBody)) {
+        pushCaption(spoilerBody);
+        if (/الكلمة\s*المرك/.test(prefix)) {
+          working = prefix + ": ما هي الكلمة الناتجة؟";
+        } else if (/الرابط/.test(prefix)) {
+          working = prefix + ": ما هو الرابط المشترك؟";
+        } else {
+          working = prefix + ": ما الإجابة الناتجة؟";
+        }
+      }
+    }
+
+    // 3) جمع أي كابشن نصي موجود على كائنات الصور (images[].label / caption) لإخفائه فوق الصور ونقله للتلميح
+    var imgObjs = extractQuestionImages(question);
+    var labelParts = [];
+    for (var i = 0; i < imgObjs.length; i++) {
+      if (imgObjs[i] && imgObjs[i].label && !isNeutralImageLabel(imgObjs[i].label)) {
+        labelParts.push(imgObjs[i].label);
+      }
+    }
+    if (labelParts.length > 0) {
+      pushCaption(labelParts.join(" + "));
+    }
+
+    // تنظيف الفراغات وعلامات الترقيم بعد الإزالة (مثل "ادمج الصورتين معاً : ما اسم..." -> "ادمج الصورتين معاً: ما اسم...")
+    var cleanQuestion = working
+      .replace(/\s+([:؟?!،.])/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    if (!cleanQuestion) cleanQuestion = origQ;
+
+    var captionHint = extractedParts.length > 0 ? "وصف الصور: " + extractedParts.join(" — ") : "";
+    var mergedHint = origHint;
+    if (captionHint) {
+      if (origHint && origHint.indexOf(extractedParts[0]) === -1) {
+        mergedHint = captionHint + " • " + origHint;
+      } else if (!origHint) {
+        mergedHint = captionHint;
+      }
+    }
+
+    return {
+      cleanQuestion: cleanQuestion,
+      captionHint: captionHint,
+      mergedHint: mergedHint,
+      hasExtractedCaption: extractedParts.length > 0
+    };
   }
 
   function addRetryParam(url, attempt) {
@@ -539,6 +687,7 @@
     resolveImageUrl: normalizeUrl,
     extractQuestionImages: extractQuestionImages,
     extractAnswerImage: extractAnswerImage,
+    splitVisualQuestionCaption: splitVisualQuestionCaption,
     isExternalHttpUrl: isExternalHttpUrl,
     resolveVerifiedLocalPath: resolveVerifiedLocalPath,
     isVerifiedLocalAsset: isVerifiedLocalAsset,

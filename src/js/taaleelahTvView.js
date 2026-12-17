@@ -2286,7 +2286,7 @@
       });
 
       this.root.querySelectorAll("img.ttv-cultural-cat-img").forEach((img) => {
-        const fallbackCover = "src/assets/brand/default-card-cover.webp";
+        const fallbackCover = "/src/assets/brand/default-card-cover.webp";
         const onErr = () => {
           if (img.dataset.fallbackApplied) return;
           img.dataset.fallbackApplied = "1";
@@ -2823,10 +2823,10 @@
                 (item, idx) => `
                   ${isPair && idx === 1 && !isSpotDiff ? `<div class="ttv-img-connector" aria-hidden="true">${connectorIcon}</div>` : ""}
                   <div class="ttv-multi-img-card">
-                    ${isSpotDiff ? `<span class="ttv-img-card-label">الصورة ${idx + 1}</span>` : item.label ? `<span class="ttv-img-card-label">${escapeHtml(item.label)}</span>` : ""}
+                    ${isSpotDiff ? `<span class="ttv-img-card-label">الصورة ${idx + 1}</span>` : ""}
                     <img
                       src="${escapeHtml(item.url)}"
-                      alt="${escapeHtml(item.label || `صورة ${idx + 1}`)}"
+                      alt="صورة ${idx + 1}"
                       class="ttv-multi-img ttv-managed-img"
                       referrerpolicy="no-referrer"
                       decoding="async"
@@ -2972,6 +2972,14 @@
 
         const hints = extractRevealedHints(qv, p);
         const mediaHtml = this._renderTriviaQuestionMediaHtml(qv, isRevealed);
+        const smartVis =
+          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv)
+            : { cleanQuestion: String((qv && qv.questionText) || "").trim(), captionHint: "" };
+        const displayQuestionText = smartVis.cleanQuestion || String((qv && qv.questionText) || "").trim();
+        if (hints.length > 0 && smartVis.captionHint && !hints.some((h) => String(h).includes(smartVis.captionHint))) {
+          hints.unshift(smartVis.captionHint);
+        }
         const visualType = String((qv && (qv.visualType || qv.type)) || "normal")
           .trim()
           .toLowerCase();
@@ -3041,8 +3049,8 @@
                       <div class="ttv-video-text-col">
                         <span class="ttv-video-mode-pill ${isCompleteScene ? "is-complete" : "is-question"}">${videoModeLabel}</span>
                         ${
-                          qv.questionText
-                            ? `<h1 class="ttv-trivia-q-text is-video-side">${escapeHtml(qv.questionText)}</h1>`
+                          displayQuestionText
+                            ? `<h1 class="ttv-trivia-q-text is-video-side">${escapeHtml(displayQuestionText)}</h1>`
                             : ""
                         }
                         ${hintsHtml}
@@ -3053,9 +3061,9 @@
                   : `
                     <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
                       ${
-                        qv.questionText || qv.isCharades
+                        displayQuestionText || qv.isCharades
                           ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
-                              ${escapeHtml(qv.questionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
+                              ${escapeHtml(displayQuestionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
                              </h1>`
                           : ""
                       }
@@ -4951,7 +4959,13 @@
       const isBoardQ = Boolean(st.activeGame === "trivia" && st.board && st.board.view === "question");
       const activeTeam = isBoardQ ? (Number(st.board.activeTeam) === 2 ? 2 : 1) : 0;
       const mediaHtml = this._renderTriviaQuestionMediaHtml(st, Boolean(st.showAnswer));
-      const qLen = String(st.questionText || "").length;
+      const tvRoomSplit =
+        window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st)
+          : { cleanQuestion: String(st.questionText || "").trim(), mergedHint: String(st.hintText || "").trim() };
+      const cleanTvQText = tvRoomSplit.cleanQuestion || String(st.questionText || "").trim();
+      const effectiveTvHintText = tvRoomSplit.mergedHint || String(st.hintText || "").trim();
+      const qLen = cleanTvQText.length;
       const qSizeClass = mediaHtml
         ? " is-with-media"
         : qLen > 140
@@ -5001,7 +5015,7 @@
             }</div>
 
             <div class="ttv-room-q-content${mediaHtml ? " has-media" : ""}">
-              <h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(st.questionText || "استعد للسؤال...")}</h1>
+              <h1 id="ttv-room-q-headline" class="ttv-room-q-headline${qSizeClass}">${escapeHtml(cleanTvQText || "استعد للسؤال...")}</h1>
               ${mediaHtml}
             </div>
 
@@ -5018,8 +5032,8 @@
             }</div>
 
             <div id="ttv-room-hint-slot">${
-              st.showHint && st.hintText
-                ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+              st.showHint && effectiveTvHintText
+                ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effectiveTvHintText)}</div>`
                 : ""
             }</div>
 
@@ -5331,8 +5345,13 @@
 
       const hintSlot = document.getElementById("ttv-room-hint-slot");
       if (hintSlot) {
-        const nextHintHtml = st.showHint && st.hintText
-          ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(st.hintText)}</div>`
+        const patchSplit =
+          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st)
+            : { mergedHint: String(st.hintText || "").trim() };
+        const effHint = patchSplit.mergedHint || String(st.hintText || "").trim();
+        const nextHintHtml = st.showHint && effHint
+          ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effHint)}</div>`
           : "";
         if (hintSlot.innerHTML !== nextHintHtml) hintSlot.innerHTML = nextHintHtml;
       }
