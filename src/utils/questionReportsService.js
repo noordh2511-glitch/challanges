@@ -157,7 +157,10 @@
 
     copyNum("points");
     copyNum("startTime");
+    copyNum("questionEndTime");
+    copyNum("stopBeforeAnswer");
     copyNum("endTime");
+    copyNum("answerEndTime");
     copyNum("revealEndTime");
     copyNum("audioStart");
     copyNum("audioEnd");

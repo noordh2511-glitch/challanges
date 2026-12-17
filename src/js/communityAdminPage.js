@@ -1635,15 +1635,22 @@
         <div class="cap-submodal-card cap-submodal-md" role="dialog" aria-modal="true" aria-label="معاينة القصّ">
           <div class="cap-submodal-head">
             <div>
-              <strong>✂️ معاينة القصّ (${cfg.badgeIcon} ${cfg.badgeLabel})</strong>
-              <div class="platform-muted-note" style="font-size:0.78rem;">
-                المشهد: <strong>${playerMod.formatSeconds(cfg.startTime)}</strong> → <strong>${cfg.endTime !== null ? playerMod.formatSeconds(cfg.endTime) : "النهاية"}</strong>
-                ${cfg.hasRevealSegment ? ` • التكملة عند الكشف: <strong>${playerMod.formatSeconds(cfg.endTime)}</strong> → <strong>${playerMod.formatSeconds(cfg.revealEndTime)}</strong>` : ""}
+              <strong>✂️ معاينة القصّ وضبط التوقف قبل الجواب (${cfg.badgeIcon} ${cfg.badgeLabel})</strong>
+              <div class="platform-muted-note" id="trim-prev-summary" style="font-size:0.78rem;">
+                مقطع السؤال: <strong>${playerMod.formatSeconds(cfg.startTime)}</strong> → <strong>${cfg.questionEndTime !== null ? playerMod.formatSeconds(cfg.questionEndTime) : "النهاية"}</strong>
+                ${cfg.hasRevealSegment ? ` • مشهد الجواب: <strong>${playerMod.formatSeconds(cfg.questionEndTime)}</strong> → <strong>${cfg.answerEndTime !== null ? playerMod.formatSeconds(cfg.answerEndTime) : "نهاية الفيديو"}</strong>` : ""}
               </div>
             </div>
             <button type="button" class="q-modal-close-btn" id="trim-prev-close" aria-label="إغلاق">✕</button>
           </div>
           <div class="cap-submodal-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <span id="trim-prev-live-clock" class="platform-muted-note" style="font-weight:700;font-variant-numeric:tabular-nums;">⏱️ اللحظة الحالية: 0:00.0</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-amber btn-xs" id="trim-prev-set-stop-now">⏱️ تعيين من اللحظة الحالية</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="trim-prev-test-lock">🔒 اختبار التوقف</button>
+              </div>
+            </div>
             <div id="trim-prev-stage" class="video-scene-stage"></div>
           </div>
         </div>
@@ -1651,12 +1658,42 @@
       document.body.appendChild(overlay);
 
       const stage = overlay.querySelector("#trim-prev-stage");
+      const liveClock = overlay.querySelector("#trim-prev-live-clock");
+      const summaryEl = overlay.querySelector("#trim-prev-summary");
       const ctrl = playerMod.mount(stage, {
         ...cfg,
         isPreview: true,
+        freeScrubPreview: true,
         maxReplays: Infinity,
         autoplay: true,
-        muted: false
+        muted: false,
+        onTimeUpdate: (info) => {
+          if (liveClock && info && Number.isFinite(info.currentTime)) {
+            const r = Math.round(info.currentTime * 10) / 10;
+            liveClock.textContent = `⏱️ اللحظة الحالية: ${playerMod.formatPreciseSeconds ? playerMod.formatPreciseSeconds(info.currentTime) : playerMod.formatSeconds(info.currentTime)} (${r} ث)`;
+          }
+        }
+      });
+
+      const onSetStopTime = rawVideoConfig && typeof rawVideoConfig.onSetStopTime === "function" ? rawVideoConfig.onSetStopTime : null;
+      overlay.querySelector("#trim-prev-set-stop-now")?.addEventListener("click", () => {
+        if (!ctrl || typeof ctrl.getCurrentTime !== "function") return;
+        const sec = Math.max(0.5, Math.round(Number(ctrl.getCurrentTime()) * 10) / 10);
+        if (ctrl.config) {
+          ctrl.config.questionEndTime = sec;
+          ctrl.config.endTime = sec;
+          ctrl.config.hasRevealSegment = true;
+        }
+        if (onSetStopTime) onSetStopTime(sec);
+        if (summaryEl) {
+          summaryEl.innerHTML = `✅ تم تعيين التوقف قبل الجواب عند <strong>${sec} ث</strong> (${playerMod.formatSeconds(sec)})`;
+        }
+        showToast(`✅ تم تعيين «توقيت التوقف قبل الجواب» عند ${sec} ثانية`, "success");
+      });
+      overlay.querySelector("#trim-prev-test-lock")?.addEventListener("click", () => {
+        if (!ctrl) return;
+        ctrl.setAnswerRevealed(false);
+        ctrl.playMain({ isReplay: false, fromUserGesture: true });
       });
 
       this._trimPreview = { overlay, controller: ctrl };

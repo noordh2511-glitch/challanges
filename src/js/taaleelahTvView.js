@@ -2266,8 +2266,11 @@
           videoId: vs.videoId,
           videoMode: vs.videoMode,
           startTime: vs.startTime,
+          questionEndTime: vs.questionEndTime !== undefined ? vs.questionEndTime : qv.questionEndTime,
           endTime: vs.endTime,
+          answerEndTime: vs.answerEndTime || qv.answerEndTime || vs.revealEndTime || qv.revealEndTime || null,
           revealEndTime: vs.revealEndTime || qv.revealEndTime || null,
+          answerRevealed: Boolean(qv.answerRevealed),
           isTvMode: true,
           autoplay: true,
           muted: !this.soundEnabled,
@@ -2276,10 +2279,22 @@
           onClipStart: notifyVideoReadyOnTv,
           onError: notifyVideoReadyOnTv
         });
-      } else if (this._tvVideoDomEl.parentElement !== slot) {
-        // إعادة إلحاق عنصر الفيديو المستمر بدون تدمير أو وميض أثناء تحديثات التلميحات أو المؤقت
-        slot.innerHTML = "";
-        slot.appendChild(this._tvVideoDomEl);
+      } else {
+        if (this._tvVideoDomEl.parentElement !== slot) {
+          // إعادة إلحاق عنصر الفيديو المستمر بدون تدمير أو وميض أثناء تحديثات التلميحات أو المؤقت
+          slot.innerHTML = "";
+          slot.appendChild(this._tvVideoDomEl);
+        }
+        if (qv.answerRevealed && this._tvVideoController) {
+          const ansEnd = vs.answerEndTime || qv.answerEndTime || vs.revealEndTime || qv.revealEndTime || null;
+          if (this._tvVideoController.config) {
+            this._tvVideoController.config.answerEndTime = ansEnd;
+            this._tvVideoController.config.revealEndTime = ansEnd;
+          }
+          if (typeof this._tvVideoController.setAnswerRevealed === "function") {
+            this._tvVideoController.setAnswerRevealed(true);
+          }
+        }
       }
 
       const act = vs.videoAction || qv.videoAction || null;

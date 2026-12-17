@@ -160,7 +160,10 @@
       videoId: String(src.videoId || "").trim(),
       videoMode: String(src.videoMode || "").trim().toLowerCase(),
       startTime: toFiniteNumberOrNull(src.startTime),
+      questionEndTime: toFiniteNumberOrNull(src.questionEndTime !== undefined ? src.questionEndTime : src.stopBeforeAnswer),
+      stopBeforeAnswer: toFiniteNumberOrNull(src.stopBeforeAnswer),
       endTime: toFiniteNumberOrNull(src.endTime),
+      answerEndTime: toFiniteNumberOrNull(src.answerEndTime),
       revealEndTime: toFiniteNumberOrNull(src.revealEndTime),
       options: Array.isArray(src.options)
         ? src.options.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6)
@@ -232,7 +235,10 @@
     if (norm.videoId) payload.videoId = norm.videoId;
     if (norm.videoMode) payload.videoMode = norm.videoMode;
     if (norm.startTime !== null) payload.startTime = norm.startTime;
+    if (norm.questionEndTime !== null) payload.questionEndTime = norm.questionEndTime;
+    if (norm.stopBeforeAnswer !== null) payload.stopBeforeAnswer = norm.stopBeforeAnswer;
     if (norm.endTime !== null) payload.endTime = norm.endTime;
+    if (norm.answerEndTime !== null) payload.answerEndTime = norm.answerEndTime;
     if (norm.revealEndTime !== null) payload.revealEndTime = norm.revealEndTime;
     if (Array.isArray(norm.options) && norm.options.length > 0) payload.options = norm.options;
     return payload;

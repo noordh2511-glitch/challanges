@@ -1689,16 +1689,25 @@
               this._tvVideoPlayer = window.AlMaidanVideoScenePlayer.mount(this.dom.videoStage, {
                 ...qv.videoScene,
                 isTvMode: true,
+                answerRevealed: Boolean(qv.answerRevealed),
                 autoplay: !qv.answerRevealed,
                 muted: false
               });
-            } else if (qv.answerRevealed && qv.videoScene.revealEndTime && this._tvVideoConfig && !this._tvVideoConfig.revealEndTime) {
-              // تحديث revealEndTime بعد كشف الإجابة دون مقاطعة المشغّل
-              this._tvVideoConfig.revealEndTime = qv.videoScene.revealEndTime;
-              this._tvVideoConfig.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment);
-              if (this._tvVideoPlayer && this._tvVideoPlayer.config) {
-                this._tvVideoPlayer.config.revealEndTime = qv.videoScene.revealEndTime;
-                this._tvVideoPlayer.config.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment);
+            } else if (qv.answerRevealed && this._tvVideoPlayer) {
+              // فك قفل المشغّل وتحديث answerEndTime/revealEndTime بعد كشف الإجابة دون مقاطعة
+              const ansEnd = qv.videoScene.answerEndTime || qv.videoScene.revealEndTime || null;
+              if (this._tvVideoConfig) {
+                this._tvVideoConfig.answerEndTime = ansEnd;
+                this._tvVideoConfig.revealEndTime = ansEnd;
+                this._tvVideoConfig.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment || this._tvVideoConfig.questionEndTime !== null);
+              }
+              if (this._tvVideoPlayer.config) {
+                this._tvVideoPlayer.config.answerEndTime = ansEnd;
+                this._tvVideoPlayer.config.revealEndTime = ansEnd;
+                this._tvVideoPlayer.config.hasRevealSegment = Boolean(qv.videoScene.hasRevealSegment || this._tvVideoPlayer.config.questionEndTime !== null);
+              }
+              if (typeof this._tvVideoPlayer.setAnswerRevealed === "function") {
+                this._tvVideoPlayer.setAnswerRevealed(true);
               }
             }
           }

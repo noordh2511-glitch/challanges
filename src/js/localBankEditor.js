@@ -699,7 +699,9 @@
         videoId: val("#lbe-q-vid"),
         videoMode: val("#lbe-q-vmode"),
         startTime: val("#lbe-q-vstart"),
+        questionEndTime: val("#lbe-q-vend"),
         endTime: val("#lbe-q-vend"),
+        answerEndTime: val("#lbe-q-vrevend"),
         revealEndTime: val("#lbe-q-vrevend")
       };
 
@@ -1395,12 +1397,12 @@
                   <input type="number" id="lbe-q-vstart" class="text-input" min="0" step="0.5" value="${escapeHtml(q.startTime !== undefined ? q.startTime : 0)}" />
                 </div>
                 <div class="lbe-field" data-vt-show="video">
-                  <label for="lbe-q-vend" class="input-label">توقّف قبل الإجابة (endTime)</label>
-                  <input type="number" id="lbe-q-vend" class="text-input" min="1" step="0.5" value="${escapeHtml(q.endTime !== undefined ? q.endTime : "")}" />
+                  <label for="lbe-q-vend" class="input-label">🔒 توقيت التوقف قبل الجواب (بالثواني)</label>
+                  <input type="number" id="lbe-q-vend" class="text-input" min="0.5" step="0.5" value="${escapeHtml(q.questionEndTime !== undefined && q.questionEndTime !== null ? q.questionEndTime : q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null ? q.stopBeforeAnswer : q.endTime !== undefined ? q.endTime : "")}" />
                 </div>
                 <div class="lbe-field" data-vt-show="video">
-                  <label for="lbe-q-vrevend" class="input-label">نهاية تكملة المشهد (revealEndTime - اختياري)</label>
-                  <input type="number" id="lbe-q-vrevend" class="text-input" min="1" step="0.5" value="${escapeHtml(q.revealEndTime !== undefined ? q.revealEndTime : "")}" />
+                  <label for="lbe-q-vrevend" class="input-label">نهاية مشهد الجواب (answerEndTime - اختياري)</label>
+                  <input type="number" id="lbe-q-vrevend" class="text-input" min="1" step="0.5" value="${escapeHtml(q.answerEndTime !== undefined && q.answerEndTime !== null ? q.answerEndTime : q.revealEndTime !== undefined ? q.revealEndTime : "")}" />
                 </div>
                 <div class="lbe-field lbe-field-wide" data-vt-show="video">
                   <button type="button" id="lbe-btn-trim-preview" class="btn btn-amber btn-xs">✂️ معاينة القصّ قبل الحفظ</button>
@@ -1650,8 +1652,14 @@
               videoId: gVal("#lbe-q-vid"),
               videoMode: gVal("#lbe-q-vmode") || "complete-scene",
               startTime: gVal("#lbe-q-vstart"),
+              questionEndTime: gVal("#lbe-q-vend"),
               endTime: gVal("#lbe-q-vend"),
-              revealEndTime: gVal("#lbe-q-vrevend")
+              answerEndTime: gVal("#lbe-q-vrevend"),
+              revealEndTime: gVal("#lbe-q-vrevend"),
+              onSetStopTime: (sec) => {
+                const endInp = qForm.querySelector("#lbe-q-vend");
+                if (endInp) endInp.value = String(sec);
+              }
             });
           });
         }

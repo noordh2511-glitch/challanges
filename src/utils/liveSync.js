@@ -342,12 +342,27 @@
                 videoId: typeof qv.videoScene.videoId === "string" ? qv.videoScene.videoId : "",
                 videoMode: qv.videoScene.videoMode === "complete-scene" ? "complete-scene" : "scene-question",
                 startTime: Math.max(0, Number(qv.videoScene.startTime) || 0),
+                questionEndTime:
+                  qv.videoScene.questionEndTime !== null &&
+                  qv.videoScene.questionEndTime !== undefined &&
+                  Number.isFinite(Number(qv.videoScene.questionEndTime)) &&
+                  Number(qv.videoScene.questionEndTime) > 0
+                    ? Number(qv.videoScene.questionEndTime)
+                    : null,
                 endTime:
                   qv.videoScene.endTime !== null &&
                   qv.videoScene.endTime !== undefined &&
                   Number.isFinite(Number(qv.videoScene.endTime)) &&
                   Number(qv.videoScene.endTime) > 0
                     ? Number(qv.videoScene.endTime)
+                    : null,
+                answerEndTime:
+                  allowAnswer &&
+                  qv.videoScene.answerEndTime !== null &&
+                  qv.videoScene.answerEndTime !== undefined &&
+                  Number.isFinite(Number(qv.videoScene.answerEndTime)) &&
+                  Number(qv.videoScene.answerEndTime) > 0
+                    ? Number(qv.videoScene.answerEndTime)
                     : null,
                 revealEndTime:
                   allowAnswer &&

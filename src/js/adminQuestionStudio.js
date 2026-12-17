@@ -305,6 +305,8 @@
       this._visualCompareRaw = false;
       this._memoryTestTimer = null;
       this._memoryTestRemaining = 0;
+      this._videoPreviewCtrl = null;
+      this._modalVideoPreviewCtrl = null;
 
       // حالة متصفح العناصر في المستوى 3
       this._browserSearch = "";
@@ -363,7 +365,9 @@
         videoId: "",
         videoMode: "complete-scene",
         startTime: 0,
+        questionEndTime: 15,
         endTime: 15,
+        answerEndTime: 25,
         revealEndTime: 25,
         videoPreviewSegment: "question",
         audioUrl: "",
@@ -481,8 +485,24 @@
       return true;
     }
 
+    _destroyVideoPreviews() {
+      if (this._videoPreviewCtrl) {
+        try {
+          this._videoPreviewCtrl.destroy();
+        } catch (_e) {}
+        this._videoPreviewCtrl = null;
+      }
+      if (this._modalVideoPreviewCtrl) {
+        try {
+          this._modalVideoPreviewCtrl.destroy();
+        } catch (_e) {}
+        this._modalVideoPreviewCtrl = null;
+      }
+    }
+
     close() {
       this._clearMemoryTestTimer();
+      this._destroyVideoPreviews();
       this._open = false;
       this._catModal = null;
       this._previewModal = null;
@@ -1252,18 +1272,37 @@
       }
 
       const ytId = extractYouTubeId(f.videoId || f.videoUrl);
-      if (tpl === "video" || ytId) {
-        if (ytId) {
-          qObj.videoType = "youtube";
-          qObj.videoId = ytId;
-          qObj.videoUrl = String(f.videoUrl || `https://www.youtube.com/watch?v=${ytId}`).trim();
+      const rawVUrl = String(f.videoUrl || "").trim();
+      const hasDirectMp4 = Boolean(rawVUrl && !ytId);
+      if (tpl === "video" || ytId || hasDirectMp4) {
+        if (ytId || hasDirectMp4) {
+          qObj.videoType = ytId ? "youtube" : "mp4";
+          if (ytId) {
+            qObj.videoId = ytId;
+            qObj.videoUrl = String(rawVUrl || `https://www.youtube.com/watch?v=${ytId}`).trim();
+          } else {
+            qObj.videoUrl = rawVUrl;
+          }
           qObj.videoMode = f.videoMode === "scene-question" ? "scene-question" : "complete-scene";
           const st = Number(f.startTime);
-          const et = Number(f.endTime);
-          const rt = Number(f.revealEndTime);
+          const qetRaw = f.questionEndTime !== undefined && f.questionEndTime !== "" ? Number(f.questionEndTime) : NaN;
+          const etRaw = f.endTime !== undefined && f.endTime !== "" ? Number(f.endTime) : NaN;
+          const aetRaw =
+            f.answerEndTime !== undefined && f.answerEndTime !== ""
+              ? Number(f.answerEndTime)
+              : f.revealEndTime !== undefined && f.revealEndTime !== ""
+                ? Number(f.revealEndTime)
+                : NaN;
           if (Number.isFinite(st) && st >= 0) qObj.startTime = st;
-          if (Number.isFinite(et) && et > 0) qObj.endTime = et;
-          if (Number.isFinite(rt) && rt > 0) qObj.revealEndTime = rt;
+          const effectiveQEnd = Number.isFinite(qetRaw) && qetRaw > 0 ? qetRaw : Number.isFinite(etRaw) && etRaw > 0 ? etRaw : null;
+          if (effectiveQEnd !== null) {
+            qObj.questionEndTime = effectiveQEnd;
+            qObj.endTime = effectiveQEnd;
+          }
+          if (Number.isFinite(aetRaw) && aetRaw > 0 && (effectiveQEnd === null || aetRaw > effectiveQEnd)) {
+            qObj.answerEndTime = aetRaw;
+            qObj.revealEndTime = aetRaw;
+          }
         }
       }
 
@@ -1645,8 +1684,22 @@
           videoId: extractYouTubeId(item.videoId || item.videoUrl),
           videoMode: item.videoMode === "scene-question" ? "scene-question" : "complete-scene",
           startTime: Number.isFinite(Number(item.startTime)) ? Number(item.startTime) : 0,
+          questionEndTime:
+            item.questionEndTime !== undefined && item.questionEndTime !== null && item.questionEndTime !== "" && Number.isFinite(Number(item.questionEndTime))
+              ? Number(item.questionEndTime)
+              : item.stopBeforeAnswer !== undefined && item.stopBeforeAnswer !== null && item.stopBeforeAnswer !== "" && Number.isFinite(Number(item.stopBeforeAnswer))
+                ? Number(item.stopBeforeAnswer)
+                : Number.isFinite(Number(item.endTime))
+                  ? Number(item.endTime)
+                  : 15,
           endTime: Number.isFinite(Number(item.endTime)) ? Number(item.endTime) : 15,
-          revealEndTime: Number.isFinite(Number(item.revealEndTime)) ? Number(item.revealEndTime) : 25,
+          answerEndTime:
+            item.answerEndTime !== undefined && item.answerEndTime !== null && item.answerEndTime !== "" && Number.isFinite(Number(item.answerEndTime))
+              ? Number(item.answerEndTime)
+              : item.revealEndTime !== undefined && item.revealEndTime !== null && item.revealEndTime !== "" && Number.isFinite(Number(item.revealEndTime))
+                ? Number(item.revealEndTime)
+                : "",
+          revealEndTime: Number.isFinite(Number(item.revealEndTime)) ? Number(item.revealEndTime) : "",
           audioUrl: item.audioUrl || "",
           audioStart: Number.isFinite(Number(item.audioStart)) ? Number(item.audioStart) : 0,
           audioEnd: item.audioEnd !== undefined && item.audioEnd !== null ? String(item.audioEnd) : "",
@@ -2263,6 +2316,7 @@
         this.close();
         return;
       }
+      this._destroyVideoPreviews();
 
       const game = this._getActiveGame();
       const selectedCat = this._viewLevel === "category" ? this._getSelectedCategory() : null;
@@ -2360,6 +2414,63 @@
       `;
 
       this._bindEvents();
+      this._mountStudioVideoPreviews();
+    }
+
+    _mountStudioVideoPreviews() {
+      const playerMod = window.AlMaidanVideoScenePlayer;
+      if (!playerMod || !this._el) return;
+
+      // 1) معاينة الفيديو التفاعلية داخل محرّر الأسئلة لضبط «توقيت التوقف قبل الجواب» بدقة
+      const editorStage = this._el.querySelector("#aqs-video-preview-stage");
+      if (editorStage) {
+        const f = this._form || {};
+        const ytId = extractYouTubeId(f.videoId || f.videoUrl);
+        const rawUrl = String(f.videoUrl || "").trim();
+        if (ytId || rawUrl) {
+          const liveTimeEl = this._el.querySelector("#aqs-video-live-time");
+          this._videoPreviewCtrl = playerMod.mount(editorStage, {
+            videoType: ytId ? "youtube" : "mp4",
+            videoId: ytId,
+            videoUrl: rawUrl,
+            videoMode: f.videoMode === "scene-question" ? "scene-question" : "complete-scene",
+            startTime: Number(f.startTime) || 0,
+            questionEndTime: f.questionEndTime !== "" && f.questionEndTime !== undefined ? Number(f.questionEndTime) : Number(f.endTime) || null,
+            answerEndTime: f.answerEndTime !== "" && f.answerEndTime !== undefined ? Number(f.answerEndTime) : (f.revealEndTime !== "" ? Number(f.revealEndTime) : null),
+            isPreview: true,
+            freeScrubPreview: true,
+            maxReplays: Infinity,
+            autoplay: false,
+            muted: false,
+            onTimeUpdate: (info) => {
+              if (liveTimeEl && info && Number.isFinite(info.currentTime)) {
+                const secRounded = Math.round(info.currentTime * 10) / 10;
+                liveTimeEl.textContent = `⏱️ اللحظة الحالية: ${playerMod.formatPreciseSeconds ? playerMod.formatPreciseSeconds(info.currentTime) : playerMod.formatSeconds(info.currentTime)} (${secRounded} ث)`;
+              }
+            }
+          });
+        }
+      }
+
+      // 2) معاينة الفيديو داخل نافذة المعاينة الحية (Live Preview Modal) بنظام المرحلتين
+      const modalStage = this._el.querySelector("#aqs-modal-video-stage");
+      if (modalStage && this._previewModal && this._previewModal.q) {
+        const q = this._previewModal.q;
+        this._modalVideoPreviewCtrl = playerMod.mount(modalStage, {
+          ...q,
+          isPreview: false,
+          maxReplays: Infinity,
+          autoplay: false,
+          muted: false,
+          answerRevealed: Boolean(this._previewModal.showAnswer),
+          onRevealAnswerClick: () => {
+            if (this._previewModal) {
+              this._previewModal.showAnswer = true;
+              this._render();
+            }
+          }
+        });
+      }
     }
 
     /* =========================================================
@@ -3228,21 +3339,43 @@
         `;
       } else if (tpl === "video") {
         const ytId = extractYouTubeId(f.videoId || f.videoUrl);
-        const segStart = f.videoPreviewSegment === "reveal" ? Math.max(0, Number(f.endTime) || 0) : Math.max(0, Number(f.startTime) || 0);
-        const segEnd = f.videoPreviewSegment === "reveal" ? Math.max(segStart + 1, Number(f.revealEndTime) || segStart + 10) : Math.max(segStart + 1, Number(f.endTime) || segStart + 15);
+        const hasVideoSrc = Boolean(ytId || String(f.videoUrl || "").trim());
+        const qEndVal = f.questionEndTime !== undefined && f.questionEndTime !== "" ? f.questionEndTime : f.endTime;
+        const aEndVal = f.answerEndTime !== undefined && f.answerEndTime !== "" ? f.answerEndTime : f.revealEndTime;
         fieldsHtml = `
           <div class="aqs-panel">
-            <div class="aqs-panel-title"><span>🎬 مشهد فيديو يوتيوب</span>${ytId ? `<span class="aqs-badge aqs-badge-pub">✅ ${escapeHtml(ytId)}</span>` : ""}</div>
+            <div class="aqs-panel-title"><span>🎬 مشهد فيديو (نظام المرحلتين Zero-Leak)</span>${ytId ? `<span class="aqs-badge aqs-badge-pub">✅ يوتيوب: ${escapeHtml(ytId)}</span>` : hasVideoSrc ? `<span class="aqs-badge aqs-badge-pub">✅ ملف MP4</span>` : ""}</div>
             <div class="aqs-grid-2">
-              <div class="aqs-field"><label class="aqs-label">رابط يوتيوب أو المعرّف *</label><input type="text" class="aqs-input" data-form-field="videoUrl" value="${escapeHtml(f.videoUrl || f.videoId)}" /></div>
+              <div class="aqs-field"><label class="aqs-label">رابط الفيديو (يوتيوب أو MP4) *</label><input type="text" class="aqs-input" data-form-field="videoUrl" value="${escapeHtml(f.videoUrl || f.videoId)}" placeholder="https://youtube.com/watch?v=... أو رابط MP4" /></div>
               <div class="aqs-field"><label class="aqs-label">نمط المشهد</label><select class="aqs-select" data-form-field="videoMode"><option value="complete-scene"${f.videoMode === "complete-scene" ? " selected" : ""}>أكمل المشهد</option><option value="scene-question"${f.videoMode === "scene-question" ? " selected" : ""}>سؤال على المشهد</option></select></div>
             </div>
             <div class="aqs-grid-3">
-              <div class="aqs-field"><label class="aqs-label">startTime (ث)</label><input type="number" class="aqs-input" data-form-field="startTime" min="0" value="${escapeHtml(f.startTime)}" /></div>
-              <div class="aqs-field"><label class="aqs-label">endTime (ث)</label><input type="number" class="aqs-input" data-form-field="endTime" min="1" value="${escapeHtml(f.endTime)}" /></div>
-              <div class="aqs-field"><label class="aqs-label">revealEndTime (ث)</label><input type="number" class="aqs-input" data-form-field="revealEndTime" min="1" value="${escapeHtml(f.revealEndTime)}" /></div>
+              <div class="aqs-field"><label class="aqs-label">بداية المشهد — startTime (ث)</label><input type="number" class="aqs-input" data-form-field="startTime" min="0" step="0.5" value="${escapeHtml(f.startTime)}" /></div>
+              <div class="aqs-field">
+                <label class="aqs-label" for="aqs-question-end-time-input">🔒 توقيت التوقف قبل الجواب (بالثواني) *</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <input type="number" id="aqs-question-end-time-input" class="aqs-input" style="flex:1 1 90px;min-width:80px;" data-form-field="questionEndTime" min="0.5" step="0.5" value="${escapeHtml(qEndVal)}" placeholder="مثال: 14.5" />
+                  <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="set-question-end-now" title="تعيين نقطة التوقف من اللحظة الحالية في المعاينة">⏱️ تعيين من اللحظة الحالية</button>
+                </div>
+              </div>
+              <div class="aqs-field"><label class="aqs-label">نهاية مشهد الجواب — answerEndTime (ث، اختياري)</label><input type="number" class="aqs-input" data-form-field="answerEndTime" min="1" step="0.5" value="${escapeHtml(aEndVal)}" placeholder="اتركه فارغاً للتشغيل للنهاية" /></div>
             </div>
-            ${ytId ? `<div class="aqs-media-preview-box" style="margin-bottom:12px;"><iframe class="aqs-video-iframe" src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}?start=${Math.floor(segStart)}&end=${Math.floor(segEnd)}&rel=0" allowfullscreen></iframe></div>` : ""}
+            ${
+              hasVideoSrc
+                ? `<div class="aqs-media-preview-box" style="margin-bottom:12px;padding:10px;">
+                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                       <span id="aqs-video-live-time" class="aqs-badge aqs-badge-draft" style="font-variant-numeric:tabular-nums;">⏱️ اللحظة الحالية: 0:00.0 (0 ث)</span>
+                       <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                         <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="set-question-end-now">⏱️ تعيين من اللحظة الحالية</button>
+                         <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="test-video-lock">🔒 اختبار التوقف قبل الجواب</button>
+                         <button type="button" class="aqs-btn aqs-btn-xs" data-aqs-action="test-video-reveal">▶ معاينة مشهد الجواب</button>
+                       </div>
+                     </div>
+                     <div id="aqs-video-preview-stage" class="video-scene-stage"></div>
+                     <div id="aqs-video-stop-feedback" class="aqs-hint-note" style="margin-top:6px;">شغّل الفيديو أو اسحب الشريط للحظة التي تسبق كشف الإجابة مباشرة، ثم اضغط «تعيين من اللحظة الحالية».</div>
+                   </div>`
+                : ""
+            }
             <div class="aqs-grid-2">
               <div class="aqs-field"><label class="aqs-label">نص السؤال *</label><textarea class="aqs-textarea" data-form-field="question">${escapeHtml(f.question)}</textarea></div>
               <div class="aqs-field"><label class="aqs-label">الإجابة الصحيحة *</label><textarea class="aqs-textarea" data-form-field="answer">${escapeHtml(f.answer)}</textarea></div>
@@ -3395,11 +3528,22 @@
                   <div class="aqs-field"><label class="aqs-label">صورة الإجابة</label><div style="display:flex;gap:6px;"><input type="text" class="aqs-input" data-form-field="answerImage" value="${escapeHtml(f.answerImage)}" /><label class="aqs-btn aqs-btn-xs" style="cursor:pointer;">📤<input type="file" accept="image/*" hidden data-upload-target="answerImage" /></label></div></div>
                 </div>
                 <div class="aqs-grid-3">
-                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">رابط فيديو يوتيوب</label><input type="text" class="aqs-input" data-form-field="videoUrl" value="${escapeHtml(f.videoUrl || f.videoId)}" /></div>
-                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">البداية (ث)</label><input type="number" class="aqs-input" data-form-field="startTime" min="0" value="${escapeHtml(f.startTime)}" /></div>
-                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">النهاية (ث)</label><input type="number" class="aqs-input" data-form-field="endTime" min="1" value="${escapeHtml(f.endTime)}" /></div>
+                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">رابط فيديو (يوتيوب أو MP4)</label><input type="text" class="aqs-input" data-form-field="videoUrl" value="${escapeHtml(f.videoUrl || f.videoId)}" /></div>
+                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">البداية (ث)</label><input type="number" class="aqs-input" data-form-field="startTime" min="0" step="0.5" value="${escapeHtml(f.startTime)}" /></div>
+                  <div class="aqs-field" style="margin-bottom:0;"><label class="aqs-label">توقيت التوقف قبل الجواب (بالثواني)</label><input type="number" id="aqs-question-end-time-input" class="aqs-input" data-form-field="questionEndTime" min="0.5" step="0.5" value="${escapeHtml(f.questionEndTime !== undefined && f.questionEndTime !== "" ? f.questionEndTime : f.endTime)}" /></div>
                 </div>
-                ${ytId ? `<div style="margin-top:8px;"><span class="aqs-badge aqs-badge-pub">🎬 تم ربط يوتيوب (${escapeHtml(ytId)})</span></div>` : ""}`
+                ${
+                  ytId || String(f.videoUrl || "").trim()
+                    ? `<div style="margin-top:10px;">
+                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                           <span id="aqs-video-live-time" class="aqs-badge aqs-badge-pub">🎬 تم ربط الفيديو — ⏱️ 0:00.0</span>
+                           <button type="button" class="aqs-btn aqs-btn-gold aqs-btn-xs" data-aqs-action="set-question-end-now">⏱️ تعيين من اللحظة الحالية</button>
+                         </div>
+                         <div id="aqs-video-preview-stage" class="video-scene-stage"></div>
+                         <div id="aqs-video-stop-feedback" class="aqs-hint-note" style="margin-top:4px;"></div>
+                       </div>`
+                    : ""
+                }`
               : `<div class="aqs-hint-note">يمكنك إرفاق صورة أو مقطع فيديو يوتيوب داخل «${escapeHtml(cat ? cat.name : "")}».</div>`
           }
         </div>
@@ -3827,10 +3971,8 @@
       const ytId = extractYouTubeId(q.videoId || q.videoUrl);
 
       let mediaHtml = "";
-      if (ytId) {
-        const st = Number(q.startTime) || 0;
-        const et = pm.showAnswer && Number(q.revealEndTime) > Number(q.endTime || 0) ? Number(q.revealEndTime) : Number(q.endTime) || st + 15;
-        mediaHtml = `<div class="aqs-media-preview-box" style="margin-top:12px;"><iframe class="aqs-video-iframe" src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}?start=${Math.floor(st)}&end=${Math.floor(et)}&rel=0" allowfullscreen></iframe></div>`;
+      if (ytId || (vt === "video" && q.videoUrl)) {
+        mediaHtml = `<div id="aqs-modal-video-stage" class="video-scene-stage" style="margin-top:12px;"></div>`;
       } else if (q.audioUrl) {
         mediaHtml = `<div style="margin-top:12px;"><audio controls src="${escapeHtml(q.audioUrl)}" style="width:100%;"></audio></div>`;
       } else if (q.questionImage) {
@@ -4130,6 +4272,54 @@
           } else if (act === "confirm-move-q") {
             const sel = root.querySelector("#aqs-move-q-target");
             if (sel) this._confirmMoveQuestion(sel.value);
+          } else if (act === "set-question-end-now") {
+            if (!this._videoPreviewCtrl || typeof this._videoPreviewCtrl.getCurrentTime !== "function") {
+              this._setBanner("warn", "شغّل معاينة الفيديو أولاً لتعيين نقطة التوقف من اللحظة الحالية.");
+              this._render();
+              return;
+            }
+            const rawSec = Number(this._videoPreviewCtrl.getCurrentTime());
+            const roundedSec = Number.isFinite(rawSec) ? Math.max(0.5, Math.round(rawSec * 10) / 10) : 0;
+            this._form.questionEndTime = roundedSec;
+            this._form.endTime = roundedSec;
+            if (this._videoPreviewCtrl.config) {
+              this._videoPreviewCtrl.config.questionEndTime = roundedSec;
+              this._videoPreviewCtrl.config.endTime = roundedSec;
+              this._videoPreviewCtrl.config.hasRevealSegment = true;
+            }
+            const inp = root.querySelector("#aqs-question-end-time-input");
+            if (inp) inp.value = String(roundedSec);
+            const fb = root.querySelector("#aqs-video-stop-feedback");
+            if (fb) {
+              fb.textContent = `✅ تم تعيين «توقيت التوقف قبل الجواب» عند ${roundedSec} ثانية بنجاح — لا تنسَ حفظ السؤال.`;
+              fb.style.color = "#86efac";
+            }
+          } else if (act === "test-video-lock") {
+            if (this._videoPreviewCtrl) {
+              const qEnd = Number(this._form.questionEndTime || this._form.endTime);
+              const st = Number(this._form.startTime) || 0;
+              if (this._videoPreviewCtrl.config && Number.isFinite(qEnd) && qEnd > st) {
+                this._videoPreviewCtrl.config.startTime = st;
+                this._videoPreviewCtrl.config.questionEndTime = qEnd;
+                this._videoPreviewCtrl.config.endTime = qEnd;
+              }
+              this._videoPreviewCtrl.setAnswerRevealed(false);
+              this._videoPreviewCtrl.playMain({ isReplay: false, fromUserGesture: true });
+            }
+          } else if (act === "test-video-reveal") {
+            if (this._videoPreviewCtrl) {
+              const qEnd = Number(this._form.questionEndTime || this._form.endTime);
+              const aEnd = Number(this._form.answerEndTime || this._form.revealEndTime);
+              if (this._videoPreviewCtrl.config && Number.isFinite(qEnd) && qEnd > 0) {
+                this._videoPreviewCtrl.config.questionEndTime = qEnd;
+                this._videoPreviewCtrl.config.endTime = qEnd;
+                this._videoPreviewCtrl.config.answerEndTime = Number.isFinite(aEnd) && aEnd > qEnd ? aEnd : null;
+                this._videoPreviewCtrl.config.revealEndTime = this._videoPreviewCtrl.config.answerEndTime;
+                this._videoPreviewCtrl.config.hasRevealSegment = true;
+              }
+              this._videoPreviewCtrl.setAnswerRevealed(true);
+              this._videoPreviewCtrl.playReveal({ fromUserGesture: true });
+            }
           }
         });
       });
@@ -4327,6 +4517,12 @@
           if (key === "videoUrl") {
             const yt = extractYouTubeId(e.target.value);
             if (yt !== this._form.videoId) { this._form.videoId = yt; this._render(); return; }
+          }
+          if (key === "questionEndTime") {
+            this._form.endTime = e.target.value;
+          }
+          if (key === "answerEndTime") {
+            this._form.revealEndTime = e.target.value;
           }
           if (key === "answer" && this._template === "charades") {
             const p = this._el && this._el.querySelector("#aqs-charades-preview");

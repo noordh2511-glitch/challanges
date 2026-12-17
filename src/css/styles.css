@@ -27802,22 +27802,22 @@ iframe.vsp-yt-host,
   -webkit-backdrop-filter: blur(6px);
 }
 
-/* عند انتهاء المقطع: لا تغبيش فوق الفيديو — شريط/زر إعادة مدمج شبه شفاف في الأسفل فقط */
+/* طبقة التوقف الأنيقة عند انتهاء مقطع السؤال أو مشهد الإجابة (Zero-Leak Overlay) */
 .vsp-ended-overlay {
   position: absolute;
-  inset: auto 10px 10px 10px;
+  inset: 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
   text-align: center;
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.78) 0%, rgba(2, 6, 23, 0.9) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
 }
 
 .vsp-ended-pill {
@@ -27835,17 +27835,18 @@ iframe.vsp-yt-host,
 }
 
 .vsp-ended-overlay .vsp-ended-title {
-  font-size: 0.84rem;
+  font-size: clamp(0.88rem, 2.4vw, 1.08rem);
   font-weight: 800;
   color: #fde68a;
+  line-height: 1.4;
 }
 
 .vsp-ended-overlay .vsp-replay-hint {
   pointer-events: none;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: rgba(2, 6, 23, 0.72);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #e2e8f0;
 }
 
@@ -27873,16 +27874,19 @@ iframe.vsp-yt-host,
 
 .vsp-ended-card,
 .vsp-error-card {
-  max-width: 440px;
+  pointer-events: auto;
+  max-width: min(440px, 100%);
   width: 100%;
-  padding: 18px 20px;
+  padding: 14px 16px;
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.6);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  box-sizing: border-box;
 }
 
 .vsp-error-card {
@@ -27892,13 +27896,13 @@ iframe.vsp-yt-host,
 
 .vsp-ended-icon,
 .vsp-error-icon {
-  font-size: 2rem;
+  font-size: 1.65rem;
   line-height: 1;
 }
 
 .vsp-ended-title,
 .vsp-error-title {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 800;
   color: #f8fafc;
 }
@@ -27917,6 +27921,7 @@ iframe.vsp-yt-host,
   justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .vsp-replay-hint {
@@ -27928,33 +27933,71 @@ iframe.vsp-yt-host,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 10px 12px;
   background: rgba(15, 23, 42, 0.95);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   flex-wrap: wrap;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .vsp-progress-wrap {
-  flex: 1 1 200px;
+  flex: 1 1 180px;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .vsp-progress-track {
+  position: relative;
   flex: 1;
-  height: 7px;
+  min-width: 60px;
+  height: 8px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.22);
-  overflow: hidden;
+  background: rgba(148, 163, 184, 0.24);
+  overflow: visible;
+  direction: ltr;
+  touch-action: none;
+}
+
+.vsp-progress-track.is-seekable {
+  cursor: pointer;
+}
+
+.vsp-progress-track:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
 }
 
 .vsp-progress-fill {
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #06b6d4, #f59e0b);
-  transition: width 0.1s linear;
+  transition: width 0.08s linear;
+  pointer-events: none;
+}
+
+.vsp-progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fde68a;
+  border: 2px solid #0f172a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.vsp-progress-track.is-seekable:hover .vsp-progress-thumb,
+.vsp-progress-track.is-seekable:focus-visible .vsp-progress-thumb,
+.vsp-progress-track.is-seekable:active .vsp-progress-thumb {
+  opacity: 1;
 }
 
 .vsp-time-readout {
@@ -27971,6 +28014,27 @@ iframe.vsp-yt-host,
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .vsp-ended-overlay {
+    padding: 8px;
+  }
+  .vsp-ended-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .vsp-ended-icon {
+    font-size: 1.3rem;
+  }
+  .vsp-ended-overlay .vsp-ended-title {
+    font-size: 0.86rem;
+  }
+  .vsp-control-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
 }
 
 .video-reveal-action-wrap {

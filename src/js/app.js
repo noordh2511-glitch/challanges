@@ -3155,7 +3155,10 @@
           if (q.videoId) item.videoId = String(q.videoId).trim();
           if (q.videoMode) item.videoMode = String(q.videoMode).trim().toLowerCase();
           if (q.startTime !== undefined && q.startTime !== null && q.startTime !== "" && Number.isFinite(Number(q.startTime))) item.startTime = Number(q.startTime);
+          if (q.questionEndTime !== undefined && q.questionEndTime !== null && q.questionEndTime !== "" && Number.isFinite(Number(q.questionEndTime))) item.questionEndTime = Number(q.questionEndTime);
+          if (q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null && q.stopBeforeAnswer !== "" && Number.isFinite(Number(q.stopBeforeAnswer))) item.stopBeforeAnswer = Number(q.stopBeforeAnswer);
           if (q.endTime !== undefined && q.endTime !== null && q.endTime !== "" && Number.isFinite(Number(q.endTime))) item.endTime = Number(q.endTime);
+          if (q.answerEndTime !== undefined && q.answerEndTime !== null && q.answerEndTime !== "" && Number.isFinite(Number(q.answerEndTime))) item.answerEndTime = Number(q.answerEndTime);
           if (q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "" && Number.isFinite(Number(q.revealEndTime))) item.revealEndTime = Number(q.revealEndTime);
         }
         return item;
@@ -3231,7 +3234,7 @@
     } else if (baseClues.length > 0) {
       merged.clues = baseClues;
     }
-    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "endTime", "revealEndTime", "cluePenalty"];
+    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "questionEndTime", "stopBeforeAnswer", "endTime", "answerEndTime", "revealEndTime", "cluePenalty"];
     optionalNumericFields.forEach((f) => {
       if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
         const n = Number(ov[f]);
@@ -10423,7 +10426,9 @@
               videoId: vc.videoId || null,
               videoMode: vc.videoMode,
               startTime: Number(vc.startTime) || 0,
+              questionEndTime: vc.questionEndTime !== null && vc.questionEndTime !== undefined ? Number(vc.questionEndTime) : null,
               endTime: vc.endTime !== null && vc.endTime !== undefined ? Number(vc.endTime) : null,
+              answerEndTime: allowAnswer && vc.answerEndTime !== null && vc.answerEndTime !== undefined ? Number(vc.answerEndTime) : null,
               revealEndTime: allowAnswer && vc.revealEndTime !== null && vc.revealEndTime !== undefined ? Number(vc.revealEndTime) : null,
               hasRevealSegment: Boolean(allowAnswer && vc.hasRevealSegment),
               videoAction: state.videoScene && state.videoScene.lastAction ? { ...state.videoScene.lastAction } : null
@@ -10514,7 +10519,9 @@
       videoId: resolvedVideoScene ? resolvedVideoScene.videoId : null,
       videoMode: resolvedVideoScene ? resolvedVideoScene.videoMode : null,
       startTime: resolvedVideoScene ? resolvedVideoScene.startTime : null,
+      questionEndTime: resolvedVideoScene ? resolvedVideoScene.questionEndTime : null,
       endTime: resolvedVideoScene ? resolvedVideoScene.endTime : null,
+      answerEndTime: resolvedVideoScene ? resolvedVideoScene.answerEndTime : null,
       revealEndTime: resolvedVideoScene ? resolvedVideoScene.revealEndTime : null,
       videoAction: resolvedVideoScene ? resolvedVideoScene.videoAction : null,
       blurLevel: cq.blurLevel !== undefined ? cq.blurLevel : null,

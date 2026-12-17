@@ -200,7 +200,10 @@
       videoId: String(q.videoId || "").trim(),
       videoMode: String(q.videoMode || "").trim().toLowerCase(),
       startTime: q.startTime !== undefined && q.startTime !== null && q.startTime !== "" ? Number(q.startTime) : null,
+      questionEndTime: q.questionEndTime !== undefined && q.questionEndTime !== null && q.questionEndTime !== "" ? Number(q.questionEndTime) : null,
+      stopBeforeAnswer: q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null && q.stopBeforeAnswer !== "" ? Number(q.stopBeforeAnswer) : null,
       endTime: q.endTime !== undefined && q.endTime !== null && q.endTime !== "" ? Number(q.endTime) : null,
+      answerEndTime: q.answerEndTime !== undefined && q.answerEndTime !== null && q.answerEndTime !== "" ? Number(q.answerEndTime) : null,
       revealEndTime: q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "" ? Number(q.revealEndTime) : null
     };
     return JSON.stringify(norm);
@@ -272,7 +275,10 @@
         if (q.videoId) qOut.videoId = q.videoId;
         if (q.videoMode) qOut.videoMode = q.videoMode;
         if (q.startTime !== undefined && q.startTime !== null && q.startTime !== "") qOut.startTime = Number(q.startTime);
+        if (q.questionEndTime !== undefined && q.questionEndTime !== null && q.questionEndTime !== "") qOut.questionEndTime = Number(q.questionEndTime);
+        if (q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null && q.stopBeforeAnswer !== "") qOut.stopBeforeAnswer = Number(q.stopBeforeAnswer);
         if (q.endTime !== undefined && q.endTime !== null && q.endTime !== "") qOut.endTime = Number(q.endTime);
+        if (q.answerEndTime !== undefined && q.answerEndTime !== null && q.answerEndTime !== "") qOut.answerEndTime = Number(q.answerEndTime);
         if (q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "") qOut.revealEndTime = Number(q.revealEndTime);
         return qOut;
       });

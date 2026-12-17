@@ -44,7 +44,10 @@
     "videoId",
     "videoMode",
     "startTime",
+    "questionEndTime",
+    "stopBeforeAnswer",
     "endTime",
+    "answerEndTime",
     "revealEndTime"
   ];
 
@@ -549,7 +552,10 @@
         videoId: undefined,
         videoMode: undefined,
         startTime: undefined,
+        questionEndTime: undefined,
+        stopBeforeAnswer: undefined,
         endTime: undefined,
+        answerEndTime: undefined,
         revealEndTime: undefined
       };
 
@@ -745,7 +751,10 @@
     let videoId;
     let videoMode;
     let startTime;
+    let questionEndTime;
+    let stopBeforeAnswer;
     let endTime;
+    let answerEndTime;
     let revealEndTime;
     if (visualType === "video") {
       const rawVUrl = getCellRaw(rawRow, "videoUrl");
@@ -781,6 +790,25 @@
         startTime = 0;
       }
 
+      const rawQEnd = getCellRaw(rawRow, "questionEndTime");
+      if (hasNonEmptyRawValue(rawQEnd)) {
+        const qeRes = sanitizeBoundedNumber(rawQEnd, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (qeRes.wasInvalid) cleanedFields.push("questionEndTime");
+        if (qeRes.value > (startTime || 0)) {
+          questionEndTime = qeRes.value;
+        }
+      }
+
+      const rawStopBefore = getCellRaw(rawRow, "stopBeforeAnswer");
+      if (hasNonEmptyRawValue(rawStopBefore)) {
+        const sbRes = sanitizeBoundedNumber(rawStopBefore, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (sbRes.wasInvalid) cleanedFields.push("stopBeforeAnswer");
+        if (sbRes.value > (startTime || 0)) {
+          stopBeforeAnswer = sbRes.value;
+          if (questionEndTime === undefined) questionEndTime = sbRes.value;
+        }
+      }
+
       const rawEndT = getCellRaw(rawRow, "endTime");
       if (hasNonEmptyRawValue(rawEndT)) {
         const endRes = sanitizeBoundedNumber(rawEndT, { min: 0, max: 36000, fallback: 0, integer: false });
@@ -790,11 +818,21 @@
         }
       }
 
+      const effectiveStop = questionEndTime !== undefined ? questionEndTime : (endTime || startTime || 0);
+      const rawAnsEnd = getCellRaw(rawRow, "answerEndTime");
+      if (hasNonEmptyRawValue(rawAnsEnd)) {
+        const ansRes = sanitizeBoundedNumber(rawAnsEnd, { min: 0, max: 36000, fallback: 0, integer: false });
+        if (ansRes.wasInvalid) cleanedFields.push("answerEndTime");
+        if (ansRes.value > effectiveStop) {
+          answerEndTime = ansRes.value;
+        }
+      }
+
       const rawRevEnd = getCellRaw(rawRow, "revealEndTime");
       if (hasNonEmptyRawValue(rawRevEnd)) {
         const revRes = sanitizeBoundedNumber(rawRevEnd, { min: 0, max: 36000, fallback: 0, integer: false });
         if (revRes.wasInvalid) cleanedFields.push("revealEndTime");
-        if (revRes.value > (endTime || startTime || 0)) {
+        if (revRes.value > effectiveStop) {
           revealEndTime = revRes.value;
         }
       }
@@ -845,7 +883,10 @@
       videoId,
       videoMode,
       startTime,
+      questionEndTime,
+      stopBeforeAnswer,
       endTime,
+      answerEndTime,
       revealEndTime
     };
 

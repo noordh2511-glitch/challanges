@@ -252,12 +252,14 @@
         cleanQ.explanationText = allowAnswer && qv.explanationText ? String(qv.explanationText) : null;
         cleanQ.answerImage = allowAnswer && qv.answerImage ? String(qv.answerImage) : null;
 
-        // حماية revealEndTime للفيديو حتى لحظة كشف الإجابة فقط
+        // حماية answerEndTime و revealEndTime للفيديو حتى لحظة كشف الإجابة فقط
         if (!allowAnswer) {
           cleanQ.revealEndTime = null;
+          cleanQ.answerEndTime = null;
           if (cleanQ.videoScene && typeof cleanQ.videoScene === "object") {
             cleanQ.videoScene = {
               ...cleanQ.videoScene,
+              answerEndTime: null,
               revealEndTime: null,
               hasRevealSegment: false
             };

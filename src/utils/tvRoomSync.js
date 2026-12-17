@@ -888,7 +888,17 @@
       videoId: String((q && q.videoId) || "").trim() || null,
       videoMode: String((q && q.videoMode) || "").trim().toLowerCase() || null,
       startTime: Number.isFinite(Number(q && q.startTime)) ? Number(q.startTime) : null,
+      questionEndTime:
+        q && (q.questionEndTime !== undefined || q.stopBeforeAnswer !== undefined) &&
+        Number.isFinite(Number(q.questionEndTime !== undefined ? q.questionEndTime : q.stopBeforeAnswer))
+          ? Number(q.questionEndTime !== undefined ? q.questionEndTime : q.stopBeforeAnswer)
+          : null,
       endTime: Number.isFinite(Number(q && q.endTime)) ? Number(q.endTime) : null,
+      answerEndTime:
+        q && (q.answerEndTime !== undefined || q.revealEndTime !== undefined) &&
+        Number.isFinite(Number(q.answerEndTime !== undefined ? q.answerEndTime : q.revealEndTime))
+          ? Number(q.answerEndTime !== undefined ? q.answerEndTime : q.revealEndTime)
+          : null,
       revealEndTime: Number.isFinite(Number(q && q.revealEndTime)) ? Number(q.revealEndTime) : null,
       clues: Array.isArray(q && q.clues) && q.clues.length > 0 ? q.clues.slice(0, 6) : null
     };

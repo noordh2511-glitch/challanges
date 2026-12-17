@@ -1594,7 +1594,10 @@
     if (q.videoId) outQ.videoId = q.videoId;
     if (q.videoMode) outQ.videoMode = q.videoMode;
     if (q.startTime !== undefined && q.startTime !== null) outQ.startTime = Number(q.startTime);
+    if (q.questionEndTime !== undefined && q.questionEndTime !== null) outQ.questionEndTime = Number(q.questionEndTime);
+    if (q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null) outQ.stopBeforeAnswer = Number(q.stopBeforeAnswer);
     if (q.endTime !== undefined && q.endTime !== null) outQ.endTime = Number(q.endTime);
+    if (q.answerEndTime !== undefined && q.answerEndTime !== null) outQ.answerEndTime = Number(q.answerEndTime);
     if (q.revealEndTime !== undefined && q.revealEndTime !== null) outQ.revealEndTime = Number(q.revealEndTime);
     if (q.audioUrl) outQ.audioUrl = q.audioUrl;
     if (q.audioStart !== undefined && q.audioStart !== null) outQ.audioStart = Number(q.audioStart);

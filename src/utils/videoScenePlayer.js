@@ -1,13 +1,18 @@
 /**
- * محرك مشغّل مشاهد الفيديو التفاعلي لمنصة «تعليلة / ميدان» (AlMaidanVideoScenePlayer)
+ * محرك مشغّل مشاهد الفيديو التفاعلي بنظام المرحلتين (Zero-Leak Video Player) لمنصة «تعليلة / ميدان»
+ * (AlMaidanVideoScenePlayer)
  * - يدعم مصدرين بسلاسة:
- *   1) videoType: "mp4"     -> عنصر <video playsinline> بدون أدوات تحميل أو شريط تقدم أصلي، مع قص دقيق عبر currentTime و timeupdate
- *   2) videoType: "youtube" -> YouTube IFrame Player API مع إخفاء العنوان والاقتراحات وطبقة شفافة تمنع النقر وكشف الإجابة
- * - يدعم وضعي اللعب:
- *   • complete-scene (🎬 أكمل المشهد) مع زر «تشغيل تكملة المشهد» من endTime إلى revealEndTime
- *   • scene-question (🎥 سؤال على المشهد)
- * - يدعم: حد أقصى لمحاولات الإعادة (افتراضياً محاولتان)، كتم/تشغيل الصوت، حماية Autoplay،
- *   ومعالجة أخطاء التحميل/التضمين (بما فيها YouTube Error 101/150) مع زر «تبديل السؤال مجاناً».
+ *   1) videoType: "mp4"     -> عنصر <video playsinline> مع قص وقفل دقيق عبر timeupdate و seeking وحماية MediaSession
+ *   2) videoType: "youtube" -> YouTube IFrame Player API مع قص الحواف ومنع النقر ومراقبة فائقة الدقة + حد أمان end
+ * - نظام المرحلتين لمنع حرق الإجابة (Zero-Leak):
+ *   • المرحلة 1 (قبل «إظهار الإجابة»):
+ *     - يقرأ questionEndTime (أو stopBeforeAnswer؛ وإن غابا يستخدم endTime مؤقتاً).
+ *     - يوقف الفيديو فوراً (pause) عند questionEndTime ويمنع أي سحب (Seek) لما بعده (clamp تلقائي).
+ *     - يُظهر في شريط التقدم مدة مقطع السؤال فقط (questionEndTime - startTime) دون كشف طول الملف الكامل.
+ *     - يُظهر طبقة أنيقة فوق الفيديو: «انتهى مقطع السؤال — ما إجابتك؟» مع زر «إعادة المشهد».
+ *   • المرحلة 2 (بعد «إظهار الإجابة»):
+ *     - ينفك القفل ويظهر زر «شاهد الجواب بالمشهد ▶» لتشغيل المشهد من questionEndTime حتى answerEndTime
+ *       (أو revealEndTime أو نهاية الفيديو).
  */
 (function () {
   "use strict";
@@ -55,6 +60,21 @@
     return `${m}:${String(r).padStart(2, "0")}`;
   }
 
+  function formatPreciseSeconds(sec) {
+    const num = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(num / 60);
+    const r = num - m * 60;
+    const whole = Math.floor(r);
+    const tenth = Math.floor((r - whole) * 10);
+    return `${m}:${String(whole).padStart(2, "0")}.${tenth}`;
+  }
+
+  function parseOptionalFiniteNumber(raw) {
+    if (raw === undefined || raw === null || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
   function resolveVideoConfig(q) {
     const src = q && typeof q === "object" ? q : {};
     const rawUrl = String(src.videoUrl || "").trim();
@@ -72,31 +92,43 @@
         ? "complete-scene"
         : "scene-question";
 
-    const parsedStart = Number(src.startTime);
-    const startTime = Number.isFinite(parsedStart) && parsedStart >= 0 ? parsedStart : 0;
+    const parsedStart = parseOptionalFiniteNumber(src.startTime);
+    const startTime = parsedStart !== null && parsedStart >= 0 ? parsedStart : 0;
 
-    const parsedEnd = Number(src.endTime);
-    const endTime =
-      src.endTime !== undefined &&
-      src.endTime !== null &&
-      src.endTime !== "" &&
-      Number.isFinite(parsedEnd) &&
-      parsedEnd > startTime
-        ? parsedEnd
-        : null;
+    // أولوية نقطة التوقف قبل الجواب: questionEndTime -> stopBeforeAnswer -> endTime (مؤقتاً)
+    const rawQuestionEnd = parseOptionalFiniteNumber(src.questionEndTime);
+    const rawStopBefore = parseOptionalFiniteNumber(src.stopBeforeAnswer);
+    const rawLegacyEnd = parseOptionalFiniteNumber(src.endTime);
 
-    const parsedRev = Number(src.revealEndTime);
-    const revealEndTime =
-      src.revealEndTime !== undefined &&
-      src.revealEndTime !== null &&
-      src.revealEndTime !== "" &&
-      Number.isFinite(parsedRev) &&
-      endTime !== null &&
-      parsedRev > endTime
-        ? parsedRev
-        : null;
+    const explicitQuestionEnd =
+      rawQuestionEnd !== null && rawQuestionEnd > startTime
+        ? rawQuestionEnd
+        : rawStopBefore !== null && rawStopBefore > startTime
+          ? rawStopBefore
+          : null;
 
-    const hasRevealSegment = Boolean(videoMode === "complete-scene" && endTime !== null && revealEndTime !== null);
+    const legacyEnd = rawLegacyEnd !== null && rawLegacyEnd > startTime ? rawLegacyEnd : null;
+    const questionEndTime = explicitQuestionEnd !== null ? explicitQuestionEnd : legacyEnd;
+    const endTime = questionEndTime;
+
+    // نهاية مقطع الجواب بعد فك القفل:
+    // answerEndTime -> revealEndTime -> (endTime إن كان أكبر من questionEndTime الصريح) -> null (نهاية الفيديو)
+    const rawAnswerEnd = parseOptionalFiniteNumber(src.answerEndTime);
+    const rawRevealEnd = parseOptionalFiniteNumber(src.revealEndTime);
+    let answerEndTime = null;
+    if (questionEndTime !== null) {
+      if (rawAnswerEnd !== null && rawAnswerEnd > questionEndTime) {
+        answerEndTime = rawAnswerEnd;
+      } else if (rawRevealEnd !== null && rawRevealEnd > questionEndTime) {
+        answerEndTime = rawRevealEnd;
+      } else if (explicitQuestionEnd !== null && legacyEnd !== null && legacyEnd > explicitQuestionEnd) {
+        answerEndTime = legacyEnd;
+      }
+    }
+    const revealEndTime = answerEndTime;
+
+    // نظام المرحلتين فعّال دائماً عند وجود نقطة توقف قبل الجواب (حتى لأسئلة scene-question أو بدون answerEndTime)
+    const hasRevealSegment = questionEndTime !== null;
 
     return {
       videoType,
@@ -104,8 +136,12 @@
       videoId: extractedId,
       videoMode,
       startTime,
+      questionEndTime,
+      stopBeforeAnswer: questionEndTime,
       endTime,
+      answerEndTime,
       revealEndTime,
+      hasExplicitQuestionEnd: explicitQuestionEnd !== null,
       hasRevealSegment,
       badgeIcon: videoMode === "complete-scene" ? "🎬" : "🎥",
       badgeLabel: videoMode === "complete-scene" ? "أكمل المشهد" : "سؤال على المشهد"
@@ -177,7 +213,6 @@
         };
         document.head.appendChild(tag);
       } else {
-        // تحقق دوري إن كان السكربت محمّلاً مسبقاً
         const poll = setInterval(() => {
           if (window.YT && typeof window.YT.Player === "function") {
             clearInterval(poll);
@@ -212,7 +247,7 @@
   }
 
   /**
-   * تركيب مشغّل فيديو مشهدي داخل أي حاوية (شاشة اللعب / شاشة TV / معاينة القص في لوحة الإدارة)
+   * تركيب مشغّل فيديو مشهدي داخل أي حاوية (شاشة اللعب / شاشة TV / استوديو الأسئلة)
    */
   function mount(containerEl, options = {}) {
     if (!containerEl) return null;
@@ -225,6 +260,7 @@
           ? Math.max(0, Number(options.maxReplays))
           : DEFAULT_MAX_REPLAYS;
     const isPreview = Boolean(options.isPreview);
+    const freeScrubPreview = Boolean(options.freeScrubPreview);
     const isTvMode = Boolean(options.isTvMode);
     const hideOverlayModeBadge = options.showOverlayModeBadge !== true;
     const hasRevealAnswerAction = !isTvMode && typeof options.onRevealAnswerClick === "function";
@@ -233,17 +269,18 @@
     const state = {
       destroyed: false,
       status: "loading", // "loading" | "awaiting-play" | "playing" | "paused" | "ended" | "error"
-      segment: "main", // "main" | "reveal"
+      segment: "main", // "main" | "reveal" | "free"
       muted: Boolean(options.muted),
       replaysUsed: 0,
       hasEndedOnce: false,
       answerRevealed: Boolean(options.answerRevealed),
       hasError: false,
       errorMessage: "",
-      currentTime: cfg.startTime,
+      currentTime: freeScrubPreview ? cfg.startTime : cfg.startTime,
       duration: 0,
-      activeStart: cfg.startTime,
-      activeEnd: cfg.endTime
+      activeStart: freeScrubPreview ? 0 : cfg.startTime,
+      activeEnd: freeScrubPreview ? null : cfg.questionEndTime,
+      freeModeActive: freeScrubPreview
     };
 
     const uid = `vsp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -263,7 +300,7 @@
                    </span>`
                 : ""
             }
-            <span class="vsp-segment-badge" id="${uid}-seg-badge" hidden>🎬 تكملة المشهد</span>
+            <span class="vsp-segment-badge" id="${uid}-seg-badge" hidden>🎬 مشهد الإجابة</span>
           </div>
 
           <div class="vsp-loading-overlay" id="${uid}-loading" aria-live="polite">
@@ -279,15 +316,18 @@
 
           <div class="vsp-ended-overlay" id="${uid}-ended-overlay" hidden>
             <div class="vsp-ended-card">
-              <div class="vsp-ended-icon" aria-hidden="true">${cfg.videoMode === "complete-scene" ? "🎬" : "🎥"}</div>
+              <div class="vsp-ended-icon" aria-hidden="true">🎬</div>
               <span class="vsp-ended-title" id="${uid}-ended-title">
-                ${cfg.videoMode === "complete-scene" ? "توقّف المشهد — ما التكملة؟" : "انتهى المقطع"}
+                انتهى مقطع السؤال — ما إجابتك؟
               </span>
               ${
                 !isTvMode
                   ? `<div class="vsp-ended-actions">
                        <button type="button" class="btn btn-amber btn-sm vsp-replay-btn" id="${uid}-btn-replay">
-                         🔄 إعادة تشغيل المقطع
+                         🔄 إعادة المشهد
+                       </button>
+                       <button type="button" class="btn btn-primary btn-sm vsp-watch-answer-btn" id="${uid}-btn-watch-answer" hidden>
+                         شاهد الجواب بالمشهد ▶
                        </button>
                        ${
                          hasRevealAnswerAction
@@ -329,8 +369,9 @@
 
         <div class="vsp-control-bar" id="${uid}-bar">
           <div class="vsp-progress-wrap">
-            <div class="vsp-progress-track">
+            <div class="vsp-progress-track${!isTvMode ? " is-seekable" : ""}" id="${uid}-prog-track" role="slider" tabindex="${isTvMode ? "-1" : "0"}" aria-label="شريط تقدم مقطع الفيديو" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="vsp-progress-fill" id="${uid}-prog-fill" style="width:0%"></div>
+              <div class="vsp-progress-thumb" id="${uid}-prog-thumb" style="left:0%"></div>
             </div>
             <span class="vsp-time-readout" id="${uid}-time">0:00 / 0:00</span>
           </div>
@@ -338,20 +379,30 @@
             !isTvMode
               ? `<div class="vsp-bar-actions">
                    <button type="button" class="btn btn-primary btn-xxs vsp-bar-play-btn" id="${uid}-btn-bar-play" hidden>
-                     ▶ تشغيل المشهد
+                     ▶ تشغيل
                    </button>
+                   ${
+                     freeScrubPreview
+                       ? `<button type="button" class="btn btn-secondary btn-xxs vsp-bar-pause-btn" id="${uid}-btn-bar-pause" hidden>
+                            ⏸ إيقاف مؤقت
+                          </button>`
+                       : ""
+                   }
                    <button type="button" class="btn btn-amber btn-xxs vsp-bar-replay-btn" id="${uid}-btn-bar-replay" hidden>
                      🔄 إعادة المشهد
+                   </button>
+                   <button type="button" class="btn btn-primary btn-xxs vsp-bar-watch-answer-btn" id="${uid}-btn-bar-watch-answer" hidden>
+                     شاهد الجواب بالمشهد ▶
                    </button>
                    <button type="button" class="btn btn-ghost btn-xxs" id="${uid}-btn-mute" title="كتم أو تشغيل الصوت">
                      ${state.muted ? "🔇 صامت" : "🔊 الصوت"}
                    </button>
                    ${
                      isPreview
-                       ? `<button type="button" class="btn btn-secondary btn-xxs" id="${uid}-btn-prev-main">✂️ معاينة المشهد</button>
+                       ? `<button type="button" class="btn btn-secondary btn-xxs" id="${uid}-btn-prev-main">✂️ معاينة السؤال</button>
                           ${
                             cfg.hasRevealSegment
-                              ? `<button type="button" class="btn btn-amber btn-xxs" id="${uid}-btn-prev-rev">🎬 معاينة التكملة</button>`
+                              ? `<button type="button" class="btn btn-amber btn-xxs" id="${uid}-btn-prev-rev">🎬 معاينة الجواب</button>`
                               : ""
                           }`
                        : ""
@@ -376,16 +427,21 @@
       endedOverlay: $("ended-overlay"),
       endedTitle: $("ended-title"),
       btnReplay: $("btn-replay"),
+      btnWatchAnswer: $("btn-watch-answer"),
       btnRevealAnswer: $("btn-reveal-answer"),
       btnBarPlay: $("btn-bar-play"),
+      btnBarPause: $("btn-bar-pause"),
       btnBarReplay: $("btn-bar-replay"),
+      btnBarWatchAnswer: $("btn-bar-watch-answer"),
       btnMuteEnded: $("btn-mute-ended"),
       replayHint: $("replay-hint"),
       errorOverlay: $("error-overlay"),
       errorDesc: $("error-desc"),
       btnRetry: $("btn-retry"),
       btnFreeSwap: $("btn-free-swap"),
+      progTrack: $("prog-track"),
       progFill: $("prog-fill"),
+      progThumb: $("prog-thumb"),
       timeReadout: $("time"),
       btnMute: $("btn-mute"),
       btnPrevMain: $("btn-prev-main"),
@@ -397,20 +453,103 @@
     let ytReady = false;
     let ytFallbackMode = false;
     let ytFallbackStartMs = 0;
+    let ytHasNativeEndCap = false;
     let pollIntervalId = null;
     let ytAutoplayCheckId = null;
     let ytGestureFallbackId = null;
     let ytInitTimeoutId = null;
     let mediaSessionRefreshId = null;
+    let isPointerScrubbing = false;
+
+    function isQuestionLocked() {
+      return (
+        !state.freeModeActive &&
+        !state.answerRevealed &&
+        state.segment === "main" &&
+        cfg.questionEndTime !== null
+      );
+    }
+
+    function getActiveClipBounds() {
+      if (state.freeModeActive) {
+        const end = state.duration > 0 ? state.duration : null;
+        return { start: 0, end };
+      }
+      const start = Number(state.activeStart) || 0;
+      if (isQuestionLocked()) {
+        return { start, end: cfg.questionEndTime };
+      }
+      const end =
+        state.activeEnd !== null && Number.isFinite(state.activeEnd)
+          ? state.activeEnd
+          : state.duration > start
+            ? state.duration
+            : null;
+      return { start, end };
+    }
+
+    function clampTimeToActiveBounds(sec) {
+      const raw = Number(sec);
+      const { start, end } = getActiveClipBounds();
+      if (!Number.isFinite(raw)) return start;
+      let clamped = Math.max(start, raw);
+      if (end !== null && Number.isFinite(end)) {
+        clamped = Math.min(end, clamped);
+      }
+      return clamped;
+    }
+
+    function readRawEngineTime() {
+      if (cfg.videoType === "mp4" && videoEl) {
+        const cur = Number(videoEl.currentTime);
+        return Number.isFinite(cur) ? cur : state.currentTime;
+      }
+      if (cfg.videoType === "youtube") {
+        if (ytFallbackMode) {
+          return state.activeStart + Math.max(0, (Date.now() - ytFallbackStartMs) / 1000);
+        }
+        if (ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") {
+          try {
+            const cur = Number(ytPlayer.getCurrentTime());
+            if (Number.isFinite(cur)) return cur;
+          } catch (_e) {}
+        }
+      }
+      return state.currentTime;
+    }
 
     function applyNeutralMediaSessionMetadata() {
       try {
-        if (typeof navigator !== "undefined" && navigator.mediaSession && typeof window.MediaMetadata === "function") {
-          navigator.mediaSession.metadata = new window.MediaMetadata({
-            title: "مشهد سؤال — تعليلة",
-            artist: "التحدي الثقافي",
-            album: "تعليلة"
-          });
+        if (typeof navigator !== "undefined" && navigator.mediaSession) {
+          if (typeof window.MediaMetadata === "function") {
+            navigator.mediaSession.metadata = new window.MediaMetadata({
+              title: "مشهد سؤال — تعليلة",
+              artist: "التحدي الثقافي",
+              album: "تعليلة"
+            });
+          }
+          // منع تجاوز نقطة التوقف عبر أزرار التحكم بالوسائط في النظام
+          if (typeof navigator.mediaSession.setActionHandler === "function") {
+            const guardedSeek = (details) => {
+              if (state.destroyed) return;
+              const target =
+                details && Number.isFinite(Number(details.seekTime))
+                  ? Number(details.seekTime)
+                  : readRawEngineTime();
+              seekTo(target);
+            };
+            const guardedForward = (details) => {
+              if (state.destroyed) return;
+              const offset = details && Number.isFinite(Number(details.seekOffset)) ? Number(details.seekOffset) : 5;
+              seekTo(readRawEngineTime() + offset);
+            };
+            try {
+              navigator.mediaSession.setActionHandler("seekto", guardedSeek);
+            } catch (_e) {}
+            try {
+              navigator.mediaSession.setActionHandler("seekforward", guardedForward);
+            } catch (_e) {}
+          }
         }
       } catch (_e) {}
     }
@@ -531,18 +670,30 @@
       }
     }
 
+    function canWatchAnswerScene() {
+      return Boolean(!isTvMode && state.answerRevealed && cfg.hasRevealSegment && !state.freeModeActive);
+    }
+
     function updateReplayUI() {
       if (isTvMode) return;
       const left = maxReplays === Infinity ? Infinity : Math.max(0, maxReplays - state.replaysUsed);
       const replayLabel =
         maxReplays === Infinity
-          ? "🔄 إعادة تشغيل المقطع"
+          ? "🔄 إعادة المشهد"
           : left > 0
-            ? `🔄 إعادة تشغيل المقطع (${left}/${maxReplays})`
+            ? `🔄 إعادة المشهد (${left}/${maxReplays})`
             : "🔄 انتهت الإعادات";
+      const showWatchAnswer = canWatchAnswerScene();
+
       if (els.btnReplay) {
-        els.btnReplay.disabled = left <= 0;
-        els.btnReplay.textContent = replayLabel;
+        els.btnReplay.disabled = !state.answerRevealed && left <= 0;
+        els.btnReplay.textContent =
+          state.segment === "reveal" ? "🔄 إعادة مشهد السؤال" : state.answerRevealed ? "🔄 إعادة المشهد" : replayLabel;
+      }
+      if (els.btnWatchAnswer) {
+        els.btnWatchAnswer.hidden = !showWatchAnswer;
+        els.btnWatchAnswer.textContent =
+          state.segment === "reveal" ? "🔄 إعادة مشهد الجواب ▶" : "شاهد الجواب بالمشهد ▶";
       }
       if (els.btnRevealAnswer) {
         els.btnRevealAnswer.hidden = Boolean(state.answerRevealed || state.segment === "reveal");
@@ -550,17 +701,29 @@
       if (els.btnBarPlay) {
         els.btnBarPlay.hidden = !(state.status === "awaiting-play" || state.status === "paused");
       }
+      if (els.btnBarPause) {
+        els.btnBarPause.hidden = state.status !== "playing";
+      }
       if (els.btnBarReplay) {
-        els.btnBarReplay.hidden = state.status !== "ended";
-        els.btnBarReplay.disabled = left <= 0;
-        els.btnBarReplay.textContent = replayLabel;
+        els.btnBarReplay.hidden = state.status !== "ended" || state.freeModeActive;
+        els.btnBarReplay.disabled = !state.answerRevealed && left <= 0;
+        els.btnBarReplay.textContent = state.answerRevealed ? "🔄 إعادة المشهد" : replayLabel;
+      }
+      if (els.btnBarWatchAnswer) {
+        els.btnBarWatchAnswer.hidden = !showWatchAnswer || state.status === "loading";
+        els.btnBarWatchAnswer.textContent =
+          state.segment === "reveal" && state.status === "ended"
+            ? "🔄 إعادة مشهد الجواب ▶"
+            : "شاهد الجواب بالمشهد ▶";
       }
       if (els.replayHint) {
         if (state.segment === "reveal") {
-          els.replayHint.textContent = "🎬 انتهت تكملة المشهد";
+          els.replayHint.textContent = "✅ انتهى مشهد الإجابة";
+        } else if (state.answerRevealed && cfg.hasRevealSegment) {
+          els.replayHint.textContent = "🔓 تم فك القفل — يمكنك مشاهدة الجواب بالمشهد الآن";
         } else if (maxReplays === Infinity) {
           els.replayHint.textContent = `${formatSeconds(cfg.startTime)} → ${
-            cfg.endTime !== null ? formatSeconds(cfg.endTime) : "النهاية"
+            cfg.questionEndTime !== null ? formatSeconds(cfg.questionEndTime) : "النهاية"
           }`;
         } else {
           els.replayHint.textContent = left > 0 ? `المتبقي ${left} إعادة` : "استُخدمت كل الإعادات";
@@ -569,22 +732,37 @@
     }
 
     function updateProgressUI(curSec) {
-      const start = Number(state.activeStart) || 0;
+      const { start, end } = getActiveClipBounds();
+      // قبل كشف الإجابة: نعرض مدة مقطع السؤال فقط (questionEndTime - startTime) لمنع كشف وجود تكملة!
       const effectiveEnd =
-        state.activeEnd !== null && Number.isFinite(state.activeEnd)
-          ? state.activeEnd
+        end !== null && Number.isFinite(end) && end > start
+          ? end
           : state.duration > start
             ? state.duration
             : start + 1;
       const span = Math.max(0.5, effectiveEnd - start);
-      const elapsed = Math.min(span, Math.max(0, (Number(curSec) || start) - start));
+      const rawCur = Number.isFinite(Number(curSec)) ? Number(curSec) : start;
+      const elapsed = Math.min(span, Math.max(0, rawCur - start));
       const pct = Math.min(100, Math.max(0, (elapsed / span) * 100));
+
       if (els.progFill) els.progFill.style.width = `${pct.toFixed(1)}%`;
-      if (els.timeReadout) {
-        const totalLabel =
-          state.activeEnd !== null || state.duration > 0 ? formatSeconds(span) : "--:--";
-        els.timeReadout.textContent = `${formatSeconds(elapsed)} / ${totalLabel}`;
+      if (els.progThumb) els.progThumb.style.left = `${pct.toFixed(1)}%`;
+      if (els.progTrack) {
+        els.progTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
       }
+      if (els.timeReadout) {
+        const hasKnownTotal = end !== null || state.duration > 0;
+        const totalLabel = hasKnownTotal ? formatSeconds(span) : "--:--";
+        const curLabel = state.freeModeActive ? formatPreciseSeconds(elapsed) : formatSeconds(elapsed);
+        els.timeReadout.textContent = `${curLabel} / ${totalLabel}`;
+      }
+      safeCall(options.onTimeUpdate, {
+        currentTime: rawCur,
+        elapsed,
+        duration: state.freeModeActive ? state.duration : span,
+        locked: isQuestionLocked(),
+        segment: state.segment
+      });
     }
 
     function syncOverlays() {
@@ -599,19 +777,19 @@
       } else {
         setOverlayVisible(els.loading, isLoading);
         setOverlayVisible(els.startOverlay, isAwaiting);
-        setOverlayVisible(els.endedOverlay, isEnded);
+        setOverlayVisible(els.endedOverlay, isEnded && !state.freeModeActive);
         setOverlayVisible(els.errorOverlay, isError);
         if (els.shell) {
           els.shell.classList.toggle("is-playing", false);
           els.shell.classList.toggle("is-awaiting-play", isAwaiting);
-          els.shell.classList.toggle("is-ended", isEnded);
+          els.shell.classList.toggle("is-ended", isEnded && !state.freeModeActive);
           els.shell.classList.toggle("is-paused", state.status === "paused");
           els.shell.classList.remove("is-blurred");
         }
         if (els.viewport) {
           els.viewport.classList.toggle("is-playing", false);
           els.viewport.classList.toggle("is-awaiting-play", isAwaiting);
-          els.viewport.classList.toggle("is-ended", isEnded);
+          els.viewport.classList.toggle("is-ended", isEnded && !state.freeModeActive);
           els.viewport.classList.remove("is-blurred");
         }
         if (isEnded || state.status === "paused") {
@@ -619,14 +797,19 @@
         }
       }
 
-      if (els.segBadge) els.segBadge.hidden = state.segment !== "reveal";
+      if (els.segBadge) {
+        els.segBadge.hidden = state.segment !== "reveal";
+        if (state.segment === "reveal") {
+          els.segBadge.textContent = "🎬 مشهد الإجابة";
+        }
+      }
       if (els.endedTitle) {
         els.endedTitle.textContent =
           state.segment === "reveal"
-            ? "🎬 انتهت تكملة المشهد"
-            : cfg.videoMode === "complete-scene"
-              ? "🎬 توقّف المشهد — ما التكملة؟"
-              : "🎥 انتهى المقطع";
+            ? "✅ انتهى مشهد الإجابة"
+            : state.answerRevealed
+              ? "🔓 تم كشف الإجابة — شاهد التكملة بالمشهد"
+              : "انتهى مقطع السؤال — ما إجابتك؟";
       }
       updateMuteButtonsUI();
       updateReplayUI();
@@ -645,12 +828,25 @@
       }
     }
 
-    function handleSegmentReachedEnd() {
-      if (state.destroyed || state.status === "ended") return;
-      stopPolling();
+    function enforceHardStopAt(targetEndSec) {
+      const stopAt = Number.isFinite(Number(targetEndSec)) ? Number(targetEndSec) : null;
       try {
-        if (videoEl) videoEl.pause();
-        if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+        if (videoEl) {
+          videoEl.pause();
+          if (stopAt !== null && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > stopAt) {
+            videoEl.currentTime = stopAt;
+          }
+        }
+        if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+          ytPlayer.pauseVideo();
+          if (stopAt !== null && typeof ytPlayer.getCurrentTime === "function" && typeof ytPlayer.seekTo === "function") {
+            const ytCur = Number(ytPlayer.getCurrentTime());
+            if (Number.isFinite(ytCur) && ytCur > stopAt + 0.12) {
+              ytPlayer.seekTo(stopAt, true);
+              ytPlayer.pauseVideo();
+            }
+          }
+        }
         if (ytFallbackMode && els.mediaSlot) {
           const fbIframe = els.mediaSlot.querySelector("iframe");
           if (fbIframe && fbIframe.contentWindow) {
@@ -658,14 +854,27 @@
           }
         }
       } catch (_e) {}
+    }
+
+    function handleSegmentReachedEnd() {
+      if (state.destroyed || state.status === "ended") return;
+      stopPolling();
+      const targetStop =
+        state.activeEnd !== null && Number.isFinite(state.activeEnd)
+          ? state.activeEnd
+          : state.duration > 0
+            ? state.duration
+            : state.currentTime;
+      enforceHardStopAt(targetStop);
 
       const seg = state.segment;
       const isFirstEnd = seg === "main" && !state.hasEndedOnce;
       if (seg === "main") {
         state.hasEndedOnce = true;
       }
+      state.currentTime = targetStop;
       state.status = "ended";
-      updateProgressUI(state.activeEnd !== null ? state.activeEnd : state.duration);
+      updateProgressUI(targetStop);
       syncOverlays();
 
       safeCall(options.onClipEnd, seg, {
@@ -673,6 +882,23 @@
         replaysUsed: state.replaysUsed,
         maxReplays
       });
+    }
+
+    function checkAndEnforceStopBoundary(curSec) {
+      if (state.destroyed || state.freeModeActive) return false;
+      const locked = isQuestionLocked();
+      const stopCeiling = locked
+        ? cfg.questionEndTime
+        : state.activeEnd !== null && Number.isFinite(state.activeEnd)
+          ? state.activeEnd
+          : null;
+
+      if (stopCeiling !== null && curSec >= stopCeiling - 0.05) {
+        enforceHardStopAt(stopCeiling);
+        handleSegmentReachedEnd();
+        return true;
+      }
+      return false;
     }
 
     function startWatchLoop() {
@@ -694,13 +920,14 @@
             if (Number.isFinite(d) && d > 0) state.duration = d;
           } catch (_e) {}
         }
-        state.currentTime = cur;
-        updateProgressUI(cur);
 
-        if (state.activeEnd !== null && cur >= state.activeEnd - 0.08) {
-          handleSegmentReachedEnd();
+        if (checkAndEnforceStopBoundary(cur)) return;
+
+        state.currentTime = cur;
+        if (!isPointerScrubbing) {
+          updateProgressUI(cur);
         }
-      }, 90);
+      }, 60);
     }
 
     function applyMuteToEngine() {
@@ -738,6 +965,46 @@
         state.status = "paused";
         syncOverlays();
       }
+    }
+
+    function seekTo(targetSeconds) {
+      if (state.destroyed) return state.currentTime;
+      const clamped = clampTimeToActiveBounds(targetSeconds);
+      state.currentTime = clamped;
+
+      try {
+        if (cfg.videoType === "mp4" && videoEl) {
+          videoEl.currentTime = clamped;
+        } else if (cfg.videoType === "youtube" && ytPlayer && ytReady && typeof ytPlayer.seekTo === "function") {
+          ytPlayer.seekTo(clamped, true);
+        } else if (cfg.videoType === "youtube" && ytFallbackMode) {
+          ytFallbackStartMs = Date.now() - Math.max(0, clamped - state.activeStart) * 1000;
+        }
+      } catch (_e) {}
+
+      updateProgressUI(clamped);
+
+      // إن كان السحب يلامس نقطة التوقف في الوضع المقفل نُبقي الفيديو متوقفاً عندها
+      if (isQuestionLocked() && clamped >= cfg.questionEndTime - 0.05) {
+        enforceHardStopAt(cfg.questionEndTime);
+        if (state.status === "playing") {
+          handleSegmentReachedEnd();
+        }
+      }
+      return clamped;
+    }
+
+    function seekByTrackRatio(ratio) {
+      const safeRatio = Math.min(1, Math.max(0, Number(ratio) || 0));
+      const { start, end } = getActiveClipBounds();
+      const effectiveEnd =
+        end !== null && Number.isFinite(end) && end > start
+          ? end
+          : state.duration > start
+            ? state.duration
+            : start + 1;
+      const target = start + safeRatio * (effectiveEnd - start);
+      return seekTo(target);
     }
 
     function mountYoutubeAutoplayFallbackIframe() {
@@ -787,21 +1054,29 @@
       stopPolling();
       state.hasError = false;
       state.errorMessage = "";
-      state.segment = segment === "reveal" ? "reveal" : "main";
 
-      if (state.segment === "reveal" && cfg.hasRevealSegment) {
-        state.activeStart = cfg.endTime;
-        state.activeEnd = cfg.revealEndTime;
+      if (segment === "free") {
+        state.freeModeActive = true;
+        state.segment = "free";
+        state.activeStart = 0;
+        state.activeEnd = null;
+      } else if (segment === "reveal" && cfg.hasRevealSegment && (state.answerRevealed || isPreview)) {
+        state.freeModeActive = false;
+        state.segment = "reveal";
+        state.activeStart = cfg.questionEndTime;
+        state.activeEnd = cfg.answerEndTime; // قد تكون null لتشغيل الفيديو حتى نهايته
       } else {
+        state.freeModeActive = false;
         state.segment = "main";
         state.activeStart = cfg.startTime;
-        state.activeEnd = cfg.endTime;
+        state.activeEnd = cfg.questionEndTime;
       }
 
-      updateProgressUI(state.activeStart);
+      const startSeek = state.segment === "free" ? Math.max(0, state.currentTime || cfg.startTime) : state.activeStart;
+      state.currentTime = startSeek;
+      updateProgressUI(startSeek);
 
       if (fromUserGesture) {
-        // إخفاء طبقة التشغيل وإزالة التغبيش فورياً لحظة النقر دون أي تأخير
         state.status = "playing";
         hidePlayOverlayImmediately();
       }
@@ -814,7 +1089,7 @@
         applyMuteToEngine();
         try {
           if (videoEl.readyState >= 1) {
-            videoEl.currentTime = state.activeStart;
+            videoEl.currentTime = startSeek;
           } else {
             await new Promise((resolve, reject) => {
               const onMeta = () => {
@@ -831,7 +1106,7 @@
               videoEl.addEventListener("error", onErr);
             });
             if (state.destroyed) return;
-            videoEl.currentTime = state.activeStart;
+            videoEl.currentTime = startSeek;
           }
           if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
             state.duration = videoEl.duration;
@@ -862,7 +1137,7 @@
         return;
       }
 
-      // YouTube IFrame Player API (أو بديل iframe autoplay=1 الفوري عند النقر)
+      // YouTube IFrame Player API
       if (ytFallbackMode) {
         mountYoutubeAutoplayFallbackIframe();
         return;
@@ -879,20 +1154,41 @@
       }
       try {
         applyMuteToEngine();
-        if (typeof ytPlayer.seekTo === "function") {
-          ytPlayer.seekTo(state.activeStart, true);
+        // عند الانتقال لمشهد الجواب (أو الوضع الحر) وكان للمشغّل حد end مدمج من المرحلة 1، نعيد تحميله بالحد الجديد لفك القفل كلياً
+        const needsReloadToUnlock =
+          (state.segment === "reveal" || state.segment === "free") &&
+          ytHasNativeEndCap &&
+          typeof ytPlayer.loadVideoById === "function";
+
+        if (needsReloadToUnlock) {
+          const loadOpts = {
+            videoId: cfg.videoId,
+            startSeconds: Math.max(0, startSeek)
+          };
+          if (state.activeEnd !== null && Number.isFinite(state.activeEnd)) {
+            loadOpts.endSeconds = Math.ceil(state.activeEnd);
+            ytHasNativeEndCap = true;
+          } else {
+            ytHasNativeEndCap = false;
+          }
+          ytPlayer.loadVideoById(loadOpts);
+        } else {
+          if (typeof ytPlayer.seekTo === "function") {
+            ytPlayer.seekTo(startSeek, true);
+          }
+          if (typeof ytPlayer.playVideo === "function") {
+            ytPlayer.playVideo();
+          }
         }
-        if (typeof ytPlayer.playVideo === "function") {
-          ytPlayer.playVideo();
-        }
+
         state.status = "playing";
         hidePlayOverlayImmediately();
         syncOverlays();
         scheduleMediaSessionOverride();
         startWatchLoop();
         safeCall(options.onClipStart, state.segment);
+
         if (fromUserGesture) {
-          // بديل أمان: إن لم يدخل مشغّل YouTube حالة PLAYING/BUFFERING بعد نقرة المستخدم، نُعيد تحميل iframe بـ autoplay=1
           ytGestureFallbackId = setTimeout(() => {
             if (state.destroyed || state.status !== "playing" || ytFallbackMode) return;
             try {
@@ -907,7 +1203,6 @@
             if (state.destroyed || state.status !== "playing") return;
             try {
               const ytSt = ytPlayer && typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
-              // YT.PlayerState: PLAYING=1, BUFFERING=3
               if (ytSt !== 1 && ytSt !== 3) {
                 stopPolling();
                 state.status = "awaiting-play";
@@ -927,7 +1222,7 @@
     }
 
     function playMain({ isReplay = false, fromUserGesture = false } = {}) {
-      if (isReplay) {
+      if (isReplay && !state.answerRevealed) {
         if (maxReplays !== Infinity && state.replaysUsed >= maxReplays) return false;
         state.replaysUsed++;
         safeCall(options.onReplay, state.replaysUsed, maxReplays);
@@ -942,7 +1237,35 @@
 
     function playReveal({ fromUserGesture = true } = {}) {
       if (!cfg.hasRevealSegment) return false;
+      if (!state.answerRevealed && !isPreview) return false;
       playSegment("reveal", { fromUserGesture });
+      return true;
+    }
+
+    function play({ fromUserGesture = true } = {}) {
+      if (state.freeModeActive) {
+        playSegment("free", { fromUserGesture });
+        return true;
+      }
+      if (state.status === "paused") {
+        // متابعة التشغيل من اللحظة الحالية (مع احترام القفل)
+        if (isQuestionLocked() && state.currentTime >= cfg.questionEndTime - 0.05) {
+          return playMain({ isReplay: true, fromUserGesture });
+        }
+        try {
+          if (cfg.videoType === "mp4" && videoEl) {
+            videoEl.play();
+          } else if (cfg.videoType === "youtube" && ytPlayer && ytReady && typeof ytPlayer.playVideo === "function") {
+            ytPlayer.playVideo();
+          }
+          state.status = "playing";
+          hidePlayOverlayImmediately();
+          syncOverlays();
+          startWatchLoop();
+          return true;
+        } catch (_e) {}
+      }
+      playSegment(state.segment, { fromUserGesture });
       return true;
     }
 
@@ -971,13 +1294,44 @@
         videoEl.controls = false;
         videoEl.addEventListener("contextmenu", (e) => e.preventDefault());
 
+        // حارس منع السحب لما بعد questionEndTime (Zero-Leak Seek Clamp)
+        videoEl.addEventListener("seeking", () => {
+          if (state.destroyed || state.freeModeActive) return;
+          const cur = Number(videoEl.currentTime);
+          if (!Number.isFinite(cur)) return;
+          const clamped = clampTimeToActiveBounds(cur);
+          if (Math.abs(cur - clamped) > 0.04) {
+            try {
+              videoEl.currentTime = clamped;
+            } catch (_e) {}
+          }
+          if (isQuestionLocked() && clamped >= cfg.questionEndTime - 0.05) {
+            videoEl.pause();
+            state.currentTime = cfg.questionEndTime;
+            updateProgressUI(cfg.questionEndTime);
+            handleSegmentReachedEnd();
+          }
+        });
+
+        videoEl.addEventListener("play", () => {
+          if (state.destroyed || state.freeModeActive) return;
+          const cur = Number(videoEl.currentTime) || 0;
+          if (isQuestionLocked() && cur >= cfg.questionEndTime - 0.05) {
+            videoEl.pause();
+            try {
+              videoEl.currentTime = cfg.questionEndTime;
+            } catch (_e) {}
+            handleSegmentReachedEnd();
+          }
+        });
+
         videoEl.addEventListener("timeupdate", () => {
           if (state.destroyed || state.status !== "playing") return;
           const cur = Number(videoEl.currentTime) || 0;
+          if (checkAndEnforceStopBoundary(cur)) return;
           state.currentTime = cur;
-          updateProgressUI(cur);
-          if (state.activeEnd !== null && cur >= state.activeEnd - 0.08) {
-            handleSegmentReachedEnd();
+          if (!isPointerScrubbing) {
+            updateProgressUI(cur);
           }
         });
 
@@ -997,9 +1351,9 @@
             state.duration = videoEl.duration;
           }
           try {
-            videoEl.currentTime = state.activeStart;
+            videoEl.currentTime = state.freeModeActive ? cfg.startTime : state.activeStart;
           } catch (_e) {}
-          updateProgressUI(state.activeStart);
+          updateProgressUI(state.freeModeActive ? cfg.startTime : state.activeStart);
         });
 
         let firedReady = false;
@@ -1022,7 +1376,7 @@
         videoEl.load();
 
         if (autoplay) {
-          playSegment("main", { fromUserGesture: false });
+          playSegment(state.freeModeActive ? "free" : "main", { fromUserGesture: false });
         } else {
           state.status = "awaiting-play";
           syncOverlays();
@@ -1038,6 +1392,7 @@
 
       els.mediaSlot.innerHTML = `<div id="${uid}-yt-host" class="vsp-yt-host"></div>`;
       ytReady = false;
+      ytHasNativeEndCap = false;
 
       ytInitTimeoutId = setTimeout(() => {
         if (!state.destroyed && !ytReady) {
@@ -1069,8 +1424,14 @@
             fs: 0,
             playsinline: 1
           };
-          if (cfg.startTime > 0) playerVars.start = Math.floor(cfg.startTime);
-          if (cfg.endTime !== null && !cfg.hasRevealSegment) playerVars.end = Math.ceil(cfg.endTime);
+          if (cfg.startTime > 0 && !state.freeModeActive) {
+            playerVars.start = Math.floor(cfg.startTime);
+          }
+          // طبقة حماية مزدوجة في المرحلة 1: نضع end كحد أمان في مشغّل يوتيوب نفسه مع المراقبة الدقيقة كل 60ms
+          if (!state.freeModeActive && !state.answerRevealed && cfg.questionEndTime !== null) {
+            playerVars.end = Math.ceil(cfg.questionEndTime);
+            ytHasNativeEndCap = true;
+          }
           if (state.muted) playerVars.mute = 1;
           if (origin) playerVars.origin = origin;
 
@@ -1092,8 +1453,9 @@
                   if (Number.isFinite(d) && d > 0) state.duration = d;
                 } catch (_e) {}
                 applyMuteToEngine();
+                updateProgressUI(state.freeModeActive ? cfg.startTime : state.activeStart);
                 if (autoplay) {
-                  playSegment("main", { fromUserGesture: false });
+                  playSegment(state.freeModeActive ? "free" : "main", { fromUserGesture: false });
                 } else {
                   state.status = "awaiting-play";
                   syncOverlays();
@@ -1111,6 +1473,14 @@
                     clearTimeout(ytGestureFallbackId);
                     ytGestureFallbackId = null;
                   }
+                  // فحص فوري لمنع أي تسرب لحظي عند استئناف التشغيل
+                  try {
+                    const curNow = Number(ytPlayer.getCurrentTime && ytPlayer.getCurrentTime());
+                    if (Number.isFinite(curNow) && checkAndEnforceStopBoundary(curNow)) {
+                      return;
+                    }
+                  } catch (_e) {}
+
                   state.status = "playing";
                   hidePlayOverlayImmediately();
                   forceUnblurMedia();
@@ -1158,10 +1528,62 @@
         });
     }
 
+    // ربط شريط التقدم التفاعلي مع القفل التلقائي (Zero-Leak Seek Bar)
+    if (els.progTrack && !isTvMode) {
+      const computeRatioFromClientX = (clientX) => {
+        const rect = els.progTrack.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return 0;
+        return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      };
+
+      const onPointerSeek = (e) => {
+        if (state.destroyed) return;
+        const ratio = computeRatioFromClientX(e.clientX);
+        seekByTrackRatio(ratio);
+      };
+
+      els.progTrack.addEventListener("pointerdown", (e) => {
+        if (state.destroyed) return;
+        isPointerScrubbing = true;
+        try {
+          els.progTrack.setPointerCapture(e.pointerId);
+        } catch (_err) {}
+        onPointerSeek(e);
+      });
+      els.progTrack.addEventListener("pointermove", (e) => {
+        if (!isPointerScrubbing || state.destroyed) return;
+        onPointerSeek(e);
+      });
+      const endScrub = (e) => {
+        if (!isPointerScrubbing) return;
+        isPointerScrubbing = false;
+        try {
+          if (e && e.pointerId !== undefined) els.progTrack.releasePointerCapture(e.pointerId);
+        } catch (_err) {}
+      };
+      els.progTrack.addEventListener("pointerup", endScrub);
+      els.progTrack.addEventListener("pointercancel", endScrub);
+      els.progTrack.addEventListener("keydown", (e) => {
+        if (state.destroyed) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          e.preventDefault();
+          seekTo(readRawEngineTime() + 2);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          e.preventDefault();
+          seekTo(readRawEngineTime() - 2);
+        }
+      });
+    }
+
     // ربط الأحداث
     els.shield?.addEventListener("contextmenu", (e) => e.preventDefault());
     els.shield?.addEventListener("click", (e) => {
-      // النقر على منطقة الفيديو أثناء التشغيل لا يُعيد أبداً طبقة التغبيش أو التعتيم
+      if (state.freeModeActive) {
+        e.preventDefault();
+        if (state.status === "playing") pause();
+        else play({ fromUserGesture: true });
+        return;
+      }
       if (state.status === "playing") {
         e.preventDefault();
         hidePlayOverlayImmediately();
@@ -1173,11 +1595,19 @@
         e.stopPropagation();
       }
       hidePlayOverlayImmediately();
-      playSegment(state.segment, { fromUserGesture: true });
+      play({ fromUserGesture: true });
     };
     els.btnStart?.addEventListener("click", handleStartTap);
     els.btnBarPlay?.addEventListener("click", handleStartTap);
+    els.btnBarPause?.addEventListener("click", (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      pause();
+    });
     els.startOverlay?.addEventListener("click", handleStartTap);
+
     const handleReplayTap = (e) => {
       if (e) {
         e.preventDefault();
@@ -1188,14 +1618,25 @@
     };
     els.btnReplay?.addEventListener("click", handleReplayTap);
     els.btnBarReplay?.addEventListener("click", handleReplayTap);
+
+    const handleWatchAnswerTap = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      hidePlayOverlayImmediately();
+      playReveal({ fromUserGesture: true });
+    };
+    els.btnWatchAnswer?.addEventListener("click", handleWatchAnswerTap);
+    els.btnBarWatchAnswer?.addEventListener("click", handleWatchAnswerTap);
+
     els.btnRevealAnswer?.addEventListener("click", (e) => {
       if (e) {
         e.preventDefault();
         e.stopPropagation();
       }
       if (typeof options.onRevealAnswerClick === "function") {
-        state.answerRevealed = true;
-        if (els.btnRevealAnswer) els.btnRevealAnswer.hidden = true;
+        setAnswerRevealed(true);
         options.onRevealAnswerClick();
       }
     });
@@ -1242,19 +1683,30 @@
 
     function setAnswerRevealed(revealed) {
       state.answerRevealed = Boolean(revealed);
-      updateReplayUI();
+      syncOverlays();
+      updateProgressUI(readRawEngineTime());
     }
 
     return {
       config: cfg,
+      play,
       playMain,
       replay,
       playReveal,
       pause,
+      seekTo,
+      getCurrentTime: () => readRawEngineTime(),
+      getDuration: () => {
+        if (isQuestionLocked()) {
+          return Math.max(0, cfg.questionEndTime - cfg.startTime);
+        }
+        return state.duration;
+      },
+      isLocked: () => isQuestionLocked(),
       setMuted,
       toggleMute,
       setAnswerRevealed,
-      getState: () => ({ ...state, maxReplays }),
+      getState: () => ({ ...state, maxReplays, locked: isQuestionLocked() }),
       destroy
     };
   }
@@ -1264,6 +1716,7 @@
     extractYouTubeId,
     resolveVideoConfig,
     formatSeconds,
+    formatPreciseSeconds,
     preconnectYouTube,
     preloadYouTubeAPI: ensureYouTubeIframeAPI,
     mount
