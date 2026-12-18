@@ -5,81 +5,220 @@
     {
       "source": "/src/data/taaleelah-seen-jeem.json",
       "headers": [
-        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     },
     {
       "source": "/sw.js",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Service-Worker-Allowed", "value": "/" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
       ]
     },
     {
       "source": "/manifest.webmanifest",
       "headers": [
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     },
     {
       "source": "/",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     },
     {
       "source": "/index.html",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     },
     {
       "source": "/src/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
-      ]
-    },
-    {
-      "source": "/src/(css|js|utils|data)/(.*)\\.(css|js)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000, immutable"
+        }
       ]
     },
     {
       "source": "/images/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000, immutable"
+        }
       ]
     },
     {
       "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/src/(css|js|utils|data)/(.*)\\.(css|js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
+        }
       ]
     }
   ],
   "rewrites": [
-    { "source": "/tv", "destination": "/index.html" },
-    { "source": "/tv/", "destination": "/index.html" },
-    { "source": "/how-to-play", "destination": "/index.html" },
-    { "source": "/about", "destination": "/about.html" },
-    { "source": "/about/", "destination": "/about.html" },
-    { "source": "/privacy", "destination": "/privacy.html" },
-    { "source": "/privacy-policy", "destination": "/privacy.html" },
-    { "source": "/terms", "destination": "/terms.html" },
-    { "source": "/contact", "destination": "/contact.html" },
-    { "source": "/guides", "destination": "/guides/index.html" },
-    { "source": "/guides/", "destination": "/guides/index.html" },
-    { "source": "/guides/trivia", "destination": "/guides/trivia.html" },
-    { "source": "/guides/mafia", "destination": "/guides/mafia.html" },
-    { "source": "/guides/out-of-the-loop", "destination": "/guides/out-of-the-loop.html" },
-    { "source": "/guides/audience-challenge", "destination": "/guides/audience-challenge.html" },
-    { "source": "/guides/charades-and-blitz", "destination": "/guides/charades-and-blitz.html" },
-    { "source": "/guides/quiz-race-and-audio", "destination": "/guides/quiz-race-and-audio.html" },
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|about\\.html|privacy\\.html|terms\\.html|contact\\.html|guides/|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/tv",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tv/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/how-to-play",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/about/",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/guides",
+      "destination": "/guides/index.html"
+    },
+    {
+      "source": "/guides/",
+      "destination": "/guides/index.html"
+    },
+    {
+      "source": "/guides/trivia",
+      "destination": "/guides/trivia.html"
+    },
+    {
+      "source": "/guides/mafia",
+      "destination": "/guides/mafia.html"
+    },
+    {
+      "source": "/guides/out-of-the-loop",
+      "destination": "/guides/out-of-the-loop.html"
+    },
+    {
+      "source": "/guides/audience-challenge",
+      "destination": "/guides/audience-challenge.html"
+    },
+    {
+      "source": "/guides/charades-and-blitz",
+      "destination": "/guides/charades-and-blitz.html"
+    },
+    {
+      "source": "/guides/quiz-race-and-audio",
+      "destination": "/guides/quiz-race-and-audio.html"
+    },
+    {
+      "source": "/guides/tv",
+      "destination": "/guides/tv.html"
+    },
+    {
+      "source": "/articles",
+      "destination": "/articles/index.html"
+    },
+    {
+      "source": "/articles/",
+      "destination": "/articles/index.html"
+    },
+    {
+      "source": "/articles/family-gathering-games",
+      "destination": "/articles/family-gathering-games.html"
+    },
+    {
+      "source": "/articles/organize-trivia-tournament",
+      "destination": "/articles/organize-trivia-tournament.html"
+    },
+    {
+      "source": "/articles/audience-challenge-ideas",
+      "destination": "/articles/audience-challenge-ideas.html"
+    },
+    {
+      "source": "/articles/mafia-game-beginners-guide",
+      "destination": "/articles/mafia-game-beginners-guide.html"
+    },
+    {
+      "source": "/articles/tv-living-room-game-show",
+      "destination": "/articles/tv-living-room-game-show.html"
+    },
+    {
+      "source": "/articles/weekend-party-activities",
+      "destination": "/articles/weekend-party-activities.html"
+    },
+    {
+      "source": "/articles/balanced-teams-tips",
+      "destination": "/articles/balanced-teams-tips.html"
+    },
+    {
+      "source": "/articles/safe-cultural-games-for-family",
+      "destination": "/articles/safe-cultural-games-for-family.html"
+    },
+    {
+      "source": "/articles/out-of-the-loop-tips",
+      "destination": "/articles/out-of-the-loop-tips.html"
+    },
+    {
+      "source": "/articles/charades-and-blitz-strategies",
+      "destination": "/articles/charades-and-blitz-strategies.html"
+    },
+    {
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|googleb4f4a03483122293\\.html|about\\.html|privacy\\.html|terms\\.html|contact\\.html|guides/|articles/|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]
