@@ -27130,6 +27130,7 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
 .lbe-diff-kpi.is-upd strong { color: #38bdf8; }
 .lbe-diff-kpi.is-skip strong { color: #cbd5e1; }
 .lbe-diff-kpi.is-cat strong { color: #fbbf24; }
+.lbe-diff-kpi.is-del strong { color: #f87171; }
 .lbe-diff-kpi.is-err strong { color: #fb7185; }
 .lbe-diff-errors {
   padding: 10px 12px;
@@ -27558,6 +27559,9 @@ html:not([data-theme="high-contrast"]) .pl-room-input:focus {
 }
 .cap-banksync-kpi.is-cat strong {
   color: #fbbf24;
+}
+.cap-banksync-kpi.is-del strong {
+  color: #f87171;
 }
 .cap-banksync-status-banner {
   padding: 10px 14px;

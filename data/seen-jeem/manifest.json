@@ -3,151 +3,7 @@
   "gameId": "seen-jeem",
   "gameName": "التحدي الثقافي",
   "exportedBy": "Taaleelah Master Content Studio",
-  "bundlePath": "src/data/taaleelah-seen-jeem.json",
-  "categoriesDir": "data/seen-jeem/categories",
-  "groups": [
-    {
-      "id": "arab-countries",
-      "label": "الدول العربية",
-      "icon": "🗺️",
-      "color": "#10b981",
-      "alwaysShow": true
-    },
-    {
-      "id": "jordan-arab",
-      "label": "الأردن والعالم العربي",
-      "icon": "🇯🇴",
-      "color": "#ef4444",
-      "alwaysShow": true
-    },
-    {
-      "id": "football",
-      "label": "كرة القدم",
-      "icon": "⚽",
-      "color": "#16a34a",
-      "alwaysShow": true
-    },
-    {
-      "id": "puzzles",
-      "label": "الألغاز وتحديات الذكاء",
-      "icon": "🧩",
-      "color": "#f59e0b",
-      "alwaysShow": true
-    },
-    {
-      "id": "visual",
-      "label": "التحديات البصرية والصور",
-      "icon": "👁️",
-      "color": "#6366f1",
-      "alwaysShow": true
-    },
-    {
-      "id": "culture-geo",
-      "label": "ثقافة وجغرافيا وتاريخ",
-      "icon": "🌍",
-      "color": "#06b6d4",
-      "alwaysShow": true
-    },
-    {
-      "id": "science-tech",
-      "label": "علوم وتقنية وطب",
-      "icon": "🔬",
-      "color": "#8b5cf6",
-      "alwaysShow": true
-    },
-    {
-      "id": "entertainment",
-      "label": "فنون وترفيه وذكريات",
-      "icon": "🎬",
-      "color": "#ec4899",
-      "alwaysShow": true
-    },
-    {
-      "id": "foreign-cinema",
-      "label": "مسلسلات وأفلام أجنبية",
-      "icon": "🍿",
-      "color": "#8b5cf6",
-      "alwaysShow": true
-    },
-    {
-      "id": "egyptian-art",
-      "label": "الفن المصري",
-      "icon": "🇪🇬",
-      "color": "#f59e0b",
-      "alwaysShow": true
-    },
-    {
-      "id": "syrian-art",
-      "label": "الفن السوري",
-      "icon": "🇸🇾",
-      "color": "#e11d48",
-      "alwaysShow": true
-    },
-    {
-      "id": "sports-life",
-      "label": "رياضة ولايف ستايل",
-      "icon": "🏅",
-      "color": "#10b981",
-      "alwaysShow": true
-    },
-    {
-      "id": "charades",
-      "label": "من غير كلام",
-      "icon": "🎭",
-      "color": "#f97316",
-      "alwaysShow": true
-    },
-    {
-      "id": "movies-series",
-      "label": "أفلام ومسلسلات",
-      "icon": "🎥",
-      "color": "#db2777",
-      "alwaysShow": false
-    },
-    {
-      "id": "jordan",
-      "label": "الأردن",
-      "icon": "🇯🇴",
-      "color": "#ef4444",
-      "alwaysShow": false
-    },
-    {
-      "id": "islamic",
-      "label": "إسلاميات",
-      "icon": "🕌",
-      "color": "#14b8a6",
-      "alwaysShow": false
-    },
-    {
-      "id": "sports",
-      "label": "رياضات أخرى",
-      "icon": "🏅",
-      "color": "#10b981",
-      "alwaysShow": false
-    },
-    {
-      "id": "lifestyle",
-      "label": "لايف ستايل",
-      "icon": "✨",
-      "color": "#f59e0b",
-      "alwaysShow": false
-    },
-    {
-      "id": "general-misc",
-      "label": "منوّعات عامة",
-      "icon": "📚",
-      "color": "#38bdf8",
-      "alwaysShow": false
-    },
-    {
-      "id": "uncategorized",
-      "label": "غير مصنّفة / أخرى",
-      "icon": "📂",
-      "color": "#94a3b8",
-      "alwaysShow": false,
-      "isFallback": true
-    }
-  ],
+  "bundlePath": "",
   "categoryOrder": [
     "sh1-geo",
     "sh1-sci",
@@ -494,9 +350,165 @@
     "whoami-villains",
     "whoami-world-cup",
     "whoami-world-food",
-    "whoami-world-history"
+    "whoami-world-history",
+    "krystyanw-rwnald-aldwn",
+    "lywnyl-mysy"
   ],
-  "categoriesCount": 346,
-  "questionsCount": 32741,
-  "exportedAt": "2026-12-10T11:36:30.087Z"
+  "categoriesDir": "data/seen-jeem/categories",
+  "groups": [
+    {
+      "id": "arab-countries",
+      "label": "الدول العربية",
+      "icon": "🗺️",
+      "color": "#10b981",
+      "alwaysShow": true
+    },
+    {
+      "id": "jordan-arab",
+      "label": "الأردن والعالم العربي",
+      "icon": "🇯🇴",
+      "color": "#ef4444",
+      "alwaysShow": true
+    },
+    {
+      "id": "football",
+      "label": "كرة القدم",
+      "icon": "⚽",
+      "color": "#16a34a",
+      "alwaysShow": true
+    },
+    {
+      "id": "puzzles",
+      "label": "الألغاز وتحديات الذكاء",
+      "icon": "🧩",
+      "color": "#f59e0b",
+      "alwaysShow": true
+    },
+    {
+      "id": "visual",
+      "label": "التحديات البصرية والصور",
+      "icon": "👁️",
+      "color": "#6366f1",
+      "alwaysShow": true
+    },
+    {
+      "id": "culture-geo",
+      "label": "ثقافة وجغرافيا وتاريخ",
+      "icon": "🌍",
+      "color": "#06b6d4",
+      "alwaysShow": true
+    },
+    {
+      "id": "science-tech",
+      "label": "علوم وتقنية وطب",
+      "icon": "🔬",
+      "color": "#8b5cf6",
+      "alwaysShow": true
+    },
+    {
+      "id": "entertainment",
+      "label": "فنون وترفيه وذكريات",
+      "icon": "🎬",
+      "color": "#ec4899",
+      "alwaysShow": true
+    },
+    {
+      "id": "foreign-cinema",
+      "label": "مسلسلات وأفلام أجنبية",
+      "icon": "🍿",
+      "color": "#8b5cf6",
+      "alwaysShow": true
+    },
+    {
+      "id": "egyptian-art",
+      "label": "الفن المصري",
+      "icon": "🇪🇬",
+      "color": "#f59e0b",
+      "alwaysShow": true
+    },
+    {
+      "id": "syrian-art",
+      "label": "الفن السوري",
+      "icon": "🇸🇾",
+      "color": "#e11d48",
+      "alwaysShow": true
+    },
+    {
+      "id": "sports-life",
+      "label": "رياضة ولايف ستايل",
+      "icon": "🏅",
+      "color": "#10b981",
+      "alwaysShow": true
+    },
+    {
+      "id": "charades",
+      "label": "من غير كلام",
+      "icon": "🎭",
+      "color": "#f97316",
+      "alwaysShow": true
+    },
+    {
+      "id": "movies-series",
+      "label": "أفلام ومسلسلات",
+      "icon": "🎥",
+      "color": "#db2777",
+      "alwaysShow": false
+    },
+    {
+      "id": "jordan",
+      "label": "الأردن",
+      "icon": "🇯🇴",
+      "color": "#ef4444",
+      "alwaysShow": false
+    },
+    {
+      "id": "islamic",
+      "label": "إسلاميات",
+      "icon": "🕌",
+      "color": "#14b8a6",
+      "alwaysShow": false
+    },
+    {
+      "id": "sports",
+      "label": "رياضات أخرى",
+      "icon": "🏅",
+      "color": "#10b981",
+      "alwaysShow": false
+    },
+    {
+      "id": "lifestyle",
+      "label": "لايف ستايل",
+      "icon": "✨",
+      "color": "#f59e0b",
+      "alwaysShow": false
+    },
+    {
+      "id": "general-misc",
+      "label": "منوّعات عامة",
+      "icon": "📚",
+      "color": "#38bdf8",
+      "alwaysShow": false
+    },
+    {
+      "id": "uncategorized",
+      "label": "غير مصنّفة / أخرى",
+      "icon": "📂",
+      "color": "#94a3b8",
+      "alwaysShow": false,
+      "isFallback": true
+    }
+  ],
+  "categoriesCount": 348,
+  "questionsCount": 90192,
+  "exportedAt": "2026-12-20T19:21:43.592Z",
+  "chunksDir": "data/seen-jeem/chunks",
+  "chunks": [
+    "data/seen-jeem/chunks/chunk-01.json",
+    "data/seen-jeem/chunks/chunk-02.json",
+    "data/seen-jeem/chunks/chunk-03.json",
+    "data/seen-jeem/chunks/chunk-04.json",
+    "data/seen-jeem/chunks/chunk-05.json",
+    "data/seen-jeem/chunks/chunk-06.json"
+  ],
+  "builtAt": "2026-12-20T19:23:54.072Z"
 }

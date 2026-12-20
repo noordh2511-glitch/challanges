@@ -479,29 +479,71 @@
           } catch (_e) {}
         }
 
-        // 2) التحميل المباشر لملف البنك الكامل الموحّد (346+ فئة كاملة مع كل أسئلتها بطلب واحد سريع)
+        // 2) تحميل البنك الكامل من data/seen-jeem/manifest.json + chunks[] بالتوازي، أو fallback للملف الموحّد/الفئات الفردية
         let loaded = [];
+        let parsedManifest = null;
         try {
-          const res = await fetch(FULL_BANK_JSON_URL, { cache: "no-cache" });
-          if (res.ok) {
-            const payload = await res.json();
-            const rawCats = Array.isArray(payload)
-              ? payload
-              : payload && Array.isArray(payload.categories)
-                ? payload.categories
-                : [];
-            if (rawCats.length > 0) {
-              loaded = rawCats.map(normalizeFullBankCategory).filter(Boolean);
+          const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
+          if (mRes.ok) {
+            parsedManifest = await mRes.json();
+            const chunkPaths = Array.isArray(parsedManifest && parsedManifest.chunks)
+              ? parsedManifest.chunks.filter((p) => typeof p === "string" && p.trim())
+              : [];
+            if (chunkPaths.length > 0) {
+              const chunkPayloads = await Promise.all(
+                chunkPaths.map(async (relPath) => {
+                  const chunkUrl = toRootUrl(relPath.replace(/^\.\//, ""));
+                  const cRes = await fetch(chunkUrl, { cache: "no-cache" });
+                  if (!cRes.ok) throw new Error(`Chunk HTTP ${cRes.status}`);
+                  return cRes.json();
+                })
+              );
+              const merged = [];
+              for (const payload of chunkPayloads) {
+                const rawCats = Array.isArray(payload)
+                  ? payload
+                  : payload && Array.isArray(payload.categories)
+                    ? payload.categories
+                    : [];
+                for (const cat of rawCats) {
+                  const norm = normalizeFullBankCategory(cat);
+                  if (norm) merged.push(norm);
+                }
+              }
+              if (merged.length > 0) {
+                loaded = merged;
+              }
             }
           }
         } catch (_e) {}
 
+        // 2b) Fallback للملف الموحّد إذا لم توجد حزم مقسّمة
+        if (loaded.length === 0) {
+          try {
+            const res = await fetch(FULL_BANK_JSON_URL, { cache: "no-cache" });
+            if (res.ok) {
+              const payload = await res.json();
+              const rawCats = Array.isArray(payload)
+                ? payload
+                : payload && Array.isArray(payload.categories)
+                  ? payload.categories
+                  : [];
+              if (rawCats.length > 0) {
+                loaded = rawCats.map(normalizeFullBankCategory).filter(Boolean);
+              }
+            }
+          } catch (_e) {}
+        }
+
         // 3) Fallback تلقائي إلى data/seen-jeem/manifest.json + مجلد categories/ عند الحاجة
         if (loaded.length === 0) {
           try {
-            const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
-            if (mRes.ok) {
-              const manifest = await mRes.json();
+            let manifest = parsedManifest;
+            if (!manifest) {
+              const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
+              if (mRes.ok) manifest = await mRes.json();
+            }
+            if (manifest) {
               const order = Array.isArray(manifest && manifest.categoryOrder) ? manifest.categoryOrder : [];
               const batchSize = 24;
               for (let i = 0; i < order.length; i += batchSize) {

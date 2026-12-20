@@ -27,8 +27,13 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 
 const DATA_DIR = path.join(ROOT_DIR, "data", "seen-jeem");
 const CATEGORIES_DIR = path.join(DATA_DIR, "categories");
+const CHUNKS_DIR = path.join(DATA_DIR, "chunks");
 const MANIFEST_PATH = path.join(DATA_DIR, "manifest.json");
 const DEFAULT_OUTPUT_PATH = path.join(ROOT_DIR, "src", "data", "taaleelah-seen-jeem.json");
+
+// حد Cloudflare Pages للملف الواحد هو 25 MiB — نُبقي الحد الآمن عند 24 MiB ونقسّم لحزم < 12 MiB عند التجاوز
+const MAX_SINGLE_BUNDLE_BYTES = 24 * 1024 * 1024;
+const MAX_CHUNK_BYTES = 11.5 * 1024 * 1024;
 
 function parseArgs(argv) {
   const opts = {
@@ -265,29 +270,181 @@ function main() {
   }
 
   const totalQuestions = orderedCategories.reduce((sum, c) => sum + c.questions.length, 0);
+  const builtAt = new Date().toISOString();
 
   const bundle = {
     schemaVersion: Number(manifest.schemaVersion) || 3,
     gameId: manifest.gameId || "seen-jeem",
     gameName: manifest.gameName || "التحدي الثقافي",
-    exportedAt: manifest.exportedAt || new Date().toISOString(),
-    builtAt: new Date().toISOString(),
+    exportedAt: manifest.exportedAt || builtAt,
+    builtAt,
     exportedBy: manifest.exportedBy || "Taaleelah Master Content Studio",
     categoriesCount: orderedCategories.length,
     questionsCount: totalQuestions,
     categories: orderedCategories
   };
 
+  const serializedBundle = opts.pretty ? `${JSON.stringify(bundle, null, 2)}\n` : JSON.stringify(bundle);
+  const bundleBytes = Buffer.byteLength(serializedBundle, "utf8");
+  const shouldChunk = bundleBytes > MAX_SINGLE_BUNDLE_BYTES;
+
+  let writtenChunksInfo = [];
+
   if (!opts.checkOnly) {
-    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    const serialized = opts.pretty ? `${JSON.stringify(bundle, null, 2)}\n` : JSON.stringify(bundle);
-    fs.writeFileSync(outputPath, serialized, "utf8");
+    if (!shouldChunk) {
+      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+      fs.writeFileSync(outputPath, serializedBundle, "utf8");
+
+      // تنظيف أي حزم قديمة غير مستخدمة
+      if (fs.existsSync(CHUNKS_DIR)) {
+        for (const f of fs.readdirSync(CHUNKS_DIR)) {
+          if (f.endsWith(".json")) {
+            fs.unlinkSync(path.join(CHUNKS_DIR, f));
+          }
+        }
+      }
+
+      const nextManifest = {
+        ...manifest,
+        bundlePath: path.relative(ROOT_DIR, outputPath).replace(/\\/g, "/"),
+        categoryOrder: orderedCategories.map((c) => c.id),
+        categoriesCount: orderedCategories.length,
+        questionsCount: totalQuestions,
+        builtAt
+      };
+      delete nextManifest.chunks;
+      delete nextManifest.chunksDir;
+      fs.writeFileSync(MANIFEST_PATH, `${JSON.stringify(nextManifest, null, 2)}\n`, "utf8");
+    } else {
+      // تقسيم الفئات إلى حزم مضغوطة (< 12 MiB لكل حزمة) لضمان التوافق التام مع حد Cloudflare Pages (25 MiB)
+      fs.mkdirSync(CHUNKS_DIR, { recursive: true });
+
+      const chunkGroups = [];
+      let currentGroup = [];
+      let currentBytes = 256; // هامش لرأس الكائن JSON لكل حزمة
+
+      for (const cat of orderedCategories) {
+        const catStr = JSON.stringify(cat);
+        const catBytes = Buffer.byteLength(catStr, "utf8") + 1;
+        if (currentGroup.length > 0 && currentBytes + catBytes > MAX_CHUNK_BYTES) {
+          chunkGroups.push(currentGroup);
+          currentGroup = [];
+          currentBytes = 256;
+        }
+        currentGroup.push(cat);
+        currentBytes += catBytes;
+      }
+      if (currentGroup.length > 0) {
+        chunkGroups.push(currentGroup);
+      }
+
+      const writtenChunkFilenames = new Set();
+      const manifestChunks = [];
+
+      for (let idx = 0; idx < chunkGroups.length; idx++) {
+        const groupCats = chunkGroups[idx];
+        const chunkNum = String(idx + 1).padStart(2, "0");
+        const chunkFilename = `chunk-${chunkNum}.json`;
+        const chunkFullPath = path.join(CHUNKS_DIR, chunkFilename);
+        const chunkRelPath = `data/seen-jeem/chunks/${chunkFilename}`;
+        const chunkQCount = groupCats.reduce((sum, c) => sum + c.questions.length, 0);
+
+        const chunkPayload = {
+          schemaVersion: bundle.schemaVersion,
+          gameId: bundle.gameId,
+          gameName: bundle.gameName,
+          builtAt,
+          chunkIndex: idx + 1,
+          chunksTotal: chunkGroups.length,
+          categoriesCount: groupCats.length,
+          questionsCount: chunkQCount,
+          categories: groupCats
+        };
+
+        const chunkSerialized = JSON.stringify(chunkPayload);
+        const chunkSizeBytes = Buffer.byteLength(chunkSerialized, "utf8");
+        if (chunkSizeBytes >= 12 * 1024 * 1024) {
+          throw new Error(
+            `❌ تجاوزت الحزمة ${chunkFilename} حد 12 MiB (${(chunkSizeBytes / (1024 * 1024)).toFixed(2)} MiB).`
+          );
+        }
+
+        fs.writeFileSync(chunkFullPath, chunkSerialized, "utf8");
+        writtenChunkFilenames.add(chunkFilename);
+        manifestChunks.push(chunkRelPath);
+        writtenChunksInfo.push({
+          relPath: chunkRelPath,
+          sizeMiB: (chunkSizeBytes / (1024 * 1024)).toFixed(2),
+          categoriesCount: groupCats.length,
+          questionsCount: chunkQCount
+        });
+      }
+
+      // حذف أي حزم قديمة فائضة من بناء سابق
+      for (const existing of fs.readdirSync(CHUNKS_DIR)) {
+        if (existing.endsWith(".json") && !writtenChunkFilenames.has(existing)) {
+          fs.unlinkSync(path.join(CHUNKS_DIR, existing));
+        }
+      }
+
+      // تحديث manifest.json بقائمة الحزم
+      const nextManifest = {
+        ...manifest,
+        bundlePath: "",
+        chunksDir: "data/seen-jeem/chunks",
+        chunks: manifestChunks,
+        categoryOrder: orderedCategories.map((c) => c.id),
+        categoriesCount: orderedCategories.length,
+        questionsCount: totalQuestions,
+        builtAt
+      };
+      fs.writeFileSync(MANIFEST_PATH, `${JSON.stringify(nextManifest, null, 2)}\n`, "utf8");
+
+      // حذف الملف الموحّد الضخم حتى لا يفشل نشر Cloudflare Pages (حد 25 MiB)
+      const candidatesToDelete = new Set([outputPath, DEFAULT_OUTPUT_PATH]);
+      for (const p of candidatesToDelete) {
+        if (p && fs.existsSync(p)) {
+          fs.unlinkSync(p);
+        }
+      }
+    }
+  } else if (shouldChunk) {
+    // في وضع الفحص فقط (--check): التحقق من عدم وجود ملف موحّد ضخم ومن سلامة الحزم إن كانت مبنية
+    if (fs.existsSync(DEFAULT_OUTPUT_PATH)) {
+      const staleSize = fs.statSync(DEFAULT_OUTPUT_PATH).size;
+      if (staleSize > MAX_SINGLE_BUNDLE_BYTES) {
+        throw new Error(
+          `❌ الملف الموحّد ${path.relative(ROOT_DIR, DEFAULT_OUTPUT_PATH)} ما زال موجوداً وحجمه ${(staleSize / (1024 * 1024)).toFixed(2)} MiB (يتجاوز حد 24 MiB). شغّل npm run questions:build لتقسيمه وحذفه.`
+        );
+      }
+    }
+    if (Array.isArray(manifest.chunks) && manifest.chunks.length > 0) {
+      let chunkCatsTotal = 0;
+      let chunkQsTotal = 0;
+      for (const relChunk of manifest.chunks) {
+        const fullChunkPath = path.resolve(ROOT_DIR, relChunk);
+        if (!fs.existsSync(fullChunkPath)) {
+          throw new Error(`❌ الحزمة المسجلة في manifest.json غير موجودة: ${relChunk}`);
+        }
+        const st = fs.statSync(fullChunkPath);
+        if (st.size > MAX_SINGLE_BUNDLE_BYTES) {
+          throw new Error(`❌ الحزمة ${relChunk} تتجاوز 24 MiB (${(st.size / (1024 * 1024)).toFixed(2)} MiB).`);
+        }
+        const parsedChunk = readJsonStrict(fullChunkPath, `الحزمة ${relChunk}`);
+        const cArr = Array.isArray(parsedChunk && parsedChunk.categories) ? parsedChunk.categories : [];
+        chunkCatsTotal += cArr.length;
+        chunkQsTotal += cArr.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+      }
+      if (chunkCatsTotal !== orderedCategories.length || chunkQsTotal !== totalQuestions) {
+        warnings.push(
+          `الحزم الحالية تحتوي على ${chunkCatsTotal} فئة / ${chunkQsTotal} سؤال مقابل ${orderedCategories.length} فئة / ${totalQuestions} سؤال في categories/ — يُنصح بتشغيل npm run questions:build.`
+        );
+      }
+    }
   }
 
   const elapsedMs = Date.now() - startedAt;
-  const sizeMB = !opts.checkOnly
-    ? (fs.statSync(outputPath).size / (1024 * 1024)).toFixed(2)
-    : "0.00";
+  const bundleSizeMiB = (bundleBytes / (1024 * 1024)).toFixed(2);
 
   console.log("───────────────────────────────────────────────────────────");
   console.log(
@@ -301,7 +458,18 @@ function main() {
     console.log(`   • فئات جديدة أُدرجت تلقائياً (${autoDiscoveredIds.length}): ${autoDiscoveredIds.join(", ")}`);
   }
   if (!opts.checkOnly) {
-    console.log(`   • الملف النهائي:       ${path.relative(ROOT_DIR, outputPath)} (${sizeMB} MB)`);
+    if (!shouldChunk) {
+      console.log(`   • الملف النهائي:       ${path.relative(ROOT_DIR, outputPath)} (${bundleSizeMiB} MiB)`);
+    } else {
+      console.log(
+        `   • وضع الحزم المقسّمة:  ${writtenChunksInfo.length} حزم داخل data/seen-jeem/chunks/ (الحجم الإجمالي ${bundleSizeMiB} MiB > 24 MiB — تم حذف الملف الموحّد الضخم)`
+      );
+      writtenChunksInfo.forEach((ch) => {
+        console.log(
+          `      - ${ch.relPath}: ${ch.sizeMiB} MiB (${ch.categoriesCount} فئة • ${ch.questionsCount.toLocaleString("en-US")} سؤال)`
+        );
+      });
+    }
   }
   console.log(`   • زمن التنفيذ:         ${elapsedMs} ms`);
   if (warnings.length > 0) {

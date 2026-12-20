@@ -617,6 +617,35 @@
       }
     });
 
+    // 4b) رصد وحذف الأسئلة القديمة التي أُزيلت أو تغيّر معرّفها داخل الفئات المرفوعة فعلياً فقط (دون المساس بباقي الفئات)
+    let deletedQuestionsCount = 0;
+    const sampleDeleted = [];
+    effectiveQMap.forEach((effQ, qid) => {
+      if (!effQ) return;
+      const cid = String(effQ.categoryId || "").trim();
+      if (!cid || !seenUploadedCatIds.has(cid)) return;
+      if (seenUploadedQIds.has(qid)) return;
+      const existingServerPerQ = serverPerQByOrigId.get(qid);
+      const fbKey = existingServerPerQ ? existingServerPerQ.key : sanitizeOverrideKey(qid);
+      questionUpdates[fbKey] = {
+        id: qid,
+        categoryId: cid,
+        deleted: true,
+        _overrideType: "question",
+        _action: "deleted",
+        updatedAt: now
+      };
+      deletedQuestionsCount++;
+      if (sampleDeleted.length < 10) {
+        sampleDeleted.push({
+          id: qid,
+          categoryId: cid,
+          question: effQ.question || "",
+          answer: effQ.answer || ""
+        });
+      }
+    });
+
     const categoriesChangedCount = addedCategoriesCount + updatedCategoriesCount;
     const totalUploadItems = Object.keys(categoryUpdates).length + Object.keys(questionUpdates).length;
 
@@ -624,6 +653,7 @@
       summary: {
         addedQuestionsCount,
         updatedQuestionsCount,
+        deletedQuestionsCount,
         unchangedQuestionsCount,
         addedCategoriesCount,
         updatedCategoriesCount,
@@ -637,6 +667,7 @@
       questionUpdates,
       sampleAdded,
       sampleUpdated,
+      sampleDeleted,
       sampleCategories,
       rejectedRows: (parsedUpload && parsedUpload.rejectedRows) || [],
       baseCategoriesCount: baseCatMap.size,

@@ -1883,6 +1883,10 @@
                        <span>🆕 أسئلة جديدة أُضيفت</span>
                        <strong>${pubRes.summary.addedQuestionsCount}</strong>
                      </div>
+                     <div class="cap-banksync-kpi is-del">
+                       <span>🗑️ أسئلة قديمة حُذفت</span>
+                       <strong>${Number(pubRes.summary.deletedQuestionsCount) || 0}</strong>
+                     </div>
                      <div class="cap-banksync-kpi is-skip">
                        <span>♻️ أسئلة متطابقة تم تجاهلها دون تكرار</span>
                        <strong>${pubRes.summary.unchangedQuestionsCount}</strong>
@@ -1923,6 +1927,7 @@
                    <div class="lbe-diff-grid">
                      <div class="lbe-diff-kpi is-upd"><span>✏️ أسئلة معدّلة ستُحدّث</span><strong>${s.updatedQuestionsCount}</strong></div>
                      <div class="lbe-diff-kpi is-add"><span>🆕 أسئلة جديدة ستُضاف</span><strong>${s.addedQuestionsCount}</strong></div>
+                     <div class="lbe-diff-kpi is-del"><span>🗑️ أسئلة قديمة ستُحذف</span><strong>${Number(s.deletedQuestionsCount) || 0}</strong></div>
                      <div class="lbe-diff-kpi is-skip"><span>♻️ متطابقة سيتم تجاهلها</span><strong>${s.unchangedQuestionsCount}</strong></div>
                      <div class="lbe-diff-kpi is-cat"><span>📂 فئات جديدة أو معدّلة</span><strong>${s.categoriesChangedCount}</strong></div>
                      <div class="lbe-diff-kpi is-err"><span>⚠️ صفوف مستبعدة بأخطاء</span><strong>${s.rejectedCount}</strong></div>

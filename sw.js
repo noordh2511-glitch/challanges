@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.32";
+const CACHE_VERSION = "seen-jeem-v6.0.33";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -205,7 +205,11 @@ function isGoogleSheetsRequest(url, request) {
 }
 
 function isBundledBankRequest(url) {
-  return /\/src\/data\/taaleelah-seen-jeem\.json$/i.test(url.pathname);
+  return (
+    /\/src\/data\/taaleelah-seen-jeem\.json$/i.test(url.pathname) ||
+    /\/data\/seen-jeem\/manifest\.json$/i.test(url.pathname) ||
+    /\/data\/seen-jeem\/chunks\/[^/]+\.json$/i.test(url.pathname)
+  );
 }
 
 function isGoogleFontsRequest(url) {
@@ -420,9 +424,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2) طلبات بنك الأسئلة المجمّع و Google Sheets: NetworkFirst مع fallback فوري للكاش
+  // 2) طلبات بنك الأسئلة المجمّع (manifest + chunks) و Google Sheets: NetworkFirst مع fallback فوري للكاش
   if (isBundledBankRequest(url) || isGoogleSheetsRequest(url, request)) {
-    event.respondWith(networkFirst(request, SHEETS_CACHE, 10000));
+    event.respondWith(networkFirst(request, SHEETS_CACHE, 15000));
     return;
   }
 

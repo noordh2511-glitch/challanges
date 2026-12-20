@@ -1113,6 +1113,7 @@
           <div class="cap-banksync-kpi-grid">
             <div class="cap-banksync-kpi is-upd"><span>✏️ أسئلة تم تحديثها فعلياً على السيرفر</span><strong>${s.updatedQuestionsCount}</strong></div>
             <div class="cap-banksync-kpi is-add"><span>🆕 أسئلة جديدة أُضيفت</span><strong>${s.addedQuestionsCount}</strong></div>
+            <div class="cap-banksync-kpi is-del"><span>🗑️ أسئلة قديمة حُذفت</span><strong>${Number(s.deletedQuestionsCount) || 0}</strong></div>
             <div class="cap-banksync-kpi is-skip"><span>♻️ أسئلة متطابقة تم تجاهلها دون تكرار</span><strong>${s.unchangedQuestionsCount}</strong></div>
             <div class="cap-banksync-kpi is-cat"><span>📂 فئات معدّلة أو جديدة</span><strong>${s.categoriesChangedCount}</strong></div>
           </div>
@@ -1135,10 +1136,11 @@
       const rejected = (firebaseDiff && firebaseDiff.rejectedRows) || diff.rejectedRows || [];
       const addedCount = fbSummary ? fbSummary.addedQuestionsCount : s.addedCount;
       const updatedCount = fbSummary ? fbSummary.updatedQuestionsCount : s.updatedCount;
+      const deletedCount = fbSummary ? Number(fbSummary.deletedQuestionsCount) || 0 : 0;
       const skippedCount = fbSummary ? fbSummary.unchangedQuestionsCount : s.unchangedOrDuplicateCount;
       const catsCount = fbSummary ? fbSummary.categoriesChangedCount : s.categoriesTouchedCount;
       const rejectedCount = fbSummary ? fbSummary.rejectedCount : s.rejectedCount;
-      const totalCloudItems = fbSummary ? fbSummary.totalUploadItems : addedCount + updatedCount + catsCount;
+      const totalCloudItems = fbSummary ? fbSummary.totalUploadItems : addedCount + updatedCount + deletedCount + catsCount;
 
       return `
         <div class="lbe-diff-card" aria-live="polite">
@@ -1156,6 +1158,7 @@
           <div class="lbe-diff-grid">
             <div class="lbe-diff-kpi is-upd"><span>✏️ أسئلة معدّلة ستُحدّث</span><strong>${updatedCount}</strong></div>
             <div class="lbe-diff-kpi is-add"><span>🆕 أسئلة جديدة ستُضاف</span><strong>${addedCount}</strong></div>
+            <div class="lbe-diff-kpi is-del"><span>🗑️ أسئلة قديمة ستُحذف</span><strong>${deletedCount}</strong></div>
             <div class="lbe-diff-kpi is-skip"><span>♻️ متطابقة سيتم تجاهلها</span><strong>${skippedCount}</strong></div>
             <div class="lbe-diff-kpi is-cat"><span>📂 فئات جديدة أو معدّلة</span><strong>${catsCount}</strong></div>
             <div class="lbe-diff-kpi is-err"><span>⚠️ صفوف بها أخطاء مستبعدة</span><strong>${rejectedCount}</strong></div>
