@@ -682,6 +682,7 @@
       this._el = null;
       this._activeTab = "liveMonitor"; // liveMonitor | flaggedQueue | controls | visualHealth | payments | community | feudSurveys | monetization | siteInfo
       this._loading = false;
+      this._lastFetchTs = 0;
       this._data = {
         paymentRequests: [],
         categorySuggestions: [],
@@ -701,6 +702,7 @@
       this._rejectReason = "";
       this._feedback = "";
       this._feedbackKind = "info";
+      this._catSearchTimer = null;
     }
 
     _getUnifiedSeenJeemCategories(settingsOverride = null) {
@@ -892,7 +894,8 @@
       await this.refreshData();
     }
 
-    async refreshData() {
+    async refreshData(opts = {}) {
+      if (!opts.force && this._lastFetchTs && Date.now() - this._lastFetchTs < 30000) return;
       this._loading = true;
       this._render();
       try {
@@ -916,6 +919,7 @@
         this._data.liveMonitor = liveMonitor;
         this._data.flaggedQuestions = Array.isArray(flaggedQuestions) ? flaggedQuestions : [];
         this._data.playerSubmissions = Array.isArray(playerSubmissions) ? playerSubmissions : [];
+        this._lastFetchTs = Date.now();
       } catch (err) {
         this._feedbackKind = "error";
         this._feedback = friendlyErr(err, "تعذّر تحميل بيانات لوحة التحكم حالياً.");
@@ -2483,7 +2487,7 @@
       });
 
       const refBtn = this._el.querySelector("#btn-admin-dash-refresh");
-      if (refBtn) refBtn.addEventListener("click", () => this.refreshData());
+      if (refBtn) refBtn.addEventListener("click", () => this.refreshData({ force: true }));
       this._el.onclick = (e) => {
         if (e.target === this._el) this.close();
       };
@@ -2508,7 +2512,7 @@
       const { p, pays, sugs, bugs, surveys } = ctx;
 
       rootEl.querySelectorAll("[data-admin-platform-refresh]").forEach((btn) => {
-        btn.addEventListener("click", () => this.refreshData());
+        btn.addEventListener("click", () => this.refreshData({ force: true }));
       });
 
       const triggerFileDownload = (filename, content, mimeType) => {
@@ -2871,15 +2875,19 @@
       const catSearchInput = rootEl.querySelector("#admin-cat-ctrl-search");
       if (catSearchInput) {
         catSearchInput.addEventListener("input", () => {
-          this._catSearch = catSearchInput.value || "";
-          this._catDisplayLimit = 80;
+          const value = catSearchInput.value || "";
           const pos = catSearchInput.selectionStart;
-          this._render();
-          const nextEl = document.getElementById("admin-cat-ctrl-search");
-          if (nextEl) {
-            nextEl.focus();
-            try { nextEl.setSelectionRange(pos, pos); } catch (_e) {}
-          }
+          this._catSearch = value;
+          clearTimeout(this._catSearchTimer);
+          this._catSearchTimer = setTimeout(() => {
+            this._catDisplayLimit = 80;
+            this._render();
+            const nextEl = document.getElementById("admin-cat-ctrl-search");
+            if (nextEl) {
+              nextEl.focus();
+              try { nextEl.setSelectionRange(pos, pos); } catch (_e) {}
+            }
+          }, 200);
         });
       }
 

@@ -349,6 +349,8 @@
       this._pubSubFilter = "published"; // "published" | "rejected"
       this._officialStatusFilter = "all"; // "all" | "published" | "archived" | "draft"
       this._search = "";
+      this._searchTimer = null;
+      this._listLimit = 40;
       this._gameFilter = "all";
       this._groupFilter = "all";
       this._submissions = [];
@@ -2216,7 +2218,7 @@
           ? `<div class="platform-empty-box" style="padding:36px;">لا توجد فئات مطابقة لخيارات البحث والفلترة الحالية.</div>`
           : `<div class="cap-cards-grid">
               ${filtered
-                .slice(0, 120)
+                .slice(0, this._listLimit || 40)
                 .map((item) => {
                   const gm = getGameMeta(item.gameMode);
                   const grp = getGroupMeta(item.groupId || "general-misc");
@@ -2237,7 +2239,7 @@
                   return `
                     <article class="cap-cat-card${!isActive ? " is-hidden-cat" : ""}">
                       <div class="cap-cat-thumb">
-                        <img src="${escapeHtml(cover)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" />
+                        <img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" />
                         <div class="cap-cat-thumb-overlay"></div>
                         <span class="cap-cat-thumb-game">${escapeHtml(gm.icon)} ${escapeHtml(gm.shortLabel)}</span>
                         ${
@@ -2291,7 +2293,7 @@
                 })
                 .join("")}
             </div>
-            ${filtered.length > 120 ? `<p class="platform-muted-note" style="margin-top:10px;text-align:center;">يتم عرض أول 120 فئة — استخدم شريط البحث أو الفلتر للوصول السريع.</p>` : ""}`;
+            ${filtered.length > (this._listLimit || 40) ? `<div style="margin-top:14px;text-align:center;"><button type="button" id="btn-cap-load-more" class="btn btn-secondary">عرض المزيد</button></div>` : ""}`;
 
       return `
         ${subToggleHtml}
@@ -2882,13 +2884,24 @@
       });
 
       this._el.querySelector("#cap-search-input")?.addEventListener("input", (e) => {
-        this._search = e.target.value;
+        const value = e.target.value;
+        const pos = e.target.selectionStart;
+        this._search = value;
+        this._listLimit = 40;
+        clearTimeout(this._searchTimer);
+        this._searchTimer = setTimeout(() => {
+          this._render();
+          const inp = this._el.querySelector("#cap-search-input");
+          if (inp) {
+            inp.focus();
+            if (pos !== null) inp.setSelectionRange(pos, pos);
+          }
+        }, 200);
+      });
+
+      this._el.querySelector("#btn-cap-load-more")?.addEventListener("click", () => {
+        this._listLimit = (this._listLimit || 40) + 40;
         this._render();
-        const inp = this._el.querySelector("#cap-search-input");
-        if (inp) {
-          inp.focus();
-          inp.setSelectionRange(inp.value.length, inp.value.length);
-        }
       });
 
       this._el.querySelector("#cap-game-filter")?.addEventListener("change", (e) => {

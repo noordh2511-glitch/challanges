@@ -291,6 +291,9 @@
       this._catStatusFilter = "all"; // all | published | draft | archived
       this._catGroupFilter = "all"; // all | <groupId>
       this._collapsedGroups = new Set();
+      this._groupsCollapseInitialized = false;
+      this._catSearchTimer = null;
+      this._browserSearchTimer = null;
       this._selectedCatId = "";
       this._selectedCatIds = new Set();
       this._importArchiveMissing = false;
@@ -2638,6 +2641,11 @@
           return grp.alwaysShow || grp.isCustomGroup || (groupCounts.get(grp.id) || 0) > 0;
         });
 
+        if (!this._groupsCollapseInitialized && visibleGroups.length > 1) {
+          this._groupsCollapseInitialized = true;
+          visibleGroups.slice(1).forEach((g) => this._collapsedGroups.add(g.id));
+        }
+
         bodyHtml = visibleGroups
           .map((grp) => {
             const cats = this._getOrderedCategoriesForGroup(grp.id).filter((cat) => {
@@ -2854,7 +2862,7 @@
             <label class="aqs-cat-select-wrap" data-stop-prop="1" title="تحديد الفئة للإجراء الجماعي">
               <input type="checkbox" class="aqs-cat-select-chk" data-select-cat="${escapeHtml(cat.id)}"${isSelected ? " checked" : ""} />
             </label>
-            <img class="aqs-cat-thumb" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" loading="lazy" onerror="this.src='${DEFAULT_COVER}'" />
+            <img class="aqs-cat-thumb" src="${escapeHtml(cat.coverPhoto || DEFAULT_COVER)}" alt="" loading="lazy" decoding="async" width="60" height="40" onerror="this.src='${DEFAULT_COVER}'" />
             <div class="aqs-cat-info">
               <div class="aqs-cat-name-row">
                 <span>${escapeHtml(cat.icon || game.icon || "🎯")}</span>
@@ -4396,14 +4404,18 @@
       const catSearchEl = root.querySelector("#aqs-cat-search-input");
       if (catSearchEl) {
         catSearchEl.addEventListener("input", (e) => {
+          const value = e.target.value;
           const pos = e.target.selectionStart;
-          this._catSearch = e.target.value;
-          this._render();
-          const next = this._el && this._el.querySelector("#aqs-cat-search-input");
-          if (next) {
-            next.focus();
-            if (pos !== null) next.setSelectionRange(pos, pos);
-          }
+          this._catSearch = value;
+          clearTimeout(this._catSearchTimer);
+          this._catSearchTimer = setTimeout(() => {
+            this._render();
+            const next = this._el && this._el.querySelector("#aqs-cat-search-input");
+            if (next) {
+              next.focus();
+              if (pos !== null) next.setSelectionRange(pos, pos);
+            }
+          }, 200);
         });
       }
 
@@ -4511,15 +4523,19 @@
       const bSearch = root.querySelector("#aqs-browser-search");
       if (bSearch) {
         bSearch.addEventListener("input", (e) => {
+          const value = e.target.value;
           const pos = e.target.selectionStart;
-          this._browserSearch = e.target.value;
+          this._browserSearch = value;
           this._browserLimit = 60;
-          this._render();
-          const next = this._el && this._el.querySelector("#aqs-browser-search");
-          if (next) {
-            next.focus();
-            if (pos !== null) next.setSelectionRange(pos, pos);
-          }
+          clearTimeout(this._browserSearchTimer);
+          this._browserSearchTimer = setTimeout(() => {
+            this._render();
+            const next = this._el && this._el.querySelector("#aqs-browser-search");
+            if (next) {
+              next.focus();
+              if (pos !== null) next.setSelectionRange(pos, pos);
+            }
+          }, 200);
         });
       }
 

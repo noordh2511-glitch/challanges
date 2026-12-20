@@ -1084,10 +1084,9 @@ button:disabled {
   gap: 6px;
   padding: 15px 11px 13px;
   border-radius: 15px;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all var(--transition);
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
   overflow: hidden;
 }
 
@@ -15140,7 +15139,8 @@ body.player-mobile-mode {
 }
 .ac-cat-card-cover {
   width: 100%;
-  height: 82px;
+  aspect-ratio: 3 / 2;
+  height: auto;
   overflow: hidden;
   background: rgba(15, 23, 42, 0.8);
 }
@@ -15148,6 +15148,7 @@ body.player-mobile-mode {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 25%;
   display: block;
 }
 .ac-cat-card-body {
@@ -18707,11 +18708,11 @@ body.quick-player-mode {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center 25%;
   z-index: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.28s ease, transform 0.38s ease;
+  transition: opacity 0.24s ease, transform 0.32s ease;
 }
 
 .cat-card-cover-overlay {
@@ -18720,12 +18721,7 @@ body.quick-player-mode {
   z-index: 1;
   opacity: 0;
   pointer-events: none;
-  background: linear-gradient(
-    to top,
-    rgba(9, 14, 28, 0.95) 35%,
-    rgba(9, 14, 28, 0.4) 75%,
-    transparent
-  );
+  background: linear-gradient(to top, rgba(9, 14, 28, 0.92) 0%, rgba(9, 14, 28, 0.56) 36%, rgba(9, 14, 28, 0.1) 68%, transparent 100%);
   transition: opacity 0.28s ease;
 }
 
@@ -18773,9 +18769,8 @@ body.quick-player-mode {
 }
 
 .main-cat-card.has-cover-image .main-cat-subgroup-pill {
-  background: rgba(2, 6, 23, 0.68);
+  background: rgba(2, 6, 23, 0.84);
   border-color: rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(4px);
 }
 
 .main-cat-card[data-main-cat-id="football"] > .cat-card-cover-img {
@@ -18846,8 +18841,7 @@ body.quick-player-mode {
 
 .setup-cat-card.has-cover-image .setup-cat-fav-btn,
 .setup-cat-card.has-cover-image .setup-cat-check {
-  backdrop-filter: blur(6px);
-  background: rgba(2, 6, 23, 0.78);
+  background: rgba(2, 6, 23, 0.86);
 }
 
 .setup-cat-card.selected.has-cover-image .setup-cat-check {
@@ -24770,6 +24764,8 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
 }
 .cap-cat-card.is-hidden-cat {
   opacity: 0.72;
@@ -24777,7 +24773,9 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
 }
 .cap-cat-thumb {
   position: relative;
-  height: 150px;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
   overflow: hidden;
   background: #090e1a;
 }
@@ -24785,6 +24783,7 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 25%;
   display: block;
 }
 .cap-cat-thumb-overlay {
@@ -35156,10 +35155,11 @@ html.is-tv-route #mobile-bottom-nav {
   max-height: 100dvh;
 }
 
-/* الحفاظ على نسبة أبعاد 16:9 متجاوبة لأغلفة الفئات والمجموعات بدون مطّ أو قصّ حاد */
+/* الحفاظ على نسبة أبعاد 3:2 متجاوبة لأغلفة الفئات والمجموعات */
 .setup-cat-card.has-cover-image {
-  aspect-ratio: 16 / 9;
-  min-height: 132px;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  min-height: 0;
   padding: 10px 10px 9px;
 }
 
@@ -35169,8 +35169,9 @@ html.is-tv-route #mobile-bottom-nav {
 }
 
 .main-cat-card.has-cover-image {
-  aspect-ratio: 16 / 9;
-  min-height: 148px;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  min-height: 0;
 }
 
 .main-cat-card.has-cover-image .main-cat-body {
@@ -35179,8 +35180,9 @@ html.is-tv-route #mobile-bottom-nav {
 
 @media (max-width: 640px) {
   .setup-cat-card.has-cover-image {
-    aspect-ratio: 16 / 9;
-    min-height: 112px;
+    aspect-ratio: 3 / 2;
+    height: auto;
+    min-height: 0;
     padding: 8px 8px 7px;
   }
 
@@ -35189,8 +35191,9 @@ html.is-tv-route #mobile-bottom-nav {
   }
 
   .main-cat-card.has-cover-image {
-    aspect-ratio: 16 / 9;
-    min-height: 120px;
+    aspect-ratio: 3 / 2;
+    height: auto;
+    min-height: 0;
   }
 }
 
@@ -35355,7 +35358,7 @@ html.is-tv-route #mobile-bottom-nav {
 .setup-cat-card,
 .main-cat-card {
   content-visibility: auto;
-  contain-intrinsic-size: auto 132px;
+  contain-intrinsic-size: auto 180px;
 }
 
 .bank-cat-row {
