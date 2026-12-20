@@ -676,6 +676,80 @@
     };
   }
 
+  /**
+   * تصنيف انتقائي وآمن لمفاتيح admin/questionOverrides لتنظيف تعديلات «سين جيم» المدمجة فقط:
+   * - يُحدَّد للحذف فقط المفتاح الذي يحقق الشرطين معاً:
+   *   1) entry._overrideType === "question"
+   *   2) entry.categoryId موجود ضمن قائمة فئات «سين جيم» المدمجة في data/seen-jeem/manifest.json
+   *      ولا يبدأ المفتاح أو الفئة بـ bs_ أو crowd- أو mafia_، ولا يحمل gameMode من bara_salfa / family_feud / mafia.
+   * - تُحفظ كافة مفاتيح الأطوار الأخرى وCategory Buckets بنسبة 100%.
+   */
+  function classifySeenJeemOverridesForCleanup(serverQOverrides, bundledCategoryIds) {
+    const safeMap = serverQOverrides && typeof serverQOverrides === "object" ? serverQOverrides : {};
+    const bundledSet = new Set(
+      (Array.isArray(bundledCategoryIds) ? bundledCategoryIds : Array.from(bundledCategoryIds || []))
+        .map((id) => String(id || "").trim())
+        .filter((id) => id && !/^(bs_|crowd-|mafia_)/i.test(id))
+    );
+
+    const keysToDelete = [];
+    const preservedKeys = [];
+    const preservedBreakdown = {
+      bara_salfa: 0,
+      family_feud: 0,
+      mafia: 0,
+      other: 0
+    };
+
+    const allKeys = Object.keys(safeMap);
+    for (let i = 0; i < allKeys.length; i++) {
+      const key = allKeys[i];
+      const safeKey = String(key || "").trim();
+      const entry = safeMap[key];
+
+      if (!entry || typeof entry !== "object") {
+        preservedKeys.push(key);
+        preservedBreakdown.other++;
+        continue;
+      }
+
+      const mode = String(entry.gameMode || "").trim().toLowerCase();
+      const cid = String(entry.categoryId || "").trim();
+      const isProtectedMode = Boolean(mode) && mode !== "jeopardy" && mode !== "blitz";
+      const isProtectedPrefix = /^(bs_|crowd-|mafia_)/i.test(safeKey) || /^(bs_|crowd-|mafia_)/i.test(cid);
+
+      if (
+        entry._overrideType === "question" &&
+        !isProtectedMode &&
+        !isProtectedPrefix &&
+        cid &&
+        bundledSet.has(cid)
+      ) {
+        keysToDelete.push(key);
+      } else {
+        preservedKeys.push(key);
+        if (mode === "bara_salfa" || /^bs_/i.test(safeKey) || /^bs_/i.test(cid)) {
+          preservedBreakdown.bara_salfa++;
+        } else if (mode === "family_feud" || /^crowd-/i.test(safeKey) || /^crowd-/i.test(cid)) {
+          preservedBreakdown.family_feud++;
+        } else if (mode === "mafia" || /^mafia_/i.test(safeKey) || /^mafia_/i.test(cid)) {
+          preservedBreakdown.mafia++;
+        } else {
+          preservedBreakdown.other++;
+        }
+      }
+    }
+
+    return {
+      bundledCategoriesCount: bundledSet.size,
+      totalKeysCount: allKeys.length,
+      keysToDelete,
+      deleteCount: keysToDelete.length,
+      preservedKeysCount: preservedKeys.length,
+      preservedBreakdown
+    };
+  }
+
   function makeId(prefix = "id") {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
@@ -3124,6 +3198,227 @@
       }
     }
 
+    /**
+     * فحص وتجهيز قائمة مفاتيح «سين جيم» المدمجة في admin/questionOverrides تمهيداً للنسخ الاحتياطي والتنظيف الانتقائي
+     * مع حماية كاملة لجميع مفاتيح برا السالفة (bs_*) وتحدي الجمهور (crowd-*) والمافيا وباقي الأطوار.
+     */
+    async prepareSeenJeemOverridesCleanup() {
+      this._assertAdmin();
+      let sdk;
+      let db;
+      let auth;
+      try {
+        const ready = await this.ensureReady({ requireAuth: true });
+        sdk = ready.sdk;
+        db = ready.db;
+        auth = ready.auth;
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+
+      if (!auth || !auth.currentUser || auth.currentUser.isAnonymous) {
+        throw new Error(
+          "❌ تم رفض العملية (PERMISSION_DENIED): يجب تسجيل الدخول بحساب الأدمن المعتمد في Google قبل تنظيف تعديلات Firebase."
+        );
+      }
+
+      // 1) قراءة قائمة فئات «سين جيم» المدمجة حالياً من data/seen-jeem/manifest.json
+      const manifestUrl = `./data/seen-jeem/manifest.json?v=${Date.now()}`;
+      let manifest;
+      try {
+        const mRes = await fetch(manifestUrl, { cache: "no-store" });
+        if (!mRes.ok) throw new Error(`HTTP ${mRes.status}`);
+        manifest = await mRes.json();
+      } catch (mErr) {
+        throw new Error(
+          `❌ تعذّر قراءة قائمة الفئات المدمجة من data/seen-jeem/manifest.json: ${(mErr && mErr.message) || mErr}`
+        );
+      }
+
+      const bundledCategoryIds = Array.isArray(manifest && manifest.categoryOrder)
+        ? manifest.categoryOrder.map((id) => String(id || "").trim()).filter(Boolean)
+        : [];
+      if (bundledCategoryIds.length === 0) {
+        throw new Error("❌ قائمة الفئات المدمجة في data/seen-jeem/manifest.json فارغة — تم إيقاف التنظيف لحماية البيانات.");
+      }
+
+      // 2) جلب أحدث نسخة كاملة من admin/questionOverrides من Firebase للنسخ الاحتياطي والتصنيف الدقيق
+      let serverQOverrides = {};
+      try {
+        const qSnap = await sdk.dbMod.get(sdk.dbMod.ref(db, "admin/questionOverrides"));
+        serverQOverrides = qSnap && qSnap.exists() && typeof qSnap.val() === "object" ? qSnap.val() : {};
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+
+      const classified = classifySeenJeemOverridesForCleanup(serverQOverrides, bundledCategoryIds);
+      return {
+        ...classified,
+        rawOverrides: serverQOverrides
+      };
+    }
+
+    /**
+     * حذف مفاتيح «سين جيم» المدمجة فقط من admin/questionOverrides على دفعات (1,000 مفتاح لكل دفعة)
+     * عبر update(ref(db, "admin/questionOverrides"), batchPayload) ثم تحديث config/bankVersion.
+     */
+    async executeSeenJeemOverridesCleanup(keysToDelete, { batchSize = 1000, onProgress = null } = {}) {
+      this._assertAdmin();
+      const rawList = Array.isArray(keysToDelete) ? keysToDelete : [];
+      // طبقة حماية إضافية قبل أي كتابة: رفض أي مفتاح يبدأ ببادئة طور آخر
+      const safeKeys = rawList.filter((k) => {
+        const s = String(k || "").trim();
+        return Boolean(s) && !/^(bs_|crowd-|mafia_)/i.test(s);
+      });
+
+      const emitProgress = (info) => {
+        if (typeof onProgress === "function") {
+          try {
+            onProgress(info);
+          } catch (_e) {}
+        }
+      };
+
+      if (safeKeys.length === 0) {
+        return {
+          ok: true,
+          deletedCount: 0,
+          totalBatches: 0,
+          bankVersion: this.bankVersion || 0
+        };
+      }
+
+      let sdk;
+      let db;
+      let auth;
+      try {
+        const ready = await this.ensureReady({ requireAuth: true });
+        sdk = ready.sdk;
+        db = ready.db;
+        auth = ready.auth;
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      }
+
+      if (!auth || !auth.currentUser || auth.currentUser.isAnonymous) {
+        throw new Error(
+          "❌ تم رفض التنظيف (PERMISSION_DENIED): يجب تسجيل الدخول بحساب الأدمن المعتمد في Google قبل الحذف من Firebase."
+        );
+      }
+
+      const safeBatchSize = Math.max(100, Math.min(1000, Math.floor(Number(batchSize) || 1000)));
+      const totalItems = safeKeys.length;
+      const totalBatches = Math.ceil(totalItems / safeBatchSize);
+      let completedBatches = 0;
+      let completedItems = 0;
+
+      this._isAdminUploading = true;
+
+      emitProgress({
+        phase: "starting",
+        completedItems: 0,
+        totalItems,
+        completedBatches: 0,
+        totalBatches,
+        percent: 2,
+        label: `🧹 جاري بدء تنظيف ${totalItems.toLocaleString("en-US")} مفتاحاً لسين جيم على ${totalBatches} دفعة...`
+      });
+
+      try {
+        const overridesRef = sdk.dbMod.ref(db, "admin/questionOverrides");
+        for (let offset = 0; offset < totalItems; offset += safeBatchSize) {
+          const slice = safeKeys.slice(offset, offset + safeBatchSize);
+          const batchPayload = {};
+          for (let j = 0; j < slice.length; j++) {
+            batchPayload[slice[j]] = null;
+          }
+
+          await sdk.dbMod.update(overridesRef, batchPayload);
+
+          for (let j = 0; j < slice.length; j++) {
+            if (this.adminQuestionOverrides && Object.prototype.hasOwnProperty.call(this.adminQuestionOverrides, slice[j])) {
+              delete this.adminQuestionOverrides[slice[j]];
+            }
+          }
+
+          completedBatches++;
+          completedItems += slice.length;
+          const percent = Math.min(95, Math.max(4, Math.round((completedItems / Math.max(1, totalItems)) * 93)));
+          emitProgress({
+            phase: "deleting",
+            completedItems,
+            totalItems,
+            completedBatches,
+            totalBatches,
+            percent,
+            label: `🧹 جاري تنظيف تعديلات سين جيم المدمجة (دفعة ${completedBatches} من ${totalBatches} — ${completedItems.toLocaleString("en-US")} / ${totalItems.toLocaleString("en-US")})...`
+          });
+        }
+
+        // تحديث config/bankVersion فوراً لكسر الكاش عند جميع اللاعبين
+        emitProgress({
+          phase: "version",
+          completedItems: totalItems,
+          totalItems,
+          completedBatches,
+          totalBatches,
+          percent: 98,
+          label: "🚀 جاري تحديث إصدار البنك (config/bankVersion)..."
+        });
+
+        const prevBankVersion = this._loadLocalBankVersion();
+        const newBankVersion = Date.now();
+        this._saveLocalBankVersion(newBankVersion);
+        try {
+          await sdk.dbMod.set(sdk.dbMod.ref(db, "config/bankVersion"), newBankVersion);
+        } catch (verErr) {
+          this._saveLocalBankVersion(prevBankVersion);
+          throw verErr;
+        }
+
+        this._saveCachedLiveOverrides();
+
+        if (typeof this.bumpDataVersion === "function") {
+          try {
+            await this.bumpDataVersion();
+          } catch (_e) {}
+        }
+
+        this._emit("liveOverrides", {
+          categoryOverrides: this.adminCategoryOverrides,
+          questionOverrides: this.adminQuestionOverrides,
+          bankVersion: newBankVersion
+        });
+        this._emit("bankVersion", {
+          version: newBankVersion,
+          updated: true,
+          notifyPlayer: false,
+          source: "admin-seen-jeem-cleanup"
+        });
+
+        emitProgress({
+          phase: "done",
+          completedItems: totalItems,
+          totalItems,
+          completedBatches,
+          totalBatches,
+          percent: 100,
+          label: `✅ اكتمل تنظيف ${totalItems.toLocaleString("en-US")} مفتاحاً لسين جيم بنجاح (إصدار #${newBankVersion})`
+        });
+
+        return {
+          ok: true,
+          deletedCount: totalItems,
+          totalBatches,
+          bankVersion: newBankVersion
+        };
+      } catch (err) {
+        throw new Error(formatFirebaseSyncError(err));
+      } finally {
+        this._isAdminUploading = false;
+      }
+    }
+
     async saveAdminCategoryOverride(categoryId, data, { bumpVersion = true } = {}) {
       this._assertAdmin();
       const rawId = String(categoryId || "").trim();
@@ -3792,6 +4087,7 @@
     normalizeCategoryForDiff,
     buildFirebaseSafeQuestionPayload,
     computeSmartBankFirebaseDiff,
+    classifySeenJeemOverridesForCleanup,
     resolveCategoryStatus,
     formatFirebaseSyncError
   };

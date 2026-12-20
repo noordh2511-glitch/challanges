@@ -384,6 +384,14 @@
         error: "",
         publishResult: null // { bankVersion, noChanges, totalBatches, totalUploadedItems, summary, fileNames, publishedAt }
       };
+      this._cleanup = {
+        scanning: false,
+        running: false,
+        preview: null, // { bundledCategoriesCount, totalKeysCount, keysToDelete, deleteCount, preservedKeysCount, preservedBreakdown, backupFilename }
+        progress: null,
+        error: "",
+        result: null // { deletedCount, preservedKeysCount, totalBatches, bankVersion, backupFilename, completedAt }
+      };
       this._mediaLib = {
         items: [],
         loaded: false,
@@ -1989,6 +1997,131 @@
                  </div>`
               : ""
           }
+
+          ${this._buildSeenJeemCleanupHtml()}
+        </div>
+      `;
+    }
+
+    _buildSeenJeemCleanupHtml() {
+      const cl = this._cleanup;
+      const bs = this._bankSync;
+      const busy = cl.scanning || cl.running || bs.uploading;
+      const pv = cl.preview;
+      const prog = cl.progress;
+      const res = cl.result;
+      const bd = (pv && pv.preservedBreakdown) || { bara_salfa: 0, family_feud: 0, mafia: 0, other: 0 };
+
+      return `
+        <div class="lbe-diff-card" style="margin-top:18px;border-color:rgba(245,158,11,0.35);" aria-live="polite">
+          <div class="lbe-diff-head" style="align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <h4 style="margin:0 0 4px;">🧹 تنظيف تعديلات «سين جيم» المدمجة من Firebase</h4>
+              <p class="platform-muted-note" style="margin:0;">
+                بعد دمج بنك «سين جيم» المنقّح في حزم المستودع، يمكنك تنظيف مفاتيح <code>admin/questionOverrides</code> الخاصة بفئات «سين جيم» المدمجة فقط (<code>_overrideType === "question"</code>) لتسريع التحميل وتخفيف حجم قاعدة البيانات.
+                يتم أولاً تنزيل <strong>نسخة احتياطية JSON تلقائياً</strong> مع حماية كاملة لباقي الأطوار (<code>bs_*</code> برا السالفة، <code>crowd-*</code> تحدي الجمهور، والمافيا).
+              </p>
+            </div>
+            <button type="button" id="cap-banksync-btn-cleanup-scan" class="btn btn-secondary btn-sm" ${busy ? "disabled" : ""}>
+              ${cl.scanning ? "⏳ جاري الفحص وتنزيل النسخة الاحتياطية..." : "🧹 تنظيف تعديلات سين جيم المدمجة من Firebase"}
+            </button>
+          </div>
+
+          ${
+            cl.error
+              ? `<div class="cap-banksync-error-box" style="margin-top:12px;" role="alert">
+                   <strong>🚨 تعذّر تنفيذ تنظيف Firebase</strong>
+                   <p>${escapeHtml(cl.error)}</p>
+                 </div>`
+              : ""
+          }
+
+          ${
+            cl.running && prog
+              ? `<div class="cap-banksync-progress-card" id="cap-cleanup-progress-card" style="margin-top:12px;" aria-live="polite">
+                   <div class="cap-banksync-progress-top">
+                     <span id="cap-cleanup-progress-label">${escapeHtml(prog.label || "🧹 جاري التنظيف على دفعات...")}</span>
+                     <strong id="cap-cleanup-progress-pct">${Number(prog.percent) || 0}%</strong>
+                   </div>
+                   <div class="cap-banksync-progress-track">
+                     <div class="cap-banksync-progress-fill" id="cap-cleanup-progress-fill" style="width:${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%"></div>
+                   </div>
+                   <div class="cap-banksync-progress-sub" id="cap-cleanup-progress-sub">
+                     تم حذف <strong>${(Number(prog.completedItems) || 0).toLocaleString("en-US")}</strong> من أصل <strong>${(Number(prog.totalItems) || 0).toLocaleString("en-US")}</strong> مفتاح (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          ${
+            pv && !cl.running
+              ? `<div class="lbe-diff-card" style="margin-top:12px;background:rgba(15,23,42,0.55);" role="region">
+                   <div class="lbe-diff-head">
+                     <h4>🔎 معاينة وتأكيد التنظيف الانتقائي قبل الحذف</h4>
+                     <span class="lbe-diff-file">فئات سين جيم المدمجة: ${pv.bundledCategoriesCount} فئة</span>
+                   </div>
+
+                   <div class="lbe-diff-grid" style="margin-top:8px;">
+                     <div class="lbe-diff-kpi is-del">
+                       <span>🗑️ مفاتيح «سين جيم» التي ستُحذف</span>
+                       <strong>${pv.deleteCount.toLocaleString("en-US")}</strong>
+                     </div>
+                     <div class="lbe-diff-kpi is-add">
+                       <span>🛡️ مفاتيح محمية لباقي الأطوار (لن تُمسّ)</span>
+                       <strong>${pv.preservedKeysCount.toLocaleString("en-US")}</strong>
+                     </div>
+                     <div class="lbe-diff-kpi is-skip">
+                       <span>📦 إجمالي مفاتيح questionOverrides حالياً</span>
+                       <strong>${pv.totalKeysCount.toLocaleString("en-US")}</strong>
+                     </div>
+                     <div class="lbe-diff-kpi is-cat">
+                       <span>⚡ عدد الدفعات (1,000 مفتاح/دفعة)</span>
+                       <strong>${Math.ceil(pv.deleteCount / 1000)}</strong>
+                     </div>
+                   </div>
+
+                   <p class="platform-muted-note" style="margin:10px 0 6px;">
+                     🛡️ <strong>تفصيل المفاتيح المحفوظة والمحمية:</strong>
+                     برا السالفة (<code>bs_*</code>): <strong>${bd.bara_salfa}</strong> •
+                     تحدي الجمهور (<code>crowd-*</code>): <strong>${bd.family_feud}</strong> •
+                     المافيا: <strong>${bd.mafia}</strong> •
+                     أخرى / فئات غير مدمجة: <strong>${bd.other}</strong>.
+                   </p>
+                   <p class="platform-muted-note" style="margin:0 0 12px;color:#34d399;">
+                     💾 تم تنزيل النسخة الاحتياطية الكاملة تلقائياً على جهازك: <code>${escapeHtml(pv.backupFilename)}</code>
+                   </p>
+
+                   <div class="lbe-diff-actions">
+                     <button type="button" id="cap-banksync-btn-cleanup-confirm" class="btn btn-primary btn-sm" ${pv.deleteCount === 0 ? "disabled" : ""}>
+                       ${
+                         pv.deleteCount === 0
+                           ? "✅ لا توجد تعديلات مدمجة لسين جيم بحاجة للتنظيف"
+                           : `🧹 تأكيد وحذف ${pv.deleteCount.toLocaleString("en-US")} مفتاحاً لسين جيم فقط`
+                       }
+                     </button>
+                     <button type="button" id="cap-banksync-btn-cleanup-cancel" class="btn btn-ghost btn-sm">✕ إلغاء</button>
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          ${
+            res && !cl.running
+              ? `<div class="cap-banksync-confirm-card" style="margin-top:12px;" role="status" aria-live="polite">
+                   <div class="cap-banksync-confirm-head">
+                     <span class="cap-banksync-confirm-icon">✅</span>
+                     <div>
+                       <h4>اكتمل تنظيف تعديلات «سين جيم» المدمجة بنجاح (إصدار #${escapeHtml(String(res.bankVersion))})</h4>
+                       <p class="platform-muted-note" style="margin:2px 0 0;">
+                         تم حذف <strong>${res.deletedCount.toLocaleString("en-US")}</strong> مفتاحاً على <strong>${res.totalBatches}</strong> دفعة •
+                         المفاتيح المحمية المتبقية لباقي الأطوار: <strong>${res.preservedKeysCount.toLocaleString("en-US")}</strong> •
+                         النسخة الاحتياطية: <code>${escapeHtml(res.backupFilename)}</code>
+                       </p>
+                     </div>
+                   </div>
+                 </div>`
+              : ""
+          }
         </div>
       `;
     }
@@ -2144,6 +2277,155 @@
           bs.progress = null;
           bs.error = (err && err.message) || "فشل الرفع إلى Firebase — لم يتم النشر للاعبين.";
           showToast("❌ فشل الرفع إلى Firebase — راجع رسالة الخطأ.", "error");
+          this._render();
+        }
+      });
+
+      // أزرار التنظيف الآمن لتعديلات «سين جيم» المدمجة في Firebase
+      const cl = this._cleanup;
+
+      this._el.querySelector("#cap-banksync-btn-cleanup-scan")?.addEventListener("click", async () => {
+        if (cl.scanning || cl.running || bs.uploading) return;
+        if (typeof p.prepareSeenJeemOverridesCleanup !== "function") {
+          cl.error = "دالة التنظيف غير متوفرة — حدّث الصفحة (Ctrl+F5) ثم أعد المحاولة.";
+          this._render();
+          return;
+        }
+        cl.scanning = true;
+        cl.error = "";
+        cl.preview = null;
+        cl.result = null;
+        cl.progress = null;
+        this._render();
+
+        try {
+          const prep = await p.prepareSeenJeemOverridesCleanup();
+          // 1) تنزيل نسخة احتياطية JSON تلقائياً على جهاز الأدمن قبل أي حذف
+          const nowDate = new Date();
+          const pad2 = (n) => String(n).padStart(2, "0");
+          const ts = `${nowDate.getFullYear()}${pad2(nowDate.getMonth() + 1)}${pad2(nowDate.getDate())}-${pad2(nowDate.getHours())}${pad2(nowDate.getMinutes())}${pad2(nowDate.getSeconds())}`;
+          const backupFilename = `backup-questionOverrides-${ts}.json`;
+          try {
+            const jsonText = JSON.stringify(prep.rawOverrides || {});
+            const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = objUrl;
+            a.download = backupFilename;
+            a.style.display = "none";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => {
+              try {
+                URL.revokeObjectURL(objUrl);
+              } catch (_e) {}
+            }, 5000);
+          } catch (dlErr) {
+            throw new Error(
+              `❌ تعذّر تنزيل النسخة الاحتياطية التلقائية (${backupFilename}) — تم إيقاف التنظيف لحماية بياناتك: ${(dlErr && dlErr.message) || dlErr}`
+            );
+          }
+
+          // تفريغ النسخة الضخمة من الذاكرة بعد حفظ النسخة الاحتياطية والاحتفاظ بالمفاتيح وملخص المعاينة فقط
+          cl.preview = {
+            bundledCategoriesCount: prep.bundledCategoriesCount,
+            totalKeysCount: prep.totalKeysCount,
+            keysToDelete: prep.keysToDelete,
+            deleteCount: prep.deleteCount,
+            preservedKeysCount: prep.preservedKeysCount,
+            preservedBreakdown: prep.preservedBreakdown,
+            backupFilename
+          };
+          showToast(
+            `💾 تم تنزيل النسخة الاحتياطية (${backupFilename}) وفحص ${prep.totalKeysCount.toLocaleString("en-US")} مفتاحاً — راجع المعاينة ثم أكّد التنظيف.`,
+            "info"
+          );
+        } catch (err) {
+          cl.preview = null;
+          cl.error = (err && err.message) || "تعذّر فحص تعديلات Firebase للتنظيف.";
+          showToast("❌ تعذّر تجهيز التنظيف.", "error");
+        } finally {
+          cl.scanning = false;
+          this._render();
+        }
+      });
+
+      this._el.querySelector("#cap-banksync-btn-cleanup-cancel")?.addEventListener("click", () => {
+        if (cl.running) return;
+        cl.preview = null;
+        cl.error = "";
+        cl.progress = null;
+        this._render();
+      });
+
+      this._el.querySelector("#cap-banksync-btn-cleanup-confirm")?.addEventListener("click", async () => {
+        if (!cl.preview || cl.running || cl.preview.deleteCount === 0) return;
+        const pv = cl.preview;
+        const bd = pv.preservedBreakdown || {};
+        const ok = window.confirm(
+          `تأكيد التنظيف الانتقائي لتعديلات «سين جيم» المدمجة في Firebase:\n\n` +
+            `• سيتم حذف: ${pv.deleteCount.toLocaleString("en-US")} مفتاحاً لأسئلة «سين جيم» المدمجة ضمن ${pv.bundledCategoriesCount} فئة فقط.\n` +
+            `• سيتم حفظ وحماية: ${pv.preservedKeysCount.toLocaleString("en-US")} مفتاحاً لباقي الأطوار (برا السالفة: ${bd.bara_salfa || 0}، تحدي الجمهور: ${bd.family_feud || 0}، المافيا: ${bd.mafia || 0}، أخرى: ${bd.other || 0}).\n` +
+            `• النسخة الاحتياطية المحمّلة: ${pv.backupFilename}\n\n` +
+            `هل تريد المتابعة والبدء بالحذف على دفعات (1,000 مفتاح/دفعة)؟`
+        );
+        if (!ok) return;
+
+        const keysRef = pv.keysToDelete;
+        const preservedCountSnapshot = pv.preservedKeysCount;
+        const backupFilenameSnapshot = pv.backupFilename;
+
+        cl.running = true;
+        cl.error = "";
+        cl.result = null;
+        cl.progress = {
+          percent: 2,
+          completedItems: 0,
+          totalItems: keysRef.length,
+          completedBatches: 0,
+          totalBatches: Math.max(1, Math.ceil(keysRef.length / 1000)),
+          label: "🧹 جاري الاتصال بـ Firebase وبدء التنظيف..."
+        };
+        this._render();
+
+        try {
+          const res = await p.executeSeenJeemOverridesCleanup(keysRef, {
+            batchSize: 1000,
+            onProgress: (prog) => {
+              cl.progress = prog;
+              const lbl = this._el && this._el.querySelector("#cap-cleanup-progress-label");
+              const pct = this._el && this._el.querySelector("#cap-cleanup-progress-pct");
+              const fill = this._el && this._el.querySelector("#cap-cleanup-progress-fill");
+              const sub = this._el && this._el.querySelector("#cap-cleanup-progress-sub");
+              if (lbl) lbl.textContent = prog.label || "";
+              if (pct) pct.textContent = `${Number(prog.percent) || 0}%`;
+              if (fill) fill.style.width = `${Math.min(100, Math.max(2, Number(prog.percent) || 0))}%`;
+              if (sub) {
+                sub.innerHTML = `تم حذف <strong>${(Number(prog.completedItems) || 0).toLocaleString("en-US")}</strong> من أصل <strong>${(Number(prog.totalItems) || 0).toLocaleString("en-US")}</strong> مفتاح (دفعة ${Number(prog.completedBatches) || 0} / ${Number(prog.totalBatches) || 0})`;
+              }
+            }
+          });
+
+          cl.running = false;
+          cl.preview = null;
+          cl.progress = null;
+          cl.result = {
+            ...res,
+            preservedKeysCount: preservedCountSnapshot,
+            backupFilename: backupFilenameSnapshot,
+            completedAt: Date.now()
+          };
+          showToast(
+            `✅ اكتمل تنظيف ${res.deletedCount.toLocaleString("en-US")} مفتاحاً لسين جيم وحماية ${preservedCountSnapshot} مفتاحاً للأطوار الأخرى (إصدار #${res.bankVersion})!`,
+            "success"
+          );
+          this._render();
+        } catch (err) {
+          cl.running = false;
+          cl.progress = null;
+          cl.error = (err && err.message) || "فشل تنظيف مفاتيح سين جيم من Firebase.";
+          showToast("❌ فشل التنظيف — راجع رسالة الخطأ.", "error");
           this._render();
         }
       });
