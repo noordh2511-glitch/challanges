@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.34";
+const CACHE_VERSION = "seen-jeem-v6.0.35";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -425,7 +425,11 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 2) طلبات بنك الأسئلة المجمّع (manifest + chunks) و Google Sheets: NetworkFirst مع fallback فوري للكاش
-  if (isBundledBankRequest(url) || isGoogleSheetsRequest(url, request)) {
+  if (isBundledBankRequest(url)) {
+    event.respondWith(networkFirst(request, SHEETS_CACHE, 60000));
+    return;
+  }
+  if (isGoogleSheetsRequest(url, request)) {
     event.respondWith(networkFirst(request, SHEETS_CACHE, 15000));
     return;
   }

@@ -3960,7 +3960,7 @@
       const fetchMode = bustCache ? "no-store" : "no-cache";
       let rawCats = null;
 
-      // 1) قراءة الفهرس data/seen-jeem/manifest.json: إذا احتوى على chunks، نجلبها بالتوازي عبر Promise.all وندمجها
+      // 1) قراءة الفهرس data/seen-jeem/manifest.json: إذا احتوى على chunks، نجلبها على دفعات بتوازي 2 مع إعادة محاولة تلقائية لكل حزمة وندمجها
       try {
         const manifestUrl = bustCache ? appendCacheBuster(BUNDLED_SEEN_JEEM_MANIFEST_URL) : BUNDLED_SEEN_JEEM_MANIFEST_URL;
         const manifestRes = await fetch(manifestUrl, { cache: fetchMode });
@@ -3970,18 +3970,48 @@
             ? manifest.chunks.filter((p) => typeof p === "string" && p.trim())
             : [];
           if (chunkPaths.length > 0) {
-            const chunkPayloads = await Promise.all(
-              chunkPaths.map(async (relPath) => {
-                const normalized =
-                  relPath.startsWith("./") || relPath.startsWith("/") || /^https?:\/\//i.test(relPath)
-                    ? relPath
-                    : `./${relPath.replace(/^\/+/, "")}`;
-                const chunkUrl = bustCache ? appendCacheBuster(normalized) : normalized;
-                const chunkRes = await fetch(chunkUrl, { cache: fetchMode });
-                if (!chunkRes.ok) {
-                  throw new Error(`Chunk HTTP ${chunkRes.status}: ${relPath}`);
+            const CHUNK_CONCURRENCY = 2;
+            const CHUNK_MAX_RETRIES = 2;
+
+            const fetchChunkWithRetry = async (relPath) => {
+              const normalized =
+                relPath.startsWith("./") || relPath.startsWith("/") || /^https?:\/\//i.test(relPath)
+                  ? relPath
+                  : `./${relPath.replace(/^\/+/, "")}`;
+              let lastErr = null;
+              for (let attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
+                try {
+                  const chunkUrl = bustCache ? appendCacheBuster(normalized) : normalized;
+                  const chunkRes = await fetch(chunkUrl, { cache: fetchMode });
+                  if (!chunkRes.ok) {
+                    throw new Error(`Chunk HTTP ${chunkRes.status}: ${relPath}`);
+                  }
+                  return await chunkRes.json();
+                } catch (err) {
+                  lastErr = err;
+                  if (attempt < CHUNK_MAX_RETRIES) {
+                    await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+                  }
                 }
-                return chunkRes.json();
+              }
+              throw lastErr || new Error(`Failed to fetch chunk: ${relPath}`);
+            };
+
+            const chunkPayloads = new Array(chunkPaths.length);
+            let nextChunkIndex = 0;
+            let aborted = false;
+            const workerCount = Math.min(CHUNK_CONCURRENCY, chunkPaths.length);
+            await Promise.all(
+              Array.from({ length: workerCount }, async () => {
+                while (!aborted && nextChunkIndex < chunkPaths.length) {
+                  const idx = nextChunkIndex++;
+                  try {
+                    chunkPayloads[idx] = await fetchChunkWithRetry(chunkPaths[idx]);
+                  } catch (err) {
+                    aborted = true;
+                    throw err;
+                  }
+                }
               })
             );
             const merged = [];
