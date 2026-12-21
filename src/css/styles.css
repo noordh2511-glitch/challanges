@@ -36873,87 +36873,110 @@ html[data-theme="majlis"] .hub-card-badge-popular {
   color: #F5EBDC;
 }
 
-/* فريمات بطاقات الفئات (Majlis Plaque + Sadu Strip) مع الحفاظ على نسبة 3:2 و center 25% */
+/* فريمات بطاقات المجموعات والفئات (Overlay Cards): الفريم على الإطار الخارجي + تدرّج سفلي شفاف يبقي صورة الغلاف واضحة 100% */
 html[data-theme="majlis"] .setup-cat-card,
 html[data-theme="majlis"] .main-cat-card {
-  background: #261814;
-  border: 1.5px solid rgba(212, 163, 89, 0.38);
-  box-shadow:
-    inset 0 0 0 3px #261814,
-    inset 0 0 0 4px rgba(212, 163, 89, 0.16),
-    0 10px 24px rgba(10, 5, 3, 0.52);
+  position: relative;
+  background-color: #261814;
+  border: 1.5px solid rgba(212, 163, 89, 0.42);
+  box-shadow: 0 10px 24px rgba(10, 5, 3, 0.52);
   color: #F5EBDC;
   transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
 }
 
+/* إطار نحاسي داخلي رفيع على محيط البطاقة الخارجية فقط بدون حجب الصورة */
+html[data-theme="majlis"] .setup-cat-card::before,
+html[data-theme="majlis"] .main-cat-card::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: 3;
+  border: 1px solid rgba(212, 163, 89, 0.22);
+  border-radius: inherit;
+  background: none !important;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+
+/* شريط السدو 4px على الحافة السفلية للبطاقة فقط دون قطع الصورة من الوسط أو الأعلى */
 html[data-theme="majlis"] .setup-cat-card::after,
 html[data-theme="majlis"] .main-cat-card::after {
+  content: "";
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  inset-inline: 0;
   height: 4px;
+  z-index: 3;
   background: var(--sadu-strip-svg) repeat-x;
   background-size: 32px 4px;
-  opacity: 0.92;
+  opacity: 0.95;
+  pointer-events: none;
 }
 
 html[data-theme="majlis"] .setup-cat-card.has-cover-image,
 html[data-theme="majlis"] .main-cat-card.has-cover-image {
   aspect-ratio: 3 / 2;
-  padding: 0;
-  justify-content: flex-end;
+  background-image: none;
+  background-color: #1A110E;
 }
 
 html[data-theme="majlis"] .setup-cat-card.has-cover-image > .cat-card-cover-img,
 html[data-theme="majlis"] .main-cat-card.has-cover-image > .cat-card-cover-img,
-html[data-theme="majlis"] .board-cat-header.has-cover-image > .cat-card-cover-img {
+html[data-theme="majlis"] .board-cat-header.has-cover-image > .cat-card-cover-img,
+html[data-theme="majlis"] .tv-board-cat-header.has-cover-image > .cat-card-cover-img {
   object-position: center 25%;
 }
 
+/* تدرّج سفلي شفاف يبقي الجزء العلوي والوسط من صورة الغلاف ظاهرين بوضوح كامل */
 html[data-theme="majlis"] .setup-cat-card.has-cover-image > .cat-card-cover-overlay,
-html[data-theme="majlis"] .main-cat-card.has-cover-image > .cat-card-cover-overlay {
-  background: linear-gradient(to top, rgba(18, 11, 9, 0.92) 0%, rgba(18, 11, 9, 0.32) 48%, transparent 100%);
+html[data-theme="majlis"] .main-cat-card.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="majlis"] .board-cat-header.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="majlis"] .tv-board-cat-header.has-cover-image > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(26, 17, 14, 0.92) 0%,
+    rgba(26, 17, 14, 0.50) 45%,
+    rgba(26, 17, 14, 0.05) 100%
+  );
 }
 
+/* إبقاء حاوية النص شفافة تماماً فوق التدرّج (صفر خلفية صلبة) ومنع قصّ العنوان على الموبايل */
 html[data-theme="majlis"] .setup-cat-card.has-cover-image .setup-cat-body,
 html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-body,
-html[data-theme="majlis"] .board-cat-header.has-cover-image .board-cat-header-content {
-  position: relative;
-  width: 100%;
-  flex: 0 0 auto;
-  padding: 11px 10px 8px;
-  background: rgba(38, 24, 20, 0.94);
-  z-index: 2;
-}
-
-/* شريط السدو 4px كفاصل بين صورة الغلاف (3:2) وعنوان الفئة بخط Amiri */
-html[data-theme="majlis"] .setup-cat-card.has-cover-image .setup-cat-body::before,
-html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-body::before,
-html[data-theme="majlis"] .board-cat-header.has-cover-image .board-cat-header-content::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background-image: var(--sadu-strip-svg);
-  background-repeat: repeat-x;
-  background-size: 32px 4px;
-  pointer-events: none;
+html[data-theme="majlis"] .board-cat-header.has-cover-image .board-cat-header-content,
+html[data-theme="majlis"] .tv-board-cat-header.has-cover-image .tv-board-cat-header-content {
+  background: transparent !important;
+  border-top: none !important;
 }
 
 html[data-theme="majlis"] .setup-cat-card.has-cover-image .setup-cat-name,
-html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-title {
+html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-title,
+html[data-theme="majlis"] .board-cat-header.has-cover-image .board-cat-title {
   color: #F5EBDC;
-  text-shadow: none;
+  text-shadow: 0 2px 10px rgba(10, 5, 3, 0.95);
+  line-height: 1.24;
+}
+
+html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+  background: rgba(26, 17, 14, 0.78);
+  border-color: rgba(212, 163, 89, 0.32);
+  color: #F5EBDC;
 }
 
 html[data-theme="majlis"] .setup-cat-card.selected,
-html[data-theme="majlis"] .main-cat-card.selected {
-  background: #311F1A;
+html[data-theme="majlis"] .main-cat-card.selected,
+html[data-theme="majlis"] .main-cat-card.has-selections {
   border-color: #D4A359;
   box-shadow:
     0 0 0 2px rgba(212, 163, 89, 0.42),
-    inset 0 0 0 3px #261814,
-    inset 0 0 0 4px rgba(212, 163, 89, 0.3),
     0 12px 26px rgba(10, 5, 3, 0.58);
+}
+
+html[data-theme="majlis"] .setup-cat-card.selected::before,
+html[data-theme="majlis"] .main-cat-card.selected::before,
+html[data-theme="majlis"] .main-cat-card.has-selections::before {
+  border-color: rgba(212, 163, 89, 0.52);
 }
 
 html[data-theme="majlis"] .setup-cat-card.selected .setup-cat-check,
@@ -36965,11 +36988,50 @@ html[data-theme="majlis"] .setup-cat-card.selected.has-cover-image .setup-cat-ch
 }
 
 html[data-theme="majlis"] .board-cat-header {
-  border: 1.5px solid rgba(212, 163, 89, 0.35);
-  background: #311F1A;
+  border: 1.5px solid rgba(212, 163, 89, 0.38);
+  background-color: #261814;
   overflow: hidden;
-  padding: 0;
-  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  html[data-theme="majlis"] .main-cat-card.has-cover-image {
+    padding: 8px 10px 10px;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-body {
+    padding-top: 22px;
+    gap: 3px;
+    justify-content: flex-end;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-title {
+    font-size: 0.96rem;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-subgroups-preview {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 3px;
+    max-width: 100%;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-meta {
+    font-size: 0.64rem;
+    gap: 4px;
+    padding-top: 3px;
+  }
+  html[data-theme="majlis"] .main-cat-card.has-cover-image .main-cat-sel-badge {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+    top: 6px;
+    left: 6px;
+  }
 }
 
 /* فيزياء الأزرار: لوحة نحاسية بارزة (Embossed Copper Plaque) */
@@ -37489,18 +37551,18 @@ html[data-theme="retro"] .ff-answer-back {
   box-shadow: none;
 }
 
-/* فريمات بطاقات الفئات (Game Cartridge Frame) مع الحفاظ على 3:2 و center 25% */
+/* فريمات بطاقات المجموعات والفئات (Overlay Cards): زوايا البيكسل والحد على الإطار الخارجي + تدرّج سفلي شفاف فقط */
 html[data-theme="retro"] .setup-cat-card,
 html[data-theme="retro"] .main-cat-card {
   position: relative;
   border-radius: 0px !important;
-  background-color: #1C1538;
+  background-color: #120D24;
   border: 2px solid #3B3069;
   box-shadow: 3px 3px 0px #000000;
   color: #FFFFFF;
 }
 
-/* زوايا بيكسل صغيرة (7px) بلون #00F0FF عبر ::before تتحول إلى #FFE600 عند الاختيار */
+/* زوايا بيكسل صغيرة (7px) على أطراف البطاقة الخارجية فقط بدون حجب الصورة */
 html[data-theme="retro"] .setup-cat-card::before,
 html[data-theme="retro"] .main-cat-card::before {
   content: "";
@@ -37528,31 +37590,51 @@ html[data-theme="retro"] .main-cat-card::after {
 html[data-theme="retro"] .setup-cat-card.has-cover-image,
 html[data-theme="retro"] .main-cat-card.has-cover-image {
   aspect-ratio: 3 / 2;
-  padding: 0;
-  justify-content: flex-end;
+  background-image: none;
+  background-color: #120D24;
 }
 
 html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-img,
 html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-img,
-html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-img {
+html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-img,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-img {
   object-position: center 25%;
 }
 
+/* تدرّج سفلي شفاف يبقي الجزء العلوي والوسط من صورة الغلاف ظاهرين بوضوح */
 html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-overlay,
-html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-overlay {
-  background: linear-gradient(to top, rgba(11, 8, 22, 0.72) 0%, rgba(11, 8, 22, 0.14) 52%, transparent 100%);
+html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(18, 13, 36, 0.92) 0%,
+    rgba(18, 13, 36, 0.52) 45%,
+    rgba(18, 13, 36, 0.05) 100%
+  );
 }
 
-/* شريط العنوان السفلي المسطّح للكارتريدج مع خط فاصل واضح 2px solid #3B3069 */
+/* إبقاء حاوية النص شفافة تماماً (بدون خلفية صلبة أو شريط فاصل يغطي الصورة) */
 html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-body,
 html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-body,
-html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-header-content {
-  width: 100%;
-  flex: 0 0 auto;
-  padding: 6px 8px;
-  background: #1C1538;
-  border-top: 2px solid #3B3069;
-  z-index: 2;
+html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-header-content,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image .tv-board-cat-header-content {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-name,
+html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-title,
+html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-title {
+  color: #FFFFFF;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+  border-radius: 0px !important;
+  background: rgba(18, 13, 36, 0.82);
+  border-color: #3B3069;
+  color: #FFFFFF;
 }
 
 html[data-theme="retro"] .setup-cat-card:hover,
@@ -37562,14 +37644,15 @@ html[data-theme="retro"] .hub-game-card:hover {
 }
 
 html[data-theme="retro"] .setup-cat-card.selected,
-html[data-theme="retro"] .main-cat-card.selected {
+html[data-theme="retro"] .main-cat-card.selected,
+html[data-theme="retro"] .main-cat-card.has-selections {
   border-color: #FFE600 !important;
-  background-color: #271E4D;
   box-shadow: 3px 3px 0px #000000;
 }
 
 html[data-theme="retro"] .setup-cat-card.selected::before,
-html[data-theme="retro"] .main-cat-card.selected::before {
+html[data-theme="retro"] .main-cat-card.selected::before,
+html[data-theme="retro"] .main-cat-card.has-selections::before {
   background:
     linear-gradient(#FFE600, #FFE600) top right / 8px 2px no-repeat,
     linear-gradient(#FFE600, #FFE600) top right / 2px 8px no-repeat,
@@ -37579,12 +37662,6 @@ html[data-theme="retro"] .main-cat-card.selected::before {
     linear-gradient(#FFE600, #FFE600) bottom right / 2px 8px no-repeat,
     linear-gradient(#FFE600, #FFE600) bottom left / 8px 2px no-repeat,
     linear-gradient(#FFE600, #FFE600) bottom left / 2px 8px no-repeat;
-}
-
-html[data-theme="retro"] .setup-cat-card.selected.has-cover-image .setup-cat-body,
-html[data-theme="retro"] .main-cat-card.selected.has-cover-image .main-cat-body {
-  border-top-color: #FFE600;
-  background: #271E4D;
 }
 
 html[data-theme="retro"] .setup-cat-check {
@@ -37608,10 +37685,50 @@ html[data-theme="retro"] .board-cat-card::after {
 html[data-theme="retro"] .board-cat-header {
   border-radius: 0px !important;
   border: 2px solid #3B3069;
-  background: #0B0816;
-  padding: 0;
-  justify-content: flex-end;
+  background-color: #120D24;
   overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  html[data-theme="retro"] .main-cat-card.has-cover-image {
+    padding: 8px 10px 9px;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-body {
+    padding-top: 16px;
+    gap: 2px;
+    justify-content: flex-end;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-title {
+    font-size: 0.84rem;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroups-preview {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 3px;
+    max-width: 100%;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-meta {
+    font-size: 0.64rem;
+    gap: 4px;
+    padding-top: 3px;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-sel-badge {
+    border-radius: 0px !important;
+    font-size: 0.62rem;
+    padding: 2px 6px;
+    top: 6px;
+    left: 6px;
+  }
 }
 
 /* فيزياء الأزرار: Tactile Arcade Press (زوايا 0px + حافة سفلية 4px #000 + ضغط فعلي للأسفل) */

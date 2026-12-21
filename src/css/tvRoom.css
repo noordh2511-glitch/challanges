@@ -6935,33 +6935,90 @@ html[data-theme="majlis"] .ttv-room-q-panel::after {
 html[data-theme="majlis"] .ttv-room-q-panel::before { top: 0; }
 html[data-theme="majlis"] .ttv-room-q-panel::after { bottom: 0; }
 
-/* بطاقات الفئات على لوحة TV في ثيم مجلس */
+/* بطاقات الفئات على لوحة TV (Overlay Card) في ثيم مجلس: صورة واضحة + تدرّج سفلي شفاف + شريط سدو على الحافة السفلية فقط */
 html[data-theme="majlis"] .ttv-cultural-cat-card {
-  border: 1.5px solid rgba(212, 163, 89, 0.42);
-  background: #261814;
+  position: relative;
+  border: 1.5px solid rgba(212, 163, 89, 0.44);
+  background: #1A110E;
+}
+
+html[data-theme="majlis"] .ttv-cultural-cat-card::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 4px;
+  z-index: 3;
+  background-image: var(--sadu-strip-svg);
+  background-repeat: repeat-x;
+  background-size: 32px 4px;
+  pointer-events: none;
 }
 
 html[data-theme="majlis"] .ttv-cultural-cat-img {
   object-position: center 25%;
 }
 
-html[data-theme="majlis"] .ttv-cultural-cat-caption {
-  inset-inline: 0;
-  bottom: 0;
-  padding: 8px 8px 5px;
-  background: rgba(38, 24, 20, 0.92);
+html[data-theme="majlis"] .ttv-cultural-cat-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(26, 17, 14, 0.92) 0%,
+    rgba(26, 17, 14, 0.50) 45%,
+    rgba(26, 17, 14, 0.05) 100%
+  );
 }
 
-html[data-theme="majlis"] .ttv-cultural-cat-caption::before {
+html[data-theme="majlis"] .ttv-cultural-cat-caption {
+  background: transparent;
+}
+
+/* البطاقات المقسومة في ريموت المُقدّم (Split Cards: صورة 3:2 كاملة فوق شريط عنوان سفلي مع شريط سدو 4px) */
+html[data-theme="majlis"] .tvj-cat-card {
+  background: #261814;
+  border: 1.5px solid rgba(212, 163, 89, 0.38);
+  box-shadow: 0 8px 20px rgba(10, 5, 3, 0.45);
+}
+
+html[data-theme="majlis"] .tvj-cat-card.is-selected {
+  border-color: #D4A359;
+  box-shadow: 0 0 0 2px rgba(212, 163, 89, 0.42), 0 10px 22px rgba(10, 5, 3, 0.52);
+}
+
+html[data-theme="majlis"] .tvj-cat-card-media {
+  aspect-ratio: 3 / 2;
+  background: #1A110E;
+}
+
+html[data-theme="majlis"] .tvj-cat-card-img {
+  object-position: center 25%;
+}
+
+html[data-theme="majlis"] .tvj-cat-card-scrim {
+  background: linear-gradient(180deg, transparent 58%, rgba(26, 17, 14, 0.42) 100%);
+}
+
+html[data-theme="majlis"] .tvj-cat-card-body {
+  position: relative;
+  background: #261814;
+  padding-top: 12px;
+}
+
+html[data-theme="majlis"] .tvj-cat-card-body::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: 4px;
   background-image: var(--sadu-strip-svg);
   background-repeat: repeat-x;
   background-size: 32px 4px;
+  pointer-events: none;
+}
+
+html[data-theme="majlis"] .tvj-cat-card-title {
+  font-family: "Amiri", "Cairo", serif;
+  font-weight: 700;
+  color: #F5EBDC;
 }
 
 html[data-theme="majlis"] .ttv-board-center-pill::before,
@@ -7080,11 +7137,12 @@ html[data-theme="retro"] .ttv-room-q-panel {
   color: #FFFFFF;
 }
 
-/* بطاقة الفئة على لوحة TV: كارتريدج ألعاب */
+/* بطاقة الفئة على لوحة TV (Overlay Card) في ثيم أركيد: تدرّج سفلي شفاف + فريم خارجي بدون حجب الصورة */
 html[data-theme="retro"] .ttv-cultural-cat-card {
+  position: relative;
   border-radius: 0px !important;
   border: 2px solid #3B3069;
-  background: #1C1538;
+  background: #120D24;
   box-shadow: none;
 }
 
@@ -7092,12 +7150,60 @@ html[data-theme="retro"] .ttv-cultural-cat-img {
   object-position: center 25%;
 }
 
+html[data-theme="retro"] .ttv-cultural-cat-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(18, 13, 36, 0.92) 0%,
+    rgba(18, 13, 36, 0.52) 45%,
+    rgba(18, 13, 36, 0.05) 100%
+  );
+}
+
 html[data-theme="retro"] .ttv-cultural-cat-caption {
-  inset-inline: 0;
-  bottom: 0;
-  padding: 5px 7px;
+  background: transparent;
+  border-top: none;
+}
+
+/* البطاقات المقسومة في ريموت المُقدّم (Split Cards: صورة 3:2 كاملة فوق شريط العنوان المسطّح) */
+html[data-theme="retro"] .tvj-cat-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #3B3069;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .tvj-cat-card.is-selected {
+  border-color: #FFE600 !important;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .tvj-cat-card-media {
+  aspect-ratio: 3 / 2;
+  background: #120D24;
+}
+
+html[data-theme="retro"] .tvj-cat-card-img {
+  object-position: center 25%;
+}
+
+html[data-theme="retro"] .tvj-cat-card-scrim {
+  background: linear-gradient(180deg, transparent 58%, rgba(18, 13, 36, 0.42) 100%);
+}
+
+html[data-theme="retro"] .tvj-cat-card-body {
   background: #1C1538;
   border-top: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .tvj-cat-card.is-selected .tvj-cat-card-body {
+  border-top-color: #FFE600;
+  background: #271E4D;
+}
+
+html[data-theme="retro"] .tvj-cat-card-check,
+html[data-theme="retro"] .tvj-cat-card-group-tag {
+  border-radius: 0px !important;
+  box-shadow: none !important;
 }
 
 html[data-theme="retro"] .ttv-feud-stage,
