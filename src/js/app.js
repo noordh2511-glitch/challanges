@@ -12044,10 +12044,115 @@
     }
   }
 
+  function isPwaStandaloneActive() {
+    if (pwaManager && typeof pwaManager.isStandalone === "function") {
+      return pwaManager.isStandalone();
+    }
+    try {
+      return Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+          (typeof navigator !== "undefined" && navigator.standalone === true)
+      );
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function renderPwaInstallGuideSteps() {
+    const stepsEl = document.getElementById("pwa-guide-steps");
+    const subtitleEl = document.getElementById("pwa-guide-subtitle");
+    const nativeBtn = document.getElementById("btn-pwa-guide-native");
+    if (!stepsEl) return;
+
+    const platform =
+      pwaManager && typeof pwaManager.getInstallPlatform === "function"
+        ? pwaManager.getInstallPlatform()
+        : "desktop";
+
+    let steps = [];
+    if (platform === "ios-safari" || platform === "ios-other") {
+      if (subtitleEl) {
+        subtitleEl.textContent =
+          platform === "ios-safari"
+            ? "لتثبيت «تعليلة» على آيفون أو آيباد عبر متصفح Safari:"
+            : "لتثبيت «تعليلة» على iOS، افتح الموقع في Safari أو اتبع الخطوات التالية:";
+      }
+      steps = [
+        "اضغط على زر المشاركة <strong>⬆️</strong> في شريط متصفح Safari.",
+        "مرّر للأسفل واختر <strong>«إضافة إلى الشاشة الرئيسية»</strong> (Add to Home Screen).",
+        "اضغط <strong>«إضافة»</strong> في الأعلى ليظهر تطبيق «تعليلة» على شاشتك الرئيسية."
+      ];
+    } else if (platform === "android") {
+      if (subtitleEl) {
+        subtitleEl.textContent = "لتثبيت «تعليلة» على هاتفك الأندرويد كـتطبيق سريع:";
+      }
+      steps = [
+        "اضغط على قائمة المتصفح <strong>(⋮)</strong> في أعلى الزاوية.",
+        "اختر <strong>«تثبيت التطبيق»</strong> أو <strong>«إضافة إلى الشاشة الرئيسية»</strong>.",
+        "أكّد بالضغط على <strong>«تثبيت»</strong> لفتح المنصة بملء الشاشة وبدون إنترنت."
+      ];
+    } else {
+      if (subtitleEl) {
+        subtitleEl.textContent = "لتثبيت «تعليلة» كتطبيق مستقل على جهازك:";
+      }
+      steps = [
+        "اضغط على أيقونة <strong>التثبيت</strong> في شريط العنوان أعلى المتصفح (بجانب الرابط).",
+        "أو افتح قائمة المتصفح <strong>(⋮)</strong> واختر <strong>«تثبيت تعليلة»</strong> أو <strong>«إضافة إلى الشاشة الرئيسية»</strong>.",
+        "اضغط <strong>«تثبيت»</strong> ليصبح التطبيق متاحاً مباشرة على سطح المكتب."
+      ];
+    }
+
+    stepsEl.innerHTML = steps
+      .map(
+        (txt, idx) =>
+          `<li class="pwa-guide-step"><span class="pwa-guide-step-num" aria-hidden="true">${idx + 1}</span><span class="pwa-guide-step-text">${txt}</span></li>`
+      )
+      .join("");
+
+    if (nativeBtn) {
+      nativeBtn.hidden = !(pwaManager && typeof pwaManager.canInstall === "function" && pwaManager.canInstall());
+    }
+  }
+
+  function openPwaInstallGuideModal() {
+    const modal = document.getElementById("pwa-install-guide-modal");
+    if (!modal) return;
+    renderPwaInstallGuideSteps();
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    const closeBtn = document.getElementById("btn-pwa-guide-close");
+    if (closeBtn) {
+      setTimeout(() => closeBtn.focus(), 40);
+    }
+  }
+
+  function closePwaInstallGuideModal() {
+    const modal = document.getElementById("pwa-install-guide-modal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
   function syncPwaInstallButtonUI() {
+    const isStandalone = isPwaStandaloneActive();
+    if (document.documentElement) {
+      document.documentElement.classList.toggle("is-pwa-standalone", isStandalone);
+    }
     if (dom.btnInstallPwa) {
-      const show = Boolean(pwaManager && pwaManager.canInstall());
+      const show =
+        pwaManager && typeof pwaManager.shouldShowInstallButton === "function"
+          ? pwaManager.shouldShowInstallButton()
+          : !isStandalone;
+      const canNativePrompt = Boolean(pwaManager && pwaManager.canInstall());
       dom.btnInstallPwa.hidden = !show;
+      dom.btnInstallPwa.setAttribute("data-install-ready", canNativePrompt ? "true" : "false");
+    }
+    const nativeBtn = document.getElementById("btn-pwa-guide-native");
+    if (nativeBtn) {
+      nativeBtn.hidden = !(pwaManager && pwaManager.canInstall());
+    }
+    if (isStandalone) {
+      closePwaInstallGuideModal();
     }
     const iosBanner = document.getElementById("ios-pwa-install-banner");
     if (iosBanner) {
@@ -12061,7 +12166,10 @@
   }
 
   function initPwaUI() {
-    if (!pwaManager) return;
+    if (!pwaManager) {
+      syncPwaInstallButtonUI();
+      return;
+    }
     pwaManager.init();
     syncOnlineOfflineUI(false);
     syncPwaInstallButtonUI();
@@ -12071,6 +12179,34 @@
       btnDismissIos.addEventListener("click", () => {
         if (typeof pwaManager.dismissIosInstallHint === "function") {
           pwaManager.dismissIosInstallHint();
+        }
+      });
+    }
+
+    const guideModal = document.getElementById("pwa-install-guide-modal");
+    const btnGuideClose = document.getElementById("btn-pwa-guide-close");
+    const btnGuideX = document.getElementById("btn-pwa-guide-x");
+    const btnGuideNative = document.getElementById("btn-pwa-guide-native");
+
+    if (btnGuideClose) btnGuideClose.addEventListener("click", closePwaInstallGuideModal);
+    if (btnGuideX) btnGuideX.addEventListener("click", closePwaInstallGuideModal);
+    if (guideModal) {
+      guideModal.addEventListener("click", (e) => {
+        if (e.target === guideModal) closePwaInstallGuideModal();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && guideModal && guideModal.classList.contains("open")) {
+        closePwaInstallGuideModal();
+      }
+    });
+    if (btnGuideNative) {
+      btnGuideNative.addEventListener("click", async () => {
+        if (!pwaManager || !pwaManager.canInstall()) return;
+        const res = await pwaManager.promptInstall();
+        if (res.ok) {
+          closePwaInstallGuideModal();
+          showToast("📲 تم تثبيت تطبيق «تعليلة» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
         }
       });
     }
@@ -17975,11 +18111,16 @@
     // أحداث الحزمة الرابعة: PWA، Wake Lock، التشكيلة المتوازنة، مراجعة الأسئلة، النسخ الاحتياطي، ولوحة الصوت
     if (dom.btnInstallPwa) {
       dom.btnInstallPwa.addEventListener("click", async () => {
-        if (!pwaManager) return;
-        const res = await pwaManager.promptInstall();
-        if (res.ok) {
-          showToast("📲 تم تثبيت تطبيق «تعليلة» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
+        if (pwaManager && pwaManager.canInstall()) {
+          const res = await pwaManager.promptInstall();
+          if (res.ok) {
+            showToast("📲 تم تثبيت تطبيق «تعليلة» بنجاح! يعمل الآن حتى دون إنترنت.", "success");
+          } else if (res.outcome === "unavailable" || res.outcome === "error") {
+            openPwaInstallGuideModal();
+          }
+          return;
         }
+        openPwaInstallGuideModal();
       });
     }
 

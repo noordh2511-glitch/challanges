@@ -81,6 +81,18 @@
         getCurrent: getCurrent
       };
       apply(load(), { persist: false });
+      try {
+        var isStandaloneMode =
+          (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+          (typeof navigator !== "undefined" && navigator.standalone === true);
+        if (isStandaloneMode) {
+          document.documentElement.classList.add("is-pwa-standalone");
+        }
+        window.addEventListener("beforeinstallprompt", function (ev) {
+          ev.preventDefault();
+          window.__TAALEELAH_DEFERRED_INSTALL_PROMPT__ = ev;
+        });
+      } catch (_pwaErr) {}
     })();
   </script>
   <link rel="canonical" href="https://meedanplay.app/" />
@@ -340,17 +352,17 @@
               📡 بدون إنترنت
             </span>
           </div>
+          <button
+            type="button"
+            id="btn-install-pwa"
+            class="btn btn-gold-outline btn-xs pwa-install-btn"
+            title="تحميل التطبيق على جهازك للعب بشكل أسرع وبدون إنترنت"
+            aria-label="تحميل التطبيق على جهازك"
+          >
+            <span class="btn-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
+            <span class="pwa-install-btn-label">تحميل التطبيق</span>
+          </button>
           <div class="hero-utility-actions">
-            <button
-              type="button"
-              id="btn-install-pwa"
-              class="btn btn-gold-outline btn-xs pwa-install-btn"
-              hidden
-              title="تثبيت التطبيق على جهازك للعب بدون إنترنت"
-            >
-              <span class="btn-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
-              <span>تثبيت التطبيق على جهازك</span>
-            </button>
             <button
               type="button"
               id="btn-header-how-to-play"
@@ -2995,6 +3007,30 @@
         <button type="button" id="btn-discard-saved-match" class="btn btn-secondary btn-lg">
           🆕 بدء مباراة جديدة
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       نافذة إرشاد تثبيت التطبيق على الشاشة الرئيسية (PWA Install Guide Modal)
+       ========================================================= -->
+  <div id="pwa-install-guide-modal" class="modal-overlay pwa-guide-overlay" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" aria-hidden="true">
+    <div class="modal-card pwa-guide-card">
+      <button type="button" id="btn-pwa-guide-x" class="q-modal-close-btn pwa-guide-close-x" aria-label="إغلاق نافذة التثبيت" title="إغلاق">×</button>
+      <div class="pwa-guide-header">
+        <img src="src/assets/icons/icon-192.png" alt="أيقونة تطبيق تعليلة" class="pwa-guide-app-icon" width="56" height="56" loading="lazy" decoding="async" />
+        <div class="pwa-guide-headings">
+          <h3 id="pwa-guide-title" class="modal-title pwa-guide-title">تحميل تطبيق «تعليلة»</h3>
+          <p id="pwa-guide-subtitle" class="pwa-guide-subtitle">أضف المنصة إلى شاشتك الرئيسية لتشغيل أسرع ولعب سلس بدون إنترنت.</p>
+        </div>
+      </div>
+      <ol id="pwa-guide-steps" class="pwa-guide-steps" aria-label="خطوات إضافة التطبيق إلى الشاشة الرئيسية"></ol>
+      <div class="pwa-guide-actions">
+        <button type="button" id="btn-pwa-guide-native" class="btn btn-primary" hidden>
+          <span class="btn-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
+          <span>تثبيت مباشر الآن</span>
+        </button>
+        <button type="button" id="btn-pwa-guide-close" class="btn btn-secondary">فهمت</button>
       </div>
     </div>
   </div>

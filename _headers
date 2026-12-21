@@ -2,6 +2,10 @@
   Cache-Control: no-store, no-cache, must-revalidate
   Service-Worker-Allowed: /
 
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
 /data/seen-jeem/manifest.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: no-store, no-cache, must-revalidate

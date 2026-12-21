@@ -21,7 +21,8 @@
       /** @type {ServiceWorker | null} */
       this._waitingWorker = null;
       this._online = typeof navigator !== "undefined" ? navigator.onLine !== false : true;
-      this._isInstalled = this._detectStandalone();
+      this._isStandalone = this._detectStandalone();
+      this._isInstalled = this._isStandalone;
       this._isIosSafari = this._detectIosSafari();
       this._iosHintDismissed = this._loadIosHintDismissed();
       this._initialized = false;
@@ -52,6 +53,36 @@
         // تجاهل
       }
       return false;
+    }
+
+    _syncStandaloneRootClass() {
+      try {
+        if (typeof document !== "undefined" && document.documentElement) {
+          document.documentElement.classList.toggle("is-pwa-standalone", Boolean(this._isStandalone));
+        }
+      } catch (_err) {}
+    }
+
+    isStandalone() {
+      this._isStandalone = this._detectStandalone();
+      return Boolean(this._isStandalone);
+    }
+
+    getInstallPlatform() {
+      try {
+        if (typeof navigator === "undefined") return "desktop";
+        const ua = navigator.userAgent || "";
+        const isIosDevice =
+          /iPad|iPhone|iPod/i.test(ua) ||
+          (navigator.platform === "MacIntel" && Number(navigator.maxTouchPoints) > 1);
+        if (isIosDevice) {
+          return this._isIosSafari ? "ios-safari" : "ios-other";
+        }
+        if (/Android/i.test(ua)) {
+          return "android";
+        }
+      } catch (_err) {}
+      return "desktop";
     }
 
     _detectIosSafari() {
@@ -97,10 +128,49 @@
       if (this._initialized) return;
       this._initialized = true;
 
+      this._isStandalone = this._detectStandalone();
+      this._isInstalled = this._isStandalone;
+      this._syncStandaloneRootClass();
+
+      // التقاط أي حدث beforeinstallprompt مبكر قبل تحميل السكربتات المؤجلة
+      try {
+        if (!this._deferredPrompt && window.__TAALEELAH_DEFERRED_INSTALL_PROMPT__) {
+          this._deferredPrompt = window.__TAALEELAH_DEFERRED_INSTALL_PROMPT__;
+          window.__TAALEELAH_DEFERRED_INSTALL_PROMPT__ = null;
+        }
+      } catch (_err) {}
+
+      // مراقبة تغيّر وضع العرض (display-mode: standalone)
+      try {
+        if (window.matchMedia) {
+          const mq = window.matchMedia("(display-mode: standalone)");
+          const onDisplayModeChange = (ev) => {
+            const isStandalone = Boolean((ev && ev.matches) || this._detectStandalone());
+            this._isStandalone = isStandalone;
+            if (isStandalone) {
+              this._isInstalled = true;
+              this._deferredPrompt = null;
+            } else {
+              this._isInstalled = false;
+            }
+            this._syncStandaloneRootClass();
+            this._emitInstallState();
+          };
+          if (typeof mq.addEventListener === "function") {
+            mq.addEventListener("change", onDisplayModeChange);
+          } else if (typeof mq.addListener === "function") {
+            mq.addListener(onDisplayModeChange);
+          }
+        }
+      } catch (_err) {}
+
       // 1) مراقبة التثبيت (beforeinstallprompt / appinstalled)
       window.addEventListener("beforeinstallprompt", (event) => {
         event.preventDefault();
         this._deferredPrompt = event;
+        try {
+          window.__TAALEELAH_DEFERRED_INSTALL_PROMPT__ = null;
+        } catch (_err) {}
         this._emitInstallState();
       });
 
@@ -253,7 +323,11 @@
     }
 
     canInstall() {
-      return Boolean(this._deferredPrompt && !this._isInstalled);
+      return Boolean(this._deferredPrompt && !this._isStandalone);
+    }
+
+    shouldShowInstallButton() {
+      return Boolean(!this.isStandalone());
     }
 
     isInstalled() {
@@ -318,7 +392,12 @@
     }
 
     _emitInstallState() {
-      const payload = { canInstall: this.canInstall(), isInstalled: this._isInstalled };
+      const payload = {
+        canInstall: this.canInstall(),
+        isInstalled: this._isInstalled,
+        isStandalone: this.isStandalone(),
+        shouldShowInstallButton: this.shouldShowInstallButton()
+      };
       this._installListeners.forEach((cb) => {
         try {
           cb(payload);

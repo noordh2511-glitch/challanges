@@ -7593,8 +7593,165 @@ body.display-tv-mode {
 .pwa-install-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  gap: 0.4rem;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  min-height: 36px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(252, 211, 77, 0.1));
+  border: 1px solid rgba(252, 211, 77, 0.52);
+  color: #FDE68A;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.14);
+  transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pwa-install-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(252, 211, 77, 0.18));
+  border-color: rgba(252, 211, 77, 0.85);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.26);
+  transform: translateY(-1px);
+}
+
+.pwa-install-btn .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hub-top-row > .pwa-install-btn {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+.hub-top-row > .hero-badges-group {
+  order: 1;
+}
+
+.hub-top-row > .hero-utility-actions {
+  order: 3;
+}
+
+.pwa-install-btn[hidden],
+html.is-pwa-standalone .pwa-install-btn {
+  display: none !important;
+}
+
+/* نافذة إرشاد تثبيت التطبيق (PWA Install Guide Modal) */
+.pwa-guide-overlay {
+  z-index: 950;
+}
+
+.pwa-guide-card {
+  position: relative;
+  width: min(440px, calc(100vw - 24px));
+  max-width: 440px;
+  padding: 24px 22px 20px;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pwa-guide-close-x {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+
+.pwa-guide-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-inline-end: 36px;
+}
+
+.pwa-guide-app-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(252, 211, 77, 0.42);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.pwa-guide-headings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pwa-guide-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.pwa-guide-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.pwa-guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(17, 19, 34, 0.65);
+  border: 1px solid rgba(252, 211, 77, 0.18);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.pwa-guide-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(252, 211, 77, 0.18);
+  border: 1px solid rgba(252, 211, 77, 0.55);
+  color: #FDE68A;
+  font-size: 0.78rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pwa-guide-step-text strong {
+  color: #FDE68A;
+  font-weight: 800;
+}
+
+.pwa-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pwa-guide-actions .btn {
+  min-height: 40px;
 }
 
 .toast-action-btn {
@@ -32517,20 +32674,21 @@ html[data-theme="dark-glass"] .sj-wizard-card {
   unicode-bidi: plaintext !important;
 }
 
-/* 8. تبسيط الترويسة العلوية على الموبايل في صف واحد نظيف */
+/* 8. تبسيط الترويسة العلوية على الموبايل في صف رئيسي + شريط تحميل التطبيق المدمج */
 @media (max-width: 640px) {
   .hub-top-row {
     display: flex !important;
     flex-direction: row !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 6px !important;
+    gap: 8px 6px !important;
     padding: 8px 10px !important;
     margin-bottom: 10px !important;
   }
 
   .hub-top-row .hero-badges-group {
+    order: 1;
     flex: 0 0 auto !important;
     display: flex !important;
     align-items: center !important;
@@ -32554,6 +32712,7 @@ html[data-theme="dark-glass"] .sj-wizard-card {
   }
 
   .hub-top-row .hero-utility-actions {
+    order: 2;
     flex: 1 1 auto !important;
     display: flex !important;
     flex-wrap: nowrap !important;
@@ -32563,8 +32722,24 @@ html[data-theme="dark-glass"] .sj-wizard-card {
     min-width: 0 !important;
   }
 
-  .hub-top-row .header-how-to-play-btn,
-  .hub-top-row .pwa-install-btn {
+  .hub-top-row .header-how-to-play-btn {
+    display: none !important;
+  }
+
+  .hub-top-row > .pwa-install-btn {
+    order: 3;
+    display: inline-flex !important;
+    flex: 1 0 100% !important;
+    width: 100% !important;
+    margin-inline-start: 0 !important;
+    justify-content: center !important;
+    min-height: 38px !important;
+    padding: 6px 12px !important;
+    font-size: 0.82rem !important;
+  }
+
+  .hub-top-row > .pwa-install-btn[hidden],
+  html.is-pwa-standalone .hub-top-row > .pwa-install-btn {
     display: none !important;
   }
 
@@ -37074,6 +37249,45 @@ html[data-theme="majlis"] .btn-gold-outline {
   color: #F0D29C;
 }
 
+html[data-theme="majlis"] .pwa-install-btn {
+  background: linear-gradient(180deg, rgba(212, 163, 89, 0.22) 0%, rgba(166, 115, 50, 0.14) 100%);
+  border: 1.5px solid rgba(212, 163, 89, 0.62);
+  color: #F5EBDC;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.18), 0 4px 12px rgba(10, 5, 3, 0.36);
+}
+
+html[data-theme="majlis"] .pwa-install-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(212, 163, 89, 0.32) 0%, rgba(166, 52, 52, 0.26) 100%);
+  border-color: #D4A359;
+  color: #FFFFFF;
+}
+
+html[data-theme="majlis"] .pwa-guide-app-icon {
+  border-color: rgba(212, 163, 89, 0.6);
+}
+
+html[data-theme="majlis"] .pwa-guide-step {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.3);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .pwa-guide-step-num {
+  background: rgba(166, 52, 52, 0.36);
+  border-color: #D4A359;
+  color: #F0D29C;
+}
+
+html[data-theme="majlis"] .pwa-guide-step-text strong {
+  color: #F0D29C;
+}
+
+html[data-theme="majlis"] .ios-pwa-install-banner {
+  background: #261814;
+  border-color: rgba(212, 163, 89, 0.45);
+  color: #F5EBDC;
+}
+
 html[data-theme="majlis"] .theme-choice-btn.active {
   background: rgba(166, 52, 52, 0.32);
   border-color: #D4A359;
@@ -37775,6 +37989,59 @@ html[data-theme="retro"] .category-group-tab:hover,
 html[data-theme="retro"] .theme-choice-btn:hover {
   border-color: #00F0FF;
   border-bottom-color: #000000;
+}
+
+html[data-theme="retro"] .pwa-install-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  color: #FFE600;
+  border: 2px solid #FFE600;
+  border-bottom: 4px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .pwa-install-btn:hover:not(:disabled) {
+  background: #312661;
+  border-color: #00F0FF;
+  border-bottom-color: #000000;
+  color: #00F0FF;
+  transform: none;
+}
+
+html[data-theme="retro"] .pwa-guide-card {
+  border-color: #00F0FF !important;
+}
+
+html[data-theme="retro"] .pwa-guide-app-icon {
+  border-radius: 0px !important;
+  border: 2px solid #FFE600;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .pwa-guide-step {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .pwa-guide-step-num {
+  border-radius: 0px !important;
+  background: #FFE600;
+  border: 2px solid #000000;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .pwa-guide-step-text strong {
+  color: #00F0FF;
+}
+
+html[data-theme="retro"] .ios-pwa-install-banner {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #FFE600;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
 }
 
 html[data-theme="retro"] .btn:active:not(:disabled),
