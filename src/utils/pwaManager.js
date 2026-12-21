@@ -8,6 +8,9 @@
   "use strict";
 
   const IOS_HINT_DISMISSED_KEY = "seen-jeem-ios-install-dismissed-v1";
+  const SW_RELOAD_AT_KEY = "seen-jeem-sw-reload-at-v1";
+  const SW_RELOAD_VER_KEY = "seen-jeem-sw-reload-ver-v1";
+  const SW_RELOAD_COOLDOWN_MS = 15000;
 
   class PWAManager {
     constructor() {
@@ -23,6 +26,7 @@
       this._iosHintDismissed = this._loadIosHintDismissed();
       this._initialized = false;
       this._reloadingForUpdate = false;
+      this._pendingSwVersion = "";
       this._hadControllerOnInit =
         typeof navigator !== "undefined" &&
         "serviceWorker" in navigator &&
@@ -131,6 +135,70 @@
       return proto === "https:" || proto === "http:";
     }
 
+    _isActiveMatchRunning() {
+      try {
+        const gameScreen = document.getElementById("game-screen");
+        if (gameScreen && gameScreen.classList.contains("active")) return true;
+        if (
+          window.TaaleelahTvView &&
+          typeof window.TaaleelahTvView.isMatchInProgress === "function" &&
+          window.TaaleelahTvView.isMatchInProgress()
+        ) {
+          return true;
+        }
+        if (
+          window.TaaleelahTvJoinView &&
+          typeof window.TaaleelahTvJoinView.isMatchInProgress === "function" &&
+          window.TaaleelahTvJoinView.isMatchInProgress()
+        ) {
+          return true;
+        }
+      } catch (_err) {}
+      return false;
+    }
+
+    _canSafelyReloadForSw(versionTag = "") {
+      if (this._reloadingForUpdate) return false;
+      try {
+        const now = Date.now();
+        const lastAt = Number(sessionStorage.getItem(SW_RELOAD_AT_KEY) || 0);
+        const lastVer = String(sessionStorage.getItem(SW_RELOAD_VER_KEY) || "");
+        if (versionTag && lastVer === versionTag) {
+          return false;
+        }
+        if (lastAt > 0 && now - lastAt < SW_RELOAD_COOLDOWN_MS) {
+          return false;
+        }
+      } catch (_err) {}
+      return true;
+    }
+
+    _triggerSafeSwReload(versionTag = "") {
+      if (this._isActiveMatchRunning()) {
+        this._pendingSwVersion = versionTag || "pending";
+        this._emitUpdateAvailable();
+        return false;
+      }
+      if (!this._canSafelyReloadForSw(versionTag)) {
+        return false;
+      }
+      this._reloadingForUpdate = true;
+      this._pendingSwVersion = "";
+      try {
+        sessionStorage.setItem(SW_RELOAD_AT_KEY, String(Date.now()));
+        if (versionTag) {
+          sessionStorage.setItem(SW_RELOAD_VER_KEY, String(versionTag));
+        }
+      } catch (_err) {}
+      window.location.reload();
+      return true;
+    }
+
+    flushPendingSwReloadIfSafe() {
+      if (!this._pendingSwVersion) return false;
+      return this._triggerSafeSwReload(this._pendingSwVersion);
+    }
+
     async _registerServiceWorker() {
       if (!this._canRegisterSW()) return;
       try {
@@ -153,17 +221,25 @@
           });
         });
 
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          const data = event && event.data;
+          if (!data || typeof data !== "object") return;
+          if (data.type === "SW_UPDATED") {
+            const ver = String(data.version || "").trim();
+            if (!this._hadControllerOnInit) {
+              this._hadControllerOnInit = true;
+              try {
+                if (ver) sessionStorage.setItem(SW_RELOAD_VER_KEY, ver);
+              } catch (_e) {}
+              return;
+            }
+            this._triggerSafeSwReload(ver);
+          }
+        });
+
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (!this._hadControllerOnInit || this._reloadingForUpdate) return;
-          // تحديث تلقائي سلس فقط إذا لم تكن هناك مباراة نشطة على لوحة اللعب
-          const gameScreen = document.getElementById("game-screen");
-          const isInActiveGame = Boolean(gameScreen && gameScreen.classList.contains("active"));
-          if (isInActiveGame) {
-            this._emitUpdateAvailable();
-            return;
-          }
-          this._reloadingForUpdate = true;
-          window.location.reload();
+          this._triggerSafeSwReload(this._pendingSwVersion || "");
         });
 
         document.addEventListener("visibilitychange", () => {

@@ -242,9 +242,11 @@
   }
 
   const DEFAULT_COVER_FALLBACK = toRootUrl("src/assets/brand/default-card-cover.webp");
-  const FULL_BANK_JSON_URL = toRootUrl("src/data/taaleelah-seen-jeem.json");
   const MANIFEST_JSON_URL = toRootUrl("data/seen-jeem/manifest.json");
   const CATEGORIES_DIR_URL = toRootUrl("data/seen-jeem/categories");
+  const TV_MANIFEST_VERSION_STORAGE_KEY = "taaleelah_tv_manifest_version_v1";
+  const TV_CHUNK_CONCURRENCY = 2;
+  const TV_CHUNK_MAX_RETRIES = 2;
 
   function isPlayableVisualQuestion(q) {
     if (!q || typeof q !== "object") return false;
@@ -264,8 +266,497 @@
   let _fullBankLoaded = false;
   let _fullBankPromise = null;
   let _fullBankCategories = [];
+  let _loadedManifestVersion = "";
+  let _lastBankSyncAt = 0;
   const _fullCategoryQuestionsMap = new Map(); // catId -> full category object with all questions
   const _bankLoadedListeners = new Set();
+
+  function _readStoredManifestVersion() {
+    try {
+      return String(localStorage.getItem(TV_MANIFEST_VERSION_STORAGE_KEY) || "").trim();
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  function _saveStoredManifestVersion(ver) {
+    const clean = String(ver || "").trim();
+    if (clean) {
+      _loadedManifestVersion = clean;
+    }
+    try {
+      if (clean) {
+        localStorage.setItem(TV_MANIFEST_VERSION_STORAGE_KEY, clean);
+      } else {
+        localStorage.removeItem(TV_MANIFEST_VERSION_STORAGE_KEY);
+      }
+    } catch (_e) {}
+  }
+
+  function _extractManifestVersion(manifestObj) {
+    if (!manifestObj || typeof manifestObj !== "object") return "";
+    return String(manifestObj.version || manifestObj.contentHash || manifestObj.builtAt || "").trim();
+  }
+
+  function _sanitizeTvOverrideKey(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[.#$\[\]\/\s]+/g, "_")
+      .slice(0, 120);
+  }
+
+  function _normalizeTvClues(raw) {
+    if (Array.isArray(raw)) {
+      return raw.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 6);
+    }
+    if (raw && typeof raw === "object") {
+      return Object.keys(raw)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => String(raw[k] || "").trim())
+        .filter(Boolean)
+        .slice(0, 6);
+    }
+    if (typeof raw === "string" && raw.trim()) {
+      return raw.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    }
+    return [];
+  }
+
+  function _buildTvQuestionFromOverride(pqOv, baseQ, targetCatId) {
+    const base = baseQ && typeof baseQ === "object" ? baseQ : {};
+    const ov = pqOv && typeof pqOv === "object" ? pqOv : {};
+    const qText = String(ov.question !== undefined ? ov.question : base.question || "").trim();
+    const aText = String(ov.answer !== undefined ? ov.answer : base.answer || "").trim();
+    if (!qText || !aText) return null;
+    const rawPts = ov.points !== undefined ? Number(ov.points) : Number(base.points);
+    const points = [200, 400, 600].includes(rawPts) ? rawPts : 200;
+    const merged = {
+      ...base,
+      id: String(base.id || ov.id || "").trim(),
+      categoryId: String(targetCatId || ov.categoryId || base.categoryId || "").trim(),
+      points,
+      visualType: String(ov.visualType || base.visualType || "normal").trim().toLowerCase() || "normal",
+      question: qText,
+      answer: aText,
+      hint: String(ov.hint !== undefined ? ov.hint : base.hint || "").trim(),
+      explanation: String(ov.explanation !== undefined ? ov.explanation : base.explanation || "").trim(),
+      questionImage: String(ov.questionImage !== undefined ? ov.questionImage : base.questionImage || "").trim(),
+      answerImage: String(ov.answerImage !== undefined ? ov.answerImage : base.answerImage || "").trim()
+    };
+    if (Array.isArray(ov.images)) {
+      merged.images = ov.images.map((s) => String(s || "").trim()).filter(Boolean);
+    } else if (Array.isArray(base.images)) {
+      merged.images = base.images.slice();
+    }
+    const ovClues = _normalizeTvClues(ov.clues);
+    const baseClues = _normalizeTvClues(base.clues);
+    if (ovClues.length > 0) merged.clues = ovClues;
+    else if (baseClues.length > 0) merged.clues = baseClues;
+
+    const numFields = [
+      "blurLevel",
+      "differencesCount",
+      "zoomLevel",
+      "memorySeconds",
+      "audioStart",
+      "audioEnd",
+      "startTime",
+      "questionEndTime",
+      "stopBeforeAnswer",
+      "endTime",
+      "answerEndTime",
+      "revealEndTime",
+      "cluePenalty"
+    ];
+    numFields.forEach((f) => {
+      if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
+        const n = Number(ov[f]);
+        if (Number.isFinite(n)) merged[f] = n;
+      } else if (base[f] !== undefined && base[f] !== null && base[f] !== "") {
+        merged[f] = base[f];
+      }
+    });
+    if (ov.disabled !== undefined) merged.disabled = ov.disabled === true;
+    else if (base.disabled === true) merged.disabled = true;
+
+    if (
+      merged.visualType === "who-am-i" ||
+      (Array.isArray(merged.clues) && merged.clues.length > 0) ||
+      String(merged.categoryId || "").trim().toLowerCase() === "fb-who-am-i-pro"
+    ) {
+      merged.visualType = "who-am-i";
+      merged.points = 600;
+    }
+    if (ov.zoomOrigin !== undefined) merged.zoomOrigin = String(ov.zoomOrigin || "").trim();
+    if (ov.audioUrl !== undefined) merged.audioUrl = String(ov.audioUrl || "").trim();
+    if (ov.showPlus !== undefined) merged.showPlus = ov.showPlus === true;
+    if (ov.mediaId !== undefined) merged.mediaId = String(ov.mediaId || "").trim();
+    if (ov.videoType !== undefined) merged.videoType = String(ov.videoType || "").trim().toLowerCase();
+    if (ov.videoUrl !== undefined) merged.videoUrl = String(ov.videoUrl || "").trim();
+    if (ov.videoId !== undefined) merged.videoId = String(ov.videoId || "").trim();
+    if (ov.videoMode !== undefined) merged.videoMode = String(ov.videoMode || "").trim().toLowerCase();
+    if (Array.isArray(ov.options) && ov.options.length > 0) {
+      merged.options = ov.options.map((s) => String(s || "").trim()).filter(Boolean);
+    } else if (Array.isArray(base.options) && base.options.length > 0) {
+      merged.options = base.options.slice();
+    }
+    return merged;
+  }
+
+  /**
+   * تطبيق تعديلات لوحة الأدمن الحية من Firebase (admin/categoryOverrides + admin/questionOverrides + disabledQuestions)
+   * مباشرةً على بنك الأسئلة الموحّد في وضع تعليلة TV لضمان تطابق 100% مع الويب
+   */
+  function _applyFirebaseAdminOverridesToTvCategories(categories) {
+    const platform = typeof window !== "undefined" ? window.AlMaidanPlatform : null;
+    if (!platform) return Array.isArray(categories) ? categories : [];
+
+    const hasCatOv = typeof platform.getAdminCategoryOverride === "function";
+    const hasQOv = typeof platform.getAdminQuestionOverride === "function";
+    const hasPerQOv = typeof platform.getPerQuestionOverridesMap === "function";
+    const hasDisabled = typeof platform.isQuestionDisabled === "function";
+    if (!hasCatOv && !hasQOv && !hasPerQOv && !hasDisabled) {
+      return Array.isArray(categories) ? categories : [];
+    }
+
+    const perQMap = hasPerQOv ? platform.getPerQuestionOverridesMap() : new Map();
+    const perQBySafeKey = new Map();
+    const perQByTargetCat = new Map();
+
+    perQMap.forEach((entry, origId) => {
+      if (!entry || typeof entry !== "object") return;
+      perQBySafeKey.set(_sanitizeTvOverrideKey(origId), entry);
+      const cid = String(entry.categoryId || "").trim();
+      if (cid) {
+        if (!perQByTargetCat.has(cid)) perQByTargetCat.set(cid, []);
+        perQByTargetCat.get(cid).push(entry);
+      }
+    });
+
+    const baseList = Array.isArray(categories) ? categories.slice() : [];
+    const existingCatIds = new Set(baseList.filter((c) => c && c.id).map((c) => String(c.id).trim()));
+
+    if (typeof platform.getAdminCategoryOverridesMap === "function") {
+      const catOvMap = platform.getAdminCategoryOverridesMap() || {};
+      Object.keys(catOvMap).forEach((k) => {
+        const ov = catOvMap[k];
+        if (!ov || typeof ov !== "object") return;
+        const st = resolveTvCategoryStatus(ov);
+        if (!st.isActive || st.archived) return;
+        const ovMode = String(ov.gameMode || "").trim().toLowerCase();
+        if (
+          ovMode &&
+          !["jeopardy", "seen-jeem", "blitz", "lightning", "charades", "tournament", "quiz_race", "audio_challenge"].includes(ovMode)
+        ) {
+          return;
+        }
+        const cid = String(ov.categoryId || k).trim();
+        if (!cid || existingCatIds.has(cid)) return;
+        existingCatIds.add(cid);
+        const ovGroup = String(ov.groupId || ov.group || ov.mainCategory || "general-misc").trim();
+        const rawOvCover = String(ov.coverPhoto || "").trim();
+        baseList.push({
+          id: cid,
+          name: String(ov.name || cid).trim(),
+          icon: String(ov.icon || "✨").trim(),
+          color: String(ov.color || "#06b6d4").trim(),
+          description: String(ov.description || "").trim(),
+          group: ovGroup,
+          groupId: ovGroup,
+          mainCategory: ovGroup,
+          coverPhoto: rawOvCover,
+          coverImage: rawOvCover,
+          image: rawOvCover,
+          status: st.status,
+          isActive: st.isActive,
+          archived: st.archived,
+          questions: []
+        });
+      });
+    }
+
+    perQByTargetCat.forEach((_list, cid) => {
+      if (!cid || existingCatIds.has(cid)) return;
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(cid) : null;
+      if (cOv && (cOv.isActive === false || cOv.archived === true)) return;
+      existingCatIds.add(cid);
+      const ovGroup = String((cOv && (cOv.groupId || cOv.group || cOv.mainCategory)) || "general-misc").trim();
+      baseList.push({
+        id: cid,
+        name: (cOv && cOv.name) || cid,
+        icon: (cOv && cOv.icon) || "✨",
+        color: (cOv && cOv.color) || "#06b6d4",
+        description: (cOv && cOv.description) || "",
+        group: ovGroup,
+        groupId: ovGroup,
+        mainCategory: ovGroup,
+        coverPhoto: (cOv && cOv.coverPhoto) || "",
+        image: (cOv && cOv.coverPhoto) || "",
+        questions: []
+      });
+    });
+
+    const globalSeenQIds = new Set();
+    const out = [];
+
+    baseList.forEach((cat) => {
+      if (!cat || !cat.id) return;
+      const catId = String(cat.id).trim();
+      const cOv = hasCatOv ? platform.getAdminCategoryOverride(catId) : null;
+      const effStatus =
+        window.AlMaidanPlatformUtils && typeof window.AlMaidanPlatformUtils.resolveCategoryStatus === "function"
+          ? window.AlMaidanPlatformUtils.resolveCategoryStatus(cOv, cat)
+          : resolveTvCategoryStatus(cOv || cat);
+      if (!effStatus.isActive || effStatus.archived) return;
+
+      let nextCat = cat;
+      if (cOv && typeof cOv === "object") {
+        nextCat = { ...cat };
+        if (typeof cOv.name === "string" && cOv.name.trim()) nextCat.name = cOv.name.trim();
+        if (typeof cOv.description === "string" && cOv.description.trim()) nextCat.description = cOv.description.trim();
+        if (typeof cOv.icon === "string" && cOv.icon.trim()) nextCat.icon = cOv.icon.trim();
+        if (typeof cOv.color === "string" && cOv.color.trim()) nextCat.color = cOv.color.trim();
+        const cOvGroup =
+          (typeof cOv.groupId === "string" && cOv.groupId.trim()) ||
+          (typeof cOv.group === "string" && cOv.group.trim()) ||
+          "";
+        if (cOvGroup) {
+          nextCat.group = cOvGroup;
+          nextCat.groupId = cOvGroup;
+          nextCat.mainCategory = cOvGroup;
+        }
+        if (typeof cOv.coverPhoto === "string" && cOv.coverPhoto.trim()) {
+          nextCat.coverPhoto = cOv.coverPhoto.trim();
+          nextCat.coverImage = cOv.coverPhoto.trim();
+          nextCat.image = cOv.coverPhoto.trim();
+        }
+      }
+
+      const qOv = hasQOv ? platform.getAdminQuestionOverride(catId) : null;
+      const deletedMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : {};
+      const editedMap = qOv && qOv.edited && typeof qOv.edited === "object" ? qOv.edited : {};
+      const addedList = qOv && Array.isArray(qOv.added) ? qOv.added : [];
+      const catPerQList = perQByTargetCat.get(catId) || [];
+
+      const baseQs = Array.isArray(nextCat.questions) ? nextCat.questions : [];
+      const mergedQs = [];
+
+      baseQs.forEach((q) => {
+        if (!q || !q.id) return;
+        const qid = String(q.id).trim();
+        if (!qid || globalSeenQIds.has(qid)) return;
+        const sk = _sanitizeTvOverrideKey(qid);
+
+        const pqOv = perQMap.get(qid) || perQBySafeKey.get(sk) || null;
+        if (pqOv) {
+          if (pqOv.deleted === true) {
+            globalSeenQIds.add(qid);
+            return;
+          }
+          const targetCid = String(pqOv.categoryId || catId).trim();
+          if (targetCid && targetCid !== catId && existingCatIds.has(targetCid)) {
+            return;
+          }
+          const resolvedQ = _buildTvQuestionFromOverride(pqOv, q, catId);
+          if (resolvedQ && !(hasDisabled && platform.isQuestionDisabled(qid)) && resolvedQ.disabled !== true) {
+            mergedQs.push(resolvedQ);
+            globalSeenQIds.add(qid);
+          }
+          return;
+        }
+
+        if (deletedMap[qid] || deletedMap[sk]) {
+          globalSeenQIds.add(qid);
+          return;
+        }
+        const ed = editedMap[qid] || editedMap[sk];
+        const finalQ = ed && typeof ed === "object" ? { ...q, ...ed, id: qid, categoryId: catId } : q;
+        if (finalQ.disabled === true || (hasDisabled && platform.isQuestionDisabled(qid))) {
+          globalSeenQIds.add(qid);
+          return;
+        }
+        mergedQs.push(finalQ);
+        globalSeenQIds.add(qid);
+      });
+
+      addedList.forEach((aq, idx) => {
+        if (!aq || typeof aq !== "object") return;
+        const qid = String(aq.id || `ov_${catId}_${idx + 1}`).trim();
+        const sk = _sanitizeTvOverrideKey(qid);
+        if (!qid || globalSeenQIds.has(qid) || deletedMap[qid] || deletedMap[sk]) return;
+
+        const pqOv = perQMap.get(qid) || perQBySafeKey.get(sk) || null;
+        if (pqOv) {
+          if (pqOv.deleted === true) {
+            globalSeenQIds.add(qid);
+            return;
+          }
+          const resolvedQ = _buildTvQuestionFromOverride(pqOv, aq, catId);
+          if (resolvedQ && !(hasDisabled && platform.isQuestionDisabled(qid)) && resolvedQ.disabled !== true) {
+            mergedQs.push(resolvedQ);
+            globalSeenQIds.add(qid);
+          }
+          return;
+        }
+        const qText = String(aq.question || "").trim();
+        const aText = String(aq.answer || "").trim();
+        if (!qText || !aText || aq.disabled === true || (hasDisabled && platform.isQuestionDisabled(qid))) return;
+        globalSeenQIds.add(qid);
+        mergedQs.push({
+          ...aq,
+          id: qid,
+          categoryId: catId,
+          points: [200, 400, 600].includes(Number(aq.points)) ? Number(aq.points) : 200
+        });
+      });
+
+      catPerQList.forEach((pqOv) => {
+        if (!pqOv || typeof pqOv !== "object" || pqOv.deleted === true) return;
+        const qid = String(pqOv.id || "").trim();
+        if (!qid || globalSeenQIds.has(qid)) return;
+        const resolvedQ = _buildTvQuestionFromOverride(pqOv, null, catId);
+        if (!resolvedQ || resolvedQ.disabled === true || (hasDisabled && platform.isQuestionDisabled(qid))) return;
+        globalSeenQIds.add(qid);
+        mergedQs.push(resolvedQ);
+      });
+
+      out.push({ ...nextCat, questions: mergedQs });
+    });
+
+    return out;
+  }
+
+  async function fetchFreshManifestMeta() {
+    const sep = MANIFEST_JSON_URL.includes("?") ? "&" : "?";
+    const url = `${MANIFEST_JSON_URL}${sep}t=${Date.now()}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`Manifest HTTP ${res.status}`);
+    }
+    const manifest = await res.json();
+    const version = _extractManifestVersion(manifest);
+    return { manifest, version };
+  }
+
+  async function fetchChunksBatchedWithRetry(chunkPaths, manifestVersion, { bustCache = false } = {}) {
+    const fetchChunkWithRetry = async (relPath) => {
+      const baseChunkUrl = toRootUrl(relPath.replace(/^\.\//, ""));
+      let lastErr = null;
+      for (let attempt = 0; attempt <= TV_CHUNK_MAX_RETRIES; attempt++) {
+        try {
+          const sep = baseChunkUrl.includes("?") ? "&" : "?";
+          const vPart = manifestVersion
+            ? `v=${encodeURIComponent(manifestVersion)}`
+            : `t=${Date.now()}`;
+          const finalUrl = bustCache
+            ? `${baseChunkUrl}${sep}${vPart}&t=${Date.now()}`
+            : `${baseChunkUrl}${sep}${vPart}`;
+          const cRes = await fetch(finalUrl, { cache: bustCache ? "no-store" : "no-cache" });
+          if (!cRes.ok) throw new Error(`Chunk HTTP ${cRes.status}: ${relPath}`);
+          return await cRes.json();
+        } catch (err) {
+          lastErr = err;
+          if (attempt < TV_CHUNK_MAX_RETRIES) {
+            await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          }
+        }
+      }
+      throw lastErr || new Error(`Failed to fetch chunk: ${relPath}`);
+    };
+
+    const chunkPayloads = new Array(chunkPaths.length);
+    let nextIdx = 0;
+    let aborted = false;
+    const workerCount = Math.min(TV_CHUNK_CONCURRENCY, chunkPaths.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (!aborted && nextIdx < chunkPaths.length) {
+          const idx = nextIdx++;
+          try {
+            chunkPayloads[idx] = await fetchChunkWithRetry(chunkPaths[idx]);
+          } catch (err) {
+            aborted = true;
+            throw err;
+          }
+        }
+      })
+    );
+    return chunkPayloads;
+  }
+
+  async function clearAllLocalBankCaches({ resetManifestVersion = false } = {}) {
+    _fullBankLoaded = false;
+    _fullBankPromise = null;
+    _fullBankCategories = [];
+    _fullCategoryQuestionsMap.clear();
+    if (resetManifestVersion) {
+      _loadedManifestVersion = "";
+      _saveStoredManifestVersion("");
+    }
+    if (engine._boardQuestionLookup && typeof engine._boardQuestionLookup.clear === "function") {
+      engine._boardQuestionLookup.clear();
+    }
+    try {
+      if (window.SeenJeemSheetSanitizer && typeof window.SeenJeemSheetSanitizer.clearCachedSheetsBank === "function") {
+        window.SeenJeemSheetSanitizer.clearCachedSheetsBank();
+      }
+    } catch (_e) {}
+    try {
+      if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+        window.SeenJeemCategoryBrowser.clearCoverCache();
+      }
+    } catch (_e) {}
+    try {
+      if (typeof caches !== "undefined" && typeof caches.keys === "function") {
+        const cacheNames = await caches.keys();
+        await Promise.all(
+          cacheNames.map(async (name) => {
+            try {
+              const cache = await caches.open(name);
+              const reqs = await cache.keys();
+              await Promise.all(
+                reqs.map((req) => {
+                  const p = new URL(req.url).pathname;
+                  if (/\/data\/seen-jeem\//i.test(p) || /\/src\/data\/taaleelah-seen-jeem\.json$/i.test(p)) {
+                    return cache.delete(req);
+                  }
+                  return null;
+                })
+              );
+            } catch (_ce) {}
+          })
+        );
+      }
+    } catch (_e) {}
+    try {
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: "CLEAR_BANK_CACHE" });
+      }
+    } catch (_e) {}
+  }
+
+  async function checkForManifestUpdate() {
+    try {
+      const { manifest, version } = await fetchFreshManifestMeta();
+      const currentVersion = _loadedManifestVersion || _readStoredManifestVersion();
+      const changed = Boolean(version && currentVersion && version !== currentVersion);
+      return {
+        ok: true,
+        changed,
+        remoteVersion: version,
+        currentVersion,
+        manifest
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        changed: false,
+        remoteVersion: "",
+        currentVersion: _loadedManifestVersion || _readStoredManifestVersion(),
+        error: err && err.message ? err.message : "manifest_fetch_failed"
+      };
+    }
+  }
 
   function _notifyBankLoaded() {
     _bankLoadedListeners.forEach((cb) => {
@@ -447,16 +938,33 @@
     };
   }
 
-  async function ensureFullCategoryBankLoaded() {
-    if (_fullBankLoaded && _fullBankCategories.length > 0) {
+  async function ensureFullCategoryBankLoaded({ force = false, bustCache = false } = {}) {
+    if (!force && _fullBankLoaded && _fullBankCategories.length > 0) {
       return _fullBankCategories;
     }
-    if (_fullBankPromise) return _fullBankPromise;
+    if (!force && _fullBankPromise) return _fullBankPromise;
+    if (force) {
+      _fullBankLoaded = false;
+      _fullBankPromise = null;
+      _fullCategoryQuestionsMap.clear();
+    }
 
     _fullBankPromise = (async () => {
       try {
-        // 1) إذا كان جسر الصفحة الرئيسية متاحاً نطلب تحميل البنك الكامل عبره أولاً
+        // ضمان تزامن تعديلات Firebase (admin/questionOverrides + admin/categoryOverrides) قبل تجميع البنك
         if (
+          typeof window !== "undefined" &&
+          window.AlMaidanPlatform &&
+          typeof window.AlMaidanPlatform.waitForBankSync === "function"
+        ) {
+          try {
+            await window.AlMaidanPlatform.waitForBankSync(2200);
+          } catch (_e) {}
+        }
+
+        // 1) إذا كان جسر الصفحة الرئيسية متاحاً (خارج التلفزيون المستقل) وليس تحديثاً قسرياً
+        if (
+          !force &&
           typeof window !== "undefined" &&
           window.SeenJeemHostBridge &&
           typeof window.SeenJeemHostBridge.ensureFullBankLoaded === "function"
@@ -469,89 +977,70 @@
                 : [];
             if (Array.isArray(bridgeCats) && bridgeCats.length > 50) {
               _fullBankCategories = bridgeCats.map(normalizeFullBankCategory).filter(Boolean);
+              _fullCategoryQuestionsMap.clear();
               _fullBankCategories.forEach((c) => {
                 if (c.questions.length > 0) _fullCategoryQuestionsMap.set(c.id, c);
               });
               _fullBankLoaded = true;
+              _lastBankSyncAt = Date.now();
               _notifyBankLoaded();
               return _fullBankCategories;
             }
           } catch (_e) {}
         }
 
-        // 2) تحميل البنك الكامل من data/seen-jeem/manifest.json + chunks[] بالتوازي، أو fallback للملف الموحّد/الفئات الفردية
+        // 2) المصدر الموحّد الوحيد: data/seen-jeem/manifest.json (Network-Only مع ?t=...) + حزم chunks/*.json?v=${manifest.version} (توازي 2 + إعادة محاولة مرتين)
         let loaded = [];
         let parsedManifest = null;
+        let manifestVersion = "";
         try {
-          const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
-          if (mRes.ok) {
-            parsedManifest = await mRes.json();
-            const chunkPaths = Array.isArray(parsedManifest && parsedManifest.chunks)
-              ? parsedManifest.chunks.filter((p) => typeof p === "string" && p.trim())
-              : [];
-            if (chunkPaths.length > 0) {
-              const chunkPayloads = await Promise.all(
-                chunkPaths.map(async (relPath) => {
-                  const chunkUrl = toRootUrl(relPath.replace(/^\.\//, ""));
-                  const cRes = await fetch(chunkUrl, { cache: "no-cache" });
-                  if (!cRes.ok) throw new Error(`Chunk HTTP ${cRes.status}`);
-                  return cRes.json();
-                })
-              );
-              const merged = [];
-              for (const payload of chunkPayloads) {
-                const rawCats = Array.isArray(payload)
-                  ? payload
-                  : payload && Array.isArray(payload.categories)
-                    ? payload.categories
-                    : [];
-                for (const cat of rawCats) {
-                  const norm = normalizeFullBankCategory(cat);
-                  if (norm) merged.push(norm);
-                }
-              }
-              if (merged.length > 0) {
-                loaded = merged;
-              }
-            }
-          }
-        } catch (_e) {}
-
-        // 2b) Fallback للملف الموحّد إذا لم توجد حزم مقسّمة
-        if (loaded.length === 0) {
-          try {
-            const res = await fetch(FULL_BANK_JSON_URL, { cache: "no-cache" });
-            if (res.ok) {
-              const payload = await res.json();
+          const meta = await fetchFreshManifestMeta();
+          parsedManifest = meta.manifest;
+          manifestVersion = meta.version;
+          const chunkPaths = Array.isArray(parsedManifest && parsedManifest.chunks)
+            ? parsedManifest.chunks.filter((p) => typeof p === "string" && p.trim())
+            : [];
+          if (chunkPaths.length > 0) {
+            const chunkPayloads = await fetchChunksBatchedWithRetry(chunkPaths, manifestVersion, { bustCache });
+            const merged = [];
+            for (const payload of chunkPayloads) {
               const rawCats = Array.isArray(payload)
                 ? payload
                 : payload && Array.isArray(payload.categories)
                   ? payload.categories
                   : [];
-              if (rawCats.length > 0) {
-                loaded = rawCats.map(normalizeFullBankCategory).filter(Boolean);
+              for (const cat of rawCats) {
+                const norm = normalizeFullBankCategory(cat);
+                if (norm) merged.push(norm);
               }
             }
-          } catch (_e) {}
-        }
+            if (merged.length > 0) {
+              loaded = merged;
+            }
+          }
+        } catch (_e) {}
 
-        // 3) Fallback تلقائي إلى data/seen-jeem/manifest.json + مجلد categories/ عند الحاجة
+        // 3) Fallback تلقائي إلى data/seen-jeem/manifest.json + مجلد categories/ عند غياب الحزم المقسّمة فقط
         if (loaded.length === 0) {
           try {
             let manifest = parsedManifest;
             if (!manifest) {
-              const mRes = await fetch(MANIFEST_JSON_URL, { cache: "no-cache" });
-              if (mRes.ok) manifest = await mRes.json();
+              const meta = await fetchFreshManifestMeta();
+              manifest = meta.manifest;
+              manifestVersion = meta.version;
             }
             if (manifest) {
               const order = Array.isArray(manifest && manifest.categoryOrder) ? manifest.categoryOrder : [];
-              const batchSize = 24;
+              const vQuery = manifestVersion ? `?v=${encodeURIComponent(manifestVersion)}` : `?t=${Date.now()}`;
+              const batchSize = 12;
               for (let i = 0; i < order.length; i += batchSize) {
                 const slice = order.slice(i, i + batchSize);
                 const chunk = await Promise.all(
                   slice.map(async (cid) => {
                     try {
-                      const cRes = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cid)}.json`, { cache: "no-cache" });
+                      const cRes = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cid)}.json${vQuery}`, {
+                        cache: bustCache ? "no-store" : "no-cache"
+                      });
                       if (!cRes.ok) return null;
                       const data = await cRes.json();
                       return normalizeFullBankCategory(data);
@@ -570,10 +1059,18 @@
 
         if (loaded.length > 0) {
           _fullBankCategories = loaded;
-          loaded.forEach((c) => {
-            if (c.questions.length > 0) _fullCategoryQuestionsMap.set(c.id, c);
+          _fullCategoryQuestionsMap.clear();
+          const effective = _applyFirebaseAdminOverridesToTvCategories(loaded);
+          effective.forEach((c) => {
+            if (c && Array.isArray(c.questions) && c.questions.length > 0) {
+              _fullCategoryQuestionsMap.set(c.id, c);
+            }
           });
+          if (manifestVersion) {
+            _saveStoredManifestVersion(manifestVersion);
+          }
           _fullBankLoaded = true;
+          _lastBankSyncAt = Date.now();
           _notifyBankLoaded();
         }
         return _fullBankCategories;
@@ -585,6 +1082,42 @@
     })();
 
     return _fullBankPromise;
+  }
+
+  async function reloadFullCategoryBank({ forceOverrides = true, bustCache = true, source = "auto-sync" } = {}) {
+    await clearAllLocalBankCaches({ resetManifestVersion: false });
+    if (
+      forceOverrides &&
+      typeof window !== "undefined" &&
+      window.AlMaidanPlatform &&
+      typeof window.AlMaidanPlatform.syncBankOverridesByVersion === "function"
+    ) {
+      try {
+        await Promise.race([
+          window.AlMaidanPlatform.syncBankOverridesByVersion({
+            source,
+            forceFetchIfUncached: true,
+            force: true
+          }).catch(() => null),
+          new Promise((resolve) => setTimeout(resolve, 4500))
+        ]);
+      } catch (_e) {}
+    }
+    await ensureFullCategoryBankLoaded({ force: true, bustCache });
+    const activeCats = _collectAllRawCategories();
+    const totalQuestions = activeCats.reduce((sum, c) => sum + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+    return {
+      ok: activeCats.length > 0,
+      categoriesCount: activeCats.length,
+      questionsCount: totalQuestions,
+      manifestVersion: _loadedManifestVersion,
+      bankVersion:
+        typeof window !== "undefined" &&
+        window.AlMaidanPlatform &&
+        typeof window.AlMaidanPlatform.getBankVersion === "function"
+          ? window.AlMaidanPlatform.getBankVersion()
+          : 0
+    };
   }
 
   /**
@@ -602,12 +1135,19 @@
     }
 
     try {
-      const res = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cleanId)}.json`, { cache: "no-cache" });
+      const vQuery = _loadedManifestVersion
+        ? `?v=${encodeURIComponent(_loadedManifestVersion)}`
+        : `?t=${Date.now()}`;
+      const res = await fetch(`${CATEGORIES_DIR_URL}/${encodeURIComponent(cleanId)}.json${vQuery}`, { cache: "no-cache" });
       if (res.ok) {
         const parsed = normalizeFullBankCategory(await res.json());
-        if (parsed && parsed.questions.length > 0) {
-          _fullCategoryQuestionsMap.set(cleanId, parsed);
-          return parsed;
+        if (parsed) {
+          const withOverrides = _applyFirebaseAdminOverridesToTvCategories([parsed]);
+          const resolved = withOverrides.find((c) => c && c.id === cleanId) || parsed;
+          if (resolved && resolved.questions.length > 0) {
+            _fullCategoryQuestionsMap.set(cleanId, resolved);
+            return resolved;
+          }
         }
       }
     } catch (_e) {}
@@ -665,9 +1205,9 @@
       });
     };
 
-    // الأولوية للبنك الكامل المحمّل (346+ فئة مع جميع أسئلتها) ثم جسر الصفحة الرئيسية ثم الفئات الأساسية والاحتياطية
+    // 1) الأولوية للبنك الموحّد الأحدث (manifest + chunks) مع تطبيق تعديلات Firebase الحية (admin/questionOverrides + admin/categoryOverrides)
     if (_fullBankCategories.length > 0) {
-      pushList(_fullBankCategories);
+      pushList(_applyFirebaseAdminOverridesToTvCategories(_fullBankCategories));
     }
     try {
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.getAllCategories === "function") {
@@ -675,10 +1215,10 @@
       }
     } catch (_e) {}
     if (window.SEEN_JEEM_DATA && Array.isArray(window.SEEN_JEEM_DATA.categories)) {
-      pushList(window.SEEN_JEEM_DATA.categories);
+      pushList(_applyFirebaseAdminOverridesToTvCategories(window.SEEN_JEEM_DATA.categories));
     }
     if (Array.isArray(window.SEEN_JEEM_EXTRA_CATEGORIES)) {
-      pushList(window.SEEN_JEEM_EXTRA_CATEGORIES);
+      pushList(_applyFirebaseAdminOverridesToTvCategories(window.SEEN_JEEM_EXTRA_CATEGORIES));
     }
     return raw;
   }
@@ -4321,9 +4861,41 @@
   engine.getCharadesCategories = getCharadesCategories;
   engine.getMainCategoryGroups = getMainCategoryGroups;
   engine.ensureFullCategoryBankLoaded = ensureFullCategoryBankLoaded;
+  engine.reloadFullCategoryBank = reloadFullCategoryBank;
+  engine.checkForManifestUpdate = checkForManifestUpdate;
+  engine.clearAllLocalBankCaches = clearAllLocalBankCaches;
   engine.loadFullCategoryQuestions = loadFullCategoryQuestions;
   engine.resolveSafeCategoryCoverUrl = resolveSafeCategoryCoverUrl;
   engine.isFullBankLoaded = () => _fullBankLoaded;
+  engine.getLoadedManifestVersion = () => _loadedManifestVersion || _readStoredManifestVersion();
+  engine.getBankSyncMeta = () => {
+    const active = _collectAllRawCategories();
+    const totalQ = active.reduce((sum, c) => sum + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+    return {
+      loaded: _fullBankLoaded,
+      manifestVersion: _loadedManifestVersion || _readStoredManifestVersion(),
+      bankVersion:
+        typeof window !== "undefined" &&
+        window.AlMaidanPlatform &&
+        typeof window.AlMaidanPlatform.getBankVersion === "function"
+          ? window.AlMaidanPlatform.getBankVersion()
+          : 0,
+      categoriesCount: active.length,
+      questionsCount: totalQ,
+      lastSyncAt: _lastBankSyncAt
+    };
+  };
+  engine.refreshOverridesView = () => {
+    _fullCategoryQuestionsMap.clear();
+    if (_fullBankCategories.length > 0) {
+      _applyFirebaseAdminOverridesToTvCategories(_fullBankCategories).forEach((c) => {
+        if (c && Array.isArray(c.questions) && c.questions.length > 0) {
+          _fullCategoryQuestionsMap.set(c.id, c);
+        }
+      });
+    }
+    _notifyBankLoaded();
+  };
   engine.invalidateBankCache = () => {
     _fullBankLoaded = false;
     _fullBankPromise = null;

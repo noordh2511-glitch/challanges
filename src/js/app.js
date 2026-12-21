@@ -3953,25 +3953,29 @@
   }
 
   const BUNDLED_SEEN_JEEM_MANIFEST_URL = "./data/seen-jeem/manifest.json";
-  const BUNDLED_SEEN_JEEM_BANK_URL = "./src/data/taaleelah-seen-jeem.json";
+  let lastLoadedManifestVersion = "";
 
   async function fetchBundledSeenJeemCategories(bustCache = false) {
     try {
-      const fetchMode = bustCache ? "no-store" : "no-cache";
       let rawCats = null;
 
-      // 1) قراءة الفهرس data/seen-jeem/manifest.json: إذا احتوى على chunks، نجلبها على دفعات بتوازي 2 مع إعادة محاولة تلقائية لكل حزمة وندمجها
+      // 1) جلب الفهرس data/seen-jeem/manifest.json دائماً عبر الشبكة فقط (no-store + ?t=...) ثم جلب الحزم على دفعات بتوازي 2 مع إعادة محاولة حتى مرتين لكل حزمة
       try {
-        const manifestUrl = bustCache ? appendCacheBuster(BUNDLED_SEEN_JEEM_MANIFEST_URL) : BUNDLED_SEEN_JEEM_MANIFEST_URL;
-        const manifestRes = await fetch(manifestUrl, { cache: fetchMode });
+        const manifestSep = BUNDLED_SEEN_JEEM_MANIFEST_URL.includes("?") ? "&" : "?";
+        const manifestUrl = `${BUNDLED_SEEN_JEEM_MANIFEST_URL}${manifestSep}t=${Date.now()}`;
+        const manifestRes = await fetch(manifestUrl, { cache: "no-store" });
         if (manifestRes.ok) {
           const manifest = await manifestRes.json();
+          const manifestVersion = String(
+            (manifest && (manifest.version || manifest.contentHash || manifest.builtAt)) || ""
+          ).trim();
           const chunkPaths = Array.isArray(manifest && manifest.chunks)
             ? manifest.chunks.filter((p) => typeof p === "string" && p.trim())
             : [];
           if (chunkPaths.length > 0) {
             const CHUNK_CONCURRENCY = 2;
             const CHUNK_MAX_RETRIES = 2;
+            const chunkFetchMode = bustCache ? "no-store" : "no-cache";
 
             const fetchChunkWithRetry = async (relPath) => {
               const normalized =
@@ -3981,8 +3985,14 @@
               let lastErr = null;
               for (let attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
                 try {
-                  const chunkUrl = bustCache ? appendCacheBuster(normalized) : normalized;
-                  const chunkRes = await fetch(chunkUrl, { cache: fetchMode });
+                  const sep = normalized.includes("?") ? "&" : "?";
+                  const versionParam = manifestVersion
+                    ? `v=${encodeURIComponent(manifestVersion)}`
+                    : `t=${Date.now()}`;
+                  const chunkUrl = bustCache
+                    ? `${normalized}${sep}${versionParam}&t=${Date.now()}`
+                    : `${normalized}${sep}${versionParam}`;
+                  const chunkRes = await fetch(chunkUrl, { cache: chunkFetchMode });
                   if (!chunkRes.ok) {
                     throw new Error(`Chunk HTTP ${chunkRes.status}: ${relPath}`);
                   }
@@ -4025,6 +4035,9 @@
             }
             if (merged.length > 0) {
               rawCats = merged;
+              if (manifestVersion) {
+                lastLoadedManifestVersion = manifestVersion;
+              }
             }
           }
         }
@@ -4032,18 +4045,6 @@
         rawCats = null;
       }
 
-      // 2) Fallback تلقائي للملف الموحّد القديم (إن كان موجوداً في بيئة بنك أقل من 24 MiB)
-      if (!rawCats || rawCats.length === 0) {
-        const targetUrl = bustCache ? appendCacheBuster(BUNDLED_SEEN_JEEM_BANK_URL) : BUNDLED_SEEN_JEEM_BANK_URL;
-        const res = await fetch(targetUrl, { cache: fetchMode });
-        if (!res.ok) return null;
-        const payload = await res.json();
-        rawCats = Array.isArray(payload)
-          ? payload
-          : payload && Array.isArray(payload.categories)
-            ? payload.categories
-            : null;
-      }
       if (!rawCats || rawCats.length === 0) return null;
 
       return rawCats
@@ -4130,23 +4131,31 @@
     );
 
     try {
-      // 1) الأولوية لملف البنك المجمّع الواحد (src/data/taaleelah-seen-jeem.json) لسرعة التحميل بطلب واحد فقط
+      // 1) الأولوية للبنك الموحّد المقسّم (data/seen-jeem/manifest.json + chunks/*)
       const bundledCats = await fetchBundledSeenJeemCategories(isManual);
       if (Array.isArray(bundledCats) && bundledCats.length > 0) {
         const bundledQCount = bundledCats.reduce((sum, c) => sum + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
         const syncedAt = Date.now();
+        const curBankVersion =
+          window.AlMaidanPlatform && typeof window.AlMaidanPlatform.getBankVersion === "function"
+            ? window.AlMaidanPlatform.getBankVersion()
+            : 0;
         state.sheetsCategories = bundledCats;
         state.sheetsDiagnostics = {
           cleanedRowsCount: 0,
           duplicateCount: 0,
           duplicateIds: [],
-          source: "bundled-json"
+          source: "bundled-json",
+          manifestVersion: lastLoadedManifestVersion
         };
         state.lastSheetsSyncAt = syncedAt;
         state.sheetsSourceState = "bundled-json";
 
         if (sanitizer && typeof sanitizer.saveCachedSheetsBank === "function") {
-          sanitizer.saveCachedSheetsBank(bundledCats, state.sheetsDiagnostics, syncedAt);
+          sanitizer.saveCachedSheetsBank(bundledCats, state.sheetsDiagnostics, syncedAt, {
+            manifestVersion: lastLoadedManifestVersion,
+            bankVersion: curBankVersion
+          });
         }
 
         if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
@@ -4206,7 +4215,14 @@
       state.lastSheetsSyncAt = syncedAt;
       state.sheetsSourceState = "live";
 
-      sanitizer.saveCachedSheetsBank(parsed.categories, parsed.diagnostics, syncedAt);
+      const curBankVerLive =
+        window.AlMaidanPlatform && typeof window.AlMaidanPlatform.getBankVersion === "function"
+          ? window.AlMaidanPlatform.getBankVersion()
+          : 0;
+      sanitizer.saveCachedSheetsBank(parsed.categories, parsed.diagnostics, syncedAt, {
+        manifestVersion: "sheets-live",
+        bankVersion: curBankVerLive
+      });
 
       if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
         window.SeenJeemCategoryBrowser.clearCoverCache();
@@ -19302,10 +19318,22 @@
     };
 
     if (urlMode === "tv") {
+      if (window.SeenJeemPWA && typeof window.SeenJeemPWA.init === "function") {
+        window.SeenJeemPWA.init();
+      }
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.startRealtimeSync === "function") {
+        window.AlMaidanPlatform.startRealtimeSync();
+      }
       runCompanionBundle("companion:tv", () => window.TaaleelahTvView);
       return;
     }
     if (urlMode === "tv-join") {
+      if (window.SeenJeemPWA && typeof window.SeenJeemPWA.init === "function") {
+        window.SeenJeemPWA.init();
+      }
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.startRealtimeSync === "function") {
+        window.AlMaidanPlatform.startRealtimeSync();
+      }
       runCompanionBundle("companion:tv-join", () => window.TaaleelahTvJoinView, { standalone: true });
       return;
     }

@@ -349,6 +349,21 @@
     });
   }
 
+  async function idbDeleteOverrides(key) {
+    const db = await openOverridesIdb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(OVERRIDES_IDB_STORE, "readwrite");
+        tx.objectStore(OVERRIDES_IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_err) {
+        resolve(false);
+      }
+    });
+  }
+
   /**
    * محرك المقارنة الذكية بالفروقات (Smart Diff) بين الملف المرفوع والبنك الأساسي وتعديلات Firebase الحالية
    */
@@ -989,8 +1004,23 @@
       return { ok: false, storage: "none" };
     }
 
+    async clearBankOverridesCache({ resetVersion = false } = {}) {
+      this._hasCachedOverrides = false;
+      this.adminCategoryOverrides = {};
+      this.adminQuestionOverrides = {};
+      if (resetVersion) {
+        this._saveLocalBankVersion(0);
+      }
+      try {
+        localStorage.removeItem(LIVE_OVERRIDES_CACHE_KEY);
+      } catch (_e) {}
+      await idbDeleteOverrides("liveOverridesPayload").catch(() => false);
+      return { ok: true };
+    }
+
     _loadCachedLiveOverrides() {
-      // 1) قراءة المؤشر الخفيف من localStorage (للشريحة الترويجية وترحيل الكاش القديم إن وُجد)
+      const expectedLocalVer = this._loadLocalBankVersion();
+      // 1) قراءة المؤشر الخفيف من localStorage (للشريحة الترويجية وترحيل الكاش القديم إن وُجد بعد التحقق من bankVersion)
       let legacyLocalPayload = null;
       try {
         const raw = localStorage.getItem(LIVE_OVERRIDES_CACHE_KEY);
@@ -1000,7 +1030,9 @@
             if (parsed.heroPromoSlide && typeof parsed.heroPromoSlide === "object") {
               this.heroPromoSlide = { ...this.heroPromoSlide, ...parsed.heroPromoSlide };
             }
-            if (parsed._storedInIdb !== true) {
+            const parsedVer = Number.isFinite(Number(parsed.bankVersion)) ? Math.floor(Number(parsed.bankVersion)) : 0;
+            const versionValid = expectedLocalVer === 0 || parsedVer === expectedLocalVer;
+            if (parsed._storedInIdb !== true && versionValid && parsedVer > 0) {
               legacyLocalPayload = parsed;
               if (parsed.categoryOverrides && typeof parsed.categoryOverrides === "object") {
                 this.adminCategoryOverrides = parsed.categoryOverrides;
@@ -1015,10 +1047,17 @@
         }
       } catch (_err) {}
 
-      // 2) القراءة الموحّدة من IndexedDB (المصدر الأساسي لجميع الشاشات) + ترحيل أي كاش localStorage قديم تلقائياً
+      // 2) القراءة الموحّدة من IndexedDB (المصدر الأساسي لجميع الشاشات) مع التحقق من bankVersion
       this._idbHydrationPromise = idbGetOverrides("liveOverridesPayload")
         .then((idbData) => {
           if (idbData && typeof idbData === "object") {
+            const idbVer = Number.isFinite(Number(idbData.bankVersion)) ? Math.floor(Number(idbData.bankVersion)) : 0;
+            if (expectedLocalVer > 0 && idbVer !== expectedLocalVer) {
+              // نسخة الكاش لا تطابق bankVersion المسجّل — ننتظر الجلب الحي من Firebase
+              this._hasCachedOverrides = false;
+              idbDeleteOverrides("liveOverridesPayload").catch(() => {});
+              return;
+            }
             if (idbData.categoryOverrides && typeof idbData.categoryOverrides === "object") {
               this.adminCategoryOverrides = idbData.categoryOverrides;
             }
@@ -2778,7 +2817,11 @@
 
     async _fetchAndApplyLatestBankOverrides(remoteVersion, { notifyPlayer = false, source = "sync" } = {}) {
       if (this._bankSyncInFlight) {
-        return { ok: true, updated: false, version: this.bankVersion || 0 };
+        const queuedVer = Number.isFinite(Number(remoteVersion)) && Number(remoteVersion) > 0 ? Math.floor(Number(remoteVersion)) : 0;
+        if (queuedVer > 0 && queuedVer !== this.bankVersion) {
+          this._queuedBankSync = { remoteVersion: queuedVer, notifyPlayer: Boolean(notifyPlayer), source };
+        }
+        return { ok: true, updated: false, version: this.bankVersion || 0, queued: true };
       }
       this._bankSyncInFlight = true;
       try {
@@ -2835,6 +2878,14 @@
         };
       } finally {
         this._bankSyncInFlight = false;
+        const nextQueued = this._queuedBankSync;
+        this._queuedBankSync = null;
+        if (nextQueued && nextQueued.remoteVersion && nextQueued.remoteVersion !== this.bankVersion) {
+          this._fetchAndApplyLatestBankOverrides(nextQueued.remoteVersion, {
+            notifyPlayer: nextQueued.notifyPlayer,
+            source: nextQueued.source || "realtime"
+          }).catch(() => {});
+        }
       }
     }
 

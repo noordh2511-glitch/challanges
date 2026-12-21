@@ -10,7 +10,7 @@
   "use strict";
 
   const CACHE_STORAGE_KEY = "seen_jeem_sheets_bank_cache_v1";
-  const CACHE_SCHEMA_VERSION = 1;
+  const CACHE_SCHEMA_VERSION = 2;
 
   const VALID_POINTS = new Set([200, 400, 600]);
   const APPROVED_VISUAL_TYPES = new Set([
@@ -1275,7 +1275,7 @@
     });
   }
 
-  function hydrateValidatedSheetsCache(parsed) {
+  function hydrateValidatedSheetsCache(parsed, expectedVersionMeta = null) {
     if (
       !parsed ||
       typeof parsed !== "object" ||
@@ -1284,12 +1284,32 @@
     ) {
       return null;
     }
+    const storedManifestVer = String(parsed.manifestVersion || "").trim();
+    const storedBankVer = Number.isFinite(Number(parsed.bankVersion)) ? Math.floor(Number(parsed.bankVersion)) : 0;
+    // رفض أي كاش قديم لا يحمل رقم إصدار manifestVersion أو لا يطابق الإصدار المطلوب
+    if (!storedManifestVer) {
+      return null;
+    }
+    if (expectedVersionMeta && typeof expectedVersionMeta === "object") {
+      const expManifestVer = String(expectedVersionMeta.manifestVersion || "").trim();
+      const expBankVer = Number.isFinite(Number(expectedVersionMeta.bankVersion))
+        ? Math.floor(Number(expectedVersionMeta.bankVersion))
+        : 0;
+      if (expManifestVer && storedManifestVer !== expManifestVer) {
+        return null;
+      }
+      if (expBankVer > 0 && storedBankVer !== expBankVer) {
+        return null;
+      }
+    }
     const syncedAt = Number(parsed.syncedAt);
     const revalidated = sanitizeCategoriesTree(parsed.categories, {
       allowLegacyLocalVisuals: false
     });
     return {
       syncedAt: Number.isFinite(syncedAt) && syncedAt > 0 ? syncedAt : null,
+      manifestVersion: storedManifestVer,
+      bankVersion: storedBankVer,
       categories: revalidated.categories,
       diagnostics: parsed.diagnostics && typeof parsed.diagnostics === "object"
         ? {
@@ -1307,9 +1327,9 @@
   }
 
   /**
-   * تحميل الكاش المتزامن (يرحّل أي كاش localStorage قديم تلقائياً إلى IndexedDB)
+   * تحميل الكاش المتزامن (يرحّل أي كاش localStorage قديم تلقائياً إلى IndexedDB بعد التحقق من الإصدار)
    */
-  function loadCachedSheetsBank() {
+  function loadCachedSheetsBank(expectedVersionMeta = null) {
     try {
       const raw = localStorage.getItem(CACHE_STORAGE_KEY);
       if (!raw) return null;
@@ -1317,21 +1337,32 @@
       if (!parsed || typeof parsed !== "object" || parsed._storedInIdb === true) {
         return null;
       }
-      const hydrated = hydrateValidatedSheetsCache(parsed);
-      if (hydrated) {
-        idbSetSheetsCache(parsed)
-          .then((saved) => {
-            if (saved) {
-              try {
-                localStorage.setItem(
-                  CACHE_STORAGE_KEY,
-                  JSON.stringify({ _storedInIdb: true, schemaVersion: CACHE_SCHEMA_VERSION, syncedAt: hydrated.syncedAt })
-                );
-              } catch (_e) {}
-            }
-          })
-          .catch(() => {});
+      const hydrated = hydrateValidatedSheetsCache(parsed, expectedVersionMeta);
+      if (!hydrated) {
+        // مسح الكاش القديم غير المطابق للإصدار تلقائياً
+        try {
+          localStorage.removeItem(CACHE_STORAGE_KEY);
+        } catch (_rmErr) {}
+        return null;
       }
+      idbSetSheetsCache(parsed)
+        .then((saved) => {
+          if (saved) {
+            try {
+              localStorage.setItem(
+                CACHE_STORAGE_KEY,
+                JSON.stringify({
+                  _storedInIdb: true,
+                  schemaVersion: CACHE_SCHEMA_VERSION,
+                  manifestVersion: hydrated.manifestVersion,
+                  bankVersion: hydrated.bankVersion,
+                  syncedAt: hydrated.syncedAt
+                })
+              );
+            } catch (_e) {}
+          }
+        })
+        .catch(() => {});
       return hydrated;
     } catch (_err) {
       return null;
@@ -1339,9 +1370,9 @@
   }
 
   /**
-   * القراءة الموحّدة من IndexedDB (مع fallback آمن من localStorage)
+   * القراءة الموحّدة من IndexedDB (مع التحقق الصارم من version / bankVersion)
    */
-  async function loadCachedSheetsBankAsync() {
+  async function loadCachedSheetsBankAsync(expectedVersionMeta = null) {
     if (_pendingSheetsIdbWrite) {
       try {
         await _pendingSheetsIdbWrite;
@@ -1350,18 +1381,27 @@
     try {
       const idbParsed = await idbGetSheetsCache();
       if (idbParsed) {
-        return hydrateValidatedSheetsCache(idbParsed);
+        const hydrated = hydrateValidatedSheetsCache(idbParsed, expectedVersionMeta);
+        if (hydrated) return hydrated;
+        // حذف الكاش القديم من IndexedDB عند عدم تطابق الإصدار
+        idbDeleteSheetsCache().catch(() => {});
+        return null;
       }
     } catch (_err) {}
-    return loadCachedSheetsBank();
+    return loadCachedSheetsBank(expectedVersionMeta);
   }
 
   /**
-   * حفظ النسخة الصالحة والمنقّاة من الشيت في IndexedDB مباشرة (تجنباً لحد 5MB في localStorage)
+   * حفظ النسخة الصالحة والمنقّاة في IndexedDB مباشرة مع وسم الإصدار (manifestVersion + bankVersion)
    */
-  function saveCachedSheetsBank(categories, diagnostics, syncedAt = Date.now()) {
+  function saveCachedSheetsBank(categories, diagnostics, syncedAt = Date.now(), versionMeta = null) {
+    const metaObj = versionMeta && typeof versionMeta === "object" ? versionMeta : {};
+    const manifestVersion = String(metaObj.manifestVersion || "").trim();
+    const bankVersion = Number.isFinite(Number(metaObj.bankVersion)) ? Math.floor(Number(metaObj.bankVersion)) : 0;
     const payload = {
       schemaVersion: CACHE_SCHEMA_VERSION,
+      manifestVersion,
+      bankVersion,
       syncedAt,
       categories: Array.isArray(categories) ? categories : [],
       diagnostics: diagnostics
@@ -1381,7 +1421,13 @@
             try {
               localStorage.setItem(
                 CACHE_STORAGE_KEY,
-                JSON.stringify({ _storedInIdb: true, schemaVersion: CACHE_SCHEMA_VERSION, syncedAt })
+                JSON.stringify({
+                  _storedInIdb: true,
+                  schemaVersion: CACHE_SCHEMA_VERSION,
+                  manifestVersion,
+                  bankVersion,
+                  syncedAt
+                })
               );
             } catch (_e) {}
           }

@@ -3,19 +3,6 @@
   "outputDirectory": ".",
   "headers": [
     {
-      "source": "/src/data/taaleelah-seen-jeem.json",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/json; charset=utf-8"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
-        }
-      ]
-    },
-    {
       "source": "/data/seen-jeem/manifest.json",
       "headers": [
         {
@@ -24,7 +11,7 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
+          "value": "no-store, no-cache, must-revalidate"
         }
       ]
     },
@@ -244,7 +231,7 @@
       "destination": "/articles/charades-and-blitz-strategies.html"
     },
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|googleb4f4a03483122293\\.html|about\\.html|privacy\\.html|terms\\.html|contact\\.html|guides/|articles/|robots\\.txt|sitemap\\.xml|_redirects|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
+      "source": "/((?!sw\\.js|manifest\\.webmanifest|apple-touch-icon\\.png|ads\\.txt|googleb4f4a03483122293\\.html|about\\.html|privacy\\.html|terms\\.html|contact\\.html|guides/|articles/|robots\\.txt|sitemap\\.xml|_redirects|_headers|data/|images/|assets/|public/|src/|sheets-config\\.js|firebaseConfig\\.js|adminConfig\\.js).*)",
       "destination": "/index.html"
     }
   ]

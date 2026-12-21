@@ -532,6 +532,301 @@
       this._adminAuthUnsub = null;
       this._wantAutoOpenSim = false;
       this._simAutoOpened = false;
+      this.pendingBankSync = false;
+      this._pendingBankSyncReason = "";
+      this._bankSyncBusy = false;
+      this._bankToastEl = null;
+      this._bankToastTimer = null;
+      this._manifestPollTimer = null;
+      this._lastManifestCheckTs = 0;
+      this._platformBankUnsub = null;
+      this._platformOverridesUnsub = null;
+      this._visibilitySyncHandler = null;
+      this._focusSyncHandler = null;
+      this._lastSyncedBankVersion = 0;
+      this._initialBankBootDone = false;
+    }
+
+    isMatchInProgress() {
+      if (this.tvMode === "tvRoom") {
+        const status = this.tvRoom && this.tvRoom.meta ? String(this.tvRoom.meta.status || "") : "";
+        return status === "playing";
+      }
+      const s = this.session || {};
+      const ds = s.displayState || {};
+      const screen = String(ds.screen || "");
+      return Boolean(s.status === "playing" && screen && screen !== "lobby" && screen !== "ended");
+    }
+
+    _showTvToast(message, variant = "success", durationMs = 4500) {
+      if (!message || typeof document === "undefined" || !document.body) return;
+      if (!this._bankToastEl || !document.body.contains(this._bankToastEl)) {
+        const el = document.createElement("div");
+        el.id = "ttv-sync-toast";
+        el.className = "ttv-sync-toast";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+        document.body.appendChild(el);
+        this._bankToastEl = el;
+      }
+      const toast = this._bankToastEl;
+      toast.textContent = String(message);
+      toast.classList.remove("is-info", "is-warning", "is-success", "is-visible");
+      toast.classList.add(
+        variant === "warning" ? "is-warning" : variant === "info" ? "is-info" : "is-success"
+      );
+      // إجبار إعادة تشغيل أنيميشن الظهور بسلاسة
+      void toast.offsetWidth;
+      toast.classList.add("is-visible");
+      if (this._bankToastTimer) clearTimeout(this._bankToastTimer);
+      this._bankToastTimer = setTimeout(() => {
+        if (this._bankToastEl) {
+          this._bankToastEl.classList.remove("is-visible");
+        }
+        this._bankToastTimer = null;
+      }, Math.max(1800, Number(durationMs) || 4500));
+    }
+
+    _initBankAutoSync() {
+      const platform = window.AlMaidanPlatform;
+      if (platform) {
+        if (typeof platform.getBankVersion === "function") {
+          this._lastSyncedBankVersion = Number(platform.getBankVersion()) || 0;
+        }
+        if (typeof platform.startRealtimeSync === "function") {
+          platform.startRealtimeSync();
+        }
+        if (typeof platform.on === "function" && !this._platformBankUnsub) {
+          this._platformBankUnsub = platform.on("bankVersion", (info) => {
+            if (!info || !info.updated) return;
+            const nextVer = Number(info.version) || 0;
+            const src = String(info.source || "");
+            if (
+              this._selfSyncingOverrides ||
+              src === "tv-manual" ||
+              src === "tv-auto-sync" ||
+              src.startsWith("tv-join-")
+            ) {
+              if (nextVer > 0) this._lastSyncedBankVersion = nextVer;
+              return;
+            }
+            const isStartupFirstSync = !this._initialBankBootDone && info.source === "startup" && !info.notifyPlayer;
+            if (isStartupFirstSync) {
+              if (nextVer > 0) this._lastSyncedBankVersion = nextVer;
+              if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.refreshOverridesView === "function") {
+                window.TaaleelahTvRoomSync.refreshOverridesView();
+              }
+              return;
+            }
+            if (nextVer > 0 && nextVer === this._lastSyncedBankVersion && info.source !== "realtime") {
+              return;
+            }
+            if (nextVer > 0) this._lastSyncedBankVersion = nextVer;
+            this._handleDetectedBankUpdate({
+              source: "firebase-bankVersion",
+              forceOverrides: false
+            });
+          });
+        }
+        if (typeof platform.on === "function" && !this._platformOverridesUnsub) {
+          this._platformOverridesUnsub = platform.on("liveOverrides", () => {
+            if (!this.isMatchInProgress() && window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.refreshOverridesView === "function") {
+              window.TaaleelahTvRoomSync.refreshOverridesView();
+            }
+          });
+        }
+      }
+
+      if (!this._visibilitySyncHandler) {
+        this._visibilitySyncHandler = () => {
+          if (document.visibilityState === "visible") {
+            this.checkForManifestUpdate({ source: "visibilitychange" });
+          }
+        };
+        document.addEventListener("visibilitychange", this._visibilitySyncHandler);
+      }
+
+      if (!this._focusSyncHandler) {
+        this._focusSyncHandler = () => {
+          this.checkForManifestUpdate({ source: "focus" });
+        };
+        window.addEventListener("focus", this._focusSyncHandler);
+      }
+
+      if (!this._manifestPollTimer) {
+        this._manifestPollTimer = setInterval(() => {
+          if (document.visibilityState === "hidden") return;
+          if (!this.isMatchInProgress()) {
+            this.checkForManifestUpdate({ source: "lobby-interval", skipThrottle: true });
+          }
+        }, 3 * 60 * 1000);
+      }
+    }
+
+    _cleanupBankAutoSync() {
+      if (this._platformBankUnsub) {
+        try {
+          this._platformBankUnsub();
+        } catch (_e) {}
+        this._platformBankUnsub = null;
+      }
+      if (this._platformOverridesUnsub) {
+        try {
+          this._platformOverridesUnsub();
+        } catch (_e) {}
+        this._platformOverridesUnsub = null;
+      }
+      if (this._visibilitySyncHandler) {
+        document.removeEventListener("visibilitychange", this._visibilitySyncHandler);
+        this._visibilitySyncHandler = null;
+      }
+      if (this._focusSyncHandler) {
+        window.removeEventListener("focus", this._focusSyncHandler);
+        this._focusSyncHandler = null;
+      }
+      if (this._manifestPollTimer) {
+        clearInterval(this._manifestPollTimer);
+        this._manifestPollTimer = null;
+      }
+      if (this._bankToastTimer) {
+        clearTimeout(this._bankToastTimer);
+        this._bankToastTimer = null;
+      }
+    }
+
+    async checkForManifestUpdate({ source = "auto", skipThrottle = false } = {}) {
+      const roomSync = window.TaaleelahTvRoomSync;
+      if (!roomSync || typeof roomSync.checkForManifestUpdate !== "function") {
+        return { ok: false, changed: false };
+      }
+      const now = Date.now();
+      if (!skipThrottle && now - this._lastManifestCheckTs < 5000) {
+        return { ok: true, changed: false, throttled: true };
+      }
+      this._lastManifestCheckTs = now;
+
+      const res = await roomSync.checkForManifestUpdate();
+      if (res && res.ok && res.changed) {
+        await this._handleDetectedBankUpdate({
+          source: `manifest:${source}`,
+          forceOverrides: true
+        });
+      }
+      return res;
+    }
+
+    async _handleDetectedBankUpdate({ source = "auto-sync", forceOverrides = true } = {}) {
+      if (this.isMatchInProgress()) {
+        this.pendingBankSync = true;
+        this._pendingBankSyncReason = source;
+        return { deferred: true, pendingBankSync: true };
+      }
+      return this._applyBankSyncNow({
+        source,
+        forceOverrides,
+        showAutoToast: true
+      });
+    }
+
+    async _applyBankSyncNow({ source = "auto-sync", forceOverrides = true, showAutoToast = true } = {}) {
+      const roomSync = window.TaaleelahTvRoomSync;
+      if (!roomSync || typeof roomSync.reloadFullCategoryBank !== "function") {
+        return { ok: false };
+      }
+      if (this._bankSyncBusy) {
+        this.pendingBankSync = true;
+        return { ok: true, busy: true };
+      }
+      this._bankSyncBusy = true;
+      this._selfSyncingOverrides = true;
+      this.pendingBankSync = false;
+      this._pendingBankSyncReason = "";
+      try {
+        const res = await roomSync.reloadFullCategoryBank({
+          forceOverrides,
+          bustCache: true,
+          source: "tv-auto-sync"
+        });
+        if (res && res.ok && showAutoToast) {
+          this._showTvToast("✨ تم تحديث بنك الأسئلة تلقائياً", "success", 4500);
+        }
+        return res;
+      } catch (_err) {
+        return { ok: false };
+      } finally {
+        this._selfSyncingOverrides = false;
+        this._bankSyncBusy = false;
+        this._render();
+      }
+    }
+
+    _flushPendingBankSyncIfReady() {
+      if (this.isMatchInProgress()) return;
+      if (this.pendingBankSync && !this._bankSyncBusy) {
+        this._applyBankSyncNow({
+          source: this._pendingBankSyncReason || "pending-after-match",
+          forceOverrides: true,
+          showAutoToast: true
+        }).catch(() => {});
+      }
+      if (window.SeenJeemPWA && typeof window.SeenJeemPWA.flushPendingSwReloadIfSafe === "function") {
+        window.SeenJeemPWA.flushPendingSwReloadIfSafe();
+      }
+    }
+
+    async forceRefreshQuestionBank() {
+      const roomSync = window.TaaleelahTvRoomSync;
+      if (!roomSync || typeof roomSync.reloadFullCategoryBank !== "function") {
+        this._showTvToast("⚠️ تعذّر الوصول لبنك الأسئلة حالياً.", "warning", 3500);
+        return { ok: false };
+      }
+      if (this._bankSyncBusy) return { ok: true, busy: true };
+      this._bankSyncBusy = true;
+      this._selfSyncingOverrides = true;
+      this.pendingBankSync = false;
+      this._pendingBankSyncReason = "";
+      this._render();
+      this._showTvToast("⏳ جاري مسح الكاش وتحديث بنك الأسئلة...", "info", 3200);
+      try {
+        if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.clearBankOverridesCache === "function") {
+          await window.AlMaidanPlatform.clearBankOverridesCache({ resetVersion: false }).catch(() => {});
+        }
+        const res = await roomSync.reloadFullCategoryBank({
+          forceOverrides: true,
+          bustCache: true,
+          source: "tv-manual"
+        });
+        if (res && res.ok) {
+          this._showTvToast(
+            `✅ تم تحديث بنك الأسئلة (${res.categoriesCount} فئة • ${res.questionsCount.toLocaleString("ar-EG")} سؤال)`,
+            "success",
+            4800
+          );
+        } else {
+          this._showTvToast("⚠️ تعذّر تحديث الأسئلة — تحقق من اتصال الإنترنت وحاول مجدداً.", "warning", 4500);
+        }
+        return res;
+      } catch (_err) {
+        this._showTvToast("⚠️ حدث خطأ أثناء تحديث الأسئلة.", "warning", 4500);
+        return { ok: false };
+      } finally {
+        this._selfSyncingOverrides = false;
+        this._bankSyncBusy = false;
+        this._render();
+      }
+    }
+
+    getBankSyncStatus() {
+      const meta =
+        window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.getBankSyncMeta === "function"
+          ? window.TaaleelahTvRoomSync.getBankSyncMeta()
+          : {};
+      return {
+        ...meta,
+        pendingBankSync: Boolean(this.pendingBankSync),
+        busy: Boolean(this._bankSyncBusy),
+        matchInProgress: this.isMatchInProgress()
+      };
     }
 
     _isCurrentUserAdmin() {
@@ -676,6 +971,7 @@
         this._stopMafiaNightCycle();
         this._stopNarratorSpeech();
         this._destroyTriviaVideoPlayer();
+        this._cleanupBankAutoSync();
         if (this._audioStateUnsub) this._audioStateUnsub();
         if (this._adminAuthUnsub) this._adminAuthUnsub();
         if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.close === "function") {
@@ -696,8 +992,18 @@
       }
 
       this._render();
+      this._initBankAutoSync();
       if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.ensureFullCategoryBankLoaded === "function") {
-        window.TaaleelahTvRoomSync.ensureFullCategoryBankLoaded().catch(() => {});
+        window.TaaleelahTvRoomSync
+          .ensureFullCategoryBankLoaded()
+          .then(() => {
+            this._initialBankBootDone = true;
+          })
+          .catch(() => {
+            this._initialBankBootDone = true;
+          });
+      } else {
+        this._initialBankBootDone = true;
       }
       this._startFreshSession();
     }
@@ -927,6 +1233,10 @@
         this._tvRecapDataUrl = "";
         this._tvRecapSig = "";
       }
+
+      if (meta.status !== "playing") {
+        this._flushPendingBankSyncIfReady();
+      }
     }
 
     _processIncomingReactions(roomData) {
@@ -1091,6 +1401,9 @@
       this._syncTriviaVideoPlayer();
       this._syncHintScrollAndAnimation();
       this._maybeSpeakMafiaNarrator(doc);
+      if (!this.isMatchInProgress()) {
+        this._flushPendingBankSyncIfReady();
+      }
     }
 
     _flashStrikeOverlay(count) {
@@ -2637,6 +2950,16 @@
                 >
                   🔄 توليد كود جديد
                 </button>
+                <button
+                  type="button"
+                  id="ttv-btn-refresh-bank"
+                  class="ttv-dpad-btn ttv-secondary-action-btn ttv-refresh-bank-btn"
+                  data-tv-focusable="true"
+                  data-tv-focus-id="refresh-bank"
+                  ${this._bankSyncBusy ? "disabled" : ""}
+                >
+                  ${this._bankSyncBusy ? "⏳ جاري التحديث..." : "🔄 تحديث الأسئلة"}
+                </button>
               </div>
             </section>
 
@@ -3875,6 +4198,16 @@
                   data-tv-focus-id="refresh-code"
                 >
                   🔄 توليد كود جديد
+                </button>
+                <button
+                  type="button"
+                  id="ttv-btn-refresh-bank"
+                  class="ttv-dpad-btn ttv-secondary-action-btn ttv-refresh-bank-btn"
+                  data-tv-focusable="true"
+                  data-tv-focus-id="refresh-bank"
+                  ${this._bankSyncBusy ? "disabled" : ""}
+                >
+                  ${this._bankSyncBusy ? "⏳ جاري التحديث..." : "🔄 تحديث الأسئلة"}
                 </button>
               </div>
             </section>
@@ -5772,6 +6105,9 @@
 
       const refreshBtn = document.getElementById("ttv-btn-refresh-code");
       if (refreshBtn) refreshBtn.addEventListener("click", () => this._startFreshSession());
+
+      const refreshBankBtn = document.getElementById("ttv-btn-refresh-bank");
+      if (refreshBankBtn) refreshBankBtn.addEventListener("click", () => this.forceRefreshQuestionBank());
 
       const newSessionBtn = document.getElementById("ttv-btn-new-session");
       if (newSessionBtn) newSessionBtn.addEventListener("click", () => this._startFreshSession());

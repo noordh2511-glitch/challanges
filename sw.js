@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.35";
+const CACHE_VERSION = "seen-jeem-v6.0.36";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -173,12 +173,38 @@ self.addEventListener("activate", (event) => {
         )
       )
       .then(() => self.clients.claim())
+      .then(async () => {
+        try {
+          const allClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+          for (const client of allClients) {
+            client.postMessage({ type: "SW_UPDATED", version: CACHE_VERSION });
+          }
+        } catch (_err) {}
+      })
   );
 });
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
+  } else if (event.data && event.data.type === "CLEAR_BANK_CACHE") {
+    event.waitUntil(
+      (async () => {
+        try {
+          const cache = await caches.open(SHEETS_CACHE);
+          const keys = await cache.keys();
+          await Promise.all(
+            keys.map((req) => {
+              const p = new URL(req.url).pathname;
+              if (/\/data\/seen-jeem\//i.test(p)) {
+                return cache.delete(req);
+              }
+              return null;
+            })
+          );
+        } catch (_err) {}
+      })()
+    );
   }
 });
 
@@ -204,12 +230,12 @@ function isGoogleSheetsRequest(url, request) {
   );
 }
 
-function isBundledBankRequest(url) {
-  return (
-    /\/src\/data\/taaleelah-seen-jeem\.json$/i.test(url.pathname) ||
-    /\/data\/seen-jeem\/manifest\.json$/i.test(url.pathname) ||
-    /\/data\/seen-jeem\/chunks\/[^/]+\.json$/i.test(url.pathname)
-  );
+function isBankManifestRequest(url) {
+  return /\/data\/seen-jeem\/manifest\.json$/i.test(url.pathname);
+}
+
+function isBankChunkRequest(url) {
+  return /\/data\/seen-jeem\/chunks\/[^/]+\.json$/i.test(url.pathname);
 }
 
 function isGoogleFontsRequest(url) {
@@ -424,8 +450,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2) طلبات بنك الأسئلة المجمّع (manifest + chunks) و Google Sheets: NetworkFirst مع fallback فوري للكاش
-  if (isBundledBankRequest(url)) {
+  // 2) طلبات بنك الأسئلة المجمّع:
+  //    - manifest.json: Network-Only (لا يُخزَّن في الكاش أبداً لضمان رصد أي تحديث فوري)
+  //    - chunks/*: Network-First بمهلة 60 ثانية حتى لا تفشل على Wi-Fi التلفزيون
+  if (isBankManifestRequest(url)) {
+    event.respondWith(
+      fetch(new Request(request.url, { method: "GET", cache: "no-store", credentials: request.credentials }))
+    );
+    return;
+  }
+  if (isBankChunkRequest(url)) {
     event.respondWith(networkFirst(request, SHEETS_CACHE, 60000));
     return;
   }

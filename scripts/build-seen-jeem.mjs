@@ -17,6 +17,7 @@
  * لتقرأه اللعبة بسرعة فائقة عبر طلب واحد فقط.
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -271,9 +272,17 @@ function main() {
 
   const totalQuestions = orderedCategories.reduce((sum, c) => sum + c.questions.length, 0);
   const builtAt = new Date().toISOString();
+  const contentHash = crypto
+    .createHash("sha256")
+    .update(JSON.stringify(orderedCategories))
+    .digest("hex")
+    .slice(0, 16);
+  const bankContentVersion = `${Number(manifest.schemaVersion) || 3}.${orderedCategories.length}.${totalQuestions}.${contentHash}`;
 
   const bundle = {
     schemaVersion: Number(manifest.schemaVersion) || 3,
+    version: bankContentVersion,
+    contentHash,
     gameId: manifest.gameId || "seen-jeem",
     gameName: manifest.gameName || "التحدي الثقافي",
     exportedAt: manifest.exportedAt || builtAt,
@@ -306,6 +315,8 @@ function main() {
 
       const nextManifest = {
         ...manifest,
+        version: bankContentVersion,
+        contentHash,
         bundlePath: path.relative(ROOT_DIR, outputPath).replace(/\\/g, "/"),
         categoryOrder: orderedCategories.map((c) => c.id),
         categoriesCount: orderedCategories.length,
@@ -351,6 +362,8 @@ function main() {
 
         const chunkPayload = {
           schemaVersion: bundle.schemaVersion,
+          version: bankContentVersion,
+          contentHash,
           gameId: bundle.gameId,
           gameName: bundle.gameName,
           builtAt,
@@ -387,9 +400,11 @@ function main() {
         }
       }
 
-      // تحديث manifest.json بقائمة الحزم
+      // تحديث manifest.json بقائمة الحزم وإصدار المحتوى التلقائي (version + contentHash)
       const nextManifest = {
         ...manifest,
+        version: bankContentVersion,
+        contentHash,
         bundlePath: "",
         chunksDir: "data/seen-jeem/chunks",
         chunks: manifestChunks,
@@ -454,6 +469,8 @@ function main() {
   );
   console.log(`   • عدد الفئات:          ${orderedCategories.length}`);
   console.log(`   • إجمالي الأسئلة:      ${totalQuestions.toLocaleString("en-US")}`);
+  console.log(`   • إصدار البنك:         ${bankContentVersion}`);
+  console.log(`   • بصمة المحتوى:        ${contentHash}`);
   if (autoDiscoveredIds.length > 0) {
     console.log(`   • فئات جديدة أُدرجت تلقائياً (${autoDiscoveredIds.length}): ${autoDiscoveredIds.join(", ")}`);
   }

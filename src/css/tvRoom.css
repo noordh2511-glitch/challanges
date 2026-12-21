@@ -1524,6 +1524,57 @@
   font-weight: 800;
 }
 
+.ttv-refresh-bank-btn {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.42), rgba(15, 23, 42, 0.92));
+  color: #e0f2fe;
+}
+
+.ttv-refresh-bank-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.ttv-sync-toast {
+  position: fixed;
+  bottom: clamp(18px, 3vh, 36px);
+  left: 50%;
+  transform: translate(-50%, 16px);
+  z-index: 25000;
+  max-width: min(90vw, 760px);
+  padding: 12px 24px;
+  border-radius: 999px;
+  direction: rtl;
+  text-align: center;
+  font-family: "Cairo", system-ui, -apple-system, sans-serif;
+  font-size: clamp(0.92rem, 1.25vw, 1.25rem);
+  font-weight: 800;
+  color: #ecfdf5;
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.95), rgba(15, 23, 42, 0.96));
+  border: 1.5px solid rgba(52, 211, 153, 0.72);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.ttv-sync-toast.is-info {
+  color: #e0f2fe;
+  background: linear-gradient(135deg, rgba(12, 74, 110, 0.95), rgba(15, 23, 42, 0.96));
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
+.ttv-sync-toast.is-warning {
+  color: #fef3c7;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(15, 23, 42, 0.96));
+  border-color: rgba(251, 191, 36, 0.72);
+}
+
+.ttv-sync-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 @media (max-width: 980px) {
   .ttv-room-lobby-grid {
     grid-template-columns: 1fr;

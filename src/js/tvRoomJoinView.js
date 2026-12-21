@@ -299,6 +299,7 @@
           if (this.isOpenFlag) this._render(true);
         }).catch(() => {});
       }
+      this._initJoinBankAutoSync();
 
       this.isOpenFlag = true;
       this.errorMsg = "";
@@ -415,6 +416,7 @@
         } catch (_e) {}
         this._bankUnsub = null;
       }
+      this._cleanupJoinBankAutoSync();
       if (sync) sync.disconnect();
       this.joined = false;
       this.isOpenFlag = false;
@@ -429,6 +431,84 @@
           window.location.href = window.location.origin + "/";
         } catch (_e) {}
       }
+    }
+
+    isMatchInProgress() {
+      return Boolean(this.room && this.room.meta && this.room.meta.status === "playing");
+    }
+
+    _initJoinBankAutoSync() {
+      const platform = window.AlMaidanPlatform;
+      if (platform) {
+        if (typeof platform.startRealtimeSync === "function") {
+          platform.startRealtimeSync();
+        }
+        if (typeof platform.on === "function" && !this._joinPlatformBankUnsub) {
+          this._joinPlatformBankUnsub = platform.on("bankVersion", (info) => {
+            if (!info || !info.updated || !this.isOpenFlag) return;
+            const src = String(info.source || "");
+            if (src === "tv-manual" || src === "tv-auto-sync" || src.startsWith("tv-join-")) return;
+            if (this.isMatchInProgress()) {
+              this.pendingBankSync = true;
+              return;
+            }
+            if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.reloadFullCategoryBank === "function") {
+              window.TaaleelahTvRoomSync
+                .reloadFullCategoryBank({ forceOverrides: false, bustCache: true, source: "tv-join-realtime" })
+                .then(() => {
+                  if (this.isOpenFlag) {
+                    this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+                    this._render(true);
+                  }
+                })
+                .catch(() => {});
+            }
+          });
+        }
+      }
+      if (!this._joinVisibilityHandler) {
+        this._joinVisibilityHandler = () => {
+          if (document.visibilityState !== "visible" || !this.isOpenFlag) return;
+          const now = Date.now();
+          if (now - (this._joinLastManifestCheckTs || 0) < 5000) return;
+          this._joinLastManifestCheckTs = now;
+          const sync = window.TaaleelahTvRoomSync;
+          if (!sync || typeof sync.checkForManifestUpdate !== "function") return;
+          sync
+            .checkForManifestUpdate()
+            .then((res) => {
+              if (!res || !res.ok || !res.changed) return;
+              if (this.isMatchInProgress()) {
+                this.pendingBankSync = true;
+                return;
+              }
+              return sync
+                .reloadFullCategoryBank({ forceOverrides: true, bustCache: true, source: "tv-join-focus" })
+                .then(() => {
+                  if (this.isOpenFlag) {
+                    this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+                    this._render(true);
+                  }
+                });
+            })
+            .catch(() => {});
+        };
+        document.addEventListener("visibilitychange", this._joinVisibilityHandler);
+      }
+    }
+
+    _cleanupJoinBankAutoSync() {
+      if (this._joinPlatformBankUnsub) {
+        try {
+          this._joinPlatformBankUnsub();
+        } catch (_e) {}
+        this._joinPlatformBankUnsub = null;
+      }
+      if (this._joinVisibilityHandler) {
+        document.removeEventListener("visibilitychange", this._joinVisibilityHandler);
+        this._joinVisibilityHandler = null;
+      }
+      this.pendingBankSync = false;
     }
 
     _getDefaultPlayerName() {
@@ -567,6 +647,18 @@
           ? `${this.room.partyGame.public.roundId}:${this.room.partyGame.public.phase}`
           : "";
       this.room = data;
+      if (this.pendingBankSync && !this.isMatchInProgress() && window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.reloadFullCategoryBank === "function") {
+        this.pendingBankSync = false;
+        window.TaaleelahTvRoomSync
+          .reloadFullCategoryBank({ forceOverrides: true, bustCache: true, source: "tv-join-post-match" })
+          .then(() => {
+            if (this.isOpenFlag) {
+              this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+              this._render(true);
+            }
+          })
+          .catch(() => {});
+      }
       const nextPartyPhase =
         data && data.partyGame && data.partyGame.public
           ? `${data.partyGame.public.roundId}:${data.partyGame.public.phase}`
