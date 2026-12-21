@@ -897,9 +897,13 @@
 
     _applyDisplayPrefs(prefs) {
       if (!prefs || typeof prefs !== "object") return;
-      const validThemes = new Set(["dark-glass", "royal-gold", "high-contrast"]);
+      const validThemes = new Set(["original", "retro", "majlis"]);
       if (typeof prefs.theme === "string" && validThemes.has(prefs.theme)) {
-        document.documentElement.dataset.theme = prefs.theme;
+        if (window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function") {
+          window.TaaleelahTheme.apply(prefs.theme, { persist: false });
+        } else {
+          document.documentElement.dataset.theme = prefs.theme;
+        }
       }
       if (prefs.tvScale !== undefined) {
         const num = Number(prefs.tvScale);

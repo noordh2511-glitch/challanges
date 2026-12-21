@@ -108,7 +108,7 @@
       avatarEmoji: "🎯",
       avatarPhotoUrl: "",
       accentColor: "#22d3ee",
-      preferredTheme: "dark-glass",
+      preferredTheme: "original",
       soundEnabled: true,
       hapticsEnabled: loadHapticsEnabled(),
       updatedAt: 0
@@ -117,7 +117,7 @@
 
   function sanitizeProfile(raw, fallback = createDefaultProfile()) {
     const src = raw && typeof raw === "object" ? raw : {};
-    const validThemes = new Set(["dark-glass", "royal-gold", "high-contrast"]);
+    const validThemes = new Set(["original", "retro", "majlis"]);
     const displayName =
       typeof src.displayName === "string" && src.displayName.trim()
         ? src.displayName.trim().slice(0, 26)

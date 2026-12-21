@@ -36542,3 +36542,1015 @@ html.is-tv-route #mobile-bottom-nav {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   نظام الثيمات الثلاثة لمنصة «تعليلة» (Original / Retro 8-Bit / Cozy Majlis)
+   - :root غير معدّل نهائياً للحفاظ 100% على الثيم الأصلي
+   - بدون أي backdrop-filter في ثيمي majlis و retro لأداء ممتاز على التلفزيون
+   ============================================================================ */
+
+/* 1) مبدّل الثيم المضغوط ومعاينات الألوان (متوافق مع 375px / 412px / 1280px) */
+.hub-theme-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.hub-theme-bar-label {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.hub-settings-theme-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 4px 2px;
+}
+
+.hub-settings-theme-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hub-theme-active-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  color: var(--gold-light);
+  border: 1px solid var(--border-subtle);
+}
+
+.taaleelah-theme-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.taaleelah-theme-switcher-inline {
+  width: auto;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+}
+
+.taaleelah-theme-switcher .theme-choice-btn,
+.taaleelah-theme-switcher-stack .theme-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 34px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-family: var(--font-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.taaleelah-theme-switcher-stack .theme-choice-btn {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 8px 11px;
+}
+
+.taaleelah-theme-switcher .theme-choice-btn:hover,
+.taaleelah-theme-switcher-stack .theme-choice-btn:hover {
+  border-color: var(--border-bright);
+  color: var(--text-primary);
+}
+
+.taaleelah-theme-switcher .theme-choice-btn.active,
+.taaleelah-theme-switcher-stack .theme-choice-btn.active {
+  background: rgba(245, 185, 66, 0.18);
+  border-color: var(--primary);
+  color: var(--text-primary);
+}
+
+.theme-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.theme-swatch-original {
+  background: linear-gradient(135deg, #0F172A 48%, #F5B942 52%);
+  border: 1.5px solid #2DD4BF;
+}
+
+.theme-swatch-retro {
+  background: linear-gradient(135deg, #120D24 48%, #FFE600 52%);
+  border: 1.5px solid #00F0FF;
+  border-radius: 2px;
+}
+
+.theme-swatch-majlis {
+  background: linear-gradient(135deg, #261814 48%, #D4A359 52%);
+  border: 1.5px solid #A63434;
+}
+
+.pf-theme-pills .profile-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 520px) {
+  .hub-theme-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .hub-theme-bar-label {
+    font-size: 0.78rem;
+  }
+  .taaleelah-theme-switcher-inline {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .taaleelah-theme-switcher .theme-choice-btn {
+    padding: 6px 6px;
+    font-size: 0.74rem;
+    gap: 5px;
+  }
+}
+
+/* ============================================================================
+   2) ثيم «مجلس / سهرة شتوية» (html[data-theme="majlis"])
+   ============================================================================ */
+html[data-theme="majlis"] {
+  --bg-deep: #120B09;
+  --bg-mid: #170E0B;
+  --bg-surface: #261814;
+  --bg-surface-solid: #261814;
+  --bg-surface-elevated: #311F1A;
+  --border-subtle: rgba(212, 163, 89, 0.28);
+  --border-bright: rgba(212, 163, 89, 0.62);
+  --theme-glow: rgba(212, 163, 89, 0.25);
+  --glass-blur: none;
+
+  --text-primary: #F5EBDC;
+  --text-secondary: #D8C7B2;
+  --text-muted: #9E8A75;
+
+  --team1: #2D8A68;
+  --team1-strong: #1F6B50;
+  --team1-bg: rgba(45, 138, 104, 0.18);
+  --team1-glow: rgba(45, 138, 104, 0.38);
+
+  --team2: #C44536;
+  --team2-strong: #A63434;
+  --team2-bg: rgba(196, 69, 54, 0.18);
+  --team2-glow: rgba(196, 69, 54, 0.38);
+
+  --primary: #D4A359;
+  --primary-deep: #A67332;
+  --primary-gradient: linear-gradient(135deg, #D4A359 0%, #A67332 100%);
+  --gold: #D4A359;
+  --gold-deep: #A67332;
+  --gold-light: #F0D29C;
+  --emerald: #2D8A68;
+  --rose: #A63434;
+  --violet: #8F3D3D;
+
+  --pts-200-bg: linear-gradient(145deg, #1F6B50 0%, #2D8A68 100%);
+  --pts-400-bg: linear-gradient(145deg, #9C692B 0%, #D4A359 100%);
+  --pts-600-bg: linear-gradient(145deg, #7A2020 0%, #B33939 100%);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+  --shadow-card: 0 14px 34px rgba(10, 5, 3, 0.62);
+  --shadow-glow-primary: 0 8px 24px rgba(166, 115, 50, 0.34);
+
+  scrollbar-color: rgba(212, 163, 89, 0.45) #170E0B;
+}
+
+/* تعطيل backdrop-filter في ثيم مجلس للحفاظ على أداء التلفزيون */
+html[data-theme="majlis"] *,
+html[data-theme="majlis"] *::before,
+html[data-theme="majlis"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme="majlis"] body {
+  background:
+    radial-gradient(ellipse 78% 45% at 50% -8%, rgba(212, 163, 89, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 40% at 88% 85%, rgba(166, 52, 52, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #211410 0%, #170E0B 52%, #120B09 100%);
+  background-attachment: scroll;
+  color: #F5EBDC;
+}
+
+/* شريط زخرفة سدو خفيف جداً بدون أي ثقل */
+html[data-theme="majlis"] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  z-index: 24000;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='6' viewBox='0 0 32 6'%3E%3Crect width='32' height='6' fill='%23261814'/%3E%3Cpolygon points='8,0 16,3 8,6 0,3' fill='%23A63434'/%3E%3Cpolygon points='24,0 32,3 24,6 16,3' fill='%23D4A359'/%3E%3Ccircle cx='8' cy='3' r='1.1' fill='%23F5EBDC'/%3E%3Ccircle cx='24' cy='3' r='1.1' fill='%23120B09'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 32px 5px;
+  opacity: 0.85;
+}
+
+html[data-theme="majlis"] .studio-orb {
+  display: none;
+}
+
+html[data-theme="majlis"] .studio-grid {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%23D4A359' stroke-width='0.9'%3E%3Cpolygon points='44,8 56,32 80,44 56,56 44,80 32,56 8,44 32,32'/%3E%3Crect x='26' y='26' width='36' height='36' transform='rotate(45 44 44)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 88px 88px;
+  opacity: 0.045;
+  mask-image: none;
+}
+
+/* البطاقات والأسطح الرئيسية في ثيم مجلس */
+html[data-theme="majlis"] .hub-top-row,
+html[data-theme="majlis"] .hub-invite-bar,
+html[data-theme="majlis"] .hub-theme-bar,
+html[data-theme="majlis"] .hub-settings-dropdown,
+html[data-theme="majlis"] .hub-quick-card,
+html[data-theme="majlis"] .hub-invite-card,
+html[data-theme="majlis"] .panel,
+html[data-theme="majlis"] .modal-card,
+html[data-theme="majlis"] .tactical-config-card,
+html[data-theme="majlis"] .setup-cat-card,
+html[data-theme="majlis"] .category-sub-toolbar,
+html[data-theme="majlis"] .scoreboard-bar,
+html[data-theme="majlis"] .score-team-card,
+html[data-theme="majlis"] .board-cat-card,
+html[data-theme="majlis"] .question-modal-card,
+html[data-theme="majlis"] .host-tool-popover,
+html[data-theme="majlis"] .display-prefs-popover,
+html[data-theme="majlis"] .family-feud-modal-card,
+html[data-theme="majlis"] .ff-setting-card,
+html[data-theme="majlis"] .ff-roster-box,
+html[data-theme="majlis"] .tv-team-card,
+html[data-theme="majlis"] .tv-board-cat-card {
+  background: #261814;
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  color: #F5EBDC;
+  box-shadow: 0 12px 28px rgba(10, 5, 3, 0.55);
+}
+
+html[data-theme="majlis"] .hub-game-card {
+  background-color: #261814;
+  border: 1px solid rgba(212, 163, 89, 0.34);
+  box-shadow: 0 12px 28px rgba(10, 5, 3, 0.55);
+}
+
+html[data-theme="majlis"] .hub-game-card:hover {
+  border-color: #D4A359;
+  box-shadow: 0 14px 32px rgba(10, 5, 3, 0.65), 0 0 0 1px rgba(212, 163, 89, 0.35);
+}
+
+html[data-theme="majlis"] .hub-card-badge-popular {
+  background: linear-gradient(135deg, #A63434 0%, #D4A359 100%);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .setup-cat-card.selected,
+html[data-theme="majlis"] .category-group-tab.active {
+  background: #311F1A;
+  border-color: #D4A359;
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .category-group-tab,
+html[data-theme="majlis"] .btn-secondary,
+html[data-theme="majlis"] .btn-ghost {
+  background: #311F1A;
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .btn-primary {
+  background: linear-gradient(135deg, #D4A359 0%, #A67332 100%);
+  color: #120B09;
+  border: 1px solid #F0D29C;
+  box-shadow: 0 6px 18px rgba(166, 115, 50, 0.35);
+}
+
+html[data-theme="majlis"] .btn-gold-outline {
+  background: rgba(212, 163, 89, 0.12);
+  border: 1px solid rgba(212, 163, 89, 0.52);
+  color: #F0D29C;
+}
+
+html[data-theme="majlis"] .theme-choice-btn.active {
+  background: rgba(166, 52, 52, 0.32);
+  border-color: #D4A359;
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .hub-theme-active-tag {
+  background: rgba(166, 52, 52, 0.3);
+  border-color: rgba(212, 163, 89, 0.45);
+  color: #F0D29C;
+}
+
+/* ألوان الفرق ونقاط سين جيم في ثيم مجلس */
+html[data-theme="majlis"] .score-team-card.team-1-card.active-turn,
+html[data-theme="majlis"] .tv-team-card.team-1-card.active-turn {
+  background: #311F1A;
+  border-color: #2D8A68;
+  box-shadow: 0 0 0 2px rgba(45, 138, 104, 0.35), 0 12px 26px rgba(10, 5, 3, 0.5);
+}
+
+html[data-theme="majlis"] .score-team-card.team-2-card.active-turn,
+html[data-theme="majlis"] .tv-team-card.team-2-card.active-turn {
+  background: #311F1A;
+  border-color: #C44536;
+  box-shadow: 0 0 0 2px rgba(196, 69, 54, 0.35), 0 12px 26px rgba(10, 5, 3, 0.5);
+}
+
+html[data-theme="majlis"] .team-1-card .score-number,
+html[data-theme="majlis"] .tv-team-card.team-1-card .tv-team-score {
+  color: #54C49B;
+}
+
+html[data-theme="majlis"] .team-2-card .score-number,
+html[data-theme="majlis"] .tv-team-card.team-2-card .tv-team-score {
+  color: #E87466;
+}
+
+html[data-theme="majlis"] .q-point-btn.pts-200,
+html[data-theme="majlis"] .q-points-pill.pts-200 {
+  background: linear-gradient(145deg, #1F6B50 0%, #2D8A68 100%);
+  border-color: rgba(245, 235, 220, 0.25);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .q-point-btn.pts-400,
+html[data-theme="majlis"] .q-points-pill.pts-400 {
+  background: linear-gradient(145deg, #9C692B 0%, #D4A359 100%);
+  border-color: rgba(245, 235, 220, 0.3);
+  color: #120B09;
+}
+
+html[data-theme="majlis"] .q-point-btn.pts-600,
+html[data-theme="majlis"] .q-points-pill.pts-600 {
+  background: linear-gradient(145deg, #7A2020 0%, #B33939 100%);
+  border-color: rgba(245, 235, 220, 0.25);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .q-point-btn.played,
+html[data-theme="majlis"] .q-point-btn:disabled {
+  background: #170E0B;
+  border-color: rgba(212, 163, 89, 0.14);
+  color: #9E8A75;
+}
+
+/* بطاقة السؤال وتحدي الجمهور في ثيم مجلس */
+html[data-theme="majlis"] .q-text-box,
+html[data-theme="majlis"] .answer-box,
+html[data-theme="majlis"] .timer-section {
+  background: #311F1A;
+  border: 1px solid rgba(212, 163, 89, 0.32);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ff-studio-stage {
+  background: linear-gradient(180deg, #211410 0%, #170E0B 55%, #120B09 100%);
+  border: 2px solid rgba(212, 163, 89, 0.48);
+  box-shadow: 0 16px 36px rgba(10, 5, 3, 0.65);
+}
+
+html[data-theme="majlis"] .ff-team-pillar {
+  background: #261814;
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .ff-team-pillar.is-team-0.has-spotlight {
+  border-color: #2D8A68;
+  background: #311F1A;
+  box-shadow: 0 0 0 2px rgba(45, 138, 104, 0.42);
+}
+
+html[data-theme="majlis"] .ff-team-pillar.is-team-1.has-spotlight {
+  border-color: #C44536;
+  background: #311F1A;
+  box-shadow: 0 0 0 2px rgba(196, 69, 54, 0.42);
+}
+
+html[data-theme="majlis"] .ff-pot-center {
+  background: linear-gradient(160deg, #311F1A 0%, #261814 100%);
+  border: 2px solid #D4A359;
+  box-shadow: 0 8px 20px rgba(10, 5, 3, 0.5);
+}
+
+html[data-theme="majlis"] .ff-answer-front {
+  background: linear-gradient(160deg, #311F1A 0%, #261814 100%);
+  border-color: rgba(212, 163, 89, 0.45);
+}
+
+html[data-theme="majlis"] .ff-answer-back {
+  background: linear-gradient(145deg, #7A2020 0%, #A63434 100%);
+  border-color: #D4A359;
+}
+
+html[data-theme="majlis"] .ff-question-strip {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.35);
+}
+
+html[data-theme="majlis"] .toast {
+  background: #261814;
+  border-color: #D4A359;
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .mobile-bottom-nav {
+  background: #211410 !important;
+  border-top: 1px solid rgba(212, 163, 89, 0.34) !important;
+  box-shadow: 0 -8px 24px rgba(10, 5, 3, 0.65) !important;
+}
+
+html[data-theme="majlis"] .floating-bug-btn,
+html[data-theme="majlis"] .hub-settings-volume-row,
+html[data-theme="majlis"] .hub-settings-row-btn {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.28);
+  color: #F5EBDC;
+}
+
+/* شاشة تعليلة TV الأساسية في ثيم مجلس */
+html[data-theme="majlis"] .taaleelah-tv-root,
+html[data-theme="majlis"] .tv-board-screen {
+  background:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(212, 163, 89, 0.14), transparent 58%),
+    linear-gradient(180deg, #211410 0%, #170E0B 55%, #120B09 100%);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-topbar,
+html[data-theme="majlis"] .ttv-pair-card,
+html[data-theme="majlis"] .ttv-lobby-card,
+html[data-theme="majlis"] .ttv-keypad-card {
+  background: #261814;
+  border: 1.5px solid rgba(212, 163, 89, 0.36);
+  box-shadow: 0 12px 30px rgba(10, 5, 3, 0.58);
+}
+
+html[data-theme="majlis"] .ttv-dpad-btn {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.36);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-primary-action-btn {
+  background: linear-gradient(135deg, #D4A359 0%, #A67332 100%);
+  color: #120B09;
+  border-color: #F0D29C;
+}
+
+html[data-theme="majlis"] .ttv-session-pill,
+html[data-theme="majlis"] .ttv-step-pill {
+  background: rgba(166, 52, 52, 0.24);
+  border-color: rgba(212, 163, 89, 0.52);
+  color: #F0D29C;
+}
+
+html[data-theme="majlis"] .ttv-big-code-box {
+  background: #311F1A;
+  border: 2px solid #D4A359;
+  box-shadow: 0 8px 22px rgba(10, 5, 3, 0.5);
+}
+
+html[data-theme="majlis"] .ttv-code-digit {
+  background: #261814;
+  border-color: #D4A359;
+  color: #F5EBDC;
+  box-shadow: 0 6px 18px rgba(10, 5, 3, 0.45);
+}
+
+html[data-theme="majlis"] .ttv-code-loading {
+  color: #F0D29C;
+}
+
+html[data-theme="majlis"] .ttv-games-badges span {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.32);
+  color: #D8C7B2;
+}
+
+html[data-theme="majlis"] .ttv-brand-title span {
+  color: #D4A359;
+}
+
+html[data-theme="majlis"] .ttv-brand-sub {
+  color: #D8C7B2;
+}
+
+/* ============================================================================
+   3) ثيم «بيكسل أركيد» (html[data-theme="retro"] — Retro 8-Bit Arcade)
+   ============================================================================ */
+html[data-theme="retro"] {
+  --bg-deep: #0B0816;
+  --bg-mid: #120D24;
+  --bg-surface: #1C1538;
+  --bg-surface-solid: #1C1538;
+  --bg-surface-elevated: #271E4D;
+  --border-subtle: #00F0FF;
+  --border-bright: #FFE600;
+  --theme-glow: rgba(0, 240, 255, 0.32);
+  --glass-blur: none;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #D7D2F5;
+  --text-muted: #8E84B8;
+
+  --team1: #00E5A3;
+  --team1-strong: #00B87C;
+  --team1-bg: rgba(0, 229, 163, 0.16);
+  --team1-glow: rgba(0, 229, 163, 0.38);
+
+  --team2: #FF2E7E;
+  --team2-strong: #E6196B;
+  --team2-bg: rgba(255, 46, 126, 0.16);
+  --team2-glow: rgba(255, 46, 126, 0.38);
+
+  --primary: #FFE600;
+  --primary-deep: #FF9900;
+  --primary-gradient: #FFE600;
+  --gold: #FFE600;
+  --gold-deep: #FF9900;
+  --gold-light: #FFF380;
+  --emerald: #00E5A3;
+  --rose: #FF2E7E;
+  --violet: #9B5DE5;
+
+  /* نقاط مسطّحة بدون تدرج */
+  --pts-200-bg: #00B87C;
+  --pts-400-bg: #FF9900;
+  --pts-600-bg: #E6196B;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --shadow-card: 6px 6px 0px #000000;
+  --shadow-glow-primary: 6px 6px 0px #000000;
+  --font-retro-num: "Press Start 2P", "Cairo", sans-serif;
+
+  scrollbar-color: #00F0FF #0B0816;
+}
+
+/* تعطيل backdrop-filter في ثيم أركيد للحفاظ على أداء التلفزيون */
+html[data-theme="retro"] *,
+html[data-theme="retro"] *::before,
+html[data-theme="retro"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme="retro"] body {
+  background: #120D24;
+  background-attachment: scroll;
+  color: #FFFFFF;
+}
+
+/* طبقة CRT Scanlines خفيفة جداً (0.07) لا تعيق التفاعل */
+html[data-theme="retro"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25000;
+  opacity: 0.07;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.9) 0px,
+    rgba(0, 0, 0, 0.9) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+html[data-theme="retro"] .studio-orb {
+  display: none;
+}
+
+html[data-theme="retro"] .studio-grid {
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: none;
+}
+
+/* زوايا 0px وحدود نيون 3px وظلال صلبة 6px للبطاقات الرئيسية */
+html[data-theme="retro"] .hub-top-row,
+html[data-theme="retro"] .hub-hero-welcome,
+html[data-theme="retro"] .hub-invite-bar,
+html[data-theme="retro"] .hub-theme-bar,
+html[data-theme="retro"] .hub-settings-dropdown,
+html[data-theme="retro"] .hub-game-card,
+html[data-theme="retro"] .hub-quick-card,
+html[data-theme="retro"] .hub-invite-card,
+html[data-theme="retro"] .panel,
+html[data-theme="retro"] .modal-card,
+html[data-theme="retro"] .tactical-config-card,
+html[data-theme="retro"] .setup-cat-card,
+html[data-theme="retro"] .category-sub-toolbar,
+html[data-theme="retro"] .scoreboard-bar,
+html[data-theme="retro"] .score-team-card,
+html[data-theme="retro"] .board-cat-card,
+html[data-theme="retro"] .question-modal-card,
+html[data-theme="retro"] .q-text-box,
+html[data-theme="retro"] .answer-box,
+html[data-theme="retro"] .timer-section,
+html[data-theme="retro"] .host-tool-popover,
+html[data-theme="retro"] .display-prefs-popover,
+html[data-theme="retro"] .family-feud-modal-card,
+html[data-theme="retro"] .ff-studio-stage,
+html[data-theme="retro"] .ff-setting-card,
+html[data-theme="retro"] .ff-roster-box,
+html[data-theme="retro"] .ff-team-pillar,
+html[data-theme="retro"] .ff-pot-center,
+html[data-theme="retro"] .ff-question-strip,
+html[data-theme="retro"] .ff-answer-face,
+html[data-theme="retro"] .tv-team-card,
+html[data-theme="retro"] .tv-board-cat-card {
+  border-radius: 0px !important;
+  background-color: #1C1538;
+  border: 3px solid #00F0FF;
+  box-shadow: 6px 6px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .hub-top-row,
+html[data-theme="retro"] .hub-invite-bar,
+html[data-theme="retro"] .hub-theme-bar,
+html[data-theme="retro"] .hub-settings-dropdown,
+html[data-theme="retro"] .panel,
+html[data-theme="retro"] .modal-card,
+html[data-theme="retro"] .tactical-config-card,
+html[data-theme="retro"] .category-sub-toolbar,
+html[data-theme="retro"] .scoreboard-bar,
+html[data-theme="retro"] .score-team-card,
+html[data-theme="retro"] .board-cat-card,
+html[data-theme="retro"] .question-modal-card,
+html[data-theme="retro"] .host-tool-popover,
+html[data-theme="retro"] .display-prefs-popover,
+html[data-theme="retro"] .family-feud-modal-card,
+html[data-theme="retro"] .ff-studio-stage,
+html[data-theme="retro"] .ff-setting-card,
+html[data-theme="retro"] .ff-roster-box,
+html[data-theme="retro"] .ff-team-pillar,
+html[data-theme="retro"] .ff-question-strip,
+html[data-theme="retro"] .tv-team-card,
+html[data-theme="retro"] .tv-board-cat-card {
+  background: #1C1538;
+}
+
+html[data-theme="retro"] .q-text-box,
+html[data-theme="retro"] .answer-box,
+html[data-theme="retro"] .timer-section,
+html[data-theme="retro"] .ff-answer-front {
+  background: #271E4D;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+html[data-theme="retro"] .ff-pot-center {
+  background: #271E4D;
+  border: 3px solid #FFE600;
+}
+
+html[data-theme="retro"] .ff-answer-back {
+  background: #E6196B;
+  border: 3px solid #FFE600;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+/* الأزرار الرئيسية بستايل 8-bit */
+html[data-theme="retro"] .btn,
+html[data-theme="retro"] .theme-choice-btn,
+html[data-theme="retro"] .category-group-tab,
+html[data-theme="retro"] .q-point-btn,
+html[data-theme="retro"] .q-points-pill,
+html[data-theme="retro"] .profile-chip-btn {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .btn-primary {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border: 3px solid #FF9900 !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="retro"] .btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #000000 !important;
+}
+
+html[data-theme="retro"] .btn-secondary,
+html[data-theme="retro"] .btn-ghost,
+html[data-theme="retro"] .btn-gold-outline,
+html[data-theme="retro"] .category-group-tab,
+html[data-theme="retro"] .theme-choice-btn {
+  background: #271E4D;
+  color: #FFFFFF;
+  border: 2px solid #00F0FF;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+/* العناصر النشطة والمختارة باللون الأصفر الأركيد #FFE600 */
+html[data-theme="retro"] .setup-cat-card.selected,
+html[data-theme="retro"] .category-group-tab.active,
+html[data-theme="retro"] .theme-choice-btn.active,
+html[data-theme="retro"] .hub-game-card:hover {
+  border-color: #FFE600 !important;
+  background-color: #271E4D;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .theme-choice-btn.active {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+}
+
+html[data-theme="retro"] .hub-theme-active-tag {
+  border-radius: 0px;
+  background: #FFE600;
+  color: #0B0816;
+  border: 2px solid #000000;
+}
+
+/* الفرق ونقاط سين جيم المسطّحة في ثيم أركيد */
+html[data-theme="retro"] .score-team-card.team-1-card.active-turn,
+html[data-theme="retro"] .tv-team-card.team-1-card.active-turn,
+html[data-theme="retro"] .ff-team-pillar.is-team-0.has-spotlight {
+  border-color: #00E5A3 !important;
+  background: #271E4D;
+  box-shadow: 6px 6px 0px #000000;
+}
+
+html[data-theme="retro"] .score-team-card.team-2-card.active-turn,
+html[data-theme="retro"] .tv-team-card.team-2-card.active-turn,
+html[data-theme="retro"] .ff-team-pillar.is-team-1.has-spotlight {
+  border-color: #FF2E7E !important;
+  background: #271E4D;
+  box-shadow: 6px 6px 0px #000000;
+}
+
+html[data-theme="retro"] .team-1-card .score-number,
+html[data-theme="retro"] .tv-team-card.team-1-card .tv-team-score {
+  color: #00E5A3;
+}
+
+html[data-theme="retro"] .team-2-card .score-number,
+html[data-theme="retro"] .tv-team-card.team-2-card .tv-team-score {
+  color: #FF2E7E;
+}
+
+html[data-theme="retro"] .q-point-btn {
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-200,
+html[data-theme="retro"] .q-points-pill.pts-200 {
+  background: #00B87C !important;
+  border-color: #00F0FF;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-400,
+html[data-theme="retro"] .q-points-pill.pts-400 {
+  background: #FF9900 !important;
+  border-color: #FFE600;
+  color: #0B0816;
+  text-shadow: none;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-600,
+html[data-theme="retro"] .q-points-pill.pts-600 {
+  background: #E6196B !important;
+  border-color: #FFE600;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.played,
+html[data-theme="retro"] .q-point-btn:disabled {
+  background: #0B0816 !important;
+  border-color: #271E4D !important;
+  color: #8E84B8 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="retro"] .toast {
+  border-radius: 0px;
+  background: #1C1538;
+  border: 3px solid #FFE600;
+  box-shadow: 5px 5px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .mobile-bottom-nav {
+  background: #120D24 !important;
+  border-top: 3px solid #00F0FF !important;
+  box-shadow: 0 -4px 0px #000000 !important;
+}
+
+html[data-theme="retro"] .floating-bug-btn,
+html[data-theme="retro"] .hub-settings-volume-row,
+html[data-theme="retro"] .hub-settings-row-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #00F0FF;
+  color: #FFFFFF;
+}
+
+/* شاشة تعليلة TV الأساسية في ثيم أركيد */
+html[data-theme="retro"] .taaleelah-tv-root,
+html[data-theme="retro"] .tv-board-screen {
+  background: #120D24;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-topbar,
+html[data-theme="retro"] .ttv-pair-card,
+html[data-theme="retro"] .ttv-lobby-card,
+html[data-theme="retro"] .ttv-keypad-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 3px solid #00F0FF;
+  box-shadow: 6px 6px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-dpad-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 3px solid #00F0FF;
+  box-shadow: 4px 4px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-dpad-btn:focus-visible,
+html[data-theme="retro"] .ttv-dpad-btn.is-tv-focused {
+  outline: 3px solid #FFE600 !important;
+  border-color: #FFE600 !important;
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+
+html[data-theme="retro"] .ttv-primary-action-btn {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border-color: #FF9900 !important;
+}
+
+html[data-theme="retro"] .ttv-session-pill,
+html[data-theme="retro"] .ttv-step-pill,
+html[data-theme="retro"] .ttv-conn-pill {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #FFE600;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-big-code-box {
+  border-radius: 0px !important;
+  background: #0B0816;
+  border: 3px solid #FFE600;
+  box-shadow: 5px 5px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-code-digit {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 3px solid #00F0FF;
+  box-shadow: 4px 4px 0px #000000;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-code-loading {
+  color: #00F0FF;
+}
+
+html[data-theme="retro"] .ttv-games-badges span {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #00F0FF;
+  color: #D7D2F5;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-brand-title span {
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-brand-sub {
+  color: #D7D2F5;
+}
+
+/* خط Press Start 2P للأرقام والنتائج والتايمر وشارات النقاط فقط في ثيم أركيد
+   (مع ضبط الحجم لتجنب أي Overflow أو قصّ على 375px / 412px / 1280px) */
+html[data-theme="retro"] .score-number,
+html[data-theme="retro"] .tv-team-score,
+html[data-theme="retro"] .winner-team-score,
+html[data-theme="retro"] .resume-team-score,
+html[data-theme="retro"] .ff-team-score,
+html[data-theme="retro"] .ff-pot-value,
+html[data-theme="retro"] .q-point-btn,
+html[data-theme="retro"] .q-points-pill,
+html[data-theme="retro"] .timer-display,
+html[data-theme="retro"] .ttv-code-digit,
+html[data-theme="retro"] .ttv-session-pill strong,
+html[data-theme="retro"] .ff-room-code-big {
+  font-family: var(--font-retro-num);
+  letter-spacing: 0px;
+  line-height: 1.35;
+}
+
+html[data-theme="retro"] .score-number {
+  font-size: clamp(1rem, 2.2vw, 1.45rem);
+}
+
+html[data-theme="retro"] .q-point-btn {
+  font-size: clamp(0.76rem, 1.05vw, 1.02rem);
+  padding: 4px;
+}
+
+html[data-theme="retro"] .q-points-pill {
+  font-size: clamp(0.68rem, 0.95vw, 0.85rem);
+  padding: 5px 10px;
+}
+
+html[data-theme="retro"] .timer-display {
+  font-size: clamp(1rem, 2.4vw, 1.55rem);
+}
+
+html[data-theme="retro"] .ff-team-score {
+  font-size: clamp(0.95rem, 2.2vw, 1.3rem);
+}
+
+html[data-theme="retro"] .ff-pot-value {
+  font-size: clamp(1.05rem, 2.5vw, 1.5rem);
+}
+
+html[data-theme="retro"] .ttv-code-digit {
+  font-size: clamp(1.35rem, 2.5vw, 2.3rem);
+}
+
+@media (max-width: 480px) {
+  html[data-theme="retro"] .q-point-btn {
+    font-size: 0.72rem;
+    min-height: 52px;
+  }
+  html[data-theme="retro"] .score-number {
+    font-size: 0.95rem;
+  }
+  html[data-theme="retro"] .ff-team-score,
+  html[data-theme="retro"] .ff-pot-value {
+    font-size: 0.9rem;
+  }
+  html[data-theme="retro"] .hub-top-row,
+  html[data-theme="retro"] .hub-theme-bar,
+  html[data-theme="retro"] .hub-invite-bar,
+  html[data-theme="retro"] .panel,
+  html[data-theme="retro"] .board-cat-card,
+  html[data-theme="retro"] .score-team-card {
+    box-shadow: 4px 4px 0px #000000;
+  }
+}

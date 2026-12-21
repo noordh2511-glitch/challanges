@@ -6823,3 +6823,307 @@
   color: #fde047;
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+   مبدّل الثيم لريموت المُقدّم + أنماط ثيمي مجلس (majlis) وأركيد (retro) في غرف تعليلة TV
+   - بدون أي backdrop-filter في ثيمي majlis و retro لأداء ممتاز على التلفزيون
+   ============================================================================ */
+.tvj-theme-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+}
+
+.tvj-theme-bar-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.taaleelah-theme-switcher-compact {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  flex: 1 1 200px;
+}
+
+.ttv-theme-btn {
+  padding: 8px 14px;
+  font-size: clamp(0.84rem, 1vw, 1.05rem);
+  white-space: nowrap;
+}
+
+/* ---- ثيم مجلس في غرف TV وريموت المُقدّم ---- */
+html[data-theme="majlis"] .tv-room-join-root {
+  background: linear-gradient(180deg, #211410 0%, #170E0B 55%, #120B09 100%);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .tvj-topbar,
+html[data-theme="majlis"] .tvj-card,
+html[data-theme="majlis"] .tvj-theme-bar,
+html[data-theme="majlis"] .ttv-room-code-panel,
+html[data-theme="majlis"] .ttv-room-side-panel,
+html[data-theme="majlis"] .ttv-room-team-card,
+html[data-theme="majlis"] .ttv-room-timer-box,
+html[data-theme="majlis"] .ttv-room-q-panel,
+html[data-theme="majlis"] .ttv-cultural-board-col,
+html[data-theme="majlis"] .ttv-board-team-card,
+html[data-theme="majlis"] .ttv-board-center-pill,
+html[data-theme="majlis"] .ttv-party-hero-card,
+html[data-theme="majlis"] .ttv-feud-pillar,
+html[data-theme="majlis"] .ttv-feud-pot-box,
+html[data-theme="majlis"] .ttv-feud-question-bar,
+html[data-theme="majlis"] .ttv-feud-gameover-card {
+  background: #261814;
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F5EBDC;
+  box-shadow: 0 10px 26px rgba(10, 5, 3, 0.52);
+}
+
+html[data-theme="majlis"] .ttv-room-player-chip,
+html[data-theme="majlis"] .ttv-party-pchip,
+html[data-theme="majlis"] .ttv-room-url-chip,
+html[data-theme="majlis"] .ttv-audience-pill,
+html[data-theme="majlis"] .ttv-room-players-count,
+html[data-theme="majlis"] .tvj-score-box,
+html[data-theme="majlis"] .tvj-game-pill,
+html[data-theme="majlis"] .tvj-input,
+html[data-theme="majlis"] .ttv-feud-front {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-room-team-card.is-team-a,
+html[data-theme="majlis"] .ttv-board-team-card.is-team-a {
+  border-color: #2D8A68;
+}
+
+html[data-theme="majlis"] .ttv-room-team-card.is-team-b,
+html[data-theme="majlis"] .ttv-board-team-card.is-team-b {
+  border-color: #C44536;
+}
+
+html[data-theme="majlis"] .ttv-cultural-tile.is-pts-200 {
+  background: linear-gradient(145deg, #1F6B50 0%, #2D8A68 100%);
+  border-color: rgba(245, 235, 220, 0.3);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-cultural-tile.is-pts-400 {
+  background: linear-gradient(145deg, #9C692B 0%, #D4A359 100%);
+  border-color: rgba(245, 235, 220, 0.35);
+  color: #120B09;
+  text-shadow: none;
+}
+
+html[data-theme="majlis"] .ttv-cultural-tile.is-pts-600 {
+  background: linear-gradient(145deg, #7A2020 0%, #B33939 100%);
+  border-color: rgba(245, 235, 220, 0.3);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-feud-stage,
+html[data-theme="majlis"] .ttv-feud-stage.is-studio-bg {
+  background: linear-gradient(180deg, #211410 0%, #170E0B 55%, #120B09 100%);
+  border-color: rgba(212, 163, 89, 0.45);
+}
+
+html[data-theme="majlis"] .ttv-feud-back {
+  background: linear-gradient(145deg, #7A2020 0%, #A63434 100%);
+  border-color: #D4A359;
+}
+
+html[data-theme="majlis"] .tvj-btn-primary,
+html[data-theme="majlis"] .tvj-btn-gold {
+  background: linear-gradient(135deg, #D4A359 0%, #A67332 100%);
+  color: #120B09;
+  border-color: #F0D29C;
+}
+
+html[data-theme="majlis"] .tvj-theme-bar-label {
+  color: #D8C7B2;
+}
+
+/* ---- ثيم بيكسل أركيد في غرف TV وريموت المُقدّم ---- */
+html[data-theme="retro"] .tv-room-join-root {
+  background: #120D24;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .tvj-topbar,
+html[data-theme="retro"] .tvj-card,
+html[data-theme="retro"] .tvj-theme-bar,
+html[data-theme="retro"] .ttv-room-code-panel,
+html[data-theme="retro"] .ttv-room-side-panel,
+html[data-theme="retro"] .ttv-room-team-card,
+html[data-theme="retro"] .ttv-room-timer-box,
+html[data-theme="retro"] .ttv-room-q-panel,
+html[data-theme="retro"] .ttv-cultural-board-col,
+html[data-theme="retro"] .ttv-cultural-cat-card,
+html[data-theme="retro"] .ttv-board-team-card,
+html[data-theme="retro"] .ttv-board-center-pill,
+html[data-theme="retro"] .ttv-party-hero-card,
+html[data-theme="retro"] .ttv-feud-stage,
+html[data-theme="retro"] .ttv-feud-pillar,
+html[data-theme="retro"] .ttv-feud-pot-box,
+html[data-theme="retro"] .ttv-feud-question-bar,
+html[data-theme="retro"] .ttv-feud-face,
+html[data-theme="retro"] .ttv-feud-gameover-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 3px solid #00F0FF;
+  box-shadow: 6px 6px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-feud-stage,
+html[data-theme="retro"] .ttv-feud-stage.is-studio-bg {
+  background: #120D24;
+}
+
+html[data-theme="retro"] .ttv-room-player-chip,
+html[data-theme="retro"] .ttv-party-pchip,
+html[data-theme="retro"] .ttv-room-url-chip,
+html[data-theme="retro"] .ttv-audience-pill,
+html[data-theme="retro"] .ttv-room-players-count,
+html[data-theme="retro"] .tvj-score-box,
+html[data-theme="retro"] .tvj-game-pill,
+html[data-theme="retro"] .tvj-input,
+html[data-theme="retro"] .tvj-btn,
+html[data-theme="retro"] .tvj-subtab-btn,
+html[data-theme="retro"] .tvj-dur-btn,
+html[data-theme="retro"] .ttv-feud-front {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #00F0FF;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .tvj-btn-primary,
+html[data-theme="retro"] .tvj-btn-gold,
+html[data-theme="retro"] .tvj-subtab-btn.is-active,
+html[data-theme="retro"] .tvj-dur-btn.is-active,
+html[data-theme="retro"] .tvj-game-pill.is-selected {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border-color: #FF9900 !important;
+}
+
+html[data-theme="retro"] .tvj-game-pill.is-selected small {
+  color: #1C1538;
+}
+
+html[data-theme="retro"] .ttv-room-team-card.is-team-a,
+html[data-theme="retro"] .ttv-board-team-card.is-team-a {
+  border-color: #00E5A3;
+}
+
+html[data-theme="retro"] .ttv-room-team-card.is-team-b,
+html[data-theme="retro"] .ttv-board-team-card.is-team-b {
+  border-color: #FF2E7E;
+}
+
+html[data-theme="retro"] .ttv-board-team-card.is-active-turn,
+html[data-theme="retro"] .ttv-feud-pot-box {
+  border-color: #FFE600;
+  background: #271E4D;
+}
+
+html[data-theme="retro"] .ttv-cultural-tile {
+  border-radius: 0px !important;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px #000000;
+  font-family: "Press Start 2P", "Cairo", sans-serif;
+  font-size: clamp(0.85rem, 1.35vw, 1.45rem);
+  letter-spacing: 0px;
+}
+
+html[data-theme="retro"] .ttv-cultural-tile.is-pts-200 {
+  background: #00B87C !important;
+  border-color: #00F0FF;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-cultural-tile.is-pts-400 {
+  background: #FF9900 !important;
+  border-color: #FFE600;
+  color: #0B0816;
+  text-shadow: none;
+}
+
+html[data-theme="retro"] .ttv-cultural-tile.is-pts-600 {
+  background: #E6196B !important;
+  border-color: #FFE600;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-cultural-tile.is-used {
+  background: #0B0816 !important;
+  border-color: #271E4D !important;
+  color: #8E84B8 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="retro"] .ttv-feud-back {
+  background: #E6196B;
+  border-color: #FFE600;
+}
+
+/* أرقام ونتائج وتايمر TV بخط Press Start 2P بأحجام آمنة ضد القصّ */
+html[data-theme="retro"] .ttv-room-team-score,
+html[data-theme="retro"] .ttv-board-team-score,
+html[data-theme="retro"] .ttv-room-timer-box strong,
+html[data-theme="retro"] .ttv-party-timer-pill strong,
+html[data-theme="retro"] .ttv-feud-team-score,
+html[data-theme="retro"] .ttv-feud-pot-val,
+html[data-theme="retro"] .ttv-feud-back-pts,
+html[data-theme="retro"] .tvj-score-num,
+html[data-theme="retro"] .tvj-timer-readout,
+html[data-theme="retro"] .tvj-code-pill strong,
+html[data-theme="retro"] .ttv-memory-wait-secs {
+  font-family: "Press Start 2P", "Cairo", sans-serif;
+  letter-spacing: 0px;
+  line-height: 1.35;
+}
+
+html[data-theme="retro"] .ttv-room-team-score,
+html[data-theme="retro"] .ttv-board-team-score {
+  font-size: clamp(1.1rem, 2vw, 1.85rem);
+}
+
+html[data-theme="retro"] .ttv-room-timer-box strong,
+html[data-theme="retro"] .tvj-timer-readout {
+  font-size: clamp(1rem, 1.8vw, 1.55rem);
+}
+
+html[data-theme="retro"] .ttv-feud-team-score,
+html[data-theme="retro"] .ttv-feud-pot-val {
+  font-size: clamp(1.1rem, 2.2vw, 1.9rem);
+}
+
+html[data-theme="retro"] .tvj-score-num {
+  font-size: 1rem;
+}
+
+html[data-theme="retro"] .ttv-code-digit {
+  font-family: "Press Start 2P", "Cairo", sans-serif;
+  font-size: clamp(1.25rem, 2.1vw, 2.05rem) !important;
+  line-height: 1.35;
+}
+
+html[data-theme="retro"] .tvj-theme-bar-label {
+  color: #D7D2F5;
+}

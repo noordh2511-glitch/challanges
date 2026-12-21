@@ -28,7 +28,7 @@
     FAVORITE_CATEGORIES: "seen-jeem-favorites-v1",
     FLAGGED: "seen-jeem-flagged-v1",
     TOURNAMENT: "seen-jeem-tournament-v1",
-    THEME: "seen_jeem_theme_v1",
+    THEME: "taaleelah_theme",
     TV_SCALE: "seen_jeem_tv_scale_v1",
     SHEET_REPORT_CFG: "seen_jeem_sheet_report_cfg_v1"
   });

@@ -216,10 +216,10 @@
         rawSnapshot.displayPrefs && typeof rawSnapshot.displayPrefs === "object"
           ? {
               theme:
-                rawSnapshot.displayPrefs.theme === "royal-gold" ||
-                rawSnapshot.displayPrefs.theme === "high-contrast"
+                rawSnapshot.displayPrefs.theme === "retro" ||
+                rawSnapshot.displayPrefs.theme === "majlis"
                   ? rawSnapshot.displayPrefs.theme
-                  : "dark-glass",
+                  : "original",
               tvScale: Math.min(
                 130,
                 Math.max(90, Math.round((Number(rawSnapshot.displayPrefs.tvScale) || 100) / 5) * 5)

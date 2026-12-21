@@ -2579,6 +2579,10 @@
           }
           if (!chosenCode) chosenCode = generateRoomCode();
 
+          const initialTheme =
+            window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+              ? window.TaaleelahTheme.getCurrent()
+              : "original";
           const initialRoom = {
             meta: {
               createdAt: now,
@@ -2587,6 +2591,7 @@
               hostUid: null,
               tvUid: uid || generateId("tv"),
               status: "lobby",
+              theme: initialTheme,
               tvMuted: false,
               narratorMuted: false,
               tvOnline: true,
@@ -2657,6 +2662,10 @@
           }
           if (!chosenCode) chosenCode = generateRoomCode();
 
+          const localInitialTheme =
+            window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+              ? window.TaaleelahTheme.getCurrent()
+              : "original";
           const initialRoom = {
             meta: {
               createdAt: now,
@@ -2665,6 +2674,7 @@
               hostUid: null,
               tvUid: "local_tv",
               status: "lobby",
+              theme: localInitialTheme,
               tvMuted: false,
               narratorMuted: false,
               tvOnline: true,
@@ -2743,6 +2753,37 @@
           });
         }
       );
+    }
+
+    async setRoomTheme(rawTheme) {
+      if (!this._roomCode) return false;
+      if (this._role !== "tv" && !this._isCurrentHost()) return false;
+      const clean =
+        window.TaaleelahTheme && typeof window.TaaleelahTheme.normalize === "function"
+          ? window.TaaleelahTheme.normalize(rawTheme)
+          : rawTheme === "retro" || rawTheme === "majlis"
+            ? rawTheme
+            : "original";
+      const now = this.getServerNow();
+      try {
+        await this._withFallback(
+          async ({ sdk, db }) => {
+            await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/meta`), {
+              theme: clean,
+              updatedAt: now
+            });
+          },
+          async (driver) => {
+            await driver.update(`tvRooms/${this._roomCode}/meta`, {
+              theme: clean,
+              updatedAt: now
+            });
+          }
+        );
+        return true;
+      } catch (_err) {
+        return false;
+      }
     }
 
     /* =========================================================

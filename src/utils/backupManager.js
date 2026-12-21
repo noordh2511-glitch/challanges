@@ -19,7 +19,7 @@
     AUDIO_PREFS: "seen_jeem_audio_prefs_v1",
     WAKELOCK: "seen_jeem_wakelock_enabled_v1",
     AUDIO_ROUTE: "seen_jeem_dual_audio_route_v1",
-    THEME: "seen_jeem_theme_v1",
+    THEME: "taaleelah_theme",
     TV_SCALE: "seen_jeem_tv_scale_v1",
     ARCHIVE: "seen-jeem-archive-v1",
     BARA_CUSTOM: "bara-salfa-custom-v1",

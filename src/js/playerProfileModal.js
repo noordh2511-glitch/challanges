@@ -598,8 +598,13 @@
       const rawActiveTheme =
         (typeof this._hooks.getActiveTheme === "function" ? this._hooks.getActiveTheme() : null) ||
         profile.preferredTheme ||
-        "dark-glass";
-      const activeTheme = rawActiveTheme === "high-contrast" ? "neon-studio" : rawActiveTheme;
+        "original";
+      const activeTheme =
+        window.TaaleelahTheme && typeof window.TaaleelahTheme.normalize === "function"
+          ? window.TaaleelahTheme.normalize(rawActiveTheme)
+          : rawActiveTheme === "retro" || rawActiveTheme === "majlis"
+            ? rawActiveTheme
+            : "original";
       const favorites = this._resolveFavoritesList();
       const rememberMe = Boolean(cloudSt.rememberMe !== false);
       const isAdmin =
@@ -640,9 +645,9 @@
                 <small>يتزامن فوراً مع الواجهة ويُحفظ في حسابك</small>
               </div>
               <div class="pf-theme-pills">
-                <button type="button" class="profile-chip-btn${activeTheme === "dark-glass" ? " active" : ""}" data-pf-theme="dark-glass">🌙 سهرة تعليلة</button>
-                <button type="button" class="profile-chip-btn${activeTheme === "neon-studio" ? " active" : ""}" data-pf-theme="neon-studio">⚡ استوديو النيون</button>
-                <button type="button" class="profile-chip-btn${activeTheme === "royal-gold" ? " active" : ""}" data-pf-theme="royal-gold">👑 الديوان الملكي</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "original" ? " active" : ""}" data-pf-theme="original"><span class="theme-swatch theme-swatch-original" aria-hidden="true"></span> الأصلي</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "retro" ? " active" : ""}" data-pf-theme="retro"><span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span> أركيد</button>
+                <button type="button" class="profile-chip-btn${activeTheme === "majlis" ? " active" : ""}" data-pf-theme="majlis"><span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span> مجلس</button>
               </div>
             </div>
           </div>
@@ -875,7 +880,7 @@
 
       body.querySelectorAll("[data-pf-theme]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const theme = btn.dataset.pfTheme || "dark-glass";
+          const theme = btn.dataset.pfTheme || "original";
           if (typeof this._hooks.applyTheme === "function") {
             this._hooks.applyTheme(theme, true);
           }

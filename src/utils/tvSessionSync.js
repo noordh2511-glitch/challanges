@@ -618,11 +618,16 @@
       if (!chosenCode) chosenCode = generate4DigitCode();
 
       const sessionRef = ref(db, `tvSessions/${chosenCode}`);
+      const initialTheme =
+        window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+          ? window.TaaleelahTheme.getCurrent()
+          : "original";
       const initialDoc = {
         code: chosenCode,
         status: "waiting",
         gameId: null,
         hostName: "",
+        theme: initialTheme,
         createdAt: now,
         updatedAt: now,
         sfx: null,
@@ -909,12 +914,17 @@
       const resolvedHost = String(hostName || this._resolveDefaultHostName()).trim().slice(0, 44) || "المقدم";
       const resolvedGameId = ALLOWED_GAME_IDS.has(gameId) ? gameId : null;
 
+      const activeTheme =
+        window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+          ? window.TaaleelahTheme.getCurrent()
+          : "original";
       if (snap.exists()) {
         await update(sessionRef, {
           code,
           status: "paired",
           hostName: resolvedHost,
           gameId: resolvedGameId,
+          theme: activeTheme,
           updatedAt: now,
           sfx: { type: "correct", ts: now },
           displayState: {
@@ -932,6 +942,7 @@
           status: "paired",
           hostName: resolvedHost,
           gameId: resolvedGameId,
+          theme: activeTheme,
           createdAt: now,
           updatedAt: now,
           sfx: { type: "correct", ts: now },
@@ -970,16 +981,43 @@
       try {
         const { sdk, db } = await this._ensureDb({ requireAuth: false });
         const { ref, update } = sdk.dbMod;
+        const activeTheme =
+          window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+            ? window.TaaleelahTheme.getCurrent()
+            : "original";
         await update(ref(db, `tvSessions/${this._pairedCode}`), {
           code: this._pairedCode,
           status: nextStatus,
           gameId: safeGameId,
           hostName: this._pairedHostName || this._resolveDefaultHostName(),
+          theme: activeTheme,
           updatedAt: Date.now(),
           displayState: {
             screen: safeScreen,
             payload: safePayload
           }
+        });
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    async setSessionTheme(rawTheme) {
+      const targetCode = this._pairedCode || this._tvCode;
+      if (!targetCode) return false;
+      const clean =
+        window.TaaleelahTheme && typeof window.TaaleelahTheme.normalize === "function"
+          ? window.TaaleelahTheme.normalize(rawTheme)
+          : rawTheme === "retro" || rawTheme === "majlis"
+            ? rawTheme
+            : "original";
+      try {
+        const { sdk, db } = await this._ensureDb({ requireAuth: false });
+        const { ref, update } = sdk.dbMod;
+        await update(ref(db, `tvSessions/${targetCode}`), {
+          theme: clean,
+          updatedAt: Date.now()
         });
         return true;
       } catch (_err) {

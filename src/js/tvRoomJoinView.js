@@ -647,6 +647,22 @@
           ? `${this.room.partyGame.public.roundId}:${this.room.partyGame.public.phase}`
           : "";
       this.room = data;
+      // مزامنة ثيم الغرفة على جوالات اللاعبين والمُقدّم أيضاً
+      try {
+        const roomThemeRaw = (data.meta && data.meta.theme) || data.theme || "";
+        const valid = { original: true, retro: true, majlis: true };
+        const cleanRoomTheme =
+          typeof roomThemeRaw === "string" && valid[roomThemeRaw.trim().toLowerCase()]
+            ? roomThemeRaw.trim().toLowerCase()
+            : window.TaaleelahTheme && typeof window.TaaleelahTheme.load === "function"
+              ? window.TaaleelahTheme.load()
+              : "original";
+        if (window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function") {
+          window.TaaleelahTheme.apply(cleanRoomTheme, { persist: false });
+        } else {
+          document.documentElement.dataset.theme = cleanRoomTheme;
+        }
+      } catch (_themeErr) {}
       if (this.pendingBankSync && !this.isMatchInProgress() && window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.reloadFullCategoryBank === "function") {
         this.pendingBankSync = false;
         window.TaaleelahTvRoomSync
@@ -3471,6 +3487,13 @@
           ? Math.max(1, Math.round(Number(buzzer.pressedAtServer) - Number(buzzer.openedAtServer)))
           : null;
 
+      const activeRoomTheme =
+        (meta.theme && (meta.theme === "retro" || meta.theme === "majlis" || meta.theme === "original")
+          ? meta.theme
+          : window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+            ? window.TaaleelahTheme.getCurrent()
+            : "original") || "original";
+
       return `
         <div class="tvj-shell tvj-remote-shell">
           <header class="tvj-topbar tvj-sticky-bar">
@@ -3492,6 +3515,24 @@
               </button>
             </div>
           </header>
+
+          <div class="tvj-theme-bar" role="radiogroup" aria-label="تبديل مظهر التلفزيون والغرفة">
+            <span class="tvj-theme-bar-label">🎨 مظهر التلفزيون</span>
+            <div class="taaleelah-theme-switcher taaleelah-theme-switcher-compact">
+              <button type="button" class="theme-choice-btn${activeRoomTheme === "original" ? " active" : ""}" data-tvj-theme="original" role="radio" aria-checked="${activeRoomTheme === "original" ? "true" : "false"}">
+                <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+                <span class="theme-choice-label">الأصلي</span>
+              </button>
+              <button type="button" class="theme-choice-btn${activeRoomTheme === "retro" ? " active" : ""}" data-tvj-theme="retro" role="radio" aria-checked="${activeRoomTheme === "retro" ? "true" : "false"}">
+                <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
+                <span class="theme-choice-label">أركيد</span>
+              </button>
+              <button type="button" class="theme-choice-btn${activeRoomTheme === "majlis" ? " active" : ""}" data-tvj-theme="majlis" role="radio" aria-checked="${activeRoomTheme === "majlis" ? "true" : "false"}">
+                <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
+                <span class="theme-choice-label">مجلس</span>
+              </button>
+            </div>
+          </div>
 
           ${
             this.transport === "local"
@@ -5080,6 +5121,20 @@
       bindClick("tvj-btn-skip-q", () => sync.goToNextQuestion({ isSkip: true }));
       bindClick("tvj-btn-mute-tv", () => sync.toggleTvMute());
       bindClick("tvj-btn-mute-narrator", () => sync.toggleNarratorMute());
+
+      this.root.querySelectorAll("[data-tvj-theme]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chosen = btn.dataset.tvjTheme || "original";
+          if (window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function") {
+            window.TaaleelahTheme.apply(chosen, { persist: true });
+          } else {
+            document.documentElement.dataset.theme = chosen;
+          }
+          if (sync && typeof sync.setRoomTheme === "function") {
+            sync.setRoomTheme(chosen).catch(() => {});
+          }
+        });
+      });
       bindClick("tvj-btn-end-round", () => sync.endRound({ backToLobby: false }));
       bindClick("tvj-btn-back-lobby", () => sync.endRound({ backToLobby: true }));
 

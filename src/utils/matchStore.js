@@ -10,15 +10,19 @@
 
   const MATCH_STORAGE_KEY = "seen_jeem_active_match_v1";
   const TACTICAL_SETTINGS_KEY = "seen_jeem_tactical_settings_v1";
-  const THEME_STORAGE_KEY = "seen_jeem_theme_v1";
+  const THEME_STORAGE_KEY = "taaleelah_theme";
+  const LEGACY_THEME_STORAGE_KEY = "seen_jeem_theme_v1";
   const TV_SCALE_STORAGE_KEY = "seen_jeem_tv_scale_v1";
   const SCHEMA_VERSION = 1;
   const MAX_UNDO_STEPS = 15;
 
-  const VALID_THEMES = new Set(["dark-glass", "neon-studio", "royal-gold"]);
+  const VALID_THEMES = new Set(["original", "retro", "majlis"]);
   function normalizeThemeKey(theme) {
-    if (theme === "high-contrast") return "neon-studio";
-    return VALID_THEMES.has(theme) ? theme : "dark-glass";
+    if (window.TaaleelahTheme && typeof window.TaaleelahTheme.normalize === "function") {
+      return window.TaaleelahTheme.normalize(theme);
+    }
+    const val = typeof theme === "string" ? theme.trim().toLowerCase() : "";
+    return VALID_THEMES.has(val) ? val : "original";
   }
   const DEFAULT_INTERMISSION_MESSAGE = "استراحة قصيرة — نعود بعد قليل";
 
@@ -741,9 +745,14 @@
     loadTheme() {
       try {
         const raw = localStorage.getItem(THEME_STORAGE_KEY);
-        return normalizeThemeKey(raw);
+        if (raw) return normalizeThemeKey(raw);
+        const legacy = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+        if (legacy && VALID_THEMES.has(String(legacy).trim().toLowerCase())) {
+          return normalizeThemeKey(legacy);
+        }
+        return "original";
       } catch (_err) {
-        return "dark-glass";
+        return "original";
       }
     }
 
@@ -751,6 +760,7 @@
       const clean = normalizeThemeKey(theme);
       try {
         localStorage.setItem(THEME_STORAGE_KEY, clean);
+        localStorage.setItem(LEGACY_THEME_STORAGE_KEY, clean);
       } catch (_err) {}
       return clean;
     }

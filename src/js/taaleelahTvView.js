@@ -1104,6 +1104,9 @@
       const st = roomData.state || {};
       const buzzer = roomData.buzzer || {};
 
+      // مزامنة ثيم الغرفة لحظياً على شاشة التلفزيون (مع العودة لـ localStorage أو original إن لم يتوفر الحقل)
+      this._applySyncedTvTheme(meta.theme || roomData.theme);
+
       // مزامنة كتم/تشغيل صوت شاشة التلفزيون وصوت الراوي من ريموت المُقدّم لحظياً
       const nextSoundEnabled = !Boolean(meta.tvMuted);
       const nextNarratorEnabled = !Boolean(meta.narratorMuted);
@@ -1365,6 +1368,11 @@
       if (!doc || typeof doc !== "object") return;
       this.session = doc;
 
+      // مزامنة ثيم الجلسة لحظياً على شاشة التلفزيون (مع العودة لـ localStorage أو original إن لم يتوفر)
+      this._applySyncedTvTheme(
+        doc.theme || (doc.displayState && doc.displayState.payload && doc.displayState.payload.theme)
+      );
+
       // 1) تشغيل المؤثرات الصوتية على سماعات التلفزيون فور تغيّر sfx.ts
       if (doc.sfx && doc.sfx.type && Number(doc.sfx.ts) > this._lastSfxTs) {
         const isFirstLoadOldSfx = this._lastSfxTs === 0 && Date.now() - Number(doc.sfx.ts) > 4000;
@@ -1415,6 +1423,55 @@
         this._strikeOverlayTimer = null;
         this._render();
       }, 1350);
+    }
+
+    _applySyncedTvTheme(rawTheme) {
+      const valid = { original: true, retro: true, majlis: true };
+      const val = typeof rawTheme === "string" ? rawTheme.trim().toLowerCase() : "";
+      let resolved = "";
+      if (valid[val]) {
+        resolved = val;
+      } else if (window.TaaleelahTheme && typeof window.TaaleelahTheme.load === "function") {
+        resolved = window.TaaleelahTheme.load();
+      } else {
+        resolved = "original";
+      }
+      this.activeTheme = resolved;
+      if (window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function") {
+        window.TaaleelahTheme.apply(resolved, { persist: false });
+      } else {
+        document.documentElement.dataset.theme = resolved;
+      }
+      const themeBtn = document.getElementById("ttv-btn-theme-cycle");
+      if (themeBtn) {
+        const labels = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
+        themeBtn.textContent = `🎨 ${labels[resolved] || "الأصلي"}`;
+      }
+    }
+
+    cycleTvTheme() {
+      const order = ["original", "retro", "majlis"];
+      const current =
+        (window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+          ? window.TaaleelahTheme.getCurrent()
+          : this.activeTheme) || "original";
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      this.activeTheme = next;
+      if (window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function") {
+        window.TaaleelahTheme.apply(next, { persist: true });
+      } else {
+        document.documentElement.dataset.theme = next;
+      }
+      if (this.tvMode === "tvRoom" && window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.setRoomTheme === "function") {
+        window.TaaleelahTvRoomSync.setRoomTheme(next).catch(() => {});
+      } else if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.setSessionTheme === "function") {
+        window.TaaleelahTvSync.setSessionTheme(next).catch(() => {});
+      }
+      const themeBtn = document.getElementById("ttv-btn-theme-cycle");
+      if (themeBtn) {
+        const labels = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
+        themeBtn.textContent = `🎨 ${labels[next] || "الأصلي"}`;
+      }
     }
 
     _updateConnectionPillOnly() {
@@ -2784,6 +2841,16 @@
                   </button>`
                 : ""
             }
+            <button
+              type="button"
+              id="ttv-btn-theme-cycle"
+              class="ttv-dpad-btn ttv-theme-btn"
+              data-tv-focusable="true"
+              data-tv-focus-id="theme-cycle"
+              title="تبديل مظهر شاشة التلفزيون (الأصلي / أركيد / مجلس)"
+            >
+              🎨 ${({ original: "الأصلي", retro: "أركيد", majlis: "مجلس" })[this.activeTheme || (window.TaaleelahTheme ? window.TaaleelahTheme.getCurrent() : "original")] || "الأصلي"}
+            </button>
             <button
               type="button"
               id="ttv-btn-sound-toggle"
@@ -5746,6 +5813,9 @@
       const audienceCount = allParticipants.filter((p) => p.role === "audience" && p.online !== false).length;
       const audPill = document.getElementById("ttv-audience-pill");
       if (audPill) audPill.innerHTML = `👥 الجمهور: <strong>${audienceCount}</strong>`;
+      const themeBtn = document.getElementById("ttv-btn-theme-cycle");
+      if (themeBtn) themeBtn.addEventListener("click", () => this.cycleTvTheme());
+
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) {
         soundBtn.classList.toggle("is-sound-on", Boolean(this.soundEnabled));
@@ -6064,6 +6134,9 @@
       if (recapNewRoomBtn) {
         recapNewRoomBtn.addEventListener("click", () => this._startFreshSession());
       }
+
+      const themeBtn = document.getElementById("ttv-btn-theme-cycle");
+      if (themeBtn) themeBtn.addEventListener("click", () => this.cycleTvTheme());
 
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) soundBtn.addEventListener("click", () => this.toggleTvSound());

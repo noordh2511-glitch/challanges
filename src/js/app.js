@@ -477,7 +477,7 @@
     finalRound: null,
     finalTimerInterval: null,
     // حالة الحزمة السادسة (الثيم، مقياس التلفزيون، شاشة الاستراحة، وبطاقة النتيجة)
-    theme: matchStore ? matchStore.loadTheme() : "dark-glass",
+    theme: matchStore ? matchStore.loadTheme() : "original",
     tvScale: matchStore ? matchStore.loadTvScale() : 100,
     intermission: matchStore
       ? matchStore.getDefaultIntermission()
@@ -10907,7 +10907,7 @@
             : null
       },
       displayPrefs: {
-        theme: state.theme || "dark-glass",
+        theme: state.theme || "original",
         tvScale: Number(state.tvScale) || 100
       },
       audioSettings: getCurrentAudioSettingsPayload(),
@@ -13395,13 +13395,15 @@
   }
 
   function applyTheme(themeName, shouldPersistAndSync = true) {
-    const normalized = themeName === "high-contrast" ? "neon-studio" : themeName;
     const clean =
-      shouldPersistAndSync && matchStore
-        ? matchStore.saveTheme(normalized)
-        : normalized === "royal-gold" || normalized === "neon-studio"
-          ? normalized
-          : "dark-glass";
+      window.TaaleelahTheme && typeof window.TaaleelahTheme.apply === "function"
+        ? window.TaaleelahTheme.apply(themeName, { persist: shouldPersistAndSync })
+        : themeName === "retro" || themeName === "majlis"
+          ? themeName
+          : "original";
+    if (shouldPersistAndSync && matchStore) {
+      matchStore.saveTheme(clean);
+    }
     state.theme = clean;
     document.documentElement.dataset.theme = clean;
 
@@ -13409,10 +13411,25 @@
       const active = btn.dataset.themeChoice === clean;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
+      if (btn.getAttribute("role") === "radio") {
+        btn.setAttribute("aria-checked", String(active));
+      }
     });
+
+    const activeTag = document.getElementById("hub-theme-active-tag");
+    if (activeTag) {
+      const tagLabels = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
+      activeTag.textContent = tagLabels[clean] || "الأصلي";
+    }
 
     if (shouldPersistAndSync) {
       broadcastDisplayPrefsToTV();
+      if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.setSessionTheme === "function") {
+        window.TaaleelahTvSync.setSessionTheme(clean).catch(() => {});
+      }
+      if (window.TaaleelahTvRoomSync && typeof window.TaaleelahTvRoomSync.setRoomTheme === "function") {
+        window.TaaleelahTvRoomSync.setRoomTheme(clean).catch(() => {});
+      }
     }
   }
 
@@ -18151,16 +18168,18 @@
     // أحداث الحزمة السادسة: بطاقة النتيجة، لوحة المؤثرات، شاشة الاستراحة، الثيمات ومقياس التلفزيون
     document.querySelectorAll(".theme-choice-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const rawChosen = btn.dataset.themeChoice || "dark-glass";
-        const chosen = rawChosen === "high-contrast" ? "neon-studio" : rawChosen;
+        const chosen =
+          window.TaaleelahTheme && typeof window.TaaleelahTheme.normalize === "function"
+            ? window.TaaleelahTheme.normalize(btn.dataset.themeChoice)
+            : btn.dataset.themeChoice || "original";
         applyTheme(chosen, true);
         if (window.SeenJeemProfile) window.SeenJeemProfile.updateProfile({ preferredTheme: chosen });
         const labels = {
-          "dark-glass": "🌙 سهرة تعليلة",
-          "neon-studio": "⚡ استوديو النيون",
-          "royal-gold": "👑 الديوان الملكي"
+          original: "الأصلي",
+          retro: "بيكسل أركيد (Retro)",
+          majlis: "مجلس (سهرة شتوية)"
         };
-        showToast(`🎨 تم تطبيق ثيم «${labels[chosen] || chosen}»`, "info");
+        showToast(`🎨 تم تبديل المظهر إلى «${labels[chosen] || chosen}»`, "info");
       });
     });
 
@@ -18790,16 +18809,16 @@
     const btnHubCycleTheme = document.getElementById("btn-hub-cycle-theme");
     if (btnHubCycleTheme) {
       btnHubCycleTheme.addEventListener("click", () => {
-        const order = ["dark-glass", "neon-studio", "royal-gold"];
-        const current = state.theme === "high-contrast" ? "neon-studio" : state.theme;
+        const order = ["original", "retro", "majlis"];
+        const current = order.includes(state.theme) ? state.theme : "original";
         const idx = order.indexOf(current);
         const next = order[(idx + 1) % order.length];
         applyTheme(next, true);
         if (window.SeenJeemProfile) window.SeenJeemProfile.updateProfile({ preferredTheme: next });
         const labels = {
-          "dark-glass": "🌙 سهرة تعليلة",
-          "neon-studio": "⚡ استوديو النيون",
-          "royal-gold": "👑 الديوان الملكي"
+          original: "الأصلي",
+          retro: "بيكسل أركيد (Retro)",
+          majlis: "مجلس (سهرة شتوية)"
         };
         showToast(`🎨 تم تبديل المظهر إلى «${labels[next] || next}»`, "info");
       });

@@ -20,6 +20,69 @@
   <meta name="twitter:description" content="منصة ألعاب جماعية عربية للسهرات والجمعات: التحدي الثقافي، المافيا، برا السالفة، تحدي الجمهور، وتحدي الكل بالهواتف والتلفزيون." />
   <meta name="twitter:image" content="https://meedanplay.app/src/assets/brand/main-cover-bg.jpg" />
   <meta name="theme-color" content="#111322" />
+  <script>
+    (function () {
+      var STORAGE_KEY = "taaleelah_theme";
+      var LEGACY_KEY = "seen_jeem_theme_v1";
+      var VALID = { original: true, retro: true, majlis: true };
+      var META_COLORS = { original: "#111322", retro: "#0B0816", majlis: "#120B09" };
+      var LABELS = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
+      function normalize(raw) {
+        var val = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+        if (VALID[val]) return val;
+        return "original";
+      }
+      function load() {
+        try {
+          var saved = window.localStorage.getItem(STORAGE_KEY);
+          if (saved) return normalize(saved);
+          var legacy = window.localStorage.getItem(LEGACY_KEY);
+          if (legacy && VALID[String(legacy).trim().toLowerCase()]) {
+            return normalize(legacy);
+          }
+        } catch (_e) {}
+        return "original";
+      }
+      function updateMetaColor(theme) {
+        try {
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", META_COLORS[theme] || META_COLORS.original);
+        } catch (_e) {}
+      }
+      function apply(theme, opts) {
+        var clean = normalize(theme);
+        var shouldPersist = !opts || opts.persist !== false;
+        if (clean === "original") {
+          document.documentElement.dataset.theme = "original";
+        } else {
+          document.documentElement.dataset.theme = clean;
+        }
+        updateMetaColor(clean);
+        if (shouldPersist) {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, clean);
+            window.localStorage.setItem(LEGACY_KEY, clean);
+          } catch (_e) {}
+        }
+        return clean;
+      }
+      function getCurrent() {
+        return normalize(document.documentElement.dataset.theme || load());
+      }
+      window.TaaleelahTheme = {
+        STORAGE_KEY: STORAGE_KEY,
+        LEGACY_KEY: LEGACY_KEY,
+        VALID: ["original", "retro", "majlis"],
+        META_COLORS: META_COLORS,
+        LABELS: LABELS,
+        normalize: normalize,
+        load: load,
+        apply: apply,
+        getCurrent: getCurrent
+      };
+      apply(load(), { persist: false });
+    })();
+  </script>
   <link rel="canonical" href="https://meedanplay.app/" />
   <script type="application/ld+json">
   {
@@ -72,9 +135,9 @@
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
   <link rel="stylesheet" href="src/css/styles.css" />
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" /></noscript>
 
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -312,16 +375,26 @@
               </button>
               <div id="hub-settings-dropdown" class="hub-settings-dropdown" role="menu" aria-label="إعدادات المظهر والصوت" hidden>
                 <div class="hub-settings-dropdown-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg> إعدادات سريعة</div>
-                <button
-                  type="button"
-                  id="btn-hub-cycle-theme"
-                  class="hub-settings-row-btn"
-                  role="menuitem"
-                  title="تبديل مظهر التطبيق"
-                >
-                  <span class="hub-settings-row-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg></span>
-                  <span class="hub-settings-row-label">تبديل مظهر التطبيق</span>
-                </button>
+                <div class="hub-settings-theme-block" role="group" aria-label="اختيار مظهر المنصة">
+                  <div class="hub-settings-theme-head">
+                    <span class="hub-settings-row-label">🎨 مظهر المنصة</span>
+                    <span id="hub-theme-active-tag" class="hub-theme-active-tag">الأصلي</span>
+                  </div>
+                  <div class="taaleelah-theme-switcher" role="radiogroup" aria-label="اختيار ثيم المنصة">
+                    <button type="button" class="theme-choice-btn active" data-theme-choice="original" role="radio" aria-checked="true" aria-pressed="true" title="الثيم الأصلي — كحلي ليلي وذهبي دافئ">
+                      <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+                      <span class="theme-choice-label">الأصلي</span>
+                    </button>
+                    <button type="button" class="theme-choice-btn" data-theme-choice="retro" role="radio" aria-checked="false" aria-pressed="false" title="بيكسل أركيد — Retro 8-Bit Arcade">
+                      <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
+                      <span class="theme-choice-label">أركيد</span>
+                    </button>
+                    <button type="button" class="theme-choice-btn" data-theme-choice="majlis" role="radio" aria-checked="false" aria-pressed="false" title="مجلس — سهرة شتوية دافئة">
+                      <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
+                      <span class="theme-choice-label">مجلس</span>
+                    </button>
+                  </div>
+                </div>
                 <div class="hub-settings-divider" aria-hidden="true"></div>
                 <div class="hub-settings-volume-row" title="التحكم بمستوى الصوت">
                   <button
@@ -482,6 +555,25 @@
             <button type="button" id="btn-invite-friends" class="btn btn-primary btn-sm hub-invite-btn">
               <span aria-hidden="true">📤</span>
               <span>ادعُ شلتك</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- مبدّل الثيم المضغوط في الواجهة الرئيسية -->
+        <div class="hub-theme-bar" role="region" aria-label="تبديل مظهر تعليلة">
+          <span class="hub-theme-bar-label">🎨 مظهر السهرة</span>
+          <div class="taaleelah-theme-switcher taaleelah-theme-switcher-inline" role="radiogroup" aria-label="اختر مظهر تعليلة">
+            <button type="button" class="theme-choice-btn active" data-theme-choice="original" role="radio" aria-checked="true" aria-pressed="true" title="الثيم الأصلي — كحلي ليلي وذهبي دافئ">
+              <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+              <span class="theme-choice-label">الأصلي</span>
+            </button>
+            <button type="button" class="theme-choice-btn" data-theme-choice="retro" role="radio" aria-checked="false" aria-pressed="false" title="بيكسل أركيد — Retro 8-Bit Arcade">
+              <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
+              <span class="theme-choice-label">أركيد</span>
+            </button>
+            <button type="button" class="theme-choice-btn" data-theme-choice="majlis" role="radio" aria-checked="false" aria-pressed="false" title="مجلس — سهرة شتوية دافئة">
+              <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
+              <span class="theme-choice-label">مجلس</span>
             </button>
           </div>
         </div>
@@ -1256,10 +1348,19 @@
                   <div class="tactical-options-group">
                     <div class="tactical-subrow">
                       <span class="tactical-opt-label">ثيم المظهر العام:</span>
-                      <div class="tactical-pills-row theme-pills-group" role="group" aria-label="اختيار الثيم">
-                        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌙 سهرة تعليلة</button>
-                        <button type="button" class="theme-choice-btn" data-theme-choice="neon-studio" aria-pressed="false">⚡ استوديو النيون</button>
-                        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 الديوان الملكي</button>
+                      <div class="tactical-pills-row theme-pills-group taaleelah-theme-switcher" role="radiogroup" aria-label="اختيار الثيم">
+                        <button type="button" class="theme-choice-btn active" data-theme-choice="original" role="radio" aria-checked="true" aria-pressed="true">
+                          <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+                          <span class="theme-choice-label">الأصلي</span>
+                        </button>
+                        <button type="button" class="theme-choice-btn" data-theme-choice="retro" role="radio" aria-checked="false" aria-pressed="false">
+                          <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
+                          <span class="theme-choice-label">أركيد</span>
+                        </button>
+                        <button type="button" class="theme-choice-btn" data-theme-choice="majlis" role="radio" aria-checked="false" aria-pressed="false">
+                          <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
+                          <span class="theme-choice-label">مجلس</span>
+                        </button>
                       </div>
                     </div>
                     <div class="tactical-subrow tv-scale-setup-row">
@@ -3854,10 +3955,19 @@
     </div>
     <div class="referee-section">
       <span class="referee-section-label">اختر ثيم المظهر (يتزامن مع التلفزيون):</span>
-      <div class="theme-pills-stack" role="group" aria-label="اختيار الثيم السريع">
-        <button type="button" class="theme-choice-btn active" data-theme-choice="dark-glass" aria-pressed="true">🌙 سهرة تعليلة (افتراضي)</button>
-        <button type="button" class="theme-choice-btn" data-theme-choice="neon-studio" aria-pressed="false">⚡ استوديو النيون</button>
-        <button type="button" class="theme-choice-btn" data-theme-choice="royal-gold" aria-pressed="false">👑 الديوان الملكي</button>
+      <div class="theme-pills-stack taaleelah-theme-switcher-stack" role="radiogroup" aria-label="اختيار الثيم السريع">
+        <button type="button" class="theme-choice-btn active" data-theme-choice="original" role="radio" aria-checked="true" aria-pressed="true">
+          <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+          <span class="theme-choice-label">الأصلي (افتراضي)</span>
+        </button>
+        <button type="button" class="theme-choice-btn" data-theme-choice="retro" role="radio" aria-checked="false" aria-pressed="false">
+          <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
+          <span class="theme-choice-label">أركيد (Retro 8-Bit)</span>
+        </button>
+        <button type="button" class="theme-choice-btn" data-theme-choice="majlis" role="radio" aria-checked="false" aria-pressed="false">
+          <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
+          <span class="theme-choice-label">مجلس (سهرة شتوية)</span>
+        </button>
       </div>
     </div>
     <div class="referee-section">
