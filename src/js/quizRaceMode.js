@@ -1609,13 +1609,71 @@
       });
 
       this.body.addEventListener("click", (e) => this._handleClick(e));
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this._persistSession();
+      });
+      window.addEventListener("pagehide", () => {
+        this._persistSession();
+      });
+    }
+
+    _persistSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (!store || typeof store.save !== "function") return;
+      if (!this.isOpenFlag) return;
+      if (this.phase === "setup" || this.phase === "game_over") {
+        if (this.phase === "game_over") store.clear("quiz-race");
+        return;
+      }
+      try {
+        const snapshot = {
+          config: this.config ? JSON.parse(JSON.stringify(this.config)) : {},
+          phase: this.phase,
+          raceId: this.raceId || "",
+          secretDeck: Array.isArray(this._secretDeck) ? JSON.parse(JSON.stringify(this._secretDeck.slice(0, 40))) : [],
+          questionIndex: Math.max(0, Math.floor(Number(this.questionIndex) || 0)),
+          answersMap: this._answersMap ? JSON.parse(JSON.stringify(this._answersMap)) : {},
+          playerStats: this._playerStats ? JSON.parse(JSON.stringify(this._playerStats)) : {},
+          lastRevealData: this.lastRevealData ? JSON.parse(JSON.stringify(this.lastRevealData)) : null,
+          remainingSeconds: Math.max(0, Math.floor(Number(this._remainingSeconds) || 0))
+        };
+        store.save("quiz-race", snapshot);
+      } catch (_err) {}
+    }
+
+    _clearPersistedSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (store && typeof store.clear === "function") {
+        store.clear("quiz-race");
+      }
+    }
+
+    _applyPersistedSession(saved) {
+      if (!saved || typeof saved !== "object" || !saved.phase || saved.phase === "setup" || saved.phase === "game_over") {
+        return false;
+      }
+      if (!Array.isArray(saved.secretDeck) || saved.secretDeck.length === 0) return false;
+      this._clearAllTimers();
+      if (saved.config && typeof saved.config === "object") {
+        this.config = { ...this.config, ...saved.config };
+      }
+      this.phase = saved.phase;
+      this.raceId = String(saved.raceId || this.raceId || "");
+      this._secretDeck = saved.secretDeck;
+      this.questionIndex = Math.max(0, Math.min(this._secretDeck.length - 1, Math.floor(Number(saved.questionIndex) || 0)));
+      this.countdownNumber = 0;
+      this._answersMap = saved.answersMap && typeof saved.answersMap === "object" ? saved.answersMap : {};
+      this._playerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
+      this.lastRevealData = saved.lastRevealData || null;
+      this._remainingSeconds = Math.max(0, Math.floor(Number(saved.remainingSeconds) || Number(this.config.timerSeconds) || 15));
+      return true;
     }
 
     isOpen() {
       return Boolean(this.isOpenFlag);
     }
 
-    open() {
+    open(options = null) {
       if (!this.modal) this.init();
       if (!this.modal) return;
       this.isOpenFlag = true;
@@ -1624,17 +1682,25 @@
       this.modal.classList.add("open");
       this.modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      let resumed = false;
+      if (options && options.resumeState) {
+        resumed = this._applyPersistedSession(options.resumeState);
+      }
       this._render();
+      if (resumed) {
+        this._toast("▶️ تمت متابعة سباق «تحدي الكل» من حيث توقفت!", "success");
+      }
     }
 
     async close() {
+      this.isOpenFlag = false;
       this._clearAllTimers();
       this.setFullDisplayMode(false);
       if (this.room.active) {
         await this.closeWirelessRoom({ silent: true });
       }
       this.phase = "setup";
-      this.isOpenFlag = false;
+      this._clearPersistedSession();
       if (this.modal) {
         this.modal.classList.remove("open");
         this.modal.setAttribute("aria-hidden", "true");
@@ -2498,6 +2564,13 @@
       else if (this.phase === "reveal") this.body.innerHTML = this._renderRevealHtml();
       else if (this.phase === "leaderboard") this.body.innerHTML = this._renderLeaderboardHtml();
       else if (this.phase === "game_over") this.body.innerHTML = this._renderGameOverHtml();
+      if (this.isOpenFlag) {
+        if (this.phase === "game_over") {
+          this._clearPersistedSession();
+        } else if (this.phase !== "setup") {
+          this._persistSession();
+        }
+      }
     }
 
     _renderSetupHtml() {

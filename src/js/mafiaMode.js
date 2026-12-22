@@ -1061,24 +1061,138 @@
           }
         });
       }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this._persistSession();
+      });
+      window.addEventListener("pagehide", () => {
+        this._persistSession();
+      });
+    }
+
+    _persistSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (!store || typeof store.save !== "function") return;
+      if (!this.isOpenFlag) return;
+      if (this.phase === "setup" || this.phase === "game_over") {
+        if (this.phase === "game_over") store.clear("mafia");
+        return;
+      }
+      try {
+        const snapshot = {
+          config: this.config ? JSON.parse(JSON.stringify(this.config)) : {},
+          phase: this.phase,
+          gameId: this.gameId || "",
+          roundNumber: Math.max(0, Math.floor(Number(this.roundNumber) || 0)),
+          players: Array.isArray(this.players) ? JSON.parse(JSON.stringify(this.players)) : [],
+          secretRoles: this._secretRoles ? JSON.parse(JSON.stringify(this._secretRoles)) : {},
+          privateIntel: this._privateIntel ? JSON.parse(JSON.stringify(this._privateIntel)) : {},
+          nightActions: this._nightActions ? JSON.parse(JSON.stringify(this._nightActions)) : {},
+          dayVotes: this._dayVotes ? JSON.parse(JSON.stringify(this._dayVotes)) : {},
+          readyUids: Array.from(this._readyUids || []),
+          lastProtectedUid: this._lastProtectedUid || null,
+          lastGuardedUid: this._lastGuardedUid || null,
+          revealedMayorUid: this._revealedMayorUid || null,
+          silencedUid: this._silencedUid || null,
+          mediumUsedUids: Array.from(this._mediumUsedUids || []),
+          hunterTriggeredUids: Array.from(this._hunterTriggeredUids || []),
+          hunterRevenge: this.hunterRevenge ? JSON.parse(JSON.stringify(this.hunterRevenge)) : null,
+          currentScenario: this.currentScenario ? JSON.parse(JSON.stringify(this.currentScenario)) : null,
+          lastScenarioIds: this._lastScenarioIds ? JSON.parse(JSON.stringify(this._lastScenarioIds)) : {},
+          mayorAnnouncement: this.mayorAnnouncement ? JSON.parse(JSON.stringify(this.mayorAnnouncement)) : null,
+          sessionTimeline: Array.isArray(this._sessionTimeline) ? JSON.parse(JSON.stringify(this._sessionTimeline.slice(-60))) : [],
+          statsCounters: this._statsCounters ? { ...this._statsCounters } : { doctorSaves: 0, detectiveHits: 0, detectiveChecks: 0, nightsPlayed: 0 },
+          recordedSessionId: this._recordedSessionId || "",
+          dawnSummary: this.dawnSummary ? JSON.parse(JSON.stringify(this.dawnSummary)) : null,
+          voteResult: this.voteResult ? JSON.parse(JSON.stringify(this.voteResult)) : null,
+          timer: {
+            status: this.timer && this.timer.status === "running" ? "paused" : (this.timer && this.timer.status) || "idle",
+            totalSeconds: Number(this.timer && this.timer.totalSeconds) || 0,
+            remainingSeconds: Math.max(0, Math.floor(Number(this.timer && this.timer.remainingSeconds) || 0)),
+            endAtMs: null
+          }
+        };
+        store.save("mafia", snapshot);
+      } catch (_err) {}
+    }
+
+    _clearPersistedSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (store && typeof store.clear === "function") {
+        store.clear("mafia");
+      }
+    }
+
+    _applyPersistedSession(saved) {
+      if (!saved || typeof saved !== "object" || !saved.phase || saved.phase === "setup" || saved.phase === "game_over") {
+        return false;
+      }
+      this._stopTimer();
+      if (saved.config && typeof saved.config === "object") {
+        this.config = { ...this.config, ...saved.config };
+      }
+      this.phase = saved.phase;
+      this.gameId = String(saved.gameId || this.gameId || "");
+      this.roundNumber = Math.max(0, Math.floor(Number(saved.roundNumber) || 0));
+      this.players = Array.isArray(saved.players) ? saved.players : [];
+      this._secretRoles = saved.secretRoles && typeof saved.secretRoles === "object" ? saved.secretRoles : {};
+      this._privateIntel = saved.privateIntel && typeof saved.privateIntel === "object" ? saved.privateIntel : {};
+      this._nightActions = saved.nightActions && typeof saved.nightActions === "object" ? saved.nightActions : {};
+      this._dayVotes = saved.dayVotes && typeof saved.dayVotes === "object" ? saved.dayVotes : {};
+      this._readyUids = new Set(Array.isArray(saved.readyUids) ? saved.readyUids : []);
+      this._lastProtectedUid = saved.lastProtectedUid || null;
+      this._lastGuardedUid = saved.lastGuardedUid || null;
+      this._revealedMayorUid = saved.revealedMayorUid || null;
+      this._silencedUid = saved.silencedUid || null;
+      this._mediumUsedUids = new Set(Array.isArray(saved.mediumUsedUids) ? saved.mediumUsedUids : []);
+      this._hunterTriggeredUids = new Set(Array.isArray(saved.hunterTriggeredUids) ? saved.hunterTriggeredUids : []);
+      this.hunterRevenge = saved.hunterRevenge || null;
+      this.currentScenario = saved.currentScenario || null;
+      this._lastScenarioIds = saved.lastScenarioIds && typeof saved.lastScenarioIds === "object" ? saved.lastScenarioIds : {};
+      this.mayorAnnouncement = saved.mayorAnnouncement || null;
+      this._sessionTimeline = Array.isArray(saved.sessionTimeline) ? saved.sessionTimeline : [];
+      this._statsCounters = saved.statsCounters && typeof saved.statsCounters === "object"
+        ? { ...this._statsCounters, ...saved.statsCounters }
+        : this._statsCounters;
+      this._recordedSessionId = String(saved.recordedSessionId || "");
+      this.dawnSummary = saved.dawnSummary || null;
+      this.voteResult = saved.voteResult || null;
+      this.gameOverData = null;
+      if (saved.timer && typeof saved.timer === "object") {
+        this.timer = {
+          status: saved.timer.status === "running" ? "paused" : saved.timer.status || "idle",
+          totalSeconds: Number(saved.timer.totalSeconds) || 0,
+          remainingSeconds: Math.max(0, Math.floor(Number(saved.timer.remainingSeconds) || 0)),
+          endAtMs: null
+        };
+      }
+      return true;
     }
 
     isOpen() {
       return Boolean(this.isOpenFlag);
     }
 
-    open() {
+    open(options = null) {
       if (!this.modal) this.init();
       if (!this.modal) return;
       this.isOpenFlag = true;
       this.modal.classList.add("open");
       this.modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      let resumed = false;
+      if (options && options.resumeState) {
+        resumed = this._applyPersistedSession(options.resumeState);
+      }
       this._render();
       this._syncDisplayAndFirebase();
+      if (resumed) {
+        this._toast("▶️ تمت متابعة لعبة «المافيا» من حيث توقفت!", "success");
+      }
     }
 
     close() {
+      this._clearPersistedSession();
       if (!this.modal) return;
       this._stopTimer();
       this.setCleanTvMode(false);
@@ -2738,6 +2852,13 @@
 
       if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {
         window.TaaleelahTvSync._updateCastTriggerButtons();
+      }
+      if (this.isOpenFlag) {
+        if (this.phase === "game_over") {
+          this._clearPersistedSession();
+        } else if (this.phase !== "setup") {
+          this._persistSession();
+        }
       }
     }
 

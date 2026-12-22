@@ -613,8 +613,44 @@
           undoStack: deepClone(this._undoStack)
         };
 
-        localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify(payload));
-        return true;
+        const isQuotaErr = (err) => {
+          if (!err) return false;
+          const name = String(err.name || "");
+          const msg = String(err.message || "");
+          return (
+            name === "QuotaExceededError" ||
+            name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+            err.code === 22 ||
+            err.code === 1014 ||
+            /quota/i.test(name) ||
+            /quota/i.test(msg)
+          );
+        };
+
+        try {
+          localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify(payload));
+          return true;
+        } catch (firstErr) {
+          if (!isQuotaErr(firstErr)) throw firstErr;
+          // محاولة ثانية مع تقليص مكدّس التراجع إلى آخر 3 خطوات فقط
+          try {
+            const trimmedPayload = {
+              ...payload,
+              undoStack: Array.isArray(payload.undoStack) ? payload.undoStack.slice(-3) : []
+            };
+            localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify(trimmedPayload));
+            return true;
+          } catch (secondErr) {
+            if (!isQuotaErr(secondErr)) throw secondErr;
+            // Fallback أخير بدون undoStack لحفظ المباراة وعدم ضياعها أبداً
+            const minimalPayload = {
+              ...payload,
+              undoStack: []
+            };
+            localStorage.setItem(MATCH_STORAGE_KEY, JSON.stringify(minimalPayload));
+            return true;
+          }
+        }
       } catch (_err) {
         return false;
       }

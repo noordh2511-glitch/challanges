@@ -143,6 +143,7 @@
       window.addEventListener("keydown", this._keyListenerBound);
 
       window.addEventListener("beforeunload", () => {
+        this._persistSession();
         this._stopFastMoneyTimer();
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
           window.SeenJeemAudio.stopFeudBgm();
@@ -151,11 +152,85 @@
           window.SeenJeemFamilyFeudSync.disconnect();
         }
       });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this._persistSession();
+      });
       window.addEventListener("pagehide", () => {
+        this._persistSession();
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.stopFeudBgm === "function") {
           window.SeenJeemAudio.stopFeudBgm();
         }
       });
+    }
+
+    _persistSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (!store || typeof store.save !== "function") return;
+      if (!this.isOpenFlag) return;
+      if (this.phase === "setup" || this.phase === "game_over") {
+        if (this.phase === "game_over") store.clear("family-feud");
+        return;
+      }
+      try {
+        const snapshot = {
+          entryTab: this.entryTab || "local",
+          config: {
+            ...this.config,
+            teamNames: Array.isArray(this.config.teamNames) ? this.config.teamNames.slice(0, 2) : ["الفريق الأول", "الفريق الثاني"]
+          },
+          phase: this.phase,
+          scores: Array.isArray(this.scores) ? this.scores.slice(0, 2).map((n) => Number(n) || 0) : [0, 0],
+          deck: Array.isArray(this.deck) ? JSON.parse(JSON.stringify(this.deck.slice(0, 12))) : [],
+          roundIndex: Math.max(0, Math.floor(Number(this.roundIndex) || 0)),
+          round: this.round ? JSON.parse(JSON.stringify(this.round)) : null,
+          fastMoney: this.fastMoney
+            ? {
+                ...JSON.parse(JSON.stringify(this.fastMoney)),
+                timerRunning: false
+              }
+            : null
+        };
+        store.save("family-feud", snapshot);
+      } catch (_err) {}
+    }
+
+    _clearPersistedSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (store && typeof store.clear === "function") {
+        store.clear("family-feud");
+      }
+    }
+
+    _applyPersistedSession(saved) {
+      if (!saved || typeof saved !== "object") return false;
+      if (!saved.phase || saved.phase === "setup" || saved.phase === "game_over") return false;
+      this._stopFastMoneyTimer();
+      this._clearStrikeTimer();
+      this._clearDuplicateTimer();
+      this._dismissIntro(true);
+      this.entryTab = saved.entryTab || "local";
+      if (saved.config && typeof saved.config === "object") {
+        this.config = {
+          ...this.config,
+          ...saved.config,
+          teamNames:
+            Array.isArray(saved.config.teamNames) && saved.config.teamNames.length >= 2
+              ? saved.config.teamNames.slice(0, 2)
+              : this.config.teamNames
+        };
+      }
+      this.phase = saved.phase;
+      this.scores =
+        Array.isArray(saved.scores) && saved.scores.length >= 2
+          ? [Number(saved.scores[0]) || 0, Number(saved.scores[1]) || 0]
+          : [0, 0];
+      this.deck = Array.isArray(saved.deck) ? saved.deck : [];
+      this.roundIndex = Math.max(0, Math.floor(Number(saved.roundIndex) || 0));
+      this.round = saved.round && typeof saved.round === "object" ? saved.round : null;
+      this.fastMoney = saved.fastMoney && typeof saved.fastMoney === "object" ? { ...saved.fastMoney, timerRunning: false } : null;
+      this._prevRenderedScores = this.scores.slice();
+      this._prevRenderedPot = this.round ? Number(this.round.pot) || 0 : 0;
+      return true;
     }
 
     _updateMuteBtnUI() {
@@ -178,7 +253,7 @@
       return this.isOpenFlag;
     }
 
-    open() {
+    open(options = null) {
       if (!this.modalEl) this.init();
       if (!this.modalEl) return;
       this.isOpenFlag = true;
@@ -191,6 +266,11 @@
       document.body.style.overflow = "";
       this._updateMuteBtnUI();
       this._updateBgmBtnUI();
+
+      let resumed = false;
+      if (options && options.resumeState) {
+        resumed = this._applyPersistedSession(options.resumeState);
+      }
 
       if (window.SeenJeemFamilyFeudBank && typeof window.SeenJeemFamilyFeudBank.ensureCrowdPacksLoaded === "function") {
         if (!window.SeenJeemFamilyFeudBank.areCrowdPacksLoaded()) {
@@ -211,9 +291,13 @@
       }
 
       this._render();
+      if (resumed) {
+        this._toast("▶️ تمت متابعة لعبة «تحدي الجمهور» من حيث توقفت!", "success");
+      }
     }
 
     async close() {
+      this._clearPersistedSession();
       this._hideHostPeek();
       this._dismissIntro(true);
       this._clearMultBanner();
@@ -1809,6 +1893,13 @@
       this._runScoreOdometers();
       if (this._lastScorePop && Date.now() - this._lastScorePop.ts > 900) {
         this._lastScorePop = null;
+      }
+      if (this.isOpenFlag) {
+        if (this.phase === "game_over") {
+          this._clearPersistedSession();
+        } else if (this.phase !== "setup") {
+          this._persistSession();
+        }
       }
     }
 

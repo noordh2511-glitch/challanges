@@ -348,13 +348,108 @@
           }
         });
       }
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this._persistSession();
+      });
+      window.addEventListener("pagehide", () => {
+        this._persistSession();
+      });
+    }
+
+    _persistSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (!store || typeof store.save !== "function") return;
+      if (!this.isOpenFlag) return;
+      if (this.phase !== "playing" && this.phase !== "revealed") {
+        if (this.phase === "summary") store.clear("audio-challenge");
+        return;
+      }
+      try {
+        const safeClips = Array.isArray(this.sessionClips)
+          ? this.sessionClips.slice(0, 60).map((c) => {
+              if (!c || typeof c !== "object") return c;
+              const copy = { ...c };
+              if (copy.isLocalFile && typeof copy.audioUrl === "string" && copy.audioUrl.startsWith("blob:")) {
+                copy.audioUrl = "";
+              }
+              return copy;
+            })
+          : [];
+        const snapshot = {
+          sourceTab: this.sourceTab || "bank",
+          selectedCategoryId: this.selectedCategoryId || "all",
+          avoidPlayed: Boolean(this.avoidPlayed),
+          freePlay: Boolean(this.freePlay),
+          teamCount: Number(this.teamCount) || 2,
+          roundsOption: this.roundsOption,
+          playbackMode: this.playbackMode || "progressive",
+          standardPointRule: this.standardPointRule || "fixed-100",
+          voiceTimerSeconds: Number(this.voiceTimerSeconds) || 45,
+          phase: this.phase,
+          sessionTeams: Array.isArray(this.sessionTeams) ? JSON.parse(JSON.stringify(this.sessionTeams)) : [],
+          sessionClips: safeClips,
+          currentIndex: Math.max(0, Math.floor(Number(this.currentIndex) || 0)),
+          activeTeamIdx: Math.max(0, Math.floor(Number(this.activeTeamIdx) || 0)),
+          progressiveStage: Math.max(0, Math.floor(Number(this.progressiveStage) || 0)),
+          hostPreviewAnswer: Boolean(this.hostPreviewAnswer),
+          secretPerformerRevealed: Boolean(this.secretPerformerRevealed),
+          teamHintRevealed: Boolean(this.teamHintRevealed),
+          voiceTimerRemaining: Math.max(0, Math.floor(Number(this.voiceTimerRemaining) || 0)),
+          roundAwardedTeamIdx: this.roundAwardedTeamIdx !== undefined ? this.roundAwardedTeamIdx : null,
+          roundAwardedPoints: Number(this.roundAwardedPoints) || 0,
+          roundHistory: Array.isArray(this.roundHistory) ? JSON.parse(JSON.stringify(this.roundHistory.slice(-40))) : [],
+          undoStack: Array.isArray(this.undoStack) ? JSON.parse(JSON.stringify(this.undoStack.slice(-10))) : []
+        };
+        store.save("audio-challenge", snapshot);
+      } catch (_err) {}
+    }
+
+    _clearPersistedSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (store && typeof store.clear === "function") {
+        store.clear("audio-challenge");
+      }
+    }
+
+    _applyPersistedSession(saved) {
+      if (!saved || typeof saved !== "object" || (saved.phase !== "playing" && saved.phase !== "revealed")) {
+        return false;
+      }
+      if (!Array.isArray(saved.sessionClips) || saved.sessionClips.length === 0) return false;
+      this.stopPlayback();
+      this._stopVoiceTimer();
+      this.sourceTab = saved.sourceTab || "bank";
+      this.selectedCategoryId = saved.selectedCategoryId || "all";
+      this.avoidPlayed = saved.avoidPlayed !== false;
+      this.freePlay = Boolean(saved.freePlay);
+      this.teamCount = Number(saved.teamCount) || 2;
+      this.roundsOption = saved.roundsOption || 10;
+      this.playbackMode = saved.playbackMode || "progressive";
+      this.standardPointRule = saved.standardPointRule || "fixed-100";
+      this.voiceTimerSeconds = Number(saved.voiceTimerSeconds) || 45;
+      this.phase = saved.phase;
+      this.sessionTeams = Array.isArray(saved.sessionTeams) ? saved.sessionTeams : [];
+      this.sessionClips = saved.sessionClips;
+      this.currentIndex = Math.max(0, Math.min(this.sessionClips.length - 1, Math.floor(Number(saved.currentIndex) || 0)));
+      this.activeTeamIdx = Math.max(0, Math.floor(Number(saved.activeTeamIdx) || 0));
+      this.progressiveStage = Math.max(0, Math.floor(Number(saved.progressiveStage) || 0));
+      this.hostPreviewAnswer = Boolean(saved.hostPreviewAnswer);
+      this.secretPerformerRevealed = Boolean(saved.secretPerformerRevealed);
+      this.teamHintRevealed = Boolean(saved.teamHintRevealed);
+      this.voiceTimerRemaining = Math.max(0, Math.floor(Number(saved.voiceTimerRemaining) || this.voiceTimerSeconds));
+      this.voiceTimerRunning = false;
+      this.roundAwardedTeamIdx = saved.roundAwardedTeamIdx !== undefined ? saved.roundAwardedTeamIdx : null;
+      this.roundAwardedPoints = Number(saved.roundAwardedPoints) || 0;
+      this.roundHistory = Array.isArray(saved.roundHistory) ? saved.roundHistory : [];
+      this.undoStack = Array.isArray(saved.undoStack) ? saved.undoStack : [];
+      return true;
     }
 
     isOpen() {
       return Boolean(this.isOpenFlag);
     }
 
-    open() {
+    open(options = null) {
       if (!this.modal) this.init();
       if (!this.modal) return;
       this.isOpenFlag = true;
@@ -364,11 +459,21 @@
       this.modal.classList.add("open");
       this.modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      let resumed = false;
+      if (options && options.resumeState) {
+        resumed = this._applyPersistedSession(options.resumeState);
+      }
       this._render();
+      if (resumed) {
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.showToast === "function") {
+          window.SeenJeemHostBridge.showToast("▶️ تمت متابعة «تحدي الصوت» من حيث توقفت!", "success");
+        }
+      }
     }
 
     close() {
       if (!this.modal) return;
+      this.isOpenFlag = false;
       this.stopPlayback();
       this._stopVoiceTimer();
       this.setFullDisplayMode(false);
@@ -376,7 +481,7 @@
       this.revokeAllLocalObjectUrls();
       this.phase = "setup";
       this.qrDrawerVisible = false;
-      this.isOpenFlag = false;
+      this._clearPersistedSession();
       this.modal.classList.remove("open");
       this.modal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
@@ -1889,6 +1994,13 @@
       if (this.phase === "setup") this.body.innerHTML = this._renderSetupHtml();
       else if (this.phase === "playing" || this.phase === "revealed") this.body.innerHTML = this._renderRoundHtml();
       else if (this.phase === "summary") this.body.innerHTML = this._renderSummaryHtml();
+      if (this.isOpenFlag) {
+        if (this.phase === "summary") {
+          this._clearPersistedSession();
+        } else if (this.phase === "playing" || this.phase === "revealed") {
+          this._persistSession();
+        }
+      }
     }
 
     _renderSetupHtml() {

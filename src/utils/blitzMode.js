@@ -215,11 +215,70 @@
     };
   }
 
+  function saveSession(session) {
+    const store = window.TaaleelahSessionPersistence;
+    if (!store || typeof store.save !== "function") return false;
+    if (!session || typeof session !== "object" || session.phase === "finished" || session.phase === "setup") {
+      store.clear("blitz");
+      return false;
+    }
+    const rawDeck = Array.isArray(session.deck) ? session.deck : [];
+    const cursor = Math.max(0, Math.min(rawDeck.length, Math.floor(Number(session.deckCursor) || 0)));
+    const remainingDeck = rawDeck.slice(cursor, cursor + 60);
+    const snapshot = {
+      matchId: session.matchId || `blitz_${Date.now().toString(36)}`,
+      phase: session.phase || "ready",
+      durationSeconds: Number(session.durationSeconds) || 60,
+      roundsPerTeam: Number(session.roundsPerTeam) || 1,
+      totalTurns: Number(session.totalTurns) || 1,
+      currentTurnNumber: Math.max(0, Math.floor(Number(session.currentTurnNumber) || 0)),
+      activeTeamIdx: Math.max(0, Math.floor(Number(session.activeTeamIdx) || 0)),
+      currentRoundForTeam: Math.max(1, Math.floor(Number(session.currentRoundForTeam) || 1)),
+      teams: Array.isArray(session.teams) ? session.teams.map((t) => ({ ...t })) : [],
+      deck: remainingDeck,
+      deckCursor: 0,
+      currentQuestion: session.currentQuestion ? { ...session.currentQuestion } : null,
+      timerRemaining: Math.max(0, Math.floor(Number(session.timerRemaining) || 0)),
+      timerRunning: false,
+      timerStatus: session.phase === "playing" ? "paused" : "idle",
+      currentStreak: Math.max(0, Math.floor(Number(session.currentStreak) || 0)),
+      answerRevealed: Boolean(session.answerRevealed),
+      lastFeedback: session.lastFeedback ? { ...session.lastFeedback } : null,
+      turnLog: Array.isArray(session.turnLog) ? session.turnLog.slice(-40) : [],
+      allTurnsLog: Array.isArray(session.allTurnsLog) ? session.allTurnsLog.slice(-12) : []
+    };
+    return store.save("blitz", snapshot);
+  }
+
+  function loadSession() {
+    const store = window.TaaleelahSessionPersistence;
+    if (!store || typeof store.load !== "function") return null;
+    const saved = store.load("blitz");
+    if (!saved || !Array.isArray(saved.teams) || saved.teams.length === 0) return null;
+    if (saved.phase === "finished" || saved.phase === "setup") return null;
+    return {
+      ...saved,
+      timerRunning: false,
+      timerStatus: saved.phase === "playing" ? "paused" : "idle",
+      timerEndAtMs: null
+    };
+  }
+
+  function clearSession() {
+    const store = window.TaaleelahSessionPersistence;
+    if (store && typeof store.clear === "function") {
+      store.clear("blitz");
+    }
+  }
+
   window.SeenJeemBlitzMode = {
     POINTS_PER_CORRECT,
     buildDeck,
     createSession,
     drawNextQuestion,
-    buildSanitizedDisplayPayload
+    buildSanitizedDisplayPayload,
+    saveSession,
+    loadSession,
+    clearSession
   };
 })();

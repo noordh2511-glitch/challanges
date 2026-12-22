@@ -183,21 +183,105 @@
       window.addEventListener("mouseup", endHold);
       window.addEventListener("touchend", endHold);
       window.addEventListener("blur", endHold);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this._persistSession();
+      });
+      window.addEventListener("pagehide", () => {
+        this._persistSession();
+      });
+    }
+
+    _persistSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (!store || typeof store.save !== "function") return;
+      if (!this.isOpenFlag) return;
+      if (this.phase === "setup") {
+        store.clear("bara-salfa");
+        return;
+      }
+      try {
+        const snapshot = {
+          playMode: this.playMode || "local",
+          gameVariant: this.gameVariant || "classic",
+          selectedCategoryId: this.selectedCategoryId || "random",
+          outsiderMode: this.outsiderMode || "1",
+          outsiderCount: Number(this.outsiderCount) || 1,
+          outsidersKnowEachOther: Boolean(this.outsidersKnowEachOther),
+          surpriseRoundEnabled: Boolean(this.surpriseRoundEnabled),
+          discussionSeconds: Number(this.discussionSeconds) || 120,
+          localNames: Array.isArray(this.localNames) ? this.localNames.slice(0, MAX_PLAYERS) : [],
+          scoresById: this.scoresById ? JSON.parse(JSON.stringify(this.scoresById)) : {},
+          sessionStatsById: this.sessionStatsById ? JSON.parse(JSON.stringify(this.sessionStatsById)) : {},
+          sessionId: this.sessionId || `bs_sess_${Date.now().toString(36)}`,
+          players: Array.isArray(this.players) ? JSON.parse(JSON.stringify(this.players)) : [],
+          phase: this.phase,
+          roundNumber: Math.max(0, Math.floor(Number(this.roundNumber) || 0)),
+          lastSecretWord: String(this.lastSecretWord || ""),
+          round: this.round ? JSON.parse(JSON.stringify(this.round)) : null,
+          timerRemaining: Math.max(0, Math.floor(Number(this.timerRemaining) || 0)),
+          timerStatus: this.timerStatus === "running" ? "paused" : this.timerStatus || "idle"
+        };
+        store.save("bara-salfa", snapshot);
+      } catch (_err) {}
+    }
+
+    _clearPersistedSession() {
+      const store = window.TaaleelahSessionPersistence;
+      if (store && typeof store.clear === "function") {
+        store.clear("bara-salfa");
+      }
+    }
+
+    _applyPersistedSession(saved) {
+      if (!saved || typeof saved !== "object" || !saved.phase || saved.phase === "setup") return false;
+      this._stopDiscussionTimer();
+      this._setHoldReveal(false);
+      this.playMode = saved.playMode === "wireless" ? "local" : saved.playMode || "local";
+      this.gameVariant = saved.gameVariant || "classic";
+      this.selectedCategoryId = saved.selectedCategoryId || "random";
+      this.outsiderMode = saved.outsiderMode || "1";
+      this.outsiderCount = Number(saved.outsiderCount) || 1;
+      this.outsidersKnowEachOther = Boolean(saved.outsidersKnowEachOther);
+      this.surpriseRoundEnabled = Boolean(saved.surpriseRoundEnabled);
+      this.discussionSeconds = Number(saved.discussionSeconds) || 120;
+      if (Array.isArray(saved.localNames) && saved.localNames.length >= MIN_PLAYERS) {
+        this.localNames = saved.localNames.slice(0, MAX_PLAYERS);
+      }
+      this.scoresById = saved.scoresById && typeof saved.scoresById === "object" ? saved.scoresById : {};
+      this.sessionStatsById = saved.sessionStatsById && typeof saved.sessionStatsById === "object" ? saved.sessionStatsById : {};
+      this.sessionId = saved.sessionId || this.sessionId;
+      this.players = Array.isArray(saved.players) ? saved.players : [];
+      this.phase = saved.phase;
+      this.roundNumber = Math.max(0, Math.floor(Number(saved.roundNumber) || 0));
+      this.lastSecretWord = String(saved.lastSecretWord || "");
+      this.round = saved.round && typeof saved.round === "object" ? saved.round : null;
+      this.timerRemaining = Math.max(0, Math.floor(Number(saved.timerRemaining) || 0));
+      this.timerRunning = false;
+      this.timerStatus = saved.timerStatus === "running" ? "paused" : saved.timerStatus || "idle";
+      this.timerEndAtMs = null;
+      return true;
     }
 
     isOpen() {
       return this.isOpenFlag;
     }
 
-    open() {
+    open(options = null) {
       if (!this.modalEl) this.init();
       if (!this.modalEl) return;
       this.isOpenFlag = true;
       this.modalEl.classList.add("open");
       this.modalEl.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      let resumed = false;
+      if (options && options.resumeState) {
+        resumed = this._applyPersistedSession(options.resumeState);
+      }
       this._render();
       this._syncTV();
+      if (resumed) {
+        this._toast("▶️ تمت متابعة لعبة «برا السالفة» من حيث توقفت!", "success");
+      }
     }
 
     requestClose() {
@@ -210,10 +294,11 @@
     }
 
     close() {
+      this.isOpenFlag = false;
       this._stopDiscussionTimer();
       this._setHoldReveal(false);
       this.toggleCleanTvMode(false);
-      this.isOpenFlag = false;
+      this._clearPersistedSession();
       if (this.modalEl) {
         this.modalEl.classList.remove("open");
         this.modalEl.setAttribute("aria-hidden", "true");
@@ -1276,6 +1361,13 @@
       } else if (this.phase === "round_results") {
         this.bodyEl.innerHTML = this._renderResultsHtml();
         this._bindResultsEvents();
+      }
+      if (this.isOpenFlag) {
+        if (this.phase === "setup") {
+          this._clearPersistedSession();
+        } else {
+          this._persistSession();
+        }
       }
     }
 

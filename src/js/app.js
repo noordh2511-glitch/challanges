@@ -1813,6 +1813,7 @@
       }
     }
     state.setupSettings = matchStore.saveSettings(merged);
+    saveSeenJeemSetupDraft();
     renderTacticalSetupPanel();
   }
 
@@ -1821,6 +1822,7 @@
     state.preferredDoubleCount = defaults.doubleCount;
     state.preferredSwapCount = defaults.swapCount;
     state.setupSettings = matchStore.saveSettings(defaults);
+    saveSeenJeemSetupDraft();
     renderTacticalSetupPanel();
     showToast("تمت استعادة الإعدادات التكتيكية المتوازنة ⚡", "info");
   }
@@ -1877,6 +1879,7 @@
       renderStep3ReviewSummary();
     }
 
+    saveSeenJeemSetupDraft();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1893,6 +1896,7 @@
       if (state.selectedCategoryIds.length > 4) {
         state.selectedCategoryIds = state.selectedCategoryIds.slice(0, 4);
       }
+      saveSeenJeemSetupDraft();
       renderSetupScreen();
       showToast("⚡ تم اختيار وضع «جولة سريعة» (4 فئات)", "info");
     } else if (presetMode === "surprise-6") {
@@ -1908,12 +1912,15 @@
       } else {
         selectBalancedCategories();
       }
+      state._sjDraftPendingCategoryIds = null;
+      saveSeenJeemSetupDraft();
       renderSetupScreen();
       if (window.SeenJeemAudio) window.SeenJeemAudio.playTileOpen();
       showToast("🎲 تم اختيار 6 فئات مفاجئة متنوعة تلقائياً — خصّص فرقك الآن!", "success");
       setSetupWizardStep(2);
     } else {
       state.requiredCategories = 6;
+      saveSeenJeemSetupDraft();
       renderSetupScreen();
       showToast("🔥 تم اختيار الوضع «الكلاسيكي» (6 فئات)", "info");
     }
@@ -1934,6 +1941,8 @@
         hasMinQuestionsFn: hasMinimumBoardQuestions
       });
       state.selectedCategoryIds = res.selectedIds;
+      state._sjDraftPendingCategoryIds = null;
+      saveSeenJeemSetupDraft();
       renderSetupScreen();
       if (window.SeenJeemAudio) window.SeenJeemAudio.playTileOpen();
       showToast(
@@ -2537,12 +2546,18 @@
         showToast(`✅ اكتمل اختيار ${reqCount} فئات! اضغط «التالي: إعداد الفرق» للمتابعة.`, "success");
       }
     }
+    state._sjDraftPendingCategoryIds = null;
+    saveSeenJeemSetupDraft();
     renderSetupScreen();
   }
 
   function clearAllSelectedCategories() {
-    if (state.selectedCategoryIds.length === 0) return;
+    if (state.selectedCategoryIds.length === 0) {
+      clearSeenJeemSetupDraft();
+      return;
+    }
     state.selectedCategoryIds = [];
+    clearSeenJeemSetupDraft();
     renderSetupScreen();
     showToast("تم مسح جميع الفئات المختارة", "info");
   }
@@ -2592,6 +2607,8 @@
     }
 
     state.selectedCategoryIds = picked.map((c) => c.id);
+    state._sjDraftPendingCategoryIds = null;
+    saveSeenJeemSetupDraft();
     renderSetupScreen();
 
     if (scopedToGroup) {
@@ -2700,9 +2717,11 @@
     }
 
     state.selectedCategoryIds = picked.map((c) => c.id);
+    state._sjDraftPendingCategoryIds = null;
     if (state.activeCategoryGroup !== "all") {
       state.activeCategoryGroup = "all";
     }
+    saveSeenJeemSetupDraft();
     renderSetupScreen();
 
     if (window.SeenJeemAudio) {
@@ -3707,9 +3726,14 @@
     state.mergeDuplicates = merged.crossSourceDuplicates;
 
     const catByIdMap = new Map(state.allCategories.map((c) => [c.id, c]));
+    const sourceSelected =
+      Array.isArray(state._sjDraftPendingCategoryIds) && state._sjDraftPendingCategoryIds.length > 0
+        ? state._sjDraftPendingCategoryIds
+        : state.selectedCategoryIds;
     const remappedSelected = [];
     const seenSelected = new Set();
-    state.selectedCategoryIds.forEach((rawId) => {
+    let unresolvedDraftCount = 0;
+    sourceSelected.forEach((rawId) => {
       let mappedId = merged.idRedirect.get(rawId) ?? rawId;
       const mappedCat = catByIdMap.get(mappedId);
       if (mappedCat && mappedCat._hiddenInPlayerUI === true && catByIdMap.has(CLASSIC_VISUAL_MIX_ID)) {
@@ -3718,9 +3742,14 @@
       if (catByIdMap.has(mappedId) && !seenSelected.has(mappedId)) {
         seenSelected.add(mappedId);
         remappedSelected.push(mappedId);
+      } else if (Array.isArray(state._sjDraftPendingCategoryIds)) {
+        unresolvedDraftCount++;
       }
     });
     state.selectedCategoryIds = remappedSelected;
+    if (Array.isArray(state._sjDraftPendingCategoryIds) && unresolvedDraftCount === 0) {
+      state._sjDraftPendingCategoryIds = null;
+    }
 
     // إشعار استوديو الأسئلة الذكي فوراً عند تحديث البنك الموحّد (شيت / بنك محلي / Firebase)
     if (
@@ -3894,11 +3923,179 @@
     document.body.classList.toggle("is-in-game-mode", gameActive || anyPlayModalOpen);
   }
 
+  const SJ_SETUP_DRAFT_KEY = "taaleelah_sj_setup_draft_v1";
+  const SJ_SETUP_DRAFT_TTL_MS = 6 * 60 * 60 * 1000; // 6 ساعات
+
+  function sjDraftSafeGet(key) {
+    try {
+      if (window.AlMaidanSafari && typeof window.AlMaidanSafari.safeStorageGet === "function") {
+        return window.AlMaidanSafari.safeStorageGet("local", key, null);
+      }
+    } catch (_e) {}
+    try {
+      return localStorage.getItem(key);
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function sjDraftSafeSet(key, val) {
+    try {
+      if (window.AlMaidanSafari && typeof window.AlMaidanSafari.safeStorageSet === "function") {
+        return Boolean(window.AlMaidanSafari.safeStorageSet("local", key, val));
+      }
+    } catch (_e) {}
+    try {
+      localStorage.setItem(key, String(val));
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function sjDraftSafeRemove(key) {
+    try {
+      if (window.AlMaidanSafari && typeof window.AlMaidanSafari.safeStorageRemove === "function") {
+        return Boolean(window.AlMaidanSafari.safeStorageRemove("local", key));
+      }
+    } catch (_e) {}
+    try {
+      localStorage.removeItem(key);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function loadSeenJeemSetupDraft() {
+    try {
+      const raw = sjDraftSafeGet(SJ_SETUP_DRAFT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      const now = Date.now();
+      const savedAt = Number(parsed.savedAt) || 0;
+      const expiresAt = Number(parsed.expiresAt) || (savedAt ? savedAt + SJ_SETUP_DRAFT_TTL_MS : 0);
+      if (expiresAt > 0 && now > expiresAt) {
+        sjDraftSafeRemove(SJ_SETUP_DRAFT_KEY);
+        return null;
+      }
+      if (savedAt > 0 && now - savedAt > SJ_SETUP_DRAFT_TTL_MS) {
+        sjDraftSafeRemove(SJ_SETUP_DRAFT_KEY);
+        return null;
+      }
+      return parsed;
+    } catch (_err) {
+      sjDraftSafeRemove(SJ_SETUP_DRAFT_KEY);
+      return null;
+    }
+  }
+
+  function saveSeenJeemSetupDraft({ forceInSetup = null } = {}) {
+    try {
+      const sjEl = document.getElementById("seen-jeem-setup-view");
+      const inSetup = typeof forceInSetup === "boolean" ? forceInSetup : Boolean(sjEl && !sjEl.hidden);
+      const nameInputs = [dom.team1Input, dom.team2Input, dom.team3Input, dom.team4Input];
+      const teamNames = nameInputs.map((inp) => (inp && typeof inp.value === "string" ? inp.value.trim().slice(0, 40) : ""));
+      const teamCount = Math.min(4, Math.max(2, Number(state.setupSettings && state.setupSettings.teamCount) || 2));
+      const selectedCategoryIds = Array.isArray(state.selectedCategoryIds) ? state.selectedCategoryIds.slice() : [];
+      const hasCustomNames = teamNames.some((n) => Boolean(n));
+      const step = Number(state.setupWizardStep) || 1;
+
+      if (selectedCategoryIds.length === 0 && !hasCustomNames && step <= 1 && teamCount === 2 && !inSetup) {
+        return false;
+      }
+
+      const now = Date.now();
+      const payload = {
+        schemaVersion: 1,
+        selectedCategoryIds,
+        teamNames,
+        teamCount,
+        setupSettings: matchStore.sanitizeSettings(state.setupSettings),
+        setupWizardStep: step,
+        requiredCategories: Number(state.requiredCategories) || 6,
+        setupPresetMode: state.setupPresetMode || "classic-6",
+        wasInSetupView: inSetup,
+        savedAt: now,
+        expiresAt: now + SJ_SETUP_DRAFT_TTL_MS
+      };
+      return sjDraftSafeSet(SJ_SETUP_DRAFT_KEY, JSON.stringify(payload));
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function clearSeenJeemSetupDraft() {
+    state._sjDraftPendingCategoryIds = null;
+    sjDraftSafeRemove(SJ_SETUP_DRAFT_KEY);
+  }
+
+  function restoreSeenJeemSetupDraft({ openViewIfWasInSetup = false } = {}) {
+    const draft = loadSeenJeemSetupDraft();
+    if (!draft) return false;
+
+    const draftSettings = matchStore.sanitizeSettings({
+      ...(draft.setupSettings || {}),
+      ...(draft.teamCount ? { teamCount: draft.teamCount } : {})
+    });
+    state.setupSettings = matchStore.saveSettings(draftSettings);
+
+    if (Number(draft.requiredCategories) === 4 || Number(draft.requiredCategories) === 6) {
+      state.requiredCategories = Number(draft.requiredCategories);
+    }
+    if (typeof draft.setupPresetMode === "string" && draft.setupPresetMode) {
+      state.setupPresetMode = draft.setupPresetMode;
+    }
+
+    const nameInputs = [dom.team1Input, dom.team2Input, dom.team3Input, dom.team4Input];
+    if (Array.isArray(draft.teamNames)) {
+      draft.teamNames.forEach((name, idx) => {
+        if (nameInputs[idx] && typeof name === "string" && name.trim()) {
+          nameInputs[idx].value = name.trim().slice(0, 40);
+        }
+      });
+    }
+
+    const rawCatIds = Array.isArray(draft.selectedCategoryIds)
+      ? draft.selectedCategoryIds.filter((id) => typeof id === "string" && id.trim())
+      : [];
+    if (rawCatIds.length > 0) {
+      state._sjDraftPendingCategoryIds = rawCatIds.slice();
+      const catById = new Map((state.allCategories || []).map((c) => [c.id, c]));
+      const known = rawCatIds.filter((id) => catById.has(id));
+      state.selectedCategoryIds = known.length > 0 ? known : rawCatIds.slice();
+    }
+
+    const reqCount = getTargetCategoriesCount();
+    const targetStep = Number(draft.setupWizardStep) || 1;
+    if (targetStep === 3 && state.selectedCategoryIds.length === reqCount) {
+      state.setupWizardStep = 3;
+    } else if (targetStep >= 2) {
+      state.setupWizardStep = 2;
+    } else {
+      state.setupWizardStep = 1;
+    }
+
+    const hasMeaningfulDraft =
+      rawCatIds.length > 0 ||
+      state.setupWizardStep > 1 ||
+      (Array.isArray(draft.teamNames) && draft.teamNames.some((n) => typeof n === "string" && n.trim()));
+
+    if (openViewIfWasInSetup && draft.wasInSetupView && hasMeaningfulDraft) {
+      showSeenJeemSetup({ skipDraftRestore: true });
+    }
+    return hasMeaningfulDraft;
+  }
+
   function showGameHub() {
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
     const htp = document.getElementById("how-to-play-view");
     const dock = document.getElementById("setup-action-dock");
+    if (sj && !sj.hidden) {
+      saveSeenJeemSetupDraft({ forceInSetup: false });
+    }
     if (hub) hub.hidden = false;
     if (sj) sj.hidden = true;
     if (htp) htp.hidden = true;
@@ -3911,10 +4108,13 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function showSeenJeemSetup() {
+  function showSeenJeemSetup(options = null) {
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
     const htp = document.getElementById("how-to-play-view");
+    if (!(options && options.skipDraftRestore)) {
+      restoreSeenJeemSetupDraft({ openViewIfWasInSetup: false });
+    }
     if (hub) hub.hidden = true;
     if (sj) sj.hidden = false;
     if (htp) htp.hidden = true;
@@ -5567,9 +5767,88 @@
     showToast(`↶ تم التراجع: ${snapshot.label}`, "info");
   }
 
+  let _deferredResumePromptFn = null;
+  let _deferredResumeObserver = null;
+
+  function isBlockingStartupOverlayVisible() {
+    try {
+      const gate = document.getElementById("auth-gate-screen");
+      if (gate && !gate.hidden && gate.getAttribute("data-state") !== "bypassed") {
+        const cs = window.getComputedStyle(gate);
+        if (cs && cs.display !== "none" && cs.visibility !== "hidden") return true;
+      }
+      const splash = document.getElementById("almaidan-intro-splash");
+      if (splash && !splash.hidden && splash.parentNode) {
+        const cs = window.getComputedStyle(splash);
+        if (cs && cs.display !== "none" && cs.visibility !== "hidden") return true;
+      }
+    } catch (_err) {}
+    return false;
+  }
+
+  function flushDeferredResumePromptIfReady() {
+    if (typeof _deferredResumePromptFn !== "function") return;
+    if (isBlockingStartupOverlayVisible()) return;
+    const fn = _deferredResumePromptFn;
+    _deferredResumePromptFn = null;
+    if (_deferredResumeObserver) {
+      try {
+        _deferredResumeObserver.disconnect();
+      } catch (_e) {}
+      _deferredResumeObserver = null;
+    }
+    try {
+      fn();
+    } catch (_err) {}
+  }
+
+  function scheduleResumePromptSafely(openFn) {
+    if (typeof openFn !== "function") return;
+    if (!isBlockingStartupOverlayVisible()) {
+      openFn();
+      return;
+    }
+    _deferredResumePromptFn = openFn;
+    try {
+      if (_deferredResumeObserver) _deferredResumeObserver.disconnect();
+      if (typeof MutationObserver === "function") {
+        _deferredResumeObserver = new MutationObserver(() => {
+          flushDeferredResumePromptIfReady();
+        });
+        const gate = document.getElementById("auth-gate-screen");
+        const splash = document.getElementById("almaidan-intro-splash");
+        if (gate) _deferredResumeObserver.observe(gate, { attributes: true, attributeFilter: ["hidden", "data-state", "style", "class"] });
+        if (splash) _deferredResumeObserver.observe(splash, { attributes: true, attributeFilter: ["hidden", "style", "class"] });
+      }
+    } catch (_err) {}
+    setTimeout(flushDeferredResumePromptIfReady, 600);
+    setTimeout(flushDeferredResumePromptIfReady, 1800);
+  }
+
+  function setResumeModalChrome({ badgeText, titleText, descText, primaryLabel, secondaryLabel }) {
+    if (!dom.resumeMatchModal) return;
+    const badgeEl = dom.resumeMatchModal.querySelector(".resume-modal-badge");
+    const titleEl = document.getElementById("resume-modal-title");
+    const descEl = dom.resumeMatchModal.querySelector(".resume-modal-desc");
+    if (badgeEl && badgeText) badgeEl.textContent = badgeText;
+    if (titleEl && titleText) titleEl.textContent = titleText;
+    if (descEl && descText) descEl.textContent = descText;
+    if (dom.btnResumeSavedMatch && primaryLabel) dom.btnResumeSavedMatch.textContent = primaryLabel;
+    if (dom.btnDiscardSavedMatch && secondaryLabel) dom.btnDiscardSavedMatch.textContent = secondaryLabel;
+  }
+
   function openResumeMatchPrompt(savedMatch) {
     if (!savedMatch || !dom.resumeMatchModal) return;
     state.pendingSavedMatch = savedMatch;
+    state.pendingModeSession = null;
+
+    setResumeModalChrome({
+      badgeText: "💾 حفظ تلقائي للمباراة",
+      titleText: "توجد مباراة سابقة غير مكتملة!",
+      descText: "عثرنا على جولة جارية محفوظة تلقائياً. هل تود متابعتها من حيث توقفت أم بدء مباراة جديدة؟",
+      primaryLabel: "▶️ متابعة المباراة السابقة",
+      secondaryLabel: "🆕 بدء مباراة جديدة"
+    });
 
     const turnTeam = savedMatch.teams[savedMatch.activeTurn] || savedMatch.teams[0];
 
@@ -5603,7 +5882,158 @@
     openModal(dom.resumeMatchModal);
   }
 
+  function buildModeSessionSummaryHtml(sessionEnv) {
+    const st = (sessionEnv && sessionEnv.state) || {};
+    const mk = sessionEnv.modeKey;
+    const savedAtStr = formatTimestampArabic(sessionEnv.savedAt || Date.now());
+    let pillsHtml = "";
+    let metaParts = [];
+
+    if (mk === "family-feud") {
+      const names = (st.config && Array.isArray(st.config.teamNames) ? st.config.teamNames : ["الفريق الأول", "الفريق الثاني"]);
+      const scores = Array.isArray(st.scores) ? st.scores : [0, 0];
+      pillsHtml = `
+        <div class="resume-teams-row" data-team-count="2">
+          <div class="resume-team-pill team-1">
+            <div class="resume-team-name">${escapeHtml(names[0] || "الفريق الأول")}</div>
+            <div class="resume-team-score">${Number(scores[0]) || 0}</div>
+          </div>
+          <div class="resume-vs">VS</div>
+          <div class="resume-team-pill team-2">
+            <div class="resume-team-name">${escapeHtml(names[1] || "الفريق الثاني")}</div>
+            <div class="resume-team-score">${Number(scores[1]) || 0}</div>
+          </div>
+        </div>`;
+      const roundNo = (Number(st.roundIndex) || 0) + 1;
+      const totalRounds = Number((st.config && st.config.totalRounds) || (Array.isArray(st.deck) ? st.deck.length : 4)) || 4;
+      metaParts.push(`<span>الجولة: <strong>${roundNo} / ${totalRounds}</strong></span>`);
+    } else if (mk === "bara-salfa") {
+      const playersCount = Array.isArray(st.players) ? st.players.length : 0;
+      const catName = (st.round && st.round.categoryName) || "";
+      metaParts.push(`<span>اللاعبون: <strong>${playersCount}</strong></span>`);
+      if (st.roundNumber) metaParts.push(`<span>الجولة: <strong>${st.roundNumber}</strong></span>`);
+      if (catName) metaParts.push(`<span>الفئة: <strong>${escapeHtml(catName)}</strong></span>`);
+    } else if (mk === "mafia") {
+      const players = Array.isArray(st.players) ? st.players : [];
+      const aliveCount = players.filter((p) => p && p.alive !== false).length;
+      const phaseLabels = {
+        role_reveal: "كشف الأدوار",
+        night: "الليل",
+        hunter_revenge: "طلقة الصياد",
+        dawn_report: "تقرير الفجر",
+        day_discussion: "نقاش النهار",
+        day_voting: "التصويت",
+        vote_result: "نتيجة التصويت"
+      };
+      metaParts.push(`<span>الأحياء: <strong>${aliveCount} / ${players.length}</strong></span>`);
+      if (st.roundNumber) metaParts.push(`<span>الجولة: <strong>${st.roundNumber}</strong></span>`);
+      if (phaseLabels[st.phase]) metaParts.push(`<span>المرحلة: <strong>${phaseLabels[st.phase]}</strong></span>`);
+    } else if (mk === "audio-challenge" || mk === "blitz" || mk === "charades") {
+      const teams = Array.isArray(st.sessionTeams) ? st.sessionTeams : Array.isArray(st.teams) ? st.teams : [];
+      if (teams.length > 0) {
+        pillsHtml = `
+          <div class="resume-teams-row" data-team-count="${teams.length}">
+            ${teams
+              .slice(0, 4)
+              .map(
+                (t, idx) => `
+              <div class="resume-team-pill team-${idx + 1}">
+                <div class="resume-team-name">${escapeHtml(t.name || `الفريق ${idx + 1}`)}</div>
+                <div class="resume-team-score">${Number(t.score) || 0}</div>
+              </div>
+              ${idx < teams.length - 1 && teams.length === 2 ? `<div class="resume-vs">VS</div>` : ""}
+            `
+              )
+              .join("")}
+          </div>`;
+      }
+      if (mk === "audio-challenge") {
+        const cur = (Number(st.currentIndex) || 0) + 1;
+        const tot = Array.isArray(st.sessionClips) ? st.sessionClips.length : 0;
+        if (tot > 0) metaParts.push(`<span>السؤال: <strong>${cur} / ${tot}</strong></span>`);
+      } else {
+        const roundNo = Number(st.currentRoundForTeam) || 1;
+        const totalRounds = Number(st.roundsPerTeam) || 1;
+        metaParts.push(`<span>الجولة: <strong>${roundNo} / ${totalRounds}</strong></span>`);
+      }
+    } else if (mk === "quiz-race") {
+      const playersCount = st.playerStats ? Object.keys(st.playerStats).length : 0;
+      const cur = (Number(st.questionIndex) || 0) + 1;
+      const tot = Array.isArray(st.secretDeck) ? st.secretDeck.length : 0;
+      metaParts.push(`<span>المتسابقون: <strong>${playersCount}</strong></span>`);
+      if (tot > 0) metaParts.push(`<span>السؤال: <strong>${cur} / ${tot}</strong></span>`);
+    } else if (mk === "tournament") {
+      if (st.name) metaParts.push(`<span>البطولة: <strong>${escapeHtml(st.name)}</strong></span>`);
+      if (Number(st.totalMatches) > 0) {
+        metaParts.push(`<span>المباريات المكتملة: <strong>${Number(st.completedMatches) || 0} / ${Number(st.totalMatches)}</strong></span>`);
+      }
+    }
+
+    metaParts.push(`<span>آخر حفظ: <strong>${escapeHtml(savedAtStr)}</strong></span>`);
+
+    return `
+      ${pillsHtml}
+      <div class="resume-meta-row">
+        <span>${escapeHtml(sessionEnv.icon || "🎮")} <strong>${escapeHtml(sessionEnv.label || "")}</strong></span>
+        ${metaParts.map((p) => `<span>•</span>${p}`).join("")}
+      </div>
+    `;
+  }
+
+  function openResumeModeSessionPrompt(sessionEnv) {
+    if (!sessionEnv || !dom.resumeMatchModal) return;
+    state.pendingSavedMatch = null;
+    state.pendingModeSession = sessionEnv;
+
+    const label = sessionEnv.label || "اللعبة";
+    setResumeModalChrome({
+      badgeText: `${sessionEnv.icon || "💾"} استئناف تلقائي`,
+      titleText: `لديك لعبة «${label}» غير مكتملة`,
+      descText: `عثرنا على جلسة «${label}» محفوظة تلقائياً. هل تود متابعة اللعب من حيث توقفت أم بدء من جديد؟`,
+      primaryLabel: "▶️ متابعة اللعب",
+      secondaryLabel: "🆕 بدء من جديد"
+    });
+
+    if (dom.resumeMatchSummary) {
+      dom.resumeMatchSummary.innerHTML = buildModeSessionSummaryHtml(sessionEnv);
+    }
+
+    openModal(dom.resumeMatchModal);
+  }
+
+  function resumeSavedModeSession(sessionEnv) {
+    if (!sessionEnv || !sessionEnv.modeKey) return;
+    const mk = sessionEnv.modeKey;
+    const st = sessionEnv.state;
+
+    if (mk === "family-feud" && window.SeenJeemFamilyFeud && typeof window.SeenJeemFamilyFeud.open === "function") {
+      window.SeenJeemFamilyFeud.open({ resumeState: st });
+    } else if (mk === "bara-salfa" && window.SeenJeemBaraSalfa && typeof window.SeenJeemBaraSalfa.open === "function") {
+      window.SeenJeemBaraSalfa.open({ resumeState: st });
+    } else if (mk === "mafia" && window.SeenJeemMafia && typeof window.SeenJeemMafia.open === "function") {
+      window.SeenJeemMafia.open({ resumeState: st });
+    } else if (mk === "audio-challenge" && window.SeenJeemAudioChallengeMode && typeof window.SeenJeemAudioChallengeMode.open === "function") {
+      window.SeenJeemAudioChallengeMode.open({ resumeState: st });
+    } else if (mk === "quiz-race" && window.SeenJeemQuizRace && typeof window.SeenJeemQuizRace.open === "function") {
+      window.SeenJeemQuizRace.open({ resumeState: st });
+    } else if (mk === "tournament" && window.SeenJeemTournament && typeof window.SeenJeemTournament.open === "function") {
+      window.SeenJeemTournament.open({ resumeState: st });
+    } else if (mk === "blitz") {
+      resumeBlitzSession(st);
+    } else if (mk === "charades") {
+      resumeCsoloSession(st);
+    }
+  }
+
   function resumeSavedMatch() {
+    if (state.pendingModeSession) {
+      const modeSession = state.pendingModeSession;
+      state.pendingModeSession = null;
+      closeModal(dom.resumeMatchModal);
+      resumeSavedModeSession(modeSession);
+      return;
+    }
+
     const saved = state.pendingSavedMatch;
     state.pendingSavedMatch = null;
     closeModal(dom.resumeMatchModal);
@@ -5676,6 +6106,22 @@
   }
 
   function discardSavedMatchAndStartFresh() {
+    if (state.pendingModeSession) {
+      const mk = state.pendingModeSession.modeKey;
+      state.pendingModeSession = null;
+      if (window.TaaleelahSessionPersistence && typeof window.TaaleelahSessionPersistence.clear === "function") {
+        window.TaaleelahSessionPersistence.clear(mk);
+      }
+      if (mk === "tournament") {
+        try {
+          localStorage.removeItem("seen-jeem-tournament-v1");
+        } catch (_e) {}
+      }
+      closeModal(dom.resumeMatchModal);
+      showToast("تم بدء جلسة جديدة 🆕", "info");
+      return;
+    }
+
     state.pendingSavedMatch = null;
     matchStore.clearSavedMatch();
     matchStore.clearUndoStack();
@@ -5825,6 +6271,8 @@
         ? options.requiredCategories
         : getTargetCategoriesCount();
     if (state.selectedCategoryIds.length !== reqCount) return;
+
+    clearSeenJeemSetupDraft();
 
     if (!options || !options.keepTournamentMatch) {
       state.activeTournamentMatch = null;
@@ -11538,6 +11986,9 @@
       document.body.style.overflow = "";
     }
     showGameHub();
+    if (pwaManager && typeof pwaManager.flushPendingSwReloadIfSafe === "function") {
+      pwaManager.flushPendingSwReloadIfSafe();
+    }
     try {
       if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
         document.exitFullscreen().catch(() => {});
@@ -11945,12 +12396,24 @@
   function handlePageLifecycleSave() {
     hideCharadesSecret();
     persistActiveMatch();
+    const sjView = document.getElementById("seen-jeem-setup-view");
+    if (sjView && !sjView.hidden) {
+      saveSeenJeemSetupDraft({ forceInSetup: true });
+    }
+    persistBlitzSession();
+    persistCsoloSession();
   }
 
   function cleanupAppResources() {
     clearClosingRevealTimer();
     hideCharadesSecret();
     persistActiveMatch();
+    const sjView = document.getElementById("seen-jeem-setup-view");
+    if (sjView && !sjView.hidden) {
+      saveSeenJeemSetupDraft({ forceInSetup: true });
+    }
+    persistBlitzSession();
+    persistCsoloSession();
     stopTimerInterval();
     stopMemoryInterval();
     stopFinalRoundTimer();
@@ -12487,6 +12950,7 @@
       gate.setAttribute("data-state", "bypassed");
     }
     document.documentElement.classList.remove("auth-gate-locked");
+    flushDeferredResumePromptIfReady();
 
     if (isCompanionOrTvMode()) return;
 
@@ -12499,6 +12963,7 @@
       closeAuthLoginModal({ clearPending: false });
       maybeHandlePendingTvPair();
       runPendingAuthAction();
+      flushDeferredResumePromptIfReady();
       return;
     }
 
@@ -14628,10 +15093,63 @@
     if (wakeLock && state.setupSettings.wakeLockEnabled) wakeLock.syncForContext(true);
   }
 
+  function persistBlitzSession() {
+    if (!blitzEngine) return;
+    if (state.blitz && state.blitz.phase !== "finished" && state.blitz.phase !== "setup") {
+      if (typeof blitzEngine.saveSession === "function") {
+        blitzEngine.saveSession(state.blitz);
+      }
+    } else if (state.blitz && state.blitz.phase === "finished") {
+      if (typeof blitzEngine.clearSession === "function") {
+        blitzEngine.clearSession();
+      }
+    }
+  }
+
+  function resumeBlitzSession(savedState) {
+    if (!blitzEngine || !dom.blitzModal || !savedState || !Array.isArray(savedState.teams)) return;
+    ensureFullBankLoaded();
+    stopBlitzTimer();
+    state.blitzLastFeedback = null;
+    state.blitzQuick.fullDisplay = false;
+    state.blitzQuick.qrDrawerVisible = false;
+    state.blitz = {
+      ...savedState,
+      timerRunning: false,
+      timerStatus: savedState.phase === "playing" ? "paused" : "idle",
+      timerEndAtMs: null
+    };
+    renderBlitzQuickUI();
+    renderBlitzView();
+    openModal(dom.blitzModal);
+    if (state.blitz.phase === "playing") {
+      state.blitzTimerInterval = setInterval(() => {
+        if (!state.blitz || state.blitz.phase !== "playing" || !state.blitz.timerRunning) return;
+        state.blitz.timerRemaining = Math.max(0, state.blitz.timerRemaining - 1);
+        if (state.blitz.timerRemaining > 0 && state.blitz.timerRemaining <= 10 && window.SeenJeemAudio) {
+          window.SeenJeemAudio.playCharadesUrgentTick(state.blitz.timerRemaining);
+        }
+        renderBlitzTimerUI();
+        if (state.blitz.timerRemaining === 0) {
+          if (window.SeenJeemAudio) window.SeenJeemAudio.playTimeUp();
+          finishBlitzTurn();
+        } else {
+          broadcastLiveDisplayState({ skipWireless: true });
+        }
+      }, 1000);
+    }
+    if (wakeLock && state.setupSettings.wakeLockEnabled) wakeLock.syncForContext(true);
+    broadcastLiveDisplayState();
+    showToast("▶️ تمت متابعة «جولة البرق» من حيث توقفت!", "success");
+  }
+
   function closeBlitzModal() {
     stopBlitzTimer();
     state.blitz = null;
     state.blitzLastFeedback = null;
+    if (blitzEngine && typeof blitzEngine.clearSession === "function") {
+      blitzEngine.clearSession();
+    }
     closeBlitzQuickRoom(true);
     if (dom.blitzModal) dom.blitzModal.classList.remove("is-full-display-mode");
     const exitBtn = document.getElementById("btn-blitz-exit-full-display");
@@ -14690,6 +15208,7 @@
     }
     renderBlitzQuickUI();
     renderBlitzView();
+    persistBlitzSession();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -14894,6 +15413,7 @@
 
     if (window.SeenJeemAudio) window.SeenJeemAudio.playTileOpen();
     renderBlitzView();
+    persistBlitzSession();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -14939,6 +15459,7 @@
     s.timerStatus = s.timerRunning ? "running" : "paused";
     s.timerEndAtMs = s.timerRunning ? getWirelessServerNowMs() + s.timerRemaining * 1000 : null;
     renderBlitzTimerUI();
+    persistBlitzSession();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -14988,6 +15509,7 @@
     openBlitzQuickBuzzer();
 
     renderBlitzView();
+    persistBlitzSession();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15002,6 +15524,7 @@
     s.phase = "turn-summary";
     state.blitzQuick.buzzer.status = "locked";
     renderBlitzView();
+    persistBlitzSession();
     syncBlitzQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15016,6 +15539,7 @@
         window.trackEvent("round_complete", { game_name: "جولة البرق" });
       }
       recordBlitzToArchive();
+      persistBlitzSession();
       if (
         state.activeTournamentMatch &&
         window.SeenJeemTournament &&
@@ -15042,6 +15566,7 @@
       s.turnLog = [];
       s.answerRevealed = false;
       renderBlitzView();
+      persistBlitzSession();
       syncBlitzQuickRoom();
       broadcastLiveDisplayState();
     }
@@ -15188,11 +15713,69 @@
     if (wakeLock && state.setupSettings.wakeLockEnabled) wakeLock.syncForContext(true);
   }
 
+  function persistCsoloSession() {
+    if (!charadesEngine) return;
+    if (state.charadesSolo && state.charadesSolo.phase !== "finished" && state.charadesSolo.phase !== "setup") {
+      if (typeof charadesEngine.saveSession === "function") {
+        charadesEngine.saveSession(state.charadesSolo);
+      }
+    } else if (state.charadesSolo && state.charadesSolo.phase === "finished") {
+      if (typeof charadesEngine.clearSession === "function") {
+        charadesEngine.clearSession();
+      }
+    }
+  }
+
+  function resumeCsoloSession(savedState) {
+    if (!charadesEngine || !dom.charadesSoloModal || !savedState || !Array.isArray(savedState.teams)) return;
+    ensureFullBankLoaded();
+    stopCsoloTimer();
+    state.csoloHoldActive = false;
+    state.csoloLastFeedback = null;
+    state.csoloQuick.fullDisplay = false;
+    state.csoloQuick.qrDrawerVisible = false;
+    state.charadesSolo = {
+      ...savedState,
+      timerRunning: false,
+      timerStatus: savedState.phase === "playing" ? "paused" : "idle",
+      timerEndAtMs: null
+    };
+    renderCsoloQuickUI();
+    renderCsoloView();
+    openModal(dom.charadesSoloModal);
+    if (state.charadesSolo.phase === "playing") {
+      state.csoloTimerInterval = setInterval(() => {
+        if (!state.charadesSolo || state.charadesSolo.phase !== "playing" || !state.charadesSolo.timerRunning) return;
+        state.charadesSolo.timerRemaining = Math.max(0, state.charadesSolo.timerRemaining - 1);
+        if (
+          state.charadesSolo.timerRemaining > 0 &&
+          state.charadesSolo.timerRemaining <= 10 &&
+          window.SeenJeemAudio
+        ) {
+          window.SeenJeemAudio.playCharadesUrgentTick(state.charadesSolo.timerRemaining);
+        }
+        renderCsoloTimerUI();
+        if (state.charadesSolo.timerRemaining === 0) {
+          if (window.SeenJeemAudio) window.SeenJeemAudio.playTimeUp();
+          finishCsoloTurn();
+        } else {
+          broadcastLiveDisplayState({ skipWireless: true });
+        }
+      }, 1000);
+    }
+    if (wakeLock && state.setupSettings.wakeLockEnabled) wakeLock.syncForContext(true);
+    broadcastLiveDisplayState();
+    showToast("▶️ تمت متابعة جولة «من غير كلام» من حيث توقفت!", "success");
+  }
+
   function closeCharadesSoloModal() {
     stopCsoloTimer();
     setCsoloHoldReveal(false);
     state.charadesSolo = null;
     state.csoloLastFeedback = null;
+    if (charadesEngine && typeof charadesEngine.clearSession === "function") {
+      charadesEngine.clearSession();
+    }
     closeCsoloQuickRoom(true);
     if (dom.charadesSoloModal) dom.charadesSoloModal.classList.remove("is-full-display-mode");
     const exitBtn = document.getElementById("btn-csolo-exit-full-display");
@@ -15240,6 +15823,7 @@
     }
     renderCsoloQuickUI();
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15473,6 +16057,7 @@
 
     if (window.SeenJeemAudio) window.SeenJeemAudio.playTileOpen();
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15484,6 +16069,7 @@
     s.timerStatus = s.timerRunning ? "running" : "paused";
     s.timerEndAtMs = s.timerRunning ? getWirelessServerNowMs() + s.timerRemaining * 1000 : null;
     renderCsoloTimerUI();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15516,6 +16102,7 @@
       return;
     }
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15551,6 +16138,7 @@
       return;
     }
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15561,6 +16149,7 @@
     s.hintRevealedForCurrent = true;
     if (window.SeenJeemAudio) window.SeenJeemAudio.playHint();
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15575,6 +16164,7 @@
     s.timerEndAtMs = null;
     s.phase = "turn-summary";
     renderCsoloView();
+    persistCsoloSession();
     syncCsoloQuickRoom();
     broadcastLiveDisplayState();
   }
@@ -15589,6 +16179,7 @@
         window.trackEvent("round_complete", { game_name: "من غير كلام" });
       }
       recordCsoloToArchive();
+      persistCsoloSession();
       renderCsoloView();
       syncCsoloQuickRoom();
       broadcastLiveDisplayState();
@@ -15608,6 +16199,7 @@
       }
       renderCsoloQuickUI();
       renderCsoloView();
+      persistCsoloSession();
       syncCsoloQuickRoom();
       broadcastLiveDisplayState();
     }
@@ -18000,6 +18592,7 @@
     [dom.team1Input, dom.team2Input, dom.team3Input, dom.team4Input].forEach((inp) => {
       if (!inp) return;
       inp.addEventListener("input", () => {
+        saveSeenJeemSetupDraft();
         if (state.dualScreen.connected) broadcastLiveDisplayState();
       });
     });
@@ -19410,11 +20003,13 @@
       closeAllHostToolPopovers();
     });
 
-    // اختصارات لوحة المفاتيح وحفظ الحالة عند إخفاء التبويب أو الإغلاق
+    // اختصارات لوحة المفاتيح وحفظ الحالة عند إخفاء التبويب أو التجميد أو الإغلاق (Android/iOS PWA)
     document.addEventListener("keydown", handleGlobalKeydown);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) handlePageLifecycleSave();
     });
+    window.addEventListener("pagehide", handlePageLifecycleSave);
+    window.addEventListener("freeze", handlePageLifecycleSave);
     window.addEventListener("beforeunload", cleanupAppResources);
   }
 
@@ -19835,11 +20430,22 @@
       );
     }
 
-    // 3) التحقق من وجود مباراة جارية محفوظة تلقائياً لعرض نافذة الاستئناف
+    // 3) التحقق من وجود مباراة جارية محفوظة تلقائياً لعرض نافذة الاستئناف المضمونة فوق أي شاشة
     const savedMatch = matchStore.loadSavedMatch();
     if (savedMatch) {
       ensureFullBankLoaded();
-      openResumeMatchPrompt(savedMatch);
+      scheduleResumePromptSafely(() => openResumeMatchPrompt(savedMatch));
+    } else {
+      const latestModeSession =
+        window.TaaleelahSessionPersistence &&
+        typeof window.TaaleelahSessionPersistence.getLatestActiveSession === "function"
+          ? window.TaaleelahSessionPersistence.getLatestActiveSession()
+          : null;
+      if (latestModeSession) {
+        scheduleResumePromptSafely(() => openResumeModeSessionPrompt(latestModeSession));
+      } else {
+        restoreSeenJeemSetupDraft({ openViewIfWasInSetup: true });
+      }
     }
 
     // 4) تهيئة مخزن بنك الأسئلة المحلي (IndexedDB) بشكل خفيف؛ ويُحمّل بنك الـ 23MB المجمّع عند الطلب فور دخول سين جيم أو أي طور يعتمد عليه

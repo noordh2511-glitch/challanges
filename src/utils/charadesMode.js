@@ -197,6 +197,63 @@
     };
   }
 
+  function saveSession(session) {
+    const store = window.TaaleelahSessionPersistence;
+    if (!store || typeof store.save !== "function") return false;
+    if (!session || typeof session !== "object" || session.phase === "finished" || session.phase === "setup") {
+      store.clear("charades");
+      return false;
+    }
+    const rawDeck = Array.isArray(session.deck) ? session.deck : [];
+    const cursor = Math.max(0, Math.min(rawDeck.length, Math.floor(Number(session.deckCursor) || 0)));
+    const remainingDeck = rawDeck.slice(cursor, cursor + 60);
+    const snapshot = {
+      matchId: session.matchId || `charades_${Date.now().toString(36)}`,
+      phase: session.phase || "ready",
+      durationSeconds: Number(session.durationSeconds) || 90,
+      roundsPerTeam: Number(session.roundsPerTeam) || 3,
+      skipLimit: Number.isFinite(Number(session.skipLimit)) ? Number(session.skipLimit) : 2,
+      totalTurns: Number(session.totalTurns) || 2,
+      currentTurnNumber: Math.max(0, Math.floor(Number(session.currentTurnNumber) || 0)),
+      activeTeamIdx: Math.max(0, Math.floor(Number(session.activeTeamIdx) || 0)),
+      currentRoundForTeam: Math.max(1, Math.floor(Number(session.currentRoundForTeam) || 1)),
+      teams: Array.isArray(session.teams) ? session.teams.map((t) => ({ ...t })) : [],
+      deck: remainingDeck,
+      deckCursor: 0,
+      currentCard: session.currentCard ? { ...session.currentCard } : null,
+      hintRevealedForCurrent: Boolean(session.hintRevealedForCurrent),
+      skipsUsedThisTurn: Math.max(0, Math.floor(Number(session.skipsUsedThisTurn) || 0)),
+      timerRemaining: Math.max(0, Math.floor(Number(session.timerRemaining) || 0)),
+      timerRunning: false,
+      timerStatus: session.phase === "playing" ? "paused" : "idle",
+      lastFeedback: session.lastFeedback ? { ...session.lastFeedback } : null,
+      turnLog: Array.isArray(session.turnLog) ? session.turnLog.slice(-40) : [],
+      allTurnsLog: Array.isArray(session.allTurnsLog) ? session.allTurnsLog.slice(-12) : []
+    };
+    return store.save("charades", snapshot);
+  }
+
+  function loadSession() {
+    const store = window.TaaleelahSessionPersistence;
+    if (!store || typeof store.load !== "function") return null;
+    const saved = store.load("charades");
+    if (!saved || !Array.isArray(saved.teams) || saved.teams.length === 0) return null;
+    if (saved.phase === "finished" || saved.phase === "setup") return null;
+    return {
+      ...saved,
+      timerRunning: false,
+      timerStatus: saved.phase === "playing" ? "paused" : "idle",
+      timerEndAtMs: null
+    };
+  }
+
+  function clearSession() {
+    const store = window.TaaleelahSessionPersistence;
+    if (store && typeof store.clear === "function") {
+      store.clear("charades");
+    }
+  }
+
   window.SeenJeemCharadesMode = {
     POINTS_PER_GUESSED,
     getCharadesCategories,
@@ -204,6 +261,9 @@
     createSession,
     drawNextCard,
     canSkipInCurrentTurn,
-    buildSanitizedDisplayPayload
+    buildSanitizedDisplayPayload,
+    saveSession,
+    loadSession,
+    clearSession
   };
 })();

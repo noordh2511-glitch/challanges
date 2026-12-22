@@ -85,6 +85,25 @@
     }
 
     _loadSession(key) {
+      const now = Date.now();
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          if (raw.startsWith("{")) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              const exp = Number(parsed.expiresAt) || 0;
+              if (exp > 0 && now > exp) {
+                localStorage.removeItem(key);
+              } else if (parsed.value !== undefined && parsed.value !== null) {
+                return String(parsed.value).trim();
+              }
+            }
+          } else {
+            return raw.trim();
+          }
+        }
+      } catch (_e) {}
       try {
         return (sessionStorage.getItem(key) || "").trim();
       } catch (_e) {
@@ -93,8 +112,26 @@
     }
 
     _saveSession(key, val) {
+      const ttlMs = 6 * 60 * 60 * 1000;
+      const now = Date.now();
+      const clean = val ? String(val).trim() : "";
       try {
-        if (val) sessionStorage.setItem(key, String(val));
+        if (clean) {
+          const deviceId =
+            (window.SeenJeemQuizRaceSync && typeof window.SeenJeemQuizRaceSync.getUid === "function"
+              ? window.SeenJeemQuizRaceSync.getUid()
+              : "") ||
+            (window.SeenJeemRealtimeSync ? window.SeenJeemRealtimeSync.deviceId : "");
+          localStorage.setItem(
+            key,
+            JSON.stringify({ value: clean, deviceId, savedAt: now, expiresAt: now + ttlMs })
+          );
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch (_e) {}
+      try {
+        if (clean) sessionStorage.setItem(key, clean);
         else sessionStorage.removeItem(key);
       } catch (_e) {}
     }

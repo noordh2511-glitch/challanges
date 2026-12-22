@@ -91,18 +91,57 @@
     }
   }
 
+  const DEVICE_ID_TTL_MS = 6 * 60 * 60 * 1000; // 6 ساعات
+
   function getOrCreateDeviceId() {
     try {
-      let id = sessionStorage.getItem(DEVICE_ID_KEY);
-      if (id && id.length >= 8) return id;
-      const bytes = new Uint8Array(8);
-      if (window.crypto && window.crypto.getRandomValues) {
-        window.crypto.getRandomValues(bytes);
-      } else {
-        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      const now = Date.now();
+      let id = "";
+      try {
+        const rawLocal = localStorage.getItem(DEVICE_ID_KEY);
+        if (rawLocal) {
+          if (rawLocal.startsWith("{")) {
+            const parsed = JSON.parse(rawLocal);
+            if (parsed && typeof parsed.id === "string" && parsed.id.length >= 8) {
+              const exp = Number(parsed.expiresAt) || 0;
+              if (!exp || now <= exp) {
+                id = parsed.id;
+              } else {
+                localStorage.removeItem(DEVICE_ID_KEY);
+              }
+            }
+          } else if (rawLocal.length >= 8) {
+            id = rawLocal;
+          }
+        }
+      } catch (_e) {}
+
+      if (!id) {
+        try {
+          const legacy = sessionStorage.getItem(DEVICE_ID_KEY);
+          if (legacy && legacy.length >= 8) id = legacy;
+        } catch (_e) {}
       }
-      id = "dev_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-      sessionStorage.setItem(DEVICE_ID_KEY, id);
+
+      if (!id) {
+        const bytes = new Uint8Array(8);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        id = "dev_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      try {
+        localStorage.setItem(
+          DEVICE_ID_KEY,
+          JSON.stringify({ id, savedAt: now, expiresAt: now + DEVICE_ID_TTL_MS })
+        );
+      } catch (_e) {}
+      try {
+        sessionStorage.setItem(DEVICE_ID_KEY, id);
+      } catch (_e) {}
       return id;
     } catch (_err) {
       return "dev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

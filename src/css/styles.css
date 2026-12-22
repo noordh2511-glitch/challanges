@@ -4551,7 +4551,7 @@ button:disabled {
 
 /* 3) نافذة استئناف المباراة السابقة (Glassmorphism Resume Modal) */
 .resume-modal-overlay {
-  z-index: 260;
+  z-index: 9600;
 }
 
 .resume-modal-card {

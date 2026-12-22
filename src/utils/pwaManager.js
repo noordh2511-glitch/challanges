@@ -27,6 +27,7 @@
       this._iosHintDismissed = this._loadIosHintDismissed();
       this._initialized = false;
       this._reloadingForUpdate = false;
+      this._userRequestedReload = false;
       this._pendingSwVersion = "";
       this._hadControllerOnInit =
         typeof navigator !== "undefined" &&
@@ -209,6 +210,49 @@
       try {
         const gameScreen = document.getElementById("game-screen");
         if (gameScreen && gameScreen.classList.contains("active")) return true;
+
+        const protectedModalIds = [
+          "question-modal",
+          "final-round-modal",
+          "family-feud-modal",
+          "bara-salfa-modal",
+          "mafia-modal",
+          "audio-challenge-modal",
+          "charades-solo-modal",
+          "blitz-modal",
+          "quiz-race-modal",
+          "tournament-modal",
+          "custom-pack-builder-modal",
+          "bank-manager-modal",
+          "resume-match-modal"
+        ];
+        for (let i = 0; i < protectedModalIds.length; i++) {
+          const modalEl = document.getElementById(protectedModalIds[i]);
+          if (modalEl && modalEl.classList.contains("open")) {
+            return true;
+          }
+        }
+
+        const sjSetupView = document.getElementById("seen-jeem-setup-view");
+        if (sjSetupView && !sjSetupView.hidden) {
+          const selectedCountEl = document.getElementById("selected-count");
+          const selectedCount = selectedCountEl ? Number(selectedCountEl.textContent) || 0 : 0;
+          const hasSelectedCard = Boolean(
+            sjSetupView.querySelector(".setup-cat-card.selected, .main-cat-card.has-selections, .category-card.selected, .cat-card.selected, [aria-pressed='true'][data-cat-id]")
+          );
+          const activeStepEl = sjSetupView.querySelector(".setup-step-panel.active, .wizard-step-panel.active, [data-setup-step].active");
+          const stepNum = activeStepEl
+            ? Number(activeStepEl.getAttribute("data-setup-step") || activeStepEl.getAttribute("data-step") || 1)
+            : 1;
+          let hasSetupDraft = false;
+          try {
+            hasSetupDraft = Boolean(localStorage.getItem("taaleelah_sj_setup_draft_v1"));
+          } catch (_e) {}
+          if (selectedCount > 0 || hasSelectedCard || stepNum > 1 || hasSetupDraft) {
+            return true;
+          }
+        }
+
         if (
           window.TaaleelahTvView &&
           typeof window.TaaleelahTvView.isMatchInProgress === "function" &&
@@ -227,6 +271,44 @@
       return false;
     }
 
+    _isOnEmptyHomeScreen() {
+      try {
+        if (this._isActiveMatchRunning()) return false;
+
+        // عدم إعادة التحميل تلقائياً في أي وضع مرافق أو هاتف لاعب أو شاشة تلفزيون
+        const loc = window.location;
+        if (loc) {
+          const pathStr = String(loc.pathname || "").trim().toLowerCase();
+          if (pathStr === "/tv" || pathStr === "/tv/") return false;
+          const sp = new URLSearchParams(String(loc.search || ""));
+          const modeParam = String(sp.get("mode") || "").trim().toLowerCase();
+          if ((modeParam && modeParam !== "host") || sp.has("join")) {
+            return false;
+          }
+        }
+
+        if (document.querySelector(".modal-overlay.open")) return false;
+
+        const gameScreen = document.getElementById("game-screen");
+        if (gameScreen && gameScreen.classList.contains("active")) return false;
+
+        const sjSetupView = document.getElementById("seen-jeem-setup-view");
+        if (sjSetupView && !sjSetupView.hidden) return false;
+
+        const htpView = document.getElementById("how-to-play-view");
+        if (htpView && !htpView.hidden) return false;
+
+        const setupScreen = document.getElementById("setup-screen");
+        const hubView = document.getElementById("game-hub-view");
+        if (setupScreen && !setupScreen.classList.contains("active")) return false;
+        if (hubView && hubView.hidden) return false;
+
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
     _canSafelyReloadForSw(versionTag = "") {
       if (this._reloadingForUpdate) return false;
       try {
@@ -243,20 +325,23 @@
       return true;
     }
 
-    _triggerSafeSwReload(versionTag = "") {
-      if (this._isActiveMatchRunning()) {
-        this._pendingSwVersion = versionTag || "pending";
+    _triggerSafeSwReload(versionTag = "", options = null) {
+      const userInitiated = Boolean((options && options.userInitiated) || this._userRequestedReload);
+      if (!userInitiated && !this._isOnEmptyHomeScreen()) {
+        this._pendingSwVersion = versionTag || this._pendingSwVersion || "pending";
         this._emitUpdateAvailable();
         return false;
       }
-      if (!this._canSafelyReloadForSw(versionTag)) {
+      if (!userInitiated && !this._canSafelyReloadForSw(versionTag)) {
         return false;
       }
+      if (this._reloadingForUpdate) return false;
       this._reloadingForUpdate = true;
+      this._userRequestedReload = false;
       this._pendingSwVersion = "";
       try {
         sessionStorage.setItem(SW_RELOAD_AT_KEY, String(Date.now()));
-        if (versionTag) {
+        if (versionTag && versionTag !== "pending") {
           sessionStorage.setItem(SW_RELOAD_VER_KEY, String(versionTag));
         }
       } catch (_err) {}
@@ -303,12 +388,30 @@
               } catch (_e) {}
               return;
             }
+            if (this._userRequestedReload) {
+              this._triggerSafeSwReload(ver, { userInitiated: true });
+              return;
+            }
+            if (!this._isOnEmptyHomeScreen()) {
+              this._pendingSwVersion = ver || this._pendingSwVersion || "pending";
+              this._emitUpdateAvailable();
+              return;
+            }
             this._triggerSafeSwReload(ver);
           }
         });
 
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (!this._hadControllerOnInit || this._reloadingForUpdate) return;
+          if (this._userRequestedReload) {
+            this._triggerSafeSwReload(this._pendingSwVersion || "", { userInitiated: true });
+            return;
+          }
+          if (!this._isOnEmptyHomeScreen()) {
+            this._pendingSwVersion = this._pendingSwVersion || "pending";
+            this._emitUpdateAvailable();
+            return;
+          }
           this._triggerSafeSwReload(this._pendingSwVersion || "");
         });
 
@@ -339,7 +442,7 @@
     }
 
     hasPendingUpdate() {
-      return Boolean(this._waitingWorker);
+      return Boolean(this._waitingWorker || this._pendingSwVersion);
     }
 
     async promptInstall() {
@@ -364,13 +467,20 @@
     }
 
     applyPendingUpdate() {
-      if (!this._waitingWorker) return false;
-      try {
-        this._waitingWorker.postMessage({ type: "SKIP_WAITING" });
-        return true;
-      } catch (_err) {
-        return false;
+      if (this._waitingWorker) {
+        this._userRequestedReload = true;
+        try {
+          this._waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          return true;
+        } catch (_err) {
+          this._userRequestedReload = false;
+          return false;
+        }
       }
+      if (this._pendingSwVersion) {
+        return this._triggerSafeSwReload(this._pendingSwVersion, { userInitiated: true });
+      }
+      return false;
     }
 
     onInstallStateChange(cb) {

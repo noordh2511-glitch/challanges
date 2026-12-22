@@ -143,6 +143,12 @@
           setTimeout(() => this._syncTV(), 200);
         }
       });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && this.isOpenFlag && this.tournament) this._save();
+      });
+      window.addEventListener("pagehide", () => {
+        if (this.isOpenFlag && this.tournament) this._save();
+      });
     }
 
     _load() {
@@ -162,11 +168,38 @@
     _save() {
       try {
         if (this.tournament) {
+          this.tournament.updatedAt = Date.now();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tournament));
         } else {
           localStorage.removeItem(STORAGE_KEY);
         }
       } catch (_err) {}
+
+      // مزامنة البطولة الجارية مع نظام الاستئناف الموحّد عند إعادة فتح التطبيق
+      const store = window.TaaleelahSessionPersistence;
+      if (store) {
+        const t = this.tournament;
+        const isActive = Boolean(
+          t &&
+            !t.championId &&
+            t.status !== "completed" &&
+            Array.isArray(t.matches) &&
+            t.matches.some((m) => m && m.status !== "completed")
+        );
+        if (isActive && typeof store.save === "function") {
+          store.save("tournament", {
+            tournamentId: t.id || "",
+            name: t.name || "بطولة جارية",
+            type: t.type || "knockout",
+            teamsCount: Array.isArray(t.teams) ? t.teams.length : 0,
+            completedMatches: t.matches.filter((m) => m && m.status === "completed").length,
+            totalMatches: t.matches.length
+          });
+        } else if (typeof store.clear === "function") {
+          store.clear("tournament");
+        }
+      }
+
       if (window.SeenJeemCloudSync && typeof window.SeenJeemCloudSync.scheduleAutoSync === "function") {
         window.SeenJeemCloudSync.scheduleAutoSync();
       }
@@ -180,7 +213,7 @@
       return Boolean(this.tournament);
     }
 
-    open() {
+    open(options = null) {
       if (!this.modalEl) this.init();
       if (!this.modalEl) return;
       this.tournament = this._load();
@@ -190,6 +223,9 @@
       document.body.style.overflow = "hidden";
       this._render();
       this._syncTV();
+      if (options && options.resumeState && this.tournament) {
+        this._toast("▶️ تمت متابعة «نظام البطولة» من حيث توقفت!", "success");
+      }
     }
 
     close() {

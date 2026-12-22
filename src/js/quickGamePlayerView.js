@@ -91,8 +91,24 @@
     }
 
     _loadSavedSession() {
+      const key = this._sessionKey();
+      const now = Date.now();
       try {
-        const raw = sessionStorage.getItem(this._sessionKey());
+        const rawLocal = localStorage.getItem(key);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (parsed && typeof parsed === "object") {
+            const exp = Number(parsed.expiresAt) || 0;
+            if (exp > 0 && now > exp) {
+              localStorage.removeItem(key);
+            } else {
+              return parsed;
+            }
+          }
+        }
+      } catch (_err) {}
+      try {
+        const raw = sessionStorage.getItem(key);
         if (!raw) return null;
         return JSON.parse(raw);
       } catch (_err) {
@@ -101,16 +117,28 @@
     }
 
     _saveSession() {
+      const key = this._sessionKey();
+      const now = Date.now();
+      const ttlMs = 6 * 60 * 60 * 1000;
+      const deviceId =
+        (window.SeenJeemQuickGamesSync && typeof window.SeenJeemQuickGamesSync.getUid === "function"
+          ? window.SeenJeemQuickGamesSync.getUid()
+          : "") ||
+        (window.SeenJeemRealtimeSync ? window.SeenJeemRealtimeSync.deviceId : "");
+      const payload = {
+        roomCode: this.roomCode,
+        name: this.playerName,
+        avatar: this.playerAvatar,
+        teamId: this.selectedTeamId,
+        deviceId,
+        savedAt: now,
+        expiresAt: now + ttlMs
+      };
       try {
-        sessionStorage.setItem(
-          this._sessionKey(),
-          JSON.stringify({
-            roomCode: this.roomCode,
-            name: this.playerName,
-            avatar: this.playerAvatar,
-            teamId: this.selectedTeamId
-          })
-        );
+        localStorage.setItem(key, JSON.stringify(payload));
+      } catch (_err) {}
+      try {
+        sessionStorage.setItem(key, JSON.stringify(payload));
       } catch (_err) {}
     }
 

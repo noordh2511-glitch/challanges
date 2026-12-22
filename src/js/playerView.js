@@ -11,6 +11,53 @@
   "use strict";
 
   const LABEL_STORAGE_KEY = "seen_jeem_player_label_v1";
+  const ROOM_STORAGE_KEY = "seen_jeem_player_room_v1";
+  const DEVICE_STORAGE_KEY = "seen_jeem_player_device_v1";
+  const PLAYER_SESSION_TTL_MS = 6 * 60 * 60 * 1000; // 6 ساعات
+
+  function readTtlLocal(key, legacySessionKey = key) {
+    const now = Date.now();
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        if (raw.startsWith("{")) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            const exp = Number(parsed.expiresAt) || 0;
+            if (exp > 0 && now > exp) {
+              localStorage.removeItem(key);
+              return null;
+            }
+            return parsed.value !== undefined ? parsed.value : null;
+          }
+        }
+        return raw;
+      }
+    } catch (_e) {}
+    try {
+      const legacy = sessionStorage.getItem(legacySessionKey);
+      if (legacy !== null) return legacy;
+    } catch (_e) {}
+    return null;
+  }
+
+  function writeTtlLocal(key, value) {
+    const now = Date.now();
+    if (value === null || value === undefined || value === "") {
+      try { localStorage.removeItem(key); } catch (_e) {}
+      try { sessionStorage.removeItem(key); } catch (_e) {}
+      return;
+    }
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ value, savedAt: now, expiresAt: now + PLAYER_SESSION_TTL_MS })
+      );
+    } catch (_e) {}
+    try {
+      sessionStorage.setItem(key, String(value));
+    } catch (_e) {}
+  }
 
   function escapeHtml(str) {
     if (typeof str !== "string") return "";
@@ -75,7 +122,7 @@
 
       const utils = window.SeenJeemRealtimeUtils;
       const params = utils ? utils.getUrlParams() : { room: "" };
-      this.roomCode = params.room || "";
+      this.roomCode = params.room || this._loadSavedRoomCode() || "";
 
       if (this.roomCode) {
         const savedTeam = this._loadSavedTeamIdx(this.roomCode);
@@ -92,10 +139,23 @@
       return `seen_jeem_player_team_${code}`;
     }
 
+    _loadSavedRoomCode() {
+      const val = readTtlLocal(ROOM_STORAGE_KEY);
+      return val ? String(val).trim().toUpperCase() : "";
+    }
+
+    _saveRoomAndDevice(code) {
+      const clean = String(code || "").trim().toUpperCase();
+      writeTtlLocal(ROOM_STORAGE_KEY, clean);
+      const rt = window.SeenJeemRealtimeSync;
+      const devId = rt && rt.deviceId ? String(rt.deviceId) : "";
+      if (devId) writeTtlLocal(DEVICE_STORAGE_KEY, devId);
+    }
+
     _loadSavedTeamIdx(code) {
       try {
-        const raw = sessionStorage.getItem(this._teamStorageKey(code));
-        if (raw === null) return null;
+        const raw = readTtlLocal(this._teamStorageKey(code));
+        if (raw === null || raw === "") return null;
         const n = Number(raw);
         return Number.isInteger(n) && n >= 0 && n < 4 ? n : null;
       } catch (_e) {
@@ -105,19 +165,22 @@
 
     _saveTeamIdx(code, idx) {
       try {
-        sessionStorage.setItem(this._teamStorageKey(code), String(idx));
+        writeTtlLocal(this._teamStorageKey(code), String(idx));
+        this._saveRoomAndDevice(code);
       } catch (_e) {}
     }
 
     _clearSavedTeamIdx(code) {
       try {
-        if (code) sessionStorage.removeItem(this._teamStorageKey(code));
+        if (code) writeTtlLocal(this._teamStorageKey(code), "");
+        writeTtlLocal(ROOM_STORAGE_KEY, "");
       } catch (_e) {}
     }
 
     _loadSavedLabel() {
       try {
-        return (sessionStorage.getItem(LABEL_STORAGE_KEY) || "").trim().slice(0, 24);
+        const raw = readTtlLocal(LABEL_STORAGE_KEY);
+        return String(raw || "").trim().slice(0, 24);
       } catch (_e) {
         return "";
       }
@@ -127,8 +190,7 @@
       const clean = String(val || "").trim().slice(0, 24);
       this.deviceLabel = clean;
       try {
-        if (clean) sessionStorage.setItem(LABEL_STORAGE_KEY, clean);
-        else sessionStorage.removeItem(LABEL_STORAGE_KEY);
+        writeTtlLocal(LABEL_STORAGE_KEY, clean);
       } catch (_e) {}
     }
 
@@ -260,6 +322,7 @@
       }
       this.kicked = false;
       this.roomCode = clean;
+      this._saveRoomAndDevice(clean);
       this.preApproved = false;
       this.hasJoinedThisRoom = false;
       this._registeredPresenceKey = "";
