@@ -231,6 +231,31 @@
   }
 
   function getCategoryQuestionsMetrics(cat) {
+    if (cat && cat._questionsLoaded === false) {
+      const metaCount = Math.max(0, Number(cat.questionCount) || 0);
+      const rawTypes = Array.isArray(cat.contentTypes) ? cat.contentTypes : [];
+      const badges = [];
+      if (rawTypes.includes("text")) badges.push({ type: "text", icon: "📝", label: "نصي" });
+      if (rawTypes.includes("image")) badges.push({ type: "image", icon: "🖼️", label: "صور" });
+      if (rawTypes.includes("diff")) badges.push({ type: "diff", icon: "🔍", label: "فروقات" });
+      if (rawTypes.includes("audio")) badges.push({ type: "audio", icon: "🎵", label: "صوتي" });
+      if (badges.length === 0) badges.push({ type: "text", icon: "📝", label: "نصي" });
+      const hasVisualQuestion = Boolean(
+        cat.hasVisual === true ||
+          rawTypes.includes("image") ||
+          rawTypes.includes("diff") ||
+          (typeof cat.visualType === "string" && VISUAL_CHECK_TYPES.has(cat.visualType.trim().toLowerCase()))
+      );
+      return {
+        len: metaCount,
+        validCount: metaCount,
+        hasUnverified: false,
+        hasVisualQuestion,
+        badges,
+        isMetaOnly: true
+      };
+    }
+
     const qs = cat && Array.isArray(cat.questions) ? cat.questions : null;
     if (!qs || qs.length === 0) {
       return {
@@ -658,9 +683,11 @@
         ? 0
         : typeof getNewCountFn === "function"
           ? getNewCountFn(cat)
-          : cat.questions
-            ? cat.questions.length
-            : 0;
+          : cat._questionsLoaded === false
+            ? Math.max(0, Number(cat.questionCount) || 0)
+            : cat.questions
+              ? cat.questions.length
+              : 0;
       const isSelected = selectedSet.has(cat.id);
       bucket.subcategories.push(cat);
       bucket.subCount += 1;
@@ -767,7 +794,14 @@
 
         if (quickFilter === "new") {
           if (comingSoon) return false;
-          const n = typeof getNewCountFn === "function" ? getNewCountFn(cat) : (cat.questions ? cat.questions.length : 0);
+          const n =
+            typeof getNewCountFn === "function"
+              ? getNewCountFn(cat)
+              : cat._questionsLoaded === false
+                ? Math.max(0, Number(cat.questionCount) || 0)
+                : cat.questions
+                  ? cat.questions.length
+                  : 0;
           if (n <= 0) return false;
         } else if (quickFilter === "media") {
           if (comingSoon || !isMediaCategory(cat)) return false;

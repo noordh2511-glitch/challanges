@@ -30,11 +30,124 @@ const DATA_DIR = path.join(ROOT_DIR, "data", "seen-jeem");
 const CATEGORIES_DIR = path.join(DATA_DIR, "categories");
 const CHUNKS_DIR = path.join(DATA_DIR, "chunks");
 const MANIFEST_PATH = path.join(DATA_DIR, "manifest.json");
+const CATEGORIES_META_PATH = path.join(DATA_DIR, "categories-meta.json");
+const CATEGORIES_META_REL = "data/seen-jeem/categories-meta.json";
 const DEFAULT_OUTPUT_PATH = path.join(ROOT_DIR, "src", "data", "taaleelah-seen-jeem.json");
 
 // حد Cloudflare Pages للملف الواحد هو 25 MiB — نُبقي الحد الآمن عند 24 MiB ونقسّم لحزم < 12 MiB عند التجاوز
 const MAX_SINGLE_BUNDLE_BYTES = 24 * 1024 * 1024;
 const MAX_CHUNK_BYTES = 11.5 * 1024 * 1024;
+
+const IMAGE_VISUAL_TYPES = new Set(["blur", "zoom", "invert", "silhouette", "memory", "multi-image", "image"]);
+const VISUAL_CHECK_TYPES = new Set(["blur", "zoom", "memory", "multi-image", "spot-diff", "differences", "invert", "silhouette"]);
+
+const CATEGORIES_COVERS_DIR = path.join(ROOT_DIR, "images", "categories");
+
+function resolveMetaCoverUrl(catId, rawCover, { writeExtracted = false } = {}) {
+  const val = typeof rawCover === "string" ? rawCover.trim() : "";
+  if (!val) return "";
+  if (!/^data:image\/(webp|png|jpe?g);base64,/i.test(val)) {
+    return val;
+  }
+  const m = val.match(/^data:image\/(webp|png|jpe?g);base64,([\s\S]+)$/i);
+  if (!m) return "";
+  const rawExt = m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase();
+  const safeId = String(catId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (!safeId) return "";
+
+  // إذا وُجدت صورة webp/png/jpg محفوظة مسبقاً على القرص نستخدمها مباشرة
+  for (const ext of ["webp", "png", "jpg", "jpeg"]) {
+    const existingPath = path.join(CATEGORIES_COVERS_DIR, `${safeId}.${ext}`);
+    if (fs.existsSync(existingPath)) {
+      return `/images/categories/${safeId}.${ext}`;
+    }
+  }
+
+  const targetFilename = `${safeId}.${rawExt}`;
+  const targetPath = path.join(CATEGORIES_COVERS_DIR, targetFilename);
+  if (writeExtracted) {
+    fs.mkdirSync(CATEGORIES_COVERS_DIR, { recursive: true });
+    fs.writeFileSync(targetPath, Buffer.from(m[2], "base64"));
+  }
+  return `/images/categories/${targetFilename}`;
+}
+
+function buildCategoryMetaEntry(cat, filename, { writeExtractedCovers = false } = {}) {
+  const qs = Array.isArray(cat.questions) ? cat.questions : [];
+  const pointsCounts = { "200": 0, "400": 0, "600": 0 };
+  let validCount = 0;
+  let hasVisual = false;
+  let hasText = false;
+  let hasImage = false;
+  let hasDiff = false;
+  let hasAudio = false;
+  let all600 = qs.length > 0;
+
+  for (let i = 0; i < qs.length; i++) {
+    const q = qs[i];
+    if (!q || typeof q !== "object") continue;
+    if (q.disabled === true) continue;
+    const hasQText =
+      (typeof q.question === "string" && q.question.trim().length > 0) ||
+      (typeof q.answer === "string" && q.answer.trim().length > 0);
+    if (!hasQText) continue;
+
+    validCount++;
+    const ptsNum = Number(q.points);
+    const pts = ptsNum === 200 || ptsNum === 400 || ptsNum === 600 ? ptsNum : 200;
+    pointsCounts[String(pts)] += 1;
+    if (pts !== 600) all600 = false;
+
+    const vt = typeof q.visualType === "string" ? q.visualType.trim().toLowerCase() : "normal";
+    const audioUrl = typeof q.audioUrl === "string" && q.audioUrl.trim();
+    const qImg = typeof q.questionImage === "string" && q.questionImage.trim();
+    const imgs = Array.isArray(q.images) && q.images.length > 0;
+    const diffCount = Number(q.differencesCount) || 0;
+
+    if (!hasVisual) {
+      if (VISUAL_CHECK_TYPES.has(vt) || qImg || q.image || q.imageUrl || q.answerImage || imgs) {
+        hasVisual = true;
+      }
+    }
+
+    if (vt === "audio" || audioUrl) {
+      hasAudio = true;
+    } else if (vt === "differences" || vt === "spot-diff" || diffCount > 0) {
+      hasDiff = true;
+    } else if (qImg || imgs || IMAGE_VISUAL_TYPES.has(vt)) {
+      hasImage = true;
+    } else {
+      hasText = true;
+    }
+  }
+
+  const contentTypes = [];
+  if (hasText) contentTypes.push("text");
+  if (hasImage) contentTypes.push("image");
+  if (hasDiff) contentTypes.push("diff");
+  if (hasAudio) contentTypes.push("audio");
+  if (contentTypes.length === 0) contentTypes.push("text");
+
+  const { questions: _ignoredQuestions, ...restMeta } = cat;
+  const relFile = `data/seen-jeem/categories/${filename || `${cat.id}.json`}`;
+  const rawCover = restMeta.coverPhoto || restMeta.image || restMeta.coverImage || "";
+  const resolvedCover = resolveMetaCoverUrl(cat.id, rawCover, { writeExtracted: writeExtractedCovers });
+
+  const entry = {
+    ...restMeta,
+    ...(resolvedCover ? { coverPhoto: resolvedCover, image: resolvedCover } : {}),
+    questionCount: validCount,
+    pointsCounts,
+    file: relFile,
+    contentTypes,
+    ...(hasVisual ? { hasVisual: true } : {}),
+    ...(all600 && validCount > 0 ? { isAll600: true } : {})
+  };
+  if (entry.coverImage && /^data:image\//i.test(String(entry.coverImage))) {
+    entry.coverImage = resolvedCover;
+  }
+  return entry;
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -297,9 +410,35 @@ function main() {
   const bundleBytes = Buffer.byteLength(serializedBundle, "utf8");
   const shouldChunk = bundleBytes > MAX_SINGLE_BUNDLE_BYTES;
 
+  // توليد فهرس الفئات الخفيف (categories-meta.json) بدون مصفوفة questions
+  const categoriesMetaEntries = orderedCategories.map((cat) => {
+    const entry = loadedById.get(cat.id);
+    return buildCategoryMetaEntry(cat, entry ? entry.filename : `${cat.id}.json`, {
+      writeExtractedCovers: !opts.checkOnly
+    });
+  });
+  const categoriesMetaPayload = {
+    schemaVersion: bundle.schemaVersion,
+    version: bankContentVersion,
+    contentHash,
+    gameId: bundle.gameId,
+    gameName: bundle.gameName,
+    builtAt,
+    categoriesCount: categoriesMetaEntries.length,
+    questionsCount: totalQuestions,
+    categories: categoriesMetaEntries
+  };
+  const serializedMeta = opts.pretty
+    ? `${JSON.stringify(categoriesMetaPayload, null, 2)}\n`
+    : JSON.stringify(categoriesMetaPayload);
+  const metaBytes = Buffer.byteLength(serializedMeta, "utf8");
+
   let writtenChunksInfo = [];
 
   if (!opts.checkOnly) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(CATEGORIES_META_PATH, serializedMeta, "utf8");
+
     if (!shouldChunk) {
       fs.mkdirSync(path.dirname(outputPath), { recursive: true });
       fs.writeFileSync(outputPath, serializedBundle, "utf8");
@@ -317,6 +456,7 @@ function main() {
         ...manifest,
         version: bankContentVersion,
         contentHash,
+        metaFile: CATEGORIES_META_REL,
         bundlePath: path.relative(ROOT_DIR, outputPath).replace(/\\/g, "/"),
         categoryOrder: orderedCategories.map((c) => c.id),
         categoriesCount: orderedCategories.length,
@@ -400,11 +540,12 @@ function main() {
         }
       }
 
-      // تحديث manifest.json بقائمة الحزم وإصدار المحتوى التلقائي (version + contentHash)
+      // تحديث manifest.json بقائمة الحزم وإصدار المحتوى التلقائي (version + contentHash + metaFile)
       const nextManifest = {
         ...manifest,
         version: bankContentVersion,
         contentHash,
+        metaFile: CATEGORIES_META_REL,
         bundlePath: "",
         chunksDir: "data/seen-jeem/chunks",
         chunks: manifestChunks,
@@ -423,43 +564,55 @@ function main() {
         }
       }
     }
-  } else if (shouldChunk) {
-    // في وضع الفحص فقط (--check): التحقق من عدم وجود ملف موحّد ضخم ومن سلامة الحزم إن كانت مبنية
-    if (fs.existsSync(DEFAULT_OUTPUT_PATH)) {
-      const staleSize = fs.statSync(DEFAULT_OUTPUT_PATH).size;
-      if (staleSize > MAX_SINGLE_BUNDLE_BYTES) {
-        throw new Error(
-          `❌ الملف الموحّد ${path.relative(ROOT_DIR, DEFAULT_OUTPUT_PATH)} ما زال موجوداً وحجمه ${(staleSize / (1024 * 1024)).toFixed(2)} MiB (يتجاوز حد 24 MiB). شغّل npm run questions:build لتقسيمه وحذفه.`
+  } else {
+    if (fs.existsSync(CATEGORIES_META_PATH)) {
+      const parsedMeta = readJsonStrict(CATEGORIES_META_PATH, "فهرس الفئات الخفيف categories-meta.json");
+      const metaCats = Array.isArray(parsedMeta && parsedMeta.categories) ? parsedMeta.categories : [];
+      if (metaCats.length !== orderedCategories.length || parsedMeta.contentHash !== contentHash) {
+        warnings.push(
+          `ملف categories-meta.json (${metaCats.length} فئة) غير متطابق مع أحدث نسخة — يُنصح بتشغيل node scripts/build-seen-jeem.mjs.`
         );
       }
     }
-    if (Array.isArray(manifest.chunks) && manifest.chunks.length > 0) {
-      let chunkCatsTotal = 0;
-      let chunkQsTotal = 0;
-      for (const relChunk of manifest.chunks) {
-        const fullChunkPath = path.resolve(ROOT_DIR, relChunk);
-        if (!fs.existsSync(fullChunkPath)) {
-          throw new Error(`❌ الحزمة المسجلة في manifest.json غير موجودة: ${relChunk}`);
+    if (shouldChunk) {
+      // في وضع الفحص فقط (--check): التحقق من عدم وجود ملف موحّد ضخم ومن سلامة الحزم إن كانت مبنية
+      if (fs.existsSync(DEFAULT_OUTPUT_PATH)) {
+        const staleSize = fs.statSync(DEFAULT_OUTPUT_PATH).size;
+        if (staleSize > MAX_SINGLE_BUNDLE_BYTES) {
+          throw new Error(
+            `❌ الملف الموحّد ${path.relative(ROOT_DIR, DEFAULT_OUTPUT_PATH)} ما زال موجوداً وحجمه ${(staleSize / (1024 * 1024)).toFixed(2)} MiB (يتجاوز حد 24 MiB). شغّل npm run questions:build لتقسيمه وحذفه.`
+          );
         }
-        const st = fs.statSync(fullChunkPath);
-        if (st.size > MAX_SINGLE_BUNDLE_BYTES) {
-          throw new Error(`❌ الحزمة ${relChunk} تتجاوز 24 MiB (${(st.size / (1024 * 1024)).toFixed(2)} MiB).`);
-        }
-        const parsedChunk = readJsonStrict(fullChunkPath, `الحزمة ${relChunk}`);
-        const cArr = Array.isArray(parsedChunk && parsedChunk.categories) ? parsedChunk.categories : [];
-        chunkCatsTotal += cArr.length;
-        chunkQsTotal += cArr.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
       }
-      if (chunkCatsTotal !== orderedCategories.length || chunkQsTotal !== totalQuestions) {
-        warnings.push(
-          `الحزم الحالية تحتوي على ${chunkCatsTotal} فئة / ${chunkQsTotal} سؤال مقابل ${orderedCategories.length} فئة / ${totalQuestions} سؤال في categories/ — يُنصح بتشغيل npm run questions:build.`
-        );
+      if (Array.isArray(manifest.chunks) && manifest.chunks.length > 0) {
+        let chunkCatsTotal = 0;
+        let chunkQsTotal = 0;
+        for (const relChunk of manifest.chunks) {
+          const fullChunkPath = path.resolve(ROOT_DIR, relChunk);
+          if (!fs.existsSync(fullChunkPath)) {
+            throw new Error(`❌ الحزمة المسجلة في manifest.json غير موجودة: ${relChunk}`);
+          }
+          const st = fs.statSync(fullChunkPath);
+          if (st.size > MAX_SINGLE_BUNDLE_BYTES) {
+            throw new Error(`❌ الحزمة ${relChunk} تتجاوز 24 MiB (${(st.size / (1024 * 1024)).toFixed(2)} MiB).`);
+          }
+          const parsedChunk = readJsonStrict(fullChunkPath, `الحزمة ${relChunk}`);
+          const cArr = Array.isArray(parsedChunk && parsedChunk.categories) ? parsedChunk.categories : [];
+          chunkCatsTotal += cArr.length;
+          chunkQsTotal += cArr.reduce((s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0), 0);
+        }
+        if (chunkCatsTotal !== orderedCategories.length || chunkQsTotal !== totalQuestions) {
+          warnings.push(
+            `الحزم الحالية تحتوي على ${chunkCatsTotal} فئة / ${chunkQsTotal} سؤال مقابل ${orderedCategories.length} فئة / ${totalQuestions} سؤال في categories/ — يُنصح بتشغيل npm run questions:build.`
+          );
+        }
       }
     }
   }
 
   const elapsedMs = Date.now() - startedAt;
   const bundleSizeMiB = (bundleBytes / (1024 * 1024)).toFixed(2);
+  const metaSizeKiB = (metaBytes / 1024).toFixed(1);
 
   console.log("───────────────────────────────────────────────────────────");
   console.log(
@@ -475,6 +628,7 @@ function main() {
     console.log(`   • فئات جديدة أُدرجت تلقائياً (${autoDiscoveredIds.length}): ${autoDiscoveredIds.join(", ")}`);
   }
   if (!opts.checkOnly) {
+    console.log(`   • فهرس الفئات الخفيف:  ${CATEGORIES_META_REL} (${metaSizeKiB} KB)`);
     if (!shouldChunk) {
       console.log(`   • الملف النهائي:       ${path.relative(ROOT_DIR, outputPath)} (${bundleSizeMiB} MiB)`);
     } else {

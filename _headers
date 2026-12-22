@@ -10,6 +10,14 @@
   Content-Type: application/json; charset=utf-8
   Cache-Control: no-store, no-cache, must-revalidate
 
+/data/seen-jeem/categories-meta.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/data/seen-jeem/categories/*
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
 /data/seen-jeem/chunks/*
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate

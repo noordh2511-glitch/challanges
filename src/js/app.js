@@ -1427,6 +1427,34 @@
     return playable;
   }
 
+  function getPlayableCategoryQuestionsCount(category) {
+    if (!category) return 0;
+    if (category._questionsLoaded === false) {
+      return Math.max(0, Number(category.questionCount) || 0);
+    }
+    return getPlayableCategoryQuestions(category).length;
+  }
+
+  function getCategoryPointsCounts(category) {
+    if (!category) return { 200: 0, 400: 0, 600: 0 };
+    if (category._questionsLoaded === false && category.pointsCounts && typeof category.pointsCounts === "object") {
+      return {
+        200: Math.max(0, Number(category.pointsCounts["200"] ?? category.pointsCounts[200]) || 0),
+        400: Math.max(0, Number(category.pointsCounts["400"] ?? category.pointsCounts[400]) || 0),
+        600: Math.max(0, Number(category.pointsCounts["600"] ?? category.pointsCounts[600]) || 0)
+      };
+    }
+    const playable = getPlayableCategoryQuestions(category);
+    const out = { 200: 0, 400: 0, 600: 0 };
+    for (let i = 0; i < playable.length; i++) {
+      const pts = Number(playable[i] && playable[i].points);
+      if (pts === 400) out[400]++;
+      else if (pts === 600) out[600]++;
+      else out[200]++;
+    }
+    return out;
+  }
+
   function getQuestionImageKeysForBoard(q) {
     if (
       window.AlMaidanSmartImage &&
@@ -1454,6 +1482,30 @@
       return _newCountCacheMap.get(category);
     }
 
+    if (category._questionsLoaded === false) {
+      const metaTotal = Math.max(0, Number(category.questionCount) || 0);
+      let playedEstimate = 0;
+      if (
+        metaTotal > 0 &&
+        category.id &&
+        historyStore &&
+        historyStore._playedSets &&
+        activeProfile &&
+        historyStore._playedSets.has(activeProfile.id)
+      ) {
+        const playedSet = historyStore._playedSets.get(activeProfile.id);
+        const prefix = `${category.id}-`;
+        if (playedSet && playedSet.size > 0) {
+          playedSet.forEach((qid) => {
+            if (typeof qid === "string" && qid.startsWith(prefix)) playedEstimate++;
+          });
+        }
+      }
+      const count = Math.max(0, metaTotal - playedEstimate);
+      _newCountCacheMap.set(category, count);
+      return count;
+    }
+
     const playable = getPlayableCategoryQuestions(category);
     const count =
       playable.length === 0
@@ -1467,7 +1519,29 @@
     const baseCats = Array.isArray(state.allCategories)
       ? state.allCategories.filter((c) => c && c._isVirtualAggregate !== true)
       : [];
-    return historyStore.getBankStatsForProfile(baseCats);
+    const stats = historyStore.getBankStatsForProfile(baseCats);
+    const hasMetaOnly = baseCats.some((c) => c && c._questionsLoaded === false);
+    if (!hasMetaOnly) return stats;
+
+    let totalQuestions = 0;
+    let unplayedQuestions = 0;
+    let completedCategories = 0;
+    baseCats.forEach((cat) => {
+      if (!cat) return;
+      const catTotal = getPlayableCategoryQuestionsCount(cat);
+      const catNew = getCategoryNewCount(cat);
+      totalQuestions += catTotal;
+      unplayedQuestions += catNew;
+      if (catTotal > 0 && catNew === 0) completedCategories++;
+    });
+    return {
+      ...stats,
+      totalCategories: baseCats.length,
+      completedCategories,
+      total: totalQuestions,
+      unplayed: unplayedQuestions,
+      played: Math.max(0, totalQuestions - unplayedQuestions)
+    };
   }
 
   /* =========================================================
@@ -2452,8 +2526,13 @@
       );
       const isSelected = !isComingSoon && state.selectedCategoryIds.includes(cat.id);
       const isFav = favSet.has(cat.id);
-      const rawTotalCount = Array.isArray(cat.questions) ? cat.questions.length : 0;
-      const totalCount = getPlayableCategoryQuestions(cat).length;
+      const totalCount = getPlayableCategoryQuestionsCount(cat);
+      const rawTotalCount =
+        cat._questionsLoaded === false
+          ? totalCount
+          : Array.isArray(cat.questions)
+            ? cat.questions.length
+            : 0;
       const newCount = isComingSoon ? 0 : getCategoryNewCount(cat);
       const isCompleted = !isComingSoon && newCount === 0 && totalCount > 0;
       const playedCount = isComingSoon ? 0 : Math.max(0, totalCount - newCount);
@@ -2705,7 +2784,7 @@
     if (browser && typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(cat)) {
       return false;
     }
-    const playableCount = getPlayableCategoryQuestions(cat).length;
+    const playableCount = getPlayableCategoryQuestionsCount(cat);
     if (browser && typeof browser.isVisualCategory === "function" && browser.isVisualCategory(cat)) {
       return playableCount >= 6;
     }
@@ -2758,15 +2837,15 @@
    */
   function hasFullBoardQuestions(cat) {
     if (!isCategoryPlayableInSetup(cat)) return false;
-    const playable = getPlayableCategoryQuestions(cat);
-    if (playable.length < 6) return false;
-    return POINT_TIERS.every(
-      (tier) => playable.filter((q) => Number(q.points) === tier).length >= 2
-    );
+    const count = getPlayableCategoryQuestionsCount(cat);
+    if (count < 6) return false;
+    if (cat && cat.isAll600 === true) return true;
+    const pts = getCategoryPointsCounts(cat);
+    return POINT_TIERS.every((tier) => (pts[tier] || 0) >= 2);
   }
 
   function hasMinimumBoardQuestions(cat) {
-    return isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6;
+    return isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestionsCount(cat) >= 6;
   }
 
   /**
@@ -3579,7 +3658,58 @@
       const catPerQList = perQByTargetCat.get(catId) || [];
 
       const needsQuestionPass = Boolean(qOv || perQMap.size > 0);
-      if (needsQuestionPass) {
+      if (needsQuestionPass && nextCat._questionsLoaded === false) {
+        const basePts =
+          nextCat.pointsCounts && typeof nextCat.pointsCounts === "object"
+            ? {
+                "200": Math.max(0, Number(nextCat.pointsCounts["200"]) || 0),
+                "400": Math.max(0, Number(nextCat.pointsCounts["400"]) || 0),
+                "600": Math.max(0, Number(nextCat.pointsCounts["600"]) || 0)
+              }
+            : { "200": 0, "400": 0, "600": 0 };
+        let adjCount = Math.max(0, Number(nextCat.questionCount) || 0);
+        const countedDeleted = new Set();
+
+        Object.keys(deletedMap).forEach((dk) => {
+          if (deletedMap[dk] && !countedDeleted.has(dk)) {
+            countedDeleted.add(dk);
+            adjCount = Math.max(0, adjCount - 1);
+          }
+        });
+        catPerQList.forEach((pqOv) => {
+          if (!pqOv || typeof pqOv !== "object") return;
+          const qid = String(pqOv.id || "").trim();
+          const sk = sanitizeAdminOverrideKey(qid);
+          const ptsNum = [200, 400, 600].includes(Number(pqOv.points)) ? Number(pqOv.points) : 200;
+          if (pqOv.deleted === true) {
+            if (!countedDeleted.has(qid) && !countedDeleted.has(sk)) {
+              countedDeleted.add(qid || sk);
+              adjCount = Math.max(0, adjCount - 1);
+              basePts[String(ptsNum)] = Math.max(0, (basePts[String(ptsNum)] || 0) - 1);
+            }
+          } else if (pqOv.isNew === true) {
+            adjCount += 1;
+            basePts[String(ptsNum)] = (basePts[String(ptsNum)] || 0) + 1;
+          }
+        });
+        addedList.forEach((aq) => {
+          if (!aq || typeof aq !== "object") return;
+          const qid = String(aq.id || "").trim();
+          const sk = sanitizeAdminOverrideKey(qid);
+          if (qid && (deletedMap[qid] || deletedMap[sk])) return;
+          const ptsNum = [200, 400, 600].includes(Number(aq.points)) ? Number(aq.points) : 200;
+          adjCount += 1;
+          basePts[String(ptsNum)] = (basePts[String(ptsNum)] || 0) + 1;
+        });
+
+        nextCat = {
+          ...nextCat,
+          questionCount: adjCount,
+          pointsCounts: basePts,
+          _questionsLoaded: false,
+          questions: []
+        };
+      } else if (needsQuestionPass) {
         const baseQs = Array.isArray(nextCat.questions) ? nextCat.questions : [];
         const mergedQs = [];
 
@@ -3689,24 +3819,32 @@
       (s, c) => s + (Array.isArray(c.questions) ? c.questions.length : 0),
       0
     );
-    if (sheetsCats.length === 0 && baseQCount < 500) {
+    const needsFullSheets =
+      sheetsCats.length === 0 || sheetsCats.some((c) => c && c._questionsLoaded === false);
+    if (needsFullSheets && baseQCount < 500) {
+      let fullCats = [];
       if (sanitizer && typeof sanitizer.loadCachedSheetsBankAsync === "function") {
         const cached = await sanitizer.loadCachedSheetsBankAsync();
         if (cached && Array.isArray(cached.categories) && cached.categories.length > 0) {
-          sheetsCats = cached.categories;
+          fullCats = cached.categories;
         }
       } else if (sanitizer && typeof sanitizer.loadCachedSheetsBank === "function") {
         const cached = sanitizer.loadCachedSheetsBank();
         if (cached && Array.isArray(cached.categories) && cached.categories.length > 0) {
-          sheetsCats = cached.categories;
+          fullCats = cached.categories;
         }
       }
-      if (sheetsCats.length === 0) {
+      if (fullCats.length === 0) {
         const bundledCats = await fetchBundledSeenJeemCategories(false);
         if (Array.isArray(bundledCats) && bundledCats.length > 0) {
-          sheetsCats = bundledCats;
-          state.sheetsCategories = sheetsCats;
+          fullCats = bundledCats;
+          state.sheetsCategories = fullCats;
+          state.categoryMetaLoaded = true;
+          state.fullBankLoaded = true;
         }
+      }
+      if (fullCats.length > 0) {
+        sheetsCats = fullCats;
       }
       if (sheetsCats.length === 0) {
         const cfg = window.SEEN_JEEM_SHEETS_CONFIG;
@@ -4099,11 +4237,18 @@
       if (sanitizer && typeof sanitizer.clearCachedSheetsBank === "function") {
         sanitizer.clearCachedSheetsBank();
       }
+      if (typeof clearCategoryMetaAndFilesCache === "function") {
+        clearCategoryMetaAndFilesCache();
+      }
       if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
         window.SeenJeemCategoryBrowser.clearCoverCache();
       }
-      if (typeof syncFromGoogleSheets === "function" && !state.sheetsLoading) {
-        syncFromGoogleSheets(false);
+      if (typeof isFullBankLoaded === "function" && isFullBankLoaded()) {
+        if (typeof syncFromGoogleSheets === "function" && !state.sheetsLoading) {
+          syncFromGoogleSheets(false);
+        }
+      } else if (typeof ensureCategoryMetaLoaded === "function") {
+        ensureCategoryMetaLoaded({ force: true }).catch(() => {});
       }
     }
 
@@ -4343,7 +4488,7 @@
     if (htp) htp.hidden = true;
     setSetupWizardStep(state.setupWizardStep || 1);
     renderSetupScreen();
-    ensureFullBankLoaded();
+    ensureCategoryMetaLoaded();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -4376,7 +4521,564 @@
   }
 
   const BUNDLED_SEEN_JEEM_MANIFEST_URL = "./data/seen-jeem/manifest.json";
+  const BUNDLED_SEEN_JEEM_META_DEFAULT_URL = "./data/seen-jeem/categories-meta.json";
+  const CATEGORY_META_IDB_NAME = "taaleelah_bank_meta_v1";
+  const CATEGORY_META_IDB_VERSION = 1;
   let lastLoadedManifestVersion = "";
+  let lastLoadedManifestObj = null;
+  let _metaIdbPromise = null;
+  const _categoryQuestionsMemCache = new Map();
+  const _categoryFileFetchInFlight = new Map();
+
+  function isLocalEditedBankActive() {
+    const localBankStore = window.AlMaidanLocalBankStore;
+    return Boolean(
+      localBankStore &&
+        typeof localBankStore.isEnabled === "function" &&
+        localBankStore.isEnabled() &&
+        typeof localBankStore.getCategories === "function" &&
+        localBankStore.getCategories().length > 0
+    );
+  }
+
+  function isFullBankLoaded() {
+    if (isLocalEditedBankActive()) return true;
+    if (state.fullBankLoaded === true && Array.isArray(state.sheetsCategories) && state.sheetsCategories.length > 0) {
+      return true;
+    }
+    return Boolean(
+      Array.isArray(state.sheetsCategories) &&
+        state.sheetsCategories.length > 0 &&
+        state.sheetsCategories.every((c) => c && c._questionsLoaded !== false)
+    );
+  }
+
+  function openCategoryMetaIdb() {
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    if (_metaIdbPromise) return _metaIdbPromise;
+    _metaIdbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(CATEGORY_META_IDB_NAME, CATEGORY_META_IDB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("meta")) {
+            db.createObjectStore("meta");
+          }
+          if (!db.objectStoreNames.contains("categories")) {
+            db.createObjectStore("categories");
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          _metaIdbPromise = null;
+          resolve(null);
+        };
+      } catch (_err) {
+        _metaIdbPromise = null;
+        resolve(null);
+      }
+    });
+    return _metaIdbPromise;
+  }
+
+  async function idbReadMetaStore(storeName, key) {
+    try {
+      const db = await openCategoryMetaIdb();
+      if (!db) return null;
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(storeName, "readonly");
+          const req = tx.objectStore(storeName).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_e) {
+          resolve(null);
+        }
+      });
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function idbWriteMetaStore(storeName, key, value) {
+    try {
+      const db = await openCategoryMetaIdb();
+      if (!db) return false;
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).put(value, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (_e) {
+          resolve(false);
+        }
+      });
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function clearCategoryMetaAndFilesCache() {
+    _categoryQuestionsMemCache.clear();
+    _categoryFileFetchInFlight.clear();
+    state.categoryMetaLoaded = false;
+    state.fullBankLoaded = false;
+    categoryMetaPromise = null;
+    fullBankSyncPromise = null;
+    openCategoryMetaIdb()
+      .then((db) => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(["meta", "categories"], "readwrite");
+          tx.objectStore("meta").clear();
+          tx.objectStore("categories").clear();
+        } catch (_e) {}
+      })
+      .catch(() => {});
+  }
+
+  function normalizeCategoryMetaEntry(cat) {
+    if (!cat || typeof cat !== "object" || typeof cat.id !== "string" || !cat.id.trim()) return null;
+    const cid = cat.id.trim();
+    const groupVal = String(cat.groupId || cat.group || "").trim();
+    const rawStatus = typeof cat.status === "string" ? cat.status.trim().toLowerCase() : "";
+    const archived = cat.archived === true || rawStatus === "archived";
+    const isActive = archived ? false : cat.isActive !== false && rawStatus !== "draft";
+    const status = archived ? "archived" : isActive ? "published" : "draft";
+    const rawPts = cat.pointsCounts && typeof cat.pointsCounts === "object" ? cat.pointsCounts : {};
+    const pointsCounts = {
+      "200": Math.max(0, Number(rawPts["200"] ?? rawPts[200]) || 0),
+      "400": Math.max(0, Number(rawPts["400"] ?? rawPts[400]) || 0),
+      "600": Math.max(0, Number(rawPts["600"] ?? rawPts[600]) || 0)
+    };
+    const questionCount = Number.isFinite(Number(cat.questionCount))
+      ? Math.max(0, Number(cat.questionCount))
+      : pointsCounts["200"] + pointsCounts["400"] + pointsCounts["600"];
+    const relFile =
+      typeof cat.file === "string" && cat.file.trim()
+        ? cat.file.trim()
+        : `data/seen-jeem/categories/${cid}.json`;
+    return {
+      ...cat,
+      id: cid,
+      name: String(cat.name || cid).trim(),
+      ...(groupVal ? { group: groupVal, groupId: groupVal } : {}),
+      status,
+      isActive,
+      archived,
+      questionCount,
+      pointsCounts,
+      file: relFile,
+      contentTypes: Array.isArray(cat.contentTypes) && cat.contentTypes.length > 0 ? cat.contentTypes : ["text"],
+      _questionsLoaded: false,
+      questions: []
+    };
+  }
+
+  function normalizeCategoryQuestionsList(catId, rawQuestions) {
+    const cid = String(catId || "").trim();
+    if (!Array.isArray(rawQuestions)) return [];
+    return rawQuestions
+      .filter((q) => q && typeof q === "object" && q.id)
+      .map((q) => ({
+        ...q,
+        id: String(q.id).trim(),
+        categoryId: cid,
+        points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200
+      }));
+  }
+
+  function computePointsCountsFromQuestions(qs) {
+    const counts = { "200": 0, "400": 0, "600": 0 };
+    (Array.isArray(qs) ? qs : []).forEach((q) => {
+      if (!q || q.disabled === true) return;
+      const pts = Number(q.points);
+      if (pts === 400) counts["400"]++;
+      else if (pts === 600) counts["600"]++;
+      else counts["200"]++;
+    });
+    return counts;
+  }
+
+  function toRelativeAssetUrl(relPath) {
+    const clean = String(relPath || "").trim();
+    if (!clean) return "";
+    if (clean.startsWith("./") || clean.startsWith("/") || /^https?:\/\//i.test(clean)) {
+      return clean;
+    }
+    return `./${clean.replace(/^\/+/, "")}`;
+  }
+
+  async function fetchFreshManifestForBank() {
+    const manifestSep = BUNDLED_SEEN_JEEM_MANIFEST_URL.includes("?") ? "&" : "?";
+    const manifestUrl = `${BUNDLED_SEEN_JEEM_MANIFEST_URL}${manifestSep}t=${Date.now()}`;
+    const res = await fetch(manifestUrl, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`Manifest HTTP ${res.status}`);
+    }
+    const manifest = await res.json();
+    const version = String(
+      (manifest && (manifest.version || manifest.contentHash || manifest.builtAt)) || ""
+    ).trim();
+    lastLoadedManifestObj = manifest;
+    return { manifest, version };
+  }
+
+  let categoryMetaPromise = null;
+
+  /**
+   * المسار الخفيف لعرض شاشة اختيار الفئات (يجلب manifest.json + categories-meta.json فقط بدون chunks)
+   */
+  async function ensureCategoryMetaLoaded({ force = false } = {}) {
+    if (isLocalEditedBankActive()) {
+      return { ok: true, source: "local-bank" };
+    }
+    if (!force && isFullBankLoaded()) {
+      checkManifestVersionAndSyncIfNeeded().catch(() => {});
+      return { ok: true, source: "full-bank" };
+    }
+    if (!force && state.categoryMetaLoaded && Array.isArray(state.sheetsCategories) && state.sheetsCategories.length > 0) {
+      checkManifestVersionAndSyncIfNeeded().catch(() => {});
+      return { ok: true, source: "meta-memory" };
+    }
+    if (!force && categoryMetaPromise) return categoryMetaPromise;
+
+    const runPromise = (async () => {
+      let manifest = null;
+      let manifestVersion = "";
+      let metaCats = null;
+      let metaSource = "categories-meta";
+
+      try {
+        const fresh = await fetchFreshManifestForBank();
+        manifest = fresh.manifest;
+        manifestVersion = fresh.version;
+
+        // التحقق أولاً من كاش IndexedDB الخفيف المرتبط بـ manifestVersion
+        if (!force && manifestVersion) {
+          const cachedMeta = await idbReadMetaStore("meta", "latest");
+          if (
+            cachedMeta &&
+            cachedMeta.version === manifestVersion &&
+            Array.isArray(cachedMeta.categories) &&
+            cachedMeta.categories.length > 0
+          ) {
+            metaCats = cachedMeta.categories;
+            metaSource = "categories-meta-idb";
+          }
+        }
+
+        if (!metaCats) {
+          const metaRel =
+            (manifest && typeof manifest.metaFile === "string" && manifest.metaFile.trim()) ||
+            BUNDLED_SEEN_JEEM_META_DEFAULT_URL;
+          const baseMetaUrl = toRelativeAssetUrl(metaRel);
+          const sep = baseMetaUrl.includes("?") ? "&" : "?";
+          const vQuery = manifestVersion ? `v=${encodeURIComponent(manifestVersion)}` : `t=${Date.now()}`;
+          const metaUrl = force ? `${baseMetaUrl}${sep}${vQuery}&t=${Date.now()}` : `${baseMetaUrl}${sep}${vQuery}`;
+
+          let lastErr = null;
+          for (let attempt = 0; attempt <= 1; attempt++) {
+            try {
+              const metaRes = await fetch(metaUrl, { cache: "no-store" });
+              if (!metaRes.ok) throw new Error(`Meta HTTP ${metaRes.status}`);
+              const payload = await metaRes.json();
+              const rawList = Array.isArray(payload)
+                ? payload
+                : payload && Array.isArray(payload.categories)
+                  ? payload.categories
+                  : [];
+              if (rawList.length > 0) {
+                metaCats = rawList;
+                if (!manifestVersion && payload && (payload.version || payload.contentHash)) {
+                  manifestVersion = String(payload.version || payload.contentHash).trim();
+                }
+                if (manifestVersion) {
+                  idbWriteMetaStore("meta", "latest", {
+                    version: manifestVersion,
+                    syncedAt: Date.now(),
+                    categories: rawList
+                  }).catch(() => {});
+                }
+                break;
+              }
+            } catch (err) {
+              lastErr = err;
+              if (attempt < 1) {
+                await new Promise((r) => setTimeout(r, 300));
+              }
+            }
+          }
+          if (!metaCats && lastErr) throw lastErr;
+        }
+      } catch (_netErr) {
+        // Offline Fallback: استعادة آخر categories-meta محفوظ في IndexedDB
+        const fallbackMeta = await idbReadMetaStore("meta", "latest");
+        if (fallbackMeta && Array.isArray(fallbackMeta.categories) && fallbackMeta.categories.length > 0) {
+          metaCats = fallbackMeta.categories;
+          manifestVersion = String(fallbackMeta.version || lastLoadedManifestVersion || "").trim();
+          metaSource = "categories-meta-offline";
+        }
+      }
+
+      if (!Array.isArray(metaCats) || metaCats.length === 0) {
+        // Fallback أخير في حال غياب categories-meta.json تماماً
+        await ensureFullBankLoaded();
+        return { ok: state.sheetsCategories.length > 0, source: "full-bank-fallback" };
+      }
+
+      // إذا كانت هناك فئات محمّلة أسئلتها مسبقاً بنفس الإصدار نحتفظ بأسئلتها دون إعادة تحميل
+      const prevVersion = String(
+        (state.sheetsDiagnostics && state.sheetsDiagnostics.manifestVersion) || lastLoadedManifestVersion || ""
+      ).trim();
+      const sameVersion = Boolean(manifestVersion && prevVersion && manifestVersion === prevVersion);
+      if (!sameVersion && manifestVersion && prevVersion && manifestVersion !== prevVersion) {
+        _categoryQuestionsMemCache.clear();
+      }
+      const prevLoadedById = new Map();
+      if (sameVersion && Array.isArray(state.sheetsCategories)) {
+        state.sheetsCategories.forEach((c) => {
+          if (c && c.id && c._questionsLoaded === true && Array.isArray(c.questions) && c.questions.length > 0) {
+            prevLoadedById.set(c.id, c);
+          }
+        });
+      }
+
+      const normalizedMeta = metaCats
+        .map((raw) => {
+          const entry = normalizeCategoryMetaEntry(raw);
+          if (!entry) return null;
+          const prev = prevLoadedById.get(entry.id);
+          if (prev) {
+            return {
+              ...entry,
+              _questionsLoaded: true,
+              questions: prev.questions,
+              questionCount: prev.questions.length,
+              pointsCounts: computePointsCountsFromQuestions(prev.questions)
+            };
+          }
+          return entry;
+        })
+        .filter(Boolean);
+
+      if (normalizedMeta.length === 0) {
+        return { ok: false, source: "empty" };
+      }
+
+      if (manifestVersion) {
+        lastLoadedManifestVersion = manifestVersion;
+      }
+      lastVerifiedManifestCheckAt = Date.now();
+      state.sheetsCategories = normalizedMeta;
+      state.categoryMetaLoaded = true;
+      state.fullBankLoaded = normalizedMeta.every((c) => c._questionsLoaded === true);
+      state.lastSheetsSyncAt = Date.now();
+      state.sheetsSourceState = metaSource;
+      state.sheetsDiagnostics = {
+        cleanedRowsCount: 0,
+        duplicateCount: 0,
+        duplicateIds: [],
+        source: metaSource,
+        manifestVersion: lastLoadedManifestVersion
+      };
+
+      rebuildMergedCategories();
+      if (dom.setupScreen && dom.setupScreen.classList.contains("active")) {
+        renderSetupScreen();
+      }
+      const totalQ = normalizedMeta.reduce((s, c) => s + (Number(c.questionCount) || 0), 0);
+      setSheetsStatus(
+        "success",
+        `⚡ فهرس الفئات جاهز (${normalizedMeta.length} فئة • ${totalQ.toLocaleString("ar-EG")} سؤالاً)`,
+        false
+      );
+      return { ok: true, source: metaSource, count: normalizedMeta.length, version: lastLoadedManifestVersion };
+    })();
+
+    categoryMetaPromise = runPromise.finally(() => {
+      if (!state.categoryMetaLoaded) {
+        categoryMetaPromise = null;
+      }
+    });
+    return categoryMetaPromise;
+  }
+
+  /**
+   * جلب ملفات أسئلة الفئات المختارة فقط بالتوازي (data/seen-jeem/categories/<id>.json)
+   * مع كاش الذاكرة وIndexedDB المرتبط بـ manifestVersion + فك CLASSIC_VISUAL_MIX_ID تلقائياً
+   */
+  async function ensureCategoriesQuestionsLoaded(categoryIds, { force = false } = {}) {
+    if (isLocalEditedBankActive()) {
+      return { ok: true, loadedIds: [], skipped: "local-bank" };
+    }
+    if (!force && isFullBankLoaded()) {
+      return { ok: true, loadedIds: [], skipped: "full-bank" };
+    }
+    if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+      await ensureCategoryMetaLoaded();
+    }
+    if (isFullBankLoaded()) {
+      return { ok: true, loadedIds: [], skipped: "full-bank" };
+    }
+
+    const requestedSet = new Set();
+    const rawList = Array.isArray(categoryIds) ? categoryIds : [];
+    const allById = new Map((state.allCategories || []).map((c) => [c && c.id, c]));
+
+    rawList.forEach((rawId) => {
+      const cleanId = String(rawId || "").trim();
+      if (!cleanId) return;
+      const mappedId = (state.categoryIdRedirect && state.categoryIdRedirect.get(cleanId)) || cleanId;
+      if (mappedId === CLASSIC_VISUAL_MIX_ID || cleanId === CLASSIC_VISUAL_MIX_ID) {
+        const mixCat = allById.get(CLASSIC_VISUAL_MIX_ID);
+        const sources =
+          mixCat && Array.isArray(mixCat._virtualSourceIds) && mixCat._virtualSourceIds.length > 0
+            ? mixCat._virtualSourceIds
+            : CLASSIC_VISUAL_MIX_SOURCE_IDS;
+        sources.forEach((sid) => {
+          if (sid) requestedSet.add(sid);
+        });
+      } else {
+        requestedSet.add(mappedId);
+      }
+    });
+
+    if (requestedSet.size === 0) {
+      return { ok: true, loadedIds: [] };
+    }
+
+    const sheetById = new Map();
+    (state.sheetsCategories || []).forEach((c) => {
+      if (c && c.id) sheetById.set(c.id, c);
+    });
+
+    const targets = [];
+    requestedSet.forEach((cid) => {
+      const entry = sheetById.get(cid);
+      if (!entry) return;
+      if (!force && entry._questionsLoaded === true && Array.isArray(entry.questions) && entry.questions.length > 0) {
+        return;
+      }
+      targets.push(entry);
+    });
+
+    if (targets.length === 0) {
+      return { ok: true, loadedIds: [] };
+    }
+
+    const version = String(
+      (state.sheetsDiagnostics && state.sheetsDiagnostics.manifestVersion) || lastLoadedManifestVersion || ""
+    ).trim();
+
+    const fetchSingleCategoryQuestions = async (catEntry) => {
+      const cid = catEntry.id;
+      const cacheKey = `${version || "nov"}:${cid}`;
+
+      if (!force && _categoryQuestionsMemCache.has(cacheKey)) {
+        return { cid, questions: _categoryQuestionsMemCache.get(cacheKey), fromCache: "memory" };
+      }
+
+      if (!force && _categoryFileFetchInFlight.has(cacheKey)) {
+        return _categoryFileFetchInFlight.get(cacheKey);
+      }
+
+      const task = (async () => {
+        if (!force && version) {
+          const idbRec = await idbReadMetaStore("categories", cid);
+          if (idbRec && idbRec.version === version && Array.isArray(idbRec.questions) && idbRec.questions.length > 0) {
+            _categoryQuestionsMemCache.set(cacheKey, idbRec.questions);
+            return { cid, questions: idbRec.questions, fromCache: "idb" };
+          }
+        }
+
+        const relPath =
+          typeof catEntry.file === "string" && catEntry.file.trim()
+            ? catEntry.file.trim()
+            : `data/seen-jeem/categories/${encodeURIComponent(cid)}.json`;
+        const baseUrl = toRelativeAssetUrl(relPath);
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        const vQuery = version ? `v=${encodeURIComponent(version)}` : `t=${Date.now()}`;
+        const url = force ? `${baseUrl}${sep}${vQuery}&t=${Date.now()}` : `${baseUrl}${sep}${vQuery}`;
+
+        const MAX_RETRIES = 2;
+        let lastErr = null;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          try {
+            const res = await fetch(url, { cache: force ? "no-store" : "no-cache" });
+            if (!res.ok) throw new Error(`Category HTTP ${res.status}: ${cid}`);
+            const raw = await res.json();
+            const catObj =
+              raw && !Array.isArray(raw) && Array.isArray(raw.categories) && raw.categories.length === 1 && !Array.isArray(raw.questions)
+                ? raw.categories[0]
+                : raw;
+            const normalizedQs = normalizeCategoryQuestionsList(cid, catObj && catObj.questions);
+            _categoryQuestionsMemCache.set(cacheKey, normalizedQs);
+            if (version) {
+              idbWriteMetaStore("categories", cid, {
+                id: cid,
+                version,
+                savedAt: Date.now(),
+                questions: normalizedQs
+              }).catch(() => {});
+            }
+            return { cid, questions: normalizedQs, fromCache: "network" };
+          } catch (err) {
+            lastErr = err;
+            if (attempt < MAX_RETRIES) {
+              await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+            }
+          }
+        }
+
+        // Offline fallback: آخر نسخة محفوظة في IndexedDB لهذه الفئة حتى لو تغيّر الإصدار
+        const offlineRec = await idbReadMetaStore("categories", cid);
+        if (offlineRec && Array.isArray(offlineRec.questions) && offlineRec.questions.length > 0) {
+          _categoryQuestionsMemCache.set(cacheKey, offlineRec.questions);
+          return { cid, questions: offlineRec.questions, fromCache: "idb-offline" };
+        }
+        throw lastErr || new Error(`Failed to fetch category: ${cid}`);
+      })();
+
+      _categoryFileFetchInFlight.set(cacheKey, task);
+      try {
+        return await task;
+      } finally {
+        _categoryFileFetchInFlight.delete(cacheKey);
+      }
+    };
+
+    const settled = await Promise.allSettled(targets.map(fetchSingleCategoryQuestions));
+    const loadedIds = [];
+    const failedIds = [];
+
+    settled.forEach((res, idx) => {
+      const targetEntry = targets[idx];
+      if (res.status === "fulfilled" && res.value && Array.isArray(res.value.questions)) {
+        targetEntry.questions = res.value.questions;
+        targetEntry._questionsLoaded = true;
+        targetEntry.questionCount = res.value.questions.length;
+        targetEntry.pointsCounts = computePointsCountsFromQuestions(res.value.questions);
+        loadedIds.push(targetEntry.id);
+      } else {
+        failedIds.push(targetEntry.id);
+      }
+    });
+
+    if (loadedIds.length > 0) {
+      if (state.sheetsCategories.every((c) => c && c._questionsLoaded === true)) {
+        state.fullBankLoaded = true;
+      }
+      rebuildMergedCategories();
+    }
+
+    return {
+      ok: failedIds.length === 0,
+      loadedIds,
+      failedIds
+    };
+  }
 
   async function fetchBundledSeenJeemCategories(bustCache = false) {
     try {
@@ -4384,83 +5086,72 @@
 
       // 1) جلب الفهرس data/seen-jeem/manifest.json دائماً عبر الشبكة فقط (no-store + ?t=...) ثم جلب الحزم على دفعات بتوازي 2 مع إعادة محاولة حتى مرتين لكل حزمة
       try {
-        const manifestSep = BUNDLED_SEEN_JEEM_MANIFEST_URL.includes("?") ? "&" : "?";
-        const manifestUrl = `${BUNDLED_SEEN_JEEM_MANIFEST_URL}${manifestSep}t=${Date.now()}`;
-        const manifestRes = await fetch(manifestUrl, { cache: "no-store" });
-        if (manifestRes.ok) {
-          const manifest = await manifestRes.json();
-          const manifestVersion = String(
-            (manifest && (manifest.version || manifest.contentHash || manifest.builtAt)) || ""
-          ).trim();
-          const chunkPaths = Array.isArray(manifest && manifest.chunks)
-            ? manifest.chunks.filter((p) => typeof p === "string" && p.trim())
-            : [];
-          if (chunkPaths.length > 0) {
-            const CHUNK_CONCURRENCY = 2;
-            const CHUNK_MAX_RETRIES = 2;
-            const chunkFetchMode = bustCache ? "no-store" : "no-cache";
+        const { manifest, version: manifestVersion } = await fetchFreshManifestForBank();
+        const chunkPaths = Array.isArray(manifest && manifest.chunks)
+          ? manifest.chunks.filter((p) => typeof p === "string" && p.trim())
+          : [];
+        if (chunkPaths.length > 0) {
+          const CHUNK_CONCURRENCY = 2;
+          const CHUNK_MAX_RETRIES = 2;
+          const chunkFetchMode = bustCache ? "no-store" : "no-cache";
 
-            const fetchChunkWithRetry = async (relPath) => {
-              const normalized =
-                relPath.startsWith("./") || relPath.startsWith("/") || /^https?:\/\//i.test(relPath)
-                  ? relPath
-                  : `./${relPath.replace(/^\/+/, "")}`;
-              let lastErr = null;
-              for (let attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
-                try {
-                  const sep = normalized.includes("?") ? "&" : "?";
-                  const versionParam = manifestVersion
-                    ? `v=${encodeURIComponent(manifestVersion)}`
-                    : `t=${Date.now()}`;
-                  const chunkUrl = bustCache
-                    ? `${normalized}${sep}${versionParam}&t=${Date.now()}`
-                    : `${normalized}${sep}${versionParam}`;
-                  const chunkRes = await fetch(chunkUrl, { cache: chunkFetchMode });
-                  if (!chunkRes.ok) {
-                    throw new Error(`Chunk HTTP ${chunkRes.status}: ${relPath}`);
-                  }
-                  return await chunkRes.json();
-                } catch (err) {
-                  lastErr = err;
-                  if (attempt < CHUNK_MAX_RETRIES) {
-                    await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-                  }
+          const fetchChunkWithRetry = async (relPath) => {
+            const normalized = toRelativeAssetUrl(relPath);
+            let lastErr = null;
+            for (let attempt = 0; attempt <= CHUNK_MAX_RETRIES; attempt++) {
+              try {
+                const sep = normalized.includes("?") ? "&" : "?";
+                const versionParam = manifestVersion
+                  ? `v=${encodeURIComponent(manifestVersion)}`
+                  : `t=${Date.now()}`;
+                const chunkUrl = bustCache
+                  ? `${normalized}${sep}${versionParam}&t=${Date.now()}`
+                  : `${normalized}${sep}${versionParam}`;
+                const chunkRes = await fetch(chunkUrl, { cache: chunkFetchMode });
+                if (!chunkRes.ok) {
+                  throw new Error(`Chunk HTTP ${chunkRes.status}: ${relPath}`);
+                }
+                return await chunkRes.json();
+              } catch (err) {
+                lastErr = err;
+                if (attempt < CHUNK_MAX_RETRIES) {
+                  await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
                 }
               }
-              throw lastErr || new Error(`Failed to fetch chunk: ${relPath}`);
-            };
-
-            const chunkPayloads = new Array(chunkPaths.length);
-            let nextChunkIndex = 0;
-            let aborted = false;
-            const workerCount = Math.min(CHUNK_CONCURRENCY, chunkPaths.length);
-            await Promise.all(
-              Array.from({ length: workerCount }, async () => {
-                while (!aborted && nextChunkIndex < chunkPaths.length) {
-                  const idx = nextChunkIndex++;
-                  try {
-                    chunkPayloads[idx] = await fetchChunkWithRetry(chunkPaths[idx]);
-                  } catch (err) {
-                    aborted = true;
-                    throw err;
-                  }
-                }
-              })
-            );
-            const merged = [];
-            for (const payload of chunkPayloads) {
-              const cats = Array.isArray(payload)
-                ? payload
-                : payload && Array.isArray(payload.categories)
-                  ? payload.categories
-                  : [];
-              if (cats.length > 0) merged.push(...cats);
             }
-            if (merged.length > 0) {
-              rawCats = merged;
-              if (manifestVersion) {
-                lastLoadedManifestVersion = manifestVersion;
+            throw lastErr || new Error(`Failed to fetch chunk: ${relPath}`);
+          };
+
+          const chunkPayloads = new Array(chunkPaths.length);
+          let nextChunkIndex = 0;
+          let aborted = false;
+          const workerCount = Math.min(CHUNK_CONCURRENCY, chunkPaths.length);
+          await Promise.all(
+            Array.from({ length: workerCount }, async () => {
+              while (!aborted && nextChunkIndex < chunkPaths.length) {
+                const idx = nextChunkIndex++;
+                try {
+                  chunkPayloads[idx] = await fetchChunkWithRetry(chunkPaths[idx]);
+                } catch (err) {
+                  aborted = true;
+                  throw err;
+                }
               }
+            })
+          );
+          const merged = [];
+          for (const payload of chunkPayloads) {
+            const cats = Array.isArray(payload)
+              ? payload
+              : payload && Array.isArray(payload.categories)
+                ? payload.categories
+                : [];
+            if (cats.length > 0) merged.push(...cats);
+          }
+          if (merged.length > 0) {
+            rawCats = merged;
+            if (manifestVersion) {
+              lastLoadedManifestVersion = manifestVersion;
             }
           }
         }
@@ -4479,16 +5170,7 @@
           const archived = cat.archived === true || rawStatus === "archived";
           const isActive = archived ? false : cat.isActive !== false && rawStatus !== "draft";
           const status = archived ? "archived" : isActive ? "published" : "draft";
-          const qs = Array.isArray(cat.questions)
-            ? cat.questions
-                .filter((q) => q && typeof q === "object" && q.id)
-                .map((q) => ({
-                  ...q,
-                  id: String(q.id).trim(),
-                  categoryId: cid,
-                  points: [200, 400, 600].includes(Number(q.points)) ? Number(q.points) : 200
-                }))
-            : [];
+          const qs = normalizeCategoryQuestionsList(cid, cat.questions);
           return {
             ...cat,
             id: cid,
@@ -4497,6 +5179,10 @@
             status,
             isActive,
             archived,
+            _questionsLoaded: true,
+            questionCount: qs.length,
+            pointsCounts: computePointsCountsFromQuestions(qs),
+            file: typeof cat.file === "string" && cat.file.trim() ? cat.file.trim() : `data/seen-jeem/categories/${cid}.json`,
             questions: qs
           };
         });
@@ -4511,15 +5197,7 @@
   const MANIFEST_CHECK_THROTTLE_MS = 15000;
 
   async function checkManifestVersionAndSyncIfNeeded({ force = false } = {}) {
-    const localBankStore = window.AlMaidanLocalBankStore;
-    const isLocalBankLocked = Boolean(
-      localBankStore &&
-        typeof localBankStore.isEnabled === "function" &&
-        localBankStore.isEnabled() &&
-        typeof localBankStore.getCategories === "function" &&
-        localBankStore.getCategories().length > 0
-    );
-    if (isLocalBankLocked) {
+    if (isLocalEditedBankActive()) {
       return { ok: true, updated: false, skipped: "local-bank-locked" };
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -4546,16 +5224,7 @@
 
     manifestCheckInFlight = (async () => {
       try {
-        const sep = BUNDLED_SEEN_JEEM_MANIFEST_URL.includes("?") ? "&" : "?";
-        const url = `${BUNDLED_SEEN_JEEM_MANIFEST_URL}${sep}t=${Date.now()}`;
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) {
-          return { ok: false, updated: false, status: res.status };
-        }
-        const manifest = await res.json();
-        const remoteVersion = String(
-          (manifest && (manifest.version || manifest.contentHash || manifest.builtAt)) || ""
-        ).trim();
+        const { manifest, version: remoteVersion } = await fetchFreshManifestForBank();
         const remoteHash = String((manifest && manifest.contentHash) || "").trim();
 
         const currentCachedVer = String(
@@ -4573,12 +5242,17 @@
         const noLoadedBank = !state.sheetsCategories || state.sheetsCategories.length === 0;
 
         if (missingVersion || versionMismatch || noLoadedBank) {
+          const wasFullBank = isFullBankLoaded();
           if (sanitizer && typeof sanitizer.clearCachedSheetsBank === "function") {
             sanitizer.clearCachedSheetsBank();
           }
-          fullBankSyncPromise = null;
-          if (!state.sheetsLoading) {
-            await syncFromGoogleSheets(false);
+          clearCategoryMetaAndFilesCache();
+          if (wasFullBank) {
+            if (!state.sheetsLoading) {
+              await syncFromGoogleSheets(false);
+            }
+          } else {
+            await ensureCategoryMetaLoaded({ force: true });
           }
           lastVerifiedManifestCheckAt = Date.now();
           return {
@@ -4607,14 +5281,14 @@
   }
 
   function ensureFullBankLoaded() {
-    if (state.sheetsCategories && state.sheetsCategories.length > 0) {
+    if (isFullBankLoaded()) {
       // حتى عند الإقلاع من IndexedDB cache: نفحص manifest.json في الخلفية لاكتشاف أي إصدار جديد فوراً
       checkManifestVersionAndSyncIfNeeded().catch(() => {});
       return Promise.resolve();
     }
     if (fullBankSyncPromise) return fullBankSyncPromise;
     fullBankSyncPromise = Promise.resolve(syncFromGoogleSheets(false)).finally(() => {
-      if (!state.sheetsCategories || state.sheetsCategories.length === 0) {
+      if (!isFullBankLoaded()) {
         fullBankSyncPromise = null;
       }
     });
@@ -4623,15 +5297,7 @@
 
   async function syncFromGoogleSheets(isManual = false) {
     if (isManual && !isAdminAllowed()) return;
-    const localBankStore = window.AlMaidanLocalBankStore;
-    const isLocalBankLocked = Boolean(
-      localBankStore &&
-        typeof localBankStore.isEnabled === "function" &&
-        localBankStore.isEnabled() &&
-        typeof localBankStore.getCategories === "function" &&
-        localBankStore.getCategories().length > 0
-    );
-    if (isLocalBankLocked) {
+    if (isLocalEditedBankActive()) {
       setSheetsStatus("success", "🛠️ تعمل اللعبة بالنسخة المحلية المعدّلة", false);
       if (isManual) {
         showToast(
@@ -4666,6 +5332,8 @@
             ? window.AlMaidanPlatform.getBankVersion()
             : 0;
         state.sheetsCategories = bundledCats;
+        state.categoryMetaLoaded = true;
+        state.fullBankLoaded = true;
         state.sheetsDiagnostics = {
           cleanedRowsCount: 0,
           duplicateCount: 0,
@@ -4735,7 +5403,14 @@
       );
 
       const syncedAt = Date.now();
-      state.sheetsCategories = parsed.categories;
+      state.sheetsCategories = (parsed.categories || []).map((c) => ({
+        ...c,
+        _questionsLoaded: true,
+        questionCount: Array.isArray(c.questions) ? c.questions.length : 0,
+        pointsCounts: computePointsCountsFromQuestions(c.questions)
+      }));
+      state.categoryMetaLoaded = true;
+      state.fullBankLoaded = true;
       state.sheetsDiagnostics = parsed.diagnostics;
       state.lastSheetsSyncAt = syncedAt;
       state.sheetsSourceState = "live";
@@ -6373,15 +7048,29 @@
     closeModal(dom.resumeMatchModal);
     if (!saved) return;
 
-    // التأكد من وصول تعديلات Firebase (حذف/تعديل/استبدال الأسئلة) قبل عرض المباراة المستأنفة
+    // التأكد من جلب أسئلة الفئات المستخدمة في المباراة المحفوظة فقط + وصول تعديلات Firebase قبل الاستئناف
+    const savedCatIds = Array.from(
+      new Set([
+        ...(Array.isArray(saved.selectedCategoryIds) ? saved.selectedCategoryIds : []),
+        ...(Array.isArray(saved.boardCategories)
+          ? saved.boardCategories.map((bc) => bc && bc.category && bc.category.id).filter(Boolean)
+          : [])
+      ])
+    );
+    const loadTasks = [ensureCategoriesQuestionsLoaded(savedCatIds).catch(() => null)];
     if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.waitForBankSync === "function") {
-      try {
-        const syncRes = await window.AlMaidanPlatform.waitForBankSync(4500);
-        if (syncRes && syncRes.updated) {
-          rebuildMergedCategories();
-        }
-      } catch (_e) {}
+      loadTasks.push(
+        window.AlMaidanPlatform
+          .waitForBankSync(4500)
+          .then((syncRes) => {
+            if (syncRes && syncRes.updated) {
+              rebuildMergedCategories();
+            }
+          })
+          .catch(() => null)
+      );
     }
+    await Promise.all(loadTasks);
     flushScheduledRebuild();
 
     if (matchStore && typeof matchStore.reconcileSavedMatchWithBank === "function") {
@@ -6729,7 +7418,10 @@
     }
   }
 
-  function startQuickReplayWithRandomCategories() {
+  async function startQuickReplayWithRandomCategories() {
+    if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+      await ensureCategoryMetaLoaded().catch(() => {});
+    }
     const eligibleAll = (state.allCategories || []).filter(
       (cat) => cat && cat._isVirtualAggregate !== true && isCategoryPlayableInSetup(cat)
     );
@@ -6800,16 +7492,32 @@
       teamCount: preserveTeams.length >= 2 ? preserveTeams.length : getConfiguredTeamCount()
     });
 
+    const pickedCatIds = picked.map((c) => c.id);
     state.requiredCategories = targetCount === 4 ? 4 : REQUIRED_CATEGORIES;
-    state.selectedCategoryIds = picked.map((c) => c.id);
+    state.selectedCategoryIds = pickedCatIds;
 
     triggerHaptic("tap");
-    startNewGame({
-      requiredCategories: picked.length,
-      preserveTeams: preserveTeams.length >= 2 ? preserveTeams : null,
-      preserveMatchSettings,
-      suppressRecycleToast: true
-    });
+    const replayBtn = dom.btnQuickReplayRandom;
+    const prevReplayText = replayBtn ? replayBtn.textContent : "";
+    if (replayBtn) {
+      replayBtn.disabled = true;
+      replayBtn.textContent = "⏳ جاري تجهيز الفئات...";
+    }
+    try {
+      await ensureCategoriesQuestionsLoaded(pickedCatIds);
+      flushScheduledRebuild();
+      startNewGame({
+        requiredCategories: picked.length,
+        preserveTeams: preserveTeams.length >= 2 ? preserveTeams : null,
+        preserveMatchSettings,
+        suppressRecycleToast: true
+      });
+    } finally {
+      if (replayBtn) {
+        replayBtn.disabled = false;
+        replayBtn.textContent = prevReplayText;
+      }
+    }
 
     const catNamesPreview = picked.map((c) => c.name).slice(0, 6).join(" • ");
     showToast(`⚡ جولة جديدة بـ ${picked.length} فئات عشوائية: ${catNamesPreview}`, "success");
@@ -18931,21 +19639,49 @@
     if (dom.btnRandomCategories) dom.btnRandomCategories.addEventListener("click", selectRandomCategories);
     if (dom.btnResetHistory) dom.btnResetHistory.addEventListener("click", openResetConfirmModal);
     if (dom.btnStartGame) {
+      let _startBtnBusy = false;
       dom.btnStartGame.addEventListener("click", async () => {
+        if (_startBtnBusy) return;
         const launchWithFreshBank = async () => {
-          if (
-            window.AlMaidanPlatform &&
-            typeof window.AlMaidanPlatform.ensureFreshBankBeforeRound === "function"
-          ) {
-            try {
-              const syncRes = await window.AlMaidanPlatform.ensureFreshBankBeforeRound(4500);
-              if (syncRes && syncRes.updated) {
-                rebuildMergedCategories();
-              }
-            } catch (_e) {}
+          _startBtnBusy = true;
+          const prevLabel = dom.btnStartGameLabel ? dom.btnStartGameLabel.textContent : "";
+          dom.btnStartGame.disabled = true;
+          dom.btnStartGame.classList.add("is-loading");
+          if (dom.btnStartGameLabel) {
+            dom.btnStartGameLabel.textContent = "⏳ جاري تجهيز أسئلة الفئات...";
           }
-          flushScheduledRebuild();
-          startNewGame();
+          try {
+            const tasks = [ensureCategoriesQuestionsLoaded(state.selectedCategoryIds)];
+            if (
+              window.AlMaidanPlatform &&
+              typeof window.AlMaidanPlatform.ensureFreshBankBeforeRound === "function"
+            ) {
+              tasks.push(
+                window.AlMaidanPlatform
+                  .ensureFreshBankBeforeRound(4500)
+                  .then((syncRes) => {
+                    if (syncRes && syncRes.updated) {
+                      rebuildMergedCategories();
+                    }
+                  })
+                  .catch(() => null)
+              );
+            }
+            const [loadRes] = await Promise.all(tasks);
+            if (loadRes && Array.isArray(loadRes.failedIds) && loadRes.failedIds.length > 0 && loadRes.loadedIds.length === 0) {
+              showToast("⚠️ تعذّر تحميل أسئلة الفئات المختارة — تحقق من الاتصال وحاول مجدداً.", "warning");
+              return;
+            }
+            flushScheduledRebuild();
+            startNewGame();
+          } finally {
+            _startBtnBusy = false;
+            dom.btnStartGame.classList.remove("is-loading");
+            if (dom.btnStartGameLabel && prevLabel) {
+              dom.btnStartGameLabel.textContent = prevLabel;
+            }
+            updateSetupControls();
+          }
         };
 
         if (window.AdInterstitialModal) {
@@ -19486,7 +20222,11 @@
       dom.btnQuickReplayRandom.addEventListener("click", startQuickReplayWithRandomCategories);
     }
     if (dom.btnRematchRound) {
-      dom.btnRematchRound.addEventListener("click", startNewGame);
+      dom.btnRematchRound.addEventListener("click", async () => {
+        await ensureCategoriesQuestionsLoaded(state.selectedCategoryIds).catch(() => {});
+        flushScheduledRebuild();
+        startNewGame();
+      });
     }
     const btnWinnerHome = document.getElementById("btn-winner-home");
     if (btnWinnerHome) {
@@ -20951,6 +21691,8 @@
 
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
+      ensureCategoryMetaLoaded: (opts) => ensureCategoryMetaLoaded(opts),
+      ensureCategoriesQuestionsLoaded: (ids, opts) => ensureCategoriesQuestionsLoaded(ids, opts),
       ensureFullBankLoaded: () => ensureFullBankLoaded(),
       checkManifestVersionAndSyncIfNeeded: (opts) => checkManifestVersionAndSyncIfNeeded(opts),
       getSheetsDiagnostics: () => (state.sheetsDiagnostics ? { ...state.sheetsDiagnostics } : null),
@@ -20989,13 +21731,19 @@
       requireAuth: (actionFn, opts) => requireAuthForAction(actionFn, opts),
       launchQuickRound: () =>
         requireAuthForAction(
-          () => {
+          async () => {
+            if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+              await ensureCategoryMetaLoaded().catch(() => {});
+            }
             const eligible = (state.allCategories || []).filter(
-              (cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6 && cat.group !== "charades"
+              (cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestionsCount(cat) >= 6 && cat.group !== "charades"
             );
             if (eligible.length >= 4) {
               const sorted = [...eligible].sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
-              state.selectedCategoryIds = sorted.slice(0, 4).map((c) => c.id);
+              const pickedIds = sorted.slice(0, 4).map((c) => c.id);
+              state.selectedCategoryIds = pickedIds;
+              await ensureCategoriesQuestionsLoaded(pickedIds).catch(() => {});
+              flushScheduledRebuild();
               startNewGame({ requiredCategories: 4 });
             } else {
               showSeenJeemSetup();
@@ -21008,7 +21756,7 @@
           async () => {
             showSeenJeemSetup();
             if (categoryId && (!Array.isArray(state.allCategories) || !state.allCategories.some((c) => c.id === categoryId))) {
-              await ensureFullBankLoaded();
+              await ensureCategoryMetaLoaded();
             }
             if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
               if (!state.selectedCategoryIds.includes(categoryId)) {
@@ -21041,7 +21789,7 @@
           showToast("✨ تم تحديث بيانات حسابك بنجاح", "success");
         }
       },
-      launchTournamentMatch: (matchInfo) => {
+      launchTournamentMatch: async (matchInfo) => {
         if (!matchInfo || !matchInfo.matchId) return;
         state.activeTournamentMatch = matchInfo;
         const format = matchInfo.format || "classic-4";
@@ -21063,11 +21811,17 @@
         renderTeamCountSetupUI();
         if (dom.team1Input) dom.team1Input.value = nameA;
         if (dom.team2Input) dom.team2Input.value = nameB;
+        if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+          await ensureCategoryMetaLoaded().catch(() => {});
+        }
         // اختيار تلقائي متوازن لأفضل الفئات ذات الأسئلة الجديدة
         const sortedCats = state.allCategories
-          .filter((cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestions(cat).length >= 6)
+          .filter((cat) => cat && isCategoryPlayableInSetup(cat) && getPlayableCategoryQuestionsCount(cat) >= 6)
           .sort((a, b) => getCategoryNewCount(b) - getCategoryNewCount(a));
-        state.selectedCategoryIds = sortedCats.slice(0, reqCats).map((c) => c.id);
+        const pickedIds = sortedCats.slice(0, reqCats).map((c) => c.id);
+        state.selectedCategoryIds = pickedIds;
+        await ensureCategoriesQuestionsLoaded(pickedIds).catch(() => {});
+        flushScheduledRebuild();
         startNewGame({ requiredCategories: reqCats, keepTournamentMatch: true });
       }
     };
@@ -21179,6 +21933,8 @@
           ""
       ).trim();
       state.sheetsCategories = cachedObj.categories;
+      state.categoryMetaLoaded = true;
+      state.fullBankLoaded = cachedObj.categories.every((c) => c && c._questionsLoaded !== false);
       state.sheetsDiagnostics = {
         ...(cachedObj.diagnostics && typeof cachedObj.diagnostics === "object" ? cachedObj.diagnostics : {}),
         manifestVersion: cachedVer
@@ -21269,7 +22025,17 @@
     // 3) التحقق من وجود مباراة جارية محفوظة تلقائياً لعرض نافذة الاستئناف المضمونة فوق أي شاشة
     const savedMatch = matchStore.loadSavedMatch();
     if (savedMatch) {
-      ensureFullBankLoaded();
+      const savedInitCatIds = Array.from(
+        new Set([
+          ...(Array.isArray(savedMatch.selectedCategoryIds) ? savedMatch.selectedCategoryIds : []),
+          ...(Array.isArray(savedMatch.boardCategories)
+            ? savedMatch.boardCategories.map((bc) => bc && bc.category && bc.category.id).filter(Boolean)
+            : [])
+        ])
+      );
+      ensureCategoryMetaLoaded()
+        .then(() => ensureCategoriesQuestionsLoaded(savedInitCatIds))
+        .catch(() => {});
       scheduleResumePromptSafely(() => openResumeMatchPrompt(savedMatch));
     } else {
       const latestModeSession =

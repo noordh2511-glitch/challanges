@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.46";
+const CACHE_VERSION = "seen-jeem-v6.0.47";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -164,6 +164,14 @@ function isGoogleSheetsRequest(url, request) {
 
 function isBankManifestRequest(url) {
   return /\/data\/seen-jeem\/manifest\.json$/i.test(url.pathname);
+}
+
+function isBankCategoriesMetaRequest(url) {
+  return /\/data\/seen-jeem\/categories-meta\.json$/i.test(url.pathname);
+}
+
+function isBankCategoryFileRequest(url) {
+  return /\/data\/seen-jeem\/categories\/[^/]+\.json$/i.test(url.pathname);
 }
 
 function isBankChunkRequest(url) {
@@ -383,12 +391,17 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 2) طلبات بنك الأسئلة المجمّع:
-  //    - manifest.json: Network-Only (لا يُخزَّن في الكاش أبداً لضمان رصد أي تحديث فوري)
+  //    - manifest.json و categories-meta.json: Network-Only (لا يُخزَّنان في الكاش لضمان أحدث قائمة فئات دائماً)
+  //    - categories/*.json: Network-First بمهلة 15 ثانية داخل SHEETS_CACHE
   //    - chunks/*: Network-First بمهلة 60 ثانية حتى لا تفشل على Wi-Fi التلفزيون
-  if (isBankManifestRequest(url)) {
+  if (isBankManifestRequest(url) || isBankCategoriesMetaRequest(url)) {
     event.respondWith(
       fetch(new Request(request.url, { method: "GET", cache: "no-store", credentials: request.credentials }))
     );
+    return;
+  }
+  if (isBankCategoryFileRequest(url)) {
+    event.respondWith(networkFirst(request, SHEETS_CACHE, 15000));
     return;
   }
   if (isBankChunkRequest(url)) {
