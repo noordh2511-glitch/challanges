@@ -2824,69 +2824,73 @@
         return { ok: true, updated: false, version: this.bankVersion || 0, queued: true };
       }
       this._bankSyncInFlight = true;
-      try {
-        const { sdk, db } = await this.ensureReady({ requireAuth: false });
-        const [catSnap, qSnap] = await Promise.all([
-          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/categoryOverrides")),
-          sdk.dbMod.get(sdk.dbMod.ref(db, "admin/questionOverrides"))
-        ]);
-        const rawCats = catSnap && catSnap.exists() ? catSnap.val() : {};
-        const rawQs = qSnap && qSnap.exists() ? qSnap.val() : {};
+      const runPromise = (async () => {
+        try {
+          const { sdk, db } = await this.ensureReady({ requireAuth: false });
+          const [catSnap, qSnap] = await Promise.all([
+            sdk.dbMod.get(sdk.dbMod.ref(db, "admin/categoryOverrides")),
+            sdk.dbMod.get(sdk.dbMod.ref(db, "admin/questionOverrides"))
+          ]);
+          const rawCats = catSnap && catSnap.exists() ? catSnap.val() : {};
+          const rawQs = qSnap && qSnap.exists() ? qSnap.val() : {};
 
-        const prevVersion = this._loadLocalBankVersion();
-        this.adminCategoryOverrides = rawCats && typeof rawCats === "object" ? { ...rawCats } : {};
-        this.adminQuestionOverrides = rawQs && typeof rawQs === "object" ? { ...rawQs } : {};
-        if (Number.isFinite(Number(remoteVersion)) && Number(remoteVersion) > 0) {
-          this._saveLocalBankVersion(Number(remoteVersion));
-        }
-        this._saveCachedLiveOverrides();
+          const prevVersion = this._loadLocalBankVersion();
+          this.adminCategoryOverrides = rawCats && typeof rawCats === "object" ? { ...rawCats } : {};
+          this.adminQuestionOverrides = rawQs && typeof rawQs === "object" ? { ...rawQs } : {};
+          if (Number.isFinite(Number(remoteVersion)) && Number(remoteVersion) > 0) {
+            this._saveLocalBankVersion(Number(remoteVersion));
+          }
+          this._saveCachedLiveOverrides();
 
-        const perQCount = this.getPerQuestionOverridesList().length;
-        const catCount = Object.keys(this.adminCategoryOverrides).length;
+          const perQCount = this.getPerQuestionOverridesList().length;
+          const catCount = Object.keys(this.adminCategoryOverrides).length;
 
-        this._emit("liveOverrides", {
-          categoryOverrides: this.adminCategoryOverrides,
-          questionOverrides: this.adminQuestionOverrides,
-          bankVersion: this.bankVersion
-        });
-        this._emit("bankVersion", {
-          version: this.bankVersion,
-          previousVersion: prevVersion,
-          updated: true,
-          notifyPlayer: Boolean(notifyPlayer),
-          source,
-          perQuestionOverridesCount: perQCount,
-          categoryOverridesCount: catCount
-        });
+          this._emit("liveOverrides", {
+            categoryOverrides: this.adminCategoryOverrides,
+            questionOverrides: this.adminQuestionOverrides,
+            bankVersion: this.bankVersion
+          });
+          this._emit("bankVersion", {
+            version: this.bankVersion,
+            previousVersion: prevVersion,
+            updated: true,
+            notifyPlayer: Boolean(notifyPlayer),
+            source,
+            perQuestionOverridesCount: perQCount,
+            categoryOverridesCount: catCount
+          });
 
-        if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
-          try {
-            window.SeenJeemCategoryBrowser.clearCoverCache();
-          } catch (_e) {}
+          if (window.SeenJeemCategoryBrowser && typeof window.SeenJeemCategoryBrowser.clearCoverCache === "function") {
+            try {
+              window.SeenJeemCategoryBrowser.clearCoverCache();
+            } catch (_e) {}
+          }
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+            try {
+              window.SeenJeemHostBridge.refreshCustomPacks();
+            } catch (_err) {}
+          }
+          return {
+            ok: true,
+            updated: true,
+            version: this.bankVersion,
+            perQuestionOverridesCount: perQCount,
+            categoryOverridesCount: catCount
+          };
+        } finally {
+          this._bankSyncInFlight = false;
+          const nextQueued = this._queuedBankSync;
+          this._queuedBankSync = null;
+          if (nextQueued && nextQueued.remoteVersion && nextQueued.remoteVersion !== this.bankVersion) {
+            this._fetchAndApplyLatestBankOverrides(nextQueued.remoteVersion, {
+              notifyPlayer: nextQueued.notifyPlayer,
+              source: nextQueued.source || "realtime"
+            }).catch(() => {});
+          }
         }
-        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
-          try {
-            window.SeenJeemHostBridge.refreshCustomPacks();
-          } catch (_err) {}
-        }
-        return {
-          ok: true,
-          updated: true,
-          version: this.bankVersion,
-          perQuestionOverridesCount: perQCount,
-          categoryOverridesCount: catCount
-        };
-      } finally {
-        this._bankSyncInFlight = false;
-        const nextQueued = this._queuedBankSync;
-        this._queuedBankSync = null;
-        if (nextQueued && nextQueued.remoteVersion && nextQueued.remoteVersion !== this.bankVersion) {
-          this._fetchAndApplyLatestBankOverrides(nextQueued.remoteVersion, {
-            notifyPlayer: nextQueued.notifyPlayer,
-            source: nextQueued.source || "realtime"
-          }).catch(() => {});
-        }
-      }
+      })();
+      this._bankSyncPromise = runPromise;
+      return runPromise;
     }
 
     /**
@@ -2922,29 +2926,44 @@
       return { ok: true, updated: false, version: localVer };
     }
 
-    async waitForBankSync(timeoutMs = 1800) {
+    async waitForBankSync(timeoutMs = 4500) {
       const pending = this._bankSyncPromise;
       if (!pending) return { ok: true, updated: false, version: this.bankVersion || 0 };
-      return Promise.race([
-        pending.catch(() => ({ ok: false, updated: false })),
-        new Promise((resolve) => setTimeout(() => resolve({ ok: true, timedOut: true, version: this.bankVersion || 0 }), timeoutMs))
-      ]);
+      let timerId = null;
+      try {
+        return await Promise.race([
+          pending.catch(() => ({ ok: false, updated: false })),
+          new Promise((resolve) => {
+            timerId = setTimeout(
+              () => resolve({ ok: true, timedOut: true, version: this.bankVersion || 0 }),
+              timeoutMs
+            );
+          })
+        ]);
+      } finally {
+        if (timerId !== null) clearTimeout(timerId);
+      }
     }
 
-    async ensureFreshBankBeforeRound(timeoutMs = 1800) {
+    async ensureFreshBankBeforeRound(timeoutMs = 4500) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return { ok: false, updated: false, offline: true };
       }
+      let timerId = null;
       try {
         const task = this._bankSyncInFlight && this._bankSyncPromise
           ? this._bankSyncPromise
           : this.syncBankOverridesByVersion({ source: "pre-round", forceFetchIfUncached: true });
         return await Promise.race([
           task.catch(() => ({ ok: false, updated: false })),
-          new Promise((resolve) => setTimeout(() => resolve({ ok: true, timedOut: true }), timeoutMs))
+          new Promise((resolve) => {
+            timerId = setTimeout(() => resolve({ ok: true, timedOut: true }), timeoutMs);
+          })
         ]);
       } catch (_err) {
         return { ok: false, updated: false };
+      } finally {
+        if (timerId !== null) clearTimeout(timerId);
       }
     }
 
@@ -3876,14 +3895,74 @@
       return { ok: true, payload };
     }
 
+    _isQuestionInBaseOrBundledBank(questionId, categoryId = "") {
+      const qid = String(questionId || "").trim();
+      if (!qid) return false;
+      const cid = String(categoryId || "").trim();
+      const safeKey = sanitizeOverrideKey(qid);
+      const existingOv =
+        this.adminQuestionOverrides &&
+        (this.adminQuestionOverrides[safeKey] || this.adminQuestionOverrides[qid]);
+      // إذا لم يكن السؤال مضافاً حديثاً فقط عبر طبقة Overrides، فهو حتماً من البنك الأساسي أو الحزم المجمّعة
+      if (!existingOv || (existingOv._action !== "added" && existingOv.deleted !== true)) {
+        return true;
+      }
+
+      const sources = [];
+      const bridge = typeof window !== "undefined" ? window.SeenJeemHostBridge : null;
+      if (bridge && typeof bridge.getRawOfficialCategories === "function") {
+        const raw = bridge.getRawOfficialCategories();
+        if (Array.isArray(raw) && raw.length > 0) sources.push(raw);
+      }
+      if (typeof window !== "undefined" && window.SEEN_JEEM_DATA && Array.isArray(window.SEEN_JEEM_DATA.categories)) {
+        sources.push(window.SEEN_JEEM_DATA.categories);
+      }
+      if (typeof window !== "undefined" && Array.isArray(window.SEEN_JEEM_EXTRA_CATEGORIES)) {
+        sources.push(window.SEEN_JEEM_EXTRA_CATEGORIES);
+      }
+
+      let totalOfficialQuestions = 0;
+      for (const list of sources) {
+        for (let i = 0; i < list.length; i++) {
+          const cat = list[i];
+          if (!cat || !Array.isArray(cat.questions)) continue;
+          totalOfficialQuestions += cat.questions.length;
+          if (cid && String(cat.id || "").trim() === cid) {
+            for (let j = 0; j < cat.questions.length; j++) {
+              const q = cat.questions[j];
+              if (q && String(q.id || "").trim() === qid) return true;
+            }
+          }
+        }
+      }
+      for (const list of sources) {
+        for (let i = 0; i < list.length; i++) {
+          const cat = list[i];
+          if (!cat || !Array.isArray(cat.questions)) continue;
+          if (cid && String(cat.id || "").trim() === cid) continue;
+          for (let j = 0; j < cat.questions.length; j++) {
+            const q = cat.questions[j];
+            if (q && String(q.id || "").trim() === qid) return true;
+          }
+        }
+      }
+
+      // إذا لم تكن الحزم المجمّعة قد حُمّلت بالكامل بعد، نكتب tombstone احترازياً لضمان عدم عودة السؤال أبداً
+      if (totalOfficialQuestions < 500) {
+        return true;
+      }
+      return false;
+    }
+
     async deleteAdminPerQuestionOverride(questionId, { isBaseQuestion = false, categoryId = "", bumpVersion = true } = {}) {
       this._assertAdmin();
       const qid = String(questionId || "").trim();
       if (!qid) throw new Error("معرّف السؤال غير صالح.");
       const safeKey = sanitizeOverrideKey(qid);
       const { sdk, db } = await this.ensureReady({ requireAuth: true });
+      const mustWriteTombstone = Boolean(isBaseQuestion || this._isQuestionInBaseOrBundledBank(qid, categoryId));
       try {
-        if (isBaseQuestion) {
+        if (mustWriteTombstone) {
           const tombstone = {
             id: qid,
             categoryId: String(categoryId || "").trim(),
@@ -3913,7 +3992,7 @@
       if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
         window.SeenJeemHostBridge.refreshCustomPacks();
       }
-      return { ok: true };
+      return { ok: true, tombstone: mustWriteTombstone };
     }
 
     async batchSaveAdminOverrides({

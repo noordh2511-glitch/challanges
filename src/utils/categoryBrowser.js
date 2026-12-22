@@ -212,33 +212,110 @@
   /**
    * تحديد شارات نوع المحتوى داخل الفئة الفرعية (نصي، صور، فروقات، صوتي)
    */
-  function getCategoryContentBadges(cat) {
-    const questions = cat && Array.isArray(cat.questions) ? cat.questions : [];
+  const IMAGE_VISUAL_TYPES = new Set(["blur", "zoom", "invert", "silhouette", "memory", "multi-image", "image"]);
+  const VISUAL_CHECK_TYPES = new Set(["blur", "zoom", "memory", "multi-image", "spot-diff", "differences", "invert", "silhouette"]);
+  let _catQuestionsMetricsCache = new WeakMap();
+  let _catMetricsDisabledCount = -1;
+
+  function getBrowserDisabledCount() {
+    if (typeof window === "undefined" || !window.AlMaidanPlatform) return 0;
+    const p = window.AlMaidanPlatform;
+    if (typeof p.getDisabledQuestionsMap === "function") {
+      const m = p.getDisabledQuestionsMap();
+      return m && typeof m === "object" ? Object.keys(m).length : 0;
+    }
+    if (p.disabledQuestions && typeof p.disabledQuestions === "object") {
+      return Object.keys(p.disabledQuestions).length;
+    }
+    return 0;
+  }
+
+  function getCategoryQuestionsMetrics(cat) {
+    const qs = cat && Array.isArray(cat.questions) ? cat.questions : null;
+    if (!qs || qs.length === 0) {
+      return {
+        len: 0,
+        validCount: 0,
+        hasUnverified: false,
+        hasVisualQuestion: false,
+        badges: [{ type: "text", icon: "📝", label: "نصي" }]
+      };
+    }
+
+    const disabledCount = getBrowserDisabledCount();
+    if (disabledCount !== _catMetricsDisabledCount) {
+      _catMetricsDisabledCount = disabledCount;
+      _catQuestionsMetricsCache = new WeakMap();
+    }
+
+    const cached = _catQuestionsMetricsCache.get(qs);
+    if (cached && cached.len === qs.length) {
+      return cached;
+    }
+
+    let validCount = 0;
+    let hasUnverified = false;
+    let hasVisualQuestion = false;
     let hasText = false;
     let hasImage = false;
     let hasDiff = false;
     let hasAudio = false;
 
-    const imageVisualTypes = new Set(["blur", "zoom", "invert", "silhouette", "memory", "multi-image", "image"]);
+    const platform = typeof window !== "undefined" ? window.AlMaidanPlatform : null;
+    const hasDisabledFn = Boolean(platform && typeof platform.isQuestionDisabled === "function");
+    const smartImg =
+      typeof window !== "undefined" &&
+      window.AlMaidanSmartImage &&
+      typeof window.AlMaidanSmartImage.isQuestionVisualAssetReady === "function"
+        ? window.AlMaidanSmartImage
+        : null;
 
-    questions.forEach((q) => {
-      if (!q || typeof q !== "object") return;
+    for (let i = 0; i < qs.length; i++) {
+      const q = qs[i];
+      if (!q || typeof q !== "object") continue;
+
+      const hasQText =
+        (typeof q.question === "string" && q.question.trim().length > 0) ||
+        (typeof q.answer === "string" && q.answer.trim().length > 0);
+      if (hasQText) {
+        const isDisabled = q.disabled === true || Boolean(hasDisabledFn && q.id && platform.isQuestionDisabled(q.id));
+        const assetReady = !isDisabled && (smartImg ? smartImg.isQuestionVisualAssetReady(q) : true);
+        if (assetReady) {
+          validCount += 1;
+        } else {
+          hasUnverified = true;
+        }
+      }
+
       const vt = typeof q.visualType === "string" ? q.visualType.trim().toLowerCase() : "normal";
       const audioUrl = typeof q.audioUrl === "string" && q.audioUrl.trim();
       const qImg = typeof q.questionImage === "string" && q.questionImage.trim();
       const imgs = Array.isArray(q.images) && q.images.length > 0;
       const diffCount = Number(q.differencesCount) || 0;
 
+      if (!hasVisualQuestion) {
+        if (
+          VISUAL_CHECK_TYPES.has(vt) ||
+          qImg ||
+          q.image ||
+          q.imageUrl ||
+          q.answerImage ||
+          imgs
+        ) {
+          hasVisualQuestion = true;
+        }
+      }
+
       if (vt === "audio" || audioUrl) {
         hasAudio = true;
       } else if (vt === "differences" || vt === "spot-diff" || diffCount > 0) {
         hasDiff = true;
-      } else if (qImg || imgs || imageVisualTypes.has(vt)) {
+      } else if (qImg || imgs || IMAGE_VISUAL_TYPES.has(vt)) {
         hasImage = true;
       } else {
         hasText = true;
       }
-    });
+    }
 
     const badges = [];
     if (hasText) badges.push({ type: "text", icon: "📝", label: "نصي" });
@@ -246,7 +323,20 @@
     if (hasDiff) badges.push({ type: "diff", icon: "🔍", label: "فروقات" });
     if (hasAudio) badges.push({ type: "audio", icon: "🎵", label: "صوتي" });
     if (badges.length === 0) badges.push({ type: "text", icon: "📝", label: "نصي" });
-    return badges;
+
+    const metrics = {
+      len: qs.length,
+      validCount,
+      hasUnverified,
+      hasVisualQuestion,
+      badges
+    };
+    _catQuestionsMetricsCache.set(qs, metrics);
+    return metrics;
+  }
+
+  function getCategoryContentBadges(cat) {
+    return getCategoryQuestionsMetrics(cat).badges;
   }
 
   function isMediaCategory(cat) {
@@ -290,37 +380,18 @@
   }
 
   function hasUnverifiedVisualQuestions(cat) {
-    if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return false;
-    for (let i = 0; i < cat.questions.length; i++) {
-      const q = cat.questions[i];
-      if (!q || typeof q !== "object") continue;
-      const hasText =
-        (typeof q.question === "string" && q.question.trim().length > 0) ||
-        (typeof q.answer === "string" && q.answer.trim().length > 0);
-      if (hasText && !isQuestionPlayableWithVerifiedAssets(q)) {
-        return true;
-      }
-    }
-    return false;
+    return getCategoryQuestionsMetrics(cat).hasUnverified;
   }
 
   /**
    * التحقق من أن الفئة تحتوي على سؤال واحد صالح وموثّق الصور على الأقل (لمنع عرض بطاقات فارغة أو معطوبة)
    */
   function hasValidQuestions(cat) {
-    if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return false;
-    return cat.questions.some(isQuestionPlayableWithVerifiedAssets);
+    return getCategoryQuestionsMetrics(cat).validCount > 0;
   }
 
   function getValidQuestionsCount(cat) {
-    if (!cat || !Array.isArray(cat.questions) || cat.questions.length === 0) return 0;
-    let count = 0;
-    for (let i = 0; i < cat.questions.length; i++) {
-      if (isQuestionPlayableWithVerifiedAssets(cat.questions[i])) {
-        count += 1;
-      }
-    }
-    return count;
+    return getCategoryQuestionsMetrics(cat).validCount;
   }
 
   function isArabCountrySubcategory(cat) {
@@ -369,20 +440,8 @@
       return true;
     }
     if (String(cat.group || "").trim().toLowerCase() === "visual") return true;
-    if (hasUnverifiedVisualQuestions(cat)) return true;
-    const qs = Array.isArray(cat.questions) ? cat.questions : [];
-    for (let i = 0; i < qs.length; i++) {
-      const q = qs[i];
-      if (!q || typeof q !== "object") continue;
-      const vt = String(q.visualType || "normal").trim().toLowerCase();
-      if (vt === "blur" || vt === "zoom" || vt === "memory" || vt === "multi-image" || vt === "spot-diff" || vt === "differences" || vt === "invert" || vt === "silhouette") {
-        return true;
-      }
-      if (q.questionImage || q.image || q.imageUrl || q.answerImage || (Array.isArray(q.images) && q.images.length > 0)) {
-        return true;
-      }
-    }
-    return false;
+    const metrics = getCategoryQuestionsMetrics(cat);
+    return Boolean(metrics.hasUnverified || metrics.hasVisualQuestion);
   }
 
   function isComingSoonCategory(cat, minQuestions = MIN_PLAYABLE_QUESTIONS) {

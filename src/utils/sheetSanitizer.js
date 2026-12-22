@@ -1320,9 +1320,15 @@
             duplicateCount: Number(parsed.diagnostics.duplicateCount) || 0,
             duplicateIds: Array.isArray(parsed.diagnostics.duplicateIds)
               ? parsed.diagnostics.duplicateIds.slice(0, 50)
-              : []
+              : [],
+            source: String(parsed.diagnostics.source || "bundled-json"),
+            manifestVersion: storedManifestVer || String(parsed.diagnostics.manifestVersion || "").trim()
           }
-        : revalidated.diagnostics
+        : {
+            ...revalidated.diagnostics,
+            source: "bundled-json",
+            manifestVersion: storedManifestVer
+          }
     };
   }
 

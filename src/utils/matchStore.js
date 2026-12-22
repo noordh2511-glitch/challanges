@@ -657,6 +657,212 @@
     }
 
     /**
+     * مزامنة أسئلة المباراة المحفوظة مع أحدث بنك أسئلة وتعديلات الأدمن:
+     * - استبعاد أو استبدال أي سؤال محذوف (deleted: true أو محذوف من الفئة)
+     * - تحديث بيانات أي سؤال تم تعديله من state.allCategories أو admin/questionOverrides
+     */
+    reconcileSavedMatchWithBank(savedMatch, allCategoriesOverride = null) {
+      if (!savedMatch || !Array.isArray(savedMatch.boardCategories)) return savedMatch;
+
+      const sanitizeKeySimple = (raw) =>
+        String(raw || "")
+          .trim()
+          .replace(/[.#$\[\]\/]/g, "_")
+          .replace(/\s+/g, "_");
+
+      const bridge = typeof window !== "undefined" ? window.SeenJeemHostBridge : null;
+      const platform = typeof window !== "undefined" ? window.AlMaidanPlatform : null;
+
+      const allCategories =
+        Array.isArray(allCategoriesOverride) && allCategoriesOverride.length > 0
+          ? allCategoriesOverride
+          : bridge && typeof bridge.getAllCategories === "function"
+            ? bridge.getAllCategories()
+            : [];
+
+      const catById = new Map();
+      const liveQById = new Map();
+      let totalLiveQuestions = 0;
+      if (Array.isArray(allCategories)) {
+        for (let i = 0; i < allCategories.length; i++) {
+          const cat = allCategories[i];
+          if (!cat || !cat.id) continue;
+          const cid = String(cat.id).trim();
+          catById.set(cid, cat);
+          const qs = Array.isArray(cat.questions) ? cat.questions : [];
+          totalLiveQuestions += qs.length;
+          for (let j = 0; j < qs.length; j++) {
+            const q = qs[j];
+            if (q && q.id) {
+              liveQById.set(String(q.id).trim(), q);
+            }
+          }
+        }
+      }
+      const hasFullBankLoaded = totalLiveQuestions >= 500;
+
+      const perQMap =
+        platform && typeof platform.getPerQuestionOverridesMap === "function"
+          ? platform.getPerQuestionOverridesMap()
+          : new Map();
+      const perQBySafeKey = new Map();
+      if (perQMap && typeof perQMap.forEach === "function") {
+        perQMap.forEach((entry, origId) => {
+          if (!entry || typeof entry !== "object") return;
+          perQBySafeKey.set(sanitizeKeySimple(origId), entry);
+        });
+      }
+
+      const usedQuestionIds = new Set();
+      savedMatch.boardCategories.forEach((bc) => {
+        if (!bc || typeof bc !== "object") return;
+        const slots = [
+          ...(Array.isArray(bc.rightColumn) ? bc.rightColumn : []),
+          ...(Array.isArray(bc.leftColumn) ? bc.leftColumn : [])
+        ];
+        slots.forEach((s) => {
+          if (s && s.question && s.question.id) {
+            usedQuestionIds.add(String(s.question.id).trim());
+          }
+        });
+      });
+
+      const isQuestionDeletedByOverride = (qid, cid) => {
+        if (!qid) return false;
+        const sk = sanitizeKeySimple(qid);
+        const pqOv = (perQMap && perQMap.get(qid)) || perQBySafeKey.get(sk) || null;
+        if (pqOv && (pqOv.deleted === true || pqOv.disabled === true)) {
+          return true;
+        }
+        if (platform && typeof platform.getAdminQuestionOverride === "function" && cid) {
+          const qOv = platform.getAdminQuestionOverride(cid);
+          const delMap = qOv && qOv.deleted && typeof qOv.deleted === "object" ? qOv.deleted : null;
+          if (delMap && (delMap[qid] || delMap[sk])) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const findReplacementQuestion = (liveCat, targetPoints) => {
+        if (!liveCat || !Array.isArray(liveCat.questions) || liveCat.questions.length === 0) return null;
+        const cid = String(liveCat.id || "").trim();
+        const isEligible = (q) => {
+          if (!q || !q.id) return false;
+          const qid = String(q.id).trim();
+          if (!qid || usedQuestionIds.has(qid)) return false;
+          if (q.deleted === true || q.disabled === true) return false;
+          if (isQuestionDeletedByOverride(qid, cid)) return false;
+          return true;
+        };
+        const exactTier = liveCat.questions.find((q) => isEligible(q) && Number(q.points) === Number(targetPoints));
+        if (exactTier) return exactTier;
+        return liveCat.questions.find((q) => isEligible(q)) || null;
+      };
+
+      const oq = savedMatch.openQuestion && typeof savedMatch.openQuestion === "object" ? savedMatch.openQuestion : null;
+      let boardMutated = false;
+
+      savedMatch.boardCategories.forEach((bc, catIdx) => {
+        if (!bc || typeof bc !== "object") return;
+        const bcCatId = String((bc.category && bc.category.id) || "").trim();
+        const liveCat = bcCatId ? catById.get(bcCatId) : null;
+        if (liveCat && bc.category) {
+          bc.category = {
+            ...bc.category,
+            name: liveCat.name || bc.category.name,
+            icon: liveCat.icon || bc.category.icon,
+            color: liveCat.color || bc.category.color,
+            coverPhoto: liveCat.coverPhoto || bc.category.coverPhoto,
+            image: liveCat.image || bc.category.image
+          };
+        }
+
+        ["rightColumn", "leftColumn"].forEach((colKey) => {
+          const col = Array.isArray(bc[colKey]) ? bc[colKey] : [];
+          col.forEach((slot, slotIdx) => {
+            if (!slot || slot.played || !slot.question) return;
+            const qid = String(slot.question.id || "").trim();
+            const qCid = String(slot.question.categoryId || bcCatId || "").trim();
+            const sk = sanitizeKeySimple(qid);
+            const pqOv = (perQMap && perQMap.get(qid)) || perQBySafeKey.get(sk) || null;
+            const liveQ = qid ? liveQById.get(qid) : null;
+
+            const deletedByOverride = isQuestionDeletedByOverride(qid, qCid);
+            const deletedFromLoadedBank = Boolean(
+              hasFullBankLoaded &&
+                qid &&
+                liveCat &&
+                Array.isArray(liveCat.questions) &&
+                liveCat.questions.length > 0 &&
+                !liveQ &&
+                !(pqOv && pqOv.deleted !== true)
+            );
+
+            if (deletedByOverride || deletedFromLoadedBank) {
+              boardMutated = true;
+              const replacement = findReplacementQuestion(liveCat, slot.points);
+              if (replacement) {
+                const clonedRep = deepClone(replacement);
+                if (slot.points) clonedRep.points = Number(slot.points) || clonedRep.points;
+                slot.question = clonedRep;
+                usedQuestionIds.add(String(clonedRep.id).trim());
+              } else {
+                slot.question = null;
+                slot.played = true;
+                slot.deletedExcluded = true;
+              }
+              if (oq && oq.catIdx === catIdx && oq.colKey === colKey && oq.slotIdx === slotIdx) {
+                savedMatch.openQuestion = null;
+              }
+              return;
+            }
+
+            if (liveQ) {
+              const updatedClone = deepClone(liveQ);
+              if (slot.points && Number(updatedClone.points) !== Number(slot.points)) {
+                updatedClone.points = Number(slot.points);
+              }
+              slot.question = updatedClone;
+            } else if (pqOv && pqOv.deleted !== true && typeof pqOv === "object") {
+              const mergedQ = { ...slot.question };
+              if (typeof pqOv.question === "string" && pqOv.question.trim()) mergedQ.question = pqOv.question.trim();
+              if (typeof pqOv.answer === "string" && pqOv.answer.trim()) mergedQ.answer = pqOv.answer.trim();
+              if (typeof pqOv.hint === "string") mergedQ.hint = pqOv.hint.trim();
+              if (typeof pqOv.explanation === "string") mergedQ.explanation = pqOv.explanation.trim();
+              if (typeof pqOv.image === "string") mergedQ.image = pqOv.image.trim();
+              if (typeof pqOv.answerImage === "string") mergedQ.answerImage = pqOv.answerImage.trim();
+              if (typeof pqOv.videoUrl === "string") mergedQ.videoUrl = pqOv.videoUrl.trim();
+              if (typeof pqOv.audioUrl === "string") mergedQ.audioUrl = pqOv.audioUrl.trim();
+              slot.question = mergedQ;
+            }
+          });
+        });
+      });
+
+      let playableRemaining = 0;
+      let totalSlots = 0;
+      savedMatch.boardCategories.forEach((bc) => {
+        const slots = [
+          ...(Array.isArray(bc.rightColumn) ? bc.rightColumn : []),
+          ...(Array.isArray(bc.leftColumn) ? bc.leftColumn : [])
+        ];
+        totalSlots += slots.length;
+        slots.forEach((s) => {
+          if (s && !s.played && s.question) {
+            playableRemaining++;
+          }
+        });
+      });
+      savedMatch.playableRemaining = playableRemaining;
+      savedMatch.totalSlots = totalSlots;
+      if (boardMutated) {
+        savedMatch._reconciledDeleted = true;
+      }
+      return savedMatch;
+    }
+
+    /**
      * قراءة المباراة غير المكتملة المحفوظة (مع توافق رجعي آمن لأي حقول جديدة)
      */
     loadSavedMatch() {
@@ -676,34 +882,13 @@
           return null;
         }
 
-        let playableRemaining = 0;
-        let totalSlots = 0;
-        parsed.boardCategories.forEach((bc) => {
-          const slots = [
-            ...(Array.isArray(bc.rightColumn) ? bc.rightColumn : []),
-            ...(Array.isArray(bc.leftColumn) ? bc.leftColumn : [])
-          ];
-          totalSlots += slots.length;
-          slots.forEach((s) => {
-            if (s && !s.played && s.question) {
-              playableRemaining++;
-            }
-          });
-        });
-
-        // إذا كانت اللوحة مكتملة تماماً ولا يوجد سؤال مفتوح ولا جولة نهائية نشطة، فهي منتهية
-        if (playableRemaining === 0 && !parsed.openQuestion && !parsed.finalRound) {
-          this.clearSavedMatch();
-          return null;
-        }
-
         const matchSettings = sanitizeMatchSettings(parsed.matchSettings);
         const teams = sanitizeTeamsList(parsed.teams, matchSettings);
         const rawTurn = Number(parsed.activeTurn);
         const activeTurn =
           Number.isInteger(rawTurn) && rawTurn >= 0 && rawTurn < teams.length ? rawTurn : 0;
 
-        return {
+        const savedObj = {
           schemaVersion: SCHEMA_VERSION,
           savedAt: Number(parsed.savedAt) || Date.now(),
           matchId:
@@ -734,9 +919,19 @@
               ? parsed.openQuestion
               : null,
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
-          playableRemaining,
-          totalSlots
+          playableRemaining: 0,
+          totalSlots: 0
         };
+
+        this.reconcileSavedMatchWithBank(savedObj);
+
+        // إذا كانت اللوحة مكتملة تماماً ولا يوجد سؤال مفتوح ولا جولة نهائية نشطة، فهي منتهية
+        if (savedObj.playableRemaining === 0 && !savedObj.openQuestion && !savedObj.finalRound) {
+          this.clearSavedMatch();
+          return null;
+        }
+
+        return savedObj;
       } catch (_err) {
         return null;
       }

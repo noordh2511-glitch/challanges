@@ -1553,9 +1553,20 @@
       this._render();
       try {
         if (game.storageKind === "per-question") {
-          await platform.deleteAdminPerQuestionOverride(item.id, {
-            isBaseQuestion: this._baseItemIds.has(item.id),
-            categoryId: item.categoryId || (cat && cat.id) || "",
+          const qid = String(item.id || "").trim();
+          const cid = String(item.categoryId || (cat && cat.id) || "").trim();
+          const inBaseOrBundled = Boolean(
+            (this._baseItemIds && this._baseItemIds.has(qid)) ||
+              item._isBaseQuestion === true ||
+              !this._baseItemIds ||
+              this._baseItemIds.size < 500 ||
+              (platform &&
+                typeof platform._isQuestionInBaseOrBundledBank === "function" &&
+                platform._isQuestionInBaseOrBundledBank(qid, cid))
+          );
+          await platform.deleteAdminPerQuestionOverride(qid, {
+            isBaseQuestion: inBaseOrBundled,
+            categoryId: cid,
             bumpVersion: true
           });
         } else {

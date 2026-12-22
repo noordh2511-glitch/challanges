@@ -958,7 +958,7 @@
           typeof window.AlMaidanPlatform.waitForBankSync === "function"
         ) {
           try {
-            await window.AlMaidanPlatform.waitForBankSync(2200);
+            await window.AlMaidanPlatform.waitForBankSync(4500);
           } catch (_e) {}
         }
 

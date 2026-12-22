@@ -1385,17 +1385,46 @@
     return true;
   }
 
+  let _playableCacheStamp = "";
+  let _playableCacheMap = new WeakMap();
+  let _newCountCacheStamp = "";
+  let _newCountCacheMap = new WeakMap();
+
+  function getDisabledQuestionsCacheCount() {
+    const platform = window.AlMaidanPlatform;
+    if (!platform) return 0;
+    if (typeof platform.getDisabledQuestionsMap === "function") {
+      const m = platform.getDisabledQuestionsMap();
+      return m && typeof m === "object" ? Object.keys(m).length : 0;
+    }
+    if (platform.disabledQuestions && typeof platform.disabledQuestions === "object") {
+      return Object.keys(platform.disabledQuestions).length;
+    }
+    return 0;
+  }
+
   function getPlayableCategoryQuestions(category) {
     if (!category || !Array.isArray(category.questions)) return [];
+    const stamp = `${state._bankCategoriesVersion || 0}:${getDisabledQuestionsCacheCount()}`;
+    if (stamp !== _playableCacheStamp) {
+      _playableCacheStamp = stamp;
+      _playableCacheMap = new WeakMap();
+    }
+    const cached = _playableCacheMap.get(category);
+    if (cached) return cached;
+
     const platform = window.AlMaidanPlatform;
-    return category.questions.filter((q) => {
+    const hasDisabledCheck = Boolean(platform && typeof platform.isQuestionDisabled === "function");
+    const playable = category.questions.filter((q) => {
       if (!q || q.disabled === true) return false;
       if (!isQuestionVisualReady(q)) return false;
-      if (platform && typeof platform.isQuestionDisabled === "function" && q && q.id && platform.isQuestionDisabled(q.id)) {
+      if (hasDisabledCheck && q.id && platform.isQuestionDisabled(q.id)) {
         return false;
       }
       return true;
     });
+    _playableCacheMap.set(category, playable);
+    return playable;
   }
 
   function getQuestionImageKeysForBoard(q) {
@@ -1410,9 +1439,28 @@
 
   function getCategoryNewCount(category) {
     if (!category) return 0;
+    const activeProfile =
+      historyStore && typeof historyStore.getActiveProfile === "function"
+        ? historyStore.getActiveProfile()
+        : null;
+    const stamp = `${state._bankCategoriesVersion || 0}:${getDisabledQuestionsCacheCount()}:${
+      activeProfile ? `${activeProfile.id}:${activeProfile.playedCount || 0}` : ""
+    }`;
+    if (stamp !== _newCountCacheStamp) {
+      _newCountCacheStamp = stamp;
+      _newCountCacheMap = new WeakMap();
+    }
+    if (_newCountCacheMap.has(category)) {
+      return _newCountCacheMap.get(category);
+    }
+
     const playable = getPlayableCategoryQuestions(category);
-    if (playable.length === 0) return 0;
-    return historyStore.getCategoryNewCount({ ...category, questions: playable });
+    const count =
+      playable.length === 0
+        ? 0
+        : historyStore.getCategoryNewCount({ ...category, questions: playable });
+    _newCountCacheMap.set(category, count);
+    return count;
   }
 
   function getTotalBankStats() {
@@ -2033,12 +2081,73 @@
     `;
   }
 
-  function renderSetupScreen() {
+  function isSetupScreenVisible() {
+    const sjView = document.getElementById("seen-jeem-setup-view");
+    return Boolean(
+      dom.setupScreen &&
+        dom.setupScreen.classList.contains("active") &&
+        (!sjView || !sjView.hidden)
+    );
+  }
+
+  function computeSetupRenderSignature(favList) {
+    const activeProfile = historyStore && typeof historyStore.getActiveProfile === "function"
+      ? historyStore.getActiveProfile()
+      : null;
+    const playedCount = activeProfile ? Number(activeProfile.playedCount) || 0 : 0;
+    const disabledCount = getDisabledQuestionsCacheCount();
+    const cfg = state.setupSettings || {};
+    return [
+      state._bankCategoriesVersion || 0,
+      Array.isArray(state.allCategories) ? state.allCategories.length : 0,
+      getTargetCategoriesCount(),
+      String(state.searchQuery || ""),
+      String(state.quickFilter || "all"),
+      String(state.activeMainCategoryId || ""),
+      String(state.activeSubGroupTab || "all"),
+      String(state.arabCountriesSort || "default"),
+      state.arabHideComingSoon ? "1" : "0",
+      state.hideCompleted ? "1" : "0",
+      Array.isArray(state.selectedCategoryIds) ? state.selectedCategoryIds.join(",") : "",
+      Array.isArray(favList) ? favList.join(",") : "",
+      activeProfile ? `${activeProfile.id}:${activeProfile.name}:${playedCount}` : "",
+      disabledCount,
+      cfg.teamCount || 2,
+      cfg.mainTimerSeconds || 0,
+      cfg.doubleEnabled ? cfg.doubleCount || 0 : -1,
+      cfg.swapEnabled ? cfg.swapCount || 0 : -1,
+      cfg.dailyDoubleCount || 0,
+      cfg.finalRoundEnabled ? "1" : "0"
+    ].join("|");
+  }
+
+  function renderSetupScreen(options = null) {
+    const forceRender = Boolean(options && options.force);
+    if (!forceRender && !isSetupScreenVisible()) {
+      state._setupRenderDirty = true;
+      return;
+    }
+
+    const browser = window.SeenJeemCategoryBrowser;
+    const favList = browser ? browser.loadFavorites() : [];
+    const renderSig = computeSetupRenderSignature(favList);
+    if (
+      !forceRender &&
+      !state._setupRenderDirty &&
+      state._lastSetupRenderKey === renderSig &&
+      dom.setupCategoriesGrid &&
+      dom.setupCategoriesGrid.childElementCount > 0
+    ) {
+      updateSetupControls();
+      return;
+    }
+    state._lastSetupRenderKey = renderSig;
+    state._setupRenderDirty = false;
+
     renderProfileSwitcher();
     renderTeamCountSetupUI();
     renderTacticalSetupPanel();
 
-    const browser = window.SeenJeemCategoryBrowser;
     const reqCount = getTargetCategoriesCount();
     const headingText = document.getElementById("sj-categories-heading-text");
     if (headingText) {
@@ -2054,7 +2163,6 @@
     }
 
     const customIdsSet = getCustomCategoryIdsSet();
-    const favList = browser ? browser.loadFavorites() : [];
     const favSet = new Set(favList);
 
     // تحديث شريط الفلاتر السريعة وعداد المفضلة
@@ -2924,11 +3032,11 @@
         const packs = await window.SeenJeemCustomPacksStore.getAll();
         state.customCategories = Array.isArray(packs) ? packs : [];
       }
-      rebuildMergedCategories();
-      renderSetupScreen();
-      if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
-        renderBankManagerModal();
-      }
+      scheduleRebuildMergedCategories({
+        delayMs: 60,
+        renderSetup: true,
+        refreshModals: true
+      });
     } catch (_err) {}
   }
 
@@ -3698,7 +3806,96 @@
     return updatedList;
   }
 
+  let _rebuildTimerId = null;
+  let _rebuildPendingRenderSetup = false;
+  let _rebuildPendingRefreshModals = false;
+  let _rebuildPendingCallbacks = [];
+
+  function clearScheduledRebuildTimer() {
+    if (_rebuildTimerId !== null) {
+      clearTimeout(_rebuildTimerId);
+      _rebuildTimerId = null;
+    }
+  }
+
+  function runPostRebuildUiUpdates({ renderSetup = false, refreshModals = false } = {}) {
+    if (renderSetup && isSetupScreenVisible()) {
+      renderSetupScreen();
+    }
+    if (refreshModals && dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
+      renderBankManagerModal();
+      if (window.AlMaidanAdminDashboard && typeof window.AlMaidanAdminDashboard._render === "function") {
+        try {
+          window.AlMaidanAdminDashboard._render();
+        } catch (_e) {}
+      }
+    }
+    if (dom.questionModal && dom.questionModal.classList.contains("open") && state.currentQ) {
+      updateTacticalControlsUI();
+    }
+  }
+
+  function scheduleRebuildMergedCategories({
+    delayMs = 60,
+    renderSetup = false,
+    refreshModals = false,
+    onDone = null
+  } = {}) {
+    if (renderSetup) _rebuildPendingRenderSetup = true;
+    if (refreshModals) _rebuildPendingRefreshModals = true;
+    if (typeof onDone === "function") _rebuildPendingCallbacks.push(onDone);
+
+    clearScheduledRebuildTimer();
+    const waitMs = Math.max(0, Number(delayMs) || 0);
+    _rebuildTimerId = setTimeout(() => {
+      _rebuildTimerId = null;
+      const shouldRenderSetup = _rebuildPendingRenderSetup;
+      const shouldRefreshModals = _rebuildPendingRefreshModals;
+      const callbacks = _rebuildPendingCallbacks.splice(0, _rebuildPendingCallbacks.length);
+      _rebuildPendingRenderSetup = false;
+      _rebuildPendingRefreshModals = false;
+
+      rebuildMergedCategories();
+      runPostRebuildUiUpdates({
+        renderSetup: shouldRenderSetup,
+        refreshModals: shouldRefreshModals
+      });
+      callbacks.forEach((cb) => {
+        try {
+          cb();
+        } catch (_cbErr) {}
+      });
+    }, waitMs);
+  }
+
+  function flushScheduledRebuild() {
+    if (_rebuildTimerId === null) return false;
+    clearScheduledRebuildTimer();
+    const shouldRenderSetup = _rebuildPendingRenderSetup;
+    const shouldRefreshModals = _rebuildPendingRefreshModals;
+    const callbacks = _rebuildPendingCallbacks.splice(0, _rebuildPendingCallbacks.length);
+    _rebuildPendingRenderSetup = false;
+    _rebuildPendingRefreshModals = false;
+
+    rebuildMergedCategories();
+    runPostRebuildUiUpdates({
+      renderSetup: shouldRenderSetup,
+      refreshModals: shouldRefreshModals
+    });
+    callbacks.forEach((cb) => {
+      try {
+        cb();
+      } catch (_cbErr) {}
+    });
+    return true;
+  }
+
   function rebuildMergedCategories() {
+    // إلغاء أي جدولة معلّقة لمنع تكرار المرور على البنك الكامل أكثر من مرة
+    clearScheduledRebuildTimer();
+    _rebuildPendingRenderSetup = false;
+    _rebuildPendingRefreshModals = false;
+
     const arabCountryShells = buildArabCountryCategoryShells();
     const aiData = getAiStudioJeopardyAndBlitzData();
     const localBankStore = window.AlMaidanLocalBankStore;
@@ -3749,6 +3946,7 @@
     state.allCategories = applyClassicVisualMixRollup(applyLiveAdminOverridesToCategories(merged.categories));
     state.categoryIdRedirect = merged.idRedirect;
     state.mergeDuplicates = merged.crossSourceDuplicates;
+    state._bankCategoriesVersion = (state._bankCategoriesVersion || 0) + 1;
 
     const catByIdMap = new Map(state.allCategories.map((c) => [c.id, c]));
     const sourceSelected =
@@ -4308,8 +4506,110 @@
   }
 
   let fullBankSyncPromise = null;
+  let manifestCheckInFlight = null;
+  let lastVerifiedManifestCheckAt = 0;
+  const MANIFEST_CHECK_THROTTLE_MS = 15000;
+
+  async function checkManifestVersionAndSyncIfNeeded({ force = false } = {}) {
+    const localBankStore = window.AlMaidanLocalBankStore;
+    const isLocalBankLocked = Boolean(
+      localBankStore &&
+        typeof localBankStore.isEnabled === "function" &&
+        localBankStore.isEnabled() &&
+        typeof localBankStore.getCategories === "function" &&
+        localBankStore.getCategories().length > 0
+    );
+    if (isLocalBankLocked) {
+      return { ok: true, updated: false, skipped: "local-bank-locked" };
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return { ok: false, updated: false, offline: true };
+    }
+    if (manifestCheckInFlight) return manifestCheckInFlight;
+
+    const cachedManifestVersion = String(
+      (state.sheetsDiagnostics && state.sheetsDiagnostics.manifestVersion) ||
+        lastLoadedManifestVersion ||
+        ""
+    ).trim();
+    const now = Date.now();
+    if (
+      !force &&
+      cachedManifestVersion &&
+      state.sheetsCategories &&
+      state.sheetsCategories.length > 0 &&
+      lastVerifiedManifestCheckAt > 0 &&
+      now - lastVerifiedManifestCheckAt < MANIFEST_CHECK_THROTTLE_MS
+    ) {
+      return { ok: true, updated: false, cached: true, version: cachedManifestVersion };
+    }
+
+    manifestCheckInFlight = (async () => {
+      try {
+        const sep = BUNDLED_SEEN_JEEM_MANIFEST_URL.includes("?") ? "&" : "?";
+        const url = `${BUNDLED_SEEN_JEEM_MANIFEST_URL}${sep}t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          return { ok: false, updated: false, status: res.status };
+        }
+        const manifest = await res.json();
+        const remoteVersion = String(
+          (manifest && (manifest.version || manifest.contentHash || manifest.builtAt)) || ""
+        ).trim();
+        const remoteHash = String((manifest && manifest.contentHash) || "").trim();
+
+        const currentCachedVer = String(
+          (state.sheetsDiagnostics && state.sheetsDiagnostics.manifestVersion) ||
+            lastLoadedManifestVersion ||
+            ""
+        ).trim();
+
+        const missingVersion = !currentCachedVer;
+        const versionMismatch = Boolean(
+          remoteVersion &&
+            currentCachedVer !== remoteVersion &&
+            (!remoteHash || currentCachedVer !== remoteHash)
+        );
+        const noLoadedBank = !state.sheetsCategories || state.sheetsCategories.length === 0;
+
+        if (missingVersion || versionMismatch || noLoadedBank) {
+          if (sanitizer && typeof sanitizer.clearCachedSheetsBank === "function") {
+            sanitizer.clearCachedSheetsBank();
+          }
+          fullBankSyncPromise = null;
+          if (!state.sheetsLoading) {
+            await syncFromGoogleSheets(false);
+          }
+          lastVerifiedManifestCheckAt = Date.now();
+          return {
+            ok: true,
+            updated: true,
+            previousVersion: currentCachedVer,
+            remoteVersion
+          };
+        }
+
+        lastVerifiedManifestCheckAt = Date.now();
+        return {
+          ok: true,
+          updated: false,
+          version: currentCachedVer,
+          remoteVersion
+        };
+      } catch (_err) {
+        return { ok: false, updated: false };
+      } finally {
+        manifestCheckInFlight = null;
+      }
+    })();
+
+    return manifestCheckInFlight;
+  }
+
   function ensureFullBankLoaded() {
     if (state.sheetsCategories && state.sheetsCategories.length > 0) {
+      // حتى عند الإقلاع من IndexedDB cache: نفحص manifest.json في الخلفية لاكتشاف أي إصدار جديد فوراً
+      checkManifestVersionAndSyncIfNeeded().catch(() => {});
       return Promise.resolve();
     }
     if (fullBankSyncPromise) return fullBankSyncPromise;
@@ -6056,7 +6356,7 @@
     }
   }
 
-  function resumeSavedMatch() {
+  async function resumeSavedMatch() {
     if (state.pendingModeSession) {
       const modeSession = state.pendingModeSession;
       state.pendingModeSession = null;
@@ -6069,6 +6369,27 @@
     state.pendingSavedMatch = null;
     closeModal(dom.resumeMatchModal);
     if (!saved) return;
+
+    // التأكد من وصول تعديلات Firebase (حذف/تعديل/استبدال الأسئلة) قبل عرض المباراة المستأنفة
+    if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.waitForBankSync === "function") {
+      try {
+        const syncRes = await window.AlMaidanPlatform.waitForBankSync(4500);
+        if (syncRes && syncRes.updated) {
+          rebuildMergedCategories();
+        }
+      } catch (_e) {}
+    }
+    flushScheduledRebuild();
+
+    if (matchStore && typeof matchStore.reconcileSavedMatchWithBank === "function") {
+      matchStore.reconcileSavedMatchWithBank(saved, state.allCategories);
+      if (saved.playableRemaining === 0 && !saved.openQuestion && !saved.finalRound) {
+        matchStore.clearSavedMatch();
+        showToast("تم تحديث الأسئلة واكتملت المباراة السابقة — يمكنك بدء جولة جديدة ✨", "info");
+        renderSetupScreen({ force: true });
+        return;
+      }
+    }
 
     if (saved.activeProfileId) {
       historyStore.setActiveProfile(saved.activeProfileId);
@@ -18583,12 +18904,13 @@
             typeof window.AlMaidanPlatform.ensureFreshBankBeforeRound === "function"
           ) {
             try {
-              const syncRes = await window.AlMaidanPlatform.ensureFreshBankBeforeRound(1600);
+              const syncRes = await window.AlMaidanPlatform.ensureFreshBankBeforeRound(4500);
               if (syncRes && syncRes.updated) {
                 rebuildMergedCategories();
               }
             } catch (_e) {}
           }
+          flushScheduledRebuild();
           startNewGame();
         };
 
@@ -20596,6 +20918,8 @@
     // جسر خفيف يسمح لوحدات «برا السالفة» و«المافيا» و«تحدي الكل» و«تحدي الصوت» و«نظام البطولة» بالوصول المنظّم لمشاهد التلفزيون والغرفة اللاسلكية وبطاقة النتيجة
     window.SeenJeemHostBridge = {
       ensureFullBankLoaded: () => ensureFullBankLoaded(),
+      checkManifestVersionAndSyncIfNeeded: (opts) => checkManifestVersionAndSyncIfNeeded(opts),
+      getSheetsDiagnostics: () => (state.sheetsDiagnostics ? { ...state.sheetsDiagnostics } : null),
       exitToHomeScreen: () => exitActiveGameToHomeScreen(),
       openTriviaSetup: () => showSeenJeemSetup(),
       openUnifiedAdminWorkspace: (tabId = "overview", focusSelector = null) =>
@@ -20815,22 +21139,36 @@
     };
 
     // 2) الإقلاع الفوري من الكاش المحلي المنقّى إن وُجد (IndexedDB الموحّد + fallback)
+    const applyCachedSheetsBank = (cachedObj) => {
+      const cachedVer = String(
+        (cachedObj && (cachedObj.manifestVersion || (cachedObj.diagnostics && cachedObj.diagnostics.manifestVersion))) ||
+          ""
+      ).trim();
+      state.sheetsCategories = cachedObj.categories;
+      state.sheetsDiagnostics = {
+        ...(cachedObj.diagnostics && typeof cachedObj.diagnostics === "object" ? cachedObj.diagnostics : {}),
+        manifestVersion: cachedVer
+      };
+      if (cachedVer) {
+        lastLoadedManifestVersion = cachedVer;
+      }
+      state.lastSheetsSyncAt = cachedObj.syncedAt;
+      state.sheetsSourceState = "cache";
+    };
+
     const cachedSheets = sanitizer.loadCachedSheetsBank();
     if (cachedSheets && cachedSheets.categories.length > 0) {
-      state.sheetsCategories = cachedSheets.categories;
-      state.sheetsDiagnostics = cachedSheets.diagnostics;
-      state.lastSheetsSyncAt = cachedSheets.syncedAt;
-      state.sheetsSourceState = "cache";
+      applyCachedSheetsBank(cachedSheets);
     } else if (typeof sanitizer.loadCachedSheetsBankAsync === "function") {
       sanitizer
         .loadCachedSheetsBankAsync()
         .then((idbCached) => {
           if (idbCached && Array.isArray(idbCached.categories) && idbCached.categories.length > 0 && state.sheetsCategories.length === 0) {
-            state.sheetsCategories = idbCached.categories;
-            state.sheetsDiagnostics = idbCached.diagnostics;
-            state.lastSheetsSyncAt = idbCached.syncedAt;
-            state.sheetsSourceState = "cache";
-            rebuildMergedCategories();
+            applyCachedSheetsBank(idbCached);
+            scheduleRebuildMergedCategories({ delayMs: 60, renderSetup: true });
+            if (isSetupScreenVisible()) {
+              checkManifestVersionAndSyncIfNeeded().catch(() => {});
+            }
           }
         })
         .catch(() => {});
@@ -20918,14 +21256,11 @@
         .init()
         .then((lbsState) => {
           if (lbsState && lbsState.enabled && lbsState.hasLocalBank) {
-            rebuildMergedCategories();
-            const sjView = document.getElementById("seen-jeem-setup-view");
-            if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
-              renderSetupScreen();
-            }
-            if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
-              renderBankManagerModal();
-            }
+            scheduleRebuildMergedCategories({
+              delayMs: 60,
+              renderSetup: true,
+              refreshModals: true
+            });
             setSheetsStatus(
               "success",
               `🛠️ تعمل اللعبة بالنسخة المحلية المعدّلة (${lbsState.categoriesCount} فئة • ${lbsState.questionsCount} سؤالاً)`,
@@ -20939,19 +21274,11 @@
     // 5) تفعيل خدمات المنصة التجارية (كليك، الإشعارات، البلاغات، الاقتراحات، وحماية مانع الإعلانات)
     if (window.AlMaidanPlatform) {
       const refreshAllUiForBankChange = () => {
-        rebuildMergedCategories();
-        const sjView = document.getElementById("seen-jeem-setup-view");
-        if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
-          renderSetupScreen();
-        }
-        if (dom.bankManagerModal && dom.bankManagerModal.classList.contains("open")) {
-          renderBankManagerModal();
-          if (window.AlMaidanAdminDashboard && typeof window.AlMaidanAdminDashboard._render === "function") {
-            try {
-              window.AlMaidanAdminDashboard._render();
-            } catch (_e) {}
-          }
-        }
+        scheduleRebuildMergedCategories({
+          delayMs: 60,
+          renderSetup: true,
+          refreshModals: true
+        });
       };
       window.AlMaidanPlatform.on("siteSettings", (st) => {
         applyRemoteSiteSettings(st);
@@ -20966,13 +21293,14 @@
       window.AlMaidanPlatform.on("bankVersion", (info) => {
         if (!info || !info.updated) return;
         refreshAllUiForBankChange();
+        // فحص خفيف لـ manifest.json للتأكد من تحديث أي كاش قديم في IndexedDB فور صدور إصدار جديد للبنك
+        checkManifestVersionAndSyncIfNeeded({ force: true }).catch(() => {});
         if (info.notifyPlayer) {
           showToast("✨ تم تحديث بنك الأسئلة تلقائياً بأحدث التعديلات والإضافات!", "success");
         }
       });
       window.AlMaidanPlatform.on("disabledQuestions", () => {
-        const sjView = document.getElementById("seen-jeem-setup-view");
-        if (dom.setupScreen && dom.setupScreen.classList.contains("active") && sjView && !sjView.hidden) {
+        if (isSetupScreenVisible()) {
           renderSetupScreen();
         }
       });

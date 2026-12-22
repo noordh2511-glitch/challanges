@@ -1465,10 +1465,10 @@ button:disabled {
 
 @keyframes pulseSoft {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0);
+    opacity: 0.72;
   }
 }
 
@@ -38789,7 +38789,13 @@ button,
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 2) تثبيت سكرول شبكة الـ 348 فئة على 60fps داخل شاشة إعداد التحدي الثقافي */
+/* 2) تثبيت سكرول شبكة الـ 348 فئة ولوحة الأسئلة على 60fps في الديسكتوب واللابتوب والموبايل */
+.setup-categories-grid,
+.game-board-grid,
+.hub-games-grid {
+  contain: layout style;
+}
+
 #seen-jeem-setup-view .setup-cat-card,
 #seen-jeem-setup-view .main-cat-card,
 #seen-jeem-setup-view .cat-card {
@@ -38802,6 +38808,19 @@ button,
   contain-intrinsic-size: auto 184px;
 }
 
+.board-cat-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 310px;
+  contain: layout style paint;
+}
+
+.hub-game-card,
+.hub-quick-card,
+.mode-launch-card,
+.hub-ed-block {
+  contain: layout style paint;
+}
+
 @media (max-width: 600px) {
   #seen-jeem-setup-view .setup-cat-card,
   #seen-jeem-setup-view .cat-card {
@@ -38810,6 +38829,10 @@ button,
 
   #seen-jeem-setup-view .main-cat-card {
     contain-intrinsic-size: auto 168px;
+  }
+
+  .board-cat-card {
+    contain-intrinsic-size: auto 260px;
   }
 }
 
@@ -38830,133 +38853,201 @@ button,
   overscroll-behavior: contain;
 }
 
-/* 4) تعطيل backdrop-filter: blur على الموبايل والأجهزة اللمسية لتخفيف GPU */
-@media (max-width: 900px), (hover: none) {
-  /* تعطيل التغبيش على البطاقات، الأزرار، القوائم، شاشات الإعداد، والنوافذ */
-  .panel,
-  .modal-card,
-  .modal-overlay,
-  .hub-game-card,
-  .hub-quick-card,
-  .sj-wizard-card,
-  .setup-cat-card,
-  .main-cat-card,
-  .cat-card,
-  .board-cat-card,
-  .mode-launch-card,
-  .hub-ed-block,
-  .htp-intro-card,
-  .auth-gate-card,
-  .resume-modal-card,
-  .tv-standby-card,
-  .adblock-gentle-content,
+/* 4) تخفيف ضغط GPU على الديسكتوب واللابتوب والموبايل:
+   إزالة backdrop-filter: blur(...) من البطاقات المتكررة والقوائم وصفوف اللوحة
+   واستبدالها بخلفيات شبه شفافة أنيقة، وإبقاء blur(6px) كحد أقصى على المودالات النشطة والهيدر الرئيسي في الديسكتوب فقط */
+.panel,
+.modal-card,
+.hub-game-card,
+.hub-quick-card,
+.sj-wizard-card,
+.setup-cat-card,
+.main-cat-card,
+.cat-card,
+.board-cat-card,
+.mode-launch-card,
+.hub-ed-block,
+.htp-intro-card,
+.auth-gate-card,
+.resume-modal-card,
+.tv-standby-card,
+.adblock-gentle-content,
+.hub-settings-dropdown,
+.audio-mixer-popover,
+.referee-popover,
+.host-tool-popover,
+.category-groups-bar-wrap,
+.category-subgroup-tabs,
+.setup-action-dock,
+.scoreboard-bar,
+.q-modal-sticky-footer,
+.bank-modal-footer,
+.profile-switcher-bar,
+.rh-topbar,
+.ios-pwa-install-banner,
+.ff-fm-top-bar,
+.htp-tabs-sticky,
+.cap-topbar,
+.cap-sticky-actions,
+.mobile-bottom-nav,
+#bank-manager-modal.admin-workspace-modal,
+#bank-manager-modal .admin-ws-header,
+.toast,
+.visibility-resume-banner,
+.tv-float-btn,
+.floating-bug-btn,
+.intro-skip-btn,
+.hc-arrow,
+.inline-volume-control,
+.zoom-hint-badge,
+.multi-img-label,
+.setup-cat-soon-pill,
+.hub-game-card.has-game-cover > .hub-card-badge,
+.hub-hero-welcome.has-hero-cover .brand-badge,
+.vsp-mode-badge,
+.cap-ml-badge-type,
+.cap-ml-badge-dur,
+.cap-ml-badge-src,
+.modal-overlay:not(.open),
+.qrep-modal-overlay:not(.open),
+.lightbox-overlay:not(.open),
+.cap-submodal-overlay:not(.open),
+.ad-interstitial-overlay:not(.open),
+.tv-intermission-overlay,
+.ff-peek-overlay,
+.adblock-blocking-overlay,
+.landscape-guard-overlay,
+.intro-splash,
+.vsp-loading-overlay,
+.vsp-start-overlay,
+.vsp-error-overlay,
+.vsp-ended-overlay,
+.ttv-keypad-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* خلفيات شبه شفافة عالية التباين في الثيم الأصلي فقط (دون المساس بـ retro و majlis) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .panel,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .sj-wizard-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-ed-block,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .mode-launch-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .board-cat-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .profile-switcher-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-subgroup-tabs,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-intro-card {
+  background-color: rgba(15, 22, 42, 0.94);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-quick-card {
+  background-color: rgba(15, 23, 42, 0.92);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-top-row,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-groups-bar-wrap,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .setup-action-dock,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .scoreboard-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .mobile-bottom-nav,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .q-modal-sticky-footer,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .bank-modal-footer,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-tabs-sticky,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .rh-topbar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-fm-top-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .cap-topbar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .cap-sticky-actions {
+  background-color: rgba(10, 15, 32, 0.94);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-settings-dropdown,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .audio-mixer-popover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .referee-popover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .host-tool-popover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .toast,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .visibility-resume-banner {
+  background-color: rgba(14, 20, 40, 0.97);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .qrep-modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .cap-submodal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ttv-keypad-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-peek-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ad-interstitial-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .almaidan-maintenance-overlay {
+  background-color: rgba(4, 7, 18, 0.86);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-float-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .floating-bug-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .intro-skip-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hc-arrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .inline-volume-control,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .zoom-hint-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .multi-img-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card.has-game-cover > .hub-card-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-hero-welcome.has-hero-cover .brand-badge {
+  background-color: rgba(10, 15, 32, 0.9);
+}
+
+/* إبقاء تغبيش خفيف (6px كحد أقصى) فقط على المودالات النشطة والهيدر الرئيسي في الديسكتوب */
+@media (min-width: 901px) and (hover: hover) {
   .hub-top-row,
-  .hub-settings-dropdown,
-  .audio-mixer-popover,
-  .referee-popover,
-  .host-tool-popover,
-  .category-groups-bar-wrap,
-  .category-subgroup-tabs,
-  .setup-action-dock,
-  .scoreboard-bar,
-  .q-modal-sticky-footer,
-  .bank-modal-footer,
-  .profile-switcher-bar,
-  .rh-topbar,
-  .ios-pwa-install-banner,
-  .ff-fm-top-bar,
-  .htp-tabs-sticky,
-  .cap-topbar,
-  .cap-sticky-actions,
-  .mobile-bottom-nav,
-  #bank-manager-modal.admin-workspace-modal,
-  #bank-manager-modal .admin-ws-header,
-  .toast,
-  .visibility-resume-banner,
-  .tv-float-btn,
-  .floating-bug-btn,
-  .intro-skip-btn,
-  .hc-arrow,
-  .inline-volume-control,
-  .zoom-hint-badge,
-  .multi-img-label,
-  .setup-cat-soon-pill,
-  .hub-game-card.has-game-cover > .hub-card-badge,
-  .hub-hero-welcome.has-hero-cover .brand-badge,
-  .vsp-mode-badge,
-  .cap-ml-badge-type,
-  .cap-ml-badge-dur,
-  .cap-ml-badge-src,
+  .modal-overlay.open,
+  .qrep-modal-overlay.open,
+  .lightbox-overlay.open,
+  .cap-submodal-overlay.open,
+  .ad-interstitial-overlay.open,
+  .almaidan-maintenance-overlay {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+/* تعطيل التغبيش بالكامل على الموبايل والأجهزة اللمسية */
+@media (max-width: 900px), (hover: none) {
+  .hub-top-row,
+  .modal-overlay,
+  .qrep-modal-overlay,
   .lightbox-overlay,
-  .tv-intermission-overlay,
-  .ff-peek-overlay,
-  .ad-interstitial-overlay,
-  .adblock-blocking-overlay,
-  .landscape-guard-overlay,
-  .intro-splash,
-  .almaidan-maintenance-overlay,
-  .vsp-loading-overlay,
-  .vsp-start-overlay,
-  .vsp-error-overlay,
-  .vsp-ended-overlay,
   .cap-submodal-overlay,
-  .ttv-keypad-overlay,
-  .qrep-modal-overlay {
+  .ad-interstitial-overlay,
+  .almaidan-maintenance-overlay {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+}
 
-  /* خلفيات شبه شفافة عالية التباين في الثيم الأصلي فقط (دون المساس بـ retro و majlis) */
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .panel,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .sj-wizard-card,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-ed-block,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .mode-launch-card,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .board-cat-card,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .profile-switcher-bar,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-subgroup-tabs {
-    background-color: rgba(15, 22, 42, 0.94);
-  }
+/* 5) إيقاف الأنيميشن اللانهائية الثقيلة على العناصر غير المرئية والخلفيات الثابتة */
+.screen:not(.active) *,
+[hidden] *,
+.modal-overlay:not(.open) *,
+.qrep-modal-overlay:not(.open) *,
+.lightbox-overlay:not(.open) *,
+.intro-splash.is-hidden *,
+.intro-splash[hidden] * {
+  animation: none !important;
+}
 
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-top-row,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-groups-bar-wrap,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .setup-action-dock,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .scoreboard-bar,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .mobile-bottom-nav,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .q-modal-sticky-footer,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .bank-modal-footer,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-tabs-sticky,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .rh-topbar,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-fm-top-bar {
-    background-color: rgba(10, 15, 32, 0.96);
-  }
+.hc-quick-shimmer::after,
+.intro-glow-cyan,
+.intro-glow-gold,
+.ttv-star,
+.ttv-mafia-moon-glow,
+.ff-foil-text,
+.offline-status-badge {
+  animation: none !important;
+}
 
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-settings-dropdown,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .audio-mixer-popover,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .referee-popover,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .host-tool-popover,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .toast,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .visibility-resume-banner {
-    background-color: rgba(14, 20, 40, 0.98);
-  }
-
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .modal-overlay,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .qrep-modal-overlay,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .cap-submodal-overlay,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ttv-keypad-overlay,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-peek-overlay {
-    background-color: rgba(4, 7, 18, 0.9);
-  }
-
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-float-btn,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .floating-bug-btn,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .intro-skip-btn,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hc-arrow,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .inline-volume-control,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .zoom-hint-badge,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .multi-img-label,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card.has-game-cover > .hub-card-badge,
-  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-hero-welcome.has-hero-cover .brand-badge {
-    background-color: rgba(10, 15, 32, 0.9);
+/* احترام تفضيل تقليل الحركة على جميع الأجهزة */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
