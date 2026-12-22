@@ -105,6 +105,7 @@
       this._prevRenderedPot = 0;
       this._prevRenderedScores = [0, 0];
       this._odometerRafs = [];
+      this._lastRenderedPhase = null;
     }
 
     init() {
@@ -318,6 +319,7 @@
         window.SeenJeemFamilyFeudSync.disconnect();
       }
       this.isOpenFlag = false;
+      this._lastRenderedPhase = null;
       if (this.modalEl) {
         this.modalEl.classList.remove("open", "stage16x9-modal-host", "is-zero-scroll-question-stage");
         this.modalEl.setAttribute("aria-hidden", "true");
@@ -1886,6 +1888,10 @@
       if (!this.bodyEl) return;
       this._hideHostPeek();
 
+      const prevPhase = this._lastRenderedPhase;
+      const samePhase = prevPhase !== null && prevPhase === this.phase;
+      const savedScrollTop = this.modalEl ? this.modalEl.scrollTop : 0;
+
       if (this.phase === "setup") {
         this.bodyEl.innerHTML = this._renderSetupHtml();
         this._bindSetupEvents();
@@ -1901,6 +1907,10 @@
       } else if (this.phase === "game_over") {
         this.bodyEl.innerHTML = this._renderGameOverHtml();
         this._bindGameOverEvents();
+      }
+      this._lastRenderedPhase = this.phase;
+      if (this.modalEl) {
+        this.modalEl.scrollTop = samePhase ? savedScrollTop : 0;
       }
       this._bindIntroEvents();
       this._bindReportQuestionButtons();

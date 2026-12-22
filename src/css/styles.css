@@ -19402,12 +19402,24 @@ body.quick-player-mode {
 .family-feud-overlay {
   min-height: 100dvh;
   height: 100dvh;
+  max-height: 100dvh;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch;
-  align-items: flex-start !important;
-  justify-content: center;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: max(12px, env(safe-area-inset-top)) 12px max(40px, env(safe-area-inset-bottom)) !important;
+}
+
+.family-feud-overlay.open {
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  height: 100dvh;
+  max-height: 100dvh;
 }
 
 .family-feud-modal-card {
@@ -19416,13 +19428,16 @@ body.quick-player-mode {
   max-height: none !important;
   height: auto !important;
   overflow: visible !important;
-  margin: 0 auto 24px;
+  overflow-x: clip !important;
+  overscroll-behavior: auto !important;
+  margin: 0 auto 24px !important;
   box-sizing: border-box;
 }
 
 .family-feud-body {
+  overflow-x: clip !important;
   overflow-y: visible !important;
-  overflow-x: hidden !important;
+  overscroll-behavior: auto !important;
   height: auto !important;
   max-height: none !important;
   padding-bottom: 40px !important;
@@ -19575,7 +19590,7 @@ body.quick-player-mode {
     linear-gradient(160deg, #070d22 0%, #0f172a 52%, #090e20 100%);
   border: 2px solid rgba(251, 191, 36, 0.42);
   box-shadow: 0 0 40px rgba(251, 191, 36, 0.12), inset 0 0 36px rgba(56, 189, 248, 0.08);
-  overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: visible;
   width: 100%;
   max-width: 100%;
@@ -23078,11 +23093,15 @@ body.is-stage16x9-active #winner-modal.open > .modal-card {
   min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
+  overflow-x: clip !important;
+  overscroll-behavior: auto !important;
+  margin: 0 auto 24px !important;
 }
 
 #family-feud-modal.open > .modal-card > .bank-modal-scroll-body {
+  overflow-x: clip !important;
   overflow-y: visible !important;
-  overflow-x: hidden !important;
+  overscroll-behavior: auto !important;
   height: auto !important;
   max-height: none !important;
   padding-bottom: 40px !important;
@@ -38941,4 +38960,38 @@ button,
   }
 }
 
+/* =========================================================
+   إصلاح تمرير طور «تحدي الجمهور» (#family-feud-modal)
+   بعد Performance & Mobile Fluidity Pack لمنع حبس التمرير
+   داخل .modal-card و .bank-modal-scroll-body
+   ========================================================= */
+.family-feud-overlay.open,
+#family-feud-modal.family-feud-overlay.open {
+  display: block !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  height: 100dvh;
+  max-height: 100dvh;
+}
 
+#family-feud-modal.open > .modal-card,
+.family-feud-modal-card {
+  overflow: visible !important;
+  overflow-x: clip !important;
+  overscroll-behavior: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 auto 24px !important;
+}
+
+#family-feud-modal.open > .modal-card > .bank-modal-scroll-body,
+.family-feud-body {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  overscroll-behavior: auto !important;
+  height: auto !important;
+  max-height: none !important;
+}
