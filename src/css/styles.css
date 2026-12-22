@@ -693,7 +693,7 @@ button:disabled {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--text-secondary);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
   white-space: nowrap;
 }
 
@@ -757,7 +757,7 @@ button:disabled {
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .sheets-status-bar.status-loading {
@@ -839,7 +839,7 @@ button:disabled {
   font-size: 0.88rem;
   font-weight: 700;
   white-space: nowrap;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .category-group-tab:hover {
@@ -956,7 +956,7 @@ button:disabled {
   font-size: 0.9rem;
   font-weight: 600;
   outline: none;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .category-search-input::placeholder {
@@ -990,7 +990,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .category-search-clear:hover {
@@ -1014,7 +1014,7 @@ button:disabled {
   font-size: 0.85rem;
   font-weight: 700;
   white-space: nowrap;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .quick-filter-pill {
@@ -1040,7 +1040,7 @@ button:disabled {
   height: 8px;
   border-radius: 50%;
   background: rgba(148, 163, 184, 0.45);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .quick-filter-pill.active {
@@ -1166,7 +1166,7 @@ button:disabled {
   font-size: 0.78rem;
   font-weight: 900;
   color: transparent;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .setup-cat-card.selected .setup-cat-check {
@@ -1323,7 +1323,7 @@ button:disabled {
   font-size: 0.82rem;
   font-weight: 700;
   white-space: nowrap;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .btn-clear-selections:hover {
@@ -1392,7 +1392,7 @@ button:disabled {
   border: 1.5px solid rgba(255, 255, 255, 0.1);
   border-radius: 15px;
   padding: 9px 14px;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .score-team-card:not(.active-turn) {
@@ -1530,7 +1530,7 @@ button:disabled {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text-secondary);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .score-adjust-btn:active {
@@ -1567,7 +1567,7 @@ button:disabled {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f8fafc;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .lifeline-chip.used {
@@ -1761,7 +1761,7 @@ button:disabled {
   justify-content: center;
   position: relative;
   overflow: hidden;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .q-point-btn.pts-200 {
@@ -1953,7 +1953,7 @@ button:disabled {
   color: #ffffff;
   background: var(--pts-200-bg);
   box-shadow: 0 4px 14px rgba(6, 182, 212, 0.32);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .q-points-pill.pts-200 {
@@ -2010,7 +2010,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .q-modal-close-btn:hover {
@@ -2251,7 +2251,7 @@ button:disabled {
   border-radius: 12px;
   background: rgba(15, 23, 42, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
   min-width: 0;
 }
 
@@ -4353,7 +4353,7 @@ button:disabled {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
   overflow: hidden;
 }
 
@@ -4414,7 +4414,7 @@ button:disabled {
   font-size: 0.88rem;
   font-weight: 900;
   color: rgba(253, 164, 175, 0.8);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .profile-pill-delete:hover {
@@ -4431,7 +4431,7 @@ button:disabled {
   font-size: 0.8rem;
   font-weight: 800;
   white-space: nowrap;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .profile-add-btn:hover {
@@ -4496,7 +4496,7 @@ button:disabled {
   color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 700;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .profile-preset-chip:hover {
@@ -5165,7 +5165,7 @@ button:disabled {
   color: var(--text-secondary);
   font-size: 0.78rem;
   font-weight: 800;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .tactical-opt-btn:hover {
@@ -5209,7 +5209,7 @@ button:disabled {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #f8fafc;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
   font-variant-numeric: tabular-nums;
 }
 
@@ -5539,7 +5539,7 @@ button.powerup-board-chip.is-armed .powerup-count-badge {
   font-size: 0.8rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .charades-dur-pill:hover:not(:disabled) {
@@ -6252,7 +6252,7 @@ body.display-tv-mode {
   border: 2px solid rgba(255, 255, 255, 0.12);
   border-radius: 22px;
   padding: clamp(12px, 1.5vh, 18px) clamp(16px, 1.8vw, 24px);
-  transition: all 0.25s ease;
+  transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .tv-team-card:not(.active-turn) {
@@ -7236,7 +7236,7 @@ body.display-tv-mode {
   font-size: 0.8rem;
   font-weight: 800;
   color: var(--text-muted);
-  transition: all var(--transition);
+  transition: transform var(--transition), opacity var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
 
 .analytics-tab-btn.active {
@@ -7797,7 +7797,7 @@ html.is-pwa-standalone .pwa-install-btn {
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .q-flag-btn:hover {
@@ -7852,7 +7852,7 @@ html.is-pwa-standalone .pwa-install-btn {
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .flag-reason-chip:hover {
@@ -8271,7 +8271,7 @@ html.is-pwa-standalone .pwa-install-btn {
   font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .team-count-pill:hover {
@@ -8372,7 +8372,7 @@ html.is-pwa-standalone .pwa-install-btn {
   color: #e2e8f0;
   font-size: 0.82rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .team-mini-action-btn:hover {
@@ -9382,7 +9382,7 @@ html[data-theme="high-contrast"] .btn-primary {
   font-weight: 800;
   cursor: pointer;
   text-align: right;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .theme-choice-btn:hover {
@@ -9461,7 +9461,7 @@ body.display-tv-mode .tv-screen {
   font-size: 0.85rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .soundboard-btn:hover {
@@ -10091,7 +10091,7 @@ body.display-tv-mode .tv-screen {
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .csolo-cat-chip.active {
@@ -12027,7 +12027,7 @@ body.player-mobile-mode {
   font-size: 0.94rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .bs-mode-tab.active {
   border-color: #c084fc;
@@ -12818,7 +12818,7 @@ body.player-mobile-mode {
   font-size: 0.94rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .hof-view-tab.active {
   background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(245, 158, 11, 0.2));
@@ -14843,7 +14843,7 @@ body.player-mobile-mode {
   font-weight: 800;
   font-size: 0.92rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 .ac-tab-btn.active {
   background: linear-gradient(135deg, rgba(6, 182, 212, 0.26), rgba(168, 85, 247, 0.22));
@@ -16947,7 +16947,7 @@ body.quick-player-mode {
   font-size: 0.9rem;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .sj-step-pill:hover {
@@ -17074,7 +17074,7 @@ body.quick-player-mode {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .quick-filter-chip.active {
@@ -19238,7 +19238,7 @@ body.quick-player-mode {
   font-family: inherit;
   text-align: right;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .bs-surprise-toggle.active {
@@ -19840,7 +19840,7 @@ body.quick-player-mode {
   justify-content: center;
   font-size: 1.35rem;
   font-weight: 900;
-  transition: all 0.22s ease;
+  transition: transform 0.22s ease, opacity 0.22s ease, background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .ff-strike-slot.is-hit {
@@ -25787,7 +25787,7 @@ html.auth-gate-locked body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 .auth-remember-checkbox:checked + .auth-remember-check {
   border-color: #22d3ee;
@@ -31330,7 +31330,7 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   color: #94a3b8;
   font-size: clamp(0.84rem, 1.02vw, 1.08rem);
   font-weight: 700;
-  transition: all 0.3s ease;
+  transition: transform 0.3s ease, opacity 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .ttv-mafia-cue-pill.is-active {
@@ -38729,4 +38729,216 @@ html[data-theme="majlis"] .winner-quick-replay-btn {
     animation: none !important;
   }
 }
+
+/* =========================================================
+   حزمة السلاسة والأداء للموبايل (Performance & Mobile Fluidity Pack)
+   1) تعطيل backdrop-filter المكلف على GPU في الموبايل والأجهزة اللمسية
+      مع خلفيات عالية التباين في الثيم الأصلي (original) دون المساس بـ retro/majlis
+   2) تسريع سكرول الـ 348 فئة عبر content-visibility و containment
+   3) تعميم touch-action: manipulation و tap-highlight الشفاف للاستجابة الفورية
+   4) عزل التمرير overscroll-behavior: contain داخل النوافذ المنبثقة
+   ========================================================= */
+
+/* 1) استجابة لمس فورية بدون تأخير 300ms أو وميض أزرق على الموبايل */
+button,
+.btn,
+[role="button"],
+.board-cell,
+.q-point-btn,
+.cat-card,
+.setup-cat-card,
+.main-cat-card,
+.hub-game-card,
+.hub-quick-card,
+.quick-filter-chip,
+.category-group-tab,
+.subgroup-tab-btn,
+.theme-choice-btn,
+.mnav-item,
+.pl-buzzer-btn,
+.qg-buzzer-btn,
+.fp-big-buzz-btn,
+.ac-buzzer-bar,
+.tv-float-btn,
+.tactical-opt-btn,
+.score-adjust-btn,
+.lifeline-chip,
+.lifeline-btn,
+.q-modal-close-btn,
+.setup-cat-fav-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 2) تثبيت سكرول شبكة الـ 348 فئة على 60fps داخل شاشة إعداد التحدي الثقافي */
+#seen-jeem-setup-view .setup-cat-card,
+#seen-jeem-setup-view .main-cat-card,
+#seen-jeem-setup-view .cat-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 204px;
+  contain: layout style paint;
+}
+
+#seen-jeem-setup-view .main-cat-card {
+  contain-intrinsic-size: auto 184px;
+}
+
+@media (max-width: 600px) {
+  #seen-jeem-setup-view .setup-cat-card,
+  #seen-jeem-setup-view .cat-card {
+    contain-intrinsic-size: auto 180px;
+  }
+
+  #seen-jeem-setup-view .main-cat-card {
+    contain-intrinsic-size: auto 168px;
+  }
+}
+
+/* 3) منع سحب الصفحة الخلفية عند التمرير داخل النوافذ المنبثقة */
+.modal-overlay,
+.qrep-modal-overlay,
+.lightbox-overlay,
+.cap-submodal-overlay,
+.modal-card,
+.q-modal-scroll-body,
+.bank-modal-scroll-body,
+.final-round-scroll-body,
+.side-mode-scroll-body,
+.profile-modal-body,
+.platform-modal-body,
+.admin-ws-content,
+.qrep-modal-body {
+  overscroll-behavior: contain;
+}
+
+/* 4) تعطيل backdrop-filter: blur على الموبايل والأجهزة اللمسية لتخفيف GPU */
+@media (max-width: 900px), (hover: none) {
+  /* تعطيل التغبيش على البطاقات، الأزرار، القوائم، شاشات الإعداد، والنوافذ */
+  .panel,
+  .modal-card,
+  .modal-overlay,
+  .hub-game-card,
+  .hub-quick-card,
+  .sj-wizard-card,
+  .setup-cat-card,
+  .main-cat-card,
+  .cat-card,
+  .board-cat-card,
+  .mode-launch-card,
+  .hub-ed-block,
+  .htp-intro-card,
+  .auth-gate-card,
+  .resume-modal-card,
+  .tv-standby-card,
+  .adblock-gentle-content,
+  .hub-top-row,
+  .hub-settings-dropdown,
+  .audio-mixer-popover,
+  .referee-popover,
+  .host-tool-popover,
+  .category-groups-bar-wrap,
+  .category-subgroup-tabs,
+  .setup-action-dock,
+  .scoreboard-bar,
+  .q-modal-sticky-footer,
+  .bank-modal-footer,
+  .profile-switcher-bar,
+  .rh-topbar,
+  .ios-pwa-install-banner,
+  .ff-fm-top-bar,
+  .htp-tabs-sticky,
+  .cap-topbar,
+  .cap-sticky-actions,
+  .mobile-bottom-nav,
+  #bank-manager-modal.admin-workspace-modal,
+  #bank-manager-modal .admin-ws-header,
+  .toast,
+  .visibility-resume-banner,
+  .tv-float-btn,
+  .floating-bug-btn,
+  .intro-skip-btn,
+  .hc-arrow,
+  .inline-volume-control,
+  .zoom-hint-badge,
+  .multi-img-label,
+  .setup-cat-soon-pill,
+  .hub-game-card.has-game-cover > .hub-card-badge,
+  .hub-hero-welcome.has-hero-cover .brand-badge,
+  .vsp-mode-badge,
+  .cap-ml-badge-type,
+  .cap-ml-badge-dur,
+  .cap-ml-badge-src,
+  .lightbox-overlay,
+  .tv-intermission-overlay,
+  .ff-peek-overlay,
+  .ad-interstitial-overlay,
+  .adblock-blocking-overlay,
+  .landscape-guard-overlay,
+  .intro-splash,
+  .almaidan-maintenance-overlay,
+  .vsp-loading-overlay,
+  .vsp-start-overlay,
+  .vsp-error-overlay,
+  .vsp-ended-overlay,
+  .cap-submodal-overlay,
+  .ttv-keypad-overlay,
+  .qrep-modal-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* خلفيات شبه شفافة عالية التباين في الثيم الأصلي فقط (دون المساس بـ retro و majlis) */
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .panel,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .sj-wizard-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-ed-block,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .mode-launch-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .board-cat-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .profile-switcher-bar,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-subgroup-tabs {
+    background-color: rgba(15, 22, 42, 0.94);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-top-row,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-groups-bar-wrap,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .setup-action-dock,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .scoreboard-bar,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .mobile-bottom-nav,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .q-modal-sticky-footer,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .bank-modal-footer,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-tabs-sticky,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .rh-topbar,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-fm-top-bar {
+    background-color: rgba(10, 15, 32, 0.96);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-settings-dropdown,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .audio-mixer-popover,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .referee-popover,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .host-tool-popover,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .toast,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .visibility-resume-banner {
+    background-color: rgba(14, 20, 40, 0.98);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .modal-overlay,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .qrep-modal-overlay,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .cap-submodal-overlay,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ttv-keypad-overlay,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-peek-overlay {
+    background-color: rgba(4, 7, 18, 0.9);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-float-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .floating-bug-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .intro-skip-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hc-arrow,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .inline-volume-control,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .zoom-hint-badge,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .multi-img-label,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card.has-game-cover > .hub-card-badge,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-hero-welcome.has-hero-cover .brand-badge {
+    background-color: rgba(10, 15, 32, 0.9);
+  }
+}
+
 

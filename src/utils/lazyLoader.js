@@ -26,6 +26,9 @@
       el.async = false;
       el.onload = function () {
         el.dataset.lazyLoaded = "1";
+        if (src === "src/utils/aiCategoryStudio.js") {
+          hydrateDeferredAiStudio();
+        }
         resolve();
       };
       el.onerror = function () {
@@ -130,7 +133,16 @@
       scripts: ["src/js/tournamentMode.js"]
     },
     "mode:custom-pack": {
-      scripts: ["src/utils/mediaLibraryService.js", "src/js/customPackBuilder.js"]
+      scripts: ["src/utils/aiCategoryStudio.js", "src/utils/mediaLibraryService.js", "src/js/customPackBuilder.js"]
+    },
+    "feature:ai-studio": {
+      scripts: ["src/utils/aiCategoryStudio.js"]
+    },
+    "modal:player-profile": {
+      scripts: ["src/js/playerProfileModal.js"]
+    },
+    "modal:question-report": {
+      scripts: ["src/js/questionReportModal.js"]
     },
     "page:how-to-play": {
       scripts: ["src/js/howToPlayPage.js"]
@@ -139,7 +151,10 @@
       scripts: ["src/utils/mediaLibraryService.js", "src/js/localBankEditor.js"]
     },
     "admin:community": {
-      scripts: ["src/utils/mediaLibraryService.js", "src/js/communityAdminPage.js"]
+      scripts: ["src/utils/aiCategoryStudio.js", "src/utils/mediaLibraryService.js", "src/js/communityAdminPage.js"]
+    },
+    "admin:question-reports": {
+      scripts: ["src/js/questionReportsAdminTab.js"]
     },
     "admin:studio": {
       styles: ["src/css/adminStudio.css"],
@@ -171,7 +186,174 @@
   }
 
   /**
-   * إنشاء وكيل شفاف لوضع لعب أو لوحة إدارة:
+   * وكيل شفاف لاستوديو الفئات بالذكاء الاصطناعي (AlMaidanAICategoryStudio):
+   * - يؤجّل تحميل src/utils/aiCategoryStudio.js (~33KB) حتى فتح صانع الفئات بالذكاء الاصطناعي أو لوحة المجتمع
+   * - يحافظ على قراءة الكاش المحلي ومزامنة Firebase (publicCommunityCategories / cloudPrivateCategories)
+   *   ويعيد تشغيلها تلقائياً داخل الكائن الحقيقي لحظة تحميل السكربت.
+   */
+  var aiStudioDeferredState = {
+    pendingPublic: null,
+    pendingCloudPrivate: null,
+    queuedListeners: []
+  };
+
+  function safeReadLazyJson(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(function (x) { return x && x.id && Array.isArray(x.questions); }) : fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  function safeWriteLazyJson(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch (_err) {}
+  }
+
+  function hydrateDeferredAiStudio() {
+    var real = window.AlMaidanAICategoryStudio;
+    if (!real || real.__isLazyStub || !real.manager) return;
+    if (Array.isArray(aiStudioDeferredState.queuedListeners) && aiStudioDeferredState.queuedListeners.length > 0) {
+      aiStudioDeferredState.queuedListeners.forEach(function (cb) {
+        if (typeof real.manager.onChange === "function") {
+          real.manager.onChange(cb);
+        }
+      });
+      aiStudioDeferredState.queuedListeners = [];
+    }
+    if (aiStudioDeferredState.pendingPublic !== null && typeof real.manager.setPublicCommunityCategories === "function") {
+      var pub = aiStudioDeferredState.pendingPublic;
+      aiStudioDeferredState.pendingPublic = null;
+      real.manager.setPublicCommunityCategories(pub);
+    }
+    if (aiStudioDeferredState.pendingCloudPrivate !== null && typeof real.manager.setCloudPrivateCategories === "function") {
+      var priv = aiStudioDeferredState.pendingCloudPrivate;
+      aiStudioDeferredState.pendingCloudPrivate = null;
+      real.manager.setCloudPrivateCategories(priv);
+    }
+  }
+
+  function registerAiCategoryStudioProxy() {
+    if (window.AlMaidanAICategoryStudio && !window.AlMaidanAICategoryStudio.__isLazyStub) return;
+
+    var LOCAL_AI_CATS_KEY = "almaidan_ai_private_cats_v1";
+    var PUBLIC_CACHE_KEY = "almaidan_public_community_cats_v1";
+    var FALLBACK_GAME_MODES = Object.freeze([
+      { id: "jeopardy", label: "التحدي الثقافي — لوحة الأسئلة", shortLabel: "التحدي الثقافي", icon: "🎯", color: "#06b6d4", defaultCount: 18, unitLabel: "سؤال" },
+      { id: "feud", label: "تحدي الجمهور — سألنا 100 شخص", shortLabel: "تحدي الجمهور", icon: "👥", color: "#f59e0b", defaultCount: 15, unitLabel: "سؤال" },
+      { id: "bara_salfa", label: "برا السالفة", shortLabel: "برا السالفة", icon: "🕵️", color: "#a855f7", defaultCount: 24, unitLabel: "كلمة" },
+      { id: "blitz", label: "البرق السريع (60 ثانية)", shortLabel: "البرق السريع", icon: "⚡", color: "#10b981", defaultCount: 20, unitLabel: "سؤال" }
+    ]);
+
+    function notifyStubChange() {
+      aiStudioDeferredState.queuedListeners.forEach(function (cb) {
+        try { cb(); } catch (_err) {}
+      });
+      if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.refreshCustomPacks === "function") {
+        try { window.SeenJeemHostBridge.refreshCustomPacks(); } catch (_err) {}
+      }
+    }
+
+    function ensureAiStudioLoaded() {
+      return ensureBundle("feature:ai-studio").then(function () {
+        hydrateDeferredAiStudio();
+        return window.AlMaidanAICategoryStudio;
+      });
+    }
+
+    var stubManager = {
+      __isLazyStub: true,
+      onChange: function (cb) {
+        if (typeof cb !== "function") return function () {};
+        aiStudioDeferredState.queuedListeners.push(cb);
+        return function () {
+          aiStudioDeferredState.queuedListeners = aiStudioDeferredState.queuedListeners.filter(function (fn) {
+            return fn !== cb;
+          });
+        };
+      },
+      setCloudPrivateCategories: function (list) {
+        aiStudioDeferredState.pendingCloudPrivate = Array.isArray(list)
+          ? list.filter(function (x) { return x && x.id && Array.isArray(x.questions); })
+          : [];
+        notifyStubChange();
+      },
+      setPublicCommunityCategories: function (list) {
+        var clean = Array.isArray(list)
+          ? list.filter(function (x) { return x && x.id && Array.isArray(x.questions); })
+          : [];
+        aiStudioDeferredState.pendingPublic = clean;
+        safeWriteLazyJson(PUBLIC_CACHE_KEY, clean);
+        notifyStubChange();
+      },
+      getPrivateCategories: function (gameMode) {
+        var localList = safeReadLazyJson(LOCAL_AI_CATS_KEY, []);
+        var cloudList = Array.isArray(aiStudioDeferredState.pendingCloudPrivate) ? aiStudioDeferredState.pendingCloudPrivate : [];
+        var byId = Object.create(null);
+        localList.forEach(function (c) {
+          byId[c.id] = Object.assign({}, c, { visibility: "private" });
+        });
+        cloudList.forEach(function (c) {
+          byId[c.id] = Object.assign({}, c, { visibility: "private", syncedCloud: true });
+        });
+        var out = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) {
+          return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+        });
+        return gameMode ? out.filter(function (c) { return c.gameMode === gameMode; }) : out;
+      },
+      getPublicCategories: function (gameMode) {
+        var source = aiStudioDeferredState.pendingPublic !== null
+          ? aiStudioDeferredState.pendingPublic
+          : safeReadLazyJson(PUBLIC_CACHE_KEY, []);
+        var out = source.map(function (c) {
+          return Object.assign({}, c, { visibility: "public" });
+        });
+        return gameMode ? out.filter(function (c) { return c.gameMode === gameMode; }) : out;
+      },
+      savePrivateAndOptionallySubmit: function () {
+        var args = Array.prototype.slice.call(arguments);
+        return ensureAiStudioLoaded().then(function (real) {
+          if (real && real.manager && typeof real.manager.savePrivateAndOptionallySubmit === "function") {
+            return real.manager.savePrivateAndOptionallySubmit.apply(real.manager, args);
+          }
+          return { ok: false };
+        });
+      },
+      deletePrivateCategory: function () {
+        var args = Array.prototype.slice.call(arguments);
+        return ensureAiStudioLoaded().then(function (real) {
+          if (real && real.manager && typeof real.manager.deletePrivateCategory === "function") {
+            return real.manager.deletePrivateCategory.apply(real.manager, args);
+          }
+        });
+      }
+    };
+
+    window.AlMaidanAICategoryStudio = {
+      __isLazyStub: true,
+      GAME_MODES: FALLBACK_GAME_MODES,
+      getGameModeMeta: function (modeId) {
+        return FALLBACK_GAME_MODES.find(function (g) { return g.id === modeId; }) || FALLBACK_GAME_MODES[0];
+      },
+      ensureLoaded: ensureAiStudioLoaded,
+      open: function () {
+        var args = Array.prototype.slice.call(arguments);
+        return ensureAiStudioLoaded().then(function () {
+          if (window.SeenJeemCustomPackBuilder && typeof window.SeenJeemCustomPackBuilder.open === "function") {
+            return window.SeenJeemCustomPackBuilder.open.apply(window.SeenJeemCustomPackBuilder, args);
+          }
+        });
+      },
+      manager: stubManager
+    };
+  }
+
+  /**
+   * إنشاء وكيل شفاف لوضع لعب أو لوحة إدارة أو نافذة منبثقة:
    * - isOpen() تُعيد false فوراً قبل التحميل
    * - close() و onBankUpdated() لا تفعلان شيئاً قبل التحميل
    * - init() و configure() تُحفظان وتُنفَّذان تلقائياً عند أول فتح فعلي
@@ -241,11 +423,49 @@
           }
         });
       },
+      openAIView: function () {
+        var args = Array.prototype.slice.call(arguments);
+        return loadAndHydrate().then(function (real) {
+          if (real && typeof real.openAIView === "function") {
+            return real.openAIView.apply(real, args);
+          }
+          if (real && typeof real.open === "function") {
+            return real.open.apply(real, args);
+          }
+        });
+      },
       render: function () {
         var args = Array.prototype.slice.call(arguments);
         return loadAndHydrate().then(function (real) {
           if (real && typeof real.render === "function") {
             return real.render.apply(real, args);
+          }
+        });
+      },
+      refresh: function () {
+        var args = Array.prototype.slice.call(arguments);
+        return loadAndHydrate().then(function (real) {
+          if (real && typeof real.refresh === "function") {
+            return real.refresh.apply(real, args);
+          }
+        });
+      },
+      refreshBadge: function () {
+        if (o.adminOnlyRefreshBadge) {
+          var isAdmin =
+            window.AlMaidanPlatform &&
+            typeof window.AlMaidanPlatform.isAdmin === "function" &&
+            window.AlMaidanPlatform.isAdmin();
+          var adminModal = document.getElementById("bank-manager-modal");
+          var isAdminModalOpen = Boolean(adminModal && adminModal.classList.contains("open"));
+          if (!isAdmin && !isAdminModalOpen) {
+            return Promise.resolve();
+          }
+        }
+        var args = Array.prototype.slice.call(arguments);
+        return loadAndHydrate().then(function (real) {
+          if (real && typeof real.refreshBadge === "function") {
+            return real.refreshBadge.apply(real, args);
           }
         });
       },
@@ -275,6 +495,12 @@
       }
     };
 
+    if (o.extraMethods && typeof o.extraMethods === "object") {
+      Object.keys(o.extraMethods).forEach(function (k) {
+        stub[k] = o.extraMethods[k];
+      });
+    }
+
     window[globalName] = stub;
     if (Array.isArray(o.aliases)) {
       o.aliases.forEach(function (alias) {
@@ -283,6 +509,7 @@
     }
   }
 
+  registerAiCategoryStudioProxy();
   registerLazyProxy("SeenJeemBaraSalfa", "mode:bara-salfa");
   registerLazyProxy("SeenJeemMafia", "mode:mafia");
   registerLazyProxy("SeenJeemQuizRace", "mode:quiz-race", { ensureFullBank: true });
@@ -290,6 +517,18 @@
   registerLazyProxy("SeenJeemAudioChallengeMode", "mode:audio-challenge", { ensureFullBank: true });
   registerLazyProxy("SeenJeemTournament", "mode:tournament", { ensureFullBank: true });
   registerLazyProxy("SeenJeemCustomPackBuilder", "mode:custom-pack");
+  registerLazyProxy("AlMaidanProfileModal", "modal:player-profile");
+  registerLazyProxy("TaaleelahQuestionReporter", "modal:question-report", {
+    extraMethods: {
+      renderReportButtonHtml: function (attrs) {
+        var extra = attrs || "";
+        return '<button type="button" class="qrep-trigger-btn" ' + extra + ' title="تبليغ عن خطأ بالسؤال" aria-label="تبليغ عن خطأ بالسؤال"><span aria-hidden="true">🚩</span><span>تبليغ عن خطأ</span></button>';
+      }
+    }
+  });
+  registerLazyProxy("TaaleelahQuestionReportsAdmin", "admin:question-reports", {
+    adminOnlyRefreshBadge: true
+  });
   registerLazyProxy("HowToPlayPage", "page:how-to-play", { aliases: ["AlMaidanHowToPlay"] });
   registerLazyProxy("AlMaidanLocalBankEditor", "admin:local-bank", { ensureFullBank: true });
   registerLazyProxy("AlMaidanCommunityAdminPage", "admin:community", {
@@ -330,3 +569,4 @@
     ensureBundle: ensureBundle
   };
 })();
+

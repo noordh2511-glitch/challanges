@@ -13424,6 +13424,12 @@
     const modal = document.getElementById("profile-modal");
     if (!modal) return;
     if (window.AlMaidanProfileModal && typeof window.AlMaidanProfileModal.configure === "function") {
+      if (window.AlMaidanProfileModal.__isLazyStub) {
+        const bodyEl = document.getElementById("profile-modal-body");
+        if (bodyEl) {
+          bodyEl.innerHTML = `<div class="platform-empty-box">⏳ جاري تحميل الملف الشخصي...</div>`;
+        }
+      }
       window.AlMaidanProfileModal.configure({
         showToast: (msg, type) => showToast(msg, type),
         closeModal: () => closeProfileModal(),
@@ -13445,7 +13451,7 @@
           updateAuthGateUI();
         }
       });
-      window.AlMaidanProfileModal.open(initialTab);
+      Promise.resolve(window.AlMaidanProfileModal.open(initialTab)).catch(() => {});
     } else {
       renderProfileModal();
     }
