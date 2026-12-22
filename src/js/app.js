@@ -5772,6 +5772,9 @@
     if (simTabBtn) simTabBtn.hidden = false;
     bindAdminPlaySimulatorButtons();
     ensureFullBankLoaded();
+    if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+      window.TaaleelahLazyLoader.ensureBundle("feature:backup-manager").catch(() => {});
+    }
     dom.bankImportFeedback.hidden = true;
     if (dom.backupFeedbackBox) dom.backupFeedbackBox.hidden = true;
     clearPendingBackupImport();
@@ -14045,9 +14048,27 @@
     dom.backupFeedbackBox.hidden = false;
   }
 
-  function handleExportFullBackup() {
-    if (!backupManager) return;
-    const { filename, summary } = backupManager.downloadBackupFile();
+  async function ensureBackupManagerReady() {
+    if (window.SeenJeemBackup && !window.SeenJeemBackup.__isLazyStub) {
+      return window.SeenJeemBackup;
+    }
+    if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+      await window.TaaleelahLazyLoader.ensureBundle("feature:backup-manager");
+    }
+    return window.SeenJeemBackup && !window.SeenJeemBackup.__isLazyStub ? window.SeenJeemBackup : null;
+  }
+
+  async function handleExportFullBackup() {
+    let bm = null;
+    try {
+      bm = await ensureBackupManagerReady();
+    } catch (_err) {
+      showBackupFeedback("error", "❌ تعذّر تحميل أداة النسخ الاحتياطي — حاول مرة أخرى.");
+      showToast("❌ تعذّر تحميل أداة النسخ الاحتياطي", "error");
+      return;
+    }
+    if (!bm) return;
+    const { filename, summary } = bm.downloadBackupFile();
     showBackupFeedback(
       "success",
       `✅ تم تنزيل النسخة الاحتياطية (${filename}) — تشمل ${summary.profilesCount} مجموعة، ${summary.playedRecordsCount} سجل لعب، ${summary.flaggedCount} سؤال مراجعة، و${summary.customCategoriesCount} فئة مخصّصة.`
@@ -14056,15 +14077,19 @@
   }
 
   function handleBackupFileSelected(event) {
-    if (!backupManager) return;
     const file = event.target && event.target.files && event.target.files[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
+        const bm = await ensureBackupManagerReady();
+        if (!bm) {
+          showBackupFeedback("error", "❌ تعذّر تحميل أداة النسخ الاحتياطي.");
+          return;
+        }
         const parsed = JSON.parse(String(reader.result || ""));
-        const check = backupManager.validateBackupObject(parsed);
+        const check = bm.validateBackupObject(parsed);
         if (!check.ok) {
           clearPendingBackupImport();
           showBackupFeedback("error", `❌ ${check.error}`);
@@ -14094,9 +14119,18 @@
     reader.readAsText(file, "utf-8");
   }
 
-  function executeBackupRestore(mode) {
-    if (!backupManager || !state.pendingBackupData) return;
-    const res = backupManager.restoreBackupObject(state.pendingBackupData, mode);
+  async function executeBackupRestore(mode) {
+    if (!state.pendingBackupData) return;
+    let bm = null;
+    try {
+      bm = await ensureBackupManagerReady();
+    } catch (_err) {
+      showBackupFeedback("error", "❌ تعذّر تحميل أداة الاستعادة — حاول مرة أخرى.");
+      showToast("❌ تعذّر تحميل أداة الاستعادة", "error");
+      return;
+    }
+    if (!bm) return;
+    const res = bm.restoreBackupObject(state.pendingBackupData, mode);
     if (!res.ok) {
       showBackupFeedback("error", `❌ ${res.error || "تعذّرت الاستعادة"}`);
       showToast(`❌ ${res.error || "تعذّرت الاستعادة"}`, "error");
@@ -14127,7 +14161,7 @@
   }
 
   function confirmRestoreBackup() {
-    if (!backupManager || !state.pendingBackupData) return;
+    if (!state.pendingBackupData) return;
     if (state.backupRestoreMode === "replace") {
       openConfirmDialog({
         title: "تأكيد الاستبدال الكامل للبيانات المحلية؟",

@@ -1,0 +1,859 @@
+/* ============================================================================
+   ثيم «بيكسل أركيد» (Retro 8-Bit) — يُحمَّل عند الطلب عبر TaaleelahTheme
+   ============================================================================ */
+
+/* ============================================================================
+   3) ثيم «بيكسل أركيد» (html[data-theme="retro"]) — لغة 8-Bit / 16-Bit هادئة ومرتّبة
+   ============================================================================ */
+html[data-theme="retro"] {
+  --bg-deep: #0B0816;
+  --bg-mid: #120D24;
+  --bg-surface: #1C1538;
+  --bg-surface-solid: #1C1538;
+  --bg-surface-elevated: #271E4D;
+  --border-subtle: #3B3069;
+  --border-elevated: #433675;
+  --border-bright: #00F0FF;
+  --theme-glow: rgba(0, 240, 255, 0.24);
+  --glass-blur: none;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #D7D2F5;
+  --text-muted: #8E84B8;
+
+  --team1: #00E5A3;
+  --team1-strong: #00B87C;
+  --team1-bg: rgba(0, 229, 163, 0.16);
+  --team1-glow: rgba(0, 229, 163, 0.34);
+
+  --team2: #FF2E7E;
+  --team2-strong: #E6196B;
+  --team2-bg: rgba(255, 46, 126, 0.16);
+  --team2-glow: rgba(255, 46, 126, 0.34);
+
+  --primary: #FFE600;
+  --primary-deep: #FF9900;
+  --primary-gradient: #FFE600;
+  --gold: #FFE600;
+  --gold-deep: #FF9900;
+  --gold-light: #FFF380;
+  --emerald: #00E5A3;
+  --rose: #FF2E7E;
+  --violet: #9B5DE5;
+
+  /* نقاط مسطّحة بدون تدرج */
+  --pts-200-bg: #00B87C;
+  --pts-400-bg: #FF9900;
+  --pts-600-bg: #E6196B;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --shadow-card: 4px 4px 0px #000000;
+  --shadow-glow-primary: 3px 3px 0px #000000;
+  --font-retro-num: "Press Start 2P", "Cairo", sans-serif;
+
+  scrollbar-color: #433675 #0B0816;
+}
+
+/* تعطيل backdrop-filter بالكامل في ثيم أركيد لأداء ممتاز على التلفزيون */
+html[data-theme="retro"] *,
+html[data-theme="retro"] *::before,
+html[data-theme="retro"] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* خلفية شبكة نقاط بيكسل خفيفة جداً (كل 24px بشفافية 0.06) فوق #120D24 */
+html[data-theme="retro"] body {
+  background-color: #120D24;
+  background-image: radial-gradient(rgba(215, 210, 245, 0.06) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-attachment: scroll;
+  color: #FFFFFF;
+}
+
+/* طبقة CRT Scanlines هادئة جداً (0.025 كحد أقصى حتى لا تشوّش على النصوص وصور الفئات) */
+html[data-theme="retro"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25000;
+  opacity: 0.025;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.9) 0px,
+    rgba(0, 0, 0, 0.9) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+html[data-theme="retro"] .studio-orb,
+html[data-theme="retro"] .studio-grid {
+  display: none;
+}
+
+/* البطاقات العادية: حدود بنفسجية هادئة 2px solid #3B3069 وظلال خفيفة 3px 3px 0 #000 */
+html[data-theme="retro"] .hub-top-row,
+html[data-theme="retro"] .hub-hero-welcome,
+html[data-theme="retro"] .hub-invite-bar,
+html[data-theme="retro"] .hub-theme-bar,
+html[data-theme="retro"] .hub-game-card,
+html[data-theme="retro"] .hub-quick-card,
+html[data-theme="retro"] .hub-invite-card,
+html[data-theme="retro"] .tactical-config-card,
+html[data-theme="retro"] .category-sub-toolbar,
+html[data-theme="retro"] .board-cat-card,
+html[data-theme="retro"] .ff-setting-card,
+html[data-theme="retro"] .ff-roster-box,
+html[data-theme="retro"] .ff-team-pillar,
+html[data-theme="retro"] .ff-question-strip,
+html[data-theme="retro"] .ff-answer-face,
+html[data-theme="retro"] .tv-board-cat-card {
+  border-radius: 0px !important;
+  background-color: #1C1538;
+  border: 2px solid #3B3069;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .hub-top-row,
+html[data-theme="retro"] .hub-invite-bar,
+html[data-theme="retro"] .hub-theme-bar,
+html[data-theme="retro"] .tactical-config-card,
+html[data-theme="retro"] .category-sub-toolbar,
+html[data-theme="retro"] .board-cat-card,
+html[data-theme="retro"] .ff-setting-card,
+html[data-theme="retro"] .ff-roster-box,
+html[data-theme="retro"] .ff-team-pillar,
+html[data-theme="retro"] .ff-question-strip,
+html[data-theme="retro"] .tv-board-cat-card {
+  background: #1C1538;
+}
+
+/* البطاقات الرئيسية والمودالات: ظل 4px 4px 0 #000 وحد أهدأ #433675 */
+html[data-theme="retro"] .panel,
+html[data-theme="retro"] .modal-card,
+html[data-theme="retro"] .hub-settings-dropdown,
+html[data-theme="retro"] .host-tool-popover,
+html[data-theme="retro"] .display-prefs-popover,
+html[data-theme="retro"] .family-feud-modal-card,
+html[data-theme="retro"] .ff-studio-stage {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #433675;
+  box-shadow: 4px 4px 0px #000000;
+  color: #FFFFFF;
+}
+
+/* إزالة الظل الصلب عن الشارات والعناصر الداخلية المتداخلة لتخفيف الزحمة */
+html[data-theme="retro"] .q-text-box,
+html[data-theme="retro"] .answer-box,
+html[data-theme="retro"] .timer-section,
+html[data-theme="retro"] .ff-answer-front,
+html[data-theme="retro"] .hub-settings-volume-row,
+html[data-theme="retro"] .hub-settings-row-btn,
+html[data-theme="retro"] .hub-card-badge,
+html[data-theme="retro"] .q-category-pill,
+html[data-theme="retro"] .board-cat-progress,
+html[data-theme="retro"] .cat-content-badge,
+html[data-theme="retro"] .setup-cat-parent-tag {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  box-shadow: none !important;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ff-pot-center {
+  border-radius: 0px !important;
+  background: #0B0816;
+  border: 2px solid #FFE600;
+  box-shadow: none;
+}
+
+html[data-theme="retro"] .ff-answer-back {
+  border-radius: 0px !important;
+  background: #E6196B;
+  border: 2px solid #FFE600;
+  box-shadow: none;
+}
+
+/* فريمات بطاقات المجموعات والفئات (Overlay Cards): زوايا البيكسل والحد على الإطار الخارجي + تدرّج سفلي شفاف فقط */
+html[data-theme="retro"] .setup-cat-card,
+html[data-theme="retro"] .main-cat-card {
+  position: relative;
+  border-radius: 0px !important;
+  background-color: #120D24;
+  border: 2px solid #3B3069;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+/* زوايا بيكسل صغيرة (7px) على أطراف البطاقة الخارجية فقط بدون حجب الصورة */
+html[data-theme="retro"] .setup-cat-card::before,
+html[data-theme="retro"] .main-cat-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: 3;
+  opacity: 1 !important;
+  pointer-events: none;
+  background:
+    linear-gradient(#00F0FF, #00F0FF) top right / 7px 2px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) top right / 2px 7px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) top left / 7px 2px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) top left / 2px 7px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) bottom right / 7px 2px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) bottom right / 2px 7px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) bottom left / 7px 2px no-repeat,
+    linear-gradient(#00F0FF, #00F0FF) bottom left / 2px 7px no-repeat;
+}
+
+html[data-theme="retro"] .setup-cat-card::after,
+html[data-theme="retro"] .main-cat-card::after {
+  display: none;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image,
+html[data-theme="retro"] .main-cat-card.has-cover-image {
+  aspect-ratio: 3 / 2;
+  background-image: none;
+  background-color: #120D24;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-img,
+html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-img,
+html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-img,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-img {
+  object-position: center 25%;
+}
+
+/* تدرّج سفلي شفاف يبقي الجزء العلوي والوسط من صورة الغلاف ظاهرين بوضوح */
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-overlay,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(18, 13, 36, 0.92) 0%,
+    rgba(18, 13, 36, 0.52) 45%,
+    rgba(18, 13, 36, 0.05) 100%
+  );
+}
+
+/* إبقاء حاوية النص شفافة تماماً (بدون خلفية صلبة أو شريط فاصل يغطي الصورة) */
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-body,
+html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-body,
+html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-header-content,
+html[data-theme="retro"] .tv-board-cat-header.has-cover-image .tv-board-cat-header-content {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-name,
+html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-title,
+html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-title {
+  color: #FFFFFF;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+  border-radius: 0px !important;
+  background: rgba(18, 13, 36, 0.82);
+  border-color: #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .setup-cat-card:hover,
+html[data-theme="retro"] .main-cat-card:hover,
+html[data-theme="retro"] .hub-game-card:hover {
+  border-color: #00F0FF !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.selected,
+html[data-theme="retro"] .main-cat-card.selected,
+html[data-theme="retro"] .main-cat-card.has-selections {
+  border-color: #FFE600 !important;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .setup-cat-card.selected::before,
+html[data-theme="retro"] .main-cat-card.selected::before,
+html[data-theme="retro"] .main-cat-card.has-selections::before {
+  background:
+    linear-gradient(#FFE600, #FFE600) top right / 8px 2px no-repeat,
+    linear-gradient(#FFE600, #FFE600) top right / 2px 8px no-repeat,
+    linear-gradient(#FFE600, #FFE600) top left / 8px 2px no-repeat,
+    linear-gradient(#FFE600, #FFE600) top left / 2px 8px no-repeat,
+    linear-gradient(#FFE600, #FFE600) bottom right / 8px 2px no-repeat,
+    linear-gradient(#FFE600, #FFE600) bottom right / 2px 8px no-repeat,
+    linear-gradient(#FFE600, #FFE600) bottom left / 8px 2px no-repeat,
+    linear-gradient(#FFE600, #FFE600) bottom left / 2px 8px no-repeat;
+}
+
+html[data-theme="retro"] .setup-cat-check {
+  border-radius: 0px !important;
+  border: 2px solid #3B3069;
+  background: #0B0816;
+  box-shadow: none !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.selected .setup-cat-check {
+  background: #FFE600 !important;
+  border-color: #000000 !important;
+  color: #0B0816 !important;
+}
+
+html[data-theme="retro"] .board-cat-card::after {
+  height: 2px;
+  background: #3B3069;
+}
+
+html[data-theme="retro"] .board-cat-header {
+  border-radius: 0px !important;
+  border: 2px solid #3B3069;
+  background-color: #120D24;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  html[data-theme="retro"] .main-cat-card.has-cover-image {
+    padding: 8px 10px 9px;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-body {
+    padding-top: 16px;
+    gap: 2px;
+    justify-content: flex-end;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-title {
+    font-size: 0.84rem;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroups-preview {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 3px;
+    max-width: 100%;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-subgroup-pill {
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-meta {
+    font-size: 0.64rem;
+    gap: 4px;
+    padding-top: 3px;
+  }
+  html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-sel-badge {
+    border-radius: 0px !important;
+    font-size: 0.62rem;
+    padding: 2px 6px;
+    top: 6px;
+    left: 6px;
+  }
+}
+
+/* فيزياء الأزرار: Tactile Arcade Press (زوايا 0px + حافة سفلية 4px #000 + ضغط فعلي للأسفل) */
+html[data-theme="retro"] .btn,
+html[data-theme="retro"] .theme-choice-btn,
+html[data-theme="retro"] .category-group-tab,
+html[data-theme="retro"] .q-point-btn,
+html[data-theme="retro"] .q-points-pill,
+html[data-theme="retro"] .profile-chip-btn {
+  border-radius: 0px !important;
+  transition: transform 0.08s linear, box-shadow 0.08s linear, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+html[data-theme="retro"] .btn-primary {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border: 2px solid #FFE600 !important;
+  border-bottom: 4px solid #000000 !important;
+  box-shadow: 3px 3px 0px #000000 !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="retro"] .btn-primary:hover:not(:disabled) {
+  border-color: #00F0FF !important;
+  border-bottom-color: #000000 !important;
+}
+
+html[data-theme="retro"] .btn-secondary,
+html[data-theme="retro"] .btn-ghost,
+html[data-theme="retro"] .btn-gold-outline,
+html[data-theme="retro"] .category-group-tab,
+html[data-theme="retro"] .theme-choice-btn {
+  background: #271E4D;
+  color: #FFFFFF;
+  border: 2px solid #3B3069;
+  border-bottom: 4px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .btn-secondary:hover:not(:disabled),
+html[data-theme="retro"] .btn-ghost:hover:not(:disabled),
+html[data-theme="retro"] .btn-gold-outline:hover:not(:disabled),
+html[data-theme="retro"] .category-group-tab:hover,
+html[data-theme="retro"] .theme-choice-btn:hover {
+  border-color: #00F0FF;
+  border-bottom-color: #000000;
+}
+
+html[data-theme="retro"] .pwa-install-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  color: #FFE600;
+  border: 2px solid #FFE600;
+  border-bottom: 4px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .pwa-install-btn:hover:not(:disabled) {
+  background: #312661;
+  border-color: #00F0FF;
+  border-bottom-color: #000000;
+  color: #00F0FF;
+  transform: none;
+}
+
+html[data-theme="retro"] .pwa-guide-card {
+  border-color: #00F0FF !important;
+}
+
+html[data-theme="retro"] .pwa-guide-app-icon {
+  border-radius: 0px !important;
+  border: 2px solid #FFE600;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .pwa-guide-step {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .pwa-guide-step-num {
+  border-radius: 0px !important;
+  background: #FFE600;
+  border: 2px solid #000000;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .pwa-guide-step-text strong {
+  color: #00F0FF;
+}
+
+html[data-theme="retro"] .ios-pwa-install-banner {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #FFE600;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .btn:active:not(:disabled),
+html[data-theme="retro"] .theme-choice-btn:active,
+html[data-theme="retro"] .q-point-btn:active:not(:disabled) {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0px #000000 !important;
+  border-bottom-width: 2px !important;
+}
+
+html[data-theme="retro"] .category-group-tab.active,
+html[data-theme="retro"] .theme-choice-btn.active {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border-color: #FFE600 !important;
+  border-bottom: 4px solid #000000 !important;
+}
+
+html[data-theme="retro"] .hub-theme-active-tag {
+  border-radius: 0px;
+  background: #FFE600;
+  color: #0B0816;
+  border: 2px solid #000000;
+  box-shadow: none;
+}
+
+/* لوحة النتائج في ثيم أركيد: Arcade HUD مقسّم بحواف حادة وخانات عالية التباين */
+html[data-theme="retro"] .scoreboard-bar {
+  border-radius: 0px !important;
+  background: #0B0816;
+  border: none;
+  border-bottom: 3px solid #3B3069;
+  box-shadow: none;
+}
+
+html[data-theme="retro"] .score-team-card,
+html[data-theme="retro"] .tv-team-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #3B3069;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .score-team-card.team-1-card.active-turn,
+html[data-theme="retro"] .tv-team-card.team-1-card.active-turn,
+html[data-theme="retro"] .ff-team-pillar.is-team-0.has-spotlight {
+  border-color: #00E5A3 !important;
+  background: #271E4D;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .score-team-card.team-2-card.active-turn,
+html[data-theme="retro"] .tv-team-card.team-2-card.active-turn,
+html[data-theme="retro"] .ff-team-pillar.is-team-1.has-spotlight {
+  border-color: #FF2E7E !important;
+  background: #271E4D;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .score-number,
+html[data-theme="retro"] .tv-team-score {
+  color: #FFE600 !important;
+  background: #0B0816;
+  border: 2px solid #3B3069;
+  padding: 5px 10px;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .score-team-card.active-turn .score-number,
+html[data-theme="retro"] .tv-team-card.active-turn .tv-team-score {
+  border-color: #FFE600;
+}
+
+html[data-theme="retro"] .turn-pill {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+
+/* أزرار نقاط سين جيم المسطّحة في ثيم أركيد */
+html[data-theme="retro"] .q-point-btn {
+  border: 2px solid #000000;
+  border-bottom: 4px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-200,
+html[data-theme="retro"] .q-points-pill.pts-200 {
+  background: #00B87C !important;
+  border-color: #000000;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-400,
+html[data-theme="retro"] .q-points-pill.pts-400 {
+  background: #FF9900 !important;
+  border-color: #000000;
+  color: #0B0816;
+  text-shadow: none;
+}
+
+html[data-theme="retro"] .q-point-btn.pts-600,
+html[data-theme="retro"] .q-points-pill.pts-600 {
+  background: #E6196B !important;
+  border-color: #000000;
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .q-points-pill {
+  border: 2px solid #000000 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="retro"] .q-point-btn:hover:not(:disabled) {
+  border-color: #FFE600;
+  border-bottom-color: #000000;
+}
+
+html[data-theme="retro"] .q-point-btn.played,
+html[data-theme="retro"] .q-point-btn:disabled {
+  background: #0B0816 !important;
+  border-color: #271E4D !important;
+  border-bottom-width: 2px !important;
+  color: #8E84B8 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* مودال السؤال (RPG / Arcade Dialog Box: إطار بيكسل مزدوج 3px #00F0FF + فاصل داكن + حد داخلي رفيع) */
+html[data-theme="retro"] .question-modal-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 3px solid #00F0FF !important;
+  box-shadow:
+    inset 0 0 0 4px #120D24,
+    inset 0 0 0 6px #433675,
+    4px 4px 0px #000000 !important;
+  padding: 6px;
+}
+
+html[data-theme="retro"] .q-modal-header {
+  background: #120D24;
+  border-bottom: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .toast {
+  border-radius: 0px;
+  background: #1C1538;
+  border: 2px solid #FFE600;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .mobile-bottom-nav {
+  background: #120D24 !important;
+  border-top: 2px solid #3B3069 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="retro"] .floating-bug-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+/* شاشة تعليلة TV الأساسية في ثيم أركيد (هادئة ومرتبة) */
+html[data-theme="retro"] .taaleelah-tv-root,
+html[data-theme="retro"] .tv-board-screen {
+  background-color: #120D24;
+  background-image: radial-gradient(rgba(215, 210, 245, 0.06) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-topbar,
+html[data-theme="retro"] .ttv-pair-card,
+html[data-theme="retro"] .ttv-lobby-card,
+html[data-theme="retro"] .ttv-keypad-card {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #3B3069;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-dpad-btn {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  border-bottom: 4px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-dpad-btn:hover {
+  border-color: #00F0FF;
+  border-bottom-color: #000000;
+}
+
+html[data-theme="retro"] .ttv-dpad-btn:focus-visible,
+html[data-theme="retro"] .ttv-dpad-btn.is-tv-focused {
+  outline: 3px solid #FFE600 !important;
+  border-color: #FFE600 !important;
+  box-shadow: 4px 4px 0px #000000 !important;
+}
+
+html[data-theme="retro"] .ttv-primary-action-btn {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border: 2px solid #FFE600 !important;
+  border-bottom: 4px solid #000000 !important;
+  box-shadow: 3px 3px 0px #000000 !important;
+}
+
+html[data-theme="retro"] .ttv-session-pill,
+html[data-theme="retro"] .ttv-step-pill,
+html[data-theme="retro"] .ttv-conn-pill {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  box-shadow: none !important;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-big-code-box {
+  border-radius: 0px !important;
+  background: #0B0816;
+  border: 2px solid #00F0FF;
+  box-shadow: inset 0 0 0 3px #120D24, 4px 4px 0px #000000;
+}
+
+html[data-theme="retro"] .ttv-code-digit {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #433675;
+  box-shadow: none;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-code-loading {
+  color: #00F0FF;
+}
+
+html[data-theme="retro"] .ttv-games-badges span {
+  border-radius: 0px !important;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  color: #D7D2F5;
+  box-shadow: none !important;
+}
+
+html[data-theme="retro"] .ttv-brand-title span {
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-brand-sub {
+  color: #D7D2F5;
+}
+
+/* خط Press Start 2P للأرقام والنتائج والتايمر وشارات النقاط فقط بحجم متوازن (0.78em–0.85em, line-height: 1.2) */
+html[data-theme="retro"] .score-number,
+html[data-theme="retro"] .tv-team-score,
+html[data-theme="retro"] .winner-team-score,
+html[data-theme="retro"] .resume-team-score,
+html[data-theme="retro"] .ff-team-score,
+html[data-theme="retro"] .ff-pot-value,
+html[data-theme="retro"] .q-point-btn,
+html[data-theme="retro"] .q-points-pill,
+html[data-theme="retro"] .timer-display,
+html[data-theme="retro"] .ttv-code-digit,
+html[data-theme="retro"] .ttv-session-pill strong,
+html[data-theme="retro"] .ff-room-code-big {
+  font-family: var(--font-retro-num);
+  letter-spacing: 0px;
+  line-height: 1.2;
+}
+
+html[data-theme="retro"] .score-number {
+  font-size: clamp(0.95rem, 1.9vw, 1.35rem);
+}
+
+html[data-theme="retro"] .q-point-btn {
+  font-size: clamp(0.76rem, 1vw, 0.98rem);
+  padding: 4px;
+}
+
+html[data-theme="retro"] .q-points-pill {
+  font-size: 0.78em;
+  padding: 6px 10px;
+}
+
+html[data-theme="retro"] .timer-display {
+  font-size: clamp(0.98rem, 2.2vw, 1.48rem);
+}
+
+html[data-theme="retro"] .ff-team-score {
+  font-size: clamp(0.92rem, 2vw, 1.25rem);
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ff-pot-value {
+  font-size: clamp(1rem, 2.3vw, 1.45rem);
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .ttv-code-digit {
+  font-size: clamp(1.3rem, 2.3vw, 2.15rem);
+}
+
+@media (max-width: 480px) {
+  html[data-theme="retro"] .q-point-btn {
+    font-size: 0.72rem;
+    min-height: 52px;
+  }
+  html[data-theme="retro"] .score-number {
+    font-size: 0.9rem;
+    padding: 4px 7px;
+  }
+  html[data-theme="retro"] .ff-team-score,
+  html[data-theme="retro"] .ff-pot-value {
+    font-size: 0.86rem;
+  }
+}
+
+
+/* ثيم أركيد (Retro) لشريط الاستئناف */
+html[data-theme="retro"] .visibility-resume-banner {
+  border-radius: 0px !important;
+  background: #1C1538;
+  border: 2px solid #FFE600;
+  box-shadow: 4px 4px 0px #000000;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-theme="retro"] .visibility-resume-btn,
+html[data-theme="retro"] .visibility-resume-dismiss {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .visibility-resume-btn {
+  background: #FFE600;
+  color: #0B0816;
+  border: 2px solid #000000;
+}
+
+
+html[data-theme="retro"] .display-prefs-haptics-section {
+  border-top: 2px solid #3B3069;
+}
+
+
+/* توافق الشارة والنبضة مع ثيم أركيد (Retro) */
+html[data-theme="retro"] .score-delta-badge {
+  border-radius: 0px !important;
+  font-family: var(--font-retro-num);
+  font-size: 0.72rem;
+  padding: 4px 8px;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html[data-theme="retro"] .score-delta-badge.is-positive {
+  background: #00E5A3;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .score-delta-badge.is-negative {
+  background: #FF2E7E;
+  color: #FFFFFF;
+}
+
+@keyframes turnHighlightPulseRetro {
+  0%, 100% {
+    border-color: #FFE600;
+    box-shadow: 3px 3px 0px #000000, 0 0 0 3px #FFE600;
+  }
+  50% {
+    border-color: #00E5A3;
+    box-shadow: 5px 5px 0px #000000, 0 0 0 5px rgba(255, 230, 0, 0.55);
+  }
+}
+
+html[data-theme="retro"] .score-team-card.turn-highlight-pulse {
+  animation: turnHighlightPulseRetro 0.85s steps(3, end);
+}
+
+
+html[data-theme="retro"] .winner-quick-replay-btn {
+  border-radius: 0px !important;
+  background: #FFE600;
+  color: #0B0816;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+}

@@ -27,6 +27,14 @@
       var VALID = { original: true, retro: true, majlis: true };
       var META_COLORS = { original: "#111322", retro: "#0B0816", majlis: "#120B09" };
       var LABELS = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
+      var THEME_CSS = {
+        retro: "src/css/theme-retro.css",
+        majlis: "src/css/theme-majlis.css"
+      };
+      var THEME_FONTS = {
+        retro: "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap",
+        majlis: "https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap"
+      };
       function normalize(raw) {
         var val = typeof raw === "string" ? raw.trim().toLowerCase() : "";
         if (VALID[val]) return val;
@@ -49,6 +57,41 @@
           if (meta) meta.setAttribute("content", META_COLORS[theme] || META_COLORS.original);
         } catch (_e) {}
       }
+      function ensureAssets(theme) {
+        var clean = normalize(theme || document.documentElement.dataset.theme || load());
+        if (clean === "original") return;
+        try {
+          var head = document.head || document.getElementsByTagName("head")[0];
+          if (!head) return;
+          var baseLink = head.querySelector('link[rel="stylesheet"][href*="styles.css"]');
+          // أثناء تحليل <head> قبل وصول styles.css ننتظر الاستدعاء الفوري التالي لـ styles.css حفاظاً على ترتيب الأولوية (cascade)
+          if (!baseLink && document.readyState === "loading") return;
+
+          var cssHref = THEME_CSS[clean];
+          var cssId = "taaleelah-theme-css-" + clean;
+          if (cssHref && !document.getElementById(cssId) && !head.querySelector('link[rel="stylesheet"][href="' + cssHref + '"]')) {
+            var cssLink = document.createElement("link");
+            cssLink.id = cssId;
+            cssLink.rel = "stylesheet";
+            cssLink.href = cssHref;
+            if (baseLink && baseLink.parentNode) {
+              baseLink.insertAdjacentElement("afterend", cssLink);
+            } else {
+              head.appendChild(cssLink);
+            }
+          }
+
+          var fontHref = THEME_FONTS[clean];
+          var fontId = "taaleelah-theme-font-" + clean;
+          if (fontHref && !document.getElementById(fontId) && !head.querySelector('link[rel="stylesheet"][href="' + fontHref + '"]')) {
+            var fontLink = document.createElement("link");
+            fontLink.id = fontId;
+            fontLink.rel = "stylesheet";
+            fontLink.href = fontHref;
+            head.appendChild(fontLink);
+          }
+        } catch (_assetErr) {}
+      }
       function apply(theme, opts) {
         var clean = normalize(theme);
         var shouldPersist = !opts || opts.persist !== false;
@@ -58,6 +101,7 @@
           document.documentElement.dataset.theme = clean;
         }
         updateMetaColor(clean);
+        ensureAssets(clean);
         if (shouldPersist) {
           try {
             window.localStorage.setItem(STORAGE_KEY, clean);
@@ -77,6 +121,7 @@
         LABELS: LABELS,
         normalize: normalize,
         load: load,
+        ensureAssets: ensureAssets,
         apply: apply,
         getCurrent: getCurrent
       };
@@ -147,9 +192,8 @@
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
   <link rel="stylesheet" href="src/css/styles.css" />
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@500;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" /></noscript>
+  <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -4429,13 +4473,8 @@
   <script defer src="src/utils/charadesMode.js"></script>
   <script defer src="src/utils/qrGenerator.js"></script>
   <script defer src="src/utils/realtimeSync.js"></script>
-  <script defer src="src/utils/quickGamesSync.js"></script>
-  <script defer src="src/utils/familyFeudSync.js"></script>
-  <script defer src="src/utils/tvSessionSync.js"></script>
   <script defer src="src/utils/categoryThemes.js"></script>
   <script defer src="src/utils/categoryBrowser.js"></script>
-  <script defer src="src/utils/backupManager.js"></script>
-  <script defer src="src/utils/resultCardGenerator.js"></script>
   <script defer src="src/utils/audioChallengePlayer.js"></script>
   <script defer src="src/utils/customPacksStore.js"></script>
   <script defer src="src/utils/cloudSyncManager.js"></script>
@@ -4443,11 +4482,8 @@
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
   <script defer src="src/utils/platformService.js"></script>
-  <script defer src="src/utils/videoScenePlayer.js"></script>
-  <script defer src="src/utils/questionReportsService.js"></script>
   <script defer src="src/js/adInterstitialModal.js"></script>
   <script defer src="src/js/adBlockDetector.js"></script>
-  <script defer src="src/js/platformModals.js"></script>
   <script defer src="src/js/audio.js"></script>
   <script defer src="src/js/confetti.js"></script>
   <script defer src="src/js/heroCarousel.js"></script>
