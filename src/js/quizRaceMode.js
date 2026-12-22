@@ -2138,6 +2138,9 @@
         if (remSec > 0 && remSec <= 5 && remSec !== this._lastTickSec) {
           this._lastTickSec = remSec;
           this._playSfx("playTick", true);
+          if (remSec <= 3 && window.TaaleelahHaptics) {
+            window.TaaleelahHaptics.tick();
+          }
         }
 
         if (remMs <= 0) {

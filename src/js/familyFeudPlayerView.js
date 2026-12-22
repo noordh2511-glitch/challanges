@@ -55,6 +55,10 @@
     }
 
     _safeVibrate(pattern) {
+      if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.vibrate === "function") {
+        window.TaaleelahHaptics.vibrate(pattern);
+        return;
+      }
       try {
         if (navigator && typeof navigator.vibrate === "function") navigator.vibrate(pattern);
       } catch (_err) {}
@@ -181,7 +185,11 @@
       if (this.buzzerWinner && this.buzzerWinner.uid) return;
 
       this.buzzPending = true;
-      this._safeVibrate([40, 20, 60]);
+      if (window.TaaleelahHaptics) {
+        window.TaaleelahHaptics.buzzer();
+      } else {
+        this._safeVibrate([25]);
+      }
       this._render();
 
       const res = await sync.triggerBuzz({
@@ -194,7 +202,11 @@
 
       this.buzzPending = false;
       if (res && res.won) {
-        this._safeVibrate([80, 40, 120]);
+        if (window.TaaleelahHaptics) {
+          window.TaaleelahHaptics.correct();
+        } else {
+          this._safeVibrate([20, 40, 35]);
+        }
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playFeudBuzzer === "function") {
           window.SeenJeemAudio.playFeudBuzzer();
         } else if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playBuzzerWin === "function") {

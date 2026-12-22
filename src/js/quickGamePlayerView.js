@@ -417,9 +417,11 @@
         const bz = pub.buzzerState || {};
         if (bz.status !== "open") return;
         this._buzzLockLocal = true;
-        if (navigator.vibrate) {
+        if (window.TaaleelahHaptics) {
+          window.TaaleelahHaptics.buzzer();
+        } else if (navigator.vibrate) {
           try {
-            navigator.vibrate(60);
+            navigator.vibrate([25]);
           } catch (_e) {}
         }
         await sync.pressBuzz({

@@ -311,6 +311,13 @@
 
   <!-- إشعارات سريعة -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <!-- شريط استئناف المؤقّت التلقائي عند العودة من الخلفية -->
+  <div id="visibility-resume-banner" class="visibility-resume-banner" role="alert" aria-live="assertive" hidden>
+    <button type="button" id="btn-visibility-resume-timer" class="visibility-resume-btn">
+      <span class="visibility-resume-text">⏸️ تم إيقاف المؤقّت أثناء خروجك — متابعة</span>
+    </button>
+    <button type="button" id="btn-visibility-resume-dismiss" class="visibility-resume-dismiss" aria-label="إخفاء التنبيه" title="إخفاء">✕</button>
+  </div>
   <!-- طبقة قصاصات احتفالية خفيفة لنجاح السرقة -->
   <canvas id="steal-confetti-canvas" class="confetti-canvas steal-confetti-canvas" aria-hidden="true"></canvas>
 
@@ -442,6 +449,19 @@
                   <span class="hub-settings-row-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg></span>
                   <span class="hub-settings-row-label">مكسر الصوت المتقدم</span>
                 </button>
+                <div class="hub-settings-haptics-row">
+                  <span class="hub-settings-row-label">الاهتزاز اللمسي 📳</span>
+                  <button
+                    type="button"
+                    id="toggle-haptics-hub"
+                    class="tactical-switch active js-haptics-toggle"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="تفعيل أو إيقاف الاهتزاز اللمسي"
+                  >
+                    <span class="tactical-switch-thumb"></span>
+                  </button>
+                </div>
                 <div class="hub-settings-divider admin-only-el" aria-hidden="true" hidden></div>
                 <button
                   type="button"
@@ -2382,6 +2402,9 @@
         <button type="button" id="btn-winner-open-hall-of-fame" class="btn btn-secondary btn-sm winner-hof-btn">
           🏆 قاعة المشاهير والأرشيف
         </button>
+        <button type="button" id="btn-quick-replay-random" class="btn btn-amber btn-lg winner-quick-replay-btn">
+          <span>⚡ جولة جديدة بنفس الفرق (فئات عشوائية)</span>
+        </button>
         <div class="winner-primary-actions">
           <button type="button" id="btn-rematch-round" class="btn btn-primary btn-lg">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
@@ -4027,6 +4050,14 @@
         </button>
       </div>
     </div>
+    <div class="referee-section display-prefs-haptics-section">
+      <div class="audio-cat-row">
+        <span>الاهتزاز اللمسي 📳</span>
+        <button type="button" id="toggle-haptics-prefs" class="tactical-switch active js-haptics-toggle" role="switch" aria-checked="true" aria-label="تفعيل أو إيقاف الاهتزاز اللمسي">
+          <span class="tactical-switch-thumb"></span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- =========================================================
@@ -4071,6 +4102,12 @@
       <div class="audio-cat-row">
         <span>🎉 كشف الإجابة والنقاط والاحتفال</span>
         <button type="button" id="toggle-sfx-celebrations" class="tactical-switch active" role="switch" aria-checked="true" aria-label="أصوات النقاط والاحتفال">
+          <span class="tactical-switch-thumb"></span>
+        </button>
+      </div>
+      <div class="audio-cat-row">
+        <span>الاهتزاز اللمسي 📳</span>
+        <button type="button" id="toggle-haptics-audio" class="tactical-switch active js-haptics-toggle" role="switch" aria-checked="true" aria-label="تفعيل أو إيقاف الاهتزاز اللمسي">
           <span class="tactical-switch-thumb"></span>
         </button>
       </div>
@@ -4386,6 +4423,7 @@
   <script defer src="src/utils/imagePreloader.js"></script>
   <script defer src="src/utils/liveSync.js"></script>
   <script defer src="src/utils/wakeLock.js"></script>
+  <script defer src="src/utils/haptics.js"></script>
   <script defer src="src/utils/flaggedQuestionsStore.js"></script>
   <script defer src="src/utils/matchArchiveStore.js"></script>
   <script defer src="src/utils/blitzMode.js"></script>

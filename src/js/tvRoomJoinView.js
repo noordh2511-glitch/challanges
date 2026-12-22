@@ -5424,6 +5424,9 @@
           if (this.buzzBusy) return;
           this.buzzBusy = true;
           buzzerBtn.disabled = true;
+          if (window.TaaleelahHaptics) {
+            window.TaaleelahHaptics.buzzer();
+          }
           try {
             const st = (this.room && this.room.state) || {};
             const pgPub = this.room && this.room.partyGame && this.room.partyGame.public;

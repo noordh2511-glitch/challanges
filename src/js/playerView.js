@@ -483,8 +483,10 @@
       if (this.lastBuzzSentRoundId === bz.roundId) return;
 
       this.lastBuzzSentRoundId = bz.roundId;
-      if (navigator.vibrate) {
-        try { navigator.vibrate(50); } catch (_e) {}
+      if (window.TaaleelahHaptics) {
+        window.TaaleelahHaptics.buzzer();
+      } else if (navigator.vibrate) {
+        try { navigator.vibrate([25]); } catch (_e) {}
       }
 
       const team = (pub.teams && pub.teams[this.selectedTeamIdx]) || { name: `الفريق ${this.selectedTeamIdx + 1}` };

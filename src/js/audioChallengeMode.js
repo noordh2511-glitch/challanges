@@ -672,6 +672,7 @@
     }
 
     _playVoiceTickSfx() {
+      if (window.TaaleelahHaptics) window.TaaleelahHaptics.tick();
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTick === "function") {
         window.SeenJeemAudio.playTick(true);
         return;
@@ -680,6 +681,7 @@
     }
 
     _playVoiceBuzzerSfx() {
+      if (window.TaaleelahHaptics) window.TaaleelahHaptics.wrong();
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTimeUp === "function") {
         window.SeenJeemAudio.playTimeUp();
         return;

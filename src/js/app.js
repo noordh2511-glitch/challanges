@@ -453,6 +453,10 @@
     timerMax: MAIN_TIMER_SECONDS,
     timerRunning: false,
     timerMode: "main", // "main" | "charades" | "steal" | "ended" | "waiting-memory"
+    _autoPausedByVisibility: false,
+    _autoPausedTimerKind: null, // "question" | "final" | "blitz" | "csolo" | null
+    _pendingTurnHighlightTeamIdx: null,
+    _turnPulseTimeout: null,
 
     // حالة مؤقت الذاكرة (لنوع memory)
     memoryInterval: null,
@@ -916,9 +920,13 @@
     analyticsTeamCompare: document.getElementById("analytics-team-compare"),
     analyticsCategoriesBreakdown: document.getElementById("analytics-categories-breakdown"),
     analyticsEventsList: document.getElementById("analytics-events-list"),
+    btnQuickReplayRandom: document.getElementById("btn-quick-replay-random"),
     btnRematchRound: document.getElementById("btn-rematch-round"),
     btnNewRound: document.getElementById("btn-new-round"),
     btnResumeRound: document.getElementById("btn-resume-round"),
+    visibilityResumeBanner: document.getElementById("visibility-resume-banner"),
+    btnVisibilityResumeTimer: document.getElementById("btn-visibility-resume-timer"),
+    btnVisibilityResumeDismiss: document.getElementById("btn-visibility-resume-dismiss"),
 
     // نافذة إدارة بنك الأسئلة
     bankManagerModal: document.getElementById("bank-manager-modal"),
@@ -1347,6 +1355,23 @@
       toast.classList.add("toast-exit");
       toast.addEventListener("animationend", () => toast.remove(), { once: true });
     }, 3000);
+  }
+
+  function triggerHaptic(kind) {
+    try {
+      const h = window.TaaleelahHaptics;
+      if (h && typeof h[kind] === "function") {
+        h[kind]();
+      }
+    } catch (_err) {}
+  }
+
+  function syncHapticsToggleUI() {
+    const enabled = window.TaaleelahHaptics ? window.TaaleelahHaptics.isEnabled() : true;
+    document.querySelectorAll(".js-haptics-toggle").forEach((btn) => {
+      btn.classList.toggle("active", Boolean(enabled));
+      btn.setAttribute("aria-checked", String(Boolean(enabled)));
+    });
   }
 
   function isQuestionVisualReady(q) {
@@ -5654,8 +5679,14 @@
     resetVisualModalState();
     closeModal(dom.questionModal);
     broadcastLiveDisplayState();
-    if (countRemainingPlayableQuestions() === 0 && !dom.winnerModal.classList.contains("open")) {
+    const remaining = countRemainingPlayableQuestions();
+    if (remaining === 0 && !dom.winnerModal.classList.contains("open")) {
+      state._pendingTurnHighlightTeamIdx = null;
       handleBoardCompletedFlow();
+    } else if (Number.isInteger(state._pendingTurnHighlightTeamIdx)) {
+      const nextIdx = state._pendingTurnHighlightTeamIdx;
+      state._pendingTurnHighlightTeamIdx = null;
+      triggerTurnHighlightPulse(nextIdx, { showTurnToast: true });
     }
   }
 
@@ -6281,11 +6312,40 @@
     clearClosingRevealTimer();
     stopFinalRoundTimer();
     closeRefereePopover();
-    const teamNames = getSetupTeamNames();
-    const teamColors = getSetupTeamColors();
+    hideVisibilityResumeBanner(true);
+    state._pendingTurnHighlightTeamIdx = null;
+
+    const preservedTeams =
+      options && Array.isArray(options.preserveTeams) && options.preserveTeams.length >= 2
+        ? options.preserveTeams
+        : null;
+    const teamNames = preservedTeams
+      ? preservedTeams.map((t, idx) => String((t && t.name) || `الفريق ${idx + 1}`).trim() || `الفريق ${idx + 1}`)
+      : getSetupTeamNames();
+    const teamColors = preservedTeams
+      ? preservedTeams.map((t, idx) => (t && t.color) || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length])
+      : getSetupTeamColors();
+
+    const baseSettings =
+      options && options.preserveMatchSettings && typeof options.preserveMatchSettings === "object"
+        ? options.preserveMatchSettings
+        : state.setupSettings;
 
     state.matchId = archiveStore ? archiveStore.generateMatchId("classic") : `classic_${Date.now()}`;
-    state.matchSettings = matchStore.sanitizeSettings(state.setupSettings);
+    state.matchSettings = matchStore.sanitizeSettings({
+      ...baseSettings,
+      teamCount: teamNames.length
+    });
+    if (preservedTeams) {
+      state.setupSettings = matchStore.sanitizeSettings({
+        ...state.setupSettings,
+        ...state.matchSettings,
+        teamCount: teamNames.length
+      });
+      teamColors.forEach((c, idx) => {
+        state.teamColors[idx] = c;
+      });
+    }
     const initialDouble = state.matchSettings.doubleEnabled ? state.matchSettings.doubleCount : 0;
     const initialSwap = state.matchSettings.swapEnabled ? state.matchSettings.swapCount : 0;
 
@@ -6336,13 +6396,99 @@
     // التحميل المسبق لصور التحديات البصرية في الخلفية فور بدء المباراة
     imagePreloader.preloadBoardImages(state.boardCategories, 5);
 
-    if (totalRecycledCount > 0) {
+    if (totalRecycledCount > 0 && !(options && options.suppressRecycleToast)) {
       const profileName = historyStore.getActiveProfile().name;
       showToast(
         `♻️ تم إعادة تدوير ${totalRecycledCount} سؤال من الأقدم لعباً لاستكمال اللوحة لمجموعة «${profileName}»`,
         "info"
       );
     }
+  }
+
+  function startQuickReplayWithRandomCategories() {
+    const eligibleAll = (state.allCategories || []).filter(
+      (cat) => cat && cat._isVirtualAggregate !== true && isCategoryPlayableInSetup(cat)
+    );
+    if (eligibleAll.length === 0) {
+      showToast("لا توجد فئات متاحة حالياً لبدء جولة جديدة.", "warning");
+      return;
+    }
+
+    const targetCount = Math.min(REQUIRED_CATEGORIES, eligibleAll.length);
+    const prevCatIds = new Set(
+      (state.boardCategories || [])
+        .map((bc) => bc && bc.category && bc.category.id)
+        .filter(Boolean)
+    );
+    if (prevCatIds.size === 0 && Array.isArray(state.selectedCategoryIds)) {
+      state.selectedCategoryIds.forEach((id) => {
+        if (id) prevCatIds.add(id);
+      });
+    }
+
+    const picked = [];
+    const pickedIds = new Set();
+    const pushFromBucket = (list) => {
+      for (const cat of shuffleArray(list)) {
+        if (picked.length >= targetCount) break;
+        if (!cat || !cat.id || pickedIds.has(cat.id)) continue;
+        pickedIds.add(cat.id);
+        picked.push(cat);
+      }
+    };
+
+    // الأولوية 1: فئات لم تُلعب في الجولة المنتهية ولديها أسئلة غير ملعوبة في historyStore
+    const freshOtherFull = eligibleAll.filter(
+      (c) => !prevCatIds.has(c.id) && getCategoryNewCount(c) > 0 && hasFullBoardQuestions(c)
+    );
+    const freshOtherAny = eligibleAll.filter(
+      (c) => !prevCatIds.has(c.id) && getCategoryNewCount(c) > 0
+    );
+    pushFromBucket(freshOtherFull);
+    pushFromBucket(freshOtherAny);
+
+    // الأولوية 2: فئات من الجولة المنتهية ما زالت تحتوي على أسئلة غير ملعوبة
+    if (picked.length < targetCount) {
+      pushFromBucket(eligibleAll.filter((c) => prevCatIds.has(c.id) && getCategoryNewCount(c) > 0));
+    }
+
+    // الأولوية 3: فئات لم تُلعب في الجولة المنتهية (حتى لو أُعيد تدويرها)
+    if (picked.length < targetCount) {
+      pushFromBucket(eligibleAll.filter((c) => !prevCatIds.has(c.id)));
+    }
+
+    // الأولوية 4: أي فئات متاحة لإكمال العدد
+    if (picked.length < targetCount) {
+      pushFromBucket(eligibleAll);
+    }
+
+    if (picked.length === 0) {
+      showToast("تعذّر انتقاء فئات جديدة حالياً.", "warning");
+      return;
+    }
+
+    const preserveTeams = (state.teams || []).map((t, idx) => ({
+      name: t && t.name ? t.name : `الفريق ${idx + 1}`,
+      color: (t && t.color) || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length]
+    }));
+    const preserveMatchSettings = matchStore.sanitizeSettings({
+      ...(state.matchSettings || state.setupSettings || {}),
+      teamCount: preserveTeams.length >= 2 ? preserveTeams.length : getConfiguredTeamCount()
+    });
+
+    state.requiredCategories = targetCount === 4 ? 4 : REQUIRED_CATEGORIES;
+    state.selectedCategoryIds = picked.map((c) => c.id);
+
+    triggerHaptic("tap");
+    startNewGame({
+      requiredCategories: picked.length,
+      preserveTeams: preserveTeams.length >= 2 ? preserveTeams : null,
+      preserveMatchSettings,
+      suppressRecycleToast: true
+    });
+
+    const catNamesPreview = picked.map((c) => c.name).slice(0, 6).join(" • ");
+    showToast(`⚡ جولة جديدة بـ ${picked.length} فئات عشوائية: ${catNamesPreview}`, "success");
   }
 
   function countRemainingPlayableQuestions() {
@@ -6379,6 +6525,7 @@
     if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playDoubleArm === "function") {
       window.SeenJeemAudio.playDoubleArm(state.doubleArmed);
     }
+    triggerHaptic(state.doubleArmed ? "special" : "tap");
 
     renderScoreboard();
     updateUndoButtonUI();
@@ -6391,20 +6538,22 @@
     }
   }
 
-  function animateScoreCountUp(el, fromVal, toVal, durationMs = 480) {
+  function isReducedMotionPreferred() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function animateScoreCountUp(el, fromVal, toVal, durationMs = 380) {
     if (!el) return;
     const startVal = Number(fromVal) || 0;
     const endVal = Number(toVal) || 0;
-    if (startVal === endVal) {
+    if (startVal === endVal || isReducedMotionPreferred()) {
       el.textContent = String(endVal);
       return;
     }
-    try {
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        el.textContent = String(endVal);
-        return;
-      }
-    } catch (_err) {}
     const t0 = performance.now();
     const step = (now) => {
       if (!el.isConnected) return;
@@ -6422,21 +6571,55 @@
     requestAnimationFrame(step);
   }
 
+  function triggerTurnHighlightPulse(teamIdx, { showTurnToast = true } = {}) {
+    if (!Number.isInteger(teamIdx) || teamIdx < 0 || teamIdx >= state.teams.length) return;
+    const team = state.teams[teamIdx];
+    if (!team) return;
+
+    if (state._turnPulseTimeout) {
+      clearTimeout(state._turnPulseTimeout);
+      state._turnPulseTimeout = null;
+    }
+    if (dom.scoreboardTeamsGrid) {
+      dom.scoreboardTeamsGrid.querySelectorAll(".score-team-card.turn-highlight-pulse").forEach((el) => {
+        el.classList.remove("turn-highlight-pulse");
+      });
+    }
+    const activeCard = document.getElementById(`scoreboard-team-${teamIdx + 1}`);
+    if (activeCard) {
+      void activeCard.offsetWidth;
+      activeCard.classList.add("turn-highlight-pulse");
+      state._turnPulseTimeout = setTimeout(() => {
+        if (activeCard.isConnected) {
+          activeCard.classList.remove("turn-highlight-pulse");
+        }
+        state._turnPulseTimeout = null;
+      }, 1150);
+    }
+
+    if (showTurnToast) {
+      showToast(`دور ${team.name} 🎯`, "info");
+    }
+  }
+
   function renderScoreboard() {
     if (dom.scoreboardTeamsGrid) {
+      const reducedMotion = isReducedMotionPreferred();
       dom.scoreboardTeamsGrid.dataset.teamCount = String(state.teams.length);
       dom.scoreboardTeamsGrid.innerHTML = "";
 
       state.teams.forEach((team, idx) => {
         const isActive = state.activeTurn === idx;
         const prevScore = state.lastRenderedScores[idx];
-        const didPop = prevScore !== undefined && prevScore !== team.score;
-        const didGain = prevScore !== undefined && team.score > prevScore;
+        const delta = prevScore !== undefined ? team.score - prevScore : 0;
+        const didChange = prevScore !== undefined && delta !== 0;
+        const didGain = didChange && delta > 0;
+        const didLose = didChange && delta < 0;
         state.lastRenderedScores[idx] = team.score;
 
         const card = document.createElement("div");
         card.id = `scoreboard-team-${idx + 1}`;
-        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}${didGain ? " score-flash-gain" : ""}`;
+        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}${didGain ? " score-flash-gain" : ""}${didLose ? " score-flash-loss" : ""}`;
         const teamColor = team.color || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length];
         if (teamColor) card.style.setProperty("--team-accent", teamColor);
         card.innerHTML = `
@@ -6481,7 +6664,7 @@
               >
                 -100
               </button>
-              <div class="score-number${didPop ? " score-pop" : ""}">${didGain ? prevScore : team.score}</div>
+              <div class="score-number${didChange ? " score-pop" : ""}">${didChange && !reducedMotion ? prevScore : team.score}</div>
               <button
                 type="button"
                 class="score-adjust-btn plus"
@@ -6522,12 +6705,26 @@
 
         dom.scoreboardTeamsGrid.appendChild(card);
 
-        if (didGain) {
+        if (didChange) {
           const scoreNumEl = card.querySelector(".score-number");
-          animateScoreCountUp(scoreNumEl, prevScore, team.score, 480);
+          animateScoreCountUp(scoreNumEl, prevScore, team.score, 380);
+
+          const badge = document.createElement("span");
+          badge.className = `score-delta-badge ${didGain ? "is-positive" : "is-negative"}`;
+          badge.dir = "ltr";
+          badge.setAttribute("aria-hidden", "true");
+          badge.textContent = didGain ? `+${delta}` : String(delta);
+          card.appendChild(badge);
+
           setTimeout(() => {
-            if (card.isConnected) card.classList.remove("score-flash-gain");
-          }, 1000);
+            if (badge.isConnected) badge.remove();
+          }, 950);
+
+          setTimeout(() => {
+            if (card.isConnected) {
+              card.classList.remove("score-flash-gain", "score-flash-loss");
+            }
+          }, 950);
         }
       });
     }
@@ -8852,11 +9049,18 @@
     renderWirelessBuzzerBars();
     persistActiveMatch();
 
-    if (!restoredOpenState && window.SeenJeemAudio) {
-      if (isDailyDouble && typeof window.SeenJeemAudio.playFanfare === "function") {
-        window.SeenJeemAudio.playFanfare();
+    if (!restoredOpenState) {
+      if (isDailyDouble) {
+        triggerHaptic("special");
       } else {
-        window.SeenJeemAudio.playTileOpen();
+        triggerHaptic("tap");
+      }
+      if (window.SeenJeemAudio) {
+        if (isDailyDouble && typeof window.SeenJeemAudio.playFanfare === "function") {
+          window.SeenJeemAudio.playFanfare();
+        } else {
+          window.SeenJeemAudio.playTileOpen();
+        }
       }
     }
     if (refundedDoubleForDailyDouble) {
@@ -9329,6 +9533,7 @@
 
     if (didSucceed) {
       if (window.SeenJeemAudio) window.SeenJeemAudio.playScore(true);
+      triggerHaptic("correct");
       showToast(`🌟 مذهل! +${wager} نقطة لـ ${ownerTeam.name} من المربع الذهبي!`, "success");
       commitQuestionResolution({
         winnerTeamIndex: ownerIdx,
@@ -9339,6 +9544,7 @@
       });
     } else {
       if (window.SeenJeemAudio) window.SeenJeemAudio.playWrongAnswer();
+      triggerHaptic("wrong");
       showToast(`❌ خسر ${ownerTeam.name} رهان المربع الذهبي (-${wager} نقطة)`, "warning");
       commitQuestionResolution({
         winnerTeamIndex: null,
@@ -9358,10 +9564,12 @@
 
     hideCharadesSecret();
     pauseTimer();
+    hideVisibilityResumeBanner(true);
 
     if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playWrongAnswer === "function") {
       window.SeenJeemAudio.playWrongAnswer();
     }
+    triggerHaptic("wrong");
 
     if (state.matchSettings.stealEnabled && !state.currentQ.stealConsumed) {
       state.currentQ.phase = "steal-offer";
@@ -10019,8 +10227,10 @@
     state.answeredThisRound++;
 
     // عودة الدور دائماً للترتيب الطبيعي بعد الفريق صاحب الدور الأصلي دون أي خلل بعد السرقة
+    const prevTurnIdx = state.activeTurn;
     state.activeTurn = (cq.activeTeamAtOpen + 1) % state.teams.length;
     state.doubleArmed = false;
+    hideVisibilityResumeBanner(true);
 
     const answerWasHidden = dom.answerSection.hidden;
     if (showBriefAnswerPreview && answerWasHidden) {
@@ -10050,6 +10260,7 @@
     updateUndoButtonUI();
 
     const noQuestionsLeft = countRemainingPlayableQuestions() === 0;
+    const turnChanged = !noQuestionsLeft && state.teams.length > 1 && state.activeTurn !== prevTurnIdx;
     if (noQuestionsLeft) {
       matchStore.clearSavedMatch();
       broadcastLiveDisplayState();
@@ -10058,16 +10269,20 @@
     }
 
     if (showBriefAnswerPreview && answerWasHidden) {
+      state._pendingTurnHighlightTeamIdx = turnChanged ? state.activeTurn : null;
       clearClosingRevealTimer();
       state.closingRevealTimeout = setTimeout(() => {
         finishClosingRevealImmediately();
       }, CLOSING_REVEAL_DELAY_MS);
     } else {
+      state._pendingTurnHighlightTeamIdx = null;
       closeLightbox();
       resetVisualModalState();
       closeModal(dom.questionModal);
       if (noQuestionsLeft) {
         handleBoardCompletedFlow();
+      } else if (turnChanged) {
+        triggerTurnHighlightPulse(state.activeTurn, { showTurnToast: true });
       }
     }
   }
@@ -10104,6 +10319,7 @@
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playScore(true);
       }
+      triggerHaptic("correct");
       const stealTheme = stealingIdx === 0 ? "team1" : stealingIdx === 1 ? "team2" : "default";
       if (window.SeenJeemConfetti && dom.stealConfettiCanvas) {
         window.SeenJeemConfetti.startLightBurst(dom.stealConfettiCanvas, stealTheme);
@@ -10125,6 +10341,7 @@
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playNoScore();
       }
+      triggerHaptic("wrong");
 
       commitQuestionResolution({
         winnerTeamIndex: null,
@@ -10240,6 +10457,7 @@
 
   function resumeTimer() {
     if (state.timerRemaining <= 0) return;
+    hideVisibilityResumeBanner(true);
     stopTimerInterval();
     state.timerRunning = true;
     if (state.timerMode === "ended") {
@@ -10350,6 +10568,10 @@
       }
     }
 
+    if (state.timerRemaining >= 1 && state.timerRemaining <= 3) {
+      triggerHaptic("tick");
+    }
+
     let justFinished = false;
     if (state.timerRemaining === 0) {
       stopTimerInterval();
@@ -10362,6 +10584,7 @@
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playTimeUp();
       }
+      triggerHaptic("wrong");
     }
 
     renderTimerUI();
@@ -10576,6 +10799,7 @@
 
     stopTimerInterval();
     stopMemoryInterval();
+    hideVisibilityResumeBanner(true);
     if (state.videoScene && state.videoScene.controller) {
       state.videoScene.controller.pause();
       if (typeof state.videoScene.controller.setAnswerRevealed === "function") {
@@ -10682,6 +10906,7 @@
       if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
         window.TaaleelahTvSync.triggerSfx("correct");
       }
+      triggerHaptic("correct");
       showToast(`+${awardedPoints} نقطة لـ ${state.teams[winnerTeamIndex].name}! 🎉`, "success");
     } else {
       if (window.SeenJeemAudio) {
@@ -10690,6 +10915,7 @@
       if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
         window.TaaleelahTvSync.triggerSfx("wrong");
       }
+      triggerHaptic("wrong");
       showToast("لا أحد حصل على النقاط (0 نقطة)", "info");
     }
 
@@ -11893,6 +12119,7 @@
     if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
       window.TaaleelahTvSync.triggerSfx("win");
     }
+    triggerHaptic("special");
   }
 
   function startVictoryConfetti(theme = "default") {
@@ -12404,6 +12631,185 @@
     persistCsoloSession();
   }
 
+  function hideVisibilityResumeBanner(clearFlag = false) {
+    if (dom.visibilityResumeBanner) {
+      dom.visibilityResumeBanner.hidden = true;
+      dom.visibilityResumeBanner.classList.remove("is-visible");
+    }
+    if (clearFlag) {
+      state._autoPausedByVisibility = false;
+      state._autoPausedTimerKind = null;
+    }
+  }
+
+  function showVisibilityResumeBanner() {
+    if (!dom.visibilityResumeBanner) return;
+    dom.visibilityResumeBanner.hidden = false;
+    dom.visibilityResumeBanner.classList.remove("is-visible");
+    void dom.visibilityResumeBanner.offsetWidth;
+    dom.visibilityResumeBanner.classList.add("is-visible");
+  }
+
+  function isVisibilityAutoPausedTimerStillOpen() {
+    const kind = state._autoPausedTimerKind;
+    if (kind === "question") {
+      return Boolean(
+        dom.questionModal &&
+          dom.questionModal.classList.contains("open") &&
+          state.currentQ &&
+          !state.currentQ.revealed &&
+          !state.timerRunning &&
+          state.timerRemaining > 0
+      );
+    }
+    if (kind === "final") {
+      return Boolean(
+        dom.finalRoundModal &&
+          dom.finalRoundModal.classList.contains("open") &&
+          state.finalRound &&
+          state.finalRound.phase === "question" &&
+          !state.finalRound.timerRunning &&
+          state.finalRound.timerRemaining > 0
+      );
+    }
+    if (kind === "blitz") {
+      return Boolean(
+        dom.blitzModal &&
+          dom.blitzModal.classList.contains("open") &&
+          state.blitz &&
+          state.blitz.phase === "playing" &&
+          !state.blitz.timerRunning &&
+          state.blitz.timerRemaining > 0
+      );
+    }
+    if (kind === "csolo") {
+      return Boolean(
+        dom.charadesSoloModal &&
+          dom.charadesSoloModal.classList.contains("open") &&
+          state.charadesSolo &&
+          state.charadesSolo.phase === "playing" &&
+          !state.charadesSolo.timerRunning &&
+          state.charadesSolo.timerRemaining > 0
+      );
+    }
+    return false;
+  }
+
+  function pauseActiveTimerForVisibility() {
+    if (
+      dom.questionModal &&
+      dom.questionModal.classList.contains("open") &&
+      state.currentQ &&
+      !state.currentQ.revealed &&
+      state.timerRunning
+    ) {
+      pauseTimer();
+      state._autoPausedByVisibility = true;
+      state._autoPausedTimerKind = "question";
+      return true;
+    }
+    if (
+      dom.finalRoundModal &&
+      dom.finalRoundModal.classList.contains("open") &&
+      state.finalRound &&
+      state.finalRound.phase === "question" &&
+      state.finalRound.timerRunning
+    ) {
+      stopFinalRoundTimer();
+      state.finalRound.timerStatus = "paused";
+      state.finalRound.timerEndAtMs = null;
+      renderFinalRoundTimerUI();
+      if (state.dualScreen.connected || state.wireless.active) {
+        broadcastLiveDisplayState();
+      }
+      state._autoPausedByVisibility = true;
+      state._autoPausedTimerKind = "final";
+      return true;
+    }
+    if (
+      dom.blitzModal &&
+      dom.blitzModal.classList.contains("open") &&
+      state.blitz &&
+      state.blitz.phase === "playing" &&
+      state.blitz.timerRunning
+    ) {
+      state.blitz.timerRunning = false;
+      state.blitz.timerStatus = "paused";
+      state.blitz.timerEndAtMs = null;
+      renderBlitzTimerUI();
+      syncBlitzQuickRoom();
+      broadcastLiveDisplayState();
+      state._autoPausedByVisibility = true;
+      state._autoPausedTimerKind = "blitz";
+      return true;
+    }
+    if (
+      dom.charadesSoloModal &&
+      dom.charadesSoloModal.classList.contains("open") &&
+      state.charadesSolo &&
+      state.charadesSolo.phase === "playing" &&
+      state.charadesSolo.timerRunning
+    ) {
+      state.charadesSolo.timerRunning = false;
+      state.charadesSolo.timerStatus = "paused";
+      state.charadesSolo.timerEndAtMs = null;
+      renderCsoloTimerUI();
+      syncCsoloQuickRoom();
+      broadcastLiveDisplayState();
+      state._autoPausedByVisibility = true;
+      state._autoPausedTimerKind = "csolo";
+      return true;
+    }
+    return false;
+  }
+
+  function resumeVisibilityAutoPausedTimer() {
+    const kind = state._autoPausedTimerKind;
+    hideVisibilityResumeBanner(true);
+    triggerHaptic("tap");
+
+    if (kind === "question") {
+      if (state.currentQ && !state.currentQ.revealed && !state.timerRunning && state.timerRemaining > 0) {
+        resumeTimer();
+        persistActiveMatch();
+      }
+      return;
+    }
+    if (kind === "final") {
+      if (state.finalRound && state.finalRound.phase === "question" && !state.finalRound.timerRunning && state.finalRound.timerRemaining > 0) {
+        toggleFinalRoundTimer();
+      }
+      return;
+    }
+    if (kind === "blitz") {
+      if (state.blitz && state.blitz.phase === "playing" && !state.blitz.timerRunning && state.blitz.timerRemaining > 0) {
+        toggleBlitzPause();
+      }
+      return;
+    }
+    if (kind === "csolo") {
+      if (state.charadesSolo && state.charadesSolo.phase === "playing" && !state.charadesSolo.timerRunning && state.charadesSolo.timerRemaining > 0) {
+        toggleCsoloPause();
+      }
+    }
+  }
+
+  function handleDocumentVisibilityChange() {
+    if (document.hidden || document.visibilityState === "hidden") {
+      pauseActiveTimerForVisibility();
+      handlePageLifecycleSave();
+      return;
+    }
+    syncWakeLockForCurrentScreen();
+    if (state._autoPausedByVisibility === true) {
+      if (isVisibilityAutoPausedTimerStillOpen()) {
+        showVisibilityResumeBanner();
+      } else {
+        hideVisibilityResumeBanner(true);
+      }
+    }
+  }
+
   function cleanupAppResources() {
     clearClosingRevealTimer();
     hideCharadesSecret();
@@ -12455,6 +12861,15 @@
     if (!modalEl) return;
     modalEl.classList.remove("open");
     modalEl.setAttribute("aria-hidden", "true");
+    if (
+      state._autoPausedByVisibility &&
+      ((state._autoPausedTimerKind === "question" && modalEl === dom.questionModal) ||
+        (state._autoPausedTimerKind === "final" && modalEl === dom.finalRoundModal) ||
+        (state._autoPausedTimerKind === "blitz" && modalEl === dom.blitzModal) ||
+        (state._autoPausedTimerKind === "csolo" && modalEl === dom.charadesSoloModal))
+    ) {
+      hideVisibilityResumeBanner(true);
+    }
     const anyOpen = document.querySelector(".modal-overlay.open");
     if (!anyOpen) {
       document.body.style.overflow = "";
@@ -13576,6 +13991,9 @@
         window.SeenJeemAudio.playTick(state.finalRound.timerRemaining <= 5);
       }
     }
+    if (state.finalRound.timerRemaining >= 1 && state.finalRound.timerRemaining <= 3) {
+      triggerHaptic("tick");
+    }
     let justFinished = false;
     if (state.finalRound.timerRemaining === 0) {
       stopFinalRoundTimer();
@@ -13584,6 +14002,7 @@
       if (window.SeenJeemAudio) {
         window.SeenJeemAudio.playTimeUp();
       }
+      triggerHaptic("wrong");
     }
 
     renderFinalRoundTimerUI();
@@ -13602,6 +14021,7 @@
       stopFinalRoundTimer();
       state.finalRound.timerStatus = "paused";
     } else if (state.finalRound.timerRemaining > 0) {
+      hideVisibilityResumeBanner(true);
       stopFinalRoundTimer();
       state.finalRound.timerRunning = true;
       state.finalRound.timerStatus = "running";
@@ -15402,9 +15822,13 @@
       if (state.blitz.timerRemaining > 0 && state.blitz.timerRemaining <= 10 && window.SeenJeemAudio) {
         window.SeenJeemAudio.playCharadesUrgentTick(state.blitz.timerRemaining);
       }
+      if (state.blitz.timerRemaining >= 1 && state.blitz.timerRemaining <= 3) {
+        triggerHaptic("tick");
+      }
       renderBlitzTimerUI();
       if (state.blitz.timerRemaining === 0) {
         if (window.SeenJeemAudio) window.SeenJeemAudio.playTimeUp();
+        triggerHaptic("wrong");
         finishBlitzTurn();
       } else {
         broadcastLiveDisplayState({ skipWireless: true });
@@ -15456,6 +15880,7 @@
     const s = state.blitz;
     if (!s || s.phase !== "playing") return;
     s.timerRunning = !s.timerRunning;
+    if (s.timerRunning) hideVisibilityResumeBanner(true);
     s.timerStatus = s.timerRunning ? "running" : "paused";
     s.timerEndAtMs = s.timerRunning ? getWirelessServerNowMs() + s.timerRemaining * 1000 : null;
     renderBlitzTimerUI();
@@ -15487,12 +15912,14 @@
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playStreakSuccess === "function") {
         window.SeenJeemAudio.playStreakSuccess(s.currentStreak);
       }
+      triggerHaptic("correct");
       s.lastFeedback = { type: "correct", ts: Date.now() };
     } else if (outcome === "wrong") {
       team.wrongCount += 1;
       s.currentStreak = 0;
       historyStore.markQuestionPlayed(q.id, Date.now());
       if (window.SeenJeemAudio) window.SeenJeemAudio.playWrongAnswer();
+      triggerHaptic("wrong");
       s.lastFeedback = { type: "wrong", ts: Date.now() };
     } else {
       team.skipCount += 1;
@@ -16046,9 +16473,13 @@
       ) {
         window.SeenJeemAudio.playCharadesUrgentTick(state.charadesSolo.timerRemaining);
       }
+      if (state.charadesSolo.timerRemaining >= 1 && state.charadesSolo.timerRemaining <= 3) {
+        triggerHaptic("tick");
+      }
       renderCsoloTimerUI();
       if (state.charadesSolo.timerRemaining === 0) {
         if (window.SeenJeemAudio) window.SeenJeemAudio.playTimeUp();
+        triggerHaptic("wrong");
         finishCsoloTurn();
       } else {
         broadcastLiveDisplayState({ skipWireless: true });
@@ -16066,6 +16497,7 @@
     const s = state.charadesSolo;
     if (!s || s.phase !== "playing") return;
     s.timerRunning = !s.timerRunning;
+    if (s.timerRunning) hideVisibilityResumeBanner(true);
     s.timerStatus = s.timerRunning ? "running" : "paused";
     s.timerEndAtMs = s.timerRunning ? getWirelessServerNowMs() + s.timerRemaining * 1000 : null;
     renderCsoloTimerUI();
@@ -16094,6 +16526,7 @@
     // تسجيل الكلمة المخمَّنة كـ «ملعوبة» في historyStore
     historyStore.markQuestionPlayed(card.id, Date.now());
     if (window.SeenJeemAudio) window.SeenJeemAudio.playScore(true);
+    triggerHaptic("correct");
     s.lastFeedback = { type: "guessed", ts: Date.now() };
 
     s.currentCard = charadesEngine.drawNextCard(s);
@@ -18687,6 +19120,9 @@
       }
     });
 
+    if (dom.btnQuickReplayRandom) {
+      dom.btnQuickReplayRandom.addEventListener("click", startQuickReplayWithRandomCategories);
+    }
     if (dom.btnRematchRound) {
       dom.btnRematchRound.addEventListener("click", startNewGame);
     }
@@ -20003,11 +20439,33 @@
       closeAllHostToolPopovers();
     });
 
-    // اختصارات لوحة المفاتيح وحفظ الحالة عند إخفاء التبويب أو التجميد أو الإغلاق (Android/iOS PWA)
-    document.addEventListener("keydown", handleGlobalKeydown);
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) handlePageLifecycleSave();
+    // تبديل الاهتزاز اللمسي في قائمة التفضيلات وإعدادات الصوت والقائمة الرئيسية
+    document.querySelectorAll(".js-haptics-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!window.TaaleelahHaptics) return;
+        const next = window.TaaleelahHaptics.toggle();
+        syncHapticsToggleUI();
+        showToast(
+          next ? "📳 تم تفعيل الاهتزاز اللمسي" : "🔇 تم إيقاف الاهتزاز اللمسي",
+          "info"
+        );
+      });
     });
+    if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.onChange === "function") {
+      window.TaaleelahHaptics.onChange(syncHapticsToggleUI);
+    }
+    syncHapticsToggleUI();
+
+    if (dom.btnVisibilityResumeTimer) {
+      dom.btnVisibilityResumeTimer.addEventListener("click", resumeVisibilityAutoPausedTimer);
+    }
+    if (dom.btnVisibilityResumeDismiss) {
+      dom.btnVisibilityResumeDismiss.addEventListener("click", () => hideVisibilityResumeBanner(true));
+    }
+
+    // اختصارات لوحة المفاتيح وحفظ الحالة وإيقاف المؤقت التلقائي عند إخفاء التبويب أو التجميد أو الإغلاق (Android/iOS PWA)
+    document.addEventListener("keydown", handleGlobalKeydown);
+    document.addEventListener("visibilitychange", handleDocumentVisibilityChange);
     window.addEventListener("pagehide", handlePageLifecycleSave);
     window.addEventListener("freeze", handlePageLifecycleSave);
     window.addEventListener("beforeunload", cleanupAppResources);

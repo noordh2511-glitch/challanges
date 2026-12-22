@@ -348,6 +348,20 @@
       if (window.SeenJeemAudio && typeof window.SeenJeemAudio[method] === "function") {
         window.SeenJeemAudio[method](...args);
       }
+      if (window.TaaleelahHaptics) {
+        const h = window.TaaleelahHaptics;
+        if (method === "playFeudBuzzer" || method === "playStealAlert") {
+          h.buzzer();
+        } else if (method === "playFeudDing") {
+          h.correct();
+        } else if (method === "playFeudStrikeX" || method === "playFeudDuplicate" || method === "playTimeUp") {
+          h.wrong();
+        } else if (method === "playVictory") {
+          h.special();
+        } else if (method === "playTick" && args[0]) {
+          h.tick();
+        }
+      }
       if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync.isPaired === "function" && window.TaaleelahTvSync.isPaired()) {
         const sfxMap = {
           playFeudBuzzer: "buzzer",
