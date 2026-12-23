@@ -3953,72 +3953,10 @@
   }
 
   function applyClassicVisualMixRollup(categories) {
-    const list = Array.isArray(categories) ? categories.slice() : [];
-    const byId = new Map();
-    list.forEach((cat) => {
-      if (cat && cat.id) byId.set(cat.id, cat);
-    });
-
-    const aggregatedQuestions = [];
-    const seenQIds = new Set();
-    const hiddenSourceIds = new Set();
-
-    CLASSIC_VISUAL_MIX_SOURCE_IDS.forEach((srcId) => {
-      const cat = byId.get(srcId);
-      if (!cat) return;
-      const playable = getPlayableCategoryQuestions(cat);
-      if (playable.length > 0 && playable.length < 12) {
-        hiddenSourceIds.add(cat.id);
-        playable.forEach((q) => {
-          if (!q || !q.id || seenQIds.has(q.id)) return;
-          seenQIds.add(q.id);
-          aggregatedQuestions.push({
-            ...q,
-            _sourceCategoryId: cat.id,
-            _sourceCategoryName: cat.name || cat.id
-          });
-        });
-      }
-    });
-
-    if (aggregatedQuestions.length < 6 || hiddenSourceIds.size === 0) {
-      return list;
-    }
-
-    const updatedList = list.map((cat) =>
-      cat && hiddenSourceIds.has(cat.id)
-        ? { ...cat, _hiddenInPlayerUI: true }
-        : cat
-    );
-
-    if (byId.has(CLASSIC_VISUAL_MIX_ID)) {
-      return updatedList;
-    }
-
-    const virtualMixCategory = {
-      id: CLASSIC_VISUAL_MIX_ID,
-      name: "تحديات بصرية منوعة",
-      icon: "👁️",
-      color: "#6366f1",
-      description: "تجميعة منوّعة من التحديات البصرية الموثّقة (تغبيش، زوم شديد، ربط صور، فروقات، وذاكرة) تكفي 6 جولات كاملة",
-      group: "visual",
-      mainCategory: "visual",
-      coverPhoto: "images/categories/visual-challenge.webp",
-      image: "images/categories/visual-challenge.webp",
-      _isVirtualAggregate: true,
-      _virtualSourceIds: Array.from(hiddenSourceIds),
-      questions: aggregatedQuestions
-    };
-
-    const insertIdx = updatedList.findIndex(
-      (cat) => cat && (CLASSIC_VISUAL_MIX_SOURCE_IDS.includes(cat.id) || String(cat.group || "").toLowerCase() === "visual")
-    );
-    if (insertIdx >= 0) {
-      updatedList.splice(insertIdx, 0, virtualMixCategory);
-    } else {
-      updatedList.push(virtualMixCategory);
-    }
-    return updatedList;
+    // تم تعطيل الإخفاء التلقائي والدمج الإجباري للفئات البصرية الست الكلاسيكية
+    // (visual-challenge, blur-images, extreme-zoom, memory-images, spot-the-difference, multi-image-connect)
+    // حتى تظهر كل فئة كبطاقة مستقلة وقابلة للعب مباشرة (ابتداءً من 6 أسئلة صالحة فأكثر).
+    return Array.isArray(categories) ? categories.slice() : [];
   }
 
   let _rebuildTimerId = null;
