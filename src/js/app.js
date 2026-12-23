@@ -2595,10 +2595,12 @@
         `;
 
       card.innerHTML = `
-        <button type="button" class="setup-cat-fav-btn${isFav ? " is-fav" : ""}" data-fav-cat-id="${escapeHtml(cat.id)}" title="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}" aria-label="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}">
-          ${isFav ? "⭐" : "☆"}
-        </button>
-        ${isComingSoon ? `<span class="setup-cat-soon-pill" aria-hidden="true">قريباً</span>` : `<span class="setup-cat-check" aria-hidden="true">✓</span>`}
+        <div class="setup-cat-media">
+          <button type="button" class="setup-cat-fav-btn${isFav ? " is-fav" : ""}" data-fav-cat-id="${escapeHtml(cat.id)}" title="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}" aria-label="${isFav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}">
+            ${isFav ? "⭐" : "☆"}
+          </button>
+          ${isComingSoon ? `<span class="setup-cat-soon-pill" aria-hidden="true">قريباً</span>` : `<span class="setup-cat-check" aria-hidden="true">✓</span>`}
+        </div>
         <div class="setup-cat-body">
           <div class="setup-cat-icon">${escapeHtml(cat.icon || "🎯")}</div>
           <div class="setup-cat-name">${escapeHtml(cat.name)}</div>
@@ -2609,7 +2611,11 @@
       `;
 
       if (browser && typeof browser.attachCoverImage === "function") {
-        browser.attachCoverImage(card, browser.getCategoryCoverSources(cat), { alt: cat.name });
+        const mediaEl = card.querySelector(".setup-cat-media");
+        browser.attachCoverImage(card, browser.getCategoryCoverSources(cat), {
+          alt: cat.name,
+          mediaContainer: mediaEl || card
+        });
       }
 
       const favBtn = card.querySelector(".setup-cat-fav-btn");

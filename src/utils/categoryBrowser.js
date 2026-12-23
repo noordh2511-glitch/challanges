@@ -1039,8 +1039,14 @@
   /**
    * إرفاق صورة غطاء كاملة (object-cover) مع تدرج لوني داكن من الأسفل وغلاف احتياطي افتراضي مضمون (main-cover-bg)
    */
-  function attachCoverImage(cardEl, sources, { alt = "", imgClass = "cat-card-cover-img", overlayClass = "cat-card-cover-overlay" } = {}) {
+  function attachCoverImage(
+    cardEl,
+    sources,
+    { alt = "", imgClass = "cat-card-cover-img", overlayClass = "cat-card-cover-overlay", mediaContainer = null } = {}
+  ) {
     if (!cardEl) return false;
+    const targetContainer =
+      mediaContainer && typeof mediaContainer.insertBefore === "function" ? mediaContainer : cardEl;
     const mergedSources = Array.isArray(sources) ? sources.slice() : [];
     getDefaultCardCoverSources().forEach((defSrc) => {
       if (defSrc && !mergedSources.includes(defSrc)) mergedSources.push(defSrc);
@@ -1071,8 +1077,8 @@
     overlay.className = overlayClass;
     overlay.setAttribute("aria-hidden", "true");
 
-    cardEl.insertBefore(overlay, cardEl.firstChild);
-    cardEl.insertBefore(img, cardEl.firstChild);
+    targetContainer.insertBefore(overlay, targetContainer.firstChild);
+    targetContainer.insertBefore(img, targetContainer.firstChild);
 
     let idx = 0;
 

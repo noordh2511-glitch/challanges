@@ -218,14 +218,38 @@ html[data-theme="retro"] .main-cat-card::after {
   display: none;
 }
 
-html[data-theme="retro"] .setup-cat-card.has-cover-image,
 html[data-theme="retro"] .main-cat-card.has-cover-image {
   aspect-ratio: 3 / 2;
   background-image: none;
   background-color: #120D24;
 }
 
-html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-img,
+html[data-theme="retro"] .setup-cat-card.has-cover-image {
+  aspect-ratio: auto;
+  height: 100%;
+  border-radius: 0px !important;
+  background-image: none;
+  background-color: #120D24;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-media {
+  border-radius: 0px !important;
+  background-color: #120D24;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-media > .cat-card-cover-img {
+  object-position: center 20%;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-media > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to bottom,
+    rgba(18, 13, 36, 0.42) 0%,
+    rgba(18, 13, 36, 0.1) 28%,
+    transparent 52%
+  );
+}
+
 html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-img,
 html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-img,
 html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-img {
@@ -233,7 +257,6 @@ html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-
 }
 
 /* تدرّج سفلي شفاف يبقي الجزء العلوي والوسط من صورة الغلاف ظاهرين بوضوح */
-html[data-theme="retro"] .setup-cat-card.has-cover-image > .cat-card-cover-overlay,
 html[data-theme="retro"] .main-cat-card.has-cover-image > .cat-card-cover-overlay,
 html[data-theme="retro"] .board-cat-header.has-cover-image > .cat-card-cover-overlay,
 html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-overlay {
@@ -245,8 +268,7 @@ html[data-theme="retro"] .tv-board-cat-header.has-cover-image > .cat-card-cover-
   );
 }
 
-/* إبقاء حاوية النص شفافة تماماً (بدون خلفية صلبة أو شريط فاصل يغطي الصورة) */
-html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-body,
+/* إبقاء حاوية النص شفافة تماماً للبطاقات الرئيسية وترويسات اللوحة فقط */
 html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-body,
 html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-header-content,
 html[data-theme="retro"] .tv-board-cat-header.has-cover-image .tv-board-cat-header-content {
@@ -254,7 +276,35 @@ html[data-theme="retro"] .tv-board-cat-header.has-cover-image .tv-board-cat-head
   border-top: none !important;
 }
 
-html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-name,
+/* لوحة معلومات سفلية مدمجة لبطاقة الفئة الفرعية (Split Media Card) بزوايا ريترو 0px */
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-body {
+  background: #16102B;
+  border-top: 2px solid #3B3069;
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-name {
+  color: #FFFFFF;
+  text-shadow: none;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-desc {
+  color: #C4B8E8;
+  text-shadow: none;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-fav-btn,
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-soon-pill,
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-count,
+html[data-theme="retro"] .setup-cat-card.has-cover-image .setup-cat-coming-soon-msg {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-media > .setup-cat-fav-btn {
+  background: #0B0816;
+  border: 2px solid #3B3069;
+}
+
 html[data-theme="retro"] .main-cat-card.has-cover-image .main-cat-title,
 html[data-theme="retro"] .board-cat-header.has-cover-image .board-cat-title {
   color: #FFFFFF;
