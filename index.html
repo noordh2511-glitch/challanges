@@ -530,6 +530,10 @@
                   <span class="hub-settings-row-label">لوحة الإدارة</span>
                   <span id="admin-pending-badge" class="admin-notif-badge" hidden>0</span>
                 </button>
+                <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
+                  <span>إصدار المنصة</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.48</span>
+                </div>
               </div>
             </div>
             <button
@@ -945,7 +949,10 @@
             <span class="hub-footer-sep" aria-hidden="true">•</span>
             <button type="button" id="btn-footer-bug-report" class="hub-footer-link hub-footer-btn">🐞 تبليغ عن مشكلة</button>
           </div>
-          <div class="hub-footer-copy">© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</div>
+          <div class="hub-footer-copy">
+            <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.48</span>
+          </div>
         </footer>
       </section>
 
@@ -2531,6 +2538,29 @@
             type="button"
             role="tab"
             class="admin-ws-tab"
+            data-admin-tab="live-analytics"
+            aria-selected="false"
+            id="admin-tab-btn-live-analytics"
+          >
+            <span aria-hidden="true">📡</span>
+            <span>الإحصائيات المباشرة</span>
+            <span id="admin-tab-analytics-badge" class="admin-ws-tab-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
+            data-admin-tab="video-timing-studio"
+            aria-selected="false"
+            id="admin-tab-btn-video-timing-studio"
+          >
+            <span aria-hidden="true">🎬</span>
+            <span>توقيت الفيديوهات</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="admin-ws-tab"
             data-admin-tab="finance"
             aria-selected="false"
             id="admin-tab-btn-finance"
@@ -2732,6 +2762,16 @@
                 </div>
               </div>
             </details>
+          </div>
+
+          <!-- 2) الإحصائيات المباشرة وتتبع الإصدارات -->
+          <div class="admin-ws-panel" data-admin-panel="live-analytics" role="tabpanel" aria-labelledby="admin-tab-btn-live-analytics" hidden>
+            <div id="admin-ws-live-analytics-slot" class="admin-ws-slot" aria-label="الإحصائيات المباشرة وتتبع الإصدارات"></div>
+          </div>
+
+          <!-- 3) استوديو توقيت الفيديوهات -->
+          <div class="admin-ws-panel" data-admin-panel="video-timing-studio" role="tabpanel" aria-labelledby="admin-tab-btn-video-timing-studio" hidden>
+            <div id="admin-ws-video-timing-slot" class="admin-ws-slot" aria-label="استوديو توقيت الفيديوهات"></div>
           </div>
 
           <!-- 2) كليك والدفع وبيانات الاتصال -->

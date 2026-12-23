@@ -7,6 +7,24 @@
   "use strict";
 
   const NUMERIC_SLOT_RE = /^\d{6,}$/;
+  const APP_VERSION = "v6.0.48";
+  window.TAALEELAH_APP_VERSION = APP_VERSION;
+
+  function setUserProperties(props) {
+    try {
+      if (typeof window.gtag !== "function" || !props || typeof props !== "object") return false;
+      const clean = {};
+      Object.keys(props).forEach((k) => {
+        const v = props[k];
+        if (v !== undefined && v !== null && v !== "") clean[k] = String(v);
+      });
+      if (Object.keys(clean).length === 0) return false;
+      window.gtag("set", "user_properties", clean);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
 
   /**
    * إرسال حدث تحليلي آمن إلى Google Analytics 4 (GA4)
@@ -123,7 +141,9 @@
 
   window.trackEvent = trackEvent;
   window.AlMaidanAnalytics = {
+    APP_VERSION,
     trackEvent,
+    setUserProperties,
     initAdSlots,
     refreshAdSlots
   };

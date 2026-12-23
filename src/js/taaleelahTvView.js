@@ -2638,6 +2638,7 @@
           startTime: vs.startTime,
           questionEndTime: vs.questionEndTime !== undefined ? vs.questionEndTime : qv.questionEndTime,
           endTime: vs.endTime,
+          answerStartTime: vs.answerStartTime !== undefined ? vs.answerStartTime : qv.answerStartTime,
           answerEndTime: vs.answerEndTime || qv.answerEndTime || vs.revealEndTime || qv.revealEndTime || null,
           revealEndTime: vs.revealEndTime || qv.revealEndTime || null,
           answerRevealed: Boolean(qv.answerRevealed),
@@ -2656,8 +2657,12 @@
           slot.appendChild(this._tvVideoDomEl);
         }
         if (qv.answerRevealed && this._tvVideoController) {
+          const ansStart = vs.answerStartTime !== undefined ? vs.answerStartTime : qv.answerStartTime;
           const ansEnd = vs.answerEndTime || qv.answerEndTime || vs.revealEndTime || qv.revealEndTime || null;
           if (this._tvVideoController.config) {
+            if (ansStart !== undefined && ansStart !== null && Number.isFinite(Number(ansStart))) {
+              this._tvVideoController.config.answerStartTime = Number(ansStart);
+            }
             this._tvVideoController.config.answerEndTime = ansEnd;
             this._tvVideoController.config.revealEndTime = ansEnd;
           }

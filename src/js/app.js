@@ -3389,6 +3389,7 @@
           if (q.questionEndTime !== undefined && q.questionEndTime !== null && q.questionEndTime !== "" && Number.isFinite(Number(q.questionEndTime))) item.questionEndTime = Number(q.questionEndTime);
           if (q.stopBeforeAnswer !== undefined && q.stopBeforeAnswer !== null && q.stopBeforeAnswer !== "" && Number.isFinite(Number(q.stopBeforeAnswer))) item.stopBeforeAnswer = Number(q.stopBeforeAnswer);
           if (q.endTime !== undefined && q.endTime !== null && q.endTime !== "" && Number.isFinite(Number(q.endTime))) item.endTime = Number(q.endTime);
+          if (q.answerStartTime !== undefined && q.answerStartTime !== null && q.answerStartTime !== "" && Number.isFinite(Number(q.answerStartTime))) item.answerStartTime = Number(q.answerStartTime);
           if (q.answerEndTime !== undefined && q.answerEndTime !== null && q.answerEndTime !== "" && Number.isFinite(Number(q.answerEndTime))) item.answerEndTime = Number(q.answerEndTime);
           if (q.revealEndTime !== undefined && q.revealEndTime !== null && q.revealEndTime !== "" && Number.isFinite(Number(q.revealEndTime))) item.revealEndTime = Number(q.revealEndTime);
         }
@@ -3465,7 +3466,7 @@
     } else if (baseClues.length > 0) {
       merged.clues = baseClues;
     }
-    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "questionEndTime", "stopBeforeAnswer", "endTime", "answerEndTime", "revealEndTime", "cluePenalty"];
+    const optionalNumericFields = ["blurLevel", "differencesCount", "zoomLevel", "memorySeconds", "audioStart", "audioEnd", "startTime", "questionEndTime", "stopBeforeAnswer", "endTime", "answerStartTime", "answerEndTime", "revealEndTime", "cluePenalty"];
     optionalNumericFields.forEach((f) => {
       if (ov[f] !== undefined && ov[f] !== null && ov[f] !== "") {
         const n = Number(ov[f]);
@@ -5152,6 +5153,12 @@
             rawCats = merged;
             if (manifestVersion) {
               lastLoadedManifestVersion = manifestVersion;
+              if (
+                window.TaaleelahLiveAnalytics &&
+                typeof window.TaaleelahLiveAnalytics.updateBankVersion === "function"
+              ) {
+                window.TaaleelahLiveAnalytics.updateBankVersion(manifestVersion);
+              }
             }
           }
         }
@@ -6099,6 +6106,8 @@
   function switchBankAdminTab(tabId = "overview") {
     const allowed = new Set([
       "overview",
+      "live-analytics",
+      "video-timing-studio",
       "finance",
       "questions",
       "community",
@@ -6111,6 +6120,21 @@
     state.activeBankAdminTab = nextTab;
     const modal = dom.bankManagerModal;
     if (!modal) return;
+
+    if (
+      nextTab !== "live-analytics" &&
+      window.TaaleelahLiveAnalyticsAdmin &&
+      typeof window.TaaleelahLiveAnalyticsAdmin.deactivate === "function"
+    ) {
+      window.TaaleelahLiveAnalyticsAdmin.deactivate();
+    }
+    if (
+      nextTab !== "video-timing-studio" &&
+      window.TaaleelahVideoTimingStudio &&
+      typeof window.TaaleelahVideoTimingStudio.deactivate === "function"
+    ) {
+      window.TaaleelahVideoTimingStudio.deactivate();
+    }
 
     modal.querySelectorAll("[data-admin-tab]").forEach((btn) => {
       const isMatch = btn.dataset.adminTab === nextTab;
@@ -6129,7 +6153,54 @@
 
     const contentArea = modal.querySelector(".admin-ws-content");
     if (contentArea) contentArea.scrollTop = 0;
-    if (
+
+    if (nextTab === "live-analytics") {
+      const slot = document.getElementById("admin-ws-live-analytics-slot");
+      if (slot && !window.TaaleelahLiveAnalyticsAdmin) {
+        slot.innerHTML = `<div class="bank-empty-state">⏳ جاري تحميل لوحة الإحصائيات المباشرة...</div>`;
+      }
+      if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+        window.TaaleelahLazyLoader
+          .ensureBundle("admin:live-analytics")
+          .then(() => {
+            if (
+              state.activeBankAdminTab === "live-analytics" &&
+              dom.bankManagerModal &&
+              dom.bankManagerModal.classList.contains("open") &&
+              window.TaaleelahLiveAnalyticsAdmin &&
+              typeof window.TaaleelahLiveAnalyticsAdmin.activate === "function"
+            ) {
+              window.TaaleelahLiveAnalyticsAdmin.activate();
+            }
+          })
+          .catch(() => {
+            if (slot) slot.innerHTML = `<div class="bank-empty-state">⚠️ تعذّر تحميل وحدة الإحصائيات المباشرة.</div>`;
+          });
+      }
+    } else if (nextTab === "video-timing-studio") {
+      const slot = document.getElementById("admin-ws-video-timing-slot");
+      if (slot && !window.TaaleelahVideoTimingStudio) {
+        slot.innerHTML = `<div class="bank-empty-state">⏳ جاري تحميل استوديو توقيت الفيديوهات...</div>`;
+      }
+      if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+        window.TaaleelahLazyLoader
+          .ensureBundle("admin:video-timing-studio")
+          .then(() => {
+            if (
+              state.activeBankAdminTab === "video-timing-studio" &&
+              dom.bankManagerModal &&
+              dom.bankManagerModal.classList.contains("open") &&
+              window.TaaleelahVideoTimingStudio &&
+              typeof window.TaaleelahVideoTimingStudio.activate === "function"
+            ) {
+              window.TaaleelahVideoTimingStudio.activate();
+            }
+          })
+          .catch(() => {
+            if (slot) slot.innerHTML = `<div class="bank-empty-state">⚠️ تعذّر تحميل استوديو توقيت الفيديوهات.</div>`;
+          });
+      }
+    } else if (
       nextTab === "reports" &&
       window.TaaleelahQuestionReportsAdmin &&
       typeof window.TaaleelahQuestionReportsAdmin.refresh === "function"
@@ -6480,6 +6551,18 @@
   }
 
   function closeBankManagerModal() {
+    if (
+      window.TaaleelahLiveAnalyticsAdmin &&
+      typeof window.TaaleelahLiveAnalyticsAdmin.deactivate === "function"
+    ) {
+      window.TaaleelahLiveAnalyticsAdmin.deactivate();
+    }
+    if (
+      window.TaaleelahVideoTimingStudio &&
+      typeof window.TaaleelahVideoTimingStudio.deactivate === "function"
+    ) {
+      window.TaaleelahVideoTimingStudio.deactivate();
+    }
     closeModal(dom.bankManagerModal);
   }
 
@@ -12229,6 +12312,7 @@
               startTime: Number(vc.startTime) || 0,
               questionEndTime: vc.questionEndTime !== null && vc.questionEndTime !== undefined ? Number(vc.questionEndTime) : null,
               endTime: vc.endTime !== null && vc.endTime !== undefined ? Number(vc.endTime) : null,
+              answerStartTime: allowAnswer && vc.answerStartTime !== null && vc.answerStartTime !== undefined ? Number(vc.answerStartTime) : null,
               answerEndTime: allowAnswer && vc.answerEndTime !== null && vc.answerEndTime !== undefined ? Number(vc.answerEndTime) : null,
               revealEndTime: allowAnswer && vc.revealEndTime !== null && vc.revealEndTime !== undefined ? Number(vc.revealEndTime) : null,
               hasRevealSegment: Boolean(allowAnswer && vc.hasRevealSegment),
@@ -21632,6 +21716,20 @@
       }
     };
 
+    const scheduleLiveAnalyticsBoot = () => {
+      const startLoad = () => {
+        if (window.TaaleelahLiveAnalytics) return;
+        if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.loadScript === "function") {
+          window.TaaleelahLazyLoader.loadScript("src/utils/liveAnalytics.js").catch(() => {});
+        }
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(startLoad, { timeout: 2500 });
+      } else {
+        setTimeout(startLoad, 1400);
+      }
+    };
+
     if (urlMode === "tv") {
       if (window.SeenJeemPWA && typeof window.SeenJeemPWA.init === "function") {
         window.SeenJeemPWA.init();
@@ -21639,6 +21737,7 @@
       if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.startRealtimeSync === "function") {
         window.AlMaidanPlatform.startRealtimeSync();
       }
+      scheduleLiveAnalyticsBoot();
       runCompanionBundle("companion:tv", () => window.TaaleelahTvView);
       return;
     }
@@ -21649,6 +21748,7 @@
       if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.startRealtimeSync === "function") {
         window.AlMaidanPlatform.startRealtimeSync();
       }
+      scheduleLiveAnalyticsBoot();
       runCompanionBundle("companion:tv-join", () => window.TaaleelahTvJoinView, { standalone: true });
       return;
     }
@@ -21696,6 +21796,7 @@
       ensureFullBankLoaded: () => ensureFullBankLoaded(),
       checkManifestVersionAndSyncIfNeeded: (opts) => checkManifestVersionAndSyncIfNeeded(opts),
       getSheetsDiagnostics: () => (state.sheetsDiagnostics ? { ...state.sheetsDiagnostics } : null),
+      getManifestVersion: () => lastLoadedManifestVersion,
       exitToHomeScreen: () => exitActiveGameToHomeScreen(),
       openTriviaSetup: () => showSeenJeemSetup(),
       openUnifiedAdminWorkspace: (tabId = "overview", focusSelector = null) =>
@@ -21941,6 +22042,12 @@
       };
       if (cachedVer) {
         lastLoadedManifestVersion = cachedVer;
+        if (
+          window.TaaleelahLiveAnalytics &&
+          typeof window.TaaleelahLiveAnalytics.updateBankVersion === "function"
+        ) {
+          window.TaaleelahLiveAnalytics.updateBankVersion(cachedVer);
+        }
       }
       state.lastSheetsSyncAt = cachedObj.syncedAt;
       state.sheetsSourceState = "cache";
@@ -22204,6 +22311,9 @@
         maybeHandlePendingTvPair();
       }
     }
+
+    // تحميل وحدة التتبع المباشر بشكل كسول بعد اكتمال فتح الواجهة لضمان عدم التأثير على سرعة الـ Boot
+    scheduleLiveAnalyticsBoot();
   }
 
   if (document.readyState === "loading") {

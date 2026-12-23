@@ -34280,6 +34280,40 @@ html.is-tv-route #mobile-bottom-nav {
   background: rgba(239, 68, 68, 0.11);
 }
 
+/* شارة الإصدار الخفيفة في الفوتر وقائمة الإعدادات */
+.hub-footer-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.78);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  letter-spacing: 0.02em;
+}
+
+.hub-settings-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 2px;
+  font-size: 0.76rem;
+  color: rgba(148, 163, 184, 0.9);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 4px;
+}
+
 .admin-ws-kpi-label {
   font-size: 0.78rem;
   font-weight: 700;

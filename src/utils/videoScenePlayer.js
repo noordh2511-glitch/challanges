@@ -111,15 +111,22 @@
     const questionEndTime = explicitQuestionEnd !== null ? explicitQuestionEnd : legacyEnd;
     const endTime = questionEndTime;
 
-    // نهاية مقطع الجواب بعد فك القفل:
+    // بداية ونهاية مقطع الجواب بعد فك القفل:
+    // answerStartTime (اختياري، الافتراضي questionEndTime)
     // answerEndTime -> revealEndTime -> (endTime إن كان أكبر من questionEndTime الصريح) -> null (نهاية الفيديو)
+    const rawAnswerStart = parseOptionalFiniteNumber(src.answerStartTime);
     const rawAnswerEnd = parseOptionalFiniteNumber(src.answerEndTime);
     const rawRevealEnd = parseOptionalFiniteNumber(src.revealEndTime);
+    let answerStartTime = questionEndTime !== null ? questionEndTime : null;
+    if (questionEndTime !== null && rawAnswerStart !== null && rawAnswerStart >= 0) {
+      answerStartTime = rawAnswerStart;
+    }
     let answerEndTime = null;
     if (questionEndTime !== null) {
-      if (rawAnswerEnd !== null && rawAnswerEnd > questionEndTime) {
+      const minRevealStart = answerStartTime !== null ? answerStartTime : questionEndTime;
+      if (rawAnswerEnd !== null && rawAnswerEnd > minRevealStart) {
         answerEndTime = rawAnswerEnd;
-      } else if (rawRevealEnd !== null && rawRevealEnd > questionEndTime) {
+      } else if (rawRevealEnd !== null && rawRevealEnd > minRevealStart) {
         answerEndTime = rawRevealEnd;
       } else if (explicitQuestionEnd !== null && legacyEnd !== null && legacyEnd > explicitQuestionEnd) {
         answerEndTime = legacyEnd;
@@ -139,6 +146,7 @@
       questionEndTime,
       stopBeforeAnswer: questionEndTime,
       endTime,
+      answerStartTime,
       answerEndTime,
       revealEndTime,
       hasExplicitQuestionEnd: explicitQuestionEnd !== null,
@@ -1063,7 +1071,7 @@
       } else if (segment === "reveal" && cfg.hasRevealSegment && (state.answerRevealed || isPreview)) {
         state.freeModeActive = false;
         state.segment = "reveal";
-        state.activeStart = cfg.questionEndTime;
+        state.activeStart = cfg.answerStartTime !== null && cfg.answerStartTime !== undefined ? cfg.answerStartTime : cfg.questionEndTime;
         state.activeEnd = cfg.answerEndTime; // قد تكون null لتشغيل الفيديو حتى نهايته
       } else {
         state.freeModeActive = false;

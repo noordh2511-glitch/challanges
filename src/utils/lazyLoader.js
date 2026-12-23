@@ -200,6 +200,14 @@
     },
     "admin:tv-simulator": {
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/tvSimulator.js"]
+    },
+    "admin:live-analytics": {
+      styles: ["src/css/adminTools.css"],
+      scripts: ["src/js/liveAnalyticsAdminTab.js"]
+    },
+    "admin:video-timing-studio": {
+      styles: ["src/css/adminTools.css"],
+      scripts: ["src/js/videoTimingStudioTab.js"]
     }
   };
 

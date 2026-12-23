@@ -163,6 +163,7 @@
       questionEndTime: toFiniteNumberOrNull(src.questionEndTime !== undefined ? src.questionEndTime : src.stopBeforeAnswer),
       stopBeforeAnswer: toFiniteNumberOrNull(src.stopBeforeAnswer),
       endTime: toFiniteNumberOrNull(src.endTime),
+      answerStartTime: toFiniteNumberOrNull(src.answerStartTime),
       answerEndTime: toFiniteNumberOrNull(src.answerEndTime),
       revealEndTime: toFiniteNumberOrNull(src.revealEndTime),
       options: Array.isArray(src.options)
@@ -238,6 +239,7 @@
     if (norm.questionEndTime !== null) payload.questionEndTime = norm.questionEndTime;
     if (norm.stopBeforeAnswer !== null) payload.stopBeforeAnswer = norm.stopBeforeAnswer;
     if (norm.endTime !== null) payload.endTime = norm.endTime;
+    if (norm.answerStartTime !== null) payload.answerStartTime = norm.answerStartTime;
     if (norm.answerEndTime !== null) payload.answerEndTime = norm.answerEndTime;
     if (norm.revealEndTime !== null) payload.revealEndTime = norm.revealEndTime;
     if (Array.isArray(norm.options) && norm.options.length > 0) payload.options = norm.options;
