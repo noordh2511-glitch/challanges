@@ -349,7 +349,38 @@
       return true;
     }
 
+    _activateWaitingWorkerIfSafe(worker) {
+      if (!worker) return false;
+      if (!this._isActiveMatchRunning()) {
+        try {
+          this._waitingWorker = null;
+          worker.postMessage({ type: "SKIP_WAITING" });
+          return true;
+        } catch (_err) {
+          this._waitingWorker = worker;
+          this._emitUpdateAvailable();
+          return false;
+        }
+      }
+      this._waitingWorker = worker;
+      this._emitUpdateAvailable();
+      return false;
+    }
+
     flushPendingSwReloadIfSafe() {
+      if (this._waitingWorker && this._isOnEmptyHomeScreen()) {
+        const worker = this._waitingWorker;
+        this._waitingWorker = null;
+        if (worker.state !== "redundant" && worker.state !== "activated") {
+          try {
+            worker.postMessage({ type: "SKIP_WAITING" });
+            return true;
+          } catch (_err) {
+            this._waitingWorker = worker;
+            return false;
+          }
+        }
+      }
       if (!this._pendingSwVersion) return false;
       return this._triggerSafeSwReload(this._pendingSwVersion);
     }
@@ -359,10 +390,10 @@
       try {
         const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
         this._registration = reg;
+        reg.update().catch(() => {});
 
         if (reg.waiting && navigator.serviceWorker.controller) {
-          this._waitingWorker = reg.waiting;
-          this._emitUpdateAvailable();
+          this._activateWaitingWorkerIfSafe(reg.waiting);
         }
 
         reg.addEventListener("updatefound", () => {
@@ -370,8 +401,7 @@
           if (!installing) return;
           installing.addEventListener("statechange", () => {
             if (installing.state === "installed" && navigator.serviceWorker.controller) {
-              this._waitingWorker = installing;
-              this._emitUpdateAvailable();
+              this._activateWaitingWorkerIfSafe(installing);
             }
           });
         });
@@ -402,6 +432,7 @@
         });
 
         navigator.serviceWorker.addEventListener("controllerchange", () => {
+          this._waitingWorker = null;
           if (!this._hadControllerOnInit || this._reloadingForUpdate) return;
           if (this._userRequestedReload) {
             this._triggerSafeSwReload(this._pendingSwVersion || "", { userInitiated: true });

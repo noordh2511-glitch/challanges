@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.51";
+const CACHE_VERSION = "seen-jeem-v6.0.52";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -191,8 +191,12 @@ async function networkFirst(request, cacheName, timeoutMs = 6000) {
   const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const fetchOpts = controller ? { signal: controller.signal } : undefined;
-    const response = await fetch(request, fetchOpts);
+    const fetchOpts = {};
+    if (controller) fetchOpts.signal = controller.signal;
+    if (new URL(request.url).origin === self.location.origin) {
+      fetchOpts.cache = "no-cache";
+    }
+    const response = await fetch(request, Object.keys(fetchOpts).length ? fetchOpts : undefined);
     if (timerId) clearTimeout(timerId);
     if (response && (response.ok || response.type === "opaque")) {
       cache.put(request, response.clone()).catch(() => {});
@@ -362,7 +366,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          const networkResp = await fetch(request);
+          const networkResp = await fetch(request, { cache: "no-cache" });
           if (networkResp && networkResp.ok) {
             const shellCache = await caches.open(APP_SHELL_CACHE);
             if (url.pathname === "/" || url.pathname === "/index.html") {

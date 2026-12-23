@@ -1,3 +1,21 @@
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/src/js/*
+  Cache-Control: no-cache, must-revalidate
+
+/src/utils/*
+  Cache-Control: no-cache, must-revalidate
+
+/src/css/*
+  Cache-Control: no-cache, must-revalidate
+
+/src/data/*
+  Cache-Control: no-cache, must-revalidate
+
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
   Service-Worker-Allowed: /
