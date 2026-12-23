@@ -30,6 +30,7 @@
 
   const CUSTOM_CATEGORIES_STORAGE_KEY = "seenJeem_customCategories_v1";
   const REQUIRED_CATEGORIES = 6;
+  const ALLOWED_REQUIRED_CATEGORIES = [4, 6, 8, 10];
   const MAIN_TIMER_SECONDS = 60;
   const DEFAULT_MEMORY_SECONDS = 15;
   const DEFAULT_BLUR_LEVEL = 10;
@@ -1842,7 +1843,7 @@
   ];
 
   state.requiredCategories = REQUIRED_CATEGORIES;
-  state.setupPresetMode = "classic-6"; // "quick-4" | "classic-6" | "surprise-6"
+  state.setupPresetMode = "classic-6"; // "quick-4" | "classic-6" | "extended-8" | "marathon-10" | "surprise-6"
   state.setupWizardStep = 1; // 1 | 2 | 3
   state.activeMainCategoryId = null; // null = Level 1 (Main Cards), string = Level 2 (Subcategories)
   state.activeSubGroupTab = "all"; // "all" | "egyptian-art" | "syrian-art" | "foreign-cinema"
@@ -1854,7 +1855,8 @@
   state.teamColors = TEAM_COLOR_PALETTE.slice(0, 6);
 
   function getTargetCategoriesCount() {
-    return state.requiredCategories === 4 ? 4 : REQUIRED_CATEGORIES;
+    const count = Number(state.requiredCategories);
+    return ALLOWED_REQUIRED_CATEGORIES.includes(count) ? count : REQUIRED_CATEGORIES;
   }
 
   function getConfiguredTeamCount() {
@@ -2038,14 +2040,31 @@
       btn.classList.toggle("active", btn.dataset.presetMode === presetMode);
     });
 
+    const trimSelectedToLimit = (limit) => {
+      if (state.selectedCategoryIds.length > limit) {
+        state.selectedCategoryIds = state.selectedCategoryIds.slice(0, limit);
+        state._sjDraftPendingCategoryIds = null;
+      }
+    };
+
     if (presetMode === "quick-4") {
       state.requiredCategories = 4;
-      if (state.selectedCategoryIds.length > 4) {
-        state.selectedCategoryIds = state.selectedCategoryIds.slice(0, 4);
-      }
+      trimSelectedToLimit(4);
       saveSeenJeemSetupDraft();
       renderSetupScreen();
       showToast("⚡ تم اختيار وضع «جولة سريعة» (4 فئات)", "info");
+    } else if (presetMode === "extended-8") {
+      state.requiredCategories = 8;
+      trimSelectedToLimit(8);
+      saveSeenJeemSetupDraft();
+      renderSetupScreen();
+      showToast("🚀 تم اختيار وضع «تحدي موسّع» (8 فئات)", "info");
+    } else if (presetMode === "marathon-10") {
+      state.requiredCategories = 10;
+      trimSelectedToLimit(10);
+      saveSeenJeemSetupDraft();
+      renderSetupScreen();
+      showToast("👑 تم اختيار وضع «ماراثون» (10 فئات)", "info");
     } else if (presetMode === "surprise-6") {
       state.requiredCategories = 6;
       if (browser && typeof browser.completeRandomSelection === "function") {
@@ -2066,7 +2085,9 @@
       showToast("🎲 تم اختيار 6 فئات مفاجئة متنوعة تلقائياً — خصّص فرقك الآن!", "success");
       setSetupWizardStep(2);
     } else {
+      state.setupPresetMode = "classic-6";
       state.requiredCategories = 6;
+      trimSelectedToLimit(6);
       saveSeenJeemSetupDraft();
       renderSetupScreen();
       showToast("🔥 تم اختيار الوضع «الكلاسيكي» (6 فئات)", "info");
@@ -2175,6 +2196,7 @@
       state._bankCategoriesVersion || 0,
       Array.isArray(state.allCategories) ? state.allCategories.length : 0,
       getTargetCategoriesCount(),
+      String(state.setupPresetMode || "classic-6"),
       String(state.searchQuery || ""),
       String(state.quickFilter || "all"),
       String(state.activeMainCategoryId || ""),
@@ -2229,6 +2251,13 @@
     }
     const targetSpan = document.getElementById("target-cat-count");
     if (targetSpan) targetSpan.textContent = String(reqCount);
+
+    const activePresetMode =
+      state.setupPresetMode ||
+      (reqCount === 4 ? "quick-4" : reqCount === 8 ? "extended-8" : reqCount === 10 ? "marathon-10" : "classic-6");
+    document.querySelectorAll("#sj-presets-bar .sj-preset-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.presetMode === activePresetMode);
+    });
 
     const rawSearch = typeof state.searchQuery === "string" ? state.searchQuery : "";
     const trimmedSearch = rawSearch.trim();
@@ -2798,6 +2827,7 @@
   }
 
   function selectRandomCategories() {
+    const reqCount = getTargetCategoriesCount();
     const activeGroup = state.activeCategoryGroup;
     const eligibleAll = state.allCategories.filter(isCategoryPlayableInSetup);
     let picked = [];
@@ -2806,22 +2836,22 @@
     if (activeGroup !== "all") {
       const inGroup = eligibleAll.filter((c) => resolveCategoryGroup(c) === activeGroup);
       const inGroupUnplayed = shuffleArray(inGroup.filter((c) => getCategoryNewCount(c) > 0));
-      picked = inGroupUnplayed.slice(0, REQUIRED_CATEGORIES);
-      scopedToGroup = picked.length === REQUIRED_CATEGORIES;
+      picked = inGroupUnplayed.slice(0, reqCount);
+      scopedToGroup = picked.length === reqCount;
     }
 
-    if (picked.length < REQUIRED_CATEGORIES) {
+    if (picked.length < reqCount) {
       const pickedIds = new Set(picked.map((c) => c.id));
       const restUnplayed = shuffleArray(
         eligibleAll.filter((c) => !pickedIds.has(c.id) && getCategoryNewCount(c) > 0)
       );
-      picked = [...picked, ...restUnplayed].slice(0, REQUIRED_CATEGORIES);
+      picked = [...picked, ...restUnplayed].slice(0, reqCount);
     }
 
-    if (picked.length < REQUIRED_CATEGORIES) {
+    if (picked.length < reqCount) {
       const pickedIds = new Set(picked.map((c) => c.id));
       const restPlayed = shuffleArray(eligibleAll.filter((c) => !pickedIds.has(c.id)));
-      picked = [...picked, ...restPlayed].slice(0, REQUIRED_CATEGORIES);
+      picked = [...picked, ...restPlayed].slice(0, reqCount);
     }
 
     state.selectedCategoryIds = picked.map((c) => c.id);
@@ -2832,9 +2862,9 @@
     if (scopedToGroup) {
       const activeMeta = CATEGORY_GROUPS.find((g) => g.id === activeGroup);
       const label = activeMeta ? activeMeta.label : "";
-      showToast(`تم اختيار 6 فئات عشوائياً من «${label}» 🎲`, "success");
+      showToast(`تم اختيار ${picked.length} فئات عشوائياً من «${label}» 🎲`, "success");
     } else {
-      showToast("تم اختيار 6 فئات عشوائياً بنجاح 🎲", "success");
+      showToast(`تم اختيار ${picked.length} فئات عشوائياً بنجاح 🎲`, "success");
     }
   }
 
@@ -2885,14 +2915,15 @@
   function selectBalancedCategories() {
     if (!Array.isArray(state.allCategories) || state.allCategories.length === 0) return;
 
+    const reqCount = getTargetCategoriesCount();
     const eligibleBase = state.allCategories.filter(isCategoryPlayableInSetup);
     const fullEligible = eligibleBase.filter(hasFullBoardQuestions);
     const minEligible =
-      fullEligible.length >= REQUIRED_CATEGORIES
+      fullEligible.length >= reqCount
         ? fullEligible
         : eligibleBase.filter(hasMinimumBoardQuestions);
     const eligiblePool =
-      minEligible.length >= REQUIRED_CATEGORIES ? minEligible : eligibleBase.slice();
+      minEligible.length >= reqCount ? minEligible : eligibleBase.slice();
 
     const groupBuckets = new Map();
     eligiblePool.forEach((cat) => {
@@ -2911,7 +2942,7 @@
 
     // المرور الأول: فئة واحدة من كل مجموعة مختلفة بأولوية للأسئلة الجديدة وعشوائية موزونة
     for (const gid of orderedGroupIds) {
-      if (picked.length >= REQUIRED_CATEGORIES) break;
+      if (picked.length >= reqCount) break;
       const bucket = groupBuckets.get(gid) || [];
       const unplayedBucket = bucket.filter((c) => getCategoryNewCount(c) > 0);
       const candidate = pickWeightedBestCategory(
@@ -2925,8 +2956,8 @@
       }
     }
 
-    // المرور الثاني: إكمال من أفضل الفئات المؤهلة المتبقية (في حال كان عدد المجموعات < 6)
-    while (picked.length < REQUIRED_CATEGORIES) {
+    // المرور الثاني: إكمال من أفضل الفئات المؤهلة المتبقية
+    while (picked.length < reqCount) {
       const next = pickWeightedBestCategory(eligiblePool, pickedIds);
       if (!next) break;
       picked.push(next);
@@ -4455,8 +4486,9 @@
     });
     state.setupSettings = matchStore.saveSettings(draftSettings);
 
-    if (Number(draft.requiredCategories) === 4 || Number(draft.requiredCategories) === 6) {
-      state.requiredCategories = Number(draft.requiredCategories);
+    const draftReqCount = Number(draft.requiredCategories);
+    if (ALLOWED_REQUIRED_CATEGORIES.includes(draftReqCount)) {
+      state.requiredCategories = draftReqCount;
     }
     if (typeof draft.setupPresetMode === "string" && draft.setupPresetMode) {
       state.setupPresetMode = draft.setupPresetMode;
@@ -4471,8 +4503,9 @@
       });
     }
 
+    const reqCount = getTargetCategoriesCount();
     const rawCatIds = Array.isArray(draft.selectedCategoryIds)
-      ? draft.selectedCategoryIds.filter((id) => typeof id === "string" && id.trim())
+      ? draft.selectedCategoryIds.filter((id) => typeof id === "string" && id.trim()).slice(0, reqCount)
       : [];
     if (rawCatIds.length > 0) {
       state._sjDraftPendingCategoryIds = rawCatIds.slice();
@@ -4481,7 +4514,6 @@
       state.selectedCategoryIds = known.length > 0 ? known : rawCatIds.slice();
     }
 
-    const reqCount = getTargetCategoriesCount();
     const targetStep = Number(draft.setupWizardStep) || 1;
     if (targetStep === 3 && state.selectedCategoryIds.length === reqCount) {
       state.setupWizardStep = 3;
@@ -7234,6 +7266,9 @@
     state.refereeAdjustments = cloneRefereeAdjustments(saved.refereeAdjustments);
     state.finalRound = saved.finalRound ? JSON.parse(JSON.stringify(saved.finalRound)) : null;
     state.boardCategories = saved.boardCategories;
+    if (Array.isArray(state.boardCategories) && ALLOWED_REQUIRED_CATEGORIES.includes(state.boardCategories.length)) {
+      state.requiredCategories = state.boardCategories.length;
+    }
 
     const nameInputs = [dom.team1Input, dom.team2Input, dom.team3Input, dom.team4Input];
     state.teams.forEach((t, idx) => {
@@ -7558,7 +7593,11 @@
       return;
     }
 
-    const targetCount = Math.min(REQUIRED_CATEGORIES, eligibleAll.length);
+    const prevRoundCount =
+      Array.isArray(state.boardCategories) && ALLOWED_REQUIRED_CATEGORIES.includes(state.boardCategories.length)
+        ? state.boardCategories.length
+        : getTargetCategoriesCount();
+    const targetCount = Math.min(prevRoundCount, eligibleAll.length);
     const prevCatIds = new Set(
       (state.boardCategories || [])
         .map((bc) => bc && bc.category && bc.category.id)
@@ -7621,7 +7660,9 @@
     });
 
     const pickedCatIds = picked.map((c) => c.id);
-    state.requiredCategories = targetCount === 4 ? 4 : REQUIRED_CATEGORIES;
+    state.requiredCategories = ALLOWED_REQUIRED_CATEGORIES.includes(targetCount)
+      ? targetCount
+      : REQUIRED_CATEGORIES;
     state.selectedCategoryIds = pickedCatIds;
 
     triggerHaptic("tap");
@@ -7961,7 +8002,11 @@
 
   function renderGameBoard() {
     dom.gameBoardGrid.innerHTML = "";
-    dom.gameBoardGrid.dataset.catCount = String(state.boardCategories.length || 6);
+    const boardCatCount = String(state.boardCategories.length || 6);
+    dom.gameBoardGrid.dataset.catCount = boardCatCount;
+    if (dom.gameBoardGrid.parentElement) {
+      dom.gameBoardGrid.parentElement.dataset.catCount = boardCatCount;
+    }
 
     state.boardCategories.forEach((bc, catIdx) => {
       const cat = bc.category;
