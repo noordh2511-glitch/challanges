@@ -3669,7 +3669,13 @@
               }
             : { "200": 0, "400": 0, "600": 0 };
         let adjCount = Math.max(0, Number(nextCat.questionCount) || 0);
+        const rawManifestExportedMs =
+          lastLoadedManifestObj && lastLoadedManifestObj.exportedAt
+            ? Date.parse(lastLoadedManifestObj.exportedAt)
+            : 0;
+        const manifestExportedMs = Number.isFinite(rawManifestExportedMs) ? rawManifestExportedMs : 0;
         const countedDeleted = new Set();
+        const countedAdded = new Set();
 
         Object.keys(deletedMap).forEach((dk) => {
           if (deletedMap[dk] && !countedDeleted.has(dk)) {
@@ -3682,25 +3688,58 @@
           const qid = String(pqOv.id || "").trim();
           const sk = sanitizeAdminOverrideKey(qid);
           const ptsNum = [200, 400, 600].includes(Number(pqOv.points)) ? Number(pqOv.points) : 200;
+          const ovUpdatedAt = Number(pqOv.updatedAt) || 0;
+          const isAfterExport = !manifestExportedMs || !ovUpdatedAt || ovUpdatedAt >= manifestExportedMs;
           if (pqOv.deleted === true) {
-            if (!countedDeleted.has(qid) && !countedDeleted.has(sk)) {
+            if (isAfterExport && !countedDeleted.has(qid) && !countedDeleted.has(sk)) {
               countedDeleted.add(qid || sk);
+              if (sk) countedDeleted.add(sk);
               adjCount = Math.max(0, adjCount - 1);
               basePts[String(ptsNum)] = Math.max(0, (basePts[String(ptsNum)] || 0) - 1);
             }
-          } else if (pqOv.isNew === true) {
-            adjCount += 1;
-            basePts[String(ptsNum)] = (basePts[String(ptsNum)] || 0) + 1;
+          } else if (pqOv.isNew === true || pqOv._action === "added") {
+            const addKey = qid || sk;
+            if (isAfterExport && (!addKey || (!countedAdded.has(qid) && !countedAdded.has(sk)))) {
+              if (qid) countedAdded.add(qid);
+              if (sk) countedAdded.add(sk);
+              adjCount += 1;
+              basePts[String(ptsNum)] = (basePts[String(ptsNum)] || 0) + 1;
+            }
           }
         });
         addedList.forEach((aq) => {
           if (!aq || typeof aq !== "object") return;
           const qid = String(aq.id || "").trim();
           const sk = sanitizeAdminOverrideKey(qid);
-          if (qid && (deletedMap[qid] || deletedMap[sk])) return;
+          if (qid && (deletedMap[qid] || deletedMap[sk] || countedAdded.has(qid) || countedAdded.has(sk))) return;
+          if (qid) countedAdded.add(qid);
+          if (sk) countedAdded.add(sk);
           const ptsNum = [200, 400, 600].includes(Number(aq.points)) ? Number(aq.points) : 200;
           adjCount += 1;
           basePts[String(ptsNum)] = (basePts[String(ptsNum)] || 0) + 1;
+        });
+
+        let activePerQCount = 0;
+        const activePerQPts = { "200": 0, "400": 0, "600": 0 };
+        const seenActivePerQ = new Set();
+        catPerQList.forEach((pqOv) => {
+          if (!pqOv || typeof pqOv !== "object" || pqOv.deleted === true) return;
+          const hasContent =
+            (typeof pqOv.question === "string" && pqOv.question.trim()) ||
+            (typeof pqOv.answer === "string" && pqOv.answer.trim());
+          if (!hasContent) return;
+          const qid = String(pqOv.id || "").trim();
+          const sk = sanitizeAdminOverrideKey(qid);
+          if (qid && (seenActivePerQ.has(qid) || (sk && seenActivePerQ.has(sk)))) return;
+          if (qid) seenActivePerQ.add(qid);
+          if (sk) seenActivePerQ.add(sk);
+          const ptsNum = [200, 400, 600].includes(Number(pqOv.points)) ? Number(pqOv.points) : 200;
+          activePerQCount += 1;
+          activePerQPts[String(ptsNum)] = (activePerQPts[String(ptsNum)] || 0) + 1;
+        });
+        adjCount = Math.max(adjCount, activePerQCount);
+        ["200", "400", "600"].forEach((pk) => {
+          basePts[pk] = Math.max(basePts[pk] || 0, activePerQPts[pk] || 0);
         });
 
         nextCat = {
