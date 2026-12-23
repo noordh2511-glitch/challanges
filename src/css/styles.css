@@ -18965,8 +18965,8 @@ body.quick-player-mode {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  aspect-ratio: auto;
-  height: 100%;
+  aspect-ratio: auto !important;
+  height: auto;
   min-height: 0;
   padding: 0;
   gap: 0;
@@ -19011,7 +19011,7 @@ body.quick-player-mode {
   gap: 5px;
   justify-content: flex-start;
   text-align: center;
-  flex: 1;
+  flex: 1 0 auto;
   background: rgba(11, 18, 40, 0.96);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   min-width: 0;
@@ -19157,13 +19157,14 @@ body.quick-player-mode {
   }
 
   .setup-cat-card.has-cover-image {
-    aspect-ratio: auto;
-    height: 100%;
+    aspect-ratio: auto !important;
+    height: auto;
     min-height: 0;
     padding: 0;
   }
 
   .setup-cat-card.has-cover-image > .setup-cat-body {
+    flex: 1 0 auto;
     padding: 8px 8px 9px;
     gap: 4px;
   }

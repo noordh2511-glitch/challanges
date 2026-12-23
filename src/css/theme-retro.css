@@ -225,14 +225,16 @@ html[data-theme="retro"] .main-cat-card.has-cover-image {
 }
 
 html[data-theme="retro"] .setup-cat-card.has-cover-image {
-  aspect-ratio: auto;
-  height: 100%;
+  aspect-ratio: auto !important;
+  height: auto;
+  min-height: 0;
   border-radius: 0px !important;
   background-image: none;
   background-color: #120D24;
 }
 
 html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-media {
+  aspect-ratio: 3 / 2;
   border-radius: 0px !important;
   background-color: #120D24;
 }
@@ -278,6 +280,7 @@ html[data-theme="retro"] .tv-board-cat-header.has-cover-image .tv-board-cat-head
 
 /* لوحة معلومات سفلية مدمجة لبطاقة الفئة الفرعية (Split Media Card) بزوايا ريترو 0px */
 html[data-theme="retro"] .setup-cat-card.has-cover-image > .setup-cat-body {
+  flex: 1 0 auto;
   background: #16102B;
   border-top: 2px solid #3B3069;
   border-radius: 0px !important;

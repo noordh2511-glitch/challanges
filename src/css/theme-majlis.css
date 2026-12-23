@@ -221,13 +221,15 @@ html[data-theme="majlis"] .main-cat-card.has-cover-image {
 }
 
 html[data-theme="majlis"] .setup-cat-card.has-cover-image {
-  aspect-ratio: auto;
-  height: 100%;
+  aspect-ratio: auto !important;
+  height: auto;
+  min-height: 0;
   background-image: none;
   background-color: #1A110E;
 }
 
 html[data-theme="majlis"] .setup-cat-card.has-cover-image > .setup-cat-media {
+  aspect-ratio: 3 / 2;
   background-color: #1A110E;
 }
 
@@ -272,6 +274,7 @@ html[data-theme="majlis"] .tv-board-cat-header.has-cover-image .tv-board-cat-hea
 
 /* لوحة معلومات سفلية مدمجة لبطاقة الفئة الفرعية (Split Media Card) أعلى شريط السدو 4px */
 html[data-theme="majlis"] .setup-cat-card.has-cover-image > .setup-cat-body {
+  flex: 1 0 auto;
   background: #1E130F;
   border-top: 1px solid rgba(212, 163, 89, 0.28);
   padding-bottom: 13px;
