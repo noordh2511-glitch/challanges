@@ -62,6 +62,7 @@
       this.hunterShotSending = false;
       this.hunterShotSentGameId = "";
       this._timerLoop = null;
+      this._lastRenderedPhase = null;
     }
 
     init() {
@@ -347,6 +348,11 @@
     _render() {
       if (!this.root) return;
       const phase = (this.publicState && this.publicState.phase) || "setup";
+      const renderPhaseKey = this.kicked ? "kicked" : !this.joined ? "join" : phase;
+      const prevRootScrollTop = this.root.scrollTop || 0;
+      const prevWindowScrollY = window.scrollY || window.pageYOffset || 0;
+      const samePhase = this._lastRenderedPhase === renderPhaseKey;
+
       const isNight = this.joined && phase === "night";
       this.root.classList.toggle("is-mafia-night", isNight);
 
@@ -408,6 +414,22 @@
       `;
 
       this._bindRenderedEvents();
+
+      const targetRootScrollTop = samePhase ? prevRootScrollTop : 0;
+      const targetWindowScrollY = samePhase ? prevWindowScrollY : 0;
+      this.root.scrollTop = targetRootScrollTop;
+      if (typeof window.scrollTo === "function") {
+        window.scrollTo(0, targetWindowScrollY);
+      }
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          if (this.root) this.root.scrollTop = targetRootScrollTop;
+          if (typeof window.scrollTo === "function") {
+            window.scrollTo(0, targetWindowScrollY);
+          }
+        });
+      }
+      this._lastRenderedPhase = renderPhaseKey;
     }
 
     _renderRulesGuideHtml() {

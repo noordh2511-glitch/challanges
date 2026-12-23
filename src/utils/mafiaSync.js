@@ -418,6 +418,99 @@
     }
 
     /**
+     * إعادة ربط مستمعي المضيف بغرفة «المافيا» المحفوظة عند استئناف جلسة بعد تحديث الصفحة
+     */
+    async reattachRoom({
+      roomCode,
+      initialPublicState = null,
+      onPlayers = null,
+      onNightActions = null,
+      onDayVotes = null,
+      onMayorReveals = null,
+      onVipCommand = null,
+      onConnectionState = null
+    } = {}) {
+      const cleanRoom = String(roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      if (cleanRoom.length < 4) {
+        return { ok: false, reason: "invalid_code" };
+      }
+      if (!this.isConfigured() || !navigator.onLine) {
+        return { ok: false, reason: "offline" };
+      }
+
+      try {
+        const { sdk, db, uid } = await this._ensureInitialized("host");
+        const roomPath = `mafiaRooms/${cleanRoom}`;
+        const metaSnap = await sdk.dbMod.get(sdk.dbMod.ref(db, `${roomPath}/meta`));
+        const meta = metaSnap && metaSnap.exists() ? metaSnap.val() : null;
+        if (!meta || !meta.ownerUid || meta.ownerUid !== uid) {
+          return { ok: false, reason: "room_unavailable" };
+        }
+
+        this._clearListeners();
+        this._role = "master";
+        this.roomCode = cleanRoom;
+        this._lastPublicSig = "";
+        this._lastIntelSigs.clear();
+        this._lastActivityTouchMs = Date.now();
+        this._approvedUids = new Set();
+        recordOwnedRoom(cleanRoom, uid);
+
+        await this._armMasterPresence(sdk, db, cleanRoom);
+        if (initialPublicState) {
+          await this.publishPublicState(initialPublicState);
+        }
+
+        this._watchServerTimeOffset(sdk, db);
+        this._watchConnected(sdk, db, onConnectionState);
+
+        this._unsubs.push(
+          sdk.dbMod.onValue(sdk.dbMod.ref(db, `${roomPath}/players`), (snap) => {
+            if (typeof onPlayers === "function") onPlayers(snap.val() || {});
+          })
+        );
+
+        this._unsubs.push(
+          sdk.dbMod.onValue(sdk.dbMod.ref(db, `${roomPath}/nightActions`), (snap) => {
+            if (typeof onNightActions === "function") onNightActions(snap.val() || {});
+          })
+        );
+
+        this._unsubs.push(
+          sdk.dbMod.onValue(sdk.dbMod.ref(db, `${roomPath}/dayVotes`), (snap) => {
+            if (typeof onDayVotes === "function") onDayVotes(snap.val() || {});
+          })
+        );
+
+        this._unsubs.push(
+          sdk.dbMod.onValue(sdk.dbMod.ref(db, `${roomPath}/mayorReveals`), (snap) => {
+            if (typeof onMayorReveals === "function") onMayorReveals(snap.val() || {});
+          })
+        );
+
+        this._unsubs.push(
+          sdk.dbMod.onChildAdded(sdk.dbMod.ref(db, `${roomPath}/vipCommands`), (snap) => {
+            const cmdId = snap.key;
+            const cmdVal = snap.val();
+            sdk.dbMod.remove(sdk.dbMod.ref(db, `${roomPath}/vipCommands/${cmdId}`)).catch(() => {});
+            if (cmdVal && typeof onVipCommand === "function") {
+              this._maybeTouchActivity();
+              onVipCommand(cmdVal, cmdId);
+            }
+          })
+        );
+
+        return { ok: true, ...this.getRoomInfo() };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: "error",
+          error: (err && err.message) || "تعذّر إعادة ربط الغرفة"
+        };
+      }
+    }
+
+    /**
      * نشر الحالة العامة فقط مع Shallow Diffing (لا تتضمن أبداً الأدوار السرية أو قرارات الليل)
      */
     async publishPublicState(rawPublicState) {

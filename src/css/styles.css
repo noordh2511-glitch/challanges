@@ -14035,13 +14035,19 @@ body.player-mobile-mode {
 
 .mafia-modal-card {
   width: min(1040px, 96vw);
-  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: min(92dvh, 92vh);
 }
 .mafia-overlay.is-clean-tv-mode .mafia-modal-card {
+  display: flex;
+  flex-direction: column;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   max-width: none;
-  max-height: none;
+  max-height: 100dvh;
+  overflow: hidden;
   border-radius: 0;
   border: none;
 }
@@ -14090,7 +14096,7 @@ body.player-mobile-mode {
 }
 .mafia-lobby-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 330px) 1fr;
+  grid-template-columns: minmax(min(260px, 100%), 330px) 1fr;
   gap: 16px;
 }
 .mafia-qr-panel {
@@ -14179,7 +14185,7 @@ body.player-mobile-mode {
 }
 .mafia-config-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 .mafia-cfg-card {
@@ -14516,7 +14522,11 @@ body.player-mobile-mode {
 .mafia-player-root {
   min-height: 100dvh;
   width: 100%;
+  overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
   padding: 12px;
   box-sizing: border-box;
 }
@@ -37748,4 +37758,97 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-hero-welcome.has-
   overscroll-behavior: auto !important;
   height: auto !important;
   max-height: none !important;
+}
+
+/* =========================================================
+   إصلاح التمرير العمودي للعبة «المافيا» (#mafia-modal و .mafia-player-root)
+   تثبيت الترويسة بالأعلى وحصر التمرير السلس داخل #mafia-body فقط
+   ========================================================= */
+#mafia-modal.mafia-overlay.open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+#mafia-modal.mafia-overlay.is-clean-tv-mode {
+  padding: 0 !important;
+}
+
+#mafia-modal .mafia-modal-card,
+.mafia-overlay > .mafia-modal-card {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  max-height: min(92dvh, 92vh) !important;
+  overscroll-behavior: none !important;
+}
+
+#mafia-modal .bank-modal-header {
+  flex-shrink: 0 !important;
+}
+
+#mafia-body,
+#mafia-modal .mafia-body.bank-modal-scroll-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain !important;
+}
+
+.mafia-overlay.is-clean-tv-mode .mafia-modal-card,
+#mafia-modal.mafia-overlay.is-clean-tv-mode .mafia-modal-card {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+.mafia-player-root,
+#mafia-player-root.mafia-player-root {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+}
+
+.mafia-resume-notice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: start;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+
+.mafia-resume-notice.is-success {
+  background: rgba(6, 78, 59, 0.35);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #d1fae5;
+}
+
+.mafia-resume-notice.is-warning {
+  background: rgba(120, 53, 15, 0.35);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+@media (max-width: 720px) {
+  .mafia-lobby-grid {
+    grid-template-columns: 1fr;
+  }
 }

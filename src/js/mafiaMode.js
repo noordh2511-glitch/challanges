@@ -944,8 +944,15 @@
     constructor() {
       this.modal = null;
       this.body = null;
+      this._initialized = false;
       this.isOpenFlag = false;
+      this._isOpen = false;
       this.cleanTvMode = false;
+      this._lastRenderedPhase = null;
+      this._resolvingNight = false;
+      this._roleRevealAutoTimer = null;
+      this._resumeRoomNotice = null;
+      this._pendingReattachRoomCode = "";
 
       // إعدادات الجلسة
       this.config = {
@@ -1025,9 +1032,11 @@
     }
 
     init() {
+      if (this._initialized) return;
       this.modal = document.getElementById("mafia-modal");
       this.body = document.getElementById("mafia-body");
       if (!this.modal || !this.body) return;
+      this._initialized = true;
 
       const btnClose = document.getElementById("btn-close-mafia");
       const btnOpenTv = document.getElementById("btn-mafia-open-tv");
@@ -1083,6 +1092,11 @@
           config: this.config ? JSON.parse(JSON.stringify(this.config)) : {},
           phase: this.phase,
           gameId: this.gameId || "",
+          roomCode: (this.room && this.room.code) || "",
+          roomMeta: {
+            joinLocked: Boolean(this.room && this.room.joinLocked),
+            vipUid: (this.room && this.room.vipUid) || null
+          },
           roundNumber: Math.max(0, Math.floor(Number(this.roundNumber) || 0)),
           players: Array.isArray(this.players) ? JSON.parse(JSON.stringify(this.players)) : [],
           secretRoles: this._secretRoles ? JSON.parse(JSON.stringify(this._secretRoles)) : {},
@@ -1128,6 +1142,8 @@
         return false;
       }
       this._stopTimer();
+      this._clearRoleRevealAutoTimer();
+      this._resolvingNight = false;
       if (saved.config && typeof saved.config === "object") {
         this.config = { ...this.config, ...saved.config };
       }
@@ -1158,15 +1174,105 @@
       this.dawnSummary = saved.dawnSummary || null;
       this.voteResult = saved.voteResult || null;
       this.gameOverData = null;
+
+      const savedRoomCode = String(saved.roomCode || (saved.room && saved.room.code) || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 6);
+      this._pendingReattachRoomCode = savedRoomCode;
+      if (savedRoomCode) {
+        const playerUrl =
+          window.SeenJeemMafiaSyncUtils && typeof window.SeenJeemMafiaSyncUtils.buildMafiaPlayerUrl === "function"
+            ? window.SeenJeemMafiaSyncUtils.buildMafiaPlayerUrl(savedRoomCode)
+            : "";
+        this.room = {
+          ...this.room,
+          active: false,
+          code: savedRoomCode,
+          playerUrl,
+          connected: false,
+          joinLocked: Boolean(saved.roomMeta && saved.roomMeta.joinLocked),
+          vipUid: (saved.roomMeta && saved.roomMeta.vipUid) || null
+        };
+        this._resumeRoomNotice = {
+          type: "info",
+          text: `🔄 جاري إعادة ربط غرفة المافيا اللاسلكية (${savedRoomCode}) بهواتف اللاعبين...`
+        };
+      } else {
+        this._resumeRoomNotice = {
+          type: "warning",
+          text: "⚠️ تم استئناف الجلسة محلياً بدون غرفة لاسلكية محفوظة — يمكنك التحكم بالمراحل من أزرار المضيف أدناه."
+        };
+      }
+
       if (saved.timer && typeof saved.timer === "object") {
+        const savedStatus = saved.timer.status === "running" ? "paused" : saved.timer.status || "idle";
+        const savedRem = Math.max(0, Math.floor(Number(saved.timer.remainingSeconds) || 0));
+        const savedTotal = Math.max(savedRem, Math.floor(Number(saved.timer.totalSeconds) || 0));
         this.timer = {
-          status: saved.timer.status === "running" ? "paused" : saved.timer.status || "idle",
-          totalSeconds: Number(saved.timer.totalSeconds) || 0,
-          remainingSeconds: Math.max(0, Math.floor(Number(saved.timer.remainingSeconds) || 0)),
+          status: savedStatus === "paused" && savedRem <= 0 ? "finished" : savedStatus,
+          totalSeconds: savedTotal,
+          remainingSeconds: savedRem,
           endAtMs: null
         };
       }
       return true;
+    }
+
+    async _reattachSavedWirelessRoom(roomCode) {
+      const cleanCode = String(roomCode || "").trim().toUpperCase();
+      if (!cleanCode || !this.isOpenFlag) return;
+      const sync = window.SeenJeemMafiaSync;
+      if (!sync || typeof sync.reattachRoom !== "function") {
+        this._resumeRoomNotice = {
+          type: "warning",
+          text: `⚠️ الغرفة السابقة (${cleanCode}) غير متصلة حالياً — يمكنك إكمال إدارة الجلسة يدوياً من أزرار المضيف.`
+        };
+        if (this.isOpenFlag) this._render();
+        return;
+      }
+
+      const res = await sync.reattachRoom({
+        roomCode: cleanCode,
+        initialPublicState: this.buildSanitizedPublicState(),
+        onPlayers: (map) => this._onPlayersChanged(map),
+        onNightActions: (actions) => this._onNightActionsChanged(actions),
+        onDayVotes: (votes) => this._onDayVotesChanged(votes),
+        onMayorReveals: (reveals) => this._onMayorRevealsChanged(reveals),
+        onVipCommand: (cmd) => this._onVipCommand(cmd),
+        onConnectionState: (isConn) => {
+          this.room.connected = isConn;
+          if (this.isOpenFlag) this._render();
+        }
+      });
+
+      if (!this.isOpenFlag) return;
+
+      if (res && res.ok) {
+        this.room.active = true;
+        this.room.code = res.roomCode || cleanCode;
+        this.room.playerUrl = res.playerUrl || this.room.playerUrl;
+        this.room.connected = Boolean(res.connected !== false);
+        this._pendingReattachRoomCode = "";
+        this._resumeRoomNotice = {
+          type: "success",
+          text: `🟢 تمت إعادة ربط غرفة المافيا (${this.room.code}) بنجاح — هواتف اللاعبين متزامنة.`
+        };
+        this._toast(`🟢 تمت إعادة ربط غرفة المافيا (${this.room.code})`, "success");
+        this._render();
+        this._syncDisplayAndFirebase();
+      } else {
+        this.room.active = false;
+        this.room.connected = false;
+        this._pendingReattachRoomCode = "";
+        this._resumeRoomNotice = {
+          type: "warning",
+          text: `⚠️ تعذّر إعادة ربط الغرفة السابقة (${cleanCode}) — قد تكون انتهت أو لا يوجد اتصال. يمكنك المتابعة من أزرار المضيف أو بدء جولة جديدة.`
+        };
+        this._toast(`⚠️ تعذّر إعادة ربط الغرفة (${cleanCode})`, "warning");
+        this._render();
+      }
     }
 
     isOpen() {
@@ -1177,6 +1283,8 @@
       if (!this.modal) this.init();
       if (!this.modal) return;
       this.isOpenFlag = true;
+      this._isOpen = true;
+      this._lastRenderedPhase = null;
       this.modal.classList.add("open");
       this.modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
@@ -1188,6 +1296,9 @@
       this._syncDisplayAndFirebase();
       if (resumed) {
         this._toast("▶️ تمت متابعة لعبة «المافيا» من حيث توقفت!", "success");
+        if (this._pendingReattachRoomCode) {
+          this._reattachSavedWirelessRoom(this._pendingReattachRoomCode);
+        }
       }
     }
 
@@ -1195,8 +1306,14 @@
       this._clearPersistedSession();
       if (!this.modal) return;
       this._stopTimer();
+      this._clearRoleRevealAutoTimer();
+      this._resolvingNight = false;
+      this._lastRenderedPhase = null;
+      this._resumeRoomNotice = null;
+      this._pendingReattachRoomCode = "";
       this.setCleanTvMode(false);
       this.isOpenFlag = false;
+      this._isOpen = false;
       this.modal.classList.remove("open");
       this.modal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
@@ -1221,6 +1338,7 @@
     }
 
     _playSfx(name) {
+      if (!this.isOpenFlag) return;
       const a = window.SeenJeemAudio;
       if (a) {
         if (name === "night" && typeof a.playMafiaNight === "function") a.playMafiaNight();
@@ -1301,7 +1419,7 @@
           onVipCommand: (cmd) => this._onVipCommand(cmd),
           onConnectionState: (isConn) => {
             this.room.connected = isConn;
-            this._render();
+            if (this.isOpenFlag) this._render();
           }
         });
         this.room.active = true;
@@ -1325,6 +1443,7 @@
 
     async closeWirelessRoom() {
       this._stopTimer();
+      this._clearRoleRevealAutoTimer();
       if (window.SeenJeemMafiaSync) {
         await window.SeenJeemMafiaSync.closeRoom();
       }
@@ -1344,7 +1463,18 @@
       this._syncDisplayAndFirebase();
     }
 
+    _clearRoleRevealAutoTimer() {
+      if (this._roleRevealAutoTimer) {
+        clearTimeout(this._roleRevealAutoTimer);
+        this._roleRevealAutoTimer = null;
+      }
+    }
+
     _resetMatchMemory() {
+      this._clearRoleRevealAutoTimer();
+      this._resolvingNight = false;
+      this._resumeRoomNotice = null;
+      this._pendingReattachRoomCode = "";
       this.gameId = "";
       this.roundNumber = 0;
       this.players = [];
@@ -1377,13 +1507,14 @@
         Object.keys(cleanMap).forEach((uid) => window.SeenJeemMafiaSync.approvePlayerUid(uid));
       }
       this._reconcileVipUid();
-      if (this.phase === "setup") {
+      if (this.isOpenFlag && this.phase === "setup") {
         this._render();
         this._syncDisplayAndFirebase();
       }
     }
 
     _onNightActionsChanged(actionsMap) {
+      if (!this.isOpenFlag) return;
       const clean = actionsMap && typeof actionsMap === "object" ? actionsMap : {};
       this._nightActions = clean;
 
@@ -1399,11 +1530,16 @@
         this._render();
         this._syncDisplayAndFirebase();
         if (this.players.length > 0 && this._readyUids.size >= this.players.length) {
-          setTimeout(() => {
-            if (this.phase === "role_reveal" && this._readyUids.size >= this.players.length) {
-              this.startNightPhase(1);
-            }
-          }, 900);
+          if (!this._roleRevealAutoTimer) {
+            this._roleRevealAutoTimer = setTimeout(() => {
+              this._roleRevealAutoTimer = null;
+              if (this.isOpenFlag && this.phase === "role_reveal" && this._readyUids.size >= this.players.length) {
+                this.startNightPhase(1);
+              }
+            }, 900);
+          }
+        } else {
+          this._clearRoleRevealAutoTimer();
         }
         return;
       }
@@ -1463,6 +1599,7 @@
     }
 
     _onDayVotesChanged(votesMap) {
+      if (!this.isOpenFlag) return;
       const clean = votesMap && typeof votesMap === "object" ? votesMap : {};
       const prevVotedCount = this.phase === "day_voting" ? this._getVotedAliveUids().length : 0;
       this._dayVotes = clean;
@@ -1482,6 +1619,7 @@
     }
 
     _onMayorRevealsChanged(revealsMap) {
+      if (!this.isOpenFlag) return;
       const clean = revealsMap && typeof revealsMap === "object" ? revealsMap : {};
       Object.keys(clean).forEach((uid) => {
         const entry = clean[uid];
@@ -1694,6 +1832,7 @@
     }
 
     _onVipCommand(cmd) {
+      if (!this.isOpenFlag) return;
       if (!cmd || !this.config.vipEnabled || cmd.uid !== this.room.vipUid) return;
       const type = cmd.type;
       const p = cmd.payload || {};
@@ -1813,6 +1952,8 @@
 
     async startNightPhase(nextRoundNum) {
       this._stopTimer();
+      this._clearRoleRevealAutoTimer();
+      this._resolvingNight = false;
       this.roundNumber = Math.max(1, Number(nextRoundNum) || this.roundNumber + 1);
       this.phase = "night";
       this._nightActions = {};
@@ -1855,257 +1996,262 @@
     }
 
     async resolveNightPhase() {
-      if (this.phase !== "night") return;
-      this._stopTimer();
-      this._statsCounters.nightsPlayed += 1;
+      if (this.phase !== "night" || this._resolvingNight) return;
+      this._resolvingNight = true;
+      try {
+        this._stopTimer();
+        this._statsCounters.nightsPlayed += 1;
 
-      const res = resolveNightActions({
-        players: this.players,
-        roleMap: this._secretRoles,
-        nightActions: this._nightActions,
-        roundNumber: this.roundNumber,
-        lastProtectedUid: this._lastProtectedUid,
-        lastGuardedUid: this._lastGuardedUid,
-        noConsecutiveProtect: this.config.noConsecutiveProtect
-      });
-
-      this._lastProtectedUid = res.nextLastProtectedUid;
-      this._lastGuardedUid = res.nextLastGuardedUid;
-      this._silencedUid = res.silencedUid || null;
-
-      // تحديث بيانات الطبيب السرية (lastProtectedUid)
-      if (res.doctorUid) {
-        const docIntel = {
-          ...(this._privateIntel[res.doctorUid] || {}),
-          lastProtectedUid: this.config.noConsecutiveProtect ? res.nextLastProtectedUid : null
-        };
-        this._privateIntel[res.doctorUid] = docIntel;
-        if (this.room.active && window.SeenJeemMafiaSync) {
-          window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.doctorUid, docIntel).catch(() => {});
-        }
-      }
-
-      // تحديث بيانات الحارس السرية (lastGuardedUid)
-      if (res.bodyguardUid) {
-        const bgIntel = {
-          ...(this._privateIntel[res.bodyguardUid] || {}),
-          lastGuardedUid: this.config.noConsecutiveProtect ? res.nextLastGuardedUid : null
-        };
-        this._privateIntel[res.bodyguardUid] = bgIntel;
-        if (this.room.active && window.SeenJeemMafiaSync) {
-          window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.bodyguardUid, bgIntel).catch(() => {});
-        }
-      }
-
-      // إرسال نتيجة فحص المحقق سراً إلى هاتفه فقط مع بزوغ الفجر
-      if (res.detectiveUid && res.investigationResult) {
-        this._statsCounters.detectiveChecks += 1;
-        if (res.investigationResult.isMafia) this._statsCounters.detectiveHits += 1;
-
-        const prevDet = this._privateIntel[res.detectiveUid] || { investigations: [] };
-        const invList = Array.isArray(prevDet.investigations) ? prevDet.investigations.slice() : [];
-        invList.push(res.investigationResult);
-        const nextDet = { ...prevDet, investigations: invList };
-        this._privateIntel[res.detectiveUid] = nextDet;
-        if (this.room.active && window.SeenJeemMafiaSync) {
-          window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.detectiveUid, nextDet).catch(() => {});
-        }
-
-        const detPlayer = this.players.find((p) => p.uid === res.detectiveUid);
-        const frameNote = res.investigationResult.wasFramed ? " (بسبب تزييف المزوّر!)" : "";
-        this._sessionTimeline.push({
+        const res = resolveNightActions({
+          players: this.players,
+          roleMap: this._secretRoles,
+          nightActions: this._nightActions,
           roundNumber: this.roundNumber,
-          icon: "🔍",
-          text: `الليلة ${this.roundNumber}: فحص المحقق (${detPlayer ? detPlayer.name : "المحقق"}) اللاعب «${res.investigationResult.targetName}» وظهر له أنه ${res.investigationResult.isMafia ? "من المافيا!" : "بريء"}${frameNote}`
-        });
-      }
-
-      // إرسال تقرير المراقب (Lookout) سراً إلى هاتفه عند الفجر
-      if (res.lookoutUid && res.lookoutResult) {
-        const prevLook = this._privateIntel[res.lookoutUid] || { lookoutReports: [] };
-        const repList = Array.isArray(prevLook.lookoutReports) ? prevLook.lookoutReports.slice() : [];
-        repList.push(res.lookoutResult);
-        const nextLook = { ...prevLook, lookoutReports: repList };
-        this._privateIntel[res.lookoutUid] = nextLook;
-        if (this.room.active && window.SeenJeemMafiaSync) {
-          window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.lookoutUid, nextLook).catch(() => {});
-        }
-
-        const lookPlayer = this.players.find((p) => p.uid === res.lookoutUid);
-        const visTxt = res.lookoutResult.visitors.length > 0 ? res.lookoutResult.visitors.join("، ") : "لا أحد";
-        this._sessionTimeline.push({
-          roundNumber: this.roundNumber,
-          icon: "👁️",
-          text: `الليلة ${this.roundNumber}: راقب المراقب (${lookPlayer ? lookPlayer.name : "المراقب"}) اللاعب «${res.lookoutResult.targetName}» ورصد الزوّار: ${visTxt}`
-        });
-      }
-
-      // تسجيل نشاط الكاتم والمزوّر في الخط الزمني السري (يُكشف نهاية اللعبة فقط)
-      let silencedInfo = null;
-      if (res.silencedUid) {
-        const sp = this.players.find((p) => p.uid === res.silencedUid);
-        if (sp) {
-          silencedInfo = { uid: sp.uid, name: sp.name };
-          this._sessionTimeline.push({
-            roundNumber: this.roundNumber,
-            icon: "🤐",
-            text: `الليلة ${this.roundNumber}: كمّم الكاتم اللاعب «${sp.name}» طوال النهار التالي!`
-          });
-        }
-      }
-      if (res.framedUid) {
-        const fp = this.players.find((p) => p.uid === res.framedUid);
-        if (fp) {
-          this._sessionTimeline.push({
-            roundNumber: this.roundNumber,
-            icon: "🎭",
-            text: `الليلة ${this.roundNumber}: ورّط المزوّر اللاعب «${fp.name}» لإظهاره كمافيا أمام المحقق`
-          });
-        }
-      }
-
-      // تطبيق كافة الإقصاءات الليلية (المافيا + القاتل المتسلسل + تضحية الحارس)
-      const eliminatedInfos = [];
-      let triggeredHunter = null;
-
-      if (res.doctorSavedAny) {
-        this._statsCounters.doctorSaves += 1;
-        const savedTargetUid =
-          res.doctorTargetUid === res.mafiaTargetUid
-            ? res.mafiaTargetUid
-            : res.doctorTargetUid === res.serialKillerTargetUid
-              ? res.serialKillerTargetUid
-              : res.doctorTargetUid;
-        const savedP = this.players.find((p) => p.uid === savedTargetUid);
-        const docP = this.players.find((p) => p.uid === res.doctorUid);
-        this._sessionTimeline.push({
-          roundNumber: this.roundNumber,
-          icon: "🩺",
-          text: `الليلة ${this.roundNumber}: أنقذ الطبيب (${docP ? docP.name : "الطبيب"}) اللاعب «${savedP ? savedP.name : ""}» من الإقصاء الليلي!`
-        });
-      }
-
-      (res.eliminatedList || []).forEach(({ uid, cause }) => {
-        const victim = this.players.find((p) => p.uid === uid && p.alive);
-        if (!victim) return;
-        victim.alive = false;
-        victim.eliminatedAtRound = this.roundNumber;
-        victim.eliminatedBy = cause;
-        const roleId = this._secretRoles[victim.uid] || "citizen";
-        const roleMeta = getRoleMeta(roleId);
-        if (cause === "bodyguard_sacrifice" || this.config.revealRoleOnDeath) {
-          victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
-        }
-        eliminatedInfos.push({
-          uid: victim.uid,
-          name: victim.name,
-          cause,
-          revealedRole: victim.revealedRole
+          lastProtectedUid: this._lastProtectedUid,
+          lastGuardedUid: this._lastGuardedUid,
+          noConsecutiveProtect: this.config.noConsecutiveProtect
         });
 
-        if (cause === "bodyguard_sacrifice") {
-          const protectedP = this.players.find((p) => p.uid === res.bodyguardTargetUid);
+        this._lastProtectedUid = res.nextLastProtectedUid;
+        this._lastGuardedUid = res.nextLastGuardedUid;
+        this._silencedUid = res.silencedUid || null;
+
+        // تحديث بيانات الطبيب السرية (lastProtectedUid)
+        if (res.doctorUid) {
+          const docIntel = {
+            ...(this._privateIntel[res.doctorUid] || {}),
+            lastProtectedUid: this.config.noConsecutiveProtect ? res.nextLastProtectedUid : null
+          };
+          this._privateIntel[res.doctorUid] = docIntel;
+          if (this.room.active && window.SeenJeemMafiaSync) {
+            window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.doctorUid, docIntel).catch(() => {});
+          }
+        }
+
+        // تحديث بيانات الحارس السرية (lastGuardedUid)
+        if (res.bodyguardUid) {
+          const bgIntel = {
+            ...(this._privateIntel[res.bodyguardUid] || {}),
+            lastGuardedUid: this.config.noConsecutiveProtect ? res.nextLastGuardedUid : null
+          };
+          this._privateIntel[res.bodyguardUid] = bgIntel;
+          if (this.room.active && window.SeenJeemMafiaSync) {
+            window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.bodyguardUid, bgIntel).catch(() => {});
+          }
+        }
+
+        // إرسال نتيجة فحص المحقق سراً إلى هاتفه فقط مع بزوغ الفجر
+        if (res.detectiveUid && res.investigationResult) {
+          this._statsCounters.detectiveChecks += 1;
+          if (res.investigationResult.isMafia) this._statsCounters.detectiveHits += 1;
+
+          const prevDet = this._privateIntel[res.detectiveUid] || { investigations: [] };
+          const invList = Array.isArray(prevDet.investigations) ? prevDet.investigations.slice() : [];
+          invList.push(res.investigationResult);
+          const nextDet = { ...prevDet, investigations: invList };
+          this._privateIntel[res.detectiveUid] = nextDet;
+          if (this.room.active && window.SeenJeemMafiaSync) {
+            window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.detectiveUid, nextDet).catch(() => {});
+          }
+
+          const detPlayer = this.players.find((p) => p.uid === res.detectiveUid);
+          const frameNote = res.investigationResult.wasFramed ? " (بسبب تزييف المزوّر!)" : "";
           this._sessionTimeline.push({
             roundNumber: this.roundNumber,
-            icon: "🛡️",
-            text: `الليلة ${this.roundNumber}: اعترض الحارس «${victim.name}» الهجوم على «${protectedP ? protectedP.name : "أحد المواطنين"}» وأُقصي بدلاً عنه!`
+            icon: "🔍",
+            text: `الليلة ${this.roundNumber}: فحص المحقق (${detPlayer ? detPlayer.name : "المحقق"}) اللاعب «${res.investigationResult.targetName}» وظهر له أنه ${res.investigationResult.isMafia ? "من المافيا!" : "بريء"}${frameNote}`
           });
-        } else if (cause === "serial_killer") {
+        }
+
+        // إرسال تقرير المراقب (Lookout) سراً إلى هاتفه عند الفجر
+        if (res.lookoutUid && res.lookoutResult) {
+          const prevLook = this._privateIntel[res.lookoutUid] || { lookoutReports: [] };
+          const repList = Array.isArray(prevLook.lookoutReports) ? prevLook.lookoutReports.slice() : [];
+          repList.push(res.lookoutResult);
+          const nextLook = { ...prevLook, lookoutReports: repList };
+          this._privateIntel[res.lookoutUid] = nextLook;
+          if (this.room.active && window.SeenJeemMafiaSync) {
+            window.SeenJeemMafiaSync.publishPrivateIntelForUid(res.lookoutUid, nextLook).catch(() => {});
+          }
+
+          const lookPlayer = this.players.find((p) => p.uid === res.lookoutUid);
+          const visTxt = res.lookoutResult.visitors.length > 0 ? res.lookoutResult.visitors.join("، ") : "لا أحد";
           this._sessionTimeline.push({
             roundNumber: this.roundNumber,
-            icon: "🔪",
-            text: `الليلة ${this.roundNumber}: أقصى القاتل المتسلسل اللاعب «${victim.name}» (${roleMeta.label})`
+            icon: "👁️",
+            text: `الليلة ${this.roundNumber}: راقب المراقب (${lookPlayer ? lookPlayer.name : "المراقب"}) اللاعب «${res.lookoutResult.targetName}» ورصد الزوّار: ${visTxt}`
           });
+        }
+
+        // تسجيل نشاط الكاتم والمزوّر في الخط الزمني السري (يُكشف نهاية اللعبة فقط)
+        let silencedInfo = null;
+        if (res.silencedUid) {
+          const sp = this.players.find((p) => p.uid === res.silencedUid);
+          if (sp) {
+            silencedInfo = { uid: sp.uid, name: sp.name };
+            this._sessionTimeline.push({
+              roundNumber: this.roundNumber,
+              icon: "🤐",
+              text: `الليلة ${this.roundNumber}: كمّم الكاتم اللاعب «${sp.name}» طوال النهار التالي!`
+            });
+          }
+        }
+        if (res.framedUid) {
+          const fp = this.players.find((p) => p.uid === res.framedUid);
+          if (fp) {
+            this._sessionTimeline.push({
+              roundNumber: this.roundNumber,
+              icon: "🎭",
+              text: `الليلة ${this.roundNumber}: ورّط المزوّر اللاعب «${fp.name}» لإظهاره كمافيا أمام المحقق`
+            });
+          }
+        }
+
+        // تطبيق كافة الإقصاءات الليلية (المافيا + القاتل المتسلسل + تضحية الحارس)
+        const eliminatedInfos = [];
+        let triggeredHunter = null;
+
+        if (res.doctorSavedAny) {
+          this._statsCounters.doctorSaves += 1;
+          const savedTargetUid =
+            res.doctorTargetUid === res.mafiaTargetUid
+              ? res.mafiaTargetUid
+              : res.doctorTargetUid === res.serialKillerTargetUid
+                ? res.serialKillerTargetUid
+                : res.doctorTargetUid;
+          const savedP = this.players.find((p) => p.uid === savedTargetUid);
+          const docP = this.players.find((p) => p.uid === res.doctorUid);
+          this._sessionTimeline.push({
+            roundNumber: this.roundNumber,
+            icon: "🩺",
+            text: `الليلة ${this.roundNumber}: أنقذ الطبيب (${docP ? docP.name : "الطبيب"}) اللاعب «${savedP ? savedP.name : ""}» من الإقصاء الليلي!`
+          });
+        }
+
+        (res.eliminatedList || []).forEach(({ uid, cause }) => {
+          const victim = this.players.find((p) => p.uid === uid && p.alive);
+          if (!victim) return;
+          victim.alive = false;
+          victim.eliminatedAtRound = this.roundNumber;
+          victim.eliminatedBy = cause;
+          const roleId = this._secretRoles[victim.uid] || "citizen";
+          const roleMeta = getRoleMeta(roleId);
+          if (cause === "bodyguard_sacrifice" || this.config.revealRoleOnDeath) {
+            victim.revealedRole = { role: roleMeta.id, label: roleMeta.label, icon: roleMeta.icon };
+          }
+          eliminatedInfos.push({
+            uid: victim.uid,
+            name: victim.name,
+            cause,
+            revealedRole: victim.revealedRole
+          });
+
+          if (cause === "bodyguard_sacrifice") {
+            const protectedP = this.players.find((p) => p.uid === res.bodyguardTargetUid);
+            this._sessionTimeline.push({
+              roundNumber: this.roundNumber,
+              icon: "🛡️",
+              text: `الليلة ${this.roundNumber}: اعترض الحارس «${victim.name}» الهجوم على «${protectedP ? protectedP.name : "أحد المواطنين"}» وأُقصي بدلاً عنه!`
+            });
+          } else if (cause === "serial_killer") {
+            this._sessionTimeline.push({
+              roundNumber: this.roundNumber,
+              icon: "🔪",
+              text: `الليلة ${this.roundNumber}: أقصى القاتل المتسلسل اللاعب «${victim.name}» (${roleMeta.label})`
+            });
+          } else {
+            this._sessionTimeline.push({
+              roundNumber: this.roundNumber,
+              icon: "💀",
+              text: `الليلة ${this.roundNumber}: أقصت المافيا اللاعب «${victim.name}» (${roleMeta.label})`
+            });
+          }
+
+          if (roleId === "hunter" && !this._hunterTriggeredUids.has(victim.uid)) {
+            triggeredHunter = victim;
+          }
+        });
+
+        // اختيار سيناريو الفجر المناسب للحدث دون تكرار متتالي
+        const dawnEventType = res.saved
+          ? "saved"
+          : res.bodyguardSacrificed
+            ? "bodyguard"
+            : eliminatedInfos.length > 0
+              ? "eliminated"
+              : "quiet";
+        this.currentScenario = pickNarratorScenario("dawn", {
+          eventType: dawnEventType,
+          lastScenarioIds: this._lastScenarioIds
+        });
+
+        let dawnHeadline = "☀️ أشرقت الشمس بسلام — لم يُقصَ أحد هذه الليلة!";
+        let dawnSub = "عمّ الهدوء شوارع المدينة هذه الليلة.";
+        const primaryElim = eliminatedInfos[0] || null;
+
+        if (res.saved) {
+          dawnHeadline = "☀️ أشرقت الشمس — نجت المدينة! لم يُقصَ أحد هذه الليلة";
+          dawnSub = "بفضل يقظة الطبيب، باءت محاولة الإقصاء بالفشل دون خسائر!";
+          this._playSfx("dawn");
+        } else if (eliminatedInfos.length >= 2) {
+          const names = eliminatedInfos.map((e) => e.name).join(" و");
+          dawnHeadline = `💀 فجر دموي في المدينة — تم إقصاء ${names}!`;
+          dawnSub = eliminatedInfos
+            .map((e) =>
+              e.revealedRole
+                ? `${e.name}: ${e.revealedRole.icon} ${e.revealedRole.label}`
+                : `${e.name}: (دوره مخفي)`
+            )
+            .join(" • ");
+          this._playSfx("elim");
+        } else if (res.bodyguardSacrificed && primaryElim) {
+          dawnHeadline =
+            res.dawnMessage || `🛡️ اعترض الحارس الهجوم وأنقذ أحد المواطنين، فتم إقصاء ${primaryElim.name} بدلاً عنه!`;
+          dawnSub = `ضحّى الحارس (${primaryElim.name}) بنفسه لحماية أحد المواطنين — تحوّل الآن إلى وضع المتفرج.`;
+          this._playSfx("elim");
+        } else if (primaryElim) {
+          dawnHeadline = `💀 أشرقت الشمس على خبر صادم — تم إقصاء ${primaryElim.name}`;
+          dawnSub = primaryElim.revealedRole
+            ? `كان دوره الحقيقي: ${primaryElim.revealedRole.icon} ${primaryElim.revealedRole.label}`
+            : "تم إخفاء دوره حسب قواعد الجلسة — تحوّل الآن إلى وضع المتفرج.";
+          this._playSfx("elim");
         } else {
-          this._sessionTimeline.push({
-            roundNumber: this.roundNumber,
-            icon: "💀",
-            text: `الليلة ${this.roundNumber}: أقصت المافيا اللاعب «${victim.name}» (${roleMeta.label})`
-          });
+          this._playSfx("dawn");
         }
 
-        if (roleId === "hunter" && !this._hunterTriggeredUids.has(victim.uid)) {
-          triggeredHunter = victim;
+        this.dawnSummary = {
+          roundNumber: this.roundNumber,
+          saved: res.saved,
+          bodyguardSacrificed: Boolean(res.bodyguardSacrificed),
+          eliminated: primaryElim,
+          eliminatedList: eliminatedInfos,
+          silenced: silencedInfo,
+          hunterShot: null,
+          scenario: this.currentScenario,
+          headline: dawnHeadline,
+          subtitle: dawnSub
+        };
+
+        // إذا كان الصياد بين المُقصَين وبقي لاعب حي واحد على الأقل، نفتح شاشة رصاصته لمدة 15 ثانية قبل حسم الفوز
+        const remainingAliveCount = this.players.filter((p) => p.alive).length;
+        if (triggeredHunter && remainingAliveCount > 0) {
+          this._startHunterRevengePhase(triggeredHunter, "night");
+          return;
         }
-      });
 
-      // اختيار سيناريو الفجر المناسب للحدث دون تكرار متتالي
-      const dawnEventType = res.saved
-        ? "saved"
-        : res.bodyguardSacrificed
-          ? "bodyguard"
-          : eliminatedInfos.length > 0
-            ? "eliminated"
-            : "quiet";
-      this.currentScenario = pickNarratorScenario("dawn", {
-        eventType: dawnEventType,
-        lastScenarioIds: this._lastScenarioIds
-      });
+        // فحص شروط الفوز فوراً قبل الانتقال للنهار
+        const win = evaluateWinCondition(this.players, this._secretRoles);
+        if (win) {
+          this._enterGameOver(win, dawnHeadline);
+          return;
+        }
 
-      let dawnHeadline = "☀️ أشرقت الشمس بسلام — لم يُقصَ أحد هذه الليلة!";
-      let dawnSub = "عمّ الهدوء شوارع المدينة هذه الليلة.";
-      const primaryElim = eliminatedInfos[0] || null;
-
-      if (res.saved) {
-        dawnHeadline = "☀️ أشرقت الشمس — نجت المدينة! لم يُقصَ أحد هذه الليلة";
-        dawnSub = "بفضل يقظة الطبيب، باءت محاولة الإقصاء بالفشل دون خسائر!";
-        this._playSfx("dawn");
-      } else if (eliminatedInfos.length >= 2) {
-        const names = eliminatedInfos.map((e) => e.name).join(" و");
-        dawnHeadline = `💀 فجر دموي في المدينة — تم إقصاء ${names}!`;
-        dawnSub = eliminatedInfos
-          .map((e) =>
-            e.revealedRole
-              ? `${e.name}: ${e.revealedRole.icon} ${e.revealedRole.label}`
-              : `${e.name}: (دوره مخفي)`
-          )
-          .join(" • ");
-        this._playSfx("elim");
-      } else if (res.bodyguardSacrificed && primaryElim) {
-        dawnHeadline =
-          res.dawnMessage || `🛡️ اعترض الحارس الهجوم وأنقذ أحد المواطنين، فتم إقصاء ${primaryElim.name} بدلاً عنه!`;
-        dawnSub = `ضحّى الحارس (${primaryElim.name}) بنفسه لحماية أحد المواطنين — تحوّل الآن إلى وضع المتفرج.`;
-        this._playSfx("elim");
-      } else if (primaryElim) {
-        dawnHeadline = `💀 أشرقت الشمس على خبر صادم — تم إقصاء ${primaryElim.name}`;
-        dawnSub = primaryElim.revealedRole
-          ? `كان دوره الحقيقي: ${primaryElim.revealedRole.icon} ${primaryElim.revealedRole.label}`
-          : "تم إخفاء دوره حسب قواعد الجلسة — تحوّل الآن إلى وضع المتفرج.";
-        this._playSfx("elim");
-      } else {
-        this._playSfx("dawn");
+        this.phase = "dawn_report";
+        this._render();
+        this._syncDisplayAndFirebase();
+      } finally {
+        this._resolvingNight = false;
       }
-
-      this.dawnSummary = {
-        roundNumber: this.roundNumber,
-        saved: res.saved,
-        bodyguardSacrificed: Boolean(res.bodyguardSacrificed),
-        eliminated: primaryElim,
-        eliminatedList: eliminatedInfos,
-        silenced: silencedInfo,
-        hunterShot: null,
-        scenario: this.currentScenario,
-        headline: dawnHeadline,
-        subtitle: dawnSub
-      };
-
-      // إذا كان الصياد بين المُقصَين وبقي لاعب حي واحد على الأقل، نفتح شاشة رصاصته لمدة 15 ثانية قبل حسم الفوز
-      const remainingAliveCount = this.players.filter((p) => p.alive).length;
-      if (triggeredHunter && remainingAliveCount > 0) {
-        this._startHunterRevengePhase(triggeredHunter, "night");
-        return;
-      }
-
-      // فحص شروط الفوز فوراً قبل الانتقال للنهار
-      const win = evaluateWinCondition(this.players, this._secretRoles);
-      if (win) {
-        this._enterGameOver(win, dawnHeadline);
-        return;
-      }
-
-      this.phase = "dawn_report";
-      this._render();
-      this._syncDisplayAndFirebase();
     }
 
     startDiscussionPhase() {
@@ -2351,39 +2497,52 @@
       this._lastTickSecond = null;
     }
 
-    _startTimer(seconds, onExpire) {
+    _startTimer(seconds, onExpire, totalSecondsOverride = null) {
       this._stopTimer();
-      const total = Math.max(5, Math.floor(Number(seconds) || 45));
+      const dur = Math.max(1, Math.floor(Number(seconds) || 45));
+      const total =
+        Number.isFinite(Number(totalSecondsOverride)) && Number(totalSecondsOverride) >= dur
+          ? Math.floor(Number(totalSecondsOverride))
+          : dur;
       const sync = window.SeenJeemMafiaSync;
       const nowServer = sync && typeof sync.getServerNowMs === "function" ? sync.getServerNowMs() : Date.now();
-      const endAtMs = nowServer + total * 1000;
+      const endAtMs = nowServer + dur * 1000;
 
       this.timer = {
         status: "running",
         totalSeconds: total,
-        remainingSeconds: total,
+        remainingSeconds: dur,
         endAtMs
       };
 
+      let lastRem = dur;
+
       this._timerInterval = setInterval(() => {
+        if (!this.isOpenFlag) {
+          this._stopTimer();
+          return;
+        }
         const curServer = sync && typeof sync.getServerNowMs === "function" ? sync.getServerNowMs() : Date.now();
         const rem = Math.max(0, Math.ceil((endAtMs - curServer) / 1000));
         this.timer.remainingSeconds = rem;
 
-        const el = document.getElementById("mafia-live-timer");
-        if (el) {
-          el.textContent = formatTime(rem);
-          el.classList.toggle("danger", rem <= 10 && rem > 0);
-        }
+        if (rem !== lastRem) {
+          lastRem = rem;
+          const el = document.getElementById("mafia-live-timer");
+          if (el) {
+            el.textContent = formatTime(rem);
+            el.classList.toggle("danger", rem <= 10 && rem > 0);
+          }
 
-        if (this.phase === "day_discussion" && rem > 0 && rem <= 10 && rem !== this._lastTickSecond) {
-          this._lastTickSecond = rem;
-          this._playSfx("tick");
-        }
+          if (this.phase === "day_discussion" && rem > 0 && rem <= 10 && rem !== this._lastTickSecond) {
+            this._lastTickSecond = rem;
+            this._playSfx("tick");
+          }
 
-        // بث المؤقت محلياً لشاشة التلفزيون دون أي كتابة إلى Firebase
-        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
-          window.SeenJeemHostBridge.broadcastTV();
+          // بث المؤقت محلياً لشاشة التلفزيون عند تغيّر الثواني المتبقية فقط
+          if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.broadcastTV === "function") {
+            window.SeenJeemHostBridge.broadcastTV();
+          }
         }
 
         if (rem <= 0) {
@@ -2392,6 +2551,40 @@
           if (typeof onExpire === "function") onExpire();
         }
       }, 300);
+    }
+
+    resumePausedTimer() {
+      if (!this.timer || this.timer.status !== "paused") return;
+      const rem = Math.max(0, Math.floor(Number(this.timer.remainingSeconds) || 0));
+      if (rem <= 0) {
+        this.timer.status = "finished";
+        this._render();
+        this._syncDisplayAndFirebase();
+        return;
+      }
+
+      let onExpire = null;
+      if (this.phase === "night") {
+        onExpire = () => {
+          if (this.phase === "night") this.resolveNightPhase();
+        };
+      } else if (this.phase === "hunter_revenge") {
+        onExpire = () => {
+          if (this.phase === "hunter_revenge") this.resolveHunterRevenge(null);
+        };
+      } else if (this.phase === "day_discussion") {
+        onExpire = () => {
+          if (this.phase === "day_discussion") this.startVotingPhase();
+        };
+      } else if (this.phase === "day_voting") {
+        onExpire = () => {
+          if (this.phase === "day_voting") this.resolveDayVotingPhase();
+        };
+      }
+
+      this._startTimer(rem, onExpire, this.timer.totalSeconds);
+      this._render();
+      this._syncDisplayAndFirebase();
     }
 
     /* =========================================================
@@ -2813,6 +3006,13 @@
             window.SeenJeemHostBridge.openMafiaResultCard(this.gameOverData);
           }
           break;
+        case "resume-timer":
+          this.resumePausedTimer();
+          break;
+        case "dismiss-resume-notice":
+          this._resumeRoomNotice = null;
+          this._render();
+          break;
         case "exit-home":
           this.close();
           break;
@@ -2839,7 +3039,10 @@
     }
 
     _render() {
-      if (!this.body) return;
+      if (!this.body || !this.isOpenFlag) return;
+      const prevScrollTop = this.body.scrollTop || 0;
+      const samePhase = this._lastRenderedPhase === this.phase;
+
       if (this.phase === "setup") this.body.innerHTML = this._renderSetupHtml();
       else if (this.phase === "role_reveal") this.body.innerHTML = this._renderRoleRevealHtml();
       else if (this.phase === "night") this.body.innerHTML = this._renderNightHtml();
@@ -2849,6 +3052,15 @@
       else if (this.phase === "day_voting") this.body.innerHTML = this._renderVotingHtml();
       else if (this.phase === "vote_result") this.body.innerHTML = this._renderVoteResultHtml();
       else if (this.phase === "game_over") this.body.innerHTML = this._renderGameOverHtml();
+
+      const targetScrollTop = samePhase ? prevScrollTop : 0;
+      this.body.scrollTop = targetScrollTop;
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          if (this.body) this.body.scrollTop = targetScrollTop;
+        });
+      }
+      this._lastRenderedPhase = this.phase;
 
       if (window.TaaleelahTvSync && typeof window.TaaleelahTvSync._updateCastTriggerButtons === "function") {
         window.TaaleelahTvSync._updateCastTriggerButtons();
@@ -2860,6 +3072,31 @@
           this._persistSession();
         }
       }
+    }
+
+    _renderResumeNoticeHtml() {
+      if (!this._resumeRoomNotice || !this._resumeRoomNotice.text) return "";
+      const typeClass =
+        this._resumeRoomNotice.type === "success"
+          ? " is-success"
+          : this._resumeRoomNotice.type === "warning"
+            ? " is-warning"
+            : "";
+      return `
+        <div class="mafia-resume-notice${typeClass}" role="status">
+          <span>${escapeHtml(this._resumeRoomNotice.text)}</span>
+          <button type="button" class="btn btn-ghost btn-xxs" data-mafia-act="dismiss-resume-notice" aria-label="إخفاء التنبيه">✕</button>
+        </div>
+      `;
+    }
+
+    _renderPausedTimerButtonHtml() {
+      if (!this.timer || this.timer.status !== "paused" || !(this.timer.remainingSeconds > 0)) return "";
+      return `
+        <button type="button" class="btn btn-primary btn-md" data-mafia-act="resume-timer">
+          ▶️ استئناف المؤقّت (${formatTime(this.timer.remainingSeconds)})
+        </button>
+      `;
     }
 
     _renderScenarioCardHtml(sc) {
@@ -2883,6 +3120,7 @@
       const hr = this.hunterRevenge || { hunterName: "الصياد" };
       return `
         <div class="mafia-stage mafia-center-stage is-dawn-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill is-elim">🏹 رصاصة الصياد الأخيرة!</div>
           <div class="mafia-dawn-hero is-elim">
             <div class="mafia-dawn-icon">🏹</div>
@@ -2891,6 +3129,7 @@
           </div>
           <div id="mafia-live-timer" class="mafia-giant-timer danger">${formatTime(this.timer.remainingSeconds)}</div>
           <div class="mafia-host-actions">
+            ${this._renderPausedTimerButtonHtml()}
             <button type="button" class="btn btn-secondary btn-md" data-mafia-act="skip-hunter-revenge">
               ⏭️ تخطي رصاصة الصياد ومتابعة الجولة
             </button>
@@ -3114,6 +3353,7 @@
       const ready = this._readyUids;
       return `
         <div class="mafia-stage mafia-center-stage">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill">🔐 المرحلة 1: توزيع الأدوار السرية</div>
           <h2 class="mafia-big-title">تفقدوا هواتفكم لمعرفة أدواركم سراً!</h2>
           <p class="mafia-big-sub">اضغط مع الاستمرار على بطاقتك في هاتفك لكشف دورك، ثم اضغط «✅ فهمت دوري — جاهز».</p>
@@ -3144,6 +3384,7 @@
       const doneCount = this._countCompletedNightActions();
       return `
         <div class="mafia-stage mafia-center-stage is-night-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-moon-orb" aria-hidden="true">🌙</div>
           <div class="mafia-phase-pill is-night">🌙 الليلة رقم ${this.roundNumber}</div>
           <h2 class="mafia-big-title">الليلة رقم ${this.roundNumber} — أغمضوا أعينكم وانظروا لهواتفكم</h2>
@@ -3152,6 +3393,7 @@
           <div id="mafia-live-timer" class="mafia-giant-timer${this.timer.remainingSeconds <= 10 ? " danger" : ""}">${formatTime(this.timer.remainingSeconds)}</div>
           <div class="mafia-progress-counter">🔒 ${doneCount} / ${alive.length} أكملوا إجراء الليل</div>
           <div class="mafia-host-actions">
+            ${this._renderPausedTimerButtonHtml()}
             <button type="button" class="btn btn-secondary btn-md" data-mafia-act="resolve-night-now">
               ☀️ إنهاء الليل وإعلان الفجر الآن
             </button>
@@ -3168,6 +3410,7 @@
           : "";
       return `
         <div class="mafia-stage mafia-center-stage is-dawn-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill is-dawn">☀️ فجر اليوم رقم ${this.roundNumber}</div>
           ${this._renderScenarioCardHtml(ds.scenario || this.currentScenario)}
           <div class="mafia-dawn-hero${ds.saved ? " is-saved" : ds.eliminated ? " is-elim" : ""}">
@@ -3197,6 +3440,7 @@
         : "";
       return `
         <div class="mafia-stage mafia-center-stage is-day-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill is-day">💬 نقاش النهار — اليوم ${this.roundNumber}</div>
           ${mayorBanner}
           ${this._renderSilencedBannerHtml()}
@@ -3205,6 +3449,7 @@
           <div id="mafia-live-timer" class="mafia-giant-timer${!isUnl && this.timer.remainingSeconds <= 10 ? " danger" : ""}">${isUnl ? "∞" : formatTime(this.timer.remainingSeconds)}</div>
           ${this._renderRosterOverviewHtml()}
           <div class="mafia-host-actions">
+            ${this._renderPausedTimerButtonHtml()}
             <button type="button" class="btn btn-primary btn-lg" data-mafia-act="start-voting">
               🗳️ الانتقال إلى التصويت السري
             </button>
@@ -3221,6 +3466,7 @@
         : "";
       return `
         <div class="mafia-stage mafia-center-stage is-day-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill is-vote">🗳️ تصويت النهار السري — اليوم ${this.roundNumber}</div>
           ${mayorBanner}
           ${this._renderSilencedBannerHtml()}
@@ -3240,6 +3486,7 @@
               .join("")}
           </div>
           <div class="mafia-host-actions">
+            ${this._renderPausedTimerButtonHtml()}
             <button type="button" class="btn btn-secondary btn-md" data-mafia-act="resolve-voting-now">
               📊 إغلاق التصويت وكشف النتيجة
             </button>
@@ -3256,6 +3503,7 @@
           : "";
       return `
         <div class="mafia-stage mafia-center-stage is-day-theme">
+          ${this._renderResumeNoticeHtml()}
           <div class="mafia-phase-pill is-vote">📊 نتائج تصويت اليوم ${this.roundNumber}</div>
           <div class="mafia-dawn-hero${vr.eliminated ? " is-elim" : " is-saved"}">
             <h2 class="mafia-big-title">${escapeHtml(vr.headline || "")}</h2>
