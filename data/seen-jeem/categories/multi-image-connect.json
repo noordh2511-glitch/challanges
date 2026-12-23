@@ -27,6 +27,20 @@
       "showPlus": true
     },
     {
+      "id": "mul-200-2",
+      "points": 200,
+      "question": "ادمج الصورتين معاً: ما هي الأداة المقصودة؟",
+      "answer": "الساعة الرملية",
+      "visualType": "multi-image",
+      "hint": "أداة قديمة لقياس الوقت يتكوّن اسمها من كلمتين",
+      "explanation": "الصورة (1) «ساعة» + الصورة (2) «رمال» = «الساعة الرملية».",
+      "images": [
+        "/images/multi-image/q2-1.svg",
+        "/images/multi-image/q2-2.svg"
+      ],
+      "showPlus": true
+    },
+    {
       "id": "multi-image-connect-p5-1",
       "points": 200,
       "question": "ادمج الصورتين معاً: ما اسم النبات الناتج؟",
@@ -950,6 +964,21 @@
         "/images/multi-image/q5-2.svg",
         "/images/multi-image/q5-3.svg",
         "/images/multi-image/q5-4.svg"
+      ]
+    },
+    {
+      "id": "mul-600-2",
+      "points": 600,
+      "question": "4 صور ورابط واحد مشترك.. ما هو الحدث العالمي المقصود؟",
+      "answer": "الألعاب الأولمبية (الأولمبياد)",
+      "visualType": "multi-image",
+      "hint": "حدث رياضي عالمي ضخم يُقام كل 4 سنوات",
+      "explanation": "الصور الأربع تمثل أبرز رموز الأولمبياد: (1) الشعلة الأولمبية، (2) الحلقات الخمس، (3) الميدالية الذهبية، (4) منصة التتويج.",
+      "images": [
+        "/images/multi-image/q6-1.svg",
+        "/images/multi-image/q6-2.svg",
+        "/images/multi-image/q6-3.svg",
+        "/images/multi-image/q6-4.svg"
       ]
     },
     {
