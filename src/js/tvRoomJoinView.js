@@ -19,6 +19,40 @@
       .replace(/'/g, "&#39;");
   }
 
+  function tvjIcon(name, cls = "") {
+    if (
+      typeof window !== "undefined" &&
+      window.TaaleelahIcons &&
+      typeof window.TaaleelahIcons.getIcon === "function"
+    ) {
+      const svg = window.TaaleelahIcons.getIcon(name, cls);
+      if (svg) return svg;
+    }
+    return "";
+  }
+
+  function tvjTeamDot(team) {
+    return `<span class="tvj-team-dot is-team-${team === "B" ? "b" : "a"}" aria-hidden="true"></span>`;
+  }
+
+  function tvjConnMarkup(isConnected) {
+    return `<span class="tvj-conn-dot" aria-hidden="true"></span><span>${isConnected ? "متصل" : "يعيد الاتصال..."}</span>`;
+  }
+
+  const TVJ_GAME_ICON_MAP = Object.freeze({
+    trivia: "target",
+    audience_challenge: "mic",
+    speed: "zap",
+    charades: "drama",
+    out_of_loop: "detective",
+    mafia: "mask"
+  });
+
+  function tvjGameIcon(gameId, cls = "") {
+    const key = TVJ_GAME_ICON_MAP[String(gameId || "")] || "gamepad-2";
+    return tvjIcon(key, cls);
+  }
+
   const PARTY_CARDS_MANIFEST = Object.freeze({
     mafia: {
       file: "/assets/images/party-cards/mafia.webp",
@@ -217,6 +251,7 @@
 
       this._timerRaf = null;
       this._lastRenderKey = "";
+      this._lastRenderedPhase = null;
       this._adminAuthUnsub = null;
       this._bankUnsub = null;
       this._boardBusy = false;
@@ -248,8 +283,8 @@
       if (!this._isCurrentUserAdmin()) return false;
       if (btnEl) {
         btnEl.disabled = true;
-        btnEl.dataset.prevLabel = btnEl.textContent || "";
-        btnEl.textContent = "⏳...";
+        btnEl.dataset.prevHtml = btnEl.innerHTML || "";
+        btnEl.textContent = "جاري التحميل...";
       }
       try {
         if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
@@ -270,7 +305,7 @@
       } finally {
         if (btnEl && btnEl.isConnected) {
           btnEl.disabled = false;
-          if (btnEl.dataset.prevLabel) btnEl.textContent = btnEl.dataset.prevLabel;
+          if (btnEl.dataset.prevHtml) btnEl.innerHTML = btnEl.dataset.prevHtml;
         }
       }
       return false;
@@ -457,7 +492,7 @@
                 .reloadFullCategoryBank({ forceOverrides: false, bustCache: true, source: "tv-join-realtime" })
                 .then(() => {
                   if (this.isOpenFlag) {
-                    this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+                    this.statusBanner = "تم تحديث بنك الأسئلة تلقائياً";
                     this._render(true);
                   }
                 })
@@ -486,7 +521,7 @@
                 .reloadFullCategoryBank({ forceOverrides: true, bustCache: true, source: "tv-join-focus" })
                 .then(() => {
                   if (this.isOpenFlag) {
-                    this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+                    this.statusBanner = "تم تحديث بنك الأسئلة تلقائياً";
                     this._render(true);
                   }
                 });
@@ -527,7 +562,7 @@
       this.autoReconnecting = true;
       this.busy = true;
       this.errorMsg = "";
-      this.statusBanner = `🔄 جاري إعادة الاتصال تلقائياً بالغرفة ${saved.roomCode}...`;
+      this.statusBanner = `جاري إعادة الاتصال بالغرفة ${saved.roomCode}...`;
       this._render(true);
 
       try {
@@ -589,12 +624,12 @@
         this.transport = res.transport || "firebase";
         this._wasHost = Boolean(res.isHost);
         this.statusBanner = isReconnect
-          ? `✅ تمت إعادة الاتصال بالغرفة ${res.roomCode} بنجاح!`
+          ? `تمت إعادة الاتصال بالغرفة ${res.roomCode} بنجاح`
           : this.playerRole === "audience"
-            ? `👀 انضممت للغرفة ${res.roomCode} كجمهور — استمتع بالتفاعل المباشر!`
+            ? `انضممت للغرفة ${res.roomCode} كجمهور — استمتع بالتفاعل المباشر`
             : res.isHost
-              ? "👑 تم تعيينك كمُقدّم الغرفة تلقائياً!"
-              : `✅ انضممت إلى الغرفة ${res.roomCode}!`;
+              ? "تم تعيينك كمُقدّم الغرفة تلقائياً"
+              : `انضممت إلى الغرفة ${res.roomCode}`;
 
         // تحديث الرابط إلى ?join=XXXX ليحافظ على Auto-Reconnect عند عمل Refresh (إلا في وضع التضمين)
         try {
@@ -669,7 +704,7 @@
           .reloadFullCategoryBank({ forceOverrides: true, bustCache: true, source: "tv-join-post-match" })
           .then(() => {
             if (this.isOpenFlag) {
-              this.statusBanner = "✨ تم تحديث بنك الأسئلة تلقائياً";
+              this.statusBanner = "تم تحديث بنك الأسئلة تلقائياً";
               this._render(true);
             }
           })
@@ -741,7 +776,7 @@
       }
 
       if (isHostNow && !prevHost && this.joined) {
-        this.statusBanner = "👑 أصبحت مُقدّم الغرفة الآن! الريموت جاهز تحت يدك.";
+        this.statusBanner = "أصبحت مُقدّم الغرفة الآن! الريموت جاهز تحت يدك.";
         try {
           navigator.vibrate?.(60);
         } catch (_e) {}
@@ -803,16 +838,16 @@
       const res = await sync.sendReaction(content);
       if (!res.ok) {
         if (res.reason === "rate_limited") {
-          this.reactionToast = "⏳ انتظر لحظة قبل إرسال تفاعل جديد";
+          this.reactionToast = "انتظر لحظة قبل إرسال تفاعل جديد";
           this._render(true);
         } else if (res.reason === "rules_not_published") {
-          this.reactionToast = "⚠️ يرجى نشر قواعد reactions المحدّثة في Firebase Console";
+          this.reactionToast = "يرجى نشر قواعد reactions المحدّثة في Firebase Console";
           this._render(true);
         }
         return;
       }
       this.reactionCooldownUntil = Date.now() + (res.cooldownMs || 1600);
-      this.reactionToast = `✨ تم إرسال «${content}» إلى الشاشة!`;
+      this.reactionToast = `تم إرسال «${content}» إلى الشاشة`;
       this._render(true);
       if (this._reactionCooldownTimer) clearTimeout(this._reactionCooldownTimer);
       this._reactionCooldownTimer = setTimeout(() => {
@@ -837,12 +872,12 @@
       return `
         <section class="tvj-card tvj-reactions-bar-card" aria-label="التفاعلات الحية على الشاشة">
           <div class="tvj-reactions-head">
-            <span>🎉 تفاعل مباشر على الشاشة</span>
+            <span class="tvj-inline-label">${tvjIcon("sparkles")}<span>تفاعل مباشر على الشاشة</span></span>
             ${
               this.reactionToast
                 ? `<span class="tvj-rx-feedback">${escapeHtml(this.reactionToast)}</span>`
                 : inCooldown
-                  ? `<span class="tvj-rx-feedback">⏳ لحظة...</span>`
+                  ? `<span class="tvj-rx-feedback tvj-inline-label">${tvjIcon("clock")}<span>لحظة...</span></span>`
                   : `<span class="tvj-rx-hint">تظهر على التلفزيون فوراً</span>`
             }
           </div>
@@ -873,7 +908,7 @@
       return `
         <section class="tvj-card tvj-recap-card">
           <div class="tvj-recap-hero">
-            <span class="tvj-recap-trophy">🏆</span>
+            <span class="tvj-recap-trophy" aria-hidden="true">${tvjIcon("trophy", "tvj-recap-trophy-svg")}</span>
             <h2 class="tvj-recap-title">${summary ? (summary.isDraw ? "تعادل مثير!" : `بطل السهرة: ${escapeHtml(summary.winnerTeamName)}`) : "انتهت الجولة!"}</h2>
             <p class="tvj-recap-sub">بطاقة التتويج جاهزة بمقاس الستوري 9:16 لإنستغرام وتيك توك</p>
           </div>
@@ -884,10 +919,12 @@
                 <div class="tvj-ool-recap-ranking" id="tvj-ool-recap-ranking">
                   ${summary.individualRanking
                     .map((pl, idx) => {
-                      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                      const rankHtml = idx < 3
+                        ? `<span class="tvj-rank-badge is-rank-${idx + 1}">${tvjIcon(idx === 0 ? "trophy" : "medal")}<span>#${idx + 1}</span></span>`
+                        : `<span class="tvj-rank-badge">#${idx + 1}</span>`;
                       return `
                         <div class="tvj-ool-rank-row${idx === 0 ? " is-leader" : ""}">
-                          <span class="tvj-ool-rank-medal">${medal}</span>
+                          <span class="tvj-ool-rank-medal">${rankHtml}</span>
                           <strong class="tvj-ool-rank-name">${escapeHtml(pl.name)}</strong>
                           <span class="tvj-ool-rank-pts">${pl.score} نقطة</span>
                         </div>
@@ -907,7 +944,7 @@
                     .map(
                       (aw) => `
                     <div class="tvj-award-item" style="--aw-accent:${escapeHtml(aw.accent)}">
-                      <span class="tvj-award-ico">${escapeHtml(aw.icon)}</span>
+                      <span class="tvj-award-ico" aria-hidden="true">${tvjIcon("award")}</span>
                       <div class="tvj-award-copy">
                         <span class="tvj-award-label">${escapeHtml(aw.title)}</span>
                         <strong>${escapeHtml(aw.winner)}</strong>
@@ -933,13 +970,13 @@
           </div>
 
           <button type="button" id="tvj-btn-share-recap" class="tvj-btn tvj-btn-primary tvj-btn-lg" ${this.recapBusy ? "disabled" : ""}>
-            ${this.recapBusy ? "⏳ جاري تجهيز البطاقة..." : "📸 تحميل / مشاركة الستوري"}
+            ${this.recapBusy ? `${tvjIcon("clock")}<span>جاري تجهيز البطاقة...</span>` : `${tvjIcon("camera")}<span>تحميل / مشاركة الستوري</span>`}
           </button>
 
           ${
             isHost
               ? `<button type="button" id="tvj-btn-back-lobby" class="tvj-btn tvj-btn-secondary">
-                  🔄 العودة للوبي وبدء جولة جديدة
+                  ${tvjIcon("rotate-ccw")}<span>العودة للوبي وبدء جولة جديدة</span>
                 </button>`
               : ""
           }
@@ -966,7 +1003,7 @@
       const el = document.getElementById("tvj-conn-pill");
       if (!el) return;
       el.className = `tvj-conn-pill ${this.connected ? "is-on" : "is-off"}`;
-      el.textContent = this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال...";
+      el.innerHTML = tvjConnMarkup(this.connected);
     }
 
     _stopTimerLoop() {
@@ -1132,45 +1169,66 @@
        ========================================================= */
     _renderJoinFormHtml() {
       return `
-        <div class="tvj-shell">
-          <header class="tvj-topbar">
+        <div class="tvj-shell tvj-join-shell">
+          <header class="tvj-topbar tvj-join-topbar">
             <div class="tvj-brand">
-              <span class="tvj-brand-icon">📺</span>
-              <div>
+              <img
+                src="src/assets/brand/logo-comprehensive.webp"
+                alt="شعار تعليلة"
+                class="tvj-brand-logo"
+                width="34"
+                height="34"
+              />
+              <div class="tvj-brand-copy">
                 <strong>تعليلة <span>TV</span></strong>
-                <small>انضم لشاشة التلفزيون من جوالك</small>
               </div>
             </div>
             <button type="button" id="tvj-btn-close-join" class="tvj-btn tvj-btn-ghost tvj-btn-compact">
-              ${this.standaloneMode ? "🏠 الرئيسية" : "✕ إغلاق"}
+              ${tvjIcon(this.standaloneMode ? "home" : "x")}
+              <span>${this.standaloneMode ? "الرئيسية" : "إغلاق"}</span>
             </button>
           </header>
 
           <main class="tvj-card tvj-join-card">
-            <div class="tvj-hero-badge">⚡ دخول سريع • ريموت المُقدّم + جرس السرعة</div>
-            <h1 class="tvj-title">انضم لغرفة التلفزيون</h1>
-            <p class="tvj-subtitle">
-              أدخل كود الغرفة القصير الظاهر على شاشة التلفزيون (4 خانات)، ثم اكتب اسمك واختر فريقك.
-            </p>
+            <div class="tvj-join-brand-head">
+              <div class="tvj-join-logo-wrap" aria-hidden="true">
+                <img
+                  src="src/assets/brand/logo-comprehensive.webp"
+                  alt=""
+                  class="tvj-join-logo-mark"
+                  width="54"
+                  height="54"
+                />
+              </div>
+              <div class="tvj-join-title-group">
+                <span class="tvj-join-eyebrow">${tvjIcon("tv")}<span>غرفة التلفزيون</span></span>
+                <h1 class="tvj-title">دخول الغرفة</h1>
+              </div>
+            </div>
 
             ${
               this.statusBanner
-                ? `<div class="tvj-alert is-info" role="status">${escapeHtml(this.statusBanner)}</div>`
+                ? `<div class="tvj-alert is-info" role="status">${tvjIcon("info")}<span>${escapeHtml(this.statusBanner)}</span></div>`
                 : ""
             }
             ${
               this.errorMsg
-                ? `<div class="tvj-alert is-error" role="alert">⚠️ ${escapeHtml(this.errorMsg)}</div>`
+                ? `<div class="tvj-alert is-error" role="alert">${tvjIcon("alert-triangle")}<span>${escapeHtml(this.errorMsg)}</span></div>`
                 : ""
             }
 
             <form id="tvj-join-form" class="tvj-form" novalidate>
               <div class="tvj-field">
-                <label for="tvj-code-input">🔑 كود الغرفة (4 خانات)</label>
+                <label for="tvj-code-input" class="tvj-inline-label">
+                  ${tvjIcon("key")}
+                  <span>رمز الغرفة</span>
+                </label>
                 <input
                   type="text"
                   id="tvj-code-input"
                   class="tvj-input tvj-code-input"
+                  dir="ltr"
+                  inputmode="text"
                   maxlength="4"
                   autocomplete="off"
                   autocapitalize="characters"
@@ -1183,14 +1241,17 @@
               </div>
 
               <div class="tvj-field">
-                <label for="tvj-name-input">👤 اسمك في الغرفة</label>
+                <label for="tvj-name-input" class="tvj-inline-label">
+                  ${tvjIcon("user")}
+                  <span>اسم اللاعب</span>
+                </label>
                 <input
                   type="text"
                   id="tvj-name-input"
                   class="tvj-input"
                   maxlength="24"
                   autocomplete="nickname"
-                  placeholder="مثال: أحمد"
+                  placeholder="اكتب اسمك"
                   value="${escapeHtml(this.formName)}"
                   ${this.busy ? "disabled" : ""}
                   required
@@ -1198,7 +1259,10 @@
               </div>
 
               <div class="tvj-field">
-                <span class="tvj-field-label">🏆 اختر فريقك أو وضع الجمهور</span>
+                <span class="tvj-field-label tvj-inline-label">
+                  ${tvjIcon("users")}
+                  <span>الفريق أو المشاهدة</span>
+                </span>
                 <div class="tvj-team-picker" role="radiogroup" aria-label="اختيار الفريق أو الجمهور">
                   <button
                     type="button"
@@ -1206,7 +1270,7 @@
                     data-pick-team="A"
                     ${this.busy ? "disabled" : ""}
                   >
-                    <span>🔵</span>
+                    ${tvjTeamDot("A")}
                     <strong>الفريق الأول</strong>
                   </button>
                   <button
@@ -1215,7 +1279,7 @@
                     data-pick-team="B"
                     ${this.busy ? "disabled" : ""}
                   >
-                    <span>🟠</span>
+                    ${tvjTeamDot("B")}
                     <strong>الفريق الثاني</strong>
                   </button>
                   <button
@@ -1225,20 +1289,20 @@
                     data-pick-role="audience"
                     ${this.busy ? "disabled" : ""}
                   >
-                    <span>👀</span>
-                    <strong>انضم كـ جمهور (تفاعل فقط)</strong>
+                    ${tvjIcon("eye")}
+                    <strong>جمهور (مشاهدة وتفاعل)</strong>
                   </button>
                 </div>
               </div>
 
               <button type="submit" id="tvj-submit-join" class="tvj-btn tvj-btn-primary tvj-btn-lg" ${this.busy ? "disabled" : ""}>
-                ${this.busy ? "⏳ جاري الاتصال بالغرفة..." : "🚀 انضمام للغرفة الآن"}
+                ${
+                  this.busy
+                    ? `${tvjIcon("clock")}<span>جاري الدخول...</span>`
+                    : `${tvjIcon("arrow-left")}<span>دخول الغرفة</span>`
+                }
               </button>
             </form>
-
-            <div class="tvj-footnote">
-              👑 أول لاعب ينضم للغرفة يحصل تلقائياً على <strong>ريموت المُقدّم الذكي</strong>، ويمكنه نقله لأي لاعب لاحقاً.
-            </div>
           </main>
         </div>
       `;
@@ -1253,7 +1317,7 @@
       selectedIds = [],
       searchQuery = "",
       scope = "quiz",
-      label = "🗂️ الفئات الفرعية",
+      label = "الفئات الفرعية",
       mode = "chips",
       maxSelect = 0
     }) {
@@ -1279,7 +1343,7 @@
       return `
         <div class="tvj-subcat-box${mode === "cards" ? " is-cards-mode" : ""}" data-subcat-scope="${escapeHtml(scope)}" data-total-available="${totalAvailable}">
           <div class="tvj-subcat-head">
-            <span class="tvj-field-label">${escapeHtml(label)}</span>
+            <span class="tvj-field-label tvj-inline-label">${tvjIcon("layers")}<span>${escapeHtml(label)}</span></span>
             <span id="tvj-subcat-count-pill" class="tvj-pill${selectedCount > 0 ? " is-gold" : ""}">
               ${countPillText}
             </span>
@@ -1289,21 +1353,21 @@
               type="search"
               id="tvj-subcat-search"
               class="tvj-input tvj-subcat-search-input"
-              placeholder="${mode === "cards" ? "🔍 ابحث بالاسم (مثل: عمّان، أحمد حلمي، دوري)..." : "🔍 ابحث في الفئات الفرعية..."}"
+              placeholder="${mode === "cards" ? "ابحث بالاسم (مثل: عمّان، أحمد حلمي، دوري)..." : "ابحث في الفئات الفرعية..."}"
               value="${escapeHtml(searchQuery)}"
               autocomplete="off"
             />
             ${
               hasMax
                 ? `<button type="button" id="tvj-subcat-random-fill" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}" data-max-select="${maxSelect}">
-                    🎲 كمّلها ${maxSelect}
+                    ${tvjIcon("dices")}<span>كمّلها ${maxSelect}</span>
                   </button>`
                 : `<button type="button" id="tvj-subcat-select-all" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
-                    ✅ تحديد الكل
+                    ${tvjIcon("check-circle")}<span>تحديد الكل</span>
                   </button>`
             }
             <button type="button" id="tvj-subcat-clear-all" class="tvj-btn tvj-btn-ghost tvj-btn-compact" data-subcat-scope="${escapeHtml(scope)}">
-              ✖️ إلغاء
+              ${tvjIcon("x")}<span>إلغاء</span>
             </button>
           </div>
           ${
@@ -1342,7 +1406,7 @@
                                   <span class="tvj-cat-card-group-tag">${escapeHtml(it.groupLabel || "")}</span>
                                 </div>
                                 <div class="tvj-cat-card-body">
-                                  <strong class="tvj-cat-card-title">${escapeHtml(it.icon || "🎯")} ${escapeHtml(it.name)}</strong>
+                                  <strong class="tvj-cat-card-title">${escapeHtml(it.name)}</strong>
                                   ${countVal > 0 ? `<small class="tvj-cat-card-count">${countVal} سؤال</small>` : ""}
                                 </div>
                               </button>
@@ -1369,7 +1433,7 @@
                                 data-subcat-scope="${escapeHtml(scope)}"
                                 aria-pressed="${isSel ? "true" : "false"}"
                               >
-                                <span class="tvj-subcat-ico">${isSel ? "✅" : escapeHtml(it.icon || "🎯")}</span>
+                                <span class="tvj-subcat-ico">${isSel ? tvjIcon("check-circle") : tvjIcon("layers")}</span>
                                 <span class="tvj-subcat-name">${escapeHtml(it.name)}</span>
                                 ${countVal > 0 ? `<small class="tvj-subcat-num">(${countVal})</small>` : ""}
                               </button>
@@ -1399,7 +1463,7 @@
       return `
         <section id="tvj-ool-player-scores" class="tvj-card tvj-ool-scores-card" aria-label="لوحة النقاط الفردية للاعبين">
           <div class="tvj-section-head-inline">
-            <h3 class="tvj-section-subtitle">🏆 الترتيب الفردي للاعبين</h3>
+            <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("trophy")}<span>الترتيب الفردي للاعبين</span></h3>
             <span class="tvj-pill is-gold">نقاط فردية لكل لاعب</span>
           </div>
           <div class="tvj-ool-scores-list">
@@ -1408,11 +1472,13 @@
                 ? `<p class="tvj-empty-note">لا يوجد لاعبون بعد...</p>`
                 : ranked
                     .map((pl, idx) => {
-                      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                      const rankBadge = idx < 3
+                        ? `<span class="tvj-rank-badge is-rank-${idx + 1}">${tvjIcon(idx === 0 ? "trophy" : "medal")}<span>#${idx + 1}</span></span>`
+                        : `<span class="tvj-rank-badge">#${idx + 1}</span>`;
                       return `
                         <div class="tvj-ool-player-row${idx === 0 && pl.score > 0 ? " is-leader" : ""}${pl.isSelf ? " is-self" : ""}" data-ool-player-id="${escapeHtml(pl.id)}">
                           <div class="tvj-ool-player-left">
-                            <span class="tvj-ool-rank-medal">${medal}</span>
+                            <span class="tvj-ool-rank-medal">${rankBadge}</span>
                             <strong class="tvj-ool-player-name">${escapeHtml(pl.name)}${pl.isSelf ? " (أنت)" : ""}</strong>
                           </div>
                           <div class="tvj-ool-player-right">
@@ -1469,10 +1535,10 @@
         return `
           <section class="tvj-card tvj-board-turn-strip">
             <div class="tvj-section-head-inline">
-              <span class="tvj-pill is-gold">🎯 الدور الآن: ${activeTeam === 2 ? "🟠" : "🔵"} ${escapeHtml(activeTeamName)}</span>
+              <span class="tvj-pill is-gold">${tvjIcon("target")}<span>الدور الآن:</span> ${tvjTeamDot(activeTeam === 2 ? "B" : "A")}<span>${escapeHtml(activeTeamName)}</span></span>
               <span class="tvj-pill">متبقي ${remainingTiles} / ${totalTiles}</span>
             </div>
-            ${isDouble ? `<div class="tvj-alert is-warn">⚡ مضاعفة النقاط 2x مفعّلة لهذا السؤال (${effectivePts} نقطة)!</div>` : ""}
+            ${isDouble ? `<div class="tvj-alert is-warn">${tvjIcon("zap")}<span>مضاعفة النقاط 2x مفعّلة لهذا السؤال (${effectivePts} نقطة)</span></div>` : ""}
           </section>
 
           ${
@@ -1480,22 +1546,22 @@
               ? `
                 <section class="tvj-card tvj-buzzer-judge-card is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
                   <div class="tvj-judge-header">
-                    <span class="tvj-judge-bell">🔔</span>
+                    <span class="tvj-judge-bell" aria-hidden="true">${tvjIcon("bell", "tvj-judge-bell-svg")}</span>
                     <div>
                       <div class="tvj-judge-eyebrow">صاحب أسرع جرس!</div>
                       <strong class="tvj-judge-winner">${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
                       <span class="tvj-judge-team">
-                        ${buzzer.winnerTeam === "B" ? `🟠 ${escapeHtml(teamNames.B)}` : `🔵 ${escapeHtml(teamNames.A)}`}
-                        ${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}
+                        ${tvjTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzer.winnerTeam === "B" ? teamNames.B : teamNames.A)}
+                        ${reactionMs ? ` • ${tvjIcon("timer")} ${reactionMs}ms` : ""}
                       </span>
                     </div>
                   </div>
                   <div class="tvj-judge-actions">
                     <button type="button" id="tvj-btn-judge-correct" class="tvj-btn tvj-btn-success tvj-btn-lg">
-                      ✅ إجابة صحيحة (+${effectivePts})
+                      ${tvjIcon("check-circle")}<span>إجابة صحيحة (+${effectivePts})</span>
                     </button>
                     <button type="button" id="tvj-btn-judge-wrong" class="tvj-btn tvj-btn-danger tvj-btn-lg">
-                      ❌ إجابة خاطئة (إعادة فتح الجرس)
+                      ${tvjIcon("x-circle")}<span>إجابة خاطئة (إعادة فتح الجرس)</span>
                     </button>
                   </div>
                 </section>
@@ -1506,34 +1572,34 @@
           <!-- معاينة السؤال والإجابة السرية للمُقدّم -->
           <section id="tvj-host-board-q-card" class="tvj-card tvj-host-q-card">
             <div class="tvj-q-meta-row">
-              <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+              <span class="tvj-pill">${tvjIcon("target")}<span>${escapeHtml(st.categoryName || "")}</span></span>
               <span class="tvj-pill is-gold">${effectivePts} نقطة${isDouble ? ` (2× ${basePts})` : ""}</span>
-              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">${tvjIcon("flag")}<span>تبليغ عن خطأ</span></button>
             </div>
             ${
               memInfo.isMemPreview
                 ? `
                   <div class="tvj-memory-wait-card">
-                    <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${memInfo.remSec}</strong> ث)</p>
+                    <p class="tvj-memory-wait-title">${tvjIcon("eye")} ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${memInfo.remSec}</strong> ث)</p>
                     <button type="button" id="tvj-btn-skip-memory-preview" class="tvj-btn tvj-btn-secondary tvj-btn-compact">
-                      ⏭️ أنا جاهز / تخطي المعاينة
+                      ${tvjIcon("skip-forward")}<span>أنا جاهز / تخطي المعاينة</span>
                     </button>
                   </div>
                 `
                 : `
-                  ${memInfo.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                  ${memInfo.isMemQuestion ? `<div class="tvj-alert is-info">${tvjIcon("brain")}<span>انتهى وقت المعاينة — أجب من ذاكرتك</span></div>` : ""}
                   <p class="tvj-q-text">${escapeHtml(visSplit.cleanQuestion || st.questionText || "")}</p>
                 `
             }
             <div class="tvj-host-secret-box">
               <div class="tvj-secret-row">
-                <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
+                <span class="tvj-secret-label tvj-inline-label">${tvjIcon("lock")}<span>الإجابة (للمُقدّم فقط):</span></span>
                 <strong class="tvj-secret-answer">${escapeHtml(st.answerText || "—")}</strong>
               </div>
               ${
                 effHint
                   ? `<div class="tvj-secret-row is-hint">
-                      <span class="tvj-secret-label">💡 التلميح:</span>
+                      <span class="tvj-secret-label tvj-inline-label">${tvjIcon("lightbulb")}<span>التلميح:</span></span>
                       <span>${escapeHtml(effHint)}</span>
                     </div>`
                   : ""
@@ -1541,7 +1607,7 @@
               ${
                 st.explanationText
                   ? `<div class="tvj-secret-row">
-                      <span class="tvj-secret-label">📘 معلومة:</span>
+                      <span class="tvj-secret-label tvj-inline-label">${tvjIcon("book-open")}<span>معلومة:</span></span>
                       <span>${escapeHtml(st.explanationText)}</span>
                     </div>`
                   : ""
@@ -1551,40 +1617,40 @@
 
           <!-- احتساب النقاط والعودة للوحة -->
           <section class="tvj-card tvj-controls-card">
-            <h3 class="tvj-section-subtitle">🏆 احتساب النقاط وإغلاق الخانة</h3>
+            <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("trophy")}<span>احتساب النقاط وإغلاق الخانة</span></h3>
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-board-award-a" class="tvj-btn tvj-btn-success" data-board-award="A">
-                🔵 ${escapeHtml(teamNames.A || "الفريق الأول")} (+${effectivePts})
+                ${tvjTeamDot("A")}<span>${escapeHtml(teamNames.A || "الفريق الأول")} (+${effectivePts})</span>
               </button>
               <button type="button" id="tvj-btn-board-award-b" class="tvj-btn tvj-btn-amber" data-board-award="B">
-                🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")} (+${effectivePts})
+                ${tvjTeamDot("B")}<span>${escapeHtml(teamNames.B || "الفريق الثاني")} (+${effectivePts})</span>
               </button>
             </div>
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-board-award-none" class="tvj-btn tvj-btn-secondary" data-board-award="none">
-                🚫 لا أحد • العودة للوحة
+                ${tvjIcon("ban")}<span>لا أحد • العودة للوحة</span>
               </button>
               <button type="button" id="tvj-btn-board-return-unused" class="tvj-btn tvj-btn-ghost">
-                ↩️ رجوع بدون استهلاك
+                ${tvjIcon("undo-2")}<span>رجوع بدون استهلاك</span>
               </button>
             </div>
           </section>
 
           <!-- التلميح والإجابة ووسائل المساعدة -->
           <section class="tvj-card tvj-controls-card">
-            <h3 class="tvj-section-subtitle">🎯 التحكم بالسؤال ووسائل المساعدة</h3>
+            <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("sliders")}<span>التحكم بالسؤال ووسائل المساعدة</span></h3>
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
-                ${st.showHint ? "🙈 إخفاء التلميح" : "💡 كشف التلميح"}
+                ${st.showHint ? `${tvjIcon("eye-off")}<span>إخفاء التلميح</span>` : `${tvjIcon("lightbulb")}<span>كشف التلميح</span>`}
               </button>
               <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
-                ${st.showAnswer ? "🙈 إخفاء الإجابة" : "✅ إظهار الإجابة"}
+                ${st.showAnswer ? `${tvjIcon("eye-off")}<span>إخفاء الإجابة</span>` : `${tvjIcon("check-circle")}<span>إظهار الإجابة</span>`}
               </button>
               <button type="button" id="tvj-btn-board-double2x" class="tvj-btn tvj-btn-gold" ${canDouble ? "" : "disabled"}>
-                ${board.doubleActiveForCurrent ? "⚡ 2x مفعّلة الآن" : curLife.double2x === false ? "⚡ 2x مستخدمة" : "⚡ تفعيل 2x"}
+                ${tvjIcon("zap")}<span>${board.doubleActiveForCurrent ? "2x مفعّلة الآن" : curLife.double2x === false ? "2x مستخدمة" : "تفعيل 2x"}</span>
               </button>
               <button type="button" id="tvj-btn-board-swap" class="tvj-btn tvj-btn-secondary" ${canSwap ? "" : "disabled"}>
-                ${curLife.swapQuestion === false ? "🔄 تبديل مستخدم" : "🔄 تبديل السؤال"}
+                ${tvjIcon("refresh-cw")}<span>${curLife.swapQuestion === false ? "تبديل مستخدم" : "تبديل السؤال"}</span>
               </button>
             </div>
           </section>
@@ -1592,15 +1658,15 @@
           <!-- التحكم بالجرس وصوت التلفزيون -->
           <section class="tvj-card tvj-controls-card">
             <div class="tvj-section-head-inline">
-              <h3 class="tvj-section-subtitle">🔔 الجرس والصوت</h3>
-              ${blockedCount > 0 ? `<span class="tvj-pill is-danger-soft">🚫 مستبعدون: ${blockedCount}</span>` : ""}
+              <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("bell")}<span>الجرس والصوت</span></h3>
+              ${blockedCount > 0 ? `<span class="tvj-pill is-danger-soft">${tvjIcon("ban")}<span>مستبعدون: ${blockedCount}</span></span>` : ""}
             </div>
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-toggle-buzzer" class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}" ${memInfo.isMemPreview ? "disabled" : ""}>
-                ${memInfo.isMemPreview ? "👁️ الجرس مقفل أثناء المعاينة" : buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس"}
+                ${memInfo.isMemPreview ? `${tvjIcon("eye")}<span>الجرس مقفل أثناء المعاينة</span>` : buzzer.open && !buzzer.locked ? `${tvjIcon("lock")}<span>إغلاق الجرس</span>` : `${tvjIcon("bell")}<span>فتح الجرس</span>`}
               </button>
               <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-                ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+                ${isMuted ? `${tvjIcon("volume-x")}<span>التلفزيون مكتوم</span>` : `${tvjIcon("volume-2")}<span>كتم التلفزيون</span>`}
               </button>
             </div>
           </section>
@@ -1608,18 +1674,18 @@
           <!-- التحكم بالمؤقت المتزامن -->
           <section class="tvj-card tvj-controls-card">
             <div class="tvj-timer-head">
-              <h3 class="tvj-section-subtitle">${memInfo.isMemPreview ? "👁️ عدّاد معاينة المشهد" : "⏱️ المؤقت المتزامن"}</h3>
+              <h3 class="tvj-section-subtitle tvj-inline-label">${memInfo.isMemPreview ? `${tvjIcon("eye")}<span>عدّاد معاينة المشهد</span>` : `${tvjIcon("timer")}<span>المؤقت المتزامن</span>`}</h3>
               <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= (memInfo.isMemPreview ? 3 : 8) ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
             </div>
             <div class="tvj-ctrl-grid-3">
               <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}" ${memInfo.isMemPreview ? "disabled" : ""}>
-                ${isTimerRunning ? "⏸️ إيقاف مؤقت" : "▶️ تشغيل"}
+                ${isTimerRunning ? `${tvjIcon("pause")}<span>إيقاف مؤقت</span>` : `${tvjIcon("play")}<span>تشغيل</span>`}
               </button>
               <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary" ${memInfo.isMemPreview ? "disabled" : ""}>
-                🔄 إعادة التوقيت
+                ${tvjIcon("rotate-ccw")}<span>إعادة التوقيت</span>
               </button>
               <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
-                🏆 إنهاء وإعلان النتائج
+                ${tvjIcon("trophy")}<span>إنهاء وإعلان النتائج</span>
               </button>
             </div>
           </section>
@@ -1630,22 +1696,22 @@
       return `
         <section id="tvj-board-turn-bar" class="tvj-card tvj-board-turn-strip">
           <div class="tvj-section-head-inline">
-            <span class="tvj-pill is-gold">🎯 الدور الآن: ${activeTeam === 2 ? "🟠" : "🔵"} ${escapeHtml(activeTeamName)}</span>
+            <span class="tvj-pill is-gold">${tvjIcon("target")}<span>الدور الآن:</span> ${tvjTeamDot(activeTeam === 2 ? "B" : "A")}<span>${escapeHtml(activeTeamName)}</span></span>
             <span id="tvj-board-remaining-pill" class="tvj-pill">متبقي ${remainingTiles} / ${totalTiles}</span>
           </div>
           <div class="tvj-ctrl-grid-2">
             <button type="button" id="tvj-btn-board-double2x" class="tvj-btn tvj-btn-gold" ${canDouble ? "" : "disabled"}>
-              ${board.doubleActiveForCurrent ? "⚡ 2x جاهزة للخانة التالية!" : curLife.double2x === false ? "⚡ 2x مستخدمة" : "⚡ تجهيز 2x للدور"}
+              ${tvjIcon("zap")}<span>${board.doubleActiveForCurrent ? "2x جاهزة للخانة التالية!" : curLife.double2x === false ? "2x مستخدمة" : "تجهيز 2x للدور"}</span>
             </button>
             <button type="button" id="tvj-btn-board-switch-turn" class="tvj-btn tvj-btn-secondary" data-switch-team="${activeTeam === 1 ? 2 : 1}">
-              🔄 تبديل الدور للفريق ${activeTeam === 1 ? "الثاني" : "الأول"}
+              ${tvjIcon("repeat")}<span>تبديل الدور للفريق ${activeTeam === 1 ? "الثاني" : "الأول"}</span>
             </button>
           </div>
         </section>
 
         <section id="tvj-cultural-board-card" class="tvj-card tvj-cultural-board-card">
           <div class="tvj-section-head-inline">
-            <h2 class="tvj-section-title">🎯 لوحة التحدي الثقافي — اضغط على الخانة المطلوبة</h2>
+            <h2 class="tvj-section-title tvj-inline-label">${tvjIcon("target")}<span>لوحة التحدي الثقافي — اضغط على الخانة المطلوبة</span></h2>
           </div>
           <div class="tvj-board-columns-grid">
             ${board.columns
@@ -1658,7 +1724,7 @@
                     <div class="tvj-board-col-head">
                       <img class="tvj-cat-card-img tvj-board-col-thumb" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(col.categoryName)}" loading="lazy" decoding="async" />
                       <div class="tvj-board-col-meta">
-                        <strong>${escapeHtml(col.categoryIcon || "🎯")} ${escapeHtml(col.categoryName)}</strong>
+                        <strong>${escapeHtml(col.categoryName)}</strong>
                         <small>${colRem}/${tiles.length} متبقي</small>
                       </div>
                     </div>
@@ -1679,7 +1745,7 @@
                               ${isUsed || this._boardBusy ? "disabled" : ""}
                               aria-label="${escapeHtml(col.categoryName)} ${pts} نقطة${isUsed ? " (مُستخدمة)" : ""}"
                             >
-                              ${isUsed ? "✓" : pts}
+                              ${isUsed ? tvjIcon("check") : pts}
                             </button>
                           `;
                         })
@@ -1695,10 +1761,10 @@
         <section class="tvj-card tvj-controls-card">
           <div class="tvj-ctrl-grid-2">
             <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-              ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+              ${isMuted ? `${tvjIcon("volume-x")}<span>التلفزيون مكتوم</span>` : `${tvjIcon("volume-2")}<span>كتم التلفزيون</span>`}
             </button>
             <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
-              🏆 إنهاء وإعلان النتائج
+              ${tvjIcon("trophy")}<span>إنهاء وإعلان النتائج</span>
             </button>
           </div>
         </section>
@@ -1708,22 +1774,22 @@
     _renderPartyGameLauncherExtraHtml(activePlayersCount) {
       const party = window.TaaleelahTvPartyGames;
       if (this.selectedGameId === "audience_challenge") {
-        const packs = party && typeof party.getFeudPacks === "function" ? party.getFeudPacks() : [{ id: "all", label: "شامل / عشوائي", icon: "🎲", count: 25 }];
+        const packs = party && typeof party.getFeudPacks === "function" ? party.getFeudPacks() : [{ id: "all", label: "شامل / عشوائي", icon: "", count: 25 }];
         return `
           <div class="tvj-party-config-box">
             <div class="tvj-field">
-              <label for="tvj-feud-pack-select">🗂️ حزمة أسئلة «تحدي الجمهور»</label>
+              <label for="tvj-feud-pack-select" class="tvj-inline-label">${tvjIcon("layers")}<span>حزمة أسئلة «تحدي الجمهور»</span></label>
               <select id="tvj-feud-pack-select" class="tvj-input tvj-select">
                 ${packs
                   .map(
                     (p) =>
-                      `<option value="${escapeHtml(p.id)}"${this.feudPackId === p.id ? " selected" : ""}>${escapeHtml(p.icon || "🎤")} ${escapeHtml(p.label)} (${Number(p.count) || 0} سؤال)</option>`
+                      `<option value="${escapeHtml(p.id)}"${this.feudPackId === p.id ? " selected" : ""}>${escapeHtml(p.label)} (${Number(p.count) || 0} سؤال)</option>`
                   )
                   .join("")}
               </select>
             </div>
             <div class="tvj-field">
-              <span class="tvj-field-label">🔢 عدد الجولات (×1 ثم ×2 ثم ×3)</span>
+              <span class="tvj-field-label tvj-inline-label">${tvjIcon("hash")}<span>عدد الجولات (×1 ثم ×2 ثم ×3)</span></span>
               <div class="tvj-dur-pills">
                 ${[3, 4, 5]
                   .map(
@@ -1734,19 +1800,19 @@
               </div>
             </div>
             <button type="button" id="tvj-toggle-feud-fm" class="tvj-btn ${this.feudEnableFastMoney ? "tvj-btn-success" : "tvj-btn-secondary"}">
-              ${this.feudEnableFastMoney ? "⚡ الجولة السريعة (Fast Money): مفعّلة" : "⚡ الجولة السريعة: معطّلة"}
+              ${tvjIcon("zap")}<span>${this.feudEnableFastMoney ? "الجولة السريعة (Fast Money): مفعّلة" : "الجولة السريعة: معطّلة"}</span>
             </button>
             <div class="tvj-two-col-inputs">
               <div class="tvj-field">
-                <label for="tvj-team-a-name">🔵 اسم الفريق الأول</label>
+                <label for="tvj-team-a-name" class="tvj-inline-label">${tvjTeamDot("A")}<span>اسم الفريق الأول</span></label>
                 <input type="text" id="tvj-team-a-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamANameInput)}" />
               </div>
               <div class="tvj-field">
-                <label for="tvj-team-b-name">🟠 اسم الفريق الثاني</label>
+                <label for="tvj-team-b-name" class="tvj-inline-label">${tvjTeamDot("B")}<span>اسم الفريق الثاني</span></label>
                 <input type="text" id="tvj-team-b-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamBNameInput)}" />
               </div>
             </div>
-            <div class="tvj-alert is-info">🔒 الإجابات السرية والمرادفات تظهر على جوالك كمقدّم فقط — واللاعبون يضغطون الجرس ويشاهدون اللوحة بدون أي تسريب!</div>
+            <div class="tvj-alert is-info">${tvjIcon("lock")}<span>الإجابات السرية والمرادفات تظهر على جوالك كمقدّم فقط دون أي تسريب</span></div>
           </div>
         `;
       }
@@ -1761,22 +1827,22 @@
               selectedIds: this.charadesSubcategoryIds,
               searchQuery: this.subcatSearchQuery,
               scope: "charades",
-              label: "🎭 اختر فئات «من غير كلام» الفرعية"
+              label: "فئات «من غير كلام» الفرعية"
             })}
             <div class="tvj-field">
-              <label for="tvj-charades-actor-select">🎬 الممثّل الأول (تُرسل الكلمة لجواله فقط)</label>
+              <label for="tvj-charades-actor-select" class="tvj-inline-label">${tvjIcon("clapperboard")}<span>الممثّل الأول (تُرسل الكلمة لجواله فقط)</span></label>
               <select id="tvj-charades-actor-select" class="tvj-input tvj-select">
-                <option value=""${!this.charadesActorId ? " selected" : ""}>✨ اختيار تلقائي من اللاعبين</option>
+                <option value=""${!this.charadesActorId ? " selected" : ""}>اختيار تلقائي من اللاعبين</option>
                 ${players
                   .map(
                     (p) =>
-                      `<option value="${escapeHtml(p.id)}"${this.charadesActorId === p.id ? " selected" : ""}>${p.team === "B" ? "🟠" : "🔵"} ${escapeHtml(p.name)}${p.id === this.playerId ? " (أنت)" : ""}</option>`
+                      `<option value="${escapeHtml(p.id)}"${this.charadesActorId === p.id ? " selected" : ""}>${escapeHtml(p.name)}${p.id === this.playerId ? " (أنت)" : ""}</option>`
                   )
                   .join("")}
               </select>
             </div>
             <div class="tvj-field">
-              <span class="tvj-field-label">⏱️ مدة دور التمثيل</span>
+              <span class="tvj-field-label tvj-inline-label">${tvjIcon("timer")}<span>مدة دور التمثيل</span></span>
               <div class="tvj-dur-pills">
                 ${[60, 90, 120]
                   .map(
@@ -1786,7 +1852,7 @@
                   .join("")}
               </div>
             </div>
-            <div class="tvj-alert is-info">🔒 الكلمة السرية محجوبة تماماً عن شاشة التلفزيون والجمهور وتظهر للممثّل بدرع «اضغط مطولاً للكشف».</div>
+            <div class="tvj-alert is-info">${tvjIcon("lock")}<span>الكلمة السرية محجوبة تماماً عن التلفزيون وتظهر للممثّل بدرع «اضغط مطولاً للكشف»</span></div>
           </div>
         `;
       }
@@ -1800,17 +1866,17 @@
               selectedIds: this.oolSelectedSubcategoryIds,
               searchQuery: this.subcatSearchQuery,
               scope: "ool",
-              label: "📚 فئات «مين برا السالفة» (اختر فئة أو أكثر)"
+              label: "فئات «مين برا السالفة» (اختر فئة أو أكثر)"
             })}
             <div class="tvj-field">
-              <span class="tvj-field-label">🕵️ عدد الخارجين عن السالفة</span>
+              <span class="tvj-field-label tvj-inline-label">${tvjIcon("detective")}<span>عدد الخارجين عن السالفة</span></span>
               <div class="tvj-team-picker">
                 <button type="button" class="tvj-dur-btn${this.oolOutCount === 1 ? " is-active" : ""}" data-ool-count="1">1 لاعب</button>
                 <button type="button" class="tvj-dur-btn${this.oolOutCount === 2 ? " is-active" : ""}" data-ool-count="2" ${activePlayersCount < 6 ? "disabled" : ""}>2 لاعبين (لـ 6+)</button>
               </div>
             </div>
             <div class="tvj-field">
-              <span class="tvj-field-label">⏱️ مدة جولة النقاش</span>
+              <span class="tvj-field-label tvj-inline-label">${tvjIcon("timer")}<span>مدة جولة النقاش</span></span>
               <div class="tvj-dur-pills">
                 ${[60, 90, 120, 180]
                   .map(
@@ -1822,8 +1888,8 @@
             </div>
             ${
               activePlayersCount < 3
-                ? `<div class="tvj-alert is-warn">⚠️ تحتاج «مين برا السالفة» إلى 3 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount}).</div>`
-                : `<div class="tvj-alert is-info">✅ جاهز للتوزيع السري على ${activePlayersCount} لاعبين بدون أي تسريب على التلفزيون!</div>`
+                ? `<div class="tvj-alert is-warn">${tvjIcon("alert-triangle")}<span>تحتاج «مين برا السالفة» إلى 3 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount})</span></div>`
+                : `<div class="tvj-alert is-info">${tvjIcon("check-circle")}<span>جاهز للتوزيع السري على ${activePlayersCount} لاعبين بدون أي تسريب على التلفزيون</span></div>`
             }
           </div>
         `;
@@ -1846,7 +1912,7 @@
         return `
           <div class="tvj-party-config-box">
             <div class="tvj-field">
-              <span class="tvj-field-label">🕵️ عدد المافيا (توزيع تلقائي ذكي)</span>
+              <span class="tvj-field-label tvj-inline-label">${tvjIcon("mask")}<span>عدد المافيا (توزيع تلقائي ذكي)</span></span>
               <div class="tvj-dur-pills">
                 ${[1, 2, 3]
                   .map(
@@ -1858,19 +1924,19 @@
             </div>
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-toggle-mafia-silencer" class="tvj-btn ${silencerOn ? "tvj-btn-danger-ghost" : "tvj-btn-secondary"}">
-                ${silencerOn ? "🤐 المُسكّت: مفعّل" : "🤐 المُسكّت: معطّل"}
+                ${tvjIcon("mic-off")}<span>${silencerOn ? "المُسكّت: مفعّل" : "المُسكّت: معطّل"}</span>
               </button>
               <button type="button" id="tvj-toggle-mafia-doc" class="tvj-btn ${this.mafiaDoctorEnabled ? "tvj-btn-success" : "tvj-btn-secondary"}">
-                ${this.mafiaDoctorEnabled ? "🩺 الطبيب: مفعّل" : "🩺 الطبيب: معطّل"}
+                ${tvjIcon("stethoscope")}<span>${this.mafiaDoctorEnabled ? "الطبيب: مفعّل" : "الطبيب: معطّل"}</span>
               </button>
               <button type="button" id="tvj-toggle-mafia-det" class="tvj-btn ${this.mafiaDetectiveEnabled ? "tvj-btn-primary" : "tvj-btn-secondary"}">
-                ${this.mafiaDetectiveEnabled ? "🔍 المحقق: مفعّل" : "🔍 المحقق: معطّل"}
+                ${tvjIcon("search")}<span>${this.mafiaDetectiveEnabled ? "المحقق: مفعّل" : "المحقق: معطّل"}</span>
               </button>
             </div>
             ${
               activePlayersCount < 4
-                ? `<div class="tvj-alert is-warn">⚠️ تحتاج «المافيا» إلى 4 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount}).</div>`
-                : `<div class="tvj-alert is-info">✅ التوزيع: ${displayRegMafia > 0 ? `${displayRegMafia} مافيا • ` : ""}${silencerOn ? "1 🤐 مُسكّت • " : ""}${this.mafiaDoctorEnabled ? "1 طبيب • " : ""}${this.mafiaDetectiveEnabled ? "1 محقق • " : ""}${citizensEst} مواطن (الجولة الأولى بدون إقصاء)</div>`
+                ? `<div class="tvj-alert is-warn">${tvjIcon("alert-triangle")}<span>تحتاج «المافيا» إلى 4 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount})</span></div>`
+                : `<div class="tvj-alert is-info">${tvjIcon("check-circle")}<span>التوزيع: ${displayRegMafia > 0 ? `${displayRegMafia} مافيا • ` : ""}${silencerOn ? "1 مُسكّت • " : ""}${this.mafiaDoctorEnabled ? "1 طبيب • " : ""}${this.mafiaDetectiveEnabled ? "1 محقق • " : ""}${citizensEst} مواطن (الجولة الأولى بدون إقصاء)</span></div>`
             }
           </div>
         `;
@@ -1978,7 +2044,7 @@
                   type="text"
                   id="tvj-feud-smart-input"
                   class="tvj-input tvj-feud-matcher-input"
-                  placeholder="🔍 اكتب إجابة اللاعب للمطابقة الفورية..."
+                  placeholder="اكتب إجابة اللاعب للمطابقة الفورية..."
                   value="${escapeHtml(this._feudMatcherQuery || "")}"
                   autocomplete="off"
                   maxlength="60"
@@ -2023,7 +2089,7 @@
                 .join("")}
             </div>
           `
-          : `<div class="tvj-alert is-info">🔐 جاري مزامنة قائمة الإجابات السرية للمقدم...</div>`;
+          : `<div class="tvj-alert is-info">${tvjIcon("lock")}<span>جاري مزامنة قائمة الإجابات السرية للمقدم...</span></div>`;
 
       let stageHtml = "";
 
@@ -2042,44 +2108,44 @@
         stageHtml = `
           <section class="tvj-card tvj-feud-host-card">
             <div class="tvj-section-head-inline">
-              <span class="tvj-pill is-gold">⚡ ${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</span>
+              <span class="tvj-pill is-gold">${tvjIcon("zap")}<span>${phase === "play_or_pass" ? "قرار اللعب أو التمرير" : "المواجهة (Face-Off)"} • جولة ${pub.roundNumber || 1} (×${mult})</span></span>
               <span class="tvj-pill">النقاط: ${Number(pub.roundPot) || 0}</span>
             </div>
             <h3 class="tvj-feud-q-title">${escapeHtml((priv && priv.question) || pub.question || "")}</h3>
             ${
               phase === "play_or_pass"
                 ? `
-                  <div class="tvj-alert is-success">🏆 فاز بالمواجهة: <strong>${escapeHtml(teamNames[fo.winnerTeamIdx ?? 0])}</strong></div>
+                  <div class="tvj-alert is-success">${tvjIcon("trophy")}<span>فاز بالمواجهة: <strong>${escapeHtml(teamNames[fo.winnerTeamIdx ?? 0])}</strong></span></div>
                   <div class="tvj-ctrl-grid-2">
-                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="play">🎯 العب الجولة (Play)</button>
-                    <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="pass">🔄 مرّر للخصم (Pass)</button>
+                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="play">${tvjIcon("play")}<span>العب الجولة (Play)</span></button>
+                    <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-feud-cmd="PLAY_OR_PASS" data-feud-action="pass">${tvjIcon("repeat")}<span>مرّر للخصم (Pass)</span></button>
                   </div>
                 `
                 : `
                   <div class="tvj-feud-buzz-bar${bw ? " has-winner" : ""}">
                     ${
                       bw && bw.name
-                        ? `🔔 أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[bw.teamIdx ?? 0])})${bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : ""}`
-                        : "🔔 الجرس مفتوح على هواتف اللاعبين الآن..."
+                        ? `${tvjIcon("bell")}<span>أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[bw.teamIdx ?? 0])})${bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : ""}</span>`
+                        : `${tvjIcon("bell")}<span>الجرس مفتوح على هواتف اللاعبين الآن...</span>`
                     }
                   </div>
                   ${
                     fo.awaitingCounter
-                      ? `<div class="tvj-alert is-warn">🔁 الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإعطاء إجابة أعلى!</div>`
+                      ? `<div class="tvj-alert is-warn">${tvjIcon("repeat")}<span>الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإعطاء إجابة أعلى</span></div>`
                       : ""
                   }
                   <div class="tvj-ctrl-grid-2">
                     ${
                       bw
-                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FACEOFF_MISS" data-feud-team="${activeFaceTeam}">❌ إجابة «${escapeHtml(teamNames[activeFaceTeam])}» خاطئة</button>
-                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="REOPEN_BUZZ">🔄 إعادة فتح الجرس</button>`
-                        : `<button type="button" class="tvj-btn tvj-btn-primary" data-feud-cmd="SIM_BUZZ" data-feud-team="0">🔔 جرس ${escapeHtml(teamNames[0])}</button>
-                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="SIM_BUZZ" data-feud-team="1">🔔 جرس ${escapeHtml(teamNames[1])}</button>`
+                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FACEOFF_MISS" data-feud-team="${activeFaceTeam}">${tvjIcon("x-circle")}<span>إجابة «${escapeHtml(teamNames[activeFaceTeam])}» خاطئة</span></button>
+                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="REOPEN_BUZZ">${tvjIcon("rotate-ccw")}<span>إعادة فتح الجرس</span></button>`
+                        : `<button type="button" class="tvj-btn tvj-btn-primary" data-feud-cmd="SIM_BUZZ" data-feud-team="0">${tvjIcon("bell")}<span>جرس ${escapeHtml(teamNames[0])}</span></button>
+                           <button type="button" class="tvj-btn tvj-btn-amber" data-feud-cmd="SIM_BUZZ" data-feud-team="1">${tvjIcon("bell")}<span>جرس ${escapeHtml(teamNames[1])}</span></button>`
                     }
                   </div>
                   <div class="tvj-ctrl-grid-2">
-                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="0">🔵 بدء مباشر: ${escapeHtml(teamNames[0])}</button>
-                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="1">🟠 بدء مباشر: ${escapeHtml(teamNames[1])}</button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="0">${tvjTeamDot("A")}<span>بدء مباشر: ${escapeHtml(teamNames[0])}</span></button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="BEGIN_BOARD_TEAM" data-feud-team="1">${tvjTeamDot("B")}<span>بدء مباشر: ${escapeHtml(teamNames[1])}</span></button>
                   </div>
                 `
             }
@@ -2093,9 +2159,9 @@
         const isLastRound = (Number(pub.roundIndex) || 0) + 1 >= (Number(pub.totalRounds) || 4);
         const nextLbl = isLastRound
           ? priv && priv.enableFastMoney !== false
-            ? "⚡ الجولة السريعة (Fast Money)"
-            : "🏆 إعلان النتيجة النهائية"
-          : "➡️ الجولة التالية";
+            ? `${tvjIcon("zap")}<span>الجولة السريعة (Fast Money)</span>`
+            : `${tvjIcon("trophy")}<span>إعلان النتيجة النهائية</span>`
+          : `${tvjIcon("arrow-left")}<span>الجولة التالية</span>`;
 
         let contextualHtml = "";
         if (isRoundEnd) {
@@ -2103,7 +2169,7 @@
             <div class="tvj-ctrl-grid-2">
               ${
                 unrevealedCount > 0
-                  ? `<button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-lg" data-feud-cmd="REVEAL_ALL">👁️ كشف الإجابات المتبقية (${unrevealedCount})</button>`
+                  ? `<button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-lg" data-feud-cmd="REVEAL_ALL">${tvjIcon("eye")}<span>كشف الإجابات المتبقية (${unrevealedCount})</span></button>`
                   : ""
               }
               <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg${unrevealedCount === 0 ? " tvj-span-2" : ""}" data-feud-cmd="NEXT_ROUND">${nextLbl}</button>
@@ -2112,16 +2178,16 @@
         } else if (isSteal) {
           contextualHtml = `
             <button type="button" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-feud-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
-              ❌ فشلت السرقة (منح النقاط للفريق الأصلي)
+              ${tvjIcon("x-circle")}<span>فشلت السرقة (منح النقاط للفريق الأصلي)</span>
             </button>
             <details class="tvj-more-controls">
-              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <summary class="tvj-inline-label">${tvjIcon("settings")}<span>خيارات إضافية للمقدم</span></summary>
               <div class="tvj-more-controls-body">
                 <div class="tvj-ctrl-grid-2">
-                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
-                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
-                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">👁️ كشف الباقي</button>
-                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>${tvjIcon("trophy")}<span>منح لـ ${escapeHtml(teamNames[0])}</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>${tvjIcon("trophy")}<span>منح لـ ${escapeHtml(teamNames[1])}</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">${tvjIcon("eye")}<span>كشف الباقي</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">${tvjIcon("arrow-left")}<span>تخطي للجولة التالية</span></button>
                 </div>
               </div>
             </details>
@@ -2129,18 +2195,18 @@
         } else {
           contextualHtml = `
             <button type="button" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-feud-cmd="TRIGGER_STRIKE" ${isAwarded ? "disabled" : ""}>
-              ❌ خطأ (X) (${Number(pub.strikes) || 0}/3)
+              ${tvjIcon("x-circle")}<span>خطأ (X) (${Number(pub.strikes) || 0}/3)</span>
             </button>
             <details class="tvj-more-controls">
-              <summary>⚙️ خيارات إضافية للمقدم</summary>
+              <summary class="tvj-inline-label">${tvjIcon("settings")}<span>خيارات إضافية للمقدم</span></summary>
               <div class="tvj-more-controls-body">
                 <div class="tvj-ctrl-grid-2">
-                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="ACTIVATE_STEAL">⚡ تفعيل السرقة يدوياً</button>
-                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">👁️ كشف الباقي (${unrevealedCount})</button>
-                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[0])}</button>
-                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>🏆 منح لـ ${escapeHtml(teamNames[1])}</button>
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="ACTIVATE_STEAL">${tvjIcon("zap")}<span>تفعيل السرقة يدوياً</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="REVEAL_ALL">${tvjIcon("eye")}<span>كشف الباقي (${unrevealedCount})</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="0" ${isAwarded ? "disabled" : ""}>${tvjIcon("trophy")}<span>منح لـ ${escapeHtml(teamNames[0])}</span></button>
+                  <button type="button" class="tvj-btn tvj-btn-amber tvj-btn-compact" data-feud-cmd="AWARD_POT" data-feud-team="1" ${isAwarded ? "disabled" : ""}>${tvjIcon("trophy")}<span>منح لـ ${escapeHtml(teamNames[1])}</span></button>
                 </div>
-                <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">➡️ تخطي للجولة التالية</button>
+                <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="NEXT_ROUND">${tvjIcon("arrow-left")}<span>تخطي للجولة التالية</span></button>
               </div>
             </details>
           `;
@@ -2149,11 +2215,11 @@
         stageHtml = `
           <section class="tvj-card tvj-feud-host-card">
             <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
-              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="feud" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+              <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="feud" title="تبليغ عن خطأ بالسؤال">${tvjIcon("flag")}<span>تبليغ عن خطأ</span></button>
             </div>
             <h3 class="tvj-feud-q-title">${escapeHtml((priv && priv.question) || pub.question || "")}</h3>
-            ${isSteal ? `<div class="tvj-alert is-error">⚡ حالة السرقة الآن لصالح: <strong>${escapeHtml(teamNames[pub.stealTeamIdx ?? 0])}</strong></div>` : ""}
-            ${isAwarded ? `<div class="tvj-alert is-success">🏆 تم منح ${Number(pub.roundPot) || 0} نقطة إلى «${escapeHtml(teamNames[pub.awardedToTeam ?? 0])}»!</div>` : ""}
+            ${isSteal ? `<div class="tvj-alert is-error">${tvjIcon("zap")}<span>حالة السرقة الآن لصالح: <strong>${escapeHtml(teamNames[pub.stealTeamIdx ?? 0])}</strong></span></div>` : ""}
+            ${isAwarded ? `<div class="tvj-alert is-success">${tvjIcon("trophy")}<span>تم منح ${Number(pub.roundPot) || 0} نقطة إلى «${escapeHtml(teamNames[pub.awardedToTeam ?? 0])}»</span></div>` : ""}
             ${smartMatcherHtml}
             ${secretAnswersListHtml}
             ${contextualHtml}
@@ -2169,8 +2235,8 @@
         stageHtml = `
           <section class="tvj-card tvj-feud-host-card">
             <div class="tvj-section-head-inline">
-              <span class="tvj-pill is-gold">⚡ الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"}</span>
-              <span class="tvj-pill">⏱️ <strong id="tv-fm-timer-val" class="tvj-fm-timer-val${Number(fm.timeLeft) > 0 && Number(fm.timeLeft) <= 5 ? " is-urgent" : ""}">${Number(fm.timeLeft) || 0}</strong>ث</span>
+              <span class="tvj-pill is-gold">${tvjIcon("zap")}<span>الجولة السريعة — ${fm.subPhase === "p1" ? "اللاعب الأول" : fm.subPhase === "p2" ? "اللاعب الثاني" : "الكشف النهائي"}</span></span>
+              <span class="tvj-pill">${tvjIcon("timer")} <strong id="tv-fm-timer-val" class="tvj-fm-timer-val${Number(fm.timeLeft) > 0 && Number(fm.timeLeft) <= 5 ? " is-urgent" : ""}">${Number(fm.timeLeft) || 0}</strong>ث</span>
             </div>
             ${
               fm.subPhase !== "reveal"
@@ -2187,7 +2253,7 @@
                   <h3 class="tvj-feud-q-title">${escapeHtml(activeQ.question || "")}</h3>
                   ${
                     fm.subPhase === "p2" && fm.p1Answers && fm.p1Answers[fm.activeQIdx] && fm.p1Answers[fm.activeQIdx].text
-                      ? `<div class="tvj-alert is-warn">👁️ إجابة اللاعب الأول (سري لك): <strong>${escapeHtml(fm.p1Answers[fm.activeQIdx].text)}</strong> (${fm.p1Answers[fm.activeQIdx].points})</div>`
+                      ? `<div class="tvj-alert is-warn">${tvjIcon("eye")}<span>إجابة اللاعب الأول (سري لك): <strong>${escapeHtml(fm.p1Answers[fm.activeQIdx].text)}</strong> (${fm.p1Answers[fm.activeQIdx].points})</span></div>`
                       : ""
                   }
                   <div class="tvj-feud-fm-chips">
@@ -2201,30 +2267,30 @@
                   <div class="tvj-feud-fm-inputs">
                     <input type="text" id="tvj-feud-fm-text" class="tvj-input" placeholder="اكتب إجابة اللاعب أو اختر شريحة..." value="${escapeHtml(curAns.text || "")}" maxlength="60" autocomplete="off" />
                     <input type="number" id="tvj-feud-fm-pts" class="tvj-input tvj-feud-fm-pts-inp" min="0" max="100" value="${Number(curAns.points) || 0}" />
-                    <button type="button" id="tvj-feud-fm-save" class="tvj-btn tvj-btn-primary tvj-btn-compact">✓ حفظ</button>
+                    <button type="button" id="tvj-feud-fm-save" class="tvj-btn tvj-btn-primary tvj-btn-compact">${tvjIcon("check")}<span>حفظ</span></button>
                   </div>
                   <div class="tvj-ctrl-grid-3">
                     <button type="button" class="tvj-btn ${fm.timerRunning ? "tvj-btn-amber" : "tvj-btn-primary"} tvj-btn-compact" data-feud-cmd="${fm.timerRunning ? "FM_PAUSE_TIMER" : "FM_START_TIMER"}">
-                      ${fm.timerRunning ? `⏸️ إيقاف ${fmSecs}ث` : `▶️ بدء ${fmSecs}ث`}
+                      ${fm.timerRunning ? `${tvjIcon("pause")}<span>إيقاف ${fmSecs}ث</span>` : `${tvjIcon("play")}<span>بدء ${fmSecs}ث</span>`}
                     </button>
-                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_RESET_TIMER">🔄 ${fmSecs}ث</button>
-                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_PASS_QUESTION">⏭️ تخطي (Pass)</button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_RESET_TIMER">${tvjIcon("rotate-ccw")}<span>${fmSecs}ث</span></button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-compact" data-feud-cmd="FM_PASS_QUESTION">${tvjIcon("skip-forward")}<span>تخطي</span></button>
                   </div>
                   <div class="tvj-ctrl-grid-2">
                     ${
                       fm.subPhase === "p2"
-                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FM_DUPLICATE">🔁 مكررة (Duplicate)</button>
-                           <button type="button" class="tvj-btn tvj-btn-success" data-feud-cmd="FM_START_REVEAL">🎉 بدء الكشف</button>`
-                        : `<button type="button" class="tvj-btn tvj-btn-gold tvj-span-2" data-feud-cmd="FM_SWITCH_P2">🙈 إخفاء والانتقال للاعب الثاني (25ث)</button>`
+                        ? `<button type="button" class="tvj-btn tvj-btn-danger" data-feud-cmd="FM_DUPLICATE">${tvjIcon("repeat")}<span>مكررة (Duplicate)</span></button>
+                           <button type="button" class="tvj-btn tvj-btn-success" data-feud-cmd="FM_START_REVEAL">${tvjIcon("sparkles")}<span>بدء الكشف</span></button>`
+                        : `<button type="button" class="tvj-btn tvj-btn-gold tvj-span-2" data-feud-cmd="FM_SWITCH_P2">${tvjIcon("eye-off")}<span>إخفاء والانتقال للاعب الثاني (25ث)</span></button>`
                     }
                   </div>
                 `
                 : `
                   <div class="tvj-ctrl-grid-2">
-                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="FM_REVEAL_NEXT" ${(Number(fm.revealStep) || 0) >= 10 ? "disabled" : ""}>✨ كشف التالي (${Number(fm.revealStep) || 0}/10)</button>
-                    <button type="button" class="tvj-btn tvj-btn-secondary" data-feud-cmd="FM_REVEAL_ALL">👁️ كشف الكل</button>
+                    <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-feud-cmd="FM_REVEAL_NEXT" ${(Number(fm.revealStep) || 0) >= 10 ? "disabled" : ""}>${tvjIcon("sparkles")}<span>كشف التالي (${Number(fm.revealStep) || 0}/10)</span></button>
+                    <button type="button" class="tvj-btn tvj-btn-secondary" data-feud-cmd="FM_REVEAL_ALL">${tvjIcon("eye")}<span>كشف الكل</span></button>
                   </div>
-                  <button type="button" class="tvj-btn tvj-btn-success tvj-btn-lg" data-feud-cmd="FINISH_GAME">🏆 إنهاء وعرض النتيجة</button>
+                  <button type="button" class="tvj-btn tvj-btn-success tvj-btn-lg" data-feud-cmd="FINISH_GAME">${tvjIcon("trophy")}<span>إنهاء وعرض النتيجة</span></button>
                 `
             }
           </section>
@@ -2232,11 +2298,11 @@
       } else {
         stageHtml = `
           <section class="tvj-card tvj-party-summary-card">
-            <div class="tvj-wait-ico">🏆</div>
+            <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon("trophy", "tvj-wait-svg")}</div>
             <h2>انتهت مباراة تحدي الجمهور!</h2>
             <div class="tvj-ctrl-grid-2">
-              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="feud_replay">🔁 مباراة جديدة</button>
-              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="feud_replay">${tvjIcon("repeat")}<span>مباراة جديدة</span></button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">${tvjIcon("camera")}<span>بطاقة الستوري 9:16</span></button>
             </div>
           </section>
         `;
@@ -2246,7 +2312,7 @@
         <div id="tvj-feud-host-stage" class="tvj-feud-host-stage">
           <section class="tvj-card tvj-feud-mini-scorebar">
             <div class="tvj-feud-ms-team is-a${pub.activeTeamIdx === 0 ? " is-active" : ""}">
-              <span>🔵 ${escapeHtml(teamNames[0])}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames[0])}</span></span>
               <strong>${Number(scores[0]) || 0}</strong>
             </div>
             <div class="tvj-feud-ms-pot">
@@ -2254,7 +2320,7 @@
               <strong>${Number(pub.roundPot) || 0}</strong>
             </div>
             <div class="tvj-feud-ms-team is-b${pub.activeTeamIdx === 1 ? " is-active" : ""}">
-              <span>🟠 ${escapeHtml(teamNames[1])}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames[1])}</span></span>
               <strong>${Number(scores[1]) || 0}</strong>
             </div>
           </section>
@@ -2264,10 +2330,10 @@
           <section class="tvj-card tvj-controls-card">
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-                ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+                ${isMuted ? `${tvjIcon("volume-x")}<span>التلفزيون مكتوم</span>` : `${tvjIcon("volume-2")}<span>كتم التلفزيون</span>`}
               </button>
               <button type="button" class="tvj-btn tvj-btn-danger-ghost" data-party-host-act="exit_lobby">
-                🏠 العودة للوبي
+                ${tvjIcon("home")}<span>العودة للوبي</span>
               </button>
             </div>
           </section>
@@ -2345,9 +2411,9 @@
         const winIdx = s0 >= s1 ? 0 : 1;
         return `
           <section class="tvj-card tvj-party-summary-card">
-            <div class="tvj-wait-ico">🏆</div>
+            <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon("trophy", "tvj-wait-svg")}</div>
             <h2>${s0 === s1 ? "تعادل مثير!" : `الفائز: ${escapeHtml(teamNames[winIdx])}!`}</h2>
-            <p>🔵 ${escapeHtml(teamNames[0])}: <strong>${s0}</strong> • 🟠 ${escapeHtml(teamNames[1])}: <strong>${s1}</strong></p>
+            <p class="tvj-inline-label" style="justify-content:center;">${tvjTeamDot("A")} ${escapeHtml(teamNames[0])}: <strong>${s0}</strong> • ${tvjTeamDot("B")} ${escapeHtml(teamNames[1])}: <strong>${s1}</strong></p>
           </section>
         `;
       }
@@ -2358,9 +2424,9 @@
         <section class="tvj-card tvj-feud-public-card">
           ${turnBannerHtml}
           <div class="tvj-feud-mini-scorebar is-inline">
-            <div class="tvj-feud-ms-team is-a${spotTeam === 0 ? " is-active" : ""}"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${Number(scores[0]) || 0}</strong></div>
+            <div class="tvj-feud-ms-team is-a${spotTeam === 0 ? " is-active" : ""}"><span class="tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames[0])}</span></span><strong>${Number(scores[0]) || 0}</strong></div>
             <div class="tvj-feud-ms-pot"><span>النقاط (×${mult})</span><strong>${Number(pub.roundPot) || 0}</strong></div>
-            <div class="tvj-feud-ms-team is-b${spotTeam === 1 ? " is-active" : ""}"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${Number(scores[1]) || 0}</strong></div>
+            <div class="tvj-feud-ms-team is-b${spotTeam === 1 ? " is-active" : ""}"><span class="tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames[1])}</span></span><strong>${Number(scores[1]) || 0}</strong></div>
           </div>
           <h3 class="tvj-feud-q-title">${escapeHtml(pub.question || "")}</h3>
           <div class="tvj-feud-strikes-mini" aria-label="الأخطاء ${strikes} من 3">
@@ -2398,18 +2464,18 @@
           primaryButtons = `
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-charades-correct" class="tvj-btn tvj-btn-success tvj-btn-lg" data-party-host-act="charades_correct">
-                ✅ صح (+100)
+                ${tvjIcon("check-circle")}<span>صح (+100)</span>
               </button>
               <button type="button" id="tvj-btn-charades-skip" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="charades_skip">
-                ⏭️ تخطي
+                ${tvjIcon("skip-forward")}<span>تخطي</span>
               </button>
             </div>
             <div class="tvj-ctrl-grid-2">
               <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="charades_switch_actor">
-                🔄 تغيير الممثّل
+                ${tvjIcon("repeat")}<span>تغيير الممثّل</span>
               </button>
               <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="charades_timeout">
-                ⏰ إنهاء الدور وكشف الكلمة
+                ${tvjIcon("clock")}<span>إنهاء الدور وكشف الكلمة</span>
               </button>
             </div>
           `;
@@ -2417,14 +2483,14 @@
           primaryButtons = `
             <div class="tvj-ctrl-grid-2">
               <button type="button" id="tvj-btn-charades-next" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="charades_next">
-                ▶️ الكلمة التالية
+                ${tvjIcon("play")}<span>الكلمة التالية</span>
               </button>
               <button type="button" class="tvj-btn tvj-btn-secondary tvj-btn-lg" data-party-host-act="charades_switch_actor">
-                🔄 تغيير الممثّل
+                ${tvjIcon("repeat")}<span>تغيير الممثّل</span>
               </button>
             </div>
             <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">
-              📸 إنهاء وبطاقة الستوري 9:16
+              ${tvjIcon("camera")}<span>إنهاء وبطاقة الستوري 9:16</span>
             </button>
           `;
         }
@@ -2432,33 +2498,33 @@
         if (phase === "reveal") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_discussion">
-              💬 بدء النقاش الآن (جاهز ${readyCount}/${aliveCount})
+              ${tvjIcon("message-square")}<span>بدء النقاش الآن (جاهز ${readyCount}/${aliveCount})</span>
             </button>
           `;
         } else if (phase === "discussion") {
           primaryButtons = `
             <div class="tvj-ctrl-grid-2">
-              <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="ool_next_pair">🔄 الزوج التالي</button>
-              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_voting">🗳️ بدء التصويت</button>
+              <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="ool_next_pair">${tvjIcon("repeat")}<span>الزوج التالي</span></button>
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_voting">${tvjIcon("vote")}<span>بدء التصويت</span></button>
             </div>
           `;
         } else if (phase === "voting") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_resolve_vote">
-              📊 إغلاق التصويت وكشف النتيجة (${votedCount}/${aliveCount})
+              ${tvjIcon("bar-chart-3")}<span>إغلاق التصويت وكشف النتيجة (${votedCount}/${aliveCount})</span>
             </button>
           `;
         } else if (phase === "final_guess") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="ool_resolve_guess">
-              ✅ إنهاء التخمين وكشف النتيجة
+              ${tvjIcon("check-circle")}<span>إنهاء التخمين وكشف النتيجة</span>
             </button>
           `;
         } else if (phase === "summary") {
           primaryButtons = `
             <div class="tvj-ctrl-grid-2">
-              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_replay">🔁 جولة جديدة</button>
-              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="ool_replay">${tvjIcon("repeat")}<span>جولة جديدة</span></button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">${tvjIcon("camera")}<span>بطاقة الستوري 9:16</span></button>
             </div>
           `;
         }
@@ -2466,7 +2532,7 @@
         if (phase === "role_reveal") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_night">
-              🌙 بدء طور الليل (جاهز ${readyCount}/${aliveCount})
+              ${tvjIcon("moon")}<span>بدء طور الليل (جاهز ${readyCount}/${aliveCount})</span>
             </button>
           `;
         } else if (phase === "night") {
@@ -2485,37 +2551,37 @@
           primaryButtons = isAwaitingHost
             ? `
               <div id="tvj-host-night-status" class="tvj-alert is-success">
-                🌅 انتهت جميع أدوار الليل — جاهز لإشراقة الصباح والنقاش النهاري!
+                ${tvjIcon("sunrise")}<span>انتهت جميع أدوار الليل — جاهز لإشراقة الصباح والنقاش النهاري</span>
               </div>
               <button type="button" id="tvj-btn-mafia-confirm-morning" class="tvj-btn tvj-btn-success tvj-btn-lg" data-party-host-act="mafia_confirm_morning">
-                🌅 تأكيد انتهاء الليل وبدء النقاش النهاري
+                ${tvjIcon("sunrise")}<span>تأكيد انتهاء الليل وبدء النقاش النهاري</span>
               </button>
             `
             : `
               <div id="tvj-host-night-status" class="tvj-alert is-info">
-                🌙 الدور الحالي: <strong>${escapeHtml(stepLabel)}</strong>${stage === "closing" ? " (يرجع للنوم...)" : ""}
+                ${tvjIcon("moon")}<span>الدور الحالي: <strong>${escapeHtml(stepLabel)}</strong>${stage === "closing" ? " (يرجع للنوم...)" : ""}</span>
               </div>
               <button type="button" id="tvj-btn-mafia-skip-step" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="mafia_skip_night_step">
-                ⏭️ الانتقال للدور التالي
+                ${tvjIcon("skip-forward")}<span>الانتقال للدور التالي</span>
               </button>
             `;
         } else if (phase === "day_reveal") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_discussion">
-              💬 بدء النقاش النهاري
+              ${tvjIcon("message-square")}<span>بدء النقاش النهاري</span>
             </button>
           `;
         } else if (phase === "day_discussion") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_voting">
-              🗳️ فتح التصويت النهاري
+              ${tvjIcon("vote")}<span>فتح التصويت النهاري</span>
             </button>
           `;
         } else if (phase === "day_voting") {
           primaryButtons = `
-            ${pub.isRevote ? `<div class="tvj-alert is-warn">🔄 تصويت الإعادة (بعد الدفاع) — الجولة #${Number(pub.revoteCount) || 1}</div>` : ""}
+            ${pub.isRevote ? `<div class="tvj-alert is-warn">${tvjIcon("repeat")}<span>تصويت الإعادة (بعد الدفاع) — الجولة #${Number(pub.revoteCount) || 1}</span></div>` : ""}
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_resolve_vote">
-              ⚖️ إغلاق التصويت والانتقال للدفاع (${votedCount}/${aliveCount})
+              ${tvjIcon("scale")}<span>إغلاق التصويت والانتقال للدفاع (${votedCount}/${aliveCount})</span>
             </button>
           `;
         } else if (phase === "day_defense") {
@@ -2525,13 +2591,13 @@
           const isPaused = Boolean(ds.timerPaused);
           primaryButtons = `
             <div class="tvj-alert is-info">
-              ⚖️ قفص الاتهام: <strong>${escapeHtml(accused.map((a) => a.name).join(" و ") || "المُتّهم")}</strong>
+              ${tvjIcon("scale")}<span>قفص الاتهام: <strong>${escapeHtml(accused.map((a) => a.name).join(" و ") || "المُتّهم")}</strong></span>
             </div>
             <button type="button" class="tvj-btn tvj-btn-secondary" data-party-host-act="mafia_defense_timer">
-              ${isPaused ? "▶️ استئناف مؤقت الدفاع" : "⏸️ إيقاف مؤقت الدفاع"}
+              ${isPaused ? `${tvjIcon("play")}<span>استئناف مؤقت الدفاع</span>` : `${tvjIcon("pause")}<span>إيقاف مؤقت الدفاع</span>`}
             </button>
             <button type="button" id="tvj-btn-mafia-revote" class="tvj-btn tvj-btn-amber tvj-btn-lg" data-party-host-act="mafia_revote">
-              🔄 إعادة التصويت
+              ${tvjIcon("repeat")}<span>إعادة التصويت</span>
             </button>
             ${
               isTie
@@ -2539,32 +2605,32 @@
                     .map(
                       (a) => `
                   <button type="button" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-party-host-act="mafia_confirm_elim" data-elim-target="${escapeHtml(a.id)}">
-                    🔨 تأكيد إقصاء ${escapeHtml(a.name)}
+                    ${tvjIcon("gavel")}<span>تأكيد إقصاء ${escapeHtml(a.name)}</span>
                   </button>
                 `
                     )
                     .join("")
                 : `
                   <button type="button" id="tvj-btn-mafia-confirm-elim" class="tvj-btn tvj-btn-danger tvj-btn-lg" data-party-host-act="mafia_confirm_elim">
-                    🔨 تأكيد الإقصاء (${escapeHtml((accused[0] && accused[0].name) || "المُتّهم")})
+                    ${tvjIcon("gavel")}<span>تأكيد الإقصاء (${escapeHtml((accused[0] && accused[0].name) || "المُتّهم")})</span>
                   </button>
                 `
             }
             <button type="button" id="tvj-btn-mafia-acquit" class="tvj-btn tvj-btn-success tvj-btn-lg" data-party-host-act="mafia_acquit_night">
-              🛡️ تبرئة والانتقال لليل
+              ${tvjIcon("shield")}<span>تبرئة والانتقال لليل</span>
             </button>
           `;
         } else if (phase === "day_result") {
           primaryButtons = `
             <button type="button" class="tvj-btn tvj-btn-primary tvj-btn-lg" data-party-host-act="mafia_next_night">
-              🌙 الانتقال لليلة ${(Number(pub.nightNumber) || 1) + 1}
+              ${tvjIcon("moon")}<span>الانتقال لليلة ${(Number(pub.nightNumber) || 1) + 1}</span>
             </button>
           `;
         } else if (phase === "summary") {
           primaryButtons = `
             <div class="tvj-ctrl-grid-2">
-              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="mafia_replay">🔁 جولة جديدة</button>
-              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">📸 بطاقة الستوري 9:16</button>
+              <button type="button" class="tvj-btn tvj-btn-primary" data-party-host-act="mafia_replay">${tvjIcon("repeat")}<span>جولة جديدة</span></button>
+              <button type="button" class="tvj-btn tvj-btn-success" data-party-host-act="end_to_recap">${tvjIcon("camera")}<span>بطاقة الستوري 9:16</span></button>
             </div>
           `;
         }
@@ -2574,7 +2640,7 @@
       return `
         <section class="tvj-card tvj-party-host-bar">
           <div class="tvj-section-head-inline">
-            <h3 class="tvj-section-subtitle">👑 تحكم المُقدّم — ${isCharades ? "🎭 من غير كلام" : isOol ? "🕵️ مين برا السالفة" : "🕶️ المافيا"}</h3>
+            <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("crown")}<span>تحكم المُقدّم — ${isCharades ? "من غير كلام" : isOol ? "مين برا السالفة" : "المافيا"}</span></h3>
             <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
           </div>
           ${primaryButtons}
@@ -2582,17 +2648,17 @@
             !isCharades && !isOol
               ? `
                 <button type="button" id="tvj-btn-mute-narrator" class="tvj-btn ${isNarratorMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-                  ${isNarratorMuted ? "🔇 صوت الراوي: مكتوم" : "🎙️ صوت الراوي: مفعّل"}
+                  ${isNarratorMuted ? `${tvjIcon("mic-off")}<span>صوت الراوي: مكتوم</span>` : `${tvjIcon("mic")}<span>صوت الراوي: مفعّل</span>`}
                 </button>
               `
               : ""
           }
           <div class="tvj-ctrl-grid-2">
             <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-              ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+              ${isMuted ? `${tvjIcon("volume-x")}<span>التلفزيون مكتوم</span>` : `${tvjIcon("volume-2")}<span>كتم التلفزيون</span>`}
             </button>
             <button type="button" class="tvj-btn tvj-btn-danger-ghost" data-party-host-act="exit_lobby">
-              🏠 العودة للوبي
+              ${tvjIcon("home")}<span>العودة للوبي</span>
             </button>
           </div>
         </section>
@@ -2804,8 +2870,8 @@
         : "";
       const revealedFrontHtml = isPeeking ? this._buildSecretFrontFaceHtml(pub, effectiveSecret) : "";
       const ctaLabel = isCharades
-        ? "👁️ اضغط مطولاً لكشف الكلمة للتمثيل"
-        : "👁️ اضغط مطولاً لكشف بطاقتك";
+        ? "اضغط مطولاً لكشف الكلمة للتمثيل"
+        : "اضغط مطولاً لكشف بطاقتك";
 
       return `
         <section class="tvj-card tvj-secret-card${isPartyArtCard ? " is-has-3d-card" : ""}">
@@ -2824,8 +2890,8 @@
                       <span class="tvj-shield-frame-ornament" aria-hidden="true"></span>
                       <span class="tvj-shield-brand-tag">تعليلة • درع الخصوصية</span>
                       <span class="tvj-shield-emblem-wrap">${getTvJoinCrescentSvg()}</span>
-                      <span class="tvj-shield-cta-pill">${ctaLabel}</span>
-                      <small class="tvj-shield-privacy-note">تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+                      <span class="tvj-shield-cta-pill">${tvjIcon("eye")}<span>${ctaLabel}</span></span>
+                      <small class="tvj-shield-privacy-note">${tvjIcon("lock")}<span>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك</span></small>
                     </span>
                     <span id="tvj-secret-front-slot" class="tvj-flip-face tvj-flip-face-front">${revealedFrontHtml}</span>
                   </span>
@@ -2833,16 +2899,16 @@
                 : isPeeking
                   ? revealedFrontHtml
                   : `
-                    <span class="tvj-shield-ico">👁️</span>
+                    <span class="tvj-shield-ico" aria-hidden="true">${tvjIcon("eye", "tvj-wait-svg")}</span>
                     <strong>${ctaLabel}</strong>
-                    <small>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك 🔒</small>
+                    <small class="tvj-inline-label">${tvjIcon("lock")}<span>تختفي البطاقة فوراً عند رفع إصبعك لحماية خصوصيتك</span></small>
                   `
             }
           </button>
           ${
             showReadyBtn
               ? `<button type="button" id="tvj-btn-party-ready" class="tvj-btn ${isReady ? "tvj-btn-secondary" : "tvj-btn-success"} tvj-btn-lg" ${isReady ? "disabled" : ""}>
-                  ${isReady ? "✅ أنت جاهز — بانتظار البقية..." : "✅ جاهز"}
+                  ${tvjIcon("check-circle")}<span>${isReady ? "أنت جاهز — بانتظار البقية..." : "جاهز"}</span>
                 </button>`
               : ""
           }
@@ -2888,22 +2954,22 @@
           const winName = (bw && bw.name) || buzzer.winnerName || "لاعب آخر";
           const msTxt = bw && bw.reactionMs != null ? ` (${bw.reactionMs}ms)` : "";
           let bClass = "is-closed";
-          let bIco = "🔒";
+          let bIco = tvjIcon("lock", "tvj-buzzer-svg");
           let bMain = "الجرس مغلق حالياً";
           let bSub = "انتظر إعادة فتح الجرس من المُقدّم";
           if (isWinner) {
             bClass = `is-won${this._winFlashActive ? " is-flash" : ""}`;
-            bIco = "🎉";
+            bIco = tvjIcon("trophy", "tvj-buzzer-svg");
             bMain = `أنت الأسرع!${msTxt}`;
             bSub = "قدّم إجابتك للمُقدّم بصوت واضح الآن!";
           } else if (someoneElseWon) {
             bClass = "is-lost";
-            bIco = "⚡";
+            bIco = tvjIcon("zap", "tvj-buzzer-svg");
             bMain = `سبقك ${winName}!${msTxt}`;
             bSub = "تم قفل الجرس — استعد للمواجهة أو الجولة";
           } else if (canBuzz) {
             bClass = "is-open";
-            bIco = "🔔";
+            bIco = tvjIcon("bell", "tvj-buzzer-svg");
             bMain = "BUZZ!";
             bSub = "اضغط بأقصى سرعة للفوز بالمواجهة!";
           }
@@ -2912,11 +2978,11 @@
           bodyHtml = `
             <section class="tvj-card tvj-feud-public-card">
               <div class="tvj-feud-mini-scorebar is-inline">
-                <div class="tvj-feud-ms-team is-a"><span>🔵 ${escapeHtml(teamNames[0])}</span><strong>${Number(scores[0]) || 0}</strong></div>
+                <div class="tvj-feud-ms-team is-a"><span class="tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames[0])}</span></span><strong>${Number(scores[0]) || 0}</strong></div>
                 <div class="tvj-feud-ms-pot"><span>الجولة ${pub.roundNumber || 1} (×${pub.multiplier || 1})</span><strong>${Number(pub.roundPot) || 0}</strong></div>
-                <div class="tvj-feud-ms-team is-b"><span>🟠 ${escapeHtml(teamNames[1])}</span><strong>${Number(scores[1]) || 0}</strong></div>
+                <div class="tvj-feud-ms-team is-b"><span class="tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames[1])}</span></span><strong>${Number(scores[1]) || 0}</strong></div>
               </div>
-              <div class="tvj-pill is-gold" style="align-self:center;">⚡ مواجهة الجرس (Face-Off)</div>
+              <div class="tvj-pill is-gold" style="align-self:center;">${tvjIcon("zap")}<span>مواجهة الجرس (Face-Off)</span></div>
               <h3 class="tvj-feud-q-title">${escapeHtml(pub.question || "")}</h3>
             </section>
             <section class="tvj-buzzer-stage">
@@ -2927,7 +2993,7 @@
                 ${canBuzz ? "" : "disabled"}
                 aria-live="assertive"
               >
-                <span class="tvj-buzzer-ico">${bIco}</span>
+                <span class="tvj-buzzer-ico" aria-hidden="true">${bIco}</span>
                 <strong class="tvj-buzzer-main">${escapeHtml(bMain)}</strong>
                 <span class="tvj-buzzer-sub">${escapeHtml(bSub)}</span>
               </button>
@@ -3498,26 +3564,26 @@
         <div class="tvj-shell tvj-remote-shell">
           <header class="tvj-topbar tvj-sticky-bar">
             <div class="tvj-room-badges">
-              <span class="tvj-code-pill">📺 <strong>${escapeHtml(this.roomCode)}</strong></span>
-              <span class="tvj-role-pill is-host">👑 المُقدّم</span>
+              <span class="tvj-code-pill">${tvjIcon("tv")}<strong>${escapeHtml(this.roomCode)}</strong></span>
+              <span class="tvj-role-pill is-host">${tvjIcon("crown")}<span>المُقدّم</span></span>
               <span id="tvj-conn-pill" class="tvj-conn-pill ${this.connected ? "is-on" : "is-off"}">
-                ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال..."}
+                ${tvjConnMarkup(this.connected)}
               </span>
             </div>
             <div class="tvj-topbar-actions">
               ${
                 this._isCurrentUserAdmin() && !this._simEmbedMode
-                  ? `<button type="button" id="tvj-btn-open-sim" class="tvj-btn tvj-btn-admin-sim tvj-btn-compact">🧪 محاكي (أدمن)</button>`
+                  ? `<button type="button" id="tvj-btn-open-sim" class="tvj-btn tvj-btn-admin-sim tvj-btn-compact">${tvjIcon("flask-conical")}<span>محاكي</span></button>`
                   : ""
               }
               <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
-                خروج
+                ${tvjIcon("log-out")}<span>خروج</span>
               </button>
             </div>
           </header>
 
           <div class="tvj-theme-bar" role="radiogroup" aria-label="تبديل مظهر التلفزيون والغرفة">
-            <span class="tvj-theme-bar-label">🎨 مظهر التلفزيون</span>
+            <span class="tvj-theme-bar-label tvj-inline-label">${tvjIcon("palette")}<span>مظهر التلفزيون</span></span>
             <div class="taaleelah-theme-switcher taaleelah-theme-switcher-compact">
               <button type="button" class="theme-choice-btn${activeRoomTheme === "original" ? " active" : ""}" data-tvj-theme="original" role="radio" aria-checked="${activeRoomTheme === "original" ? "true" : "false"}">
                 <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
@@ -3536,17 +3602,17 @@
 
           ${
             this.transport === "local"
-              ? `<div class="tvj-alert is-warn">🧪 وضع اختبار محلي نشط (بانتظار نشر قواعد tvRooms في Firebase Console)</div>`
+              ? `<div class="tvj-alert is-warn">${tvjIcon("flask-conical")}<span>وضع اختبار محلي نشط (بانتظار نشر قواعد tvRooms في Firebase Console)</span></div>`
               : ""
           }
           ${
             this.statusBanner
-              ? `<div class="tvj-alert is-success" role="status">${escapeHtml(this.statusBanner)}</div>`
+              ? `<div class="tvj-alert is-success" role="status">${tvjIcon("check-circle")}<span>${escapeHtml(this.statusBanner)}</span></div>`
               : ""
           }
           ${
             this.errorMsg
-              ? `<div class="tvj-alert is-error" role="alert">⚠️ ${escapeHtml(this.errorMsg)}</div>`
+              ? `<div class="tvj-alert is-error" role="alert">${tvjIcon("alert-triangle")}<span>${escapeHtml(this.errorMsg)}</span></div>`
               : ""
           }
 
@@ -3558,7 +3624,7 @@
               class="tvj-subtab-btn${this.hostSubTab === "remote" ? " is-active" : ""}"
               data-host-tab="remote"
             >
-              🎮 الريموت والتحكم
+              ${tvjIcon("gamepad-2")}<span>الريموت والتحكم</span>
             </button>
             <button
               type="button"
@@ -3567,7 +3633,7 @@
               class="tvj-subtab-btn${this.hostSubTab === "players" ? " is-active" : ""}"
               data-host-tab="players"
             >
-              👥 الغرفة (${onlineCount})
+              ${tvjIcon("users")}<span>الغرفة (${onlineCount})</span>
             </button>
           </nav>
 
@@ -3582,7 +3648,7 @@
                 <!-- شريط النقاط والصوت السريع -->
                 <section class="tvj-card tvj-scoreboard-strip">
                   <div class="tvj-score-box is-team-a${isBoardTriviaPlaying && Number(st.board.activeTeam) === 1 ? " is-active-turn" : ""}">
-                    <span class="tvj-score-name">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${isBoardTriviaPlaying && Number(st.board.activeTeam) === 1 ? " 🎯" : ""}</span>
+                    <span class="tvj-score-name tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames.A || "الفريق الأول")}</span>${isBoardTriviaPlaying && Number(st.board.activeTeam) === 1 ? tvjIcon("target") : ""}</span>
                     <strong class="tvj-score-num">${Number(teamScores.A) || 0}</strong>
                     <div class="tvj-score-steppers">
                       <button type="button" class="tvj-mini-step" data-score-team="A" data-score-delta="100" aria-label="زيادة نقاط الفريق الأول">+100</button>
@@ -3590,7 +3656,7 @@
                     </div>
                   </div>
                   <div class="tvj-score-box is-team-b${isBoardTriviaPlaying && Number(st.board.activeTeam) === 2 ? " is-active-turn" : ""}">
-                    <span class="tvj-score-name">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${isBoardTriviaPlaying && Number(st.board.activeTeam) === 2 ? " 🎯" : ""}</span>
+                    <span class="tvj-score-name tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames.B || "الفريق الثاني")}</span>${isBoardTriviaPlaying && Number(st.board.activeTeam) === 2 ? tvjIcon("target") : ""}</span>
                     <strong class="tvj-score-num">${Number(teamScores.B) || 0}</strong>
                     <div class="tvj-score-steppers">
                       <button type="button" class="tvj-mini-step" data-score-team="B" data-score-delta="100" aria-label="زيادة نقاط الفريق الثاني">+100</button>
@@ -3606,7 +3672,7 @@
                     ? `
                       <!-- لوحة اختيار اللعبة والفئة وبدء الجولة -->
                       <section class="tvj-card tvj-launcher-card">
-                        <h2 class="tvj-section-title">🎯 اختر اللعبة وابدأ الجولة</h2>
+                        <h2 class="tvj-section-title tvj-inline-label">${tvjIcon("gamepad-2")}<span>اختر اللعبة وابدأ الجولة</span></h2>
                         <div class="tvj-game-grid">
                           ${games
                             .map(
@@ -3616,7 +3682,7 @@
                               class="tvj-game-pill${this.selectedGameId === g.id ? " is-selected" : ""}"
                               data-select-game="${escapeHtml(g.id)}"
                             >
-                              <span class="tvj-game-ico">${escapeHtml(g.icon)}</span>
+                              <span class="tvj-game-ico" aria-hidden="true">${tvjGameIcon(g.id, "tvj-game-ico-svg")}</span>
                               <div class="tvj-game-copy">
                                 <strong>${escapeHtml(g.name)}</strong>
                                 <small>${escapeHtml(g.desc)}</small>
@@ -3632,14 +3698,14 @@
                             ? this._renderPartyGameLauncherExtraHtml(activePlayersCount)
                             : `
                               <div class="tvj-field">
-                                <label for="tvj-cat-select">📚 الفئة الرئيسية (${mainGroups.length} مجموعة • ${allSubcats.length} فئة فرعية)</label>
+                                <label for="tvj-cat-select" class="tvj-inline-label">${tvjIcon("book-open")}<span>الفئة الرئيسية (${mainGroups.length} مجموعة • ${allSubcats.length} فئة فرعية)</span></label>
                                 <div class="tvj-main-groups-bar" role="tablist" aria-label="فلتر المجموعات الرئيسية">
                                   <button
                                     type="button"
                                     class="tvj-main-group-pill${this.selectedCategoryId === "all" ? " is-active" : ""}"
                                     data-pick-main-group="all"
                                   >
-                                    ✨ الكل (${allSubcats.length})
+                                    ${tvjIcon("sparkles")}<span>الكل (${allSubcats.length})</span>
                                   </button>
                                   ${mainGroups
                                     .map(
@@ -3649,18 +3715,18 @@
                                           class="tvj-main-group-pill${this.selectedCategoryId === g.id ? " is-active" : ""}"
                                           data-pick-main-group="${escapeHtml(g.id)}"
                                         >
-                                          ${escapeHtml(g.icon)} ${escapeHtml(g.label)} (${g.subcategories.length})
+                                          <span>${escapeHtml(g.label)} (${g.subcategories.length})</span>
                                         </button>
                                       `
                                     )
                                     .join("")}
                                 </div>
                                 <select id="tvj-cat-select" class="tvj-input tvj-select">
-                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>✨ عرض كل الفئات الرئيسية (${allSubcats.length} فرعية)</option>
+                                  <option value="all"${this.selectedCategoryId === "all" ? " selected" : ""}>عرض كل الفئات الرئيسية (${allSubcats.length} فرعية)</option>
                                   ${mainGroups
                                     .map(
                                       (g) =>
-                                        `<option value="${escapeHtml(g.id)}"${this.selectedCategoryId === g.id ? " selected" : ""}>${escapeHtml(g.icon)} ${escapeHtml(g.label)} (${g.subcategories.length} فئات فرعية)</option>`
+                                        `<option value="${escapeHtml(g.id)}"${this.selectedCategoryId === g.id ? " selected" : ""}>${escapeHtml(g.label)} (${g.subcategories.length} فئات فرعية)</option>`
                                     )
                                     .join("")}
                                 </select>
@@ -3674,14 +3740,14 @@
                                 scope: "quiz",
                                 label:
                                   this.selectedGameId === "trivia"
-                                    ? "🗂️ اختر حتى 6 فئات لبناء لوحة التحدي الثقافي (36 سؤالاً)"
-                                    : "🗂️ الفئات الفرعية (اختر واحدة أو أكثر)",
+                                    ? "اختر حتى 6 فئات لبناء لوحة التحدي الثقافي (36 سؤالاً)"
+                                    : "الفئات الفرعية (اختر واحدة أو أكثر)",
                                 mode: this.selectedGameId === "trivia" ? "cards" : "chips",
                                 maxSelect: this.selectedGameId === "trivia" ? 6 : 0
                               })}
 
                               <div class="tvj-field">
-                                <span class="tvj-field-label">⏱️ مدة المؤقت</span>
+                                <span class="tvj-field-label tvj-inline-label">${tvjIcon("timer")}<span>مدة المؤقت</span></span>
                                 <div class="tvj-dur-pills">
                                   ${[15, 30, 45, 60]
                                     .map(
@@ -3694,11 +3760,11 @@
 
                               <div class="tvj-two-col-inputs">
                                 <div class="tvj-field">
-                                  <label for="tvj-team-a-name">🔵 اسم الفريق الأول</label>
+                                  <label for="tvj-team-a-name" class="tvj-inline-label">${tvjTeamDot("A")}<span>اسم الفريق الأول</span></label>
                                   <input type="text" id="tvj-team-a-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamANameInput)}" />
                                 </div>
                                 <div class="tvj-field">
-                                  <label for="tvj-team-b-name">🟠 اسم الفريق الثاني</label>
+                                  <label for="tvj-team-b-name" class="tvj-inline-label">${tvjTeamDot("B")}<span>اسم الفريق الثاني</span></label>
                                   <input type="text" id="tvj-team-b-name" class="tvj-input" maxlength="22" value="${escapeHtml(this.teamBNameInput)}" />
                                 </div>
                               </div>
@@ -3708,21 +3774,21 @@
                         <button type="button" id="tvj-btn-start-round" class="tvj-btn tvj-btn-primary tvj-btn-lg">
                           ${
                             this.selectedGameId === "audience_challenge"
-                              ? "🎤 ابدأ «تحدي الجمهور» على التلفزيون"
+                              ? `${tvjIcon("mic")}<span>ابدأ «تحدي الجمهور» على التلفزيون</span>`
                               : this.selectedGameId === "charades"
-                                ? "🎭 ابدأ من غير كلام (بدون تسريب)"
+                                ? `${tvjIcon("drama")}<span>ابدأ من غير كلام (بدون تسريب)</span>`
                                 : this.selectedGameId === "out_of_loop"
-                                  ? "🕵️ ابدأ مين برا السالفة"
+                                  ? `${tvjIcon("detective")}<span>ابدأ مين برا السالفة</span>`
                                   : this.selectedGameId === "mafia"
-                                    ? "🕶️ ابدأ لعبة المافيا"
+                                    ? `${tvjIcon("mask")}<span>ابدأ لعبة المافيا</span>`
                                     : this.selectedGameId === "trivia"
-                                      ? `🎯 بدء التحدي الثقافي (${this.selectedSubcategoryIds.length > 0 ? `${Math.min(6, this.selectedSubcategoryIds.length)} فئات` : "6 فئات تلقائية"})`
-                                      : "▶️ بدء الجولة على التلفزيون"
+                                      ? `${tvjIcon("play")}<span>بدء التحدي الثقافي (${this.selectedSubcategoryIds.length > 0 ? `${Math.min(6, this.selectedSubcategoryIds.length)} فئات` : "6 فئات تلقائية"})</span>`
+                                      : `${tvjIcon("play")}<span>بدء الجولة على التلفزيون</span>`
                           }
                         </button>
 
                         <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-                          ${isMuted ? "🔇 صوت التلفزيون مكتوم (اضغط للتشغيل)" : "🔊 كتم صوت شاشة التلفزيون"}
+                          ${isMuted ? `${tvjIcon("volume-x")}<span>صوت التلفزيون مكتوم (اضغط للتشغيل)</span>` : `${tvjIcon("volume-2")}<span>كتم صوت شاشة التلفزيون</span>`}
                         </button>
                       </section>
                     `
@@ -3747,22 +3813,22 @@
                           ? `
                             <section class="tvj-card tvj-buzzer-judge-card is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
                               <div class="tvj-judge-header">
-                                <span class="tvj-judge-bell">🔔</span>
+                                <span class="tvj-judge-bell" aria-hidden="true">${tvjIcon("bell", "tvj-judge-bell-svg")}</span>
                                 <div>
                                   <div class="tvj-judge-eyebrow">صاحب أسرع جرس!</div>
                                   <strong class="tvj-judge-winner">${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
                                   <span class="tvj-judge-team">
-                                    ${buzzer.winnerTeam === "B" ? `🟠 ${escapeHtml(teamNames.B)}` : `🔵 ${escapeHtml(teamNames.A)}`}
-                                    ${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}
+                                    ${tvjTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzer.winnerTeam === "B" ? teamNames.B : teamNames.A)}
+                                    ${reactionMs ? ` • ${tvjIcon("timer")} ${reactionMs}ms` : ""}
                                   </span>
                                 </div>
                               </div>
                               <div class="tvj-judge-actions">
                                 <button type="button" id="tvj-btn-judge-correct" class="tvj-btn tvj-btn-success tvj-btn-lg">
-                                  ✅ إجابة صحيحة (+${Number(st.questionPoints) || 200})
+                                  ${tvjIcon("check-circle")}<span>إجابة صحيحة (+${Number(st.questionPoints) || 200})</span>
                                 </button>
                                 <button type="button" id="tvj-btn-judge-wrong" class="tvj-btn tvj-btn-danger tvj-btn-lg">
-                                  ❌ إجابة خاطئة (إعادة فتح الجرس)
+                                  ${tvjIcon("x-circle")}<span>إجابة خاطئة (إعادة فتح الجرس)</span>
                                 </button>
                               </div>
                             </section>
@@ -3778,34 +3844,34 @@
                         return `
                       <section class="tvj-card tvj-host-q-card">
                         <div class="tvj-q-meta-row">
-                          <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+                          <span class="tvj-pill">${tvjIcon("target")}<span>${escapeHtml(st.categoryName || "")}</span></span>
                           <span class="tvj-pill is-gold">السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة</span>
-                          <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+                          <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="trivia" title="تبليغ عن خطأ بالسؤال">${tvjIcon("flag")}<span>تبليغ عن خطأ</span></button>
                         </div>
                         ${
                           quickMem.isMemPreview
                             ? `
                               <div class="tvj-memory-wait-card">
-                                <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${quickMem.remSec}</strong> ث)</p>
+                                <p class="tvj-memory-wait-title">${tvjIcon("eye")} ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${quickMem.remSec}</strong> ث)</p>
                                 <button type="button" id="tvj-btn-skip-memory-preview" class="tvj-btn tvj-btn-secondary tvj-btn-compact">
-                                  ⏭️ أنا جاهز / تخطي المعاينة
+                                  ${tvjIcon("skip-forward")}<span>أنا جاهز / تخطي المعاينة</span>
                                 </button>
                               </div>
                             `
                             : `
-                              ${quickMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                              ${quickMem.isMemQuestion ? `<div class="tvj-alert is-info">${tvjIcon("brain")}<span>انتهى وقت المعاينة — أجب من ذاكرتك</span></div>` : ""}
                               <p class="tvj-q-text">${escapeHtml(quickVis.cleanQuestion || st.questionText || "")}</p>
                             `
                         }
                         <div class="tvj-host-secret-box">
                           <div class="tvj-secret-row">
-                            <span class="tvj-secret-label">🔒 الإجابة (للمُقدّم فقط):</span>
+                            <span class="tvj-secret-label tvj-inline-label">${tvjIcon("lock")}<span>الإجابة (للمُقدّم فقط):</span></span>
                             <strong class="tvj-secret-answer">${escapeHtml(st.answerText || "—")}</strong>
                           </div>
                           ${
                             quickHint
                               ? `<div class="tvj-secret-row is-hint">
-                                  <span class="tvj-secret-label">💡 التلميح:</span>
+                                  <span class="tvj-secret-label tvj-inline-label">${tvjIcon("lightbulb")}<span>التلميح:</span></span>
                                   <span>${escapeHtml(quickHint)}</span>
                                 </div>`
                               : ""
@@ -3815,19 +3881,19 @@
 
                       <!-- أزرار التحكم بالسؤال -->
                       <section class="tvj-card tvj-controls-card">
-                        <h3 class="tvj-section-subtitle">🎯 التحكم بالسؤال</h3>
+                        <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("sliders")}<span>التحكم بالسؤال</span></h3>
                         <div class="tvj-ctrl-grid-2">
                           <button type="button" id="tvj-btn-toggle-hint" class="tvj-btn ${st.showHint ? "tvj-btn-amber" : "tvj-btn-secondary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
-                            ${st.showHint ? "🙈 إخفاء التلميح" : "💡 كشف التلميح"}
+                            ${st.showHint ? `${tvjIcon("eye-off")}<span>إخفاء التلميح</span>` : `${tvjIcon("lightbulb")}<span>كشف التلميح</span>`}
                           </button>
                           <button type="button" id="tvj-btn-toggle-answer" class="tvj-btn ${st.showAnswer ? "tvj-btn-success" : "tvj-btn-secondary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
-                            ${st.showAnswer ? "🙈 إخفاء الإجابة" : "✅ إظهار الإجابة"}
+                            ${st.showAnswer ? `${tvjIcon("eye-off")}<span>إخفاء الإجابة</span>` : `${tvjIcon("check-circle")}<span>إظهار الإجابة</span>`}
                           </button>
                           <button type="button" id="tvj-btn-next-q" class="tvj-btn tvj-btn-primary">
-                            ⏭️ السؤال التالي
+                            ${tvjIcon("skip-forward")}<span>السؤال التالي</span>
                           </button>
                           <button type="button" id="tvj-btn-skip-q" class="tvj-btn tvj-btn-secondary">
-                            ⏩ تخطي السؤال
+                            ${tvjIcon("fast-forward")}<span>تخطي السؤال</span>
                           </button>
                         </div>
                       </section>
@@ -3835,10 +3901,10 @@
                       <!-- التحكم بالجرس وصوت التلفزيون -->
                       <section class="tvj-card tvj-controls-card">
                         <div class="tvj-section-head-inline">
-                          <h3 class="tvj-section-subtitle">🔔 الجرس والصوت</h3>
+                          <h3 class="tvj-section-subtitle tvj-inline-label">${tvjIcon("bell")}<span>الجرس والصوت</span></h3>
                           ${
                             blockedCount > 0
-                              ? `<span class="tvj-pill is-danger-soft">🚫 مستبعدون بهذا السؤال: ${blockedCount}</span>`
+                              ? `<span class="tvj-pill is-danger-soft">${tvjIcon("ban")}<span>مستبعدون بهذا السؤال: ${blockedCount}</span></span>`
                               : ""
                           }
                         </div>
@@ -3849,10 +3915,10 @@
                             class="tvj-btn ${buzzer.open && !buzzer.locked ? "tvj-btn-danger" : "tvj-btn-success"}"
                             ${quickMem.isMemPreview ? "disabled" : ""}
                           >
-                            ${quickMem.isMemPreview ? "👁️ الجرس مقفل أثناء المعاينة" : buzzer.open && !buzzer.locked ? "🔒 إغلاق الجرس" : "🔔 فتح الجرس للاعبين"}
+                            ${quickMem.isMemPreview ? `${tvjIcon("eye")}<span>الجرس مقفل أثناء المعاينة</span>` : buzzer.open && !buzzer.locked ? `${tvjIcon("lock")}<span>إغلاق الجرس</span>` : `${tvjIcon("bell")}<span>فتح الجرس للاعبين</span>`}
                           </button>
                           <button type="button" id="tvj-btn-mute-tv" class="tvj-btn ${isMuted ? "tvj-btn-warn" : "tvj-btn-secondary"}">
-                            ${isMuted ? "🔇 التلفزيون مكتوم" : "🔊 كتم التلفزيون"}
+                            ${isMuted ? `${tvjIcon("volume-x")}<span>التلفزيون مكتوم</span>` : `${tvjIcon("volume-2")}<span>كتم التلفزيون</span>`}
                           </button>
                         </div>
                       </section>
@@ -3860,18 +3926,18 @@
                       <!-- التحكم بالمؤقت المتزامن -->
                       <section class="tvj-card tvj-controls-card">
                         <div class="tvj-timer-head">
-                          <h3 class="tvj-section-subtitle">${quickMem.isMemPreview ? "👁️ عدّاد معاينة المشهد" : "⏱️ المؤقت المتزامن"}</h3>
+                          <h3 class="tvj-section-subtitle tvj-inline-label">${quickMem.isMemPreview ? `${tvjIcon("eye")}<span>عدّاد معاينة المشهد</span>` : `${tvjIcon("timer")}<span>المؤقت المتزامن</span>`}</h3>
                           <strong id="tvj-timer-clock" class="tvj-timer-readout${remSec > 0 && remSec <= (quickMem.isMemPreview ? 3 : 8) ? " is-urgent" : ""}">${formatClock(remSec)}</strong>
                         </div>
                         <div class="tvj-ctrl-grid-3">
                           <button type="button" id="tvj-btn-timer-toggle" class="tvj-btn ${isTimerRunning ? "tvj-btn-amber" : "tvj-btn-primary"}" ${quickMem.isMemPreview ? "disabled" : ""}>
-                            ${isTimerRunning ? "⏸️ إيقاف مؤقت" : "▶️ تشغيل"}
+                            ${isTimerRunning ? `${tvjIcon("pause")}<span>إيقاف مؤقت</span>` : `${tvjIcon("play")}<span>تشغيل</span>`}
                           </button>
                           <button type="button" id="tvj-btn-timer-reset" class="tvj-btn tvj-btn-secondary" ${quickMem.isMemPreview ? "disabled" : ""}>
-                            🔄 إعادة التوقيت
+                            ${tvjIcon("rotate-ccw")}<span>إعادة التوقيت</span>
                           </button>
                           <button type="button" id="tvj-btn-end-round" class="tvj-btn tvj-btn-danger-ghost">
-                            🏆 إنهاء وإعلان النتائج
+                            ${tvjIcon("trophy")}<span>إنهاء وإعلان النتائج</span>
                           </button>
                         </div>
                       </section>
@@ -3901,7 +3967,7 @@
       };
       return `
         <section class="tvj-card tvj-roster-card">
-          <h2 class="tvj-section-title">👥 اللاعبون في الغرفة (${players.length})</h2>
+          <h2 class="tvj-section-title tvj-inline-label">${tvjIcon("users")}<span>اللاعبون في الغرفة (${players.length})</span></h2>
           ${
             players.length === 0
               ? `<p class="tvj-empty-note">لا يوجد لاعبون بعد...</p>`
@@ -3912,11 +3978,9 @@
                       const isSelf = p.id === this.playerId;
                       const isAud = p.role === "audience";
                       const isBlocked = Boolean(blocked[p.id]);
-                      const tLabel = isAud
-                        ? "👀 جمهور (تفاعل فقط)"
-                        : p.team === "B"
-                          ? `🟠 ${teamNames.B}`
-                          : `🔵 ${teamNames.A}`;
+                      const tLabelHtml = isAud
+                        ? `${tvjIcon("eye")}<span>جمهور (تفاعل فقط)</span>`
+                        : `${tvjTeamDot(p.team)}<span>${escapeHtml(p.team === "B" ? teamNames.B : teamNames.A)}</span>`;
                       return `
                         <div class="tvj-player-row${p.isHost ? " is-host-row" : ""}${isAud ? " is-audience-row" : ""}${!isOnline ? " is-offline" : ""}">
                           <div class="tvj-player-info">
@@ -3924,17 +3988,17 @@
                             <div class="tvj-player-text">
                               <strong>${escapeHtml(p.name)}${isSelf ? " (أنت)" : ""}</strong>
                               <span class="tvj-player-meta">
-                                ${escapeHtml(tLabel)}
-                                ${p.isHost ? " • 👑 المُقدّم" : ""}
-                                ${isBlocked ? " • 🚫 محظور بهذا السؤال" : ""}
-                                ${!isOnline ? " • ⚪ غير متصل" : ""}
+                                <span class="tvj-meta-chip">${tLabelHtml}</span>
+                                ${p.isHost ? `<span class="tvj-meta-chip is-host">${tvjIcon("crown")}<span>المُقدّم</span></span>` : ""}
+                                ${isBlocked ? `<span class="tvj-meta-chip is-blocked">${tvjIcon("ban")}<span>محظور بهذا السؤال</span></span>` : ""}
+                                ${!isOnline ? `<span class="tvj-meta-chip is-offline">غير متصل</span>` : ""}
                               </span>
                             </div>
                           </div>
                           ${
                             canTransfer && !p.isHost && !isAud && isOnline
                               ? `<button type="button" class="tvj-btn tvj-btn-gold tvj-btn-compact" data-transfer-host="${escapeHtml(p.id)}">
-                                  👑 نقل التقديم
+                                  ${tvjIcon("crown")}<span>نقل التقديم</span>
                                 </button>`
                               : ""
                           }
@@ -3973,7 +4037,7 @@
       const canBuzz = Boolean(isPlaying && !playerMem.isMemPreview && buzzer.open && !buzzer.locked && !isBlocked && !this.buzzBusy);
 
       let buzzerStateClass = "is-closed";
-      let buzzerIcon = playerMem.isMemPreview ? "👁️" : "🔒";
+      let buzzerIcon = playerMem.isMemPreview ? tvjIcon("eye", "tvj-buzzer-svg") : tvjIcon("lock", "tvj-buzzer-svg");
       let buzzerMainText = playerMem.isMemPreview ? "ركّز في الصورة الآن" : "الجرس مغلق حالياً";
       let buzzerSubText = playerMem.isMemPreview
         ? "سيظهر السؤال ويُفتح الجرس بعد انتهاء وقت المعاينة"
@@ -3983,22 +4047,22 @@
 
       if (isWinner) {
         buzzerStateClass = `is-won${this._winFlashActive ? " is-flash" : ""}`;
-        buzzerIcon = "🎉";
+        buzzerIcon = tvjIcon("trophy", "tvj-buzzer-svg");
         buzzerMainText = "أنت الأسرع!";
         buzzerSubText = "أجب الآن بصوت واضح على السؤال!";
       } else if (someoneElseWon) {
         buzzerStateClass = "is-lost";
-        buzzerIcon = "⚡";
+        buzzerIcon = tvjIcon("zap", "tvj-buzzer-svg");
         buzzerMainText = `سبقك ${buzzer.winnerName || "لاعب آخر"}!`;
         buzzerSubText = "تم قفل الجرس — استعد للسؤال التالي أو إعادة الفتح";
       } else if (isBlocked) {
         buzzerStateClass = "is-blocked";
-        buzzerIcon = "🚫";
+        buzzerIcon = tvjIcon("ban", "tvj-buzzer-svg");
         buzzerMainText = "تم استبعادك من هذا السؤال";
         buzzerSubText = "انتظر السؤال التالي للعودة إلى المنافسة";
       } else if (canBuzz) {
         buzzerStateClass = "is-open";
-        buzzerIcon = "🔔";
+        buzzerIcon = tvjIcon("bell", "tvj-buzzer-svg");
         buzzerMainText = "اضغط الجرس الآن!";
         buzzerSubText = "أول ضغطة تسجل فورياً بتوقيت السيرفر";
       }
@@ -4007,22 +4071,22 @@
         <div class="tvj-shell tvj-player-shell${this._winFlashActive ? " is-win-screen-flash" : ""}">
           <header class="tvj-topbar tvj-sticky-bar">
             <div class="tvj-room-badges">
-              <span class="tvj-code-pill">📺 <strong>${escapeHtml(this.roomCode)}</strong></span>
+              <span class="tvj-code-pill">${tvjIcon("tv")}<strong>${escapeHtml(this.roomCode)}</strong></span>
               <span class="tvj-role-pill is-team-${this.playerTeam === "B" ? "b" : "a"}">
-                ${this.playerTeam === "B" ? "🟠" : "🔵"} ${escapeHtml(this.playerName)}
+                ${tvjTeamDot(this.playerTeam)}<span>${escapeHtml(this.playerName)}</span>
               </span>
               <span id="tvj-conn-pill" class="tvj-conn-pill ${this.connected ? "is-on" : "is-off"}">
-                ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال..."}
+                ${tvjConnMarkup(this.connected)}
               </span>
             </div>
             <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
-              خروج
+              ${tvjIcon("log-out")}<span>خروج</span>
             </button>
           </header>
 
           ${
             this.statusBanner
-              ? `<div class="tvj-alert is-success" role="status">${escapeHtml(this.statusBanner)}</div>`
+              ? `<div class="tvj-alert is-success" role="status">${tvjIcon("check-circle")}<span>${escapeHtml(this.statusBanner)}</span></div>`
               : ""
           }
 
@@ -4035,15 +4099,15 @@
           <!-- شريط النقاط والمؤقت -->
           <section class="tvj-card tvj-player-scores">
             <div class="tvj-pscore is-team-a">
-              <span>🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames.A || "الفريق الأول")}</span></span>
               <strong>${Number(teamScores.A) || 0}</strong>
             </div>
             <div class="tvj-pscore-clock">
-              <span>⏱️</span>
+              <span aria-hidden="true">${tvjIcon("timer")}</span>
               <strong id="tvj-timer-clock" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatClock(remSec)}</strong>
             </div>
             <div class="tvj-pscore is-team-b">
-              <span>🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames.B || "الفريق الثاني")}</span></span>
               <strong>${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
@@ -4052,7 +4116,7 @@
             isPlaying && st.activeGame === "trivia" && st.board && st.board.view === "board"
               ? `
                 <section class="tvj-card tvj-wait-card">
-                  <div class="tvj-wait-ico">🎯</div>
+                  <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon("target", "tvj-wait-svg")}</div>
                   <h2>لوحة التحدي الثقافي على التلفزيون</h2>
                   <p>الدور الآن لـ <strong>${Number(st.board.activeTeam) === 2 ? escapeHtml(teamNames.B || "الفريق الثاني") : escapeHtml(teamNames.A || "الفريق الأول")}</strong> لاختيار خانة من اللوحة (متبقي ${Number(st.board.remainingTiles) || 0} / ${Number(st.board.totalTiles) || 36})</p>
                 </section>
@@ -4061,26 +4125,26 @@
               ? `
                 <section class="tvj-card tvj-player-q-card">
                   <div class="tvj-q-meta-row">
-                    <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+                    <span class="tvj-pill">${tvjIcon("target")}<span>${escapeHtml(st.categoryName || "")}</span></span>
                     <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
-                    <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="player" title="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+                    <button type="button" class="qrep-trigger-btn is-compact" data-tvj-report-q="player" title="تبليغ عن خطأ بالسؤال">${tvjIcon("flag")}<span>تبليغ عن خطأ</span></button>
                   </div>
                   ${
                     playerMem.isMemPreview
                       ? `<div class="tvj-memory-wait-card">
-                           <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${playerMem.remSec}</strong> ث)</p>
+                           <p class="tvj-memory-wait-title">${tvjIcon("eye")} ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${playerMem.remSec}</strong> ث)</p>
                          </div>`
                       : `
-                        ${playerMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                        ${playerMem.isMemQuestion ? `<div class="tvj-alert is-info">${tvjIcon("brain")}<span>انتهى وقت المعاينة — أجب من ذاكرتك</span></div>` : ""}
                         <p class="tvj-q-text">${escapeHtml(playerVis.cleanQuestion || st.questionText || "")}</p>
                         ${
                           st.showHint && playerEffHint
-                            ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(playerEffHint)}</div>`
+                            ? `<div class="tvj-reveal-chip is-hint">${tvjIcon("lightbulb")}<span>تلميح: ${escapeHtml(playerEffHint)}</span></div>`
                             : ""
                         }
                         ${
                           st.showAnswer && st.answerText
-                            ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
+                            ? `<div class="tvj-reveal-chip is-answer">${tvjIcon("check-circle")}<span>الإجابة: ${escapeHtml(st.answerText)}</span></div>`
                             : ""
                         }
                       `
@@ -4089,7 +4153,7 @@
               `
               : `
                 <section class="tvj-card tvj-wait-card">
-                  <div class="tvj-wait-ico">${meta.status === "ended" ? "🏆" : "📺"}</div>
+                  <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon(meta.status === "ended" ? "trophy" : "tv", "tvj-wait-svg")}</div>
                   <h2>${meta.status === "ended" ? "انتهت الجولة!" : "أنت متصل بشاشة التلفزيون"}</h2>
                   <p>${meta.status === "ended" ? "بانتظار بدء جولة جديدة من المُقدّم..." : "بانتظار المُقدّم لاختيار اللعبة وبدء الجولة..."}</p>
                 </section>
@@ -4113,7 +4177,7 @@
                     ${canBuzz ? "" : "disabled"}
                     aria-live="assertive"
                   >
-                    <span class="tvj-buzzer-ico">${buzzerIcon}</span>
+                    <span class="tvj-buzzer-ico" aria-hidden="true">${buzzerIcon}</span>
                     <strong class="tvj-buzzer-main">${escapeHtml(buzzerMainText)}</strong>
                     <span class="tvj-buzzer-sub">${escapeHtml(buzzerSubText)}</span>
                   </button>
@@ -4149,20 +4213,20 @@
         <div class="tvj-shell tvj-audience-shell">
           <header class="tvj-topbar tvj-sticky-bar">
             <div class="tvj-room-badges">
-              <span class="tvj-code-pill">📺 <strong>${escapeHtml(this.roomCode)}</strong></span>
-              <span class="tvj-role-pill is-audience">👀 جمهور • ${escapeHtml(this.playerName)}</span>
+              <span class="tvj-code-pill">${tvjIcon("tv")}<strong>${escapeHtml(this.roomCode)}</strong></span>
+              <span class="tvj-role-pill is-audience">${tvjIcon("eye")}<span>جمهور • ${escapeHtml(this.playerName)}</span></span>
               <span id="tvj-conn-pill" class="tvj-conn-pill ${this.connected ? "is-on" : "is-off"}">
-                ${this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال..."}
+                ${tvjConnMarkup(this.connected)}
               </span>
             </div>
             <button type="button" id="tvj-btn-leave" class="tvj-btn tvj-btn-danger-ghost tvj-btn-compact">
-              خروج
+              ${tvjIcon("log-out")}<span>خروج</span>
             </button>
           </header>
 
           ${
             this.statusBanner
-              ? `<div class="tvj-alert is-success" role="status">${escapeHtml(this.statusBanner)}</div>`
+              ? `<div class="tvj-alert is-success" role="status">${tvjIcon("check-circle")}<span>${escapeHtml(this.statusBanner)}</span></div>`
               : ""
           }
 
@@ -4173,15 +4237,15 @@
           <!-- شريط النقاط والمؤقت -->
           <section class="tvj-card tvj-player-scores">
             <div class="tvj-pscore is-team-a">
-              <span>🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("A")}<span>${escapeHtml(teamNames.A || "الفريق الأول")}</span></span>
               <strong>${Number(teamScores.A) || 0}</strong>
             </div>
             <div class="tvj-pscore-clock">
-              <span>⏱️</span>
+              <span aria-hidden="true">${tvjIcon("timer")}</span>
               <strong id="tvj-timer-clock" class="${remSec > 0 && remSec <= 8 ? "is-urgent" : ""}">${formatClock(remSec)}</strong>
             </div>
             <div class="tvj-pscore is-team-b">
-              <span>🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+              <span class="tvj-inline-label">${tvjTeamDot("B")}<span>${escapeHtml(teamNames.B || "الفريق الثاني")}</span></span>
               <strong>${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
@@ -4189,7 +4253,7 @@
           }
 
           <div class="tvj-audience-badge-bar">
-            <span>👥 أنت تشاهد في وضع الجمهور (${audienceCount} مشاهد) — تفاعل وشجّع الفرق!</span>
+            <span class="tvj-inline-label" style="justify-content:center;">${tvjIcon("users")}<span>أنت تشاهد في وضع الجمهور (${audienceCount} مشاهد) — تفاعل وشجّع الفرق</span></span>
           </div>
 
           ${
@@ -4206,30 +4270,30 @@
                     return `
                       <section class="tvj-card tvj-player-q-card">
                         <div class="tvj-q-meta-row">
-                          <span class="tvj-pill">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.gameType === "charades" ? "من غير كلام" : pub.gameType === "mafia" ? "لعبة المافيا" : "مين برا السالفة")}</span>
+                          <span class="tvj-pill">${tvjGameIcon(pub.gameType)}<span>${escapeHtml(pub.gameType === "charades" ? "من غير كلام" : pub.gameType === "mafia" ? "لعبة المافيا" : "مين برا السالفة")}</span></span>
                           <span class="tvj-pill is-gold">${escapeHtml(pub.categoryName || "")}</span>
                         </div>
                         ${
                           pub.gameType === "charades"
                             ? rb
-                              ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "🎭")} ${escapeHtml(rb.title || "")}</p>
+                              ? `<p class="tvj-q-text">${escapeHtml(rb.title || "")}</p>
                                  <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
-                              : `<p class="tvj-q-text">🎭 الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</p>
-                                 <p class="tvj-subtitle">${escapeHtml(pub.wordCountHint || "")} • الكلمة مخفية عن الشاشة والجمهور 🔒</p>`
+                              : `<p class="tvj-q-text">الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</p>
+                                 <p class="tvj-subtitle">${escapeHtml(pub.wordCountHint || "")} • الكلمة مخفية عن الشاشة والجمهور</p>`
                             : rb
-                              ? `<p class="tvj-q-text">${escapeHtml(rb.icon || "")} ${escapeHtml(rb.title || "")}</p>
+                              ? `<p class="tvj-q-text">${escapeHtml(rb.title || "")}</p>
                                  <p class="tvj-subtitle">${escapeHtml(rb.subtitle || "")}</p>`
                               : pair && pub.phase === "discussion"
-                                ? `<p class="tvj-q-text">💬 ${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
+                                ? `<p class="tvj-q-text">${escapeHtml(pair.askerName)} يسأل ${escapeHtml(pair.targetName)}</p>`
                                 : `<p class="tvj-q-text">${
                                     pub.phase === "night"
-                                      ? escapeHtml(pub.narratorCaption || "🌙 المدينة نائمة الآن... استعد للفجر!")
-                                      : "👀 تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية!"
+                                      ? escapeHtml(pub.narratorCaption || "المدينة نائمة الآن... استعد للفجر")
+                                      : "تابع مجريات الجولة على التلفزيون وأرسل تفاعلاتك الحية"
                                   }</p>`
                         }
                         ${
                           pub.silencedPlayerName
-                            ? `<div class="tvj-alert is-warn">🤐 مُسكّت هذه الجولة: <strong>${escapeHtml(pub.silencedPlayerName)}</strong></div>`
+                            ? `<div class="tvj-alert is-warn">${tvjIcon("mic-off")}<span>مُسكّت هذه الجولة: <strong>${escapeHtml(pub.silencedPlayerName)}</strong></span></div>`
                             : ""
                         }
                       </section>
@@ -4243,30 +4307,30 @@
                     return `
                   <section class="tvj-card tvj-player-q-card">
                     <div class="tvj-q-meta-row">
-                      <span class="tvj-pill">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || "")}</span>
+                      <span class="tvj-pill">${tvjIcon("target")}<span>${escapeHtml(st.categoryName || "")}</span></span>
                       <span class="tvj-pill is-gold">${Number(st.questionPoints) || 200} نقطة</span>
                     </div>
                     ${
                       audMem.isMemPreview
                         ? `<div class="tvj-memory-wait-card">
-                             <p class="tvj-memory-wait-title">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${audMem.remSec}</strong> ث)</p>
+                             <p class="tvj-memory-wait-title">${tvjIcon("eye")} ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة (<strong id="tvj-mem-preview-secs">${audMem.remSec}</strong> ث)</p>
                            </div>`
                         : `
-                          ${audMem.isMemQuestion ? `<div class="tvj-alert is-info">🧠 انتهى وقت المعاينة — أجب من ذاكرتك</div>` : ""}
+                          ${audMem.isMemQuestion ? `<div class="tvj-alert is-info">${tvjIcon("brain")}<span>انتهى وقت المعاينة — أجب من ذاكرتك</span></div>` : ""}
                           <p class="tvj-q-text">${escapeHtml(audVis.cleanQuestion || st.questionText || "")}</p>
                           ${
                             buzzer.locked && buzzer.winnerName
-                              ? `<div class="tvj-reveal-chip is-buzz-info">🔔 صاحب الجرس الآن: <strong>${escapeHtml(buzzer.winnerName)}</strong></div>`
+                              ? `<div class="tvj-reveal-chip is-buzz-info">${tvjIcon("bell")}<span>صاحب الجرس الآن: <strong>${escapeHtml(buzzer.winnerName)}</strong></span></div>`
                               : ""
                           }
                           ${
                             st.showHint && audHint
-                              ? `<div class="tvj-reveal-chip is-hint">💡 تلميح: ${escapeHtml(audHint)}</div>`
+                              ? `<div class="tvj-reveal-chip is-hint">${tvjIcon("lightbulb")}<span>تلميح: ${escapeHtml(audHint)}</span></div>`
                               : ""
                           }
                           ${
                             st.showAnswer && st.answerText
-                              ? `<div class="tvj-reveal-chip is-answer">✅ الإجابة: ${escapeHtml(st.answerText)}</div>`
+                              ? `<div class="tvj-reveal-chip is-answer">${tvjIcon("check-circle")}<span>الإجابة: ${escapeHtml(st.answerText)}</span></div>`
                               : ""
                           }
                         `
@@ -4276,7 +4340,7 @@
                   })()
                 : `
                   <section class="tvj-card tvj-wait-card">
-                    <div class="tvj-wait-ico">👀</div>
+                    <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon("eye", "tvj-wait-svg")}</div>
                     <h2>وضع الجمهور المباشر</h2>
                     <p>تابع السهرة مع الشلة وأرسل تفاعلاتك الحية لتظهر على شاشة التلفزيون!</p>
                   </section>
@@ -4321,7 +4385,7 @@
           const connPill = document.getElementById("tvj-conn-pill");
           if (connPill) {
             connPill.className = `tvj-conn-pill ${this.connected ? "is-on" : "is-off"}`;
-            connPill.textContent = this.connected ? "🟢 متصل" : "🟡 يعيد الاتصال...";
+            connPill.innerHTML = tvjConnMarkup(this.connected);
           }
           return;
         }
@@ -4345,10 +4409,38 @@
       }
 
       if (!force && html === this._lastRenderKey) return;
+      const roomStatus = (this.room && this.room.meta && this.room.meta.status) || "lobby";
+      const renderPhaseKey = !this.joined
+        ? "join"
+        : this.playerRole === "audience"
+          ? `audience:${roomStatus}:${(partyPublic && partyPublic.phase) || ""}`
+          : partyPublic
+            ? `${partyPublic.gameType || "party"}:${partyPublic.phase || "lobby"}`
+            : `${isHost ? "host" : "player"}:${roomStatus}:${this.selectedGameId || ""}`;
+      const prevRootScrollTop = this.root.scrollTop || 0;
+      const prevWindowScrollY = window.scrollY || window.pageYOffset || 0;
+      const samePhase = this._lastRenderedPhase === renderPhaseKey;
+
       this._lastRenderKey = html;
       this.root.innerHTML = html;
       this._bindEvents();
       this._wirePartyArtFallbacks(this.root);
+
+      const targetRootScrollTop = samePhase ? prevRootScrollTop : 0;
+      const targetWindowScrollY = samePhase ? prevWindowScrollY : 0;
+      this.root.scrollTop = targetRootScrollTop;
+      if (typeof window.scrollTo === "function") {
+        window.scrollTo(0, targetWindowScrollY);
+      }
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          if (this.root) this.root.scrollTop = targetRootScrollTop;
+          if (typeof window.scrollTo === "function") {
+            window.scrollTo(0, targetWindowScrollY);
+          }
+        });
+      }
+      this._lastRenderedPhase = renderPhaseKey;
     }
 
     _bindPeekReleaseListeners() {
@@ -4413,10 +4505,33 @@
 
       const codeInp = document.getElementById("tvj-code-input");
       if (codeInp) {
+        const extractPastedCode = (rawText) => {
+          const text = String(rawText || "").trim();
+          if (!text) return "";
+          const paramMatch = text.match(/[?&](?:join|room)=([A-Za-z0-9]+)/i);
+          if (paramMatch && paramMatch[1]) {
+            return sync.normalizeRoomCode(paramMatch[1]);
+          }
+          return sync.normalizeRoomCode(text);
+        };
         codeInp.addEventListener("input", () => {
           const norm = sync.normalizeRoomCode(codeInp.value);
           if (codeInp.value !== norm) codeInp.value = norm;
           this.formCode = norm;
+        });
+        codeInp.addEventListener("paste", (e) => {
+          const raw = (e.clipboardData && e.clipboardData.getData("text")) || "";
+          const extracted = extractPastedCode(raw);
+          if (!extracted) return;
+          e.preventDefault();
+          codeInp.value = extracted;
+          this.formCode = extracted;
+          if (extracted.length === 4) {
+            const nameEl = document.getElementById("tvj-name-input");
+            if (nameEl && !String(nameEl.value || "").trim()) {
+              nameEl.focus();
+            }
+          }
         });
       }
 
@@ -5407,8 +5522,8 @@
             if (res && res.ok) {
               this.statusBanner =
                 res.mode === "share"
-                  ? "📸 تمت مشاركة بطاقة الستوري بنجاح!"
-                  : `⬇️ تم تنزيل بطاقة الستوري (${res.filename})!`;
+                  ? "تمت مشاركة بطاقة الستوري بنجاح"
+                  : `تم تنزيل بطاقة الستوري (${res.filename})`;
             }
           } finally {
             this.recapBusy = false;
