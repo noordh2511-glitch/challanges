@@ -520,6 +520,8 @@
     currentResultCardUrl: "",
     currentResultCardPrefix: "seen-jeem-result",
     customResultCardPayload: null,
+    resultCardFormat: "story",
+    resultCardRenderSeq: 0,
     // حالة الحزمة السابعة (المعرف الفريد للمباراة، البرق السريع، من غير كلام المستقل، قاعة المشاهير)
     matchId: "",
     activeTournamentMatch: null,
@@ -904,8 +906,12 @@
     btnIntermissionInQuestion: document.getElementById("btn-intermission-in-question"),
     btnOpenResultCard: document.getElementById("btn-open-result-card"),
     resultCardModal: document.getElementById("result-card-modal"),
+    resultCardTitle: document.getElementById("result-card-title"),
+    resultCardTitleText: document.getElementById("result-card-title-text"),
+    resultCardFormatSwitcher: document.getElementById("result-card-format-switcher"),
     btnCloseResultCard: document.getElementById("btn-close-result-card"),
     resultCardLoading: document.getElementById("result-card-loading"),
+    resultCardLoadingText: document.getElementById("result-card-loading-text"),
     resultCardPreviewImg: document.getElementById("result-card-preview-img"),
     btnDownloadResultCard: document.getElementById("btn-download-result-card"),
     btnShareResultCard: document.getElementById("btn-share-result-card"),
@@ -16108,13 +16114,62 @@
     state.currentResultCardBlob = null;
   }
 
-  async function openResultCardModal(customPayload = null) {
-    if (!resultCardGen || !dom.resultCardModal) return;
+  function setResultCardLoadingMessage(msg) {
+    if (dom.resultCardLoadingText) {
+      dom.resultCardLoadingText.textContent = msg;
+    } else if (dom.resultCardLoading) {
+      dom.resultCardLoading.textContent = msg;
+    }
+  }
+
+  function syncResultCardFormatUi() {
+    const format = state.resultCardFormat === "post" ? "post" : "story";
+    const titleLabel =
+      format === "story"
+        ? "بطاقة النتيجة للستوري (1080×1920)"
+        : "بطاقة النتيجة للمنشور (1080×1350)";
+
+    if (dom.resultCardTitleText) {
+      dom.resultCardTitleText.textContent = titleLabel;
+    } else if (dom.resultCardTitle) {
+      dom.resultCardTitle.textContent = titleLabel;
+    }
+
+    if (dom.resultCardModal) {
+      dom.resultCardModal.dataset.activeFormat = format;
+    }
+
+    if (dom.resultCardFormatSwitcher) {
+      dom.resultCardFormatSwitcher.querySelectorAll("[data-card-format]").forEach((btn) => {
+        const isActive = btn.dataset.cardFormat === format;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      });
+    }
+  }
+
+  async function resolveResultCardGenerator() {
+    if (window.SeenJeemResultCard && !window.SeenJeemResultCard.__isLazyStub) {
+      return window.SeenJeemResultCard;
+    }
+    if (resultCardGen && typeof resultCardGen.ensureLoaded === "function") {
+      const loaded = await resultCardGen.ensureLoaded();
+      if (loaded) return loaded;
+    }
+    return window.SeenJeemResultCard || resultCardGen || null;
+  }
+
+  async function renderResultCardPreview() {
+    if (!dom.resultCardModal) return;
+    const renderSeq = ++state.resultCardRenderSeq;
+    const format = state.resultCardFormat === "post" ? "post" : "story";
+    const customPayload = state.customResultCardPayload;
+
     clearResultCardObjectUrl();
-    state.customResultCardPayload = customPayload || null;
+    syncResultCardFormatUi();
 
     if (dom.resultCardLoading) {
-      dom.resultCardLoading.textContent = "⏳ جاري رسم بطاقة النتيجة عالية الدقة...";
+      setResultCardLoadingMessage("جاري رسم بطاقة النتيجة عالية الدقة...");
       dom.resultCardLoading.hidden = false;
     }
     if (dom.resultCardPreviewImg) {
@@ -16123,30 +16178,49 @@
     }
     if (dom.btnDownloadResultCard) dom.btnDownloadResultCard.disabled = true;
     if (dom.btnCopyResultCard) dom.btnCopyResultCard.disabled = true;
-    if (dom.btnShareResultCard) {
-      dom.btnShareResultCard.disabled = true;
-      dom.btnShareResultCard.hidden = !resultCardGen.canNativeShareFiles();
+
+    const cardGen = await resolveResultCardGenerator();
+    if (renderSeq !== state.resultCardRenderSeq) return;
+    if (!cardGen) {
+      setResultCardLoadingMessage("تعذّر تحميل مولّد بطاقة النتيجة");
+      return;
     }
 
-    openModal(dom.resultCardModal);
+    if (dom.btnShareResultCard) {
+      dom.btnShareResultCard.disabled = true;
+      dom.btnShareResultCard.hidden = !cardGen.canNativeShareFiles();
+    }
 
     try {
       let canvas = null;
-      if (customPayload && customPayload.cardType === "bara-salfa" && typeof resultCardGen.generateBaraSalfaResultCard === "function") {
+      let isSideModeCard = false;
+      let sideModeBadge = "";
+
+      if (customPayload && customPayload.cardType === "bara-salfa" && typeof cardGen.generateBaraSalfaResultCard === "function") {
         state.currentResultCardPrefix = "bara-salfa-result";
-        canvas = await resultCardGen.generateBaraSalfaResultCard(customPayload.sessionData, state.theme);
-      } else if (customPayload && customPayload.cardType === "mafia" && typeof resultCardGen.generateMafiaResultCard === "function") {
+        isSideModeCard = true;
+        sideModeBadge = "برا السالفة";
+        canvas = await cardGen.generateBaraSalfaResultCard(customPayload.sessionData, state.theme);
+      } else if (customPayload && customPayload.cardType === "mafia" && typeof cardGen.generateMafiaResultCard === "function") {
         state.currentResultCardPrefix = "mafia-result";
-        canvas = await resultCardGen.generateMafiaResultCard(customPayload.sessionData, state.theme);
-      } else if (customPayload && customPayload.cardType === "quiz-race" && typeof resultCardGen.generateQuizRaceResultCard === "function") {
+        isSideModeCard = true;
+        sideModeBadge = "المافيا";
+        canvas = await cardGen.generateMafiaResultCard(customPayload.sessionData, state.theme);
+      } else if (customPayload && customPayload.cardType === "quiz-race" && typeof cardGen.generateQuizRaceResultCard === "function") {
         state.currentResultCardPrefix = "quiz-race-result";
-        canvas = await resultCardGen.generateQuizRaceResultCard(customPayload.sessionData, state.theme);
-      } else if (customPayload && customPayload.cardType === "audio-challenge" && typeof resultCardGen.generateAudioChallengeResultCard === "function") {
+        isSideModeCard = true;
+        sideModeBadge = "تحدي الكل";
+        canvas = await cardGen.generateQuizRaceResultCard(customPayload.sessionData, state.theme);
+      } else if (customPayload && customPayload.cardType === "audio-challenge" && typeof cardGen.generateAudioChallengeResultCard === "function") {
         state.currentResultCardPrefix = "audio-challenge-result";
-        canvas = await resultCardGen.generateAudioChallengeResultCard(customPayload.sessionData, state.theme);
-      } else if (customPayload && customPayload.cardType === "tournament" && typeof resultCardGen.generateTournamentResultCard === "function") {
+        isSideModeCard = true;
+        sideModeBadge = "تحدي الصوت";
+        canvas = await cardGen.generateAudioChallengeResultCard(customPayload.sessionData, state.theme);
+      } else if (customPayload && customPayload.cardType === "tournament" && typeof cardGen.generateTournamentResultCard === "function") {
         state.currentResultCardPrefix = "seen-jeem-tournament";
-        canvas = await resultCardGen.generateTournamentResultCard(customPayload.tournamentData, state.theme);
+        isSideModeCard = true;
+        sideModeBadge = "بطولة تعليلة";
+        canvas = await cardGen.generateTournamentResultCard(customPayload.tournamentData, state.theme);
       } else {
         state.currentResultCardPrefix = "seen-jeem-result";
         const payload = customPayload || {
@@ -16157,18 +16231,33 @@
           theme: state.theme,
           timestamp: Date.now()
         };
-        canvas = await resultCardGen.generateCanvas({
+        canvas = await cardGen.generateCanvas({
           teams: payload.teams,
           analytics: payload.analytics,
           matchEvents: payload.matchEvents || [],
           profileName: payload.profileName || historyStore.getActiveProfile().name,
           theme: payload.theme || state.theme,
-          timestamp: payload.timestamp || Date.now()
+          timestamp: payload.timestamp || Date.now(),
+          format
         });
       }
-      const blob = await resultCardGen.canvasToBlob(canvas);
+
+      if (renderSeq !== state.resultCardRenderSeq) return;
+
+      if (isSideModeCard && format === "story" && canvas && typeof cardGen.wrapIntoStoryCanvas === "function") {
+        canvas = await cardGen.wrapIntoStoryCanvas(canvas, {
+          theme: state.theme,
+          badgeLabel: sideModeBadge
+        });
+      }
+
+      if (renderSeq !== state.resultCardRenderSeq) return;
+
+      const blob = await cardGen.canvasToBlob(canvas);
+      if (renderSeq !== state.resultCardRenderSeq) return;
+
       if (!blob) {
-        if (dom.resultCardLoading) dom.resultCardLoading.textContent = "تعذّر توليد الصورة في هذا المتصفح";
+        setResultCardLoadingMessage("تعذّر توليد الصورة في هذا المتصفح");
         return;
       }
 
@@ -16186,12 +16275,24 @@
         dom.btnShareResultCard.disabled = false;
       }
     } catch (_err) {
-      if (dom.resultCardLoading) dom.resultCardLoading.textContent = "تعذّر رسم بطاقة النتيجة";
+      if (renderSeq !== state.resultCardRenderSeq) return;
+      setResultCardLoadingMessage("تعذّر رسم بطاقة النتيجة");
       showToast("تعذّر توليد بطاقة النتيجة — حاول مرة أخرى", "warning");
     }
   }
 
+  async function openResultCardModal(customPayload = null) {
+    if (!dom.resultCardModal) return;
+    if (!resultCardGen && !window.SeenJeemResultCard) return;
+    state.resultCardFormat = "story";
+    state.customResultCardPayload = customPayload || null;
+    syncResultCardFormatUi();
+    openModal(dom.resultCardModal);
+    await renderResultCardPreview();
+  }
+
   function closeResultCardModal() {
+    state.resultCardRenderSeq += 1;
     closeModal(dom.resultCardModal);
     clearResultCardObjectUrl();
     state.customResultCardPayload = null;
@@ -21933,20 +22034,35 @@
         if (e.target === dom.resultCardModal) closeResultCardModal();
       });
     }
+    if (dom.resultCardFormatSwitcher) {
+      dom.resultCardFormatSwitcher.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("[data-card-format]") : null;
+        if (!btn) return;
+        const nextFormat = btn.dataset.cardFormat === "post" ? "post" : "story";
+        if (nextFormat === state.resultCardFormat) return;
+        state.resultCardFormat = nextFormat;
+        syncResultCardFormatUi();
+        renderResultCardPreview();
+      });
+    }
     if (dom.btnDownloadResultCard) {
       dom.btnDownloadResultCard.addEventListener("click", () => {
-        if (!resultCardGen || !state.currentResultCardBlob) return;
-        const fname = resultCardGen.getDefaultFilename(state.currentResultCardPrefix || "seen-jeem-result");
-        resultCardGen.downloadBlobAsPNG(state.currentResultCardBlob, fname);
-        showToast(`⬇️ تم تنزيل بطاقة النتيجة (${fname})`, "success");
+        const cardGen = window.SeenJeemResultCard || resultCardGen;
+        if (!cardGen || !state.currentResultCardBlob) return;
+        const formatSuffix = state.resultCardFormat === "post" ? "post" : "story";
+        const basePrefix = state.currentResultCardPrefix || "seen-jeem-result";
+        const fname = cardGen.getDefaultFilename(`${basePrefix}-${formatSuffix}`);
+        cardGen.downloadBlobAsPNG(state.currentResultCardBlob, fname);
+        showToast(`تم تنزيل بطاقة النتيجة (${fname})`, "success");
       });
     }
     if (dom.btnShareResultCard) {
       dom.btnShareResultCard.addEventListener("click", async () => {
-        if (!resultCardGen || !state.currentResultCardBlob) return;
-        const res = await resultCardGen.shareResultBlob(state.currentResultCardBlob);
+        const cardGen = window.SeenJeemResultCard || resultCardGen;
+        if (!cardGen || !state.currentResultCardBlob) return;
+        const res = await cardGen.shareResultBlob(state.currentResultCardBlob);
         if (res.ok) {
-          showToast("📤 تمت مشاركة بطاقة النتيجة بنجاح!", "success");
+          showToast("تمت مشاركة بطاقة النتيجة بنجاح!", "success");
         } else if (res.reason !== "aborted") {
           showToast("تعذّرت المشاركة المباشرة — يمكنك تنزيل الصورة أو نسخها", "warning");
         }
@@ -21954,10 +22070,11 @@
     }
     if (dom.btnCopyResultCard) {
       dom.btnCopyResultCard.addEventListener("click", async () => {
-        if (!resultCardGen || !state.currentResultCardBlob) return;
-        const res = await resultCardGen.copyResultBlobToClipboard(state.currentResultCardBlob);
+        const cardGen = window.SeenJeemResultCard || resultCardGen;
+        if (!cardGen || !state.currentResultCardBlob) return;
+        const res = await cardGen.copyResultBlobToClipboard(state.currentResultCardBlob);
         if (res.ok) {
-          showToast("📋 تم نسخ صورة بطاقة النتيجة إلى الحافظة!", "success");
+          showToast("تم نسخ صورة بطاقة النتيجة إلى الحافظة!", "success");
         } else {
           showToast("المتصفح لا يدعم نسخ الصور للحافظة — استخدم زر تنزيل PNG", "warning");
         }

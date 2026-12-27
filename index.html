@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.68" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.69" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.68</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.69</span>
                 </div>
               </div>
             </div>
@@ -993,7 +993,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.68</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.69</span>
           </div>
         </footer>
       </section>
@@ -4121,33 +4121,55 @@
   <!-- =========================================================
        نافذة معاينة وحفظ بطاقة النتيجة (Shareable Result Card Modal - Phase 4 Pack 6)
        ========================================================= -->
-  <div id="result-card-modal" class="modal-overlay result-card-overlay" role="dialog" aria-modal="true" aria-labelledby="result-card-title" aria-hidden="true">
+  <div id="result-card-modal" class="modal-overlay result-card-overlay" role="dialog" aria-modal="true" aria-labelledby="result-card-title" aria-hidden="true" data-active-format="story">
     <div class="modal-card result-card-modal-card">
       <div class="result-card-header">
-        <h3 id="result-card-title" class="result-card-title">📸 بطاقة نتيجة المباراة (1080×1350)</h3>
-        <button type="button" id="btn-close-result-card" class="q-modal-close-btn" aria-label="إغلاق معاينة بطاقة النتيجة" title="إغلاق (Esc)">✕</button>
+        <h3 id="result-card-title" class="result-card-title">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+          <span id="result-card-title-text">بطاقة النتيجة للستوري (1080×1920)</span>
+        </h3>
+        <button type="button" id="btn-close-result-card" class="q-modal-close-btn result-card-close-btn" aria-label="إغلاق معاينة بطاقة النتيجة" title="إغلاق (Esc)">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+
+      <div id="result-card-format-switcher" class="result-card-format-switcher" role="tablist" aria-label="مقاس بطاقة النتيجة">
+        <button type="button" class="result-card-format-btn is-active" role="tab" data-card-format="story" aria-selected="true">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="20" x="6" y="2" rx="2"></rect><path d="M12 18h.01"></path></svg>
+          <span>ستوري (9:16)</span>
+        </button>
+        <button type="button" class="result-card-format-btn" role="tab" data-card-format="post" aria-selected="false">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="18" x="4" y="3" rx="2"></rect><path d="M4 15l4-4 3 3 4-4 5 5"></path></svg>
+          <span>منشور (4:5)</span>
+        </button>
       </div>
 
       <div class="result-card-preview-wrap">
-        <div id="result-card-loading" class="result-card-loading">⏳ جاري رسم بطاقة النتيجة عالية الدقة...</div>
-        <img id="result-card-preview-img" class="result-card-preview-img" alt="معاينة بطاقة نتيجة المباراة" loading="lazy" decoding="async" hidden />
+        <div id="result-card-loading" class="result-card-loading" role="status" aria-live="polite">
+          <span class="result-card-spinner" aria-hidden="true"></span>
+          <span id="result-card-loading-text">جاري رسم بطاقة النتيجة عالية الدقة...</span>
+        </div>
+        <img id="result-card-preview-img" class="result-card-preview-img" alt="معاينة بطاقة نتيجة المباراة" decoding="sync" hidden />
       </div>
 
       <div class="result-card-actions">
         <button type="button" id="btn-download-result-card" class="btn btn-primary btn-sm" disabled>
-          ⬇️ تنزيل الصورة (PNG)
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+          <span>تنزيل الصورة (PNG)</span>
         </button>
         <button type="button" id="btn-share-result-card" class="btn btn-amber btn-sm" hidden disabled>
-          📤 مشاركة مباشرة
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg>
+          <span>مشاركة مباشرة</span>
         </button>
         <button type="button" id="btn-copy-result-card" class="btn btn-secondary btn-sm" disabled>
-          📋 نسخ الصورة للحافظة
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+          <span>نسخ الصورة للحافظة</span>
         </button>
       </div>
       <p class="result-card-story-cta">
-        شاركها ستوري واعمللنا منشن
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg>
+        <span>شاركها ستوري واعمللنا منشن</span>
         <a href="https://www.instagram.com/taaleelahplay" target="_blank" rel="noopener noreferrer" dir="ltr">@taaleelahplay</a>
-        🌙🏆
       </p>
     </div>
   </div>
@@ -4707,6 +4729,8 @@
   <script defer src="src/utils/gameStageGuard.js"></script>
   <script defer src="src/utils/gameFeel.js"></script>
   <script defer src="src/js/dailyChallengeMode.js?v=6.0.68"></script>
+  <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
+  <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/js/app.js"></script>
 </body>
 </html>

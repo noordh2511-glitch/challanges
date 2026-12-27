@@ -1,67 +1,75 @@
 /**
- * مولّد بطاقة نتيجة المباراة كصورة احترافية للمشاركة (Shareable Result Card — 1080×1350 / 4:5)
- * - يرسم بالكامل عبر HTML5 Canvas بدون أي مكتبات خارجية
+ * مولّد بطاقة نتيجة المباراة كصورة احترافية للمشاركة
+ * - يدعم المقاس العمودي 9:16 للستوري (1080×1920) ومقاس المنشور 4:5 (1080×1350)
+ * - يرسم بالكامل عبر HTML5 Canvas بدون أي مكتبات خارجية بهوية Editorial Dark Studio
  * - ينتظر اكتمال خط Cairo عبر document.fonts.ready مع ctx.direction = 'rtl'
- * - يتكيّف تلقائياً مع 2، 3، أو 4 فرق ومع الثيم النشط (dark-glass | royal-gold | high-contrast)
+ * - يتكيّف تلقائياً مع 2 إلى 6 فرق ومع الثيم النشط (dark-glass | royal-gold | high-contrast)
  */
 (function () {
   "use strict";
 
   const WIDTH = 1080;
   const HEIGHT = 1350;
+  const STORY_WIDTH = 1080;
+  const STORY_HEIGHT = 1920;
   const FONT_FAMILY = '"Cairo", "Segoe UI", Tahoma, Arial, sans-serif';
 
   const TEAM_COLORS = [
-    { main: "#22d3ee", soft: "rgba(34, 211, 238, 0.16)", border: "rgba(34, 211, 238, 0.55)" },
-    { main: "#fbbf24", soft: "rgba(251, 191, 36, 0.16)", border: "rgba(251, 191, 36, 0.55)" },
-    { main: "#34d399", soft: "rgba(52, 211, 153, 0.16)", border: "rgba(52, 211, 153, 0.55)" },
-    { main: "#e879f9", soft: "rgba(232, 121, 249, 0.16)", border: "rgba(232, 121, 249, 0.55)" }
+    { main: "#F59E0B", soft: "rgba(245, 158, 11, 0.13)", border: "rgba(245, 158, 11, 0.48)" },
+    { main: "#38BDF8", soft: "rgba(56, 189, 248, 0.12)", border: "rgba(56, 189, 248, 0.44)" },
+    { main: "#34D399", soft: "rgba(52, 211, 153, 0.12)", border: "rgba(52, 211, 153, 0.44)" },
+    { main: "#A78BFA", soft: "rgba(167, 139, 250, 0.12)", border: "rgba(167, 139, 250, 0.44)" },
+    { main: "#FB7185", soft: "rgba(251, 113, 133, 0.12)", border: "rgba(251, 113, 133, 0.44)" },
+    { main: "#FB923C", soft: "rgba(251, 146, 60, 0.12)", border: "rgba(251, 146, 60, 0.44)" }
   ];
 
   const THEME_PALETTES = {
     "dark-glass": {
-      bgTop: "#16192C",
-      bgMid: "#111322",
-      bgBot: "#0B0D18",
-      orb1: "rgba(245, 158, 11, 0.24)",
-      orb2: "rgba(217, 119, 6, 0.2)",
-      cardBg: "rgba(26, 29, 50, 0.92)",
-      cardBorder: "rgba(252, 211, 77, 0.22)",
-      heroBg: "rgba(26, 29, 50, 0.96)",
-      heroBorder: "rgba(252, 211, 77, 0.62)",
-      accent1: "#FCD34D",
-      accent2: "#D97706",
-      textPrimary: "#F8FAFC",
-      textSecondary: "#CBD5E1",
-      textMuted: "#94A3B8",
-      pillBg: "rgba(245, 158, 11, 0.16)",
-      pillBorder: "rgba(252, 211, 77, 0.45)"
-    },
-    "royal-gold": {
-      bgTop: "#16192C",
-      bgMid: "#111322",
-      bgBot: "#0B0D18",
-      orb1: "rgba(245, 158, 11, 0.28)",
-      orb2: "rgba(217, 119, 6, 0.22)",
-      cardBg: "rgba(26, 29, 50, 0.94)",
-      cardBorder: "rgba(252, 211, 77, 0.3)",
-      heroBg: "rgba(32, 35, 60, 0.96)",
-      heroBorder: "rgba(252, 211, 77, 0.72)",
+      bgTop: "#0B0F1A",
+      bgMid: "#0E1422",
+      bgBot: "#131929",
+      orb1: "rgba(245, 158, 11, 0.09)",
+      orb2: "rgba(252, 211, 77, 0.05)",
+      cardBg: "#131929",
+      cardElevated: "#1B2338",
+      cardBorder: "rgba(255, 255, 255, 0.09)",
+      heroBg: "#131929",
+      heroBorder: "rgba(245, 158, 11, 0.42)",
       accent1: "#FCD34D",
       accent2: "#F59E0B",
       textPrimary: "#F8FAFC",
       textSecondary: "#CBD5E1",
       textMuted: "#94A3B8",
-      pillBg: "rgba(245, 158, 11, 0.18)",
-      pillBorder: "rgba(252, 211, 77, 0.55)"
+      pillBg: "rgba(245, 158, 11, 0.12)",
+      pillBorder: "rgba(252, 211, 77, 0.34)"
+    },
+    "royal-gold": {
+      bgTop: "#121526",
+      bgMid: "#0F1322",
+      bgBot: "#0B0E1A",
+      orb1: "rgba(245, 158, 11, 0.16)",
+      orb2: "rgba(217, 119, 6, 0.1)",
+      cardBg: "#161B2E",
+      cardElevated: "#1F2640",
+      cardBorder: "rgba(252, 211, 77, 0.22)",
+      heroBg: "#1A2036",
+      heroBorder: "rgba(252, 211, 77, 0.56)",
+      accent1: "#FCD34D",
+      accent2: "#F59E0B",
+      textPrimary: "#F8FAFC",
+      textSecondary: "#CBD5E1",
+      textMuted: "#94A3B8",
+      pillBg: "rgba(245, 158, 11, 0.16)",
+      pillBorder: "rgba(252, 211, 77, 0.48)"
     },
     "high-contrast": {
       bgTop: "#000000",
       bgMid: "#0a0e18",
       bgBot: "#000000",
-      orb1: "rgba(56, 189, 248, 0.14)",
-      orb2: "rgba(250, 204, 21, 0.12)",
+      orb1: "rgba(56, 189, 248, 0.1)",
+      orb2: "rgba(250, 204, 21, 0.08)",
       cardBg: "#111827",
+      cardElevated: "#1e293b",
       cardBorder: "rgba(255, 255, 255, 0.52)",
       heroBg: "#0f172a",
       heroBorder: "#facc15",
@@ -163,12 +171,13 @@
   }
 
   let _brandLogoPromise = null;
+  let _cachedBrandLogoImg = null;
   function loadBrandLogoImage() {
     if (_brandLogoPromise) return _brandLogoPromise;
     _brandLogoPromise = new Promise((resolve) => {
       const candidates = [
-        "src/assets/brand/logo-comprehensive.png",
-        "src/assets/brand/logo-comprehensive.webp"
+        "src/assets/brand/logo-comprehensive.webp",
+        "src/assets/brand/logo-comprehensive.png"
       ];
       let idx = 0;
       function tryNext() {
@@ -183,6 +192,7 @@
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          if (res) _cachedBrandLogoImg = res;
           resolve(res);
         };
         const timer = setTimeout(() => {
@@ -205,19 +215,19 @@
 
   function drawBrandLogoCircle(ctx, img, cx, cy, radius) {
     ctx.save();
-    // هالة ذهبية خلف الشعار
-    const aura = ctx.createRadialGradient(cx, cy, radius * 0.4, cx, cy, radius * 1.45);
-    aura.addColorStop(0, "rgba(245, 158, 11, 0.42)");
+    // هالة ذهبية دافئة هادئة خلف الشعار
+    const aura = ctx.createRadialGradient(cx, cy, radius * 0.4, cx, cy, radius * 1.4);
+    aura.addColorStop(0, "rgba(245, 158, 11, 0.24)");
     aura.addColorStop(1, "rgba(245, 158, 11, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius * 1.45, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 1.4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.closePath();
-    ctx.fillStyle = "#111322";
+    ctx.fillStyle = "#0B0F1A";
     ctx.fill();
 
     if (img && img.naturalWidth > 0) {
@@ -228,14 +238,21 @@
       ctx.drawImage(img, cx - radius, cy - radius, radius * 2, radius * 2);
       ctx.restore();
     } else {
+      // هلال متجهي ذهبي نظيف كبديل بدون إيموجي
+      ctx.save();
+      ctx.translate(cx, cy);
+      const r = radius * 0.48;
       ctx.fillStyle = "#FCD34D";
-      ctx.font = `900 ${Math.round(radius * 0.85)}px ${FONT_FAMILY}`;
-      ctx.textAlign = "center";
-      ctx.fillText("🌙", cx, cy + 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0.35 * Math.PI, 1.65 * Math.PI, false);
+      ctx.arc(r * 0.36, -r * 0.1, r * 0.78, 1.52 * Math.PI, 0.48 * Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
-    ctx.strokeStyle = "#FCD34D";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(252, 211, 77, 0.72)";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -244,13 +261,22 @@
 
   async function ensureArabicFontReady() {
     try {
+      const tasks = [];
       if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
+        tasks.push(document.fonts.ready);
       }
       if (document.fonts && typeof document.fonts.load === "function") {
-        await Promise.allSettled([
-          document.fonts.load(`700 40px ${FONT_FAMILY}`, "تعليلة"),
-          document.fonts.load(`900 56px ${FONT_FAMILY}`, "الفائز 1234567890")
+        tasks.push(
+          Promise.allSettled([
+            document.fonts.load(`700 40px ${FONT_FAMILY}`, "تعليلة"),
+            document.fonts.load(`900 56px ${FONT_FAMILY}`, "الفائز 1234567890")
+          ])
+        );
+      }
+      if (tasks.length > 0) {
+        await Promise.race([
+          Promise.allSettled(tasks),
+          new Promise((resolve) => setTimeout(resolve, 1500))
         ]);
       }
     } catch (_err) {
@@ -270,7 +296,7 @@
     }
   }
 
-  function computeHighlights(matchEvents, analytics) {
+  function computeHighlights(matchEvents, analytics, rankedTeams = []) {
     const events = Array.isArray(matchEvents) ? matchEvents : [];
 
     // 1) أقوى فئة (أكثر فئة شهدت إجابات صحيحة)
@@ -295,20 +321,421 @@
       }
     });
 
-    // 3) السرقات الناجحة (أو دقة الإجابة إن لم توجد سرقات)
+    // 3) إجمالي النقاط
+    const totalPoints = Array.isArray(rankedTeams)
+      ? rankedTeams.reduce((sum, t) => sum + (Number(t.score) || 0), 0)
+      : 0;
+
+    // 4) السرقات الناجحة / أكثر فريق سرقات (أو دقة الإجابة إن لم توجد سرقات)
     const stealsCount = analytics ? Number(analytics.totalSteals) || 0 : 0;
     const accuracy = analytics ? Number(analytics.overallAccuracy) || 0 : 0;
+    let topStealer = null;
+    if (analytics && Array.isArray(analytics.teamStats)) {
+      analytics.teamStats.forEach((ts) => {
+        const sw = Number(ts && ts.stealsWon) || 0;
+        if (sw > 0 && (!topStealer || sw > topStealer.stealsWon)) {
+          topStealer = { name: ts.name || "فريق", stealsWon: sw };
+        }
+      });
+    }
 
     return {
       strongestCat,
+      totalPoints,
+      stealsCount,
+      topStealer,
+      accuracy,
       topStrikeText: topStrike > 0 ? `+${topStrike} نقطة` : `${analytics ? analytics.totalQuestions : 0} سؤال`,
       thirdLabel: stealsCount > 0 ? "السرقات الناجحة" : "دقة الإجابات",
-      thirdValue: stealsCount > 0 ? `${stealsCount} سرقة` : `${accuracy}%`
+      thirdValue: stealsCount > 0 ? `${stealsCount} سرقة` : `${accuracy}%`,
+      storyThirdLabel: topStealer ? "أكثر سرقات" : stealsCount > 0 ? "السرقات الناجحة" : "دقة الإجابات",
+      storyThirdValue: topStealer
+        ? `${topStealer.name} (${topStealer.stealsWon})`
+        : stealsCount > 0
+          ? `${stealsCount} سرقة`
+          : `${accuracy}%`
     };
   }
 
   /**
-   * رسم بطاقة النتيجة على عنصر Canvas (1080×1350)
+   * رسم البطاقة العمودية 9:16 الجاهزة للستوري (1080×1920) بهوية Editorial Dark Studio
+   * مع احترام مناطق الأمان للستوري (فراغ علوي ~190px وسفلي ~210px)
+   */
+  function renderClassicStoryCanvas({
+    ranked,
+    topScore,
+    leaders,
+    isDraw,
+    margin,
+    analytics,
+    matchEvents,
+    profileName,
+    palette,
+    timestamp,
+    logoImg
+  }) {
+    const canvas = document.createElement("canvas");
+    canvas.width = STORY_WIDTH;
+    canvas.height = STORY_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+
+    ctx.direction = "rtl";
+    ctx.textBaseline = "middle";
+
+    // 1) خلفية Editorial Dark Studio الهادئة (كحلي ليلي متدرج بدون توهجات نيون صاخبة)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, STORY_HEIGHT);
+    bgGrad.addColorStop(0, palette.bgTop);
+    bgGrad.addColorStop(0.52, palette.bgMid);
+    bgGrad.addColorStop(1, palette.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
+
+    // لمسة إضاءة استوديو دافئة وخافتة جداً
+    const softTopGlow = ctx.createRadialGradient(STORY_WIDTH * 0.5, 290, 20, STORY_WIDTH * 0.5, 290, 520);
+    softTopGlow.addColorStop(0, palette.orb1);
+    softTopGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = softTopGlow;
+    ctx.fillRect(0, 0, STORY_WIDTH, 920);
+
+    const softBotGlow = ctx.createRadialGradient(STORY_WIDTH * 0.5, 1620, 20, STORY_WIDTH * 0.5, 1620, 440);
+    softBotGlow.addColorStop(0, palette.orb2);
+    softBotGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = softBotGlow;
+    ctx.fillRect(0, 1180, STORY_WIDTH, 740);
+
+    // إطار شعري ناعم يحيط بالمحتوى داخل مناطق الأمان
+    drawRoundedRect(ctx, 40, 178, STORY_WIDTH - 80, STORY_HEIGHT - 178 - 202, 36);
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2) الترويسة داخل منطقة الأمان (y = 200..294)
+    const headerY = 244;
+    drawBrandLogoCircle(ctx, logoImg, STORY_WIDTH - 114, headerY, 36);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `900 36px ${FONT_FAMILY}`;
+    ctx.fillText("تعليلة", STORY_WIDTH - 168, headerY - 14);
+
+    ctx.fillStyle = palette.accent1;
+    ctx.font = `700 20px ${FONT_FAMILY}`;
+    ctx.fillText("نتيجة المباراة", STORY_WIDTH - 168, headerY + 20);
+
+    // اسم المجموعة والتاريخ يسار الترويسة
+    ctx.textAlign = "left";
+    ctx.fillStyle = palette.textSecondary;
+    ctx.font = `800 24px ${FONT_FAMILY}`;
+    ctx.fillText(truncateToWidth(ctx, `المجموعة: ${profileName}`, 460), 80, headerY - 14);
+
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 21px ${FONT_FAMILY}`;
+    ctx.fillText(formatArabicDate(timestamp), 80, headerY + 20);
+
+    // فاصل شعري أنيق
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(76, 306);
+    ctx.lineTo(STORY_WIDTH - 76, 306);
+    ctx.stroke();
+
+    // 3) بطاقة بطل الجولة (y = 330..642)
+    const heroX = 76;
+    const heroY = 330;
+    const heroW = STORY_WIDTH - 152;
+    const heroH = 312;
+
+    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 28);
+    ctx.fillStyle = palette.heroBg;
+    ctx.fill();
+    ctx.strokeStyle = isDraw ? palette.cardBorder : palette.heroBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // شريط ذهبي نحيف أعلى بطاقة البطل
+    drawRoundedRect(ctx, heroX + heroW * 0.32, heroY, heroW * 0.36, 4, 2);
+    ctx.fillStyle = palette.accent2;
+    ctx.fill();
+
+    drawTrophyIcon(ctx, STORY_WIDTH / 2, heroY + 78, isDraw, palette.accent2);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = palette.accent1;
+    ctx.font = `800 25px ${FONT_FAMILY}`;
+    ctx.fillText(isDraw ? "منافسة متكافئة ومثيرة" : "بطل الجولة", STORY_WIDTH / 2, heroY + 148);
+
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `900 54px ${FONT_FAMILY}`;
+    const mainHeadline = isDraw
+      ? leaders.length === 2
+        ? `تعادل: ${leaders[0].name} و${leaders[1].name}`
+        : `تعادل ${leaders.length} فرق في الصدارة`
+      : (leaders[0] && leaders[0].name) || "—";
+    ctx.fillText(truncateToWidth(ctx, mainHeadline, heroW - 72), STORY_WIDTH / 2, heroY + 208);
+
+    const marginLabel = isDraw
+      ? `الرصيد المتعادل: ${topScore} نقطة`
+      : `برصيد ${topScore} نقطة  •  بفارق +${margin} نقطة`;
+    drawRoundedRect(ctx, STORY_WIDTH / 2 - 270, heroY + 252, 540, 42, 999);
+    ctx.fillStyle = palette.pillBg;
+    ctx.fill();
+    ctx.strokeStyle = palette.pillBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = palette.accent1;
+    ctx.font = `800 22px ${FONT_FAMILY}`;
+    ctx.fillText(truncateToWidth(ctx, marginLabel, 500), STORY_WIDTH / 2, heroY + 274);
+
+    // 4) بطاقات ترتيب الفرق (تدعم 2 إلى 6 فرق بوضوح تام — y = 676..1352)
+    const displayTeams = ranked.slice(0, 6);
+    const count = Math.max(2, displayTeams.length);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = palette.textSecondary;
+    ctx.font = `800 26px ${FONT_FAMILY}`;
+    ctx.fillText("الترتيب النهائي للفرق", STORY_WIDTH - 80, 686);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `700 21px ${FONT_FAMILY}`;
+    ctx.fillText(`${displayTeams.length} فرق`, 80, 686);
+
+    const listStartY = 724;
+    const listAvailH = 616;
+    const rowGap = count >= 5 ? 14 : 18;
+    const rowH = Math.min(138, Math.floor((listAvailH - rowGap * (count - 1)) / count));
+    const totalListH = displayTeams.length * rowH + Math.max(0, displayTeams.length - 1) * rowGap;
+    const offsetY = displayTeams.length <= 3 ? Math.round((listAvailH - totalListH) * 0.25) : 0;
+
+    displayTeams.forEach((team, idx) => {
+      const y = listStartY + offsetY + idx * (rowH + rowGap);
+      const isLeader = team.score === topScore && topScore > 0;
+      const compact = count >= 5;
+
+      drawRoundedRect(ctx, 76, y, STORY_WIDTH - 152, rowH, 22);
+      ctx.fillStyle = isLeader ? "rgba(245, 158, 11, 0.11)" : palette.cardBg;
+      ctx.fill();
+      ctx.strokeStyle = isLeader ? "rgba(245, 158, 11, 0.48)" : palette.cardBorder;
+      ctx.lineWidth = isLeader ? 2 : 1.5;
+      ctx.stroke();
+
+      // شريط لون الفريق على الحافة اليمنى (RTL)
+      drawRoundedRect(ctx, STORY_WIDTH - 92, y + 14, 8, rowH - 28, 4);
+      ctx.fillStyle = isLeader ? palette.accent2 : team.color.main;
+      ctx.fill();
+
+      // شارة الترتيب (#1..#6)
+      const rankR = compact ? 22 : 26;
+      const rankCx = STORY_WIDTH - 134;
+      const rankCy = y + rowH / 2;
+      ctx.beginPath();
+      ctx.arc(rankCx, rankCy, rankR, 0, Math.PI * 2);
+      ctx.fillStyle = isLeader ? palette.accent2 : (palette.cardElevated || "#1B2338");
+      ctx.fill();
+      if (!isLeader) {
+        ctx.strokeStyle = palette.cardBorder;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = isLeader ? "#0B0F1A" : palette.textPrimary;
+      ctx.font = `900 ${compact ? 22 : 25}px ${FONT_FAMILY}`;
+      ctx.fillText(`#${idx + 1}`, rankCx, rankCy + 1);
+
+      // اسم الفريق وتفاصيل الدقة
+      ctx.textAlign = "right";
+      ctx.fillStyle = palette.textPrimary;
+      ctx.font = `900 ${compact ? 28 : count === 4 ? 31 : 35}px ${FONT_FAMILY}`;
+      ctx.fillText(
+        truncateToWidth(ctx, team.name, 480),
+        STORY_WIDTH - 178,
+        rankCy - (compact ? 12 : 15)
+      );
+
+      ctx.fillStyle = palette.textMuted;
+      ctx.font = `700 ${compact ? 18 : 21}px ${FONT_FAMILY}`;
+      ctx.fillText(
+        `الدقة: ${team.accuracy}%  •  إجابات صحيحة: ${team.correct}`,
+        STORY_WIDTH - 178,
+        rankCy + (compact ? 17 : 21)
+      );
+
+      // النقاط في اليسار
+      ctx.textAlign = "left";
+      ctx.fillStyle = isLeader ? palette.accent1 : palette.textPrimary;
+      ctx.font = `900 ${compact ? 38 : count === 4 ? 44 : 50}px ${FONT_FAMILY}`;
+      ctx.fillText(String(team.score), 108, rankCy - (compact ? 8 : 10));
+
+      ctx.fillStyle = palette.textMuted;
+      ctx.font = `700 ${compact ? 16 : 18}px ${FONT_FAMILY}`;
+      ctx.fillText("نقطة", 110, rankCy + (compact ? 20 : 24));
+    });
+
+    // 5) شريط أبرز الإحصائيات (إجمالي النقاط / أقوى فئة / أكثر سرقات إن وُجدت) — y = 1368..1524
+    const hi = computeHighlights(matchEvents, analytics, ranked);
+    const hiY = 1370;
+    const hiGap = 18;
+    const hiW = Math.floor((STORY_WIDTH - 152 - hiGap * 2) / 3);
+    const hiH = 154;
+
+    const hiCards = [
+      { label: "إجمالي النقاط", value: `${hi.totalPoints}`, color: palette.accent1 },
+      { label: "أقوى فئة", value: hi.strongestCat, color: palette.textPrimary },
+      { label: hi.storyThirdLabel, value: hi.storyThirdValue, color: "#34D399" }
+    ];
+
+    hiCards.forEach((item, idx) => {
+      const x = STORY_WIDTH - 76 - (idx + 1) * hiW - idx * hiGap;
+      drawRoundedRect(ctx, x, hiY, hiW, hiH, 22);
+      ctx.fillStyle = palette.cardBg;
+      ctx.fill();
+      ctx.strokeStyle = palette.cardBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = palette.textMuted;
+      ctx.font = `700 21px ${FONT_FAMILY}`;
+      ctx.fillText(item.label, x + hiW / 2, hiY + 46);
+
+      ctx.fillStyle = item.color;
+      ctx.font = `900 30px ${FONT_FAMILY}`;
+      ctx.fillText(truncateToWidth(ctx, item.value, hiW - 28), x + hiW / 2, hiY + 102);
+    });
+
+    // 6) التذييل الأنيق داخل منطقة الأمان السفلية (أعلى من خط 1710px بوضوح)
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(96, 1564);
+    ctx.lineTo(STORY_WIDTH - 96, 1564);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = palette.accent1;
+    ctx.font = `900 30px ${FONT_FAMILY}`;
+    ctx.fillText("meedanplay.app   •   @taaleelahplay", STORY_WIDTH / 2, 1618);
+
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `700 22px ${FONT_FAMILY}`;
+    ctx.fillText("تعليلة  •  منصة ألعاب الجمعات والتحدي", STORY_WIDTH / 2, 1666);
+
+    return canvas;
+  }
+
+  /**
+   * تغليف أي بطاقة 1080×1350 (4:5) ناتجة من الأطوار الجانبية داخل إطار 1080×1920 (9:16) للستوري
+   * بهوية Editorial Dark Studio ومناطق أمان للستوري
+   */
+  function wrapIntoStoryCanvas(baseCanvas, { theme = "dark-glass", badgeLabel = "" } = {}) {
+    const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
+    const canvas = document.createElement("canvas");
+    canvas.width = STORY_WIDTH;
+    canvas.height = STORY_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+
+    ctx.direction = "rtl";
+    ctx.textBaseline = "middle";
+
+    // خلفية Editorial Dark Studio هادئة
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, STORY_HEIGHT);
+    bgGrad.addColorStop(0, palette.bgTop);
+    bgGrad.addColorStop(0.52, palette.bgMid);
+    bgGrad.addColorStop(1, palette.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
+
+    const softGlow = ctx.createRadialGradient(STORY_WIDTH * 0.5, 260, 20, STORY_WIDTH * 0.5, 260, 480);
+    softGlow.addColorStop(0, palette.orb1);
+    softGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = softGlow;
+    ctx.fillRect(0, 0, STORY_WIDTH, 820);
+
+    // ترويسة علوية ضمن منطقة الأمان (y = 192..282)
+    const headerY = 236;
+    drawBrandLogoCircle(ctx, _cachedBrandLogoImg, STORY_WIDTH - 102, headerY, 34);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `900 34px ${FONT_FAMILY}`;
+    ctx.fillText("تعليلة", STORY_WIDTH - 152, headerY - 12);
+
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `700 20px ${FONT_FAMILY}`;
+    ctx.fillText("بطاقة النتيجة للستوري", STORY_WIDTH - 152, headerY + 20);
+
+    if (badgeLabel) {
+      ctx.font = `800 22px ${FONT_FAMILY}`;
+      const pillText = truncateToWidth(ctx, badgeLabel, 320);
+      const pillW = Math.min(360, Math.max(150, ctx.measureText(pillText).width + 52));
+      const pillX = 68;
+      drawRoundedRect(ctx, pillX, headerY - 24, pillW, 48, 999);
+      ctx.fillStyle = palette.pillBg;
+      ctx.fill();
+      ctx.strokeStyle = palette.pillBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = palette.accent1;
+      ctx.fillText(pillText, pillX + pillW / 2, headerY + 1);
+    }
+
+    // تضمين البطاقة الأصلية 4:5 بنسبة أبعاد نقية (960×1200) داخل إطار أنيق
+    const destW = 960;
+    const destH = 1200;
+    const destX = Math.round((STORY_WIDTH - destW) / 2);
+    const destY = 312;
+
+    if (baseCanvas && baseCanvas.width > 0 && baseCanvas.height > 0) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 36;
+      ctx.shadowOffsetY = 16;
+      drawRoundedRect(ctx, destX, destY, destW, destH, 32);
+      ctx.fillStyle = palette.cardBg;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      drawRoundedRect(ctx, destX, destY, destW, destH, 32);
+      ctx.clip();
+      ctx.drawImage(baseCanvas, destX, destY, destW, destH);
+      ctx.restore();
+
+      drawRoundedRect(ctx, destX, destY, destW, destH, 32);
+      ctx.strokeStyle = palette.cardBorder;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // تذييل Editorial Dark Studio ضمن منطقة الأمان السفلية (y = 1554..1696)
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(96, 1556);
+    ctx.lineTo(STORY_WIDTH - 96, 1556);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = palette.accent1;
+    ctx.font = `900 30px ${FONT_FAMILY}`;
+    ctx.fillText("meedanplay.app   •   @taaleelahplay", STORY_WIDTH / 2, 1612);
+
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `700 22px ${FONT_FAMILY}`;
+    ctx.fillText("شاركها ستوري وتحدّ شلتك في تعليلة", STORY_WIDTH / 2, 1662);
+
+    return canvas;
+  }
+
+  /**
+   * رسم بطاقة النتيجة على عنصر Canvas (1080×1350 للمنشور أو 1080×1920 للستوري)
    */
   async function generateCanvas({
     teams = [],
@@ -316,75 +743,15 @@
     matchEvents = [],
     profileName = "عام",
     theme = "dark-glass",
-    timestamp = Date.now()
+    timestamp = Date.now(),
+    format = "post"
   }) {
     await ensureArabicFontReady();
     const logoImg = await loadBrandLogoImage();
 
     const palette = THEME_PALETTES[theme] || THEME_PALETTES["dark-glass"];
-    const canvas = document.createElement("canvas");
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
 
-    ctx.direction = "rtl";
-    ctx.textBaseline = "middle";
-
-    // 1) الخلفية المتدرجة وهالات الأستوديو
-    const bgGrad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    bgGrad.addColorStop(0, palette.bgTop);
-    bgGrad.addColorStop(0.5, palette.bgMid);
-    bgGrad.addColorStop(1, palette.bgBot);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    const orb1 = ctx.createRadialGradient(WIDTH * 0.82, HEIGHT * 0.14, 10, WIDTH * 0.82, HEIGHT * 0.14, 420);
-    orb1.addColorStop(0, palette.orb1);
-    orb1.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = orb1;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    const orb2 = ctx.createRadialGradient(WIDTH * 0.18, HEIGHT * 0.84, 10, WIDTH * 0.18, HEIGHT * 0.84, 420);
-    orb2.addColorStop(0, palette.orb2);
-    orb2.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = orb2;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    // إطار خارجي أنيق
-    drawRoundedRect(ctx, 32, 32, WIDTH - 64, HEIGHT - 64, 38);
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // 2) الترويسة: شعار واسم «تعليلة» + اسم المجموعة + التاريخ
-    const headerY = 104;
-    // الشعار الدائري الذهبي في أقصى اليمين (RTL)
-    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
-    // شارة اسم «تعليلة» بجانب الشعار
-    drawRoundedRect(ctx, WIDTH - 352, headerY - 34, 196, 68, 20);
-    const brandGrad = ctx.createLinearGradient(WIDTH - 352, headerY - 34, WIDTH - 156, headerY + 34);
-    brandGrad.addColorStop(0, "#F59E0B");
-    brandGrad.addColorStop(1, "#D97706");
-    ctx.fillStyle = brandGrad;
-    ctx.fill();
-
-    ctx.fillStyle = "#111322";
-    ctx.font = `900 34px ${FONT_FAMILY}`;
-    ctx.textAlign = "center";
-    ctx.fillText("تعليلة", WIDTH - 254, headerY + 2);
-
-    // اسم المجموعة والتاريخ في اليسار
-    ctx.textAlign = "left";
-    ctx.fillStyle = palette.textPrimary;
-    ctx.font = `800 26px ${FONT_FAMILY}`;
-    ctx.fillText(truncateToWidth(ctx, `المجموعة: ${profileName}`, 460), 74, headerY - 14);
-
-    ctx.fillStyle = palette.textMuted;
-    ctx.font = `600 22px ${FONT_FAMILY}`;
-    ctx.fillText(formatArabicDate(timestamp), 74, headerY + 20);
-
-    // ترتيب الفرق تنازلياً مع الاحتفاظ بفهرس اللون الأصلي
+    // ترتيب الفرق تنازلياً مع الاحتفاظ بفهرس اللون الأصلي (يدعم 2 إلى 6 فرق)
     const ranked = teams
       .map((t, origIdx) => {
         const ts =
@@ -407,6 +774,84 @@
     const isDraw = leaders.length !== 1;
     const runnerUpScore = ranked.find((r) => r.score < topScore)?.score ?? topScore;
     const margin = Math.max(0, topScore - runnerUpScore);
+
+    if (format === "story") {
+      return renderClassicStoryCanvas({
+        ranked,
+        topScore,
+        leaders,
+        isDraw,
+        margin,
+        analytics,
+        matchEvents,
+        profileName,
+        palette,
+        timestamp,
+        logoImg
+      });
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+
+    ctx.direction = "rtl";
+    ctx.textBaseline = "middle";
+
+    // 1) الخلفية المتدرجة وهالات الأستوديو الهادئة
+    const bgGrad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+    bgGrad.addColorStop(0, palette.bgTop);
+    bgGrad.addColorStop(0.5, palette.bgMid);
+    bgGrad.addColorStop(1, palette.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const orb1 = ctx.createRadialGradient(WIDTH * 0.82, HEIGHT * 0.14, 10, WIDTH * 0.82, HEIGHT * 0.14, 420);
+    orb1.addColorStop(0, palette.orb1);
+    orb1.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = orb1;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const orb2 = ctx.createRadialGradient(WIDTH * 0.18, HEIGHT * 0.84, 10, WIDTH * 0.18, HEIGHT * 0.84, 420);
+    orb2.addColorStop(0, palette.orb2);
+    orb2.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = orb2;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // إطار خارجي أنيق
+    drawRoundedRect(ctx, 32, 32, WIDTH - 64, HEIGHT - 64, 38);
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2) الترويسة: شعار واسم «تعليلة» + اسم المجموعة + التاريخ
+    const headerY = 104;
+    // الشعار الدائري الذهبي في أقصى اليمين (RTL)
+    drawBrandLogoCircle(ctx, logoImg, WIDTH - 106, headerY, 38);
+    // شارة اسم «تعليلة» بجانب الشعار
+    drawRoundedRect(ctx, WIDTH - 352, headerY - 34, 196, 68, 20);
+    const brandGrad = ctx.createLinearGradient(WIDTH - 352, headerY - 34, WIDTH - 156, headerY + 34);
+    brandGrad.addColorStop(0, "#F59E0B");
+    brandGrad.addColorStop(1, "#D97706");
+    ctx.fillStyle = brandGrad;
+    ctx.fill();
+
+    ctx.fillStyle = "#0B0F1A";
+    ctx.font = `900 34px ${FONT_FAMILY}`;
+    ctx.textAlign = "center";
+    ctx.fillText("تعليلة", WIDTH - 254, headerY + 2);
+
+    // اسم المجموعة والتاريخ في اليسار
+    ctx.textAlign = "left";
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `800 26px ${FONT_FAMILY}`;
+    ctx.fillText(truncateToWidth(ctx, `المجموعة: ${profileName}`, 460), 74, headerY - 14);
+
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 22px ${FONT_FAMILY}`;
+    ctx.fillText(formatArabicDate(timestamp), 74, headerY + 20);
 
     // 3) القسم الرئيسي: لافتة الفائز أو التعادل
     const heroX = 68;
@@ -1530,7 +1975,10 @@
   window.SeenJeemResultCard = {
     WIDTH,
     HEIGHT,
+    STORY_WIDTH,
+    STORY_HEIGHT,
     generateCanvas,
+    wrapIntoStoryCanvas,
     generateBaraSalfaResultCard,
     generateTournamentResultCard,
     generateMafiaResultCard,

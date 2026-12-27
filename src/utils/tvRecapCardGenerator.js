@@ -404,236 +404,247 @@
     ctx.direction = "rtl";
     ctx.textBaseline = "middle";
 
-    // 1) خلفية داكنة فاخرة مع هالات ذهبية وزرقاء
-    const bgGrad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    bgGrad.addColorStop(0, "#050918");
-    bgGrad.addColorStop(0.5, "#0d1633");
-    bgGrad.addColorStop(1, "#040713");
+    // 1) خلفية Editorial Dark Studio الهادئة (#0B0F1A إلى #131929)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    bgGrad.addColorStop(0, "#0B0F1A");
+    bgGrad.addColorStop(0.52, "#0E1422");
+    bgGrad.addColorStop(1, "#131929");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    const orbTop = ctx.createRadialGradient(WIDTH * 0.5, 190, 20, WIDTH * 0.5, 190, 560);
-    orbTop.addColorStop(0, "rgba(251, 191, 36, 0.25)");
-    orbTop.addColorStop(1, "rgba(251, 191, 36, 0)");
+    const orbTop = ctx.createRadialGradient(WIDTH * 0.5, 280, 20, WIDTH * 0.5, 280, 520);
+    orbTop.addColorStop(0, "rgba(245, 158, 11, 0.11)");
+    orbTop.addColorStop(1, "rgba(245, 158, 11, 0)");
     ctx.fillStyle = orbTop;
-    ctx.fillRect(0, 0, WIDTH, 900);
+    ctx.fillRect(0, 0, WIDTH, 920);
 
-    const orbBot = ctx.createRadialGradient(WIDTH * 0.2, HEIGHT - 280, 20, WIDTH * 0.2, HEIGHT - 280, 480);
-    orbBot.addColorStop(0, "rgba(56, 189, 248, 0.18)");
-    orbBot.addColorStop(1, "rgba(56, 189, 248, 0)");
+    const orbBot = ctx.createRadialGradient(WIDTH * 0.5, 1620, 20, WIDTH * 0.5, 1620, 440);
+    orbBot.addColorStop(0, "rgba(252, 211, 77, 0.05)");
+    orbBot.addColorStop(1, "rgba(252, 211, 77, 0)");
     ctx.fillStyle = orbBot;
-    ctx.fillRect(0, HEIGHT - 900, WIDTH, 900);
+    ctx.fillRect(0, 1160, WIDTH, 760);
 
-    // إطار ذهبي أنيق حول البطاقة
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.34)";
-    ctx.lineWidth = 4;
-    drawRoundedRect(ctx, 36, 36, WIDTH - 72, HEIGHT - 72, 48);
+    // إطار شعري أنيق ضمن مناطق الأمان للستوري (فراغ علوي ~190px وسفلي ~210px)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 40, 178, WIDTH - 80, HEIGHT - 178 - 202, 36);
     ctx.stroke();
 
-    // 2) ترويسة تعليلة TV
-    drawGoldenCrescent(ctx, WIDTH / 2, 134, 1.15);
+    // 2) ترويسة تعليلة TV ضمن منطقة الأمان (y = 196..376)
+    drawGoldenCrescent(ctx, WIDTH / 2, 224, 0.78);
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 58px ${FONT}`;
-    ctx.fillText("تعليلة TV", WIDTH / 2, 232);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = `900 46px ${FONT}`;
+    ctx.fillText("تعليلة TV", WIDTH / 2, 284);
 
     // شارة السهرة وكود الغرفة
     const pillText = summary.roomCode
       ? `${summary.gameName}  •  غرفة ${summary.roomCode}`
       : summary.gameName;
-    ctx.font = `800 30px ${FONT}`;
-    const pillW = Math.min(820, ctx.measureText(pillText).width + 90);
-    drawRoundedRect(ctx, (WIDTH - pillW) / 2, 282, pillW, 60, 30);
-    ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+    ctx.font = `800 26px ${FONT}`;
+    const pillW = Math.min(820, ctx.measureText(pillText).width + 76);
+    drawRoundedRect(ctx, (WIDTH - pillW) / 2, 322, pillW, 52, 26);
+    ctx.fillStyle = "#1B2338";
     ctx.fill();
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.36)";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = "#fef08a";
-    ctx.fillText(truncateArabic(ctx, pillText, pillW - 40), WIDTH / 2, 313);
+    ctx.fillStyle = "#FCD34D";
+    ctx.fillText(truncateArabic(ctx, pillText, pillW - 40), WIDTH / 2, 349);
 
-    // 3) بطاقة بطل السهرة (Hero Winner Card)
-    const heroX = 72;
-    const heroY = 382;
-    const heroW = WIDTH - 144;
-    const heroH = 380;
-    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 38);
+    // 3) بطاقة بطل السهرة (Hero Winner Card — y = 398..686)
+    const heroX = 76;
+    const heroY = 398;
+    const heroW = WIDTH - 152;
+    const heroH = 288;
+    drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 28);
     const heroGrad = ctx.createLinearGradient(heroX, heroY, heroX, heroY + heroH);
-    heroGrad.addColorStop(0, "rgba(24, 34, 68, 0.96)");
-    heroGrad.addColorStop(1, "rgba(10, 16, 36, 0.98)");
+    heroGrad.addColorStop(0, "#1B2338");
+    heroGrad.addColorStop(1, "#131929");
     ctx.fillStyle = heroGrad;
     ctx.fill();
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    drawTrophyVector(ctx, WIDTH / 2, heroY + 86);
+    // شريط ذهبي نحيف أعلى بطاقة التتويج
+    drawRoundedRect(ctx, heroX + heroW * 0.32, heroY, heroW * 0.36, 4, 2);
+    ctx.fillStyle = "#F59E0B";
+    ctx.fill();
 
-    ctx.fillStyle = "#fde68a";
-    ctx.font = `800 32px ${FONT}`;
-    ctx.fillText(summary.isDraw ? "نتيجة السهرة" : "بطل السهرة الليلة", WIDTH / 2, heroY + 178);
+    drawTrophyVector(ctx, WIDTH / 2, heroY + 68);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 62px ${FONT}`;
-    drawWrappedCenteredText(ctx, summary.winnerTeamName, WIDTH / 2, heroY + 252, heroW - 80, 74, 2);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `800 26px ${FONT}`;
+    ctx.fillText(summary.isDraw ? "نتيجة السهرة" : "بطل السهرة الليلة", WIDTH / 2, heroY + 138);
 
-    // 4) لوحة النقاط: فردية في «مين برا السالفة» أو فريقين لباقي الألعاب
-    const sbY = 796;
-    const boxH = 224;
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = `900 50px ${FONT}`;
+    drawWrappedCenteredText(ctx, summary.winnerTeamName, WIDTH / 2, heroY + 196, heroW - 80, 58, 2);
+
+    // 4) لوحة النقاط: فردية في «مين برا السالفة» أو فريقين لباقي الألعاب (y = 710..904)
+    const sbY = 710;
+    const boxH = 194;
     if (summary.isIndividualMode && Array.isArray(summary.individualRanking) && summary.individualRanking.length > 0) {
       const topList = summary.individualRanking.slice(0, 6);
       const cols = topList.length <= 3 ? topList.length : 3;
       const rows = Math.ceil(topList.length / cols);
-      const colGap = 18;
-      const rowGap = 14;
-      const cellW = (WIDTH - 144 - colGap * (cols - 1)) / cols;
+      const colGap = 16;
+      const rowGap = 12;
+      const cellW = (WIDTH - 152 - colGap * (cols - 1)) / cols;
       const cellH = rows === 1 ? boxH : Math.floor((boxH - rowGap) / 2);
-      const medals = ["🥇", "🥈", "🥉"];
 
       topList.forEach((pl, idx) => {
         const rIdx = Math.floor(idx / cols);
         const cIdx = idx % cols;
         // ترتيب RTL: المركز الأول يمين الصف
-        const x = WIDTH - 72 - cellW * (cIdx + 1) - colGap * cIdx;
+        const x = WIDTH - 76 - cellW * (cIdx + 1) - colGap * cIdx;
         const y = sbY + rIdx * (cellH + rowGap);
         const isFirst = idx === 0;
-        drawRoundedRect(ctx, x, y, cellW, cellH, 24);
-        ctx.fillStyle = isFirst ? "rgba(251, 191, 36, 0.2)" : "rgba(15, 23, 42, 0.88)";
+        drawRoundedRect(ctx, x, y, cellW, cellH, 20);
+        ctx.fillStyle = isFirst ? "#1B2338" : "#131929";
         ctx.fill();
-        ctx.strokeStyle = isFirst ? "#fbbf24" : idx === 1 ? "#cbd5e1" : idx === 2 ? "#fb923c" : "rgba(56, 189, 248, 0.45)";
-        ctx.lineWidth = isFirst ? 4 : 2.5;
+        ctx.strokeStyle = isFirst ? "rgba(245, 158, 11, 0.65)" : "rgba(255, 255, 255, 0.09)";
+        ctx.lineWidth = isFirst ? 2.5 : 1.5;
         ctx.stroke();
 
         const cx = x + cellW / 2;
-        const badge = medals[idx] || `#${idx + 1}`;
+        const badge = `#${idx + 1}`;
         ctx.textAlign = "center";
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = `800 ${rows === 1 ? 30 : 25}px ${FONT}`;
-        ctx.fillText(truncateArabic(ctx, `${badge} ${pl.name}`, cellW - 24), cx, y + (rows === 1 ? 74 : 36));
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = `800 ${rows === 1 ? 28 : 23}px ${FONT}`;
+        ctx.fillText(truncateArabic(ctx, `${badge}  ${pl.name}`, cellW - 24), cx, y + (rows === 1 ? 64 : 32));
 
-        ctx.fillStyle = "#fde047";
-        ctx.font = `900 ${rows === 1 ? 66 : 40}px ${FONT}`;
-        ctx.fillText(String(pl.score), cx, y + (rows === 1 ? 154 : 78));
+        ctx.fillStyle = isFirst ? "#FCD34D" : "#F59E0B";
+        ctx.font = `900 ${rows === 1 ? 58 : 36}px ${FONT}`;
+        ctx.fillText(String(pl.score), cx, y + (rows === 1 ? 136 : 68));
       });
     } else {
-      const gap = 26;
-      const boxW = (WIDTH - 144 - gap) / 2;
+      const gap = 22;
+      const boxW = (WIDTH - 152 - gap) / 2;
 
       const teamsToDraw = [
         {
-          x: 72 + boxW + gap, // الفريق الأول (يمين في RTL)
+          x: 76 + boxW + gap, // الفريق الأول (يمين في RTL)
           name: summary.teamNames.A || "الفريق الأول",
           score: summary.scoreA,
-          accent: "#38bdf8",
-          bg: "rgba(14, 165, 233, 0.14)",
           isChamp: !summary.isDraw && summary.winnerTeamKey === "A"
         },
         {
-          x: 72, // الفريق الثاني (يسار في RTL)
+          x: 76, // الفريق الثاني (يسار في RTL)
           name: summary.teamNames.B || "الفريق الثاني",
           score: summary.scoreB,
-          accent: "#fb923c",
-          bg: "rgba(249, 115, 22, 0.14)",
           isChamp: !summary.isDraw && summary.winnerTeamKey === "B"
         }
       ];
 
       teamsToDraw.forEach((t) => {
-        drawRoundedRect(ctx, t.x, sbY, boxW, boxH, 30);
-        ctx.fillStyle = t.bg;
+        drawRoundedRect(ctx, t.x, sbY, boxW, boxH, 24);
+        ctx.fillStyle = t.isChamp ? "#1B2338" : "#131929";
         ctx.fill();
-        ctx.strokeStyle = t.isChamp ? "#fbbf24" : t.accent;
-        ctx.lineWidth = t.isChamp ? 4.5 : 2.5;
+        ctx.strokeStyle = t.isChamp ? "rgba(245, 158, 11, 0.65)" : "rgba(255, 255, 255, 0.09)";
+        ctx.lineWidth = t.isChamp ? 2.5 : 1.5;
         ctx.stroke();
 
         const cx = t.x + boxW / 2;
         ctx.textAlign = "center";
-        ctx.fillStyle = "#e2e8f0";
-        ctx.font = `800 34px ${FONT}`;
-        const label = t.isChamp ? `👑 ${t.name}` : t.name;
-        ctx.fillText(truncateArabic(ctx, label, boxW - 44), cx, sbY + 66);
+        ctx.fillStyle = t.isChamp ? "#FCD34D" : "#CBD5E1";
+        ctx.font = `800 30px ${FONT}`;
+        ctx.fillText(truncateArabic(ctx, t.name, boxW - 44), cx, sbY + 58);
 
-        ctx.fillStyle = "#fde047";
-        ctx.font = `900 84px ${FONT}`;
-        ctx.fillText(String(t.score), cx, sbY + 150);
+        ctx.fillStyle = t.isChamp ? "#FCD34D" : "#F8FAFC";
+        ctx.font = `900 76px ${FONT}`;
+        ctx.fillText(String(t.score), cx, sbY + 132);
       });
     }
 
-    // 5) قسم الألقاب التلقائية (3 بطاقات)
+    // 5) قسم الألقاب التلقائية (3 بطاقات — y = 936..1406)
     ctx.textAlign = "center";
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `800 30px ${FONT}`;
-    ctx.fillText("✨ ألقاب وجوائز السهرة ✨", WIDTH / 2, 1074);
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = `800 26px ${FONT}`;
+    ctx.fillText("ألقاب وجوائز السهرة", WIDTH / 2, 944);
 
-    let awardY = 1118;
-    const awardH = 148;
-    const awardGap = 22;
+    let awardY = 978;
+    const awardH = 132;
+    const awardGap = 16;
     summary.awards.forEach((aw) => {
-      drawRoundedRect(ctx, 72, awardY, WIDTH - 144, awardH, 28);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      drawRoundedRect(ctx, 76, awardY, WIDTH - 152, awardH, 22);
+      ctx.fillStyle = "#131929";
       ctx.fill();
-      ctx.strokeStyle = aw.accent;
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // شارة العنوان يمين البطاقة
-      const rightX = WIDTH - 110;
-      ctx.textAlign = "right";
-      ctx.fillStyle = aw.accent;
-      ctx.font = `800 30px ${FONT}`;
-      ctx.fillText(`${aw.icon}  ${aw.title}`, rightX, awardY + 48);
+      // شريط لوني جانبي هادئ يمين البطاقة (RTL)
+      drawRoundedRect(ctx, WIDTH - 92, awardY + 18, 8, awardH - 36, 4);
+      ctx.fillStyle = aw.accent || "#F59E0B";
+      ctx.fill();
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `900 40px ${FONT}`;
-      ctx.fillText(truncateArabic(ctx, aw.winner, 480), rightX, awardY + 102);
+      // شارة العنوان يمين البطاقة
+      const rightX = WIDTH - 114;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = `800 25px ${FONT}`;
+      ctx.fillText(aw.title, rightX, awardY + 44);
+
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = `900 36px ${FONT}`;
+      ctx.fillText(truncateArabic(ctx, aw.winner, 470), rightX, awardY + 92);
 
       // التفاصيل يسار البطاقة
       ctx.textAlign = "left";
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = `700 26px ${FONT}`;
-      ctx.fillText(truncateArabic(ctx, aw.detail, 390), 110, awardY + 80);
+      ctx.fillStyle = "#CBD5E1";
+      ctx.font = `700 24px ${FONT}`;
+      ctx.fillText(truncateArabic(ctx, aw.detail, 380), 108, awardY + 68);
 
       awardY += awardH + awardGap;
     });
 
-    // 6) شريط إحصائيات السهرة السريع
-    const statsY = 1636;
+    // 6) شريط إحصائيات السهرة السريع (y = 1432..1534)
+    const statsY = 1432;
     const statsItems = [
       { label: "الأسئلة", val: String(summary.totalQuestions) },
       { label: "اللاعبون", val: String(summary.playersCount) },
       { label: "الجمهور", val: String(summary.audienceCount) },
       { label: "التفاعلات", val: String(summary.totalReactions) }
     ];
-    const statW = (WIDTH - 144 - 36) / 4;
+    const statW = (WIDTH - 152 - 36) / 4;
     statsItems.forEach((item, idx) => {
-      const sx = WIDTH - 72 - statW * (idx + 1) - 12 * idx;
-      drawRoundedRect(ctx, sx, statsY, statW, 114, 22);
-      ctx.fillStyle = "rgba(30, 41, 59, 0.72)";
+      const sx = WIDTH - 76 - statW * (idx + 1) - 12 * idx;
+      drawRoundedRect(ctx, sx, statsY, statW, 102, 20);
+      ctx.fillStyle = "#1B2338";
       ctx.fill();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.fillStyle = "#38bdf8";
-      ctx.font = `900 42px ${FONT}`;
-      ctx.fillText(item.val, sx + statW / 2, statsY + 44);
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = `900 36px ${FONT}`;
+      ctx.fillText(item.val, sx + statW / 2, statsY + 38);
 
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = `700 24px ${FONT}`;
-      ctx.fillText(item.label, sx + statW / 2, statsY + 86);
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = `700 22px ${FONT}`;
+      ctx.fillText(item.label, sx + statW / 2, statsY + 76);
     });
 
-    // 7) تذييل الانتشار (meedanplay.app)
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fbbf24";
-    ctx.font = `900 40px ${FONT}`;
-    ctx.fillText("meedanplay.app", WIDTH / 2, 1808);
+    // 7) تذييل الانتشار ضمن منطقة الأمان السفلية (أعلى من خط 1710px بوضوح)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(96, 1566);
+    ctx.lineTo(WIDTH - 96, 1566);
+    ctx.stroke();
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `700 26px ${FONT}`;
-    ctx.fillText("العب مع شلتك على التلفزيون والهواتف مجاناً بدون تحميل", WIDTH / 2, 1854);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = `900 32px ${FONT}`;
+    ctx.fillText("meedanplay.app   •   @taaleelahplay", WIDTH / 2, 1618);
+
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = `700 23px ${FONT}`;
+    ctx.fillText("العب مع شلتك على التلفزيون والهواتف مجاناً بدون تحميل", WIDTH / 2, 1666);
 
     return { canvas, summary };
   }
