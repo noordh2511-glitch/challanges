@@ -495,7 +495,7 @@
                   <span class="hub-settings-row-label">مكسر الصوت المتقدم</span>
                 </button>
                 <div class="hub-settings-haptics-row">
-                  <span class="hub-settings-row-label">الاهتزاز اللمسي 📳</span>
+                  <span class="hub-settings-row-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg> الاهتزاز اللمسي</span>
                   <button
                     type="button"
                     id="toggle-haptics-hub"
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.58</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.59</span>
                 </div>
               </div>
             </div>
@@ -601,34 +601,34 @@
           />
           <div class="hub-hero-cover-overlay" aria-hidden="true"></div>
           <div class="hub-hero-cover-content">
-            <img
-              src="src/assets/brand/logo-comprehensive.webp"
-              alt="شعار منصة تعليلة"
-              class="hub-hero-emblem"
-              width="76"
-              height="76"
-              decoding="async"
-            />
-            <div class="brand-badge">
-              <span class="brand-dot"></span>
-              منصة ألعاب الجمعات والتحدي
+            <div class="hc-brand-head">
+              <img
+                src="src/assets/brand/logo-comprehensive.webp"
+                alt="شعار منصة تعليلة"
+                class="hub-hero-emblem"
+                width="52"
+                height="52"
+                decoding="async"
+              />
+              <div class="hc-brand-heading">
+                <div class="brand-badge">
+                  <span class="brand-dot"></span>
+                  منصة ألعاب الجمعات والتحدي
+                </div>
+                <h1 class="brand-title">
+                  <span class="brand-highlight">تعليلة</span>
+                </h1>
+              </div>
             </div>
-            <h1 class="brand-title">
-              <span class="brand-highlight">تعليلة</span>
-            </h1>
             <p class="brand-subtitle">
               اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد
             </p>
           </div>
         </div>
 
-        <!-- شريط دعوة الشلة السريع والانضمام لشاشة التلفزيون -->
-        <div class="hub-invite-bar">
-          <div class="hub-invite-bar-text">
-            <strong>جمعتكم أحلى مع تعليلة!</strong>
-            <span>9 ألعاب جماعية مباشرة من المتصفح بدون تحميل</span>
-          </div>
-          <div class="hub-invite-bar-actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <!-- شريط الإجراءات السريع: الانضمام لشاشة التلفزيون ودعوة الشلة -->
+        <div class="hub-invite-bar" role="region" aria-label="إجراءات الغرفة والمشاركة">
+          <div class="hub-invite-bar-actions">
             <button type="button" id="btn-join-tv-room" class="btn btn-gold-outline btn-sm hub-tv-join-btn">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
               <span>انضم لشاشة التلفزيون</span>
@@ -636,28 +636,6 @@
             <button type="button" id="btn-invite-friends" class="btn btn-primary btn-sm hub-invite-btn">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
               <span>ادعُ شلتك</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- مبدّل الثيم المضغوط في الواجهة الرئيسية -->
-        <div class="hub-theme-bar" role="region" aria-label="تبديل مظهر تعليلة">
-          <span class="hub-theme-bar-label">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
-            <span>مظهر السهرة</span>
-          </span>
-          <div class="taaleelah-theme-switcher taaleelah-theme-switcher-inline" role="radiogroup" aria-label="اختر مظهر تعليلة">
-            <button type="button" class="theme-choice-btn active" data-theme-choice="original" role="radio" aria-checked="true" aria-pressed="true" title="الثيم الأصلي — كحلي ليلي وذهبي دافئ">
-              <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
-              <span class="theme-choice-label">الأصلي</span>
-            </button>
-            <button type="button" class="theme-choice-btn" data-theme-choice="retro" role="radio" aria-checked="false" aria-pressed="false" title="بيكسل أركيد — Retro 8-Bit Arcade">
-              <span class="theme-swatch theme-swatch-retro" aria-hidden="true"></span>
-              <span class="theme-choice-label">أركيد</span>
-            </button>
-            <button type="button" class="theme-choice-btn" data-theme-choice="majlis" role="radio" aria-checked="false" aria-pressed="false" title="مجلس — سهرة شتوية دافئة">
-              <span class="theme-swatch theme-swatch-majlis" aria-hidden="true"></span>
-              <span class="theme-choice-label">مجلس</span>
             </button>
           </div>
         </div>
@@ -989,7 +967,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.58</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.59</span>
           </div>
         </footer>
       </section>
@@ -999,8 +977,8 @@
            ========================================================= -->
       <section id="how-to-play-view" class="how-to-play-view" aria-label="دليل طريقة اللعب" hidden></section>
 
-      <!-- زر عائم سريع للتبليغ عن مشكلة -->
-      <button type="button" id="btn-floating-bug-report" class="floating-bug-btn" title="تبليغ عن مشكلة" aria-label="تبليغ عن مشكلة">
+      <!-- زر عائم سريع للتبليغ عن مشكلة (مخفي في الواجهة لوجود التبليغ في الوصول السريع والفوتر مع إبقائه في DOM) -->
+      <button type="button" id="btn-floating-bug-report" class="floating-bug-btn" title="تبليغ عن مشكلة" aria-label="تبليغ عن مشكلة" hidden>
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"></path><path d="M14.12 3.88 16 2"></path><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path><path d="M12 20v-9"></path><path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path><path d="M6 13H2"></path><path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path><path d="M22 13h-4"></path><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path></svg>
         <span class="floating-bug-label">تبليغ عن مشكلة</span>
       </button>

@@ -1,11 +1,11 @@
 /**
  * البنر الدعائي المتحرك والتفاعلي في الصفحة الرئيسية (Hero Carousel — منصة تعليلة)
  * - 6 شرائح تفاعلية (5 شرائح أساسية + شريحة سادسة إعلانية ديناميكية من config/heroPromoSlide):
- *   1) الهوية والبدء السريع («⚡ جولة سريعة»)
- *   2) «🔥 الفئات الأكثر لعباً الآن» (Trending حي من Firebase مع قائمة افتراضية ذكية)
- *   3) «🆕 جديد تعليلة» (تحدي الجمهور — 14 فئة و420 سؤالاً جديداً!)
- *   4) «🤖 اصنع فئتك بالذكاء الاصطناعي» (يفتح «فئاتي الخاصة» مباشرة)
- *   5) «📺 العب على التلفزيون أو عن بُعد» (QR Code + Buzzer -> «📖 كيف تلعب؟»)
+ *   1) الهوية والبدء السريع («جولة سريعة» + «انضم برمز غرفة»)
+ *   2) «الفئات الأكثر لعباً الآن» (Trending حي من Firebase مع قائمة افتراضية ذكية)
+ *   3) «جديد تعليلة» (تحدي الجمهور — 14 فئة و420 سؤالاً جديداً)
+ *   4) «اصنع فئتك بالذكاء الاصطناعي» (يفتح «فئاتي الخاصة» مباشرة)
+ *   5) «العب على التلفزيون أو عن بُعد» (QR Code + Buzzer -> «كيف تلعب؟»)
  *   6) الشريحة الإعلانية من لوحة الإدارة (تظهر فقط عند isActive: true)
  * - تبديل تلقائي كل 4.8 ثانية + شريط تقدّم رفيع + Pause on Hover/Touch + Touch Swipe + Dots + Arrows
  */
@@ -15,10 +15,36 @@
   const AUTO_MS = 4800;
   const DEFAULT_BG = "src/assets/brand/main-cover-bg.webp";
   const DEFAULT_TRENDING = [
-    { id: "sh3-fb", name: "⚽ كرة القدم العالمية", gameMode: "jeopardy" },
-    { id: "sh2-jo", name: "🇯🇴 الأردن والنشامى", gameMode: "jeopardy" },
-    { id: "crowd-sports", name: "👥 تحدي الجمهور", gameMode: "feud" }
+    { id: "sh3-fb", name: "كرة القدم العالمية", icon: "trophy", gameMode: "jeopardy" },
+    { id: "sh2-jo", name: "الأردن والنشامى", icon: "flag", gameMode: "jeopardy" },
+    { id: "crowd-sports", name: "تحدي الجمهور", icon: "users", gameMode: "feud" }
   ];
+
+  const FALLBACK_ICON_PATHS = Object.freeze({
+    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>',
+    sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path>',
+    bot: '<path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path>',
+    tv: '<rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline>',
+    "book-open": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
+    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>'
+  });
+
+  function renderIcon(name, className) {
+    const cls = className ? `ui-icon ${className}` : "ui-icon";
+    if (window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+      const svg = window.TaaleelahIcons.getIcon(name, cls);
+      if (svg) return svg;
+    }
+    const inner = FALLBACK_ICON_PATHS[name] || FALLBACK_ICON_PATHS.sparkles;
+    return (
+      `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
+      `stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`
+    );
+  }
 
   function escapeHtml(str) {
     return String(str === null || str === undefined ? "" : str)
@@ -41,6 +67,14 @@
     if (n === 2) return "جولتان";
     if (n >= 3 && n <= 10) return `<bdi>${n}</bdi> جولات`;
     return `<bdi>${n}</bdi> جولة`;
+  }
+
+  function inferTrendingIcon(id, gameMode) {
+    const key = String(id || "").toLowerCase();
+    if (gameMode === "feud" || key.includes("crowd")) return "users";
+    if (key.includes("fb") || key.includes("foot") || key.includes("sport")) return "trophy";
+    if (key.includes("jo") || key.includes("arab") || key.includes("flag")) return "flag";
+    return "flame";
   }
 
   class AlMaidanHeroCarousel {
@@ -86,11 +120,11 @@
         const byId = new Map(allCats.map((c) => [c.id, c]));
         return live.slice(0, 3).map((item) => {
           const cat = byId.get(item.id);
-          const icon = (cat && cat.icon) || "🔥";
           const rawName = (cat && cat.name) || item.name || item.id;
           return {
             id: item.id,
-            name: `${icon} ${rawName}`,
+            name: String(rawName || "").trim(),
+            icon: inferTrendingIcon(item.id, "jeopardy"),
             count: item.count,
             gameMode: "jeopardy"
           };
@@ -108,16 +142,25 @@
           accent: "is-brand",
           html: `
             <div class="hc-slide-inner hc-slide-brand">
-              <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة تعليلة" class="hub-hero-emblem" width="76" height="76" decoding="async" />
-              <div class="brand-badge">
-                <span class="brand-dot"></span>
-                منصة ألعاب الجمعات والتحدي
+              <div class="hc-brand-head">
+                <img src="src/assets/brand/logo-comprehensive.webp" alt="شعار منصة تعليلة" class="hub-hero-emblem" width="52" height="52" decoding="async" />
+                <div class="hc-brand-heading">
+                  <div class="brand-badge">
+                    <span class="brand-dot"></span>
+                    منصة ألعاب الجمعات والتحدي
+                  </div>
+                  <h1 class="brand-title"><span class="brand-highlight">تعليلة</span></h1>
+                </div>
               </div>
-              <h1 class="brand-title"><span class="brand-highlight">تعليلة</span></h1>
               <p class="brand-subtitle">اختر لعبتك المفضّلة للبدء فوراً — بالهواتف، على التلفزيون، أو على جهاز واحد</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-primary btn-sm hc-cta-btn hc-quick-shimmer" data-hc-action="quick_round">
-                  ⚡ جولة سريعة
+                  ${renderIcon("zap", "hc-btn-icon")}
+                  <span>جولة سريعة</span>
+                </button>
+                <button type="button" class="btn btn-gold-outline btn-sm hc-cta-btn hc-join-room-btn" data-hc-action="join_tv_room">
+                  ${renderIcon("tv", "hc-btn-icon")}
+                  <span>انضم برمز غرفة</span>
                 </button>
               </div>
             </div>
@@ -129,7 +172,7 @@
           accent: "is-trending",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-fire">🔥 الفئات الأكثر لعباً الآن</span>
+              <span class="hc-pill is-fire">${renderIcon("flame", "hc-pill-icon")}<span>الفئات الأكثر لعباً الآن</span></span>
               <h2 class="hc-title">جرّب أكثر التحديات اشتعالاً في تعليلة</h2>
               <p class="hc-subtitle">اضغط على أي فئة رائجة للدخول والبدء فوراً مع عائلتك وأصحابك</p>
               <div class="hc-trending-chips">
@@ -137,8 +180,9 @@
                   .map(
                     (t) => `
                   <button type="button" class="hc-trend-chip" data-hc-trend-id="${escapeHtml(t.id)}" data-hc-trend-mode="${escapeHtml(t.gameMode || "jeopardy")}">
+                    ${renderIcon(t.icon || "flame", "hc-chip-icon")}
                     <span>${escapeHtml(t.name)}</span>
-                    ${t.count ? `<small>${formatRoundsAr(t.count)}</small>` : `<small>رائج 🔥</small>`}
+                    ${t.count ? `<small>${formatRoundsAr(t.count)}</small>` : `<small>رائج</small>`}
                   </button>
                 `
                   )
@@ -153,12 +197,13 @@
           accent: "is-new",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-cyan">🆕 جديد تعليلة</span>
+              <span class="hc-pill is-cyan">${renderIcon("sparkles", "hc-pill-icon")}<span>جديد تعليلة</span></span>
               <h2 class="hc-title">تحدي الجمهور — <bdi>14</bdi> فئة و<bdi>420</bdi> سؤالاً جديداً!</h2>
               <p class="hc-subtitle">سألنا <bdi>100</bdi> شخص في الشغل، الكافيهات، الأعراس، الطفولة، الكرة والدراما — خمّن إجابات الجمهور الآن!</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-primary btn-sm hc-cta-btn" data-hc-action="family_feud">
-                  👥 العب تحدي الجمهور الآن
+                  ${renderIcon("users", "hc-btn-icon")}
+                  <span>العب تحدي الجمهور الآن</span>
                 </button>
               </div>
             </div>
@@ -170,12 +215,13 @@
           accent: "is-ai",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-purple">🤖 اصنع فئتك بالذكاء الاصطناعي</span>
+              <span class="hc-pill is-purple">${renderIcon("bot", "hc-pill-icon")}<span>اصنع فئتك بالذكاء الاصطناعي</span></span>
               <h2 class="hc-title">أنشئ فئة كاملة في ثوانٍ وشاركها مع الجميع</h2>
               <p class="hc-subtitle">انسخ البرومبت الجاهز، الصق رد الذكاء الاصطناعي، العب بفئتك فوراً واقترحها للنشر العام على المنصة</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-ai-glow btn-sm hc-cta-btn" data-hc-action="custom_categories_ai">
-                  ✨ اصنع فئتك الآن
+                  ${renderIcon("sparkles", "hc-btn-icon")}
+                  <span>اصنع فئتك الآن</span>
                 </button>
               </div>
             </div>
@@ -187,12 +233,13 @@
           accent: "is-tv",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-emerald">📺 العب على التلفزيون أو عن بُعد</span>
+              <span class="hc-pill is-emerald">${renderIcon("tv", "hc-pill-icon")}<span>العب على التلفزيون أو عن بُعد</span></span>
               <h2 class="hc-title">اربط هواتف اللاعبين بـ QR Code وجرس السرعة</h2>
-              <p class="hc-subtitle">حول شاشة التلفزيون أو اللابتوب إلى استوديو مسابقات حي في جمعات العائلة والأصدقاء</p>
+              <p class="hc-subtitle">حوّل شاشة التلفزيون أو اللابتوب إلى استوديو مسابقات حي في جمعات العائلة والأصدقاء</p>
               <div class="hc-cta-row">
                 <button type="button" class="btn btn-gold-outline btn-sm hc-cta-btn" data-hc-action="how_to_play">
-                  📖 كيف تلعب؟
+                  ${renderIcon("book-open", "hc-btn-icon")}
+                  <span>كيف تلعب؟</span>
                 </button>
               </div>
             </div>
@@ -211,14 +258,14 @@
           accent: "is-promo",
           html: `
             <div class="hc-slide-inner">
-              <span class="hc-pill is-gold">${escapeHtml(promo.badge || "📢 إعلان خاص")}</span>
+              <span class="hc-pill is-gold">${renderIcon("megaphone", "hc-pill-icon")}<span>${escapeHtml(promo.badge || "إعلان خاص")}</span></span>
               <h2 class="hc-title">${escapeHtml(promo.title)}</h2>
               ${promo.subtitle ? `<p class="hc-subtitle">${escapeHtml(promo.subtitle)}</p>` : ""}
               ${
                 promo.ctaText
                   ? `<div class="hc-cta-row">
                        <button type="button" class="btn btn-primary btn-sm hc-cta-btn" data-hc-action="${escapeHtml(promo.ctaAction || "family_feud")}" data-hc-url="${escapeHtml(promoUrl)}">
-                         ${escapeHtml(promo.ctaText)}
+                         <span>${escapeHtml(promo.ctaText)}</span>
                        </button>
                      </div>`
                   : ""
@@ -389,6 +436,10 @@
         } else {
           document.getElementById("btn-launch-seen-jeem")?.click();
         }
+        return;
+      }
+      if (action === "join_tv_room") {
+        document.getElementById("btn-join-tv-room")?.click();
         return;
       }
       if (action === "seen_jeem") {
