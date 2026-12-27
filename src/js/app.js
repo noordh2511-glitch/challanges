@@ -12127,17 +12127,22 @@
     const route = state.dualScreen.audioRoute;
 
     if (dom.dualScreenStatusPill) {
-      dom.dualScreenStatusPill.textContent = connected
-        ? "🟢 شاشة العرض متصلة"
-        : "⚪ وضع الشاشة الواحدة";
+      const label = connected ? "شاشة العرض متصلة" : "وضع الشاشة الواحدة";
+      dom.dualScreenStatusPill.innerHTML =
+        `<span class="dual-status-dot" aria-hidden="true"></span>` +
+        `<span class="dual-status-label">${label}</span>`;
       dom.dualScreenStatusPill.classList.toggle("is-connected", connected);
       dom.dualScreenStatusPill.classList.toggle("is-single", !connected);
     }
 
     if (dom.btnToggleAudioRoute) {
       dom.btnToggleAudioRoute.hidden = !connected;
-      dom.btnToggleAudioRoute.textContent =
-        route === "display" ? "📺 الصوت: التلفزيون" : "💻 الصوت: المقدّم";
+      const routeIcon =
+        window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function"
+          ? window.TaaleelahIcons.getIcon(route === "display" ? "tv" : "laptop", "ui-icon")
+          : "";
+      const routeLabel = route === "display" ? "الصوت: التلفزيون" : "الصوت: المقدّم";
+      dom.btnToggleAudioRoute.innerHTML = `${routeIcon}<span>${routeLabel}</span>`;
       dom.btnToggleAudioRoute.title =
         route === "display"
           ? "المؤثرات الصوتية تعمل من شاشة العرض (التلفزيون) فقط لمنع الصدى — اضغط للتبديل لجهاز المقدّم"
@@ -13440,8 +13445,13 @@
   function syncFullscreenButtonUI() {
     if (!dom.btnToggleFullscreen) return;
     const isFull = Boolean(getFullscreenElement());
-    dom.btnToggleFullscreen.textContent = isFull ? "🗗" : "⛶";
-    dom.btnToggleFullscreen.title = isFull ? "خروج من ملء الشاشة" : "ملء الشاشة";
+    const fsLabel = isFull ? "خروج من ملء الشاشة" : "ملء الشاشة";
+    const fsIcon =
+      window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function"
+        ? window.TaaleelahIcons.getIcon(isFull ? "minimize" : "maximize", "ui-icon")
+        : "";
+    dom.btnToggleFullscreen.innerHTML = `<span class="btn-icon">${fsIcon}</span><span>${fsLabel}</span>`;
+    dom.btnToggleFullscreen.title = fsLabel;
     dom.btnToggleFullscreen.setAttribute("aria-pressed", String(isFull));
   }
 

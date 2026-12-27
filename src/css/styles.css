@@ -3,16 +3,21 @@
    ========================================================= */
 
 :root {
-  /* ثيم سهرة تعليلة الافتراضي (Deep Midnight Navy + Warm Gold + Teal) */
-  --bg-deep: #090E1C;
-  --bg-mid: #0F172A;
-  --bg-surface: rgba(15, 23, 42, 0.72);
-  --bg-surface-solid: #0F172A;
-  --bg-surface-elevated: rgba(24, 34, 58, 0.86);
-  --border-subtle: rgba(245, 185, 66, 0.18);
-  --border-bright: rgba(45, 212, 191, 0.42);
-  --theme-glow: rgba(45, 212, 191, 0.24);
-  --glass-blur: blur(14px);
+  /* ثيم سهرة تعليلة الافتراضي (Editorial Dark Studio — Deep Navy + Warm Gold) */
+  --surface-base: #0B0F1A;
+  --surface-card: #131929;
+  --surface-elevated: #1B2338;
+  --border-hairline: rgba(255, 255, 255, 0.09);
+
+  --bg-deep: var(--surface-base);
+  --bg-mid: #101626;
+  --bg-surface: rgba(19, 25, 41, 0.84);
+  --bg-surface-solid: var(--surface-card);
+  --bg-surface-elevated: rgba(27, 35, 56, 0.9);
+  --border-subtle: var(--border-hairline);
+  --border-bright: rgba(45, 212, 191, 0.36);
+  --theme-glow: rgba(45, 212, 191, 0.16);
+  --glass-blur: blur(12px);
 
   /* ألوان النصوص */
   --text-primary: #F8FAFC;
@@ -97,10 +102,9 @@ html {
 body {
   font-family: var(--font-main);
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245, 158, 11, 0.16) 0%, transparent 65%),
-    radial-gradient(ellipse 65% 45% at 86% 12%, rgba(252, 211, 77, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.14) 0%, transparent 65%),
-    linear-gradient(180deg, #16192C 0%, #111322 52%, #0D0F1C 100%);
+    radial-gradient(ellipse 72% 42% at 50% -12%, rgba(245, 185, 66, 0.07) 0%, transparent 64%),
+    radial-gradient(ellipse 56% 38% at 86% 12%, rgba(45, 212, 191, 0.045) 0%, transparent 60%),
+    linear-gradient(180deg, #0E1322 0%, #0B0F1A 55%, #080C16 100%);
   background-attachment: fixed;
   color: var(--text-primary);
   min-height: 100vh;
@@ -144,8 +148,8 @@ button:disabled {
 .studio-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.3;
+  filter: blur(120px);
+  opacity: 0.14;
 }
 
 .studio-orb-1 {
@@ -154,7 +158,7 @@ button:disabled {
   background: #F59E0B;
   top: -180px;
   right: -120px;
-  opacity: 0.22;
+  opacity: 0.09;
 }
 
 .studio-orb-2 {
@@ -163,7 +167,7 @@ button:disabled {
   background: #D97706;
   bottom: -180px;
   left: -120px;
-  opacity: 0.2;
+  opacity: 0.07;
 }
 
 .studio-orb-3 {
@@ -172,15 +176,15 @@ button:disabled {
   background: #312E81;
   top: 40%;
   left: 42%;
-  opacity: 0.2;
+  opacity: 0.09;
 }
 
 .studio-grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(252, 211, 77, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(252, 211, 77, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
   background-size: 46px 46px;
   mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
 }
@@ -9284,8 +9288,7 @@ html[data-theme="royal-gold"] .studio-orb-2 {
   background: radial-gradient(circle, rgba(217, 119, 6, 0.24), transparent 65%);
 }
 
-html[data-theme="neon-studio"],
-html[data-theme="high-contrast"] {
+html[data-theme="neon-studio"] {
   --bg-deep: #080614;
   --bg-mid: #100B26;
   --bg-surface: rgba(16, 11, 38, 0.8);
@@ -9307,21 +9310,18 @@ html[data-theme="high-contrast"] {
   --shadow-glow-primary: 0 10px 30px rgba(168, 85, 247, 0.42);
 }
 
-html[data-theme="neon-studio"] body,
-html[data-theme="high-contrast"] body {
+html[data-theme="neon-studio"] body {
   background:
     radial-gradient(ellipse 75% 48% at 18% 8%, rgba(168, 85, 247, 0.22) 0%, transparent 62%),
     radial-gradient(ellipse 70% 45% at 86% 14%, rgba(34, 211, 238, 0.18) 0%, transparent 60%),
     linear-gradient(180deg, #080614 0%, #0E0922 55%, #070512 100%);
 }
 
-html[data-theme="neon-studio"] .studio-orb-1,
-html[data-theme="high-contrast"] .studio-orb-1 {
+html[data-theme="neon-studio"] .studio-orb-1 {
   background: radial-gradient(circle, rgba(168, 85, 247, 0.34), transparent 65%);
 }
 
-html[data-theme="neon-studio"] .studio-orb-2,
-html[data-theme="high-contrast"] .studio-orb-2 {
+html[data-theme="neon-studio"] .studio-orb-2 {
   background: radial-gradient(circle, rgba(34, 211, 238, 0.28), transparent 65%);
 }
 
@@ -9335,24 +9335,12 @@ html[data-theme="neon-studio"] .hub-game-card,
 html[data-theme="neon-studio"] .hub-top-row,
 html[data-theme="neon-studio"] .hc-slide,
 html[data-theme="neon-studio"] .hub-invite-card,
-html[data-theme="neon-studio"] .hub-quick-card,
-html[data-theme="high-contrast"] .panel,
-html[data-theme="high-contrast"] .modal-card,
-html[data-theme="high-contrast"] .score-team-card,
-html[data-theme="high-contrast"] .tv-team-card,
-html[data-theme="high-contrast"] .board-cat-card,
-html[data-theme="high-contrast"] .tv-board-cat-card,
-html[data-theme="high-contrast"] .hub-game-card,
-html[data-theme="high-contrast"] .hub-top-row,
-html[data-theme="high-contrast"] .hc-slide,
-html[data-theme="high-contrast"] .hub-invite-card,
-html[data-theme="high-contrast"] .hub-quick-card {
+html[data-theme="neon-studio"] .hub-quick-card {
   border-color: rgba(168, 85, 247, 0.45);
   box-shadow: 0 12px 32px rgba(8, 6, 20, 0.65), 0 0 22px rgba(168, 85, 247, 0.14), inset 0 0 0 1px rgba(34, 211, 238, 0.14);
 }
 
-html[data-theme="neon-studio"] .btn-primary,
-html[data-theme="high-contrast"] .btn-primary {
+html[data-theme="neon-studio"] .btn-primary {
   background: var(--primary-gradient);
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -10730,14 +10718,6 @@ body.display-tv-mode .tv-screen {
   }
 }
 
-/* دعم ثيم التباين العالي لعناصر الحزمة السابعة */
-:root[data-theme="high-contrast"] .mode-launch-card,
-:root[data-theme="high-contrast"] .daily-double-wager-panel,
-:root[data-theme="high-contrast"] .hof-record-card,
-:root[data-theme="high-contrast"] .hof-archive-card {
-  background: #000000;
-  border-color: #facc15;
-}
 
 
 /* =========================================================
@@ -18651,15 +18631,6 @@ body.quick-player-mode {
   width: 100%;
 }
 
-[data-theme="high-contrast"] .setup-cat-card.is-coming-soon-cat {
-  background: #0a0a0a;
-  border-color: rgba(255, 255, 255, 0.45);
-}
-[data-theme="high-contrast"] .setup-cat-coming-soon-msg {
-  color: #fef08a;
-  background: rgba(250, 204, 21, 0.18);
-  border-color: #facc15;
-}
 [data-theme="royal-gold"] .setup-cat-coming-soon-msg {
   color: #fef3c7;
   background: rgba(245, 158, 11, 0.2);
@@ -18728,11 +18699,7 @@ body.quick-player-mode {
   font-weight: 700;
 }
 
-/* ثيم التباين العالي والملكي الذهبي لشريط البحث الفرعي */
-[data-theme="high-contrast"] .category-sub-toolbar {
-  background: rgba(0, 0, 0, 0.86);
-  border-color: rgba(255, 255, 255, 0.35);
-}
+/* ثيم الملكي الذهبي لشريط البحث الفرعي */
 [data-theme="royal-gold"] .category-sub-toolbar {
   background: rgba(20, 14, 4, 0.72);
   border-color: rgba(251, 191, 36, 0.32);
@@ -18829,10 +18796,6 @@ body.quick-player-mode {
   font-weight: 900;
 }
 
-[data-theme="high-contrast"] .category-subgroup-tabs {
-  background: rgba(0, 0, 0, 0.9);
-  border-color: rgba(255, 255, 255, 0.4);
-}
 [data-theme="royal-gold"] .category-subgroup-tabs {
   background: rgba(20, 14, 4, 0.78);
   border-color: rgba(251, 191, 36, 0.35);
@@ -19356,11 +19319,6 @@ body.quick-player-mode {
 .ios-pwa-dismiss-btn:hover {
   background: rgba(244, 63, 94, 0.24);
   color: #ffffff;
-}
-
-[data-theme="high-contrast"] .ios-pwa-install-banner {
-  background: rgba(0, 0, 0, 0.94);
-  border-color: #fbbf24;
 }
 
 [data-theme="royal-gold"] .ios-pwa-install-banner {
@@ -26971,68 +26929,67 @@ html.auth-gate-locked body {
 }
 
 /* =========================================================
-   توحيد هوية «تعليلة» الليلية والذهبية الدافئة (Main + TV + QR Player)
-   #111322 الخلفية | #1A1D32 البطاقات | rgba(252,211,77,0.18) الحدود
-   #F59E0B -> #D97706 التدرج الذهبي | #FCD34D التوهج | #F8FAFC / #CBD5E1 النص
+   توحيد هوية «تعليلة» الليلية والذهبية الدافئة (Editorial Dark Studio — Main + TV + QR Player)
    ========================================================= */
-html:not([data-theme="high-contrast"]) body.is-display-view,
-html:not([data-theme="high-contrast"]) body.is-display-mode,
-html:not([data-theme="high-contrast"]) body.is-player-view,
-html:not([data-theme="high-contrast"]) body.is-remote-host-view {
+html:not([data-theme="retro"]):not([data-theme="majlis"]) body.is-display-view,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) body.is-display-mode,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) body.is-player-view,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) body.is-remote-host-view {
   background:
-    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(245, 158, 11, 0.18) 0%, transparent 62%),
-    radial-gradient(ellipse 60% 40% at 88% 12%, rgba(252, 211, 77, 0.1) 0%, transparent 58%),
-    linear-gradient(180deg, #16192C 0%, #111322 55%, #0D0F1C 100%);
+    radial-gradient(ellipse 72% 42% at 50% -12%, rgba(245, 185, 66, 0.08) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 38% at 88% 12%, rgba(45, 212, 191, 0.045) 0%, transparent 58%),
+    linear-gradient(180deg, #0E1322 0%, #0B0F1A 55%, #080C16 100%);
   color: #F8FAFC;
 }
 
-/* البطاقات والألواح الزجاجية الموحدة عبر المنصة */
-html:not([data-theme="high-contrast"]) .hub-quick-card,
-html:not([data-theme="high-contrast"]) .hub-site-footer,
-html:not([data-theme="high-contrast"]) .ios-pwa-install-banner,
-html:not([data-theme="high-contrast"]) .scoreboard-bar,
-html:not([data-theme="high-contrast"]) .tv-scoreboard-bar,
-html:not([data-theme="high-contrast"]) .tv-board-cat-card,
-html:not([data-theme="high-contrast"]) .tv-q-card,
-html:not([data-theme="high-contrast"]) .tv-question-card,
-html:not([data-theme="high-contrast"]) .pl-card,
-html:not([data-theme="high-contrast"]) .rh-card,
-html:not([data-theme="high-contrast"]) .qg-card,
-html:not([data-theme="high-contrast"]) .bs-pl-card,
-html:not([data-theme="high-contrast"]) .mf-pl-card,
-html:not([data-theme="high-contrast"]) .qr-pl-card,
-html:not([data-theme="high-contrast"]) .ff-pl-card,
-html:not([data-theme="high-contrast"]) .hof-record-card,
-html:not([data-theme="high-contrast"]) .hof-archive-card,
-html:not([data-theme="high-contrast"]) .pf-card {
-  background-color: rgba(26, 29, 50, 0.9);
-  border-color: rgba(252, 211, 77, 0.18);
+/* البطاقات والألواح الموحدة عبر المنصة (الثيم الافتراضي فقط) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-quick-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-site-footer,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ios-pwa-install-banner,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .scoreboard-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-scoreboard-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-board-cat-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-q-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .tv-question-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .pl-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .rh-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .qg-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .bs-pl-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .mf-pl-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .qr-pl-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .ff-pl-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hof-record-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hof-archive-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .pf-card {
+  background-color: var(--surface-card, #131929);
+  border-color: var(--border-hairline, rgba(255, 255, 255, 0.09));
 }
 
-html:not([data-theme="high-contrast"]) .hub-quick-card:hover,
-html:not([data-theme="high-contrast"]) .hub-footer-link:hover,
-html:not([data-theme="high-contrast"]) .hc-trend-chip:hover {
-  border-color: rgba(252, 211, 77, 0.55);
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-quick-card:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-footer-link:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hc-trend-chip:hover {
+  border-color: rgba(245, 185, 66, 0.45);
   color: #FCD34D;
 }
 
 /* التوهّج والحدود النشطة الذهبية */
-html:not([data-theme="high-contrast"]) .hof-view-tab.active,
-html:not([data-theme="high-contrast"]) .pf-tab-btn.active,
-html:not([data-theme="high-contrast"]) .htp-tab-btn.is-active,
-html:not([data-theme="high-contrast"]) .category-tab.active,
-html:not([data-theme="high-contrast"]) .setup-cat-card.selected {
-  border-color: #FCD34D;
-  box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.35), 0 8px 24px rgba(245, 158, 11, 0.22);
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hof-view-tab.active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .pf-tab-btn.active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-tab-btn.is-active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .category-tab.active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .setup-cat-card.selected {
+  border-color: #F5B942;
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.3), 0 8px 20px rgba(4, 7, 18, 0.4);
 }
 
-html:not([data-theme="high-contrast"]) input:focus-visible,
-html:not([data-theme="high-contrast"]) textarea:focus-visible,
-html:not([data-theme="high-contrast"]) select:focus-visible,
-html:not([data-theme="high-contrast"]) .pl-room-input:focus {
-  outline: none;
-  border-color: #FCD34D;
-  box-shadow: 0 0 0 3px rgba(252, 211, 77, 0.22);
+html:not([data-theme="retro"]):not([data-theme="majlis"]) input:focus-visible,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) textarea:focus-visible,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) select:focus-visible,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .pl-room-input:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-color: #F5B942;
+  box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.16);
 }
 
 /* التسمية والشعار المصغر في شريط اللعب والتلفزيون */
@@ -33118,25 +33075,22 @@ html[data-theme="dark-glass"] .sj-wizard-card {
   padding-inline: 18px !important;
 }
 
-/* 11. توهج حافة مميز لكل لعبة (Signature Accent Edge Glow) */
-.hub-game-card.mode-seen-jeem { --game-accent: #f5b942; }
-.hub-game-card.mode-blitz { --game-accent: #f97316; }
-.hub-game-card.mode-charades { --game-accent: #2dd4bf; }
-.hub-game-card.mode-audio-challenge { --game-accent: #38bdf8; }
-.hub-game-card.mode-bara-salfa { --game-accent: #10b981; }
-.hub-game-card.mode-mafia { --game-accent: #f43f5e; }
-.hub-game-card.mode-quiz-race { --game-accent: #06b6d4; }
-.hub-game-card.mode-family-feud { --game-accent: #fbbf24; }
-.hub-game-card.mode-tournament { --game-accent: #a855f7; }
-
-.hub-game-card {
-  border: 1px solid color-mix(in srgb, var(--game-accent, #f5b942) 34%, rgba(255, 255, 255, 0.1)) !important;
-  box-shadow: 0 12px 30px rgba(4, 7, 18, 0.55), 0 0 20px color-mix(in srgb, var(--game-accent, #f5b942) 14%, transparent) !important;
+/* 11. بطاقات الألعاب الهادئة — Editorial Dark Studio (بدون توهّجات نيون، الثيم الافتراضي فقط) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card {
+  background-color: #121726 !important;
+  background-image: none;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09)) !important;
+  box-shadow: 0 12px 28px rgba(4, 7, 18, 0.45) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.hub-game-card:hover {
-  border-color: color-mix(in srgb, var(--game-accent, #f5b942) 72%, #fff) !important;
-  box-shadow: 0 16px 36px rgba(4, 7, 18, 0.68), 0 0 28px color-mix(in srgb, var(--game-accent, #f5b942) 28%, transparent) !important;
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: rgba(245, 185, 66, 0.45) !important;
+  box-shadow: 0 16px 34px rgba(4, 7, 18, 0.58) !important;
 }
 
 /* 12. تأثيرات لمس خفيفة active:scale-[0.97] ولمعان Shimmer هادئ لزر جولة سريعة */
@@ -33753,7 +33707,7 @@ html[data-theme="dark-glass"] .sj-wizard-card {
   width: 1.15em;
   height: 1.15em;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.85;
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
@@ -37612,9 +37566,12 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) .htp-intro-card {
   background-color: rgba(15, 22, 42, 0.94);
 }
 
-html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-game-card {
+  background-color: #121726;
+}
+
 html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-quick-card {
-  background-color: rgba(15, 23, 42, 0.92);
+  background-color: var(--surface-card, #131929);
 }
 
 html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-top-row,
@@ -37721,6 +37678,210 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-hero-welcome.has-
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .hc-quick-shimmer,
+  .hc-quick-shimmer::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .hc-quick-shimmer::after {
+    display: none !important;
+  }
+
+  .hub-game-card:hover,
+  .hub-game-card:focus-visible,
+  .hub-game-card.has-game-cover:hover .hub-card-bg-img,
+  .hub-quick-card:hover {
+    transform: none !important;
+  }
+}
+
+/* =========================================================
+   المرحلة 1 — Editorial Dark Studio:
+   1) تنسيق أيقونات SVG الموحّدة في بطاقات الألعاب والوصول السريع وشريط الحالة
+   2) إمكانية الوصول العالمية (:focus-visible الذهبي الموحّد + أهداف اللمس 44px)
+   ========================================================= */
+.hub-card-icon,
+.hub-game-card.has-game-cover > .hub-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  margin-bottom: 4px;
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+  color: var(--gold-light, #FDE68A);
+  background: rgba(18, 23, 38, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  filter: none;
+  box-shadow: 0 6px 16px rgba(4, 7, 18, 0.42);
+}
+
+.hub-card-icon-svg {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+}
+
+html[data-theme="retro"] .hub-card-icon,
+html[data-theme="retro"] .hub-game-card.has-game-cover > .hub-card-icon {
+  border-radius: 0;
+  background: #1C1538;
+  border: 2px solid #00F0FF;
+  color: #FFE600;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+html[data-theme="majlis"] .hub-card-icon,
+html[data-theme="majlis"] .hub-game-card.has-game-cover > .hub-card-icon {
+  background: rgba(38, 24, 20, 0.84);
+  border-color: rgba(212, 163, 89, 0.48);
+  color: #F0D29C;
+}
+
+.hub-card-meta .hub-meta-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.9;
+  vertical-align: middle;
+}
+
+.hub-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  font-size: 1.2rem;
+  color: var(--gold-light, #FDE68A);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+.hub-quick-icon-svg {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+html[data-theme="retro"] .hub-quick-icon {
+  border-radius: 0;
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  color: #FFE600;
+}
+
+html[data-theme="majlis"] .hub-quick-icon {
+  background: rgba(212, 163, 89, 0.12);
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F0D29C;
+}
+
+.hub-theme-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-settings-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.offline-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.game-tools-vol-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dual-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.85);
+  flex-shrink: 0;
+}
+
+.dual-status-pill.is-connected .dual-status-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+}
+
+.dual-screen-status-bar .btn,
+.host-intermission-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-invite-bar {
+  background: linear-gradient(135deg, var(--surface-card, #131929) 0%, var(--surface-elevated, #1B2338) 100%);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: 0 12px 28px rgba(4, 7, 18, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) .hub-theme-bar {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+/* إطار تركيز ذهبي موحّد لإمكانية الوصول عبر لوحة المفاتيح */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+.hub-game-card:focus-visible,
+.hub-quick-card:focus-visible,
+.theme-choice-btn:focus-visible,
+.hub-footer-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* أهداف لمس مريحة (44px) لأزرار الهيدر وبوابة الألعاب على الشاشات الصغيرة */
+@media (max-width: 768px) {
+  .hub-top-row .hub-brand-lockup,
+  .hub-top-row .hub-account-btn,
+  .hub-top-row > .pwa-install-btn,
+  .hub-top-row .header-how-to-play-btn {
+    min-height: 44px !important;
+  }
+
+  .hub-top-row .notif-bell-btn,
+  .hub-top-row .hub-settings-trigger {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .hub-invite-bar .btn,
+  .hub-theme-bar .theme-choice-btn,
+  .hub-quick-card {
+    min-height: 44px;
   }
 }
 
