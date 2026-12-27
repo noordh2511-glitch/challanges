@@ -7716,6 +7716,14 @@
     persistActiveMatch();
 
     if (state.doubleArmed) {
+      if (window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.showStinger === "function") {
+        window.TaaleelahGameFeel.showStinger({
+          type: "double",
+          title: "مضاعفة النقاط ×2",
+          subtitle: "السؤال القادم بضعف القيمة",
+          iconName: "zap"
+        });
+      }
       showToast(`⚡ مضاعفة 2x مفعّلة للسؤال القادم (${team.name}) — اختر سؤالاً الآن!`, "success");
     } else {
       showToast(`تم إلغاء تفعيل مضاعفة 2x للسؤال القادم`, "info");
@@ -7891,18 +7899,33 @@
 
         if (didChange) {
           const scoreNumEl = card.querySelector(".score-number");
-          animateScoreCountUp(scoreNumEl, prevScore, team.score, 380);
+          if (window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.animateScore === "function") {
+            window.TaaleelahGameFeel.animateScore(scoreNumEl, prevScore, team.score, { cardEl: card });
+            if (didLose && !reducedMotion) {
+              const badge = document.createElement("span");
+              badge.className = "score-delta-badge is-negative";
+              badge.dir = "ltr";
+              badge.setAttribute("aria-hidden", "true");
+              badge.textContent = String(delta);
+              card.appendChild(badge);
+              setTimeout(() => {
+                if (badge.isConnected) badge.remove();
+              }, 950);
+            }
+          } else {
+            animateScoreCountUp(scoreNumEl, prevScore, team.score, 380);
 
-          const badge = document.createElement("span");
-          badge.className = `score-delta-badge ${didGain ? "is-positive" : "is-negative"}`;
-          badge.dir = "ltr";
-          badge.setAttribute("aria-hidden", "true");
-          badge.textContent = didGain ? `+${delta}` : String(delta);
-          card.appendChild(badge);
+            const badge = document.createElement("span");
+            badge.className = `score-delta-badge ${didGain ? "is-positive" : "is-negative"}`;
+            badge.dir = "ltr";
+            badge.setAttribute("aria-hidden", "true");
+            badge.textContent = didGain ? `+${delta}` : String(delta);
+            card.appendChild(badge);
 
-          setTimeout(() => {
-            if (badge.isConnected) badge.remove();
-          }, 950);
+            setTimeout(() => {
+              if (badge.isConnected) badge.remove();
+            }, 950);
+          }
 
           setTimeout(() => {
             if (card.isConnected) {
@@ -10250,6 +10273,18 @@
           window.SeenJeemAudio.playTileOpen();
         }
       }
+      if (
+        basePoints >= 600 &&
+        window.TaaleelahGameFeel &&
+        typeof window.TaaleelahGameFeel.showStinger === "function"
+      ) {
+        window.TaaleelahGameFeel.showStinger({
+          type: "high-stakes",
+          title: "تحدي الـ 600 نقطة",
+          subtitle: "إجابة حاسمة!",
+          iconName: "flame"
+        });
+      }
     }
     if (refundedDoubleForDailyDouble) {
       showToast("⚡ تم استرجاع بطاقة 2x لأن السؤال مربع ذهبي!", "info");
@@ -10801,6 +10836,15 @@
 
     if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playStealAlert === "function") {
       window.SeenJeemAudio.playStealAlert();
+    }
+
+    if (window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.showStinger === "function") {
+      window.TaaleelahGameFeel.showStinger({
+        type: "steal",
+        title: "فرصة سرقة!",
+        subtitle: "الكرة الآن في ملعب الفريق المنافس",
+        iconName: "swords"
+      });
     }
 
     updateQuestionPointsAndBanners();
@@ -11759,7 +11803,11 @@
       }
     }
 
-    if (state.timerRemaining >= 1 && state.timerRemaining <= 3) {
+    if (
+      state.timerRemaining >= 1 &&
+      state.timerRemaining <= 3 &&
+      !(window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.setTimerUrgency === "function")
+    ) {
       triggerHaptic("tick");
     }
 
@@ -11816,6 +11864,21 @@
     if (dom.timerSection) {
       dom.timerSection.classList.toggle("steal-active", isSteal && !isDanger);
       dom.timerSection.classList.toggle("timer-urgent-5s", isUrgent5s);
+    }
+
+    if (window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.setTimerUrgency === "function") {
+      const isModalOpen = Boolean(dom.questionModal && dom.questionModal.classList.contains("open"));
+      const isQuestionTimerRunning =
+        isModalOpen &&
+        !isUnlimited &&
+        !isWaitingMemory &&
+        state.timerMode !== "waiting-video" &&
+        Boolean(state.timerRunning);
+      window.TaaleelahGameFeel.setTimerUrgency(
+        dom.questionModal,
+        state.timerRemaining,
+        isQuestionTimerRunning
+      );
     }
 
     dom.timerDisplay.classList.toggle("danger", isDanger);
@@ -14075,6 +14138,13 @@
 
   function closeModal(modalEl) {
     if (!modalEl) return;
+    if (
+      modalEl === dom.questionModal &&
+      window.TaaleelahGameFeel &&
+      typeof window.TaaleelahGameFeel.setTimerUrgency === "function"
+    ) {
+      window.TaaleelahGameFeel.setTimerUrgency(dom.questionModal, 0, false);
+    }
     modalEl.classList.remove("open");
     modalEl.setAttribute("aria-hidden", "true");
     if (

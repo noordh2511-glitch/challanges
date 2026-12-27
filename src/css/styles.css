@@ -32424,7 +32424,7 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   overflow: hidden !important;
   padding: 0 !important;
   gap: 0 !important;
-  transform: none !important;
+  transform: none;
 }
 
 #question-modal.open .q-modal-header,
@@ -41109,5 +41109,328 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .b
   html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-footer {
     flex-direction: column;
     gap: 8px;
+  }
+}
+
+/* =========================================================
+   المرحلة G1: محرك حيوية اللعب (Game Feel Engine — Editorial Dark Studio)
+   - شاشات الذروة الدرامية الخاطفة (#gf-stinger-layer) بدون تعطيل النقر
+   - عدّاد النقاط المتحرك (.gf-score-pop / .gf-score-delta)
+   - تصعيد آخر 5 ثوانٍ في المؤقّت (#question-modal.is-timer-urgent)
+   - حركة فتح ناعمة لبطاقة نافذة السؤال (#question-modal.open > .question-modal-card)
+   ========================================================= */
+
+/* 1) طبقة شاشات الذروة الدرامية (Stingers) — pointer-events: none دائماً */
+#gf-stinger-layer,
+.gf-stinger-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none !important;
+  overflow: hidden;
+  user-select: none;
+}
+
+.gf-stinger-card {
+  --gf-accent: #f5b942;
+  --gf-accent-soft: rgba(245, 185, 66, 0.22);
+  --gf-glow: rgba(245, 185, 66, 0.34);
+  pointer-events: none !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 16px 22px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 85% 20%, var(--gf-accent-soft), transparent 62%),
+    #131929;
+  border: 1.5px solid var(--gf-accent);
+  box-shadow:
+    0 24px 64px rgba(4, 7, 18, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 0 36px var(--gf-glow);
+  color: #f8fafc;
+  animation: gfStingerEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.gf-stinger-card.is-exiting {
+  animation: gfStingerExit 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.gf-stinger-card.gf-stinger--steal {
+  --gf-accent: #fb923c;
+  --gf-accent-soft: rgba(249, 115, 22, 0.26);
+  --gf-glow: rgba(249, 115, 22, 0.42);
+}
+
+.gf-stinger-card.gf-stinger--double {
+  --gf-accent: #f5b942;
+  --gf-accent-soft: rgba(245, 185, 66, 0.28);
+  --gf-glow: rgba(250, 204, 21, 0.44);
+}
+
+.gf-stinger-card.gf-stinger--high-stakes {
+  --gf-accent: #fb7185;
+  --gf-accent-soft: rgba(244, 63, 94, 0.26);
+  --gf-glow: rgba(244, 63, 94, 0.42);
+  border-color: #f5b942;
+  box-shadow:
+    0 24px 64px rgba(4, 7, 18, 0.8),
+    0 0 0 1px rgba(251, 113, 133, 0.35) inset,
+    0 0 38px rgba(244, 63, 94, 0.38),
+    0 0 22px rgba(245, 185, 66, 0.28);
+}
+
+.gf-stinger-icon {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gf-accent-soft);
+  border: 1px solid var(--gf-accent);
+  color: var(--gf-accent);
+  box-shadow: 0 0 18px var(--gf-glow);
+}
+
+.gf-stinger-icon .gf-stinger-svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
+}
+
+.gf-stinger-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: start;
+}
+
+.gf-stinger-title {
+  font-size: clamp(1.08rem, 2.4vw, 1.32rem);
+  font-weight: 900;
+  line-height: 1.2;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.gf-stinger-subtitle {
+  font-size: clamp(0.8rem, 1.7vw, 0.92rem);
+  font-weight: 700;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+@keyframes gfStingerEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gfStingerExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+
+/* توافق شاشات الذروة مع ثيمي retro و majlis */
+html[data-theme="retro"] .gf-stinger-card {
+  background:
+    radial-gradient(circle at 85% 20%, var(--gf-accent-soft), transparent 62%),
+    #110c22;
+  border-radius: 10px;
+  border-width: 2px;
+}
+
+html[data-theme="majlis"] .gf-stinger-card {
+  background:
+    radial-gradient(circle at 85% 20%, var(--gf-accent-soft), transparent 62%),
+    #1c110d;
+  border-color: #d4af37;
+}
+
+/* 2) نبضة بطاقة الفريق وشارة الزيادة العائمة للعدّاد المتحرك */
+.score-team-card.gf-score-pop {
+  animation: gfScoreCardPop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.score-team-card.gf-score-pop .score-number {
+  animation: gfScoreNumberPop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gf-score-delta {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 11px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.28;
+  white-space: nowrap;
+  color: #0b1120;
+  background: linear-gradient(135deg, #fde68a 0%, #f5b942 58%, #34d399 100%);
+  border: 1px solid rgba(254, 243, 199, 0.9);
+  box-shadow: 0 8px 20px rgba(245, 185, 66, 0.38), 0 0 12px rgba(52, 211, 153, 0.32);
+  animation: gfScoreDeltaFloat 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gfScoreCardPop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.028);
+    box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.55), 0 0 28px rgba(52, 211, 153, 0.32);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gfScoreNumberPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gfScoreDeltaFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.84);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.06);
+  }
+  74% {
+    opacity: 1;
+    transform: translate(-50%, -20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30px) scale(0.94);
+  }
+}
+
+/* 3) حركة دخول سلسة لبطاقة نافذة السؤال (#question-modal) عند الفتح */
+#question-modal.open > .question-modal-card {
+  animation: gfQuestionModalOpen 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gfQuestionModalOpen {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 4) تصعيد آخر 5 ثوانٍ في المؤقّت (#question-modal.is-timer-urgent) */
+#question-modal.is-timer-urgent > .question-modal-card {
+  border-color: rgba(248, 113, 113, 0.78) !important;
+  animation: gfModalUrgentBorder 0.95s ease-in-out infinite;
+}
+
+#question-modal.is-timer-urgent .timer-display,
+#question-modal.is-timer-urgent #timer-display {
+  color: #fda4af !important;
+  text-shadow: 0 0 16px rgba(244, 63, 94, 0.62);
+  animation: gfTimerDigitUrgent 0.68s ease-in-out infinite;
+}
+
+@keyframes gfModalUrgentBorder {
+  0%, 100% {
+    box-shadow:
+      0 28px 72px rgba(4, 7, 18, 0.78),
+      0 0 0 1px rgba(248, 113, 113, 0.48),
+      0 0 24px rgba(239, 68, 68, 0.24);
+  }
+  50% {
+    box-shadow:
+      0 28px 72px rgba(4, 7, 18, 0.78),
+      0 0 0 2px rgba(251, 113, 133, 0.82),
+      0 0 38px rgba(239, 68, 68, 0.42);
+  }
+}
+
+@keyframes gfTimerDigitUrgent {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@media (max-width: 480px) {
+  .gf-stinger-card {
+    gap: 11px;
+    padding: 13px 16px;
+    border-radius: 16px;
+  }
+  .gf-stinger-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .gf-stinger-icon .gf-stinger-svg {
+    width: 20px;
+    height: 20px;
+  }
+  .gf-score-delta {
+    font-size: 0.76rem;
+    padding: 2px 9px;
+  }
+}
+
+/* 5) احترام كامل لتفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  #gf-stinger-layer .gf-stinger-card,
+  #gf-stinger-layer .gf-stinger-card.is-exiting,
+  .score-team-card.gf-score-pop,
+  .score-team-card.gf-score-pop .score-number,
+  .gf-score-delta,
+  #question-modal.open > .question-modal-card,
+  #question-modal.is-timer-urgent > .question-modal-card,
+  #question-modal.is-timer-urgent .timer-display,
+  #question-modal.is-timer-urgent #timer-display {
+    animation: none !important;
+    transition: none !important;
   }
 }
