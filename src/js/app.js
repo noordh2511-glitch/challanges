@@ -44,19 +44,46 @@
   const UI_SVG_TROPHY = '<svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>';
   const UI_SVG_HANDSHAKE = '<svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"></path><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"></path><path d="m21 3 1 11h-2"></path><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"></path><path d="M3 4h8"></path></svg>';
 
+  function uiIcon(name, className = "ui-icon") {
+    if (window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+      return window.TaaleelahIcons.getIcon(name, className);
+    }
+    return "";
+  }
+
+  function getCategorySvgIcon(category) {
+    const groupId = typeof resolveCategoryGroup === "function" ? resolveCategoryGroup(category) : "";
+    const map = {
+      "movies-series": "film",
+      "arab-countries": "globe",
+      jordan: "flag",
+      islamic: "moon",
+      "culture-geo": "globe",
+      "science-tech": "lightbulb",
+      entertainment: "music",
+      football: "trophy",
+      sports: "award",
+      lifestyle: "sparkles",
+      puzzles: "brain",
+      visual: "eye",
+      charades: "drama"
+    };
+    return uiIcon(map[groupId] || "target");
+  }
+
   const VISUAL_TYPE_META = {
     normal: null,
-    blur: { icon: "🌫️", label: "صورة مغبّشة" },
-    zoom: { icon: "🔎", label: "صورة مُقرّبة" },
-    invert: { icon: "🎨", label: "ألوان معكوسة" },
-    silhouette: { icon: "👤", label: "تحدي الظل" },
-    memory: { icon: "🧠", label: "اختبار الذاكرة" },
-    differences: { icon: "🔍", label: "أوجد الفروقات" },
-    "spot-diff": { icon: "👀", label: "أوجد الفروقات" },
-    audio: { icon: "🎵", label: "تحدي صوتي" },
-    video: { icon: "🎬", label: "فيديو مشهد" },
-    "multi-image": { icon: "🔗", label: "اربط الصور" },
-    "who-am-i": { icon: "🕵️", label: "من أنا؟ — تحدي 600" }
+    blur: { icon: "🌫️", iconName: "cloud-fog", label: "صورة مغبّشة" },
+    zoom: { icon: "🔎", iconName: "zoom-in", label: "صورة مُقرّبة" },
+    invert: { icon: "🎨", iconName: "palette", label: "ألوان معكوسة" },
+    silhouette: { icon: "👤", iconName: "user", label: "تحدي الظل" },
+    memory: { icon: "🧠", iconName: "brain", label: "اختبار الذاكرة" },
+    differences: { icon: "🔍", iconName: "search", label: "أوجد الفروقات" },
+    "spot-diff": { icon: "👀", iconName: "eye", label: "أوجد الفروقات" },
+    audio: { icon: "🎵", iconName: "music", label: "تحدي صوتي" },
+    video: { icon: "🎬", iconName: "film", label: "فيديو مشهد" },
+    "multi-image": { icon: "🔗", iconName: "link", label: "اربط الصور" },
+    "who-am-i": { icon: "🕵️", iconName: "detective", label: "من أنا؟ — تحدي 600" }
   };
 
   const MASKED_VISUAL_TYPES = new Set(["blur", "zoom", "invert", "silhouette"]);
@@ -7768,7 +7795,7 @@
               <h2 class="score-team-name" title="${escapeHtml(team.name)}">${escapeHtml(team.name)}</h2>
             </div>
             <div class="score-team-top-actions">
-              ${isActive ? `<span class="turn-pill">🎯 الدور الآن</span>` : ""}
+              ${isActive ? `<span class="turn-pill">${uiIcon("target")}<span>الدور الآن</span></span>` : ""}
               <button
                 type="button"
                 class="team-mini-action-btn btn-set-turn-direct"
@@ -7777,7 +7804,7 @@
                 aria-label="تعيين الدور لـ ${escapeHtml(team.name)}"
                 ${isActive ? "hidden" : ""}
               >
-                🎯
+                ${uiIcon("target")}
               </button>
               <button
                 type="button"
@@ -7786,7 +7813,7 @@
                 title="تحكيم سريع: تعديل مخصّص للنقاط أو وسائل المساعدة"
                 aria-label="تحكيم سريع لـ ${escapeHtml(team.name)}"
               >
-                ⚖️
+                ${uiIcon("scale")}
               </button>
             </div>
           </div>
@@ -7900,8 +7927,8 @@
           ? "مضاعفة النقاط (2x) مفعّلة للسؤال القادم — اضغط لإلغاء التفعيل قبل اختيار السؤال"
           : `تفعيل مضاعفة النقاط (2x) للسؤال القادم (الرصيد: ${doubleLeft})`;
         doubleBtn.innerHTML = state.doubleArmed
-          ? `<span>⚡ 2x مُفعّلة للسؤال القادم</span>`
-          : `<span>⚡ 2x</span><span class="powerup-count-badge">${doubleLeft}</span>`;
+          ? `${uiIcon("zap")}<span>2x مُفعّلة للسؤال القادم</span>`
+          : `${uiIcon("zap")}<span>2x</span><span class="powerup-count-badge">${doubleLeft}</span>`;
         doubleBtn.addEventListener("click", () => toggleArmDoublePoints(teamIndex));
         container.appendChild(doubleBtn);
       } else {
@@ -7915,8 +7942,8 @@
             : `رصيد مضاعفة النقاط (2x): ${doubleLeft} — يُفعّل عند دور الفريق`;
         doubleSpan.innerHTML =
           doubleLeft <= 0
-            ? `<span>⚡ 2x</span><span>(0)</span>`
-            : `<span>⚡ 2x</span><span class="powerup-count-badge">${doubleLeft}</span>`;
+            ? `${uiIcon("zap")}<span>2x</span><span>(0)</span>`
+            : `${uiIcon("zap")}<span>2x</span><span class="powerup-count-badge">${doubleLeft}</span>`;
         container.appendChild(doubleSpan);
       }
     }
@@ -7932,8 +7959,8 @@
           : `رصيد تبديل السؤال: ${swapLeft} (يُستخدم من داخل شاشة السؤال)`;
       swapSpan.innerHTML =
         swapLeft <= 0
-          ? `<span>🔄 تبديل</span><span>(0)</span>`
-          : `<span>🔄 تبديل</span><span class="powerup-count-badge">${swapLeft}</span>`;
+          ? `${uiIcon("refresh-cw")}<span>تبديل</span><span>(0)</span>`
+          : `${uiIcon("refresh-cw")}<span>تبديل</span><span class="powerup-count-badge">${swapLeft}</span>`;
       container.appendChild(swapSpan);
     }
   }
@@ -7959,7 +7986,7 @@
       headerEl.className = "board-cat-header";
       headerEl.innerHTML = `
         <div class="board-cat-header-content">
-          <div class="board-cat-icon-badge" aria-hidden="true">${escapeHtml(cat.icon || "🎯")}</div>
+          <div class="board-cat-icon-badge" aria-hidden="true">${getCategorySvgIcon(cat)}</div>
           <h3 class="board-cat-title" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</h3>
           <span class="board-cat-progress">${remainingInCat} / 6</span>
         </div>
@@ -8001,7 +8028,7 @@
     const recycledClass = !slot.played && slot.recycled ? " recycled-slot" : "";
     btn.className = `q-point-btn pts-${slot.points}${slot.played ? " played" : ""}${winnerClass}${recycledClass}`;
     btn.innerHTML = slot.played
-      ? `<span class="tile-played-check" aria-hidden="true">✓</span><span>${slot.points}</span>`
+      ? `<span class="tile-played-check" aria-hidden="true">${uiIcon("check")}</span><span>${slot.points}</span>`
       : `<span>${slot.points}</span>`;
     btn.disabled = slot.played || !slot.question;
 
@@ -8455,7 +8482,7 @@
 
     if (!beforePipe) {
       return {
-        eyebrow: categoryName || "🎭 من غير كلام",
+        eyebrow: categoryName || "من غير كلام",
         topic: categoryName || "تحدي التمثيل الصامت",
         wordCount: formatWordCountFallback(answerText)
       };
@@ -8470,12 +8497,12 @@
       wordCount = parenMatch[2].trim();
     }
 
-    let eyebrow = "🎭 من غير كلام — تحدي التمثيل الصامت";
+    let eyebrow = "من غير كلام — تحدي التمثيل الصامت";
     let topic = coreText;
 
     const dashMatch = coreText.match(/^([^\w\u0600-\u06FF]*من غير كلام)\s*[—–\-:]\s*(.+)$/);
     if (dashMatch) {
-      eyebrow = dashMatch[1].trim();
+      eyebrow = dashMatch[1].replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F]/gu, "").trim() || "من غير كلام";
       topic = dashMatch[2].trim();
     } else if (!topic) {
       topic = beforePipe;
@@ -8522,7 +8549,7 @@
     if (dom.charadesSecretCard) dom.charadesSecretCard.hidden = false;
     if (dom.btnHoldRevealSecret) dom.btnHoldRevealSecret.classList.add("is-holding");
     if (dom.btnHoldRevealLabel) {
-      dom.btnHoldRevealLabel.textContent = "🤫 الكلمة ظاهرة للممثّل — ارفع الإصبع للإخفاء فوراً";
+      dom.btnHoldRevealLabel.textContent = "الكلمة ظاهرة للممثّل — ارفع الإصبع للإخفاء فوراً";
     }
   }
 
@@ -8647,11 +8674,11 @@
 
     dom.blurControlsWrap.hidden = true;
     dom.btnReduceBlur.disabled = false;
-    dom.btnReduceBlur.textContent = "👁️ تخفيف التغبيش (تلميح)";
+    dom.btnReduceBlur.innerHTML = `${uiIcon("eye")}<span>تخفيف التغبيش (تلميح)</span>`;
 
     dom.zoomControlsWrap.hidden = true;
     dom.btnReduceZoom.disabled = false;
-    dom.btnReduceZoom.textContent = "🔎 تخفيف الزوم (تلميح)";
+    dom.btnReduceZoom.innerHTML = `${uiIcon("zoom-out")}<span>تخفيف الزوم (تلميح)</span>`;
 
     dom.spotDiffBadgeWrap.hidden = true;
     dom.spotDiffCountBadge.textContent = "";
@@ -9461,7 +9488,7 @@
     dom.memoryCountdownPanel.hidden = true;
     if (dom.memoryLockedPanel) dom.memoryLockedPanel.hidden = true;
     dom.memoryReadyPanel.hidden = false;
-    dom.btnMemoryStart.textContent = `👁️ ابدأ عرض الصورة (${formatSecondsLabel(state.memoryTotal)})`;
+    dom.btnMemoryStart.innerHTML = `${uiIcon("eye")}<span>ابدأ عرض الصورة (${escapeHtml(formatSecondsLabel(state.memoryTotal))})</span>`;
 
     dom.btnRevealAnswer.disabled = true;
     if (dom.btnWrongAnswer) dom.btnWrongAnswer.disabled = true;
@@ -9529,7 +9556,7 @@
 
     loadQuestionStageImage(state.currentQ.question.questionImage, {
       retryAttempt: attempt,
-      loadingLabel: "⏳ جاري تحضير المشهد... سيبدأ عدّاد المعاينة فور اكتمال التحميل",
+      loadingLabel: "جاري تحضير المشهد... سيبدأ عدّاد المعاينة فور اكتمال التحميل",
       isMemory: true,
       onLoaded: () => {
         if (!state.currentQ || state.memoryPhase !== "loading") return;
@@ -9651,7 +9678,7 @@
     state.currentQ.blurReduced = true;
     dom.visualImageStage.classList.add("blur-reduced");
     dom.btnReduceBlur.disabled = true;
-    dom.btnReduceBlur.textContent = `✓ تم تخفيف التغبيش (${state.currentQ.halfBlur}px)`;
+    dom.btnReduceBlur.innerHTML = `${uiIcon("check")}<span>تم تخفيف التغبيش (${escapeHtml(String(state.currentQ.halfBlur))}px)</span>`;
     if (window.SeenJeemAudio) {
       window.SeenJeemAudio.playTick(false);
     }
@@ -9671,7 +9698,7 @@
     state.currentQ.zoomReduced = true;
     dom.visualImageStage.classList.add("zoom-reduced");
     dom.btnReduceZoom.disabled = true;
-    dom.btnReduceZoom.textContent = `✓ تم تخفيف الزوم (${state.currentQ.halfZoom}×)`;
+    dom.btnReduceZoom.innerHTML = `${uiIcon("check")}<span>تم تخفيف الزوم (${escapeHtml(String(state.currentQ.halfZoom))}×)</span>`;
     if (window.SeenJeemAudio) {
       window.SeenJeemAudio.playTick(false);
     }
@@ -9750,14 +9777,14 @@
     cq.isCharades = isCharadesQuestion(cq.category, q);
 
     const ownerTeam = state.teams[cq.activeTeamAtOpen] || state.teams[0];
-    dom.modalCategoryIcon.textContent = cq.category.icon || "🎯";
+    dom.modalCategoryIcon.innerHTML = getCategorySvgIcon(cq.category);
     dom.modalCategoryName.textContent = cq.category.name;
 
     const isVideoQ =
       visualType === "video" ||
       Boolean((q.videoId && String(q.videoId).trim()) || (q.videoUrl && String(q.videoUrl).trim()));
     if (cq.isCharades) {
-      dom.modalVisualTypePill.textContent = "🎭 وضع التمثيل الصامت";
+      dom.modalVisualTypePill.innerHTML = `${uiIcon("drama")}<span>وضع التمثيل الصامت</span>`;
       dom.modalVisualTypePill.hidden = false;
     } else if (isVideoQ) {
       const vCfg =
@@ -9765,12 +9792,12 @@
           ? window.AlMaidanVideoScenePlayer.resolveVideoConfig(q)
           : { badgeIcon: "🎬", badgeLabel: q.videoMode === "complete-scene" ? "أكمل المشهد" : "سؤال فيديو" };
       const headerLabel = vCfg.badgeLabel === "سؤال على المشهد" ? "سؤال فيديو" : vCfg.badgeLabel;
-      dom.modalVisualTypePill.textContent = `${vCfg.badgeIcon || "🎬"} ${headerLabel}`;
+      dom.modalVisualTypePill.innerHTML = `${uiIcon("film")}<span>${escapeHtml(headerLabel)}</span>`;
       dom.modalVisualTypePill.hidden = false;
     } else {
       const visualMeta = VISUAL_TYPE_META[visualType];
       if (visualMeta) {
-        dom.modalVisualTypePill.textContent = `${visualMeta.icon} ${visualMeta.label}`;
+        dom.modalVisualTypePill.innerHTML = `${uiIcon(visualMeta.iconName || "sparkles")}<span>${escapeHtml(visualMeta.label)}</span>`;
         dom.modalVisualTypePill.hidden = false;
       }
     }
@@ -9789,7 +9816,7 @@
       if (dom.charadesEyebrowText) dom.charadesEyebrowText.textContent = parsedHeader.eyebrow;
       if (dom.charadesTopicTitle) dom.charadesTopicTitle.textContent = parsedHeader.topic;
       if (dom.charadesWordCountPill) {
-        dom.charadesWordCountPill.textContent = `🔢 عدد الكلمات: ${parsedHeader.wordCount}`;
+        dom.charadesWordCountPill.innerHTML = `${uiIcon("hash")}<span>عدد الكلمات: ${escapeHtml(parsedHeader.wordCount)}</span>`;
       }
       hideCharadesSecret();
     } else {
@@ -9845,7 +9872,7 @@
           if (cq.blurReduced) {
             dom.visualImageStage.classList.add("blur-reduced");
             dom.btnReduceBlur.disabled = true;
-            dom.btnReduceBlur.textContent = `✓ تم تخفيف التغبيش (${halfBlur}px)`;
+            dom.btnReduceBlur.innerHTML = `${uiIcon("check")}<span>تم تخفيف التغبيش (${escapeHtml(String(halfBlur))}px)</span>`;
           }
           dom.blurControlsWrap.hidden = false;
         } else if (visualType === "zoom") {
@@ -9856,7 +9883,7 @@
           if (cq.zoomReduced) {
             dom.visualImageStage.classList.add("zoom-reduced");
             dom.btnReduceZoom.disabled = true;
-            dom.btnReduceZoom.textContent = `✓ تم تخفيف الزوم (${halfZoom}×)`;
+            dom.btnReduceZoom.innerHTML = `${uiIcon("check")}<span>تم تخفيف الزوم (${escapeHtml(String(halfZoom))}×)</span>`;
           }
           dom.zoomControlsWrap.hidden = false;
         } else if (visualType === "invert") {
@@ -10244,19 +10271,19 @@
 
     if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") {
       dom.modalPointsPill.classList.add("doubled");
-      dom.modalPointsPill.textContent = `🌟 مربع ذهبي (${basePoints})`;
+      dom.modalPointsPill.innerHTML = `${uiIcon("star")}<span>مربع ذهبي (${basePoints})</span>`;
     } else if (cq.isDailyDouble) {
       dom.modalPointsPill.classList.add("doubled");
-      dom.modalPointsPill.textContent = `🌟 رهان: ${cq.dailyDoubleWager} نقطة`;
+      dom.modalPointsPill.innerHTML = `${uiIcon("star")}<span>رهان: ${cq.dailyDoubleWager} نقطة</span>`;
     } else if (cq.phase === "steal-active") {
       dom.modalPointsPill.classList.add("steal-pill");
-      dom.modalPointsPill.innerHTML = `<span>🔥 سرقة: +${stealPoints} نقطة</span>`;
+      dom.modalPointsPill.innerHTML = `${uiIcon("flame")}<span>سرقة: +${stealPoints} نقطة</span>`;
     } else if (cq.doubleActive && hasHintDiscount) {
       dom.modalPointsPill.classList.add("doubled", "discounted");
-      dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><span class="pts-strike">${discountedBase}</span><span>→</span><strong>${effectivePoints} نقطة ⚡2x</strong>`;
+      dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><span class="pts-strike">${discountedBase}</span><span>→</span><strong>${effectivePoints} نقطة ${uiIcon("zap")}2x</strong>`;
     } else if (cq.doubleActive) {
       dom.modalPointsPill.classList.add("doubled");
-      dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><strong>${effectivePoints} نقطة ⚡2x</strong>`;
+      dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><strong>${effectivePoints} نقطة ${uiIcon("zap")}2x</strong>`;
     } else if (hasHintDiscount) {
       dom.modalPointsPill.classList.add("discounted");
       dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><strong>${effectivePoints} نقطة</strong>`;
@@ -10268,28 +10295,28 @@
     if (cq.doubleActive) {
       if (cq.phase === "steal-active") {
         banners.push(
-          `<div class="active-lifeline-banner banner-double">⚡ مضاعفة 2x كانت لصاحب الدور فقط (لا تنتقل في السرقة)</div>`
+          `<div class="active-lifeline-banner banner-double">${uiIcon("zap")}<span>مضاعفة 2x كانت لصاحب الدور فقط (لا تنتقل في السرقة)</span></div>`
         );
       } else {
         const progression = hasHintDiscount
           ? `${basePoints} → ${discountedBase} → ${effectivePoints}`
           : `${basePoints} → ${effectivePoints}`;
         banners.push(
-          `<div class="active-lifeline-banner banner-double">⚡ مضاعفة 2x نشطة (${progression} نقطة)</div>`
+          `<div class="active-lifeline-banner banner-double">${uiIcon("zap")}<span>مضاعفة 2x نشطة (${progression} نقطة)</span></div>`
         );
       }
     }
     if (isWhoAmI && whoAmIRevealed > 0) {
       const totalDeducted = whoAmIRevealed * whoAmIPenalty;
       banners.push(
-        `<div class="active-lifeline-banner banner-hint-discount">🕵️ تم كشف ${whoAmIRevealed} تلميح (-${totalDeducted} نقطة) • المتبقي: ${discountedBase} نقطة</div>`
+        `<div class="active-lifeline-banner banner-hint-discount">${uiIcon("detective")}<span>تم كشف ${whoAmIRevealed} تلميح (-${totalDeducted} نقطة) • المتبقي: ${discountedBase} نقطة</span></div>`
       );
     } else if (cq.hintUsed) {
       const pct = Math.round(hintPenalty * 100);
       banners.push(
-        `<div class="active-lifeline-banner banner-hint-discount">💡 تلميح مُفعّل (${
+        `<div class="active-lifeline-banner banner-hint-discount">${uiIcon("lightbulb")}<span>تلميح مُفعّل (${
           pct > 0 ? `خصم ${pct}%` : "مجاني"
-        })</div>`
+        })</span></div>`
       );
     }
 
@@ -10327,10 +10354,10 @@
           dom.whoAmIClueWrap.hidden = false;
           if (remainingClues <= 0) {
             dom.btnWhoAmIClue.disabled = true;
-            dom.btnWhoAmIClueText.textContent = "✓ تم عرض جميع التلميحات";
+            dom.btnWhoAmIClueText.textContent = "تم عرض جميع التلميحات";
           } else {
             dom.btnWhoAmIClue.disabled = !isAnswering;
-            dom.btnWhoAmIClueText.textContent = `🕵️ أظهر تلميح (-${penalty} نقطة) • متبقي ${remainingClues}`;
+            dom.btnWhoAmIClueText.textContent = `أظهر تلميح (-${penalty} نقطة) • متبقي ${remainingClues}`;
           }
         } else {
           dom.whoAmIClueWrap.hidden = true;
@@ -10377,7 +10404,7 @@
             dom.btnShowHintText.textContent =
               penaltyPct > 0 ? `✓ تم كشف التلميح (-${penaltyPct}%)` : "✓ تم كشف التلميح";
           }
-          dom.questionHintBox.textContent = `💡 التلميح: ${hintText}`;
+          dom.questionHintBox.innerHTML = `${uiIcon("lightbulb")}<span>التلميح: ${escapeHtml(hintText)}</span>`;
           dom.questionHintBox.hidden = false;
         } else {
           dom.btnShowHint.disabled = !isAnswering;
@@ -10474,7 +10501,7 @@
     );
     if (cq.phase === "steal-active") {
       dom.modalTurnBadge.classList.add(`steal-turn-${cq.stealingTeamIdx}`);
-      dom.modalTurnBadge.innerHTML = `🔥 فرصة سرقة لـ <strong id="modal-active-team-name">${escapeHtml(
+      dom.modalTurnBadge.innerHTML = `${uiIcon("flame")}<span>فرصة سرقة لـ</span> <strong id="modal-active-team-name">${escapeHtml(
         stealingTeam.name
       )}</strong>`;
 
@@ -10537,7 +10564,7 @@
       if (dom.dailyDoubleWagerPanel) dom.dailyDoubleWagerPanel.hidden = !inWager;
 
       if (inWager) {
-        if (dom.ddWagerTeamLabel) dom.ddWagerTeamLabel.textContent = `🌟 رهان ${ownerTeam.name}`;
+        if (dom.ddWagerTeamLabel) dom.ddWagerTeamLabel.innerHTML = `${uiIcon("star")}<span>رهان ${escapeHtml(ownerTeam.name)}</span>`;
         if (dom.ddWagerBoundsLabel) dom.ddWagerBoundsLabel.textContent = `من 100 حتى ${maxW} نقطة`;
         if (dom.ddWagerInput) {
           dom.ddWagerInput.min = "100";
@@ -10598,31 +10625,31 @@
       // تذييل فارغ أثناء الرهان لأن زر التثبيت داخل لوحة الرهان
     } else if (cq.revealed && cq.isDailyDouble) {
       if (dom.ddResolvePrompt) {
-        dom.ddResolvePrompt.textContent = `🌟 حسم المربع الذهبي لفريق «${ownerTeam.name}» (الرهان: ${cq.dailyDoubleWager} نقطة):`;
+        dom.ddResolvePrompt.innerHTML = `${uiIcon("star")}<span>حسم المربع الذهبي لفريق «${escapeHtml(ownerTeam.name)}» (الرهان: ${cq.dailyDoubleWager} نقطة):</span>`;
       }
       if (dom.btnDdCorrectLabel) {
-        dom.btnDdCorrectLabel.textContent = `✅ إجابة صحيحة (+${cq.dailyDoubleWager})`;
+        dom.btnDdCorrectLabel.textContent = `إجابة صحيحة (+${cq.dailyDoubleWager})`;
       }
       if (dom.btnDdWrongLabel) {
-        dom.btnDdWrongLabel.textContent = `❌ إجابة خاطئة (-${cq.dailyDoubleWager})`;
+        dom.btnDdWrongLabel.textContent = `إجابة خاطئة (-${cq.dailyDoubleWager})`;
       }
       if (dom.ddResolveActions) dom.ddResolveActions.hidden = false;
     } else if (cq.revealed) {
       if (dom.postRevealActions) dom.postRevealActions.hidden = false;
     } else if (cq.phase === "steal-offer") {
       if (dom.stealOfferPrompt) {
-        dom.stealOfferPrompt.textContent = `❌ إجابة غير صحيحة من ${ownerTeam.name} — اختر الإجراء التالي:`;
+        dom.stealOfferPrompt.innerHTML = `${uiIcon("x-circle")}<span>إجابة غير صحيحة من ${escapeHtml(ownerTeam.name)} — اختر الإجراء التالي:</span>`;
       }
       if (dom.btnOpenStealLabel) {
-        dom.btnOpenStealLabel.textContent = `🔥 فتح فرصة السرقة (+${stealPoints} نقطة)`;
+        dom.btnOpenStealLabel.textContent = `فتح فرصة السرقة (+${stealPoints} نقطة)`;
       }
       if (dom.stealOfferActions) dom.stealOfferActions.hidden = false;
     } else if (cq.phase === "steal-active") {
       if (dom.stealActivePrompt) {
-        dom.stealActivePrompt.textContent = `🔥 حسم فرصة السرقة لـ ${stealingTeam.name} (بدون مضاعفة 2x):`;
+        dom.stealActivePrompt.innerHTML = `${uiIcon("flame")}<span>حسم فرصة السرقة لـ ${escapeHtml(stealingTeam.name)} (بدون مضاعفة 2x):</span>`;
       }
       if (dom.btnStealSuccessLabel) {
-        dom.btnStealSuccessLabel.textContent = `✅ نجحت السرقة (+${stealPoints} نقطة)`;
+        dom.btnStealSuccessLabel.textContent = `نجحت السرقة (+${stealPoints} نقطة)`;
       }
       if (dom.btnStealPeekAnswer) {
         dom.btnStealPeekAnswer.hidden = Boolean(cq.stealPeekedAnswer);
@@ -10792,13 +10819,13 @@
       dom.visualImageStage.classList.add("visual-revealed");
       if (vType === "blur") {
         dom.btnReduceBlur.disabled = true;
-        dom.btnReduceBlur.textContent = "✓ تم كشف الصورة الأصلية";
+        dom.btnReduceBlur.innerHTML = `${uiIcon("check")}<span>تم كشف الصورة الأصلية</span>`;
       } else {
         dom.blurControlsWrap.hidden = true;
       }
       if (vType === "zoom") {
         dom.btnReduceZoom.disabled = true;
-        dom.btnReduceZoom.textContent = "✓ تم كشف الصورة الكاملة";
+        dom.btnReduceZoom.innerHTML = `${uiIcon("check")}<span>تم كشف الصورة الكاملة</span>`;
       } else {
         dom.zoomControlsWrap.hidden = true;
       }
@@ -10816,9 +10843,10 @@
     dom.modalAnswerText.textContent = q.answer;
     const explanationText = typeof q.explanation === "string" ? q.explanation.trim() : "";
     if (explanationText) {
-      const prefix =
-        state.currentQ && state.currentQ.isCharades ? "🎬 فكرة التمثيل" : "📌 التوضيح";
-      dom.modalAnswerExplanation.textContent = `${prefix}: ${explanationText}`;
+      const isCharadesExp = Boolean(state.currentQ && state.currentQ.isCharades);
+      const prefixIcon = uiIcon(isCharadesExp ? "drama" : "pin");
+      const prefixLabel = isCharadesExp ? "فكرة التمثيل" : "التوضيح";
+      dom.modalAnswerExplanation.innerHTML = `${prefixIcon} <strong>${prefixLabel}:</strong> ${escapeHtml(explanationText)}`;
       dom.modalAnswerExplanation.hidden = false;
     } else {
       dom.modalAnswerExplanation.textContent = "";
@@ -10916,7 +10944,7 @@
     cq.differencesFound = found;
 
     if (dom.spotDiffCountBadge) {
-      dom.spotDiffCountBadge.textContent = `🔍 أوجد الفروقات: ${found} / ${total}`;
+      dom.spotDiffCountBadge.innerHTML = `${uiIcon("search")}<span>أوجد الفروقات: ${found} / ${total}</span>`;
     }
     if (dom.spotDiffBadgeWrap) {
       dom.spotDiffBadgeWrap.hidden = false;
@@ -11153,8 +11181,10 @@
 
     if (dom.btnAudioChRoute) {
       dom.btnAudioChRoute.hidden = !state.dualScreen.connected;
-      dom.btnAudioChRoute.textContent =
-        route === "display" ? "📺 الصوت: التلفزيون فقط (بلا صدى)" : "💻 الصوت: جهاز المقدّم (معاينة)";
+      dom.btnAudioChRoute.innerHTML =
+        route === "display"
+          ? `${uiIcon("tv")}<span>الصوت: التلفزيون فقط (بلا صدى)</span>`
+          : `${uiIcon("laptop")}<span>الصوت: جهاز المقدّم (معاينة)</span>`;
     }
     if (dom.audioChVisualizer) {
       dom.audioChVisualizer.classList.toggle("is-playing", Boolean(st.playing));
@@ -11784,29 +11814,29 @@
     dom.timerModeLabel.classList.remove("steal-mode", "ended-mode");
     if (isWaitingMemory) {
       if (state.memoryPhase === "ready") {
-        dom.timerModeLabel.textContent = "🧠 اضغط «ابدأ عرض الصورة» للبدء";
+        dom.timerModeLabel.innerHTML = `${uiIcon("brain")}<span>اضغط «ابدأ عرض الصورة» للبدء</span>`;
       } else if (state.memoryPhase === "loading") {
-        dom.timerModeLabel.textContent = "⏳ جاري تحميل المشهد قبل بدء العدّاد...";
+        dom.timerModeLabel.innerHTML = `${uiIcon("timer")}<span>جاري تحميل المشهد قبل بدء العدّاد...</span>`;
       } else {
-        dom.timerModeLabel.textContent = "👁️ عدّاد المعاينة — ركّز في تفاصيل الصورة";
+        dom.timerModeLabel.innerHTML = `${uiIcon("eye")}<span>عدّاد المعاينة — ركّز في تفاصيل الصورة</span>`;
       }
     } else if (state.timerMode === "waiting-video") {
-      dom.timerModeLabel.textContent = state.videoScene.hasError
-        ? "⚠️ تعذّر تحميل المشهد — بدّل السؤال مجاناً"
-        : "🎬 جاري عرض المشهد (يبدأ المؤقت فور انتهائه)...";
+      dom.timerModeLabel.innerHTML = state.videoScene.hasError
+        ? `${uiIcon("alert-triangle")}<span>تعذّر تحميل المشهد — بدّل السؤال مجاناً</span>`
+        : `${uiIcon("film")}<span>جاري عرض المشهد (يبدأ المؤقت فور انتهائه)...</span>`;
     } else if (isUnlimited) {
       dom.timerModeLabel.textContent = "∞ بدون مؤقت زمني";
     } else if (state.timerMode === "ended" || state.timerRemaining === 0) {
-      dom.timerModeLabel.textContent = "⏰ انتهى الوقت!";
+      dom.timerModeLabel.innerHTML = `${uiIcon("bell")}<span>انتهى الوقت!</span>`;
       dom.timerModeLabel.classList.add("ended-mode");
     } else if (isSteal) {
       const stealTeam =
         state.currentQ && state.teams[state.currentQ.stealingTeamIdx]
           ? state.teams[state.currentQ.stealingTeamIdx].name
           : "الفريق المنافس";
-      dom.timerModeLabel.textContent = state.timerRunning
-        ? `🔥 مؤقت السرقة (${stealTeam})`
-        : `🔥 مؤقت السرقة متوقف (${stealTeam})`;
+      dom.timerModeLabel.innerHTML = state.timerRunning
+        ? `${uiIcon("flame")}<span>مؤقت السرقة (${escapeHtml(stealTeam)})</span>`
+        : `${uiIcon("flame")}<span>مؤقت السرقة متوقف (${escapeHtml(stealTeam)})</span>`;
       dom.timerModeLabel.classList.add("steal-mode");
     } else {
       dom.timerModeLabel.textContent = state.timerRunning
@@ -11815,10 +11845,10 @@
     }
 
     if (state.timerRunning) {
-      dom.timerToggleIcon.textContent = "⏸️";
+      dom.timerToggleIcon.innerHTML = uiIcon("pause");
       dom.timerToggleText.textContent = "إيقاف";
     } else {
-      dom.timerToggleIcon.textContent = "▶️";
+      dom.timerToggleIcon.innerHTML = uiIcon("play");
       dom.timerToggleText.textContent = "استئناف";
     }
     const timerLocked = isUnlimited || isMemoryLockedPhase() || Boolean(state.currentQ && state.currentQ.revealed);
@@ -11851,13 +11881,13 @@
 
       if (dom.charadesTimerStatus) {
         if (isCharadesEnded) {
-          dom.charadesTimerStatus.textContent = "🔔 انتهى وقت التمثيل!";
+          dom.charadesTimerStatus.innerHTML = `${uiIcon("bell")}<span>انتهى وقت التمثيل!</span>`;
         } else if (isCharadesDanger) {
-          dom.charadesTimerStatus.textContent = "🔥 آخر الثواني — أسرع بالتخمين!";
+          dom.charadesTimerStatus.innerHTML = `${uiIcon("flame")}<span>آخر الثواني — أسرع بالتخمين!</span>`;
         } else if (state.timerRunning) {
-          dom.charadesTimerStatus.textContent = "🎭 التمثيل جارٍ الآن...";
+          dom.charadesTimerStatus.innerHTML = `${uiIcon("drama")}<span>التمثيل جارٍ الآن...</span>`;
         } else if (cq.charadesTimerStarted) {
-          dom.charadesTimerStatus.textContent = "⏸️ المؤقت متوقف مؤقتاً";
+          dom.charadesTimerStatus.innerHTML = `${uiIcon("pause")}<span>المؤقت متوقف مؤقتاً</span>`;
         } else {
           dom.charadesTimerStatus.textContent = "جاهز لبدء التمثيل بعد كشف الكلمة";
         }
@@ -11865,13 +11895,13 @@
 
       if (dom.charadesTimerToggleIcon && dom.charadesTimerToggleText && dom.btnCharadesTimerToggle) {
         if (state.timerRunning) {
-          dom.charadesTimerToggleIcon.textContent = "⏸️";
+          dom.charadesTimerToggleIcon.innerHTML = uiIcon("pause");
           dom.charadesTimerToggleText.textContent = "إيقاف مؤقت";
         } else if (cq.charadesTimerStarted && state.timerRemaining > 0) {
-          dom.charadesTimerToggleIcon.textContent = "▶️";
+          dom.charadesTimerToggleIcon.innerHTML = uiIcon("play");
           dom.charadesTimerToggleText.textContent = "استئناف";
         } else {
-          dom.charadesTimerToggleIcon.textContent = "▶️";
+          dom.charadesTimerToggleIcon.innerHTML = uiIcon("play");
           dom.charadesTimerToggleText.textContent = "ابدأ";
         }
         dom.btnCharadesTimerToggle.disabled = state.timerRemaining === 0 || cq.revealed;
@@ -12185,35 +12215,45 @@
     if (dom.hostTvVisibilityPill) {
       dom.hostTvVisibilityPill.classList.remove("state-hidden", "state-hint", "state-revealed");
       if (cq.revealed || cq.stealPeekedAnswer) {
-        dom.hostTvVisibilityPill.textContent = "✅ الإجابة مكشوفة";
+        dom.hostTvVisibilityPill.innerHTML = `${uiIcon("check-circle")}<span>الإجابة مكشوفة</span>`;
         dom.hostTvVisibilityPill.classList.add("state-revealed");
       } else if (cq.hintUsed) {
-        dom.hostTvVisibilityPill.textContent = "💡 التلميح مكشوف";
+        dom.hostTvVisibilityPill.innerHTML = `${uiIcon("lightbulb")}<span>التلميح مكشوف</span>`;
         dom.hostTvVisibilityPill.classList.add("state-hint");
       } else {
-        dom.hostTvVisibilityPill.textContent = "🙈 الإجابة مخفية";
+        dom.hostTvVisibilityPill.innerHTML = `${uiIcon("eye-off")}<span>الإجابة مخفية</span>`;
         dom.hostTvVisibilityPill.classList.add("state-hidden");
       }
     }
 
     if (dom.hostTvMaskPill) {
-      let maskText = "";
+      let maskHtml = "";
       if (cq.isCharades) {
-        maskText = cq.revealed ? "🎭 الكلمة مكشوفة" : "🎭 التلفزيون يعرض التصنيف وعدد الكلمات فقط";
+        maskHtml = cq.revealed
+          ? `${uiIcon("drama")}<span>الكلمة مكشوفة</span>`
+          : `${uiIcon("drama")}<span>التلفزيون يعرض التصنيف وعدد الكلمات فقط</span>`;
       } else if (cq.visualType === "blur") {
-        maskText = cq.revealed ? "✨ واضحة" : cq.blurReduced ? "👁️ تغبيش مخفّف" : "🌫️ مغبّشة";
+        maskHtml = cq.revealed
+          ? `${uiIcon("sparkles")}<span>واضحة</span>`
+          : cq.blurReduced
+            ? `${uiIcon("eye")}<span>تغبيش مخفّف</span>`
+            : `${uiIcon("cloud-fog")}<span>مغبّشة</span>`;
       } else if (cq.visualType === "zoom") {
-        maskText = cq.revealed ? "✨ كاملة" : cq.zoomReduced ? "🔎 زوم مخفّف" : "🔎 زوم شديد";
+        maskHtml = cq.revealed
+          ? `${uiIcon("sparkles")}<span>كاملة</span>`
+          : cq.zoomReduced
+            ? `${uiIcon("zoom-out")}<span>زوم مخفّف</span>`
+            : `${uiIcon("zoom-in")}<span>زوم شديد</span>`;
       } else if (cq.visualType === "memory") {
-        maskText =
+        maskHtml =
           state.memoryPhase === "ready"
-            ? "🧠 شاشة الاستعداد"
+            ? `${uiIcon("brain")}<span>شاشة الاستعداد</span>`
             : state.memoryPhase === "viewing"
-              ? `👁️ عرض الصورة (${state.memoryRemaining}ث)`
-              : "❓ السؤال ظاهر";
+              ? `${uiIcon("eye")}<span>عرض الصورة (${state.memoryRemaining}ث)</span>`
+              : `${uiIcon("help-circle")}<span>السؤال ظاهر</span>`;
       }
-      dom.hostTvMaskPill.textContent = maskText;
-      dom.hostTvMaskPill.hidden = !maskText;
+      dom.hostTvMaskPill.innerHTML = maskHtml;
+      dom.hostTvMaskPill.hidden = !maskHtml;
     }
 
     // 2) بطاقة المقدّم السرية (الإجابة + التلميح + الشرح/فكرة التمثيل فوراً للمقدّم)
@@ -12232,14 +12272,16 @@
         const pct = Math.round((Number(state.matchSettings.hintPenalty) || 0) * 100);
         if (cq.hintUsed) {
           dom.btnHostProjectHint.disabled = true;
-          dom.btnHostProjectHint.textContent = "✓ معروض على التلفزيون";
+          dom.btnHostProjectHint.innerHTML = `${uiIcon("check")}<span>معروض على التلفزيون</span>`;
         } else if (!state.matchSettings.hintEnabled) {
           dom.btnHostProjectHint.disabled = true;
           dom.btnHostProjectHint.textContent = "التلميح معطّل بالإعدادات";
         } else {
           dom.btnHostProjectHint.disabled = cq.revealed || cq.phase !== "answering" || isMemoryLockedPhase();
-          dom.btnHostProjectHint.textContent =
-            pct > 0 ? `📺 إظهار التلميح على التلفزيون (-${pct}%)` : "📺 إظهار التلميح على التلفزيون";
+          dom.btnHostProjectHint.innerHTML =
+            pct > 0
+              ? `${uiIcon("tv")}<span>إظهار التلميح على التلفزيون (-${pct}%)</span>`
+              : `${uiIcon("tv")}<span>إظهار التلميح على التلفزيون</span>`;
         }
       } else {
         dom.hostCockpitHintRow.hidden = true;
@@ -12250,9 +12292,9 @@
     if (dom.hostCockpitExpRow && dom.hostCockpitExpText && dom.hostCockpitExpLabel) {
       if (expText) {
         dom.hostCockpitExpRow.hidden = false;
-        dom.hostCockpitExpLabel.textContent = cq.isCharades
-          ? "🎭 فكرة التمثيل (للممثّل فقط):"
-          : "📌 الشرح:";
+        dom.hostCockpitExpLabel.innerHTML = cq.isCharades
+          ? `${uiIcon("drama")}<span>فكرة التمثيل (للممثّل فقط):</span>`
+          : `${uiIcon("pin")}<span>الشرح:</span>`;
         dom.hostCockpitExpText.textContent = expText;
       } else {
         dom.hostCockpitExpRow.hidden = true;
@@ -12971,11 +13013,11 @@
           <div class="analytics-kpi-label">دقة الإجابة</div>
         </div>
         <div class="analytics-kpi-card kpi-amber">
-          <div class="analytics-kpi-value">🔥 ${analytics.totalSteals}</div>
+          <div class="analytics-kpi-value">${uiIcon("flame")}<span>${analytics.totalSteals}</span></div>
           <div class="analytics-kpi-label">سرقات ناجحة (+${analytics.totalStealPoints})</div>
         </div>
         <div class="analytics-kpi-card kpi-violet">
-          <div class="analytics-kpi-value">⚡ ${analytics.totalDoubleWins}/${analytics.totalDoubleUsed}</div>
+          <div class="analytics-kpi-value">${uiIcon("zap")}<span>${analytics.totalDoubleWins}/${analytics.totalDoubleUsed}</span></div>
           <div class="analytics-kpi-label">مضاعفات 2x ناجحة</div>
         </div>
       `;
@@ -12997,11 +13039,11 @@
               <span class="analytics-acc-pill">${ts.accuracy}% دقة</span>
             </div>
             <div class="analytics-team-metrics">
-              <span class="analytics-metric-chip">✅ ${ts.correct} إجابة صحيحة</span>
-              <span class="analytics-metric-chip">🔥 ${ts.stealsWon} سرقة (+${ts.stealPoints})</span>
-              <span class="analytics-metric-chip">⚡ ${ts.doubleWins} مضاعفة</span>
-              <span class="analytics-metric-chip">💡 ${ts.hintsUsed} تلميح</span>
-              <span class="analytics-metric-chip">🔄 ${ts.swapsUsed} تبديل</span>
+              <span class="analytics-metric-chip">${uiIcon("check-circle")}<span>${ts.correct} إجابة صحيحة</span></span>
+              <span class="analytics-metric-chip">${uiIcon("flame")}<span>${ts.stealsWon} سرقة (+${ts.stealPoints})</span></span>
+              <span class="analytics-metric-chip">${uiIcon("zap")}<span>${ts.doubleWins} مضاعفة</span></span>
+              <span class="analytics-metric-chip">${uiIcon("lightbulb")}<span>${ts.hintsUsed} تلميح</span></span>
+              <span class="analytics-metric-chip">${uiIcon("refresh-cw")}<span>${ts.swapsUsed} تبديل</span></span>
             </div>
             <div class="analytics-tiers-bars">
               <div class="tier-bar-row">
@@ -13029,7 +13071,7 @@
     if (dom.analyticsCategoriesBreakdown) {
       if (analytics.categories.length > 0) {
         dom.analyticsCategoriesBreakdown.innerHTML = `
-          <div class="analytics-sub-heading">🎯 توزيع الفوز حسب الفئات</div>
+          <div class="analytics-sub-heading">${uiIcon("target")}<span>توزيع الفوز حسب الفئات</span></div>
           <div class="analytics-cats-list">
             ${analytics.categories
               .map(
@@ -13069,12 +13111,12 @@
             : ev.questionText;
 
           const tags = [];
-          if (ev.isFinalRound) tags.push(`<span class="ev-tag tag-final">⚔️ جولة الحسم</span>`);
-          if (ev.wasDailyDouble) tags.push(`<span class="ev-tag tag-dd">🌟 مربع ذهبي</span>`);
-          if (ev.wasDouble) tags.push(`<span class="ev-tag tag-double">⚡ 2x</span>`);
-          if (ev.wasSteal) tags.push(`<span class="ev-tag tag-steal">🔥 سرقة</span>`);
-          if (ev.hintUsed) tags.push(`<span class="ev-tag tag-hint">💡 تلميح</span>`);
-          if (ev.wasSwapped) tags.push(`<span class="ev-tag tag-swap">🔄 مُبدَّل</span>`);
+          if (ev.isFinalRound) tags.push(`<span class="ev-tag tag-final">${uiIcon("swords")}<span>جولة الحسم</span></span>`);
+          if (ev.wasDailyDouble) tags.push(`<span class="ev-tag tag-dd">${uiIcon("star")}<span>مربع ذهبي</span></span>`);
+          if (ev.wasDouble) tags.push(`<span class="ev-tag tag-double">${uiIcon("zap")}<span>2x</span></span>`);
+          if (ev.wasSteal) tags.push(`<span class="ev-tag tag-steal">${uiIcon("flame")}<span>سرقة</span></span>`);
+          if (ev.hintUsed) tags.push(`<span class="ev-tag tag-hint">${uiIcon("lightbulb")}<span>تلميح</span></span>`);
+          if (ev.wasSwapped) tags.push(`<span class="ev-tag tag-swap">${uiIcon("refresh-cw")}<span>مُبدَّل</span></span>`);
 
           const winnerClass = winnerIdx >= 0 ? `w-team-${winnerIdx + 1}` : "w-none";
           const winnerBadgeText = ev.isFinalRound
@@ -13094,7 +13136,7 @@
                 </span>
               </div>
               <div class="analytics-event-q">${escapeHtml(displayQ)}</div>
-              <div class="analytics-event-a">✅ ${escapeHtml(ev.answerText)}</div>
+              <div class="analytics-event-a">${uiIcon("check-circle")}<span>${escapeHtml(ev.answerText)}</span></div>
             </div>
           `;
         })
@@ -13188,7 +13230,9 @@
       dom.winnerScoresGrid.innerHTML = state.teams
         .map((team, idx) => {
           const isLeader = leaderIndices.includes(idx);
-          const crownLabel = isDraw ? "🤝 متعادل في الصدارة" : "👑 الفائز";
+          const crownLabel = isDraw
+            ? `${uiIcon("handshake")}<span>متعادل في الصدارة</span>`
+            : `${uiIcon("crown")}<span>الفائز</span>`;
           return `
             <div class="winner-team-box team-${idx + 1}-box${isLeader ? " is-winner" : ""}">
               <div class="winner-crown"${isLeader ? "" : " hidden"}>${crownLabel}</div>
@@ -13214,7 +13258,7 @@
         const refSummary = scoreRefs
           .map((r) => `${escapeHtml(r.teamName)} (${r.delta > 0 ? `+${r.delta}` : r.delta})`)
           .join(" • ");
-        dom.winnerRefereeNote.innerHTML = `⚖️ <strong>تعديلات تحكيمية (${scoreRefs.length}):</strong> ${refSummary}`;
+        dom.winnerRefereeNote.innerHTML = `${uiIcon("scale")} <strong>تعديلات تحكيمية (${scoreRefs.length}):</strong> ${refSummary}`;
         dom.winnerRefereeNote.hidden = false;
       } else {
         dom.winnerRefereeNote.hidden = true;

@@ -39580,3 +39580,982 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view 
     height: 24px;
   }
 }
+
+/* =========================================================
+   المرحلة 5A — Editorial Dark Studio:
+   صقل شاشة اللعب (#game-screen) ولوحة النقاط وبطاقات الأسئلة
+   + نافذة السؤال (#question-modal) + شاشة التتويج (#winner-modal)
+   + مواءمة أيقونات SVG الموحّدة (مع الحفاظ التام على retro و majlis)
+   ========================================================= */
+
+/* 1) مواءمة خطية نظيفة لأيقونات SVG داخل الشارات والأزرار عبر جميع الثيمات */
+#game-screen .turn-pill,
+#game-screen .powerup-board-chip,
+#question-modal .q-category-pill,
+#question-modal .q-points-pill,
+#question-modal .q-visual-pill,
+#question-modal .q-turn-badge,
+#question-modal .flag-drawer-title,
+#question-modal .flag-reason-chip,
+#question-modal .host-tv-live-tag,
+#question-modal .host-tv-vis-pill,
+#question-modal .host-tv-mask-pill,
+#question-modal .wb-badge,
+#question-modal .timer-mode-label,
+#question-modal .active-lifeline-banner,
+#question-modal .dd-wager-team-label,
+#question-modal .host-cockpit-badge,
+#question-modal .host-cockpit-charades-tag,
+#question-modal .host-cockpit-field-label,
+#question-modal .charades-header-eyebrow,
+#question-modal .charades-word-count-pill,
+#question-modal .charades-secret-badge,
+#question-modal .charades-timer-status,
+#question-modal .memory-badge,
+#question-modal .memory-wait-note,
+#question-modal .spot-diff-count-badge,
+#question-modal .audio-ch-badge,
+#question-modal .question-hint-box,
+#question-modal .answer-label,
+#question-modal .multi-img-label,
+#question-modal .zoom-hint-badge,
+#question-modal .award-prompt,
+#winner-modal .winner-crown,
+#winner-modal .analytics-tab-btn,
+#winner-modal .analytics-kpi-value,
+#winner-modal .analytics-metric-chip,
+#winner-modal .analytics-sub-heading,
+#winner-modal .ev-tag,
+#winner-modal .analytics-event-a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+#question-modal .question-hint-box,
+#question-modal .active-lifeline-banner,
+#question-modal .memory-wait-note,
+#question-modal .flag-drawer-title,
+#winner-modal .analytics-sub-heading,
+#winner-modal .analytics-event-a {
+  display: flex;
+  justify-content: flex-start;
+  text-align: right;
+}
+
+#question-modal .award-prompt,
+#question-modal .answer-label,
+#question-modal .charades-header-eyebrow,
+#question-modal .charades-secret-badge {
+  display: flex;
+  justify-content: center;
+}
+
+#question-modal .dd-wager-rule-note .ui-icon,
+#winner-modal .winner-referee-note .ui-icon {
+  margin-inline-end: 5px;
+  vertical-align: -0.2em;
+}
+
+#question-modal .charades-decoy-icon .ui-icon,
+#question-modal .memory-ready-icon .ui-icon,
+#question-modal .visual-error-icon .ui-icon {
+  width: 34px;
+  height: 34px;
+}
+
+#question-modal .memory-locked-icon .ui-icon,
+#question-modal .dd-star .ui-icon,
+#question-modal .steal-fire-icon .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
+#question-modal #modal-category-icon,
+#question-modal #timer-toggle-icon,
+#question-modal #charades-timer-toggle-icon,
+#question-modal .charades-hold-icon,
+#question-modal .audio-ch-vol-wrap > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-screen .team-mini-action-btn .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+#game-screen .board-cat-icon-badge .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* 2) شريط النقاط وبطاقات الفرق — الثيم الافتراضي فقط (Editorial Dark Studio) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen {
+  overflow-x: clip;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .scoreboard-bar {
+  background: rgba(11, 15, 26, 0.94);
+  border-bottom: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: 0 10px 28px rgba(4, 7, 18, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .scoreboard-top-controls {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 14px;
+  padding: 7px 12px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .mini-brand-title span {
+  background: linear-gradient(135deg, #F8FAFC 0%, var(--gold-light, #FDE68A) 58%, var(--gold, #F5B942) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .remaining-pill {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid {
+  gap: 10px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+  padding: 12px 15px;
+  box-shadow: 0 8px 22px rgba(4, 7, 18, 0.34);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card:not(.active-turn) {
+  opacity: 0.82;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card.active-turn {
+  opacity: 1;
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--team-accent, #2DD4BF) 12%, #131929) 0%,
+    var(--surface-card, #131929) 68%
+  );
+  border-width: 2px !important;
+  border-color: var(--team-accent, #2DD4BF) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px color-mix(in srgb, var(--team-accent, #2DD4BF) 24%, transparent) !important;
+  transform: translateY(-1px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-1-card.active-turn {
+  border-color: var(--team-accent, var(--team1, #2DD4BF)) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px rgba(45, 212, 191, 0.24) !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-2-card.active-turn {
+  border-color: var(--team-accent, var(--team2, #FB923C)) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px rgba(251, 146, 60, 0.24) !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-3-card.active-turn {
+  border-color: var(--team-accent, #10B981) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px rgba(16, 185, 129, 0.24) !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-4-card.active-turn {
+  border-color: var(--team-accent, #C084FC) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px rgba(192, 132, 252, 0.24) !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-name {
+  font-family: var(--font-main);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #F8FAFC;
+  letter-spacing: -0.01em;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card.active-turn .turn-pill {
+  animation: none;
+  background: color-mix(in srgb, var(--team-accent, #2DD4BF) 18%, #0B0F1A);
+  border: 1px solid color-mix(in srgb, var(--team-accent, #2DD4BF) 55%, transparent);
+  color: #F8FAFC;
+  padding: 3px 10px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card.active-turn .turn-pill .ui-icon {
+  color: var(--team-accent, var(--gold, #F5B942));
+  width: 13px;
+  height: 13px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-number {
+  font-family: var(--font-main);
+  font-size: clamp(1.9rem, 2.7vw, 2.55rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  min-width: 78px;
+  color: #F8FAFC;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-1-card .score-number {
+  color: #5EEAD4;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-2-card .score-number {
+  color: #FDE68A;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-3-card .score-number {
+  color: #6EE7B7;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-4-card .score-number {
+  color: #DDD6FE;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-adjust-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  font-family: var(--font-main);
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-mini-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .team-mini-action-btn:hover {
+  border-color: rgba(245, 185, 66, 0.48);
+  background: rgba(245, 185, 66, 0.14);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .powerup-board-chip {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .powerup-board-chip.is-interactive:hover {
+  border-color: rgba(245, 185, 66, 0.5);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .powerup-board-chip.is-armed {
+  background: rgba(245, 185, 66, 0.18);
+  border-color: var(--gold, #F5B942);
+  color: var(--gold-light, #FDE68A);
+  box-shadow: 0 4px 14px rgba(4, 7, 18, 0.36);
+}
+
+/* 3) لوحة الأسئلة (#game-board-grid) وبطاقات النقاط (200 / 400 / 600) — الثيم الافتراضي فقط */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .board-wrapper {
+  padding: 18px 16px 28px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid {
+  gap: 14px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-card {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 18px;
+  padding: 12px 11px 12px;
+  gap: 10px;
+  box-shadow: 0 12px 28px rgba(4, 7, 18, 0.44);
+  backdrop-filter: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-card::before {
+  opacity: 0.05;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-card::after {
+  height: 3px;
+  opacity: 0.85;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-header {
+  background: #0D1220;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 13px;
+  min-height: 112px;
+  overflow: hidden;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-header > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(11, 15, 26, 0.94) 14%,
+    rgba(11, 15, 26, 0.68) 54%,
+    rgba(11, 15, 26, 0.22) 100%
+  );
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-icon-badge {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid color-mix(in srgb, var(--cat-color, #F5B942) 45%, rgba(255, 255, 255, 0.12));
+  color: var(--gold-light, #FDE68A);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-title {
+  font-family: var(--font-main);
+  font-weight: 800;
+  color: #F8FAFC;
+  letter-spacing: -0.01em;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-progress {
+  background: rgba(11, 15, 26, 0.78);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-tiles-grid {
+  gap: 8px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn {
+  min-height: 62px;
+  border-radius: 13px;
+  font-family: var(--font-main);
+  font-size: clamp(1.12rem, 1.38vw, 1.36rem) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 6px 14px rgba(4, 7, 18, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  text-shadow: 0 1px 4px rgba(4, 7, 18, 0.42);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, opacity 0.18s ease !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-200 {
+  background: linear-gradient(155deg, #114B5F 0%, #0E6B74 100%) !important;
+  border-color: rgba(45, 212, 191, 0.34) !important;
+  color: #F0FDFA;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-400 {
+  background: linear-gradient(155deg, #7C4A0A 0%, #B4690E 100%) !important;
+  border-color: rgba(245, 185, 66, 0.42) !important;
+  color: #FFFBEB;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-600 {
+  background: linear-gradient(155deg, #6B1739 0%, #9F1D48 100%) !important;
+  border-color: rgba(251, 113, 133, 0.4) !important;
+  color: #FFF1F2;
+}
+
+@media (hover: hover) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: none;
+    box-shadow: 0 12px 24px rgba(4, 7, 18, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-200:hover:not(:disabled) {
+    background: linear-gradient(155deg, #155E75 0%, #0F766E 100%) !important;
+    border-color: rgba(94, 234, 212, 0.65) !important;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-400:hover:not(:disabled) {
+    background: linear-gradient(155deg, #92540A 0%, #CA7914 100%) !important;
+    border-color: rgba(253, 230, 138, 0.7) !important;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.pts-600:hover:not(:disabled) {
+    background: linear-gradient(155deg, #831843 0%, #BE185D 100%) !important;
+    border-color: rgba(253, 164, 175, 0.68) !important;
+  }
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn:disabled {
+  background: #0D1220 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  color: #94A3B8;
+  box-shadow: none !important;
+  opacity: 0.46 !important;
+  filter: none;
+  text-decoration: none;
+  gap: 5px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played::after {
+  display: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played .tile-played-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78em;
+  color: rgba(148, 163, 184, 0.85);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-0,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-1,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-2,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-3 {
+  opacity: 0.5 !important;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-0::before,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn.played.won-team-1::before {
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+/* 4) نافذة السؤال (#question-modal) — الثيم الافتراضي فقط */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal.modal-overlay {
+  background: rgba(6, 9, 18, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .question-modal-card {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 22px;
+  box-shadow: 0 28px 72px rgba(4, 7, 18, 0.78);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-header {
+  background: #0E1424;
+  border-bottom: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  padding: 13px 18px;
+  gap: 10px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-category-pill {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: #F8FAFC;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-category-pill #modal-category-icon {
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-points-pill {
+  box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-points-pill.pts-200 {
+  background: #114B5F;
+  border-color: rgba(45, 212, 191, 0.36);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-points-pill.pts-400 {
+  background: #8A500B;
+  border-color: rgba(245, 185, 66, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-points-pill.pts-600 {
+  background: #7A1A40;
+  border-color: rgba(251, 113, 133, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-flag-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-close-btn {
+  min-height: 36px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  border-radius: 10px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-flag-btn:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-close-btn:hover {
+  background: #232D47;
+  border-color: rgba(245, 185, 66, 0.4);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .timer-section {
+  background: #0E1424;
+  border-bottom: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  padding: 10px 18px 12px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .timer-display {
+  font-family: var(--font-main);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-scroll-body {
+  padding: 18px 20px;
+  gap: 14px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .question-body-box {
+  background: #0E1424;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 18px;
+  padding: clamp(22px, 3.2vw, 34px) clamp(18px, 3vw, 30px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .question-text,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal.open:not(.has-question-media):not(.has-video-question) #modal-question-text.question-text {
+  font-family: var(--font-main);
+  font-size: clamp(1.24rem, 2.35vw, 1.78rem) !important;
+  font-weight: 800;
+  line-height: 1.68 !important;
+  color: #F8FAFC;
+  max-width: 44ch;
+  width: 100%;
+  margin-inline: auto !important;
+  padding: 4px 6px !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow-wrap: break-word;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .flag-question-drawer,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .host-cockpit-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .daily-double-wager-panel,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .audio-challenge-panel,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .charades-header-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .charades-decoy-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .charades-timer-box {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .flag-reason-chip {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  min-height: 36px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .flag-reason-chip.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .answer-card {
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, rgba(19, 25, 41, 0.96) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.42);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 24px rgba(4, 7, 18, 0.36);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .answer-label {
+  color: #5EEAD4;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .answer-text {
+  font-family: var(--font-main);
+  color: #F8FAFC;
+  font-size: clamp(1.26rem, 2.3vw, 1.72rem);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-sticky-footer {
+  background: #0E1424;
+  border-top: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  padding: 13px 18px max(13px, env(safe-area-inset-bottom));
+  backdrop-filter: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-pre-reveal {
+  gap: 10px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-sticky-footer .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .tactical-action-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .audio-ch-controls .btn {
+  min-height: 44px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-reveal-main,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-reveal-full {
+  min-height: 48px;
+  border-radius: 13px;
+  background: var(--primary-gradient, linear-gradient(135deg, #F5B942 0%, #D97706 100%));
+  color: #0B0F1A;
+  font-weight: 900;
+  border: 1px solid rgba(253, 230, 138, 0.35);
+  box-shadow: 0 8px 20px rgba(4, 7, 18, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-reveal-main .kbd-hint-light,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-reveal-full .kbd-hint-light {
+  background: rgba(11, 15, 26, 0.16);
+  border-color: rgba(11, 15, 26, 0.28);
+  color: #0B0F1A;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-wrong-turn {
+  min-height: 48px;
+  border-radius: 13px;
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  color: #FDA4AF;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-wrong-turn:hover {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(251, 113, 133, 0.65);
+  color: #FFF1F2;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team1,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team2,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team3,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team4,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-none {
+  min-height: 54px;
+  border-radius: 13px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team1 {
+  background: rgba(45, 212, 191, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.48);
+  color: #CCFBF1;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team1:hover {
+  background: rgba(45, 212, 191, 0.24);
+  border-color: #2DD4BF;
+  box-shadow: 0 8px 18px rgba(4, 7, 18, 0.36);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team2 {
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.48);
+  color: #FEF3C7;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-team2:hover {
+  background: rgba(245, 185, 66, 0.24);
+  border-color: #F5B942;
+  box-shadow: 0 8px 18px rgba(4, 7, 18, 0.36);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .btn-award-none {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+  color: var(--text-secondary, #CBD5E1);
+}
+
+/* 5) شاشة التتويج (#winner-modal) — بطاقة فخمة وهادئة بلمسة ذهبية دافئة (الثيم الافتراضي فقط) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal.modal-overlay {
+  background: rgba(6, 9, 18, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-1,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-2,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-3,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-4,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-draw {
+  background:
+    radial-gradient(ellipse 80% 36% at 50% 0%, rgba(245, 185, 66, 0.14), transparent 72%),
+    var(--surface-card, #131929);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  border-radius: 24px;
+  box-shadow: 0 28px 72px rgba(4, 7, 18, 0.82), inset 0 1px 0 rgba(253, 230, 138, 0.18);
+  padding: 30px 26px 26px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-trophy-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  margin: 0 auto 14px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.36);
+  box-shadow: 0 10px 26px rgba(4, 7, 18, 0.44);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-trophy {
+  margin: 0;
+  color: var(--gold, #F5B942);
+  filter: drop-shadow(0 4px 12px rgba(245, 185, 66, 0.28));
+  animation: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-trophy-svg {
+  width: 38px;
+  height: 38px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-1 .winner-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-2 .winner-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-draw .winner-eyebrow {
+  color: var(--gold-light, #FDE68A);
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-1 .winner-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-team-2 .winner-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card.winner-draw .winner-title {
+  font-family: var(--font-main);
+  font-size: clamp(1.65rem, 3.2vw, 2.2rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FDE68A 65%, #F5B942 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 20px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-team-box {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+  padding: 16px 14px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-team-box.is-winner {
+  background: linear-gradient(160deg, rgba(245, 185, 66, 0.14) 0%, var(--surface-elevated, #1B2338) 78%);
+  border: 1.5px solid var(--gold, #F5B942);
+  box-shadow: 0 10px 26px rgba(4, 7, 18, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-team-box.is-winner .winner-crown {
+  background: var(--gold, #F5B942);
+  color: #0B0F1A;
+  font-weight: 900;
+  padding: 3px 11px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-team-score {
+  font-family: var(--font-main);
+  font-size: clamp(2rem, 3.4vw, 2.55rem);
+  font-weight: 900;
+  color: #F8FAFC;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-team-box.is-winner .winner-team-score {
+  color: var(--gold-light, #FDE68A);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-analytics-dashboard {
+  background: #0E1424;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+  padding: 14px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .analytics-tab-btn {
+  min-height: 38px;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  border-radius: 10px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .analytics-tab-btn.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .analytics-kpi-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .analytics-team-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .analytics-event-item {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 13px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-actions .btn {
+  min-height: 46px;
+  border-radius: 13px;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal #btn-open-result-card {
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: var(--gold-light, #FDE68A);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal #btn-open-result-card:hover {
+  background: rgba(245, 185, 66, 0.22);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal #btn-rematch-round {
+  background: var(--primary-gradient, linear-gradient(135deg, #F5B942 0%, #D97706 100%));
+  color: #0B0F1A;
+  font-weight: 900;
+  box-shadow: 0 8px 20px rgba(4, 7, 18, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-primary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 6) استجابة الموبايل الدقيقة (375px و 412px) بدون تمرير أفقي */
+@media (max-width: 640px) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .scoreboard-bar {
+    padding: 8px 10px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .scoreboard-top-controls {
+    padding: 6px 8px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid {
+    gap: 8px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card {
+    padding: 10px 11px;
+    border-radius: 14px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-number {
+    font-size: 1.75rem;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-adjust-btn {
+    min-height: 36px;
+    padding: 4px 9px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-screen .board-wrapper {
+    padding: 12px 10px 24px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid {
+    gap: 10px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-card {
+    padding: 9px 8px;
+    border-radius: 14px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .board-cat-header {
+    min-height: 92px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #game-board-grid .q-point-btn {
+    min-height: 48px;
+    font-size: 1.06rem;
+    border-radius: 10px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-header {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-header-end {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-scroll-body {
+    padding: 12px;
+    gap: 11px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .question-body-box {
+    padding: 18px 14px;
+    border-radius: 15px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .question-text {
+    font-size: 1.15rem;
+    line-height: 1.62;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-pre-reveal {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-modal-sticky-footer {
+    padding: 11px 12px max(11px, env(safe-area-inset-bottom));
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-modal-card {
+    padding: 22px 16px 20px;
+    border-radius: 20px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-primary-actions {
+    grid-template-columns: 1fr;
+  }
+}
