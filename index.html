@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.60" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.61" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.60</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.61</span>
                 </div>
               </div>
             </div>
@@ -967,7 +967,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.60</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.61</span>
           </div>
         </footer>
       </section>
@@ -989,23 +989,24 @@
       <div id="seen-jeem-setup-view" class="seen-jeem-setup-view" hidden>
         <div class="sj-subpage-bar">
           <button type="button" id="btn-back-to-hub-from-sj" class="btn btn-secondary btn-sm">
-            ⬅️ العودة للقائمة الرئيسية
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+            <span>العودة للقائمة الرئيسية</span>
           </button>
           <div class="sj-subpage-title">
-            <span>🎯</span>
+            <svg class="ui-icon sj-title-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
             <strong>إعداد جولة «التحدي الثقافي»</strong>
           </div>
           <div class="sj-subpage-actions">
             <button type="button" id="btn-cast-tv-setup" class="btn btn-gold-outline btn-xs" data-action="open-tv-pair" data-tv-cast-trigger="trivia" title="ربط الهاتف بشاشة التلفزيون (تعليلة TV)">
-              <span>📺</span>
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
               <span>عرض على التلفزيون</span>
             </button>
             <button type="button" id="btn-open-wireless-setup" class="btn btn-secondary btn-xs" title="ربط هواتف الفرق وجرس السرعة">
-              <span>📱</span>
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
               <span>اللعب عبر الهواتف</span>
             </button>
             <button type="button" id="btn-open-custom-pack-builder-sj" class="btn btn-amber btn-xs" title="صنع فئاتك الخاصة على جهازك">
-              <span>✨</span>
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg>
               <span>فئاتي الخاصة</span>
             </button>
           </div>
@@ -1033,23 +1034,23 @@
         <div id="sj-step-1" class="sj-wizard-step">
           <div id="sj-presets-bar" class="sj-presets-bar" role="group" aria-label="أوضاع البدء السريع">
             <button type="button" id="btn-preset-quick-4" class="sj-preset-btn hc-quick-shimmer" data-preset-mode="quick-4">
-              <span class="sj-preset-ico">⚡</span>
+              <span class="sj-preset-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
               <span class="sj-preset-text"><strong>جولة سريعة</strong><small>4 فئات</small></span>
             </button>
             <button type="button" id="btn-preset-classic-6" class="sj-preset-btn active" data-preset-mode="classic-6">
-              <span class="sj-preset-ico">🔥</span>
+              <span class="sj-preset-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></span>
               <span class="sj-preset-text"><strong>كلاسيكي</strong><small>6 فئات</small></span>
             </button>
             <button type="button" id="btn-preset-extended-8" class="sj-preset-btn" data-preset-mode="extended-8">
-              <span class="sj-preset-ico">🚀</span>
+              <span class="sj-preset-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg></span>
               <span class="sj-preset-text"><strong>تحدي موسّع</strong><small>8 فئات</small></span>
             </button>
             <button type="button" id="btn-preset-marathon-10" class="sj-preset-btn" data-preset-mode="marathon-10">
-              <span class="sj-preset-ico">👑</span>
+              <span class="sj-preset-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg></span>
               <span class="sj-preset-text"><strong>ماراثون</strong><small>10 فئات</small></span>
             </button>
             <button type="button" id="btn-preset-surprise-6" class="sj-preset-btn is-surprise" data-preset-mode="surprise-6">
-              <span class="sj-preset-ico">🎲</span>
+              <span class="sj-preset-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"></rect><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"></path><path d="M6 18h.01"></path><path d="M10 14h.01"></path><path d="M15 6h.01"></path><path d="M18 9h.01"></path></svg></span>
               <span class="sj-preset-text"><strong>فئات مفاجئة</strong><small>اختيار ذكي فوري</small></span>
             </button>
           </div>
@@ -1058,22 +1059,22 @@
             <div class="categories-toolbar">
               <div class="categories-heading">
                 <h2 class="panel-title">
-                  <span class="panel-icon">🎯</span>
+                  <span class="panel-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
                   <span id="sj-categories-heading-text">اختر 6 فئات للجولة</span>
                 </h2>
               </div>
 
               <div class="toolbar-actions">
                 <button type="button" id="btn-sync-sheets" class="btn btn-secondary btn-sm admin-only-el" hidden>
-                  <span class="btn-icon">🔄</span>
+                  <span class="btn-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span>
                   تحديث الأسئلة
                 </button>
                 <button type="button" id="btn-open-bank-manager" class="btn btn-gold-outline btn-sm admin-only-el" hidden>
-                  <span class="btn-icon">🛡️</span>
+                  <span class="btn-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg></span>
                   لوحة الإدارة
                 </button>
                 <button type="button" id="btn-reset-history" class="btn btn-danger-outline btn-sm">
-                  <span class="btn-icon">🔄</span>
+                  <span class="btn-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span>
                   تصفير السجل
                 </button>
               </div>
@@ -1088,7 +1089,7 @@
 
             <div class="category-quick-toolbar" role="search" aria-label="بحث وتصفية الفئات">
               <div class="category-search-wrap">
-                <span class="category-search-icon" aria-hidden="true">🔍</span>
+                <span class="category-search-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></span>
                 <input
                   type="search"
                   id="category-search-input"
@@ -1101,22 +1102,23 @@
               </div>
 
               <button type="button" id="btn-smart-complete-random" class="quick-balanced-btn" title="إكمال الخانات المتبقية تلقائياً بفئات جديدة ومتنوعة">
-                <span aria-hidden="true">🎲</span>
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"></rect><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"></path><path d="M6 18h.01"></path><path d="M10 14h.01"></path><path d="M15 6h.01"></path><path d="M18 9h.01"></path></svg>
                 <span>كمّلها عشوائياً</span>
               </button>
             </div>
 
             <div id="category-quick-filters" class="category-quick-filters" role="tablist" aria-label="فلاتر الفئات السريعة">
               <button type="button" class="quick-filter-chip active" data-quick-filter="all" aria-pressed="true">الكل</button>
-              <button type="button" class="quick-filter-chip" data-quick-filter="new" aria-pressed="false">🟢 جديد لم يُلعب</button>
-              <button type="button" class="quick-filter-chip" data-quick-filter="media" aria-pressed="false">🖼️ بصري وصوتي</button>
-              <button type="button" class="quick-filter-chip" data-quick-filter="custom" aria-pressed="false">✨ فئاتي الخاصة</button>
-              <button type="button" class="quick-filter-chip" data-quick-filter="favorites" aria-pressed="false">⭐ المفضلة <span id="fav-filter-count" class="fav-filter-count" hidden>0</span></button>
+              <button type="button" class="quick-filter-chip" data-quick-filter="new" aria-pressed="false"><svg class="ui-icon sj-filter-icon-new" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg><span>جديد لم يُلعب</span></button>
+              <button type="button" class="quick-filter-chip" data-quick-filter="media" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg><span>بصري وصوتي</span></button>
+              <button type="button" class="quick-filter-chip" data-quick-filter="custom" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg><span>فئاتي الخاصة</span></button>
+              <button type="button" class="quick-filter-chip" data-quick-filter="favorites" aria-pressed="false"><svg class="ui-icon sj-filter-icon-fav" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>المفضلة</span> <span id="fav-filter-count" class="fav-filter-count" hidden>0</span></button>
             </div>
 
             <div id="category-breadcrumb-bar" class="category-breadcrumb-bar" hidden>
               <button type="button" id="btn-back-to-main-cats" class="btn btn-secondary btn-xs">
-                ⬅️ كل الفئات الرئيسية
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+                <span>كل الفئات الرئيسية</span>
               </button>
               <span class="breadcrumb-sep" aria-hidden="true">/</span>
               <span id="category-breadcrumb-current" class="breadcrumb-current"></span>
@@ -1130,12 +1132,13 @@
               <div id="arab-countries-controls" class="arab-countries-controls" hidden aria-label="فرز وتصفية الدول العربية">
                 <div class="arab-sort-group" role="group" aria-label="ترتيب الدول العربية">
                   <span class="arab-controls-label">ترتيب الدول:</span>
-                  <button type="button" class="quick-filter-chip arab-sort-chip active" data-arab-sort="default" aria-pressed="true">🇯🇴 الأردن أولاً</button>
-                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="ready" aria-pressed="false">✅ الجاهزة أولاً</button>
-                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="alpha" aria-pressed="false">🔤 أبجدي (أ - ي)</button>
+                  <button type="button" class="quick-filter-chip arab-sort-chip active" data-arab-sort="default" aria-pressed="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg><span>الأردن أولاً</span></button>
+                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="ready" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg><span>الجاهزة أولاً</span></button>
+                  <button type="button" class="quick-filter-chip arab-sort-chip" data-arab-sort="alpha" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 4 4 4-4"></path><path d="M7 20V4"></path><path d="M20 8h-5"></path><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"></path><path d="M15 14h5l-5 6h5"></path></svg><span>أبجدي (أ - ي)</span></button>
                 </div>
                 <button type="button" id="btn-toggle-hide-coming-soon" class="quick-filter-chip arab-coming-toggle" aria-pressed="false">
-                  👁️ إخفاء «قريباً»
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>إخفاء «قريباً»</span>
                 </button>
               </div>
             </div>
@@ -1149,7 +1152,7 @@
           <section class="panel teams-setup-panel" aria-label="إعداد الفرق">
             <div class="panel-header teams-panel-header">
               <h2 class="panel-title">
-                <span class="panel-icon">👥</span>
+                <span class="panel-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
                 الفرق المتنافسة (2 إلى 6 فرق)
               </h2>
               <div id="team-count-selector" class="team-count-selector" role="group" aria-label="اختيار عدد الفرق">
@@ -1222,7 +1225,7 @@
           <section class="panel sj-group-profile-panel" aria-label="ملف مجموعة اللعب">
             <div id="profile-switcher-bar" class="profile-switcher-bar" aria-label="اختيار ملف مجموعة اللعب">
               <div class="profile-switcher-main">
-                <span class="profile-switcher-label">👤 مجموعة اللعب (لعدم تكرار الأسئلة):</span>
+                <span class="profile-switcher-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> مجموعة اللعب (لعدم تكرار الأسئلة):</span>
                 <div id="profile-pills-list" class="profile-pills-list" role="group" aria-label="ملفات المجموعات المتاحة"></div>
                 <button type="button" id="btn-toggle-new-profile" class="profile-add-btn" aria-expanded="false" title="إنشاء ملف مجموعة جديد (مثل: العائلة، الأصدقاء)">
                   + مجموعة جديدة
@@ -1237,10 +1240,10 @@
                 </div>
                 <div class="profile-presets-row" aria-label="اقتراحات سريعة">
                   <span class="profile-presets-hint">اقتراحات:</span>
-                  <button type="button" class="profile-preset-chip" data-preset="العائلة">👨‍👩‍👧‍👦 العائلة</button>
-                  <button type="button" class="profile-preset-chip" data-preset="الأصدقاء">🤝 الأصدقاء</button>
-                  <button type="button" class="profile-preset-chip" data-preset="العمل">💼 العمل</button>
-                  <button type="button" class="profile-preset-chip" data-preset="سهرة الخميس">🌙 سهرة الخميس</button>
+                  <button type="button" class="profile-preset-chip" data-preset="العائلة"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>العائلة</span></button>
+                  <button type="button" class="profile-preset-chip" data-preset="الأصدقاء"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"></path><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"></path><path d="m21 3 1 11h-2"></path><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"></path><path d="M3 4h8"></path></svg><span>الأصدقاء</span></button>
+                  <button type="button" class="profile-preset-chip" data-preset="العمل"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg><span>العمل</span></button>
+                  <button type="button" class="profile-preset-chip" data-preset="سهرة الخميس"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><span>سهرة الخميس</span></button>
                 </div>
               </form>
             </div>
@@ -1250,7 +1253,7 @@
             <button type="button" id="btn-toggle-tactical-panel" class="tactical-collapse-trigger" aria-expanded="false" aria-controls="tactical-panel-body">
               <div class="tactical-trigger-main">
                 <span class="panel-title tactical-panel-title">
-                  <span class="panel-icon">⚡</span>
+                  <span class="panel-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
                   وسائل المساعدة وقواعد الجلسة
                 </span>
                 <div id="tactical-summary-pills" class="tactical-summary-pills"></div>
@@ -1263,7 +1266,7 @@
                 <div id="tactical-card-hint" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">💡</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg></span>
                       <div>
                         <h3 class="tactical-card-title">كشف التلميح مقابل خصم</h3>
                         <p class="tactical-card-sub">متاح للأسئلة التي تضم تلميحاً قبل كشف الإجابة</p>
@@ -1286,7 +1289,7 @@
                 <div id="tactical-card-double" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">⚡</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
                       <div>
                         <h3 class="tactical-card-title">مضاعفة النقاط (2x)</h3>
                         <p class="tactical-card-sub">تُفعَّل من لوحة اللعب قبل اختيار السؤال فقط</p>
@@ -1310,7 +1313,7 @@
                 <div id="tactical-card-swap" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">🔄</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span>
                       <div>
                         <h3 class="tactical-card-title">تبديل السؤال</h3>
                         <p class="tactical-card-sub">استبدال السؤال بآخر جديد من نفس الفئة والصعوبة</p>
@@ -1334,7 +1337,7 @@
                 <div id="tactical-card-steal" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">🔥</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></span>
                       <div>
                         <h3 class="tactical-card-title">فرصة السرقة</h3>
                         <p class="tactical-card-sub">منح المنافس فرصة خطف النقاط عند الإجابة الخاطئة</p>
@@ -1366,7 +1369,7 @@
                 <div id="tactical-card-main-timer" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">⏱️</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"></line><line x1="12" x2="15" y1="14" y2="11"></line><circle cx="12" cy="14" r="8"></circle></svg></span>
                       <div>
                         <h3 class="tactical-card-title">المؤقت العام للأسئلة</h3>
                         <p class="tactical-card-sub">مدة التفكير للأسئلة العادية والبصرية</p>
@@ -1387,7 +1390,7 @@
                 <div id="tactical-card-daily-double" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">🌟</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
                       <div>
                         <h3 class="tactical-card-title">المربعات الذهبية المخفية</h3>
                         <p class="tactical-card-sub">تُخفى عشوائياً ضمن خلايا 400 و600 وتتيح الرهان قبل كشف السؤال</p>
@@ -1407,7 +1410,7 @@
                 <div id="tactical-card-final-round" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">⚔️</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" x2="19" y1="19" y2="13"></line><line x1="16" x2="20" y1="16" y2="20"></line><line x1="19" x2="21" y1="21" y2="19"></line><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline><line x1="5" x2="14" y1="14" y2="5"></line><line x1="7" x2="4" y1="17" y2="20"></line><line x1="3" x2="5" y1="19" y2="21"></line></svg></span>
                       <div>
                         <h3 class="tactical-card-title">جولة الرهان النهائي</h3>
                         <p class="tactical-card-sub">سؤال حسم ختامي برهان سري لكل فريق</p>
@@ -1427,7 +1430,7 @@
                 <div id="tactical-card-wakelock" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">☀️</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></span>
                       <div>
                         <h3 class="tactical-card-title">إبقاء الشاشة مضاءة</h3>
                         <p class="tactical-card-sub">يمنع خفوت أو إطفاء الشاشة تلقائياً أثناء اللعب</p>
@@ -1445,7 +1448,7 @@
                 <div id="tactical-card-appearance" class="tactical-config-card">
                   <div class="tactical-card-head">
                     <div class="tactical-card-title-wrap">
-                      <span class="tactical-card-icon">🎨</span>
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg></span>
                       <div>
                         <h3 class="tactical-card-title">الثيمات وحجم خط شاشة العرض</h3>
                         <p class="tactical-card-sub">تُحفظ تلقائياً وتُطبّق فوراً على شاشة العرض</p>
@@ -1482,15 +1485,21 @@
               </div>
 
               <div class="tactical-panel-footer">
-                <span class="tactical-footer-hint">💡 يمكنك التراجع في أي وقت أثناء المباراة لاسترجاع النقاط ووسائل المساعدة.</span>
+                <span class="tactical-footer-hint"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg> يمكنك التراجع في أي وقت أثناء المباراة لاسترجاع النقاط ووسائل المساعدة.</span>
                 <button type="button" id="btn-reset-tactical-defaults" class="btn btn-ghost btn-xs">↺ استعادة الإعدادات الافتراضية</button>
               </div>
             </div>
           </section>
 
           <div class="sj-step-nav-footer">
-            <button type="button" id="btn-step2-prev" class="btn btn-secondary btn-md">➡️ السابق: اختيار الفئات</button>
-            <button type="button" id="btn-step2-next" class="btn btn-primary btn-lg">التالي: المراجعة والانطلاق ⬅️</button>
+            <button type="button" id="btn-step2-prev" class="btn btn-secondary btn-md">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+              <span>السابق: اختيار الفئات</span>
+            </button>
+            <button type="button" id="btn-step2-next" class="btn btn-primary btn-lg">
+              <span>التالي: المراجعة والانطلاق</span>
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+            </button>
           </div>
         </div>
 
@@ -1499,7 +1508,7 @@
           <section class="panel sj-review-panel" aria-label="مراجعة إعدادات المباراة">
             <div class="sj-review-header">
               <h2 class="panel-title">
-                <span class="panel-icon">🚀</span>
+                <span class="panel-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg></span>
                 كل شيء جاهز للانطلاق!
               </h2>
               <p class="sj-review-sub">راجع الفئات والفرق المختارة، ويمكنك فتح غرفة الهواتف أو شاشة العرض المزدوجة قبل البدء.</p>
@@ -1525,9 +1534,13 @@
             </div>
 
             <div class="sj-step-nav-footer sj-launch-footer">
-              <button type="button" id="btn-step3-prev" class="btn btn-secondary btn-md">➡️ تعديل الفرق والقواعد</button>
+              <button type="button" id="btn-step3-prev" class="btn btn-secondary btn-md">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                <span>تعديل الفرق والقواعد</span>
+              </button>
               <button type="button" id="btn-start-game" class="btn btn-primary btn-xl setup-start-btn" disabled>
-                <span id="btn-start-game-label">🚀 ابدأ المباراة الآن</span>
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg>
+                <span id="btn-start-game-label">ابدأ المباراة الآن</span>
               </button>
             </div>
           </section>

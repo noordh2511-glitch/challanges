@@ -11,6 +11,51 @@
 
   const FAVORITES_STORAGE_KEY = "seen-jeem-favorites-v1";
 
+  const UI_CONTROL_ICON_MAP = Object.freeze({
+    favorite: { icon: "star", fallback: "" },
+    new: { icon: "circle-dot", fallback: "" },
+    search: { icon: "search", fallback: "" },
+    lock: { icon: "lock", fallback: "" },
+    check: { icon: "check", fallback: "" },
+    count: { icon: "layers", fallback: "" },
+    text: { icon: "file-text", fallback: "" },
+    image: { icon: "image", fallback: "" },
+    diff: { icon: "search", fallback: "" },
+    audio: { icon: "music", fallback: "" },
+    dice: { icon: "dices", fallback: "" }
+  });
+
+  function getUiIcon(iconName, fallback = "", className = "ui-icon") {
+    if (
+      typeof window !== "undefined" &&
+      window.TaaleelahIcons &&
+      typeof window.TaaleelahIcons.getIcon === "function"
+    ) {
+      const svg = window.TaaleelahIcons.getIcon(iconName, className);
+      if (svg) return svg;
+    }
+    return fallback;
+  }
+
+  function getControlIcon(controlKey, className = "ui-icon") {
+    const entry = UI_CONTROL_ICON_MAP[controlKey];
+    if (!entry) return getUiIcon(controlKey, "", className);
+    return getUiIcon(entry.icon, entry.fallback, className);
+  }
+
+  function buildContentBadge(type) {
+    switch (type) {
+      case "image":
+        return { type: "image", icon: getControlIcon("image", "ui-icon cat-badge-icon"), label: "صور" };
+      case "diff":
+        return { type: "diff", icon: getControlIcon("diff", "ui-icon cat-badge-icon"), label: "فروقات" };
+      case "audio":
+        return { type: "audio", icon: getControlIcon("audio", "ui-icon cat-badge-icon"), label: "صوتي" };
+      default:
+        return { type: "text", icon: getControlIcon("text", "ui-icon cat-badge-icon"), label: "نصي" };
+    }
+  }
+
   const MAIN_CATEGORY_CATALOG = Object.freeze([
     { id: "custom-packs", label: "فئاتي الخاصة", icon: "✨", color: "#f59e0b" },
     { id: "movies-series", label: "أفلام ومسلسلات", icon: "🎬", color: "#ec4899" },
@@ -235,11 +280,11 @@
       const metaCount = Math.max(0, Number(cat.questionCount) || 0);
       const rawTypes = Array.isArray(cat.contentTypes) ? cat.contentTypes : [];
       const badges = [];
-      if (rawTypes.includes("text")) badges.push({ type: "text", icon: "📝", label: "نصي" });
-      if (rawTypes.includes("image")) badges.push({ type: "image", icon: "🖼️", label: "صور" });
-      if (rawTypes.includes("diff")) badges.push({ type: "diff", icon: "🔍", label: "فروقات" });
-      if (rawTypes.includes("audio")) badges.push({ type: "audio", icon: "🎵", label: "صوتي" });
-      if (badges.length === 0) badges.push({ type: "text", icon: "📝", label: "نصي" });
+      if (rawTypes.includes("text")) badges.push(buildContentBadge("text"));
+      if (rawTypes.includes("image")) badges.push(buildContentBadge("image"));
+      if (rawTypes.includes("diff")) badges.push(buildContentBadge("diff"));
+      if (rawTypes.includes("audio")) badges.push(buildContentBadge("audio"));
+      if (badges.length === 0) badges.push(buildContentBadge("text"));
       const hasVisualQuestion = Boolean(
         cat.hasVisual === true ||
           rawTypes.includes("image") ||
@@ -263,7 +308,7 @@
         validCount: 0,
         hasUnverified: false,
         hasVisualQuestion: false,
-        badges: [{ type: "text", icon: "📝", label: "نصي" }]
+        badges: [buildContentBadge("text")]
       };
     }
 
@@ -343,11 +388,11 @@
     }
 
     const badges = [];
-    if (hasText) badges.push({ type: "text", icon: "📝", label: "نصي" });
-    if (hasImage) badges.push({ type: "image", icon: "🖼️", label: "صور" });
-    if (hasDiff) badges.push({ type: "diff", icon: "🔍", label: "فروقات" });
-    if (hasAudio) badges.push({ type: "audio", icon: "🎵", label: "صوتي" });
-    if (badges.length === 0) badges.push({ type: "text", icon: "📝", label: "نصي" });
+    if (hasText) badges.push(buildContentBadge("text"));
+    if (hasImage) badges.push(buildContentBadge("image"));
+    if (hasDiff) badges.push(buildContentBadge("diff"));
+    if (hasAudio) badges.push(buildContentBadge("audio"));
+    if (badges.length === 0) badges.push(buildContentBadge("text"));
 
     const metrics = {
       len: qs.length,
@@ -1167,7 +1212,7 @@
   }
 
   /**
-   * زر «🎲 كمّلها عشوائياً»: يُكمل الخانات المتبقية فقط مع أولوية للفئات الجديدة وتنويع الفئات الرئيسية
+   * زر «كمّلها عشوائياً»: يُكمل الخانات المتبقية فقط مع أولوية للفئات الجديدة وتنويع الفئات الرئيسية
    */
   function completeRandomSelection(
     allCategories,
@@ -1235,6 +1280,8 @@
     FAVORITES_STORAGE_KEY,
     MAIN_CATEGORY_CATALOG,
     MIN_PLAYABLE_QUESTIONS,
+    getUiIcon,
+    getControlIcon,
     normalizeArabicSearch,
     hasValidQuestions,
     getValidQuestionsCount,

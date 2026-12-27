@@ -38794,3 +38794,789 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) #hub-quick-access .hub
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   المرحلة 4A — Editorial Dark Studio:
+   1) تبسيط شاشة إعداد «التحدي الثقافي / سين جيم» (#seen-jeem-setup-view)
+   2) صفوف أفقية مضغوطة قابلة للتمرير السلس لأوضاع البدء والفلاتر السريعة
+   3) توازن شريط البحث وزر «كمّلها عشوائياً» (min-height: 44px)
+   4) ترقية بطاقات الفئات الرئيسية والفرعية (.main-cat-card / .setup-cat-card / .cat-card)
+      بنفس لغة بطاقات البوستر في الثيم الافتراضي فقط مع الحفاظ التام على retro و majlis
+   ========================================================= */
+
+/* 1) محاذاة أيقونات SVG الخطية الموحّدة داخل شاشة الإعداد */
+#seen-jeem-setup-view .sj-subpage-bar .btn,
+#seen-jeem-setup-view .sj-subpage-title,
+#seen-jeem-setup-view .categories-toolbar .btn,
+#seen-jeem-setup-view .category-breadcrumb-bar .btn,
+#seen-jeem-setup-view .profile-switcher-label,
+#seen-jeem-setup-view .profile-preset-chip,
+#seen-jeem-setup-view .tactical-footer-hint,
+#seen-jeem-setup-view .sj-step-nav-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#seen-jeem-setup-view .sj-subpage-title .sj-title-icon,
+#seen-jeem-setup-view .panel-title .panel-icon .ui-icon {
+  width: 19px;
+  height: 19px;
+  color: var(--gold, #F5B942);
+}
+
+#seen-jeem-setup-view .panel-title .panel-icon,
+#seen-jeem-setup-view .toolbar-actions .btn-icon,
+#seen-jeem-setup-view .tactical-card-icon,
+#seen-jeem-setup-view .sj-preset-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#seen-jeem-setup-view .sj-preset-ico .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+#seen-jeem-setup-view .tactical-card-icon .ui-icon {
+  width: 19px;
+  height: 19px;
+  color: var(--gold-light, #FDE68A);
+}
+
+#seen-jeem-setup-view .sj-filter-icon-new {
+  color: #34d399;
+}
+
+#seen-jeem-setup-view .sj-filter-icon-fav {
+  color: var(--gold, #F5B942);
+}
+
+#seen-jeem-setup-view .cat-content-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1.25;
+}
+
+#seen-jeem-setup-view .cat-content-badge .cat-badge-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+/* 2) صفوف أفقية مضغوطة قابلة للتمرير السلس لـ #sj-presets-bar و #category-quick-filters */
+#seen-jeem-setup-view #sj-presets-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin-bottom: 12px;
+  padding-bottom: 2px;
+}
+
+#seen-jeem-setup-view #sj-presets-bar::-webkit-scrollbar,
+#seen-jeem-setup-view #category-quick-filters::-webkit-scrollbar {
+  display: none;
+}
+
+#seen-jeem-setup-view #sj-presets-bar .sj-preset-btn {
+  flex: 1 0 auto;
+  min-width: 142px;
+  min-height: 48px;
+  padding: 9px 13px;
+  gap: 9px;
+  border-radius: 13px;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+
+#seen-jeem-setup-view #sj-presets-bar .sj-preset-btn.is-surprise {
+  grid-column: auto;
+}
+
+#seen-jeem-setup-view #category-quick-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  margin-bottom: 12px;
+  padding: 1px 0 2px;
+}
+
+#seen-jeem-setup-view #category-quick-filters .quick-filter-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 38px;
+  padding: 6px 13px;
+  scroll-snap-align: start;
+}
+
+#seen-jeem-setup-view #category-quick-filters .quick-filter-chip .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* 3) سطر البحث وزر «كمّلها عشوائياً» متوازن مع min-height: 44px */
+#seen-jeem-setup-view .category-quick-toolbar {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+#seen-jeem-setup-view .category-search-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+#seen-jeem-setup-view .category-search-icon {
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #94A3B8);
+  opacity: 0.85;
+}
+
+#seen-jeem-setup-view .category-search-icon .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+#seen-jeem-setup-view #category-search-input {
+  width: 100%;
+  min-height: 44px;
+  height: 44px;
+  padding: 8px 38px 8px 34px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+}
+
+#seen-jeem-setup-view #btn-smart-complete-random {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+#seen-jeem-setup-view #btn-smart-complete-random .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* 4) شبكة الفئات المتجاوبة النظيفة: 4 أعمدة ديسكتوب، 3 تابلت، 2 موبايل بدون قص أو تمرير أفقي */
+#seen-jeem-setup-view .setup-categories-grid,
+#seen-jeem-setup-view .setup-categories-grid.is-main-level {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 1023px) {
+  #seen-jeem-setup-view .setup-categories-grid,
+  #seen-jeem-setup-view .setup-categories-grid.is-main-level {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  #seen-jeem-setup-view {
+    overflow-x: clip;
+  }
+
+  #seen-jeem-setup-view .sj-subpage-bar {
+    gap: 7px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+
+  #seen-jeem-setup-view .sj-subpage-title {
+    font-size: 0.92rem;
+  }
+
+  #seen-jeem-setup-view .sj-subpage-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  #seen-jeem-setup-view .sj-subpage-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  #seen-jeem-setup-view .sj-subpage-actions .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+
+  #seen-jeem-setup-view .sj-wizard-stepper {
+    padding: 6px 8px;
+    gap: 5px;
+    margin-bottom: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #seen-jeem-setup-view .sj-wizard-stepper::-webkit-scrollbar {
+    display: none;
+  }
+
+  #seen-jeem-setup-view .sj-step-pill {
+    padding: 7px 6px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.25;
+    white-space: normal !important;
+  }
+
+  #seen-jeem-setup-view .sj-step-label {
+    display: block;
+    overflow-wrap: break-word;
+  }
+
+  #seen-jeem-setup-view .sj-step-num {
+    width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+  }
+
+  #seen-jeem-setup-view .categories-setup-panel {
+    padding: 11px 10px;
+  }
+
+  #seen-jeem-setup-view .categories-toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    margin-bottom: 7px;
+    gap: 8px;
+  }
+
+  #seen-jeem-setup-view .categories-toolbar .panel-title {
+    font-size: 0.96rem;
+    margin: 0;
+  }
+
+  #seen-jeem-setup-view .categories-toolbar .toolbar-actions {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  #seen-jeem-setup-view .categories-toolbar .toolbar-actions .btn {
+    width: auto;
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  #seen-jeem-setup-view .bank-stats-strip {
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  #seen-jeem-setup-view #sj-presets-bar {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  #seen-jeem-setup-view #sj-presets-bar .sj-preset-btn {
+    flex: 0 0 auto;
+    min-width: auto;
+    min-height: 44px;
+    padding: 6px 12px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+
+  #seen-jeem-setup-view #sj-presets-bar .sj-preset-ico .ui-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  #seen-jeem-setup-view #sj-presets-bar .sj-preset-text strong {
+    font-size: 0.82rem;
+  }
+
+  #seen-jeem-setup-view #sj-presets-bar .sj-preset-text small {
+    font-size: 0.68rem;
+  }
+
+  #seen-jeem-setup-view .category-quick-toolbar {
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+
+  #seen-jeem-setup-view #category-search-input {
+    min-height: 44px;
+    height: 44px;
+    padding: 8px 34px 8px 30px;
+    font-size: 0.82rem;
+  }
+
+  #seen-jeem-setup-view #btn-smart-complete-random {
+    min-height: 44px;
+    padding: 0 11px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+
+  #seen-jeem-setup-view #category-quick-filters {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  #seen-jeem-setup-view #category-quick-filters .quick-filter-chip {
+    min-height: 36px;
+    padding: 5px 11px;
+    font-size: 0.78rem;
+  }
+
+  #seen-jeem-setup-view .setup-categories-grid,
+  #seen-jeem-setup-view .setup-categories-grid.is-main-level {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* 5) ترقية سطح وألوان أدوات الإعداد وبطاقات الفئات في الثيم الافتراضي فقط (Editorial Dark Studio) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-step-pill.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(4, 7, 18, 0.3);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-step-pill.active .sj-step-num {
+  background: var(--gold, #F5B942);
+  color: #0B0F1A;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn:hover {
+  background: var(--surface-elevated, #1B2338);
+  border-color: rgba(245, 185, 66, 0.42);
+  color: #F8FAFC;
+  transform: translateY(-1px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn.active {
+  background: rgba(245, 185, 66, 0.14);
+  border: 1.5px solid var(--gold, #F5B942);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(4, 7, 18, 0.36);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn.active .sj-preset-ico,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn.is-surprise .sj-preset-ico {
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .sj-preset-btn.is-surprise {
+  background: var(--surface-elevated, #1B2338);
+  border-color: rgba(245, 185, 66, 0.32);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view #category-search-input {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: #F8FAFC;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view #category-search-input:focus {
+  background: var(--surface-elevated, #1B2338);
+  border-color: var(--gold, #F5B942);
+  box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.14);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view #btn-smart-complete-random {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  color: var(--gold-light, #FDE68A);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view #btn-smart-complete-random:hover {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(4, 7, 18, 0.34);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .quick-filter-chip {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .quick-filter-chip:hover {
+  background: var(--surface-elevated, #1B2338);
+  border-color: rgba(245, 185, 66, 0.36);
+  color: #F8FAFC;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .quick-filter-chip.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+/* بطاقات الفئات الرئيسية (.main-cat-card) بلغة البوستر — الثيم الافتراضي فقط */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card {
+  position: relative;
+  min-width: 0;
+  min-height: 196px;
+  border-radius: 16px;
+  background-color: var(--surface-card, #131929);
+  background-image: none;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: 0 10px 24px rgba(4, 7, 18, 0.42);
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card > .cat-card-cover-img {
+  object-fit: cover;
+  object-position: center 28%;
+  transition: opacity 0.24s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card > .cat-card-cover-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card[data-main-cat-id="football"] > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    #0D1220 22%,
+    rgba(13, 18, 32, 0.84) 56%,
+    rgba(13, 18, 32, 0.14) 100%
+  );
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-title {
+  color: #F8FAFC;
+  font-size: 1.04rem;
+  font-weight: 900;
+  line-height: 1.3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+  overflow-wrap: break-word;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-meta {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  color: #CBD5E1;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border-top-color: rgba(255, 255, 255, 0.14);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-subgroup-pill {
+  background: rgba(13, 18, 32, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #E2E8F0;
+}
+
+@media (hover: hover) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(245, 185, 66, 0.48);
+    box-shadow: 0 14px 30px rgba(4, 7, 18, 0.56);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card:hover > .cat-card-cover-img {
+    transform: scale(1.04);
+  }
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card.has-selections,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card.selected,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card.is-selected {
+  border: 2px solid var(--gold, #F5B942);
+  box-shadow: 0 12px 26px rgba(4, 7, 18, 0.52), 0 0 0 1px rgba(245, 185, 66, 0.22);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-sel-badge {
+  background: var(--gold, #F5B942);
+  color: #0B0F1A;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(4, 7, 18, 0.42);
+}
+
+/* بطاقات الفئات الفرعية (.setup-cat-card و .cat-card) بلغة البوستر — الثيم الافتراضي فقط */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  background-color: var(--surface-card, #131929);
+  background-image: none;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: 0 10px 24px rgba(4, 7, 18, 0.42);
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card::before,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card::after,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card::before,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card::after {
+  display: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image > .setup-cat-media {
+  background-color: #0D1220;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image > .setup-cat-media > .cat-card-cover-img,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.has-cover-image > .cat-card-cover-img {
+  object-fit: cover;
+  object-position: center 22%;
+  transition: opacity 0.24s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image > .setup-cat-media > .cat-card-cover-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.has-cover-image > .cat-card-cover-overlay {
+  background: linear-gradient(
+    to top,
+    #131929 0%,
+    rgba(19, 25, 41, 0.56) 28%,
+    rgba(13, 18, 32, 0.08) 64%,
+    rgba(13, 18, 32, 0.42) 100%
+  );
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image > .setup-cat-body {
+  background: var(--surface-card, #131929);
+  border-top: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  padding: 11px 11px 12px;
+  gap: 5px;
+  align-items: center;
+  text-align: center;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-name,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card .setup-cat-name {
+  color: #F8FAFC;
+  font-size: 0.94rem;
+  font-weight: 800;
+  line-height: 1.32;
+  overflow-wrap: break-word;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-desc {
+  color: var(--text-muted, #94A3B8);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .cat-content-badge {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: #CBD5E1;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-count {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  color: #6EE7B7;
+  font-weight: 800;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-count.low {
+  background: rgba(245, 185, 66, 0.14);
+  border-color: rgba(245, 185, 66, 0.36);
+  color: #FDE68A;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-count.empty {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.36);
+  color: #FDA4AF;
+}
+
+/* زر المفضلة SVG النظيف في الزاوية */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-fav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(13, 18, 32, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0;
+  color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CBD5E1' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E");
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-fav-btn:hover {
+  border-color: rgba(245, 185, 66, 0.55);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5B942' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E");
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-fav-btn.is-fav {
+  background-color: rgba(245, 185, 66, 0.2);
+  border-color: var(--gold, #F5B942);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F5B942' stroke='%23F5B942' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E");
+}
+
+/* شارة التحديد SVG الأنيقة في الزاوية + حالة التحديد الذهبية النظيفة */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  background-color: rgba(13, 18, 32, 0.78);
+  font-size: 0;
+  color: transparent;
+  box-shadow: 0 3px 10px rgba(4, 7, 18, 0.35);
+}
+
+@media (hover: hover) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card:hover,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card:hover {
+    transform: translateY(-3px);
+    background-color: var(--surface-elevated, #1B2338);
+    border-color: rgba(245, 185, 66, 0.46);
+    box-shadow: 0 14px 30px rgba(4, 7, 18, 0.56);
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image:hover > .setup-cat-media > .cat-card-cover-img,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.has-cover-image:hover > .cat-card-cover-img {
+    transform: scale(1.04);
+  }
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.selected,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.is-selected,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.selected,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.is-selected {
+  background-color: var(--surface-elevated, #1B2338);
+  border: 2px solid var(--gold, #F5B942);
+  box-shadow: 0 12px 26px rgba(4, 7, 18, 0.54), 0 0 0 1px rgba(245, 185, 66, 0.2);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.selected .setup-cat-check,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.is-selected .setup-cat-check,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.selected .setup-cat-check,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card.is-selected .setup-cat-check {
+  background-color: var(--gold, #F5B942);
+  border-color: var(--gold, #F5B942);
+  box-shadow: 0 4px 12px rgba(245, 185, 66, 0.42);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 15px 15px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0F1A' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  transform: scale(1.06);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-progress-fill {
+  background: var(--gold, #F5B942);
+}
+
+@media (max-width: 640px) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card {
+    min-height: 162px;
+    border-radius: 14px;
+    padding: 12px 11px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-title {
+    font-size: 0.92rem;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .main-cat-card .main-cat-meta {
+    font-size: 0.69rem;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .cat-card {
+    border-radius: 14px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card.has-cover-image > .setup-cat-body {
+    padding: 9px 8px 10px;
+    gap: 4px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-name {
+    font-size: 0.86rem;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-card .setup-cat-desc {
+    font-size: 0.7rem;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-fav-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #seen-jeem-setup-view .setup-cat-check {
+    width: 24px;
+    height: 24px;
+  }
+}
