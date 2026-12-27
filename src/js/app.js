@@ -849,6 +849,8 @@
     winnerSubtitle: document.getElementById("winner-subtitle"),
     winnerTitle: document.getElementById("winner-title"),
     winnerScoresGrid: document.getElementById("winner-scores-grid"),
+    winnerRivalryBanner: document.getElementById("winner-rivalry-banner"),
+    winnerAwardsStrip: document.getElementById("winner-awards-strip"),
     winnerStatsNote: document.getElementById("winner-stats-note"),
     winnerRefereeNote: document.getElementById("winner-referee-note"),
     btnStartTiebreakerFromWinner: document.getElementById("btn-start-tiebreaker-from-winner"),
@@ -13121,6 +13123,29 @@
     const totalHintsUsed = events.filter((e) => e.hintUsed).length;
     const totalSwapsUsed = events.filter((e) => e.wasSwapped).length;
 
+    const curStreakByTeam = new Map();
+    const maxStreakByTeam = new Map();
+    state.teams.forEach((team, idx) => {
+      const teamId = team.id || `team-${idx}`;
+      curStreakByTeam.set(teamId, 0);
+      maxStreakByTeam.set(teamId, 0);
+    });
+    events.forEach((ev) => {
+      const winnerId = ev.awardedTeamId;
+      state.teams.forEach((team, idx) => {
+        const teamId = team.id || `team-${idx}`;
+        if (winnerId !== null && winnerId === teamId) {
+          const next = (curStreakByTeam.get(teamId) || 0) + 1;
+          curStreakByTeam.set(teamId, next);
+          if (next > (maxStreakByTeam.get(teamId) || 0)) {
+            maxStreakByTeam.set(teamId, next);
+          }
+        } else {
+          curStreakByTeam.set(teamId, 0);
+        }
+      });
+    });
+
     const teamStats = state.teams.map((team, idx) => {
       const teamId = team.id || `team-${idx}`;
       const ownTurns = events.filter((e) => e.askingTeamId === teamId);
@@ -13141,6 +13166,7 @@
       });
 
       const accuracy = ownTurns.length > 0 ? Math.round((ownCorrect / ownTurns.length) * 100) : 0;
+      const maxStreak = maxStreakByTeam.get(teamId) || 0;
 
       return {
         teamId,
@@ -13150,6 +13176,7 @@
         correct: wonEvents.length,
         ownCorrect,
         accuracy,
+        maxStreak,
         stealsWon,
         stealPoints,
         doubleUsed,
@@ -13159,6 +13186,82 @@
         byTier
       };
     });
+
+    // ألقاب نهاية المباراة التلقائية (بحد أقصى 3 ألقاب مكتسبة فعلياً)
+    const awards = [];
+    const stealCandidates = teamStats
+      .filter((ts) => ts.stealsWon >= 1)
+      .sort((a, b) => {
+        if (b.stealsWon !== a.stealsWon) return b.stealsWon - a.stealsWon;
+        if (b.stealPoints !== a.stealPoints) return b.stealPoints - a.stealPoints;
+        return b.score - a.score;
+      });
+    if (stealCandidates.length > 0) {
+      const top = stealCandidates[0];
+      awards.push({
+        id: "steal-king",
+        icon: "zap",
+        title: "ملك السرقات",
+        teamName: top.name,
+        detail: `${top.name} • ${top.stealsWon} سرقة (+${top.stealPoints} نقطة)`
+      });
+    }
+
+    const sniper600Candidates = teamStats
+      .filter((ts) => (ts.byTier && ts.byTier[600] >= 1))
+      .sort((a, b) => {
+        if (b.byTier[600] !== a.byTier[600]) return b.byTier[600] - a.byTier[600];
+        if (b.correct !== a.correct) return b.correct - a.correct;
+        return b.score - a.score;
+      });
+    if (sniper600Candidates.length > 0) {
+      const top = sniper600Candidates[0];
+      awards.push({
+        id: "sniper-600",
+        icon: "target",
+        title: "قنّاص الـ 600",
+        teamName: top.name,
+        detail: `${top.name} • ${top.byTier[600]} أسئلة فئة 600`
+      });
+    }
+
+    const streakCandidates = teamStats
+      .filter((ts) => ts.maxStreak >= 2)
+      .sort((a, b) => {
+        if (b.maxStreak !== a.maxStreak) return b.maxStreak - a.maxStreak;
+        if (b.correct !== a.correct) return b.correct - a.correct;
+        return b.score - a.score;
+      });
+    if (streakCandidates.length > 0) {
+      const top = streakCandidates[0];
+      awards.push({
+        id: "hot-streak",
+        icon: "flame",
+        title: "سلسلة لا تُقهر",
+        teamName: top.name,
+        detail: `${top.name} • ${top.maxStreak} إجابات متتالية`
+      });
+    }
+
+    if (awards.length < 3) {
+      const accuracyCandidates = teamStats
+        .filter((ts) => ts.turns >= 2 && ts.accuracy >= 60)
+        .sort((a, b) => {
+          if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+          if (b.ownCorrect !== a.ownCorrect) return b.ownCorrect - a.ownCorrect;
+          return b.score - a.score;
+        });
+      if (accuracyCandidates.length > 0) {
+        const top = accuracyCandidates[0];
+        awards.push({
+          id: "accuracy-ace",
+          icon: "award",
+          title: "دقة القناص",
+          teamName: top.name,
+          detail: `${top.name} • دقة ${top.accuracy}%`
+        });
+      }
+    }
 
     const catMap = new Map();
     events.forEach((e) => {
@@ -13196,6 +13299,7 @@
         ? state.refereeAdjustments.length
         : 0,
       teamStats,
+      awards: awards.slice(0, 3),
       categories: Array.from(catMap.values())
     };
   }
@@ -13215,7 +13319,7 @@
     if (dom.analyticsLogPanel) dom.analyticsLogPanel.hidden = !isLog;
   }
 
-  function renderWinnerAnalyticsDashboard() {
+  function renderWinnerAnalyticsDashboard(precomputedAnalytics = null) {
     if (!dom.winnerAnalyticsDashboard) return;
     const events = state.matchEvents || [];
     if (events.length === 0) {
@@ -13224,7 +13328,7 @@
     }
 
     dom.winnerAnalyticsDashboard.hidden = false;
-    const analytics = computeMatchAnalytics();
+    const analytics = precomputedAnalytics || computeMatchAnalytics();
 
     if (dom.analyticsLogCount) {
       dom.analyticsLogCount.textContent = String(events.length);
@@ -13411,6 +13515,152 @@
   }
 
   /* =========================================================
+     سجل المواجهات التراكمي وألقاب نهاية المباراة (Phase G5)
+     ========================================================= */
+  function clearWinnerRivalryAndAwards() {
+    if (dom.winnerRivalryBanner) {
+      dom.winnerRivalryBanner.hidden = true;
+      dom.winnerRivalryBanner.innerHTML = "";
+    }
+    if (dom.winnerAwardsStrip) {
+      dom.winnerAwardsStrip.hidden = true;
+      dom.winnerAwardsStrip.innerHTML = "";
+      delete dom.winnerAwardsStrip.dataset.awardCount;
+    }
+  }
+
+  function renderWinnerRivalryBanner() {
+    if (!dom.winnerRivalryBanner) return;
+    if (!archiveStore || typeof archiveStore.getHeadToHeadSummary !== "function") {
+      dom.winnerRivalryBanner.hidden = true;
+      dom.winnerRivalryBanner.innerHTML = "";
+      return;
+    }
+
+    const activeProfile =
+      historyStore && typeof historyStore.getActiveProfile === "function"
+        ? historyStore.getActiveProfile()
+        : null;
+    const profileId =
+      activeProfile && activeProfile.id
+        ? activeProfile.id
+        : historyStore && typeof historyStore.getActiveProfileId === "function"
+          ? historyStore.getActiveProfileId()
+          : "default";
+
+    const summary = archiveStore.getHeadToHeadSummary(
+      state.teams.map((t) => t.name),
+      { profileId, mode: "classic" }
+    );
+
+    if (!summary || !summary.totalMatches || summary.totalMatches < 1) {
+      dom.winnerRivalryBanner.hidden = true;
+      dom.winnerRivalryBanner.innerHTML = "";
+      return;
+    }
+
+    const countUnit =
+      summary.totalMatches === 1
+        ? "مباراة"
+        : summary.totalMatches === 2
+          ? "مباراتان"
+          : summary.totalMatches <= 10
+            ? "مباريات"
+            : "مباراة";
+
+    const drawsHtml =
+      summary.draws > 0
+        ? `<span class="rivalry-draws-note">• ${summary.draws} تعادل</span>`
+        : "";
+
+    let scorelineHtml = "";
+    if (summary.teams.length === 2) {
+      const teamA = summary.teams[0];
+      const teamB = summary.teams[1];
+      scorelineHtml = `
+        <div class="rivalry-duel-row">
+          <span class="rivalry-team-name team-1-label">${escapeHtml(teamA.name)}</span>
+          <span class="rivalry-score-digits">
+            <strong class="rivalry-win-num team-1-num">${teamA.wins}</strong>
+            <span class="rivalry-score-sep" aria-hidden="true">–</span>
+            <strong class="rivalry-win-num team-2-num">${teamB.wins}</strong>
+          </span>
+          <span class="rivalry-team-name team-2-label">${escapeHtml(teamB.name)}</span>
+          ${drawsHtml}
+        </div>
+      `;
+    } else {
+      const sortedTeams = summary.teams
+        .map((t, idx) => ({ ...t, origIdx: idx }))
+        .sort((a, b) => {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return b.bestScore - a.bestScore;
+        });
+      scorelineHtml = `
+        <div class="rivalry-multi-row">
+          ${sortedTeams
+            .map(
+              (t) => `
+            <span class="rivalry-team-pill team-${(t.origIdx % 4) + 1}-pill">
+              <span class="rivalry-pill-name">${escapeHtml(t.name)}</span>
+              <strong class="rivalry-pill-wins">${t.wins}</strong>
+            </span>
+          `
+            )
+            .join("")}
+          ${drawsHtml}
+        </div>
+      `;
+    }
+
+    const streakHtml =
+      summary.currentStreak && summary.currentStreak.count >= 2
+        ? `
+        <div class="rivalry-streak-badge">
+          ${uiIcon("flame")}
+          <span>سلسلة ${summary.currentStreak.count} انتصارات لـ ${escapeHtml(summary.currentStreak.teamName)}</span>
+        </div>
+      `
+        : "";
+
+    dom.winnerRivalryBanner.innerHTML = `
+      <div class="rivalry-header-row">
+        <span class="rivalry-heading">${uiIcon("swords")}<span>سجل المواجهات (${summary.totalMatches} ${countUnit})</span></span>
+        ${streakHtml}
+      </div>
+      ${scorelineHtml}
+    `;
+    dom.winnerRivalryBanner.hidden = false;
+  }
+
+  function renderWinnerAwardsStrip(analytics) {
+    if (!dom.winnerAwardsStrip) return;
+    const awards = analytics && Array.isArray(analytics.awards) ? analytics.awards.slice(0, 3) : [];
+    if (awards.length === 0) {
+      dom.winnerAwardsStrip.hidden = true;
+      dom.winnerAwardsStrip.innerHTML = "";
+      delete dom.winnerAwardsStrip.dataset.awardCount;
+      return;
+    }
+
+    dom.winnerAwardsStrip.dataset.awardCount = String(awards.length);
+    dom.winnerAwardsStrip.innerHTML = awards
+      .map(
+        (award) => `
+      <div class="winner-award-chip award-${escapeHtml(award.id)}">
+        <span class="winner-award-ico" aria-hidden="true">${uiIcon(award.icon)}</span>
+        <div class="winner-award-body">
+          <div class="winner-award-title">${escapeHtml(award.title)}</div>
+          <div class="winner-award-detail">${escapeHtml(award.detail)}</div>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+    dom.winnerAwardsStrip.hidden = false;
+  }
+
+  /* =========================================================
      شاشة الفائز (Winner Modal — يدعم 2 إلى 4 فرق وكسر التعادل)
      ========================================================= */
   function openWinnerModal(endedManually = false) {
@@ -13418,6 +13668,7 @@
     stopFinalRoundTimer();
     closeModal(dom.finalRoundModal);
     matchStore.clearSavedMatch();
+    clearWinnerRivalryAndAwards();
 
     const leaderIndices = finalRoundEngine
       ? finalRoundEngine.getLeaderIndices(state.teams)
@@ -13511,8 +13762,14 @@
       dom.btnWinnerReturnTournament.hidden = true;
     }
 
-    renderWinnerAnalyticsDashboard();
+    const matchAnalytics =
+      Array.isArray(state.matchEvents) && state.matchEvents.length > 0
+        ? computeMatchAnalytics()
+        : null;
+    renderWinnerAnalyticsDashboard(matchAnalytics);
     recordClassicMatchToArchive();
+    renderWinnerRivalryBanner();
+    renderWinnerAwardsStrip(matchAnalytics);
     if (window.SeenJeemCloudSync) window.SeenJeemCloudSync.scheduleAutoSync();
 
     if (typeof window.trackEvent === "function") {
@@ -13580,6 +13837,7 @@
     matchStore.clearSavedMatch();
     matchStore.clearUndoStack();
     resetVisualModalState();
+    clearWinnerRivalryAndAwards();
     closeModal(dom.winnerModal);
     closeModal(dom.questionModal);
     closeModal(dom.finalRoundModal);

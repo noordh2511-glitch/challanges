@@ -43133,3 +43133,405 @@ html[data-theme="majlis"] .dc-option-btn:hover:not(:disabled) {
     transform: none !important;
   }
 }
+
+/* ============================================================================
+   المرحلة G5: سجل المواجهات التراكمي وألقاب نهاية المباراة (Editorial Dark Studio)
+   ============================================================================ */
+.winner-rivalry-banner {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated, var(--bg-surface-elevated, #1B2338));
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: start;
+  box-shadow: none;
+}
+
+.winner-rivalry-banner[hidden] {
+  display: none !important;
+}
+
+.rivalry-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rivalry-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.rivalry-heading .ui-icon {
+  width: 15px;
+  height: 15px;
+  color: #F59E0B;
+  flex-shrink: 0;
+}
+
+.rivalry-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #FCD34D;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.rivalry-streak-badge .ui-icon {
+  width: 13px;
+  height: 13px;
+  color: #F59E0B;
+  flex-shrink: 0;
+}
+
+.rivalry-duel-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(11, 15, 25, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rivalry-team-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.rivalry-score-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-variant-numeric: tabular-nums;
+}
+
+.rivalry-win-num {
+  font-size: 1.18rem;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.rivalry-win-num.team-1-num {
+  color: #67E8F9;
+}
+
+.rivalry-win-num.team-2-num {
+  color: #FCD34D;
+}
+
+.rivalry-score-sep {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.rivalry-draws-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.rivalry-multi-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rivalry-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(11, 15, 25, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary, #F8FAFC);
+  max-width: 100%;
+}
+
+.rivalry-pill-name {
+  overflow-wrap: anywhere;
+}
+
+.rivalry-pill-wins {
+  font-size: 0.92rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #F59E0B;
+}
+
+/* شريط ألقاب نهاية المباراة (Match Awards Strip) */
+.winner-awards-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+  text-align: start;
+}
+
+.winner-awards-strip[hidden] {
+  display: none !important;
+}
+
+.winner-awards-strip[data-award-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.winner-awards-strip[data-award-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.winner-award-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #131929;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  transition: border-color 0.2s ease;
+}
+
+.winner-award-chip:hover {
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.winner-award-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  color: #F59E0B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.winner-award-ico .ui-icon {
+  width: 15px;
+  height: 15px;
+  color: #F59E0B;
+}
+
+.winner-award-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.winner-award-title {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #FCD34D;
+  line-height: 1.25;
+}
+
+.winner-award-detail {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* استجابة الموبايل (375px / 412px) */
+@media (max-width: 680px) {
+  .winner-rivalry-banner {
+    padding: 10px 11px;
+    gap: 8px;
+  }
+
+  .rivalry-duel-row {
+    padding: 7px 8px;
+    gap: 6px 8px;
+  }
+
+  .rivalry-team-name {
+    font-size: 0.86rem;
+  }
+
+  .rivalry-win-num {
+    font-size: 1.05rem;
+  }
+
+  .winner-awards-strip,
+  .winner-awards-strip[data-award-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .winner-awards-strip[data-award-count="3"] .winner-award-chip:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .winner-award-chip {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 400px) {
+  .winner-awards-strip,
+  .winner-awards-strip[data-award-count="2"],
+  .winner-awards-strip[data-award-count="3"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .winner-awards-strip[data-award-count="3"] .winner-award-chip:last-child {
+    grid-column: auto;
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .winner-rivalry-banner {
+  border-radius: 0 !important;
+  background: var(--bg-surface-elevated, #271E4D);
+  border: 2px solid var(--border-subtle, #3B3069);
+  border-inline-start: 4px solid #FFE600;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+html[data-theme="retro"] .rivalry-duel-row,
+html[data-theme="retro"] .rivalry-score-digits,
+html[data-theme="retro"] .rivalry-streak-badge,
+html[data-theme="retro"] .rivalry-team-pill,
+html[data-theme="retro"] .winner-award-chip,
+html[data-theme="retro"] .winner-award-ico {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .rivalry-duel-row,
+html[data-theme="retro"] .rivalry-team-pill {
+  background: var(--bg-surface, #1C1538);
+  border-color: var(--border-subtle, #3B3069);
+}
+
+html[data-theme="retro"] .rivalry-heading .ui-icon,
+html[data-theme="retro"] .rivalry-streak-badge .ui-icon,
+html[data-theme="retro"] .rivalry-pill-wins,
+html[data-theme="retro"] .winner-award-ico,
+html[data-theme="retro"] .winner-award-ico .ui-icon,
+html[data-theme="retro"] .winner-award-title {
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .rivalry-streak-badge {
+  background: rgba(255, 230, 0, 0.14);
+  border-color: #FFE600;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .rivalry-win-num.team-1-num {
+  color: #00E5A3;
+}
+
+html[data-theme="retro"] .rivalry-win-num.team-2-num {
+  color: #FF2E7E;
+}
+
+html[data-theme="retro"] .winner-award-chip {
+  background: var(--bg-surface, #1C1538);
+  border: 2px solid var(--border-subtle, #3B3069);
+  box-shadow: 3px 3px 0 #000000;
+}
+
+html[data-theme="retro"] .winner-award-ico {
+  background: rgba(255, 230, 0, 0.12);
+  border-color: rgba(255, 230, 0, 0.45);
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .winner-rivalry-banner {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.36);
+}
+
+html[data-theme="majlis"] .rivalry-duel-row,
+html[data-theme="majlis"] .rivalry-team-pill {
+  background: var(--bg-surface, #261814);
+  border-color: rgba(212, 163, 89, 0.24);
+}
+
+html[data-theme="majlis"] .rivalry-heading .ui-icon,
+html[data-theme="majlis"] .rivalry-streak-badge .ui-icon,
+html[data-theme="majlis"] .rivalry-pill-wins,
+html[data-theme="majlis"] .winner-award-ico,
+html[data-theme="majlis"] .winner-award-ico .ui-icon {
+  color: var(--gold, #D4A359);
+}
+
+html[data-theme="majlis"] .rivalry-streak-badge {
+  background: rgba(212, 163, 89, 0.15);
+  border-color: rgba(212, 163, 89, 0.4);
+  color: var(--gold-light, #F0D29C);
+}
+
+html[data-theme="majlis"] .rivalry-win-num.team-1-num {
+  color: #5EC29A;
+}
+
+html[data-theme="majlis"] .rivalry-win-num.team-2-num {
+  color: #E88B7D;
+}
+
+html[data-theme="majlis"] .winner-award-chip {
+  background: var(--bg-surface, #261814);
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .winner-award-ico {
+  background: rgba(212, 163, 89, 0.14);
+  border-color: rgba(212, 163, 89, 0.32);
+}
+
+html[data-theme="majlis"] .winner-award-title {
+  color: var(--gold-light, #F0D29C);
+}
+
+/* احترام تفضيل تقليل الحركة لعناصر G5 */
+@media (prefers-reduced-motion: reduce) {
+  .winner-rivalry-banner,
+  .winner-awards-strip,
+  .winner-award-chip {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

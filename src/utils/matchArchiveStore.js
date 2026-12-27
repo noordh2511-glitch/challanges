@@ -382,6 +382,116 @@
       };
     }
 
+    /**
+     * سجل المواجهات التراكمي بين نفس مجموعة الفرق (Head-to-Head Rivalry)
+     * - يطابق الفرق عبر normalizeTeamKey بغض النظر عن ترتيبها
+     * - يعيد null إن كان عدد الفرق الصالحة أقل من 2 أو لم توجد أي مواجهة
+     */
+    getHeadToHeadSummary(teamNames, { profileId = null, mode = "classic" } = {}) {
+      if (!Array.isArray(teamNames)) return null;
+
+      const normalizedInput = [];
+      const targetKeySet = new Set();
+      for (let i = 0; i < teamNames.length && normalizedInput.length < 6; i++) {
+        const rawName = typeof teamNames[i] === "string" ? teamNames[i].trim() : "";
+        const key = normalizeTeamKey(rawName);
+        if (!key || targetKeySet.has(key)) continue;
+        targetKeySet.add(key);
+        normalizedInput.push({ name: rawName, key });
+      }
+      if (normalizedInput.length < 2) return null;
+
+      const filterProfile =
+        typeof profileId === "string" && profileId.trim() ? profileId.trim() : null;
+      const filterMode =
+        typeof mode === "string" && mode.trim() && mode.trim() !== "all" ? mode.trim() : null;
+
+      const matched = this._records.filter((rec) => {
+        if (!rec || !Array.isArray(rec.teams)) return false;
+        if (filterProfile && rec.profileId !== filterProfile) return false;
+        if (filterMode && rec.mode !== filterMode) return false;
+        if (rec.teams.length !== normalizedInput.length) return false;
+
+        const recKeys = new Set();
+        for (let i = 0; i < rec.teams.length; i++) {
+          const tk = normalizeTeamKey(rec.teams[i] && rec.teams[i].name);
+          if (!tk || !targetKeySet.has(tk)) return false;
+          recKeys.add(tk);
+        }
+        return recKeys.size === targetKeySet.size;
+      });
+
+      if (matched.length === 0) return null;
+
+      const chronological = matched.slice().sort((a, b) => a.playedAt - b.playedAt);
+
+      const teams = normalizedInput.map((item) => ({
+        name: item.name,
+        key: item.key,
+        wins: 0,
+        lastScore: 0,
+        bestScore: 0
+      }));
+      const teamByKey = new Map(teams.map((t) => [t.key, t]));
+
+      let draws = 0;
+      let streakKey = null;
+      let streakName = "";
+      let streakCount = 0;
+
+      chronological.forEach((m) => {
+        m.teams.forEach((mt) => {
+          const tk = normalizeTeamKey(mt.name);
+          const entry = teamByKey.get(tk);
+          if (!entry) return;
+          const sc = Number.isFinite(Number(mt.score)) ? Math.max(0, Math.round(Number(mt.score))) : 0;
+          entry.lastScore = sc;
+          if (sc > entry.bestScore) entry.bestScore = sc;
+        });
+
+        const winnerKeys = !m.isDraw && Array.isArray(m.winnerNames)
+          ? Array.from(new Set(m.winnerNames.map(normalizeTeamKey).filter(Boolean)))
+          : [];
+
+        if (m.isDraw || winnerKeys.length !== 1) {
+          draws++;
+          streakKey = null;
+          streakName = "";
+          streakCount = 0;
+        } else {
+          const winKey = winnerKeys[0];
+          const winEntry = teamByKey.get(winKey);
+          if (winEntry) {
+            winEntry.wins++;
+            if (streakKey === winKey) {
+              streakCount++;
+            } else {
+              streakKey = winKey;
+              streakName = winEntry.name;
+              streakCount = 1;
+            }
+          } else {
+            streakKey = null;
+            streakName = "";
+            streakCount = 0;
+          }
+        }
+      });
+
+      const currentStreak =
+        streakKey && streakCount >= 2
+          ? { teamName: streakName, teamKey: streakKey, count: streakCount }
+          : null;
+
+      return {
+        totalMatches: chronological.length,
+        draws,
+        teams,
+        currentStreak,
+        lastPlayedAt: chronological[chronological.length - 1].playedAt
+      };
+    }
+
     /* =========================================================
        إحصائيات «برا السالفة» لقاعة المشاهير (bara-salfa-stats-v1)
        ========================================================= */
