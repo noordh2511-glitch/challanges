@@ -40559,3 +40559,555 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) #winner-modal .winner-
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   المرحلة 6A (Editorial Dark Studio): صقل النوافذ الجانبية الـ 7 — الثيم الافتراضي فقط
+   - النوافذ المستهدفة:
+     #confirm-modal, #resume-match-modal, #pwa-install-guide-modal,
+     #final-round-modal, #blitz-modal, #charades-solo-modal, #hall-of-fame-modal
+   - مقيّد بالكامل بـ html:not([data-theme="retro"]):not([data-theme="majlis"])
+   ============================================================================ */
+
+/* 1) طبقة الخلفية والبطاقات الخارجية الموحّدة */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal.modal-overlay,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal.modal-overlay {
+  background: rgba(6, 9, 18, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-modal-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-round-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-modal-card {
+  background: var(--surface-card, #131929) !important;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09)) !important;
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(4, 7, 18, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* محاذاة أيقونات SVG داخل العناصر النصية والأزرار في النوافذ الـ 7 */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-meta-row > span,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .host-tv-vis-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .host-cockpit-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .host-cockpit-field-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-judge-heading,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .answer-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-verdict-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .final-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-streak-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .q-category-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .host-cockpit-field-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-btn-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-summary-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-summary-a,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .analytics-metric-chip,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .ev-tag,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .final-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-header-eyebrow,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-word-count-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .host-cockpit-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .host-cockpit-field-label,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-secret-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-summary-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-summary-q,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .analytics-metric-chip,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .ev-tag,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-section-title,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-view-tab,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-filter-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-mode-badge,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-archive-winner,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-archive-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* أزرار الإغلاق المصقولة */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .q-modal-close-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .q-modal-close-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .q-modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .q-modal-close-btn:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .q-modal-close-btn:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .q-modal-close-btn:hover {
+  background: #232D47;
+  border-color: rgba(245, 185, 66, 0.42);
+  color: #FFFFFF;
+}
+
+/* توحيد الأزرار داخل النوافذ الـ 7 (بدون توهجات نيونية ثقيلة) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .btn-primary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .btn-primary {
+  background: var(--primary-gradient, linear-gradient(135deg, #F5B942 0%, #D97706 100%));
+  color: #0B0F1A;
+  font-weight: 900;
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  box-shadow: 0 8px 20px rgba(4, 7, 18, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .btn-secondary,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .btn-secondary {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-primary, #F8FAFC);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .btn-secondary:hover,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .btn-secondary:hover {
+  background: #232D47;
+  border-color: rgba(245, 185, 66, 0.36);
+}
+
+/* 2) نافذة التأكيد (#confirm-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  margin: 0 auto 14px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-icon-svg {
+  width: 28px;
+  height: 28px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-actions .btn {
+  min-height: 44px;
+  border-radius: 12px;
+  flex: 1 1 0;
+}
+
+/* 3) نافذة استئناف المباراة (#resume-match-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-badge {
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  color: var(--gold-light, #FDE68A);
+  padding: 5px 14px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-match-summary {
+  background: #0E1424;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-team-pill {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-team-pill.team-1 {
+  border-color: rgba(45, 212, 191, 0.38);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-team-pill.team-2 {
+  border-color: rgba(245, 185, 66, 0.38);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-actions .btn {
+  min-height: 46px;
+  border-radius: 13px;
+}
+
+/* 4) نافذة تثبيت التطبيق (#pwa-install-guide-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-app-icon {
+  border-color: rgba(245, 185, 66, 0.36);
+  box-shadow: 0 8px 20px rgba(4, 7, 18, 0.45);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-step {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-actions .btn {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+/* 5) نافذة جولة الرهان النهائي (#final-round-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-eyebrow {
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-stepper {
+  background: #0E1424;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-step.active {
+  background: rgba(245, 185, 66, 0.16);
+  color: var(--gold-light, #FDE68A);
+  border: 1px solid rgba(245, 185, 66, 0.32);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-category-banner {
+  background: linear-gradient(145deg, rgba(245, 185, 66, 0.1) 0%, var(--surface-elevated, #1B2338) 100%);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-cat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.32);
+  color: var(--gold, #F5B942);
+  flex-shrink: 0;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-wager-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-judge-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-result-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-question-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-host-cockpit,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-timer-bar {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-wager-card.is-locked {
+  border-color: rgba(45, 212, 191, 0.42);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-reveal-answer-card {
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, var(--surface-elevated, #1B2338) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.38);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-round-footer .btn {
+  min-height: 46px;
+  border-radius: 13px;
+}
+
+/* 6) نافذتا جولة البرق (#blitz-modal) ومن غير كلام المستقل (#charades-solo-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-header,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-header {
+  background: #0E1424;
+  border-bottom: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-config-box,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-config-box,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-hud-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .blitz-hud-bar,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-question-stage,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-answer-cockpit,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .csolo-header-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .host-cockpit-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-decoy-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-secret-card,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-summary-item,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-summary-item,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mini-score-pill,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mini-score-pill {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-team-input,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-select-input,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-team-input {
+  background: #0B0F1A;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+  min-height: 42px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .tactical-opt-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .tactical-opt-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .csolo-cat-chip {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .tactical-opt-btn.active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .tactical-opt-btn.active,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .csolo-cat-chip.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-decoy-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.3);
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-decoy-svg {
+  width: 26px;
+  height: 26px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .winner-trophy,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .winner-trophy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  color: var(--gold, #F5B942);
+  filter: none;
+  animation: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .winner-trophy-svg,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .winner-trophy-svg {
+  width: 34px;
+  height: 34px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .winner-team-box,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .winner-team-box {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .winner-team-box.is-winner,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .winner-team-box.is-winner {
+  border-color: var(--gold, #F5B942);
+  background: linear-gradient(160deg, rgba(245, 185, 66, 0.14) 0%, var(--surface-elevated, #1B2338) 80%);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-footer .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-big-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-finish-actions .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-footer .btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .blitz-big-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-hold-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-finish-actions .btn {
+  min-height: 46px;
+  border-radius: 13px;
+}
+
+/* 7) نافذة قاعة المشاهير (#hall-of-fame-modal) */
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-header,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-footer {
+  background: #0E1424;
+  border-color: var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-title .ui-icon {
+  color: var(--gold, #F5B942);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-view-tab {
+  min-height: 40px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-view-tab.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-section {
+  background: #0E1424;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-record-card {
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-rec-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  color: var(--gold, #F5B942);
+  margin-bottom: 4px;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-rec-val {
+  color: var(--gold-light, #FDE68A);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-table-scroll,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-archive-card {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-filter-pill {
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-filter-pill.active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: var(--gold, #F5B942);
+  color: #FFFFFF;
+}
+
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-footer .btn {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+/* 8) استجابة الموبايل الدقيقة للنوافذ الجانبية الـ 7 (375px و 412px) */
+@media (max-width: 640px) {
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-modal-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-card {
+    width: calc(100vw - 24px);
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-actions,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-actions,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #confirm-modal .confirm-actions .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #resume-match-modal .resume-modal-actions .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #pwa-install-guide-modal .pwa-guide-actions .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-round-footer .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-footer .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .blitz-big-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-footer .btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .blitz-big-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .charades-hold-btn,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-footer .btn {
+    flex: 0 0 auto;
+    min-height: 46px;
+    width: 100%;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #final-round-modal .final-round-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-card,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-modal-card {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    border-radius: 18px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-header,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-header {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-header-actions,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-config-grid,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-config-grid {
+    grid-template-columns: 1fr;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #blitz-modal .side-mode-scroll-body,
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #charades-solo-modal .side-mode-scroll-body {
+    padding: 14px 12px 18px;
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .hof-records-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html:not([data-theme="retro"]):not([data-theme="majlis"]) #hall-of-fame-modal .bank-modal-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

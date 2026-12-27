@@ -6959,16 +6959,20 @@
     setTimeout(flushDeferredResumePromptIfReady, 1800);
   }
 
-  function setResumeModalChrome({ badgeText, titleText, descText, primaryLabel, secondaryLabel }) {
+  function setResumeModalChrome({ badgeIcon = "save", badgeText, titleText, descText, primaryLabel, secondaryLabel }) {
     if (!dom.resumeMatchModal) return;
     const badgeEl = dom.resumeMatchModal.querySelector(".resume-modal-badge");
     const titleEl = document.getElementById("resume-modal-title");
     const descEl = dom.resumeMatchModal.querySelector(".resume-modal-desc");
-    if (badgeEl && badgeText) badgeEl.textContent = badgeText;
+    if (badgeEl && badgeText) badgeEl.innerHTML = `${uiIcon(badgeIcon)}<span>${escapeHtml(badgeText)}</span>`;
     if (titleEl && titleText) titleEl.textContent = titleText;
     if (descEl && descText) descEl.textContent = descText;
-    if (dom.btnResumeSavedMatch && primaryLabel) dom.btnResumeSavedMatch.textContent = primaryLabel;
-    if (dom.btnDiscardSavedMatch && secondaryLabel) dom.btnDiscardSavedMatch.textContent = secondaryLabel;
+    if (dom.btnResumeSavedMatch && primaryLabel) {
+      dom.btnResumeSavedMatch.innerHTML = `${uiIcon("play")}<span>${escapeHtml(primaryLabel)}</span>`;
+    }
+    if (dom.btnDiscardSavedMatch && secondaryLabel) {
+      dom.btnDiscardSavedMatch.innerHTML = `${uiIcon("plus-circle")}<span>${escapeHtml(secondaryLabel)}</span>`;
+    }
   }
 
   function openResumeMatchPrompt(savedMatch) {
@@ -6977,11 +6981,12 @@
     state.pendingModeSession = null;
 
     setResumeModalChrome({
-      badgeText: "💾 حفظ تلقائي للمباراة",
+      badgeIcon: "save",
+      badgeText: "حفظ تلقائي للمباراة",
       titleText: "توجد مباراة سابقة غير مكتملة!",
       descText: "عثرنا على جولة جارية محفوظة تلقائياً. هل تود متابعتها من حيث توقفت أم بدء مباراة جديدة؟",
-      primaryLabel: "▶️ متابعة المباراة السابقة",
-      secondaryLabel: "🆕 بدء مباراة جديدة"
+      primaryLabel: "متابعة المباراة السابقة",
+      secondaryLabel: "بدء مباراة جديدة"
     });
 
     const turnTeam = savedMatch.teams[savedMatch.activeTurn] || savedMatch.teams[0];
@@ -7105,10 +7110,22 @@
 
     metaParts.push(`<span>آخر حفظ: <strong>${escapeHtml(savedAtStr)}</strong></span>`);
 
+    const modeIconMap = {
+      "family-feud": "users",
+      "bara-salfa": "detective",
+      mafia: "mask",
+      "audio-challenge": "music",
+      blitz: "zap",
+      charades: "drama",
+      "quiz-race": "flag",
+      tournament: "trophy"
+    };
+    const modeIconName = modeIconMap[mk] || "gamepad-2";
+
     return `
       ${pillsHtml}
       <div class="resume-meta-row">
-        <span>${escapeHtml(sessionEnv.icon || "🎮")} <strong>${escapeHtml(sessionEnv.label || "")}</strong></span>
+        <span>${uiIcon(modeIconName)} <strong>${escapeHtml(sessionEnv.label || "")}</strong></span>
         ${metaParts.map((p) => `<span>•</span>${p}`).join("")}
       </div>
     `;
@@ -7121,11 +7138,12 @@
 
     const label = sessionEnv.label || "اللعبة";
     setResumeModalChrome({
-      badgeText: `${sessionEnv.icon || "💾"} استئناف تلقائي`,
+      badgeIcon: "save",
+      badgeText: "استئناف تلقائي",
       titleText: `لديك لعبة «${label}» غير مكتملة`,
       descText: `عثرنا على جلسة «${label}» محفوظة تلقائياً. هل تود متابعة اللعب من حيث توقفت أم بدء من جديد؟`,
-      primaryLabel: "▶️ متابعة اللعب",
-      secondaryLabel: "🆕 بدء من جديد"
+      primaryLabel: "متابعة اللعب",
+      secondaryLabel: "بدء من جديد"
     });
 
     if (dom.resumeMatchSummary) {
@@ -15205,13 +15223,13 @@
     if (dom.finalTimerLabel) {
       dom.finalTimerLabel.textContent =
         fr.timerRemaining === 0
-          ? "⏰ انتهى وقت سؤال الحسم!"
+          ? "انتهى وقت سؤال الحسم!"
           : fr.timerRunning
             ? "مؤقت سؤال الحسم جارٍ"
             : "المؤقت متوقف مؤقتاً";
     }
     if (dom.finalTimerToggleIcon && dom.finalTimerToggleText && dom.btnFinalTimerToggle) {
-      dom.finalTimerToggleIcon.textContent = fr.timerRunning ? "⏸️" : "▶️";
+      dom.finalTimerToggleIcon.innerHTML = uiIcon(fr.timerRunning ? "pause" : "play");
       dom.finalTimerToggleText.textContent = fr.timerRunning ? "إيقاف مؤقت" : "ابدأ";
       dom.btnFinalTimerToggle.disabled = fr.timerRemaining === 0;
     }
@@ -15289,9 +15307,9 @@
     const isTieBreaker = fr.triggerReason === "tie-breaker" || fr.triggerReason === "manual";
 
     if (dom.finalRoundEyebrow) {
-      dom.finalRoundEyebrow.textContent = isTieBreaker
-        ? `⚔️ كسر التعادل — الجولة ${fr.roundNumber}`
-        : "⚔️ جولة الحسم الختامية";
+      dom.finalRoundEyebrow.innerHTML = isTieBreaker
+        ? `${uiIcon("swords")}<span>كسر التعادل — الجولة ${fr.roundNumber}</span>`
+        : `${uiIcon("swords")}<span>جولة الحسم الختامية</span>`;
     }
     if (dom.finalRoundTitle) {
       dom.finalRoundTitle.textContent = isTieBreaker ? "جولة كسر التعادل" : "جولة الرهان النهائي";
@@ -15302,13 +15320,13 @@
       if (state.dualScreen.connected) {
         dom.finalTvStatusPill.classList.remove("state-hidden", "state-hint", "state-revealed");
         if (fr.phase === "wager") {
-          dom.finalTvStatusPill.textContent = "📺 التلفزيون: الفئة فقط (الرهان والسؤال مخفيان)";
+          dom.finalTvStatusPill.innerHTML = `${uiIcon("tv")}<span>التلفزيون: الفئة فقط (الرهان والسؤال مخفيان)</span>`;
           dom.finalTvStatusPill.classList.add("state-hidden");
         } else if (fr.phase === "question") {
-          dom.finalTvStatusPill.textContent = "📺 التلفزيون: السؤال والمؤقت (الإجابة والرهانات مخفية)";
+          dom.finalTvStatusPill.innerHTML = `${uiIcon("tv")}<span>التلفزيون: السؤال والمؤقت (الإجابة والرهانات مخفية)</span>`;
           dom.finalTvStatusPill.classList.add("state-hint");
         } else {
-          dom.finalTvStatusPill.textContent = "✅ التلفزيون: الإجابة والرهانات مكشوفة";
+          dom.finalTvStatusPill.innerHTML = `${uiIcon("check-circle")}<span>التلفزيون: الإجابة والرهانات مكشوفة</span>`;
           dom.finalTvStatusPill.classList.add("state-revealed");
         }
       }
@@ -15318,7 +15336,7 @@
     if (dom.finalStepQuestion) dom.finalStepQuestion.classList.toggle("active", fr.phase === "question");
     if (dom.finalStepReveal) dom.finalStepReveal.classList.toggle("active", fr.phase === "reveal");
 
-    if (dom.finalCatIcon) dom.finalCatIcon.textContent = (fr.category && fr.category.icon) || "🏆";
+    if (dom.finalCatIcon) dom.finalCatIcon.innerHTML = fr.category ? getCategorySvgIcon(fr.category) : uiIcon("trophy");
     if (dom.finalCatName) dom.finalCatName.textContent = (fr.category && fr.category.name) || "";
     if (dom.finalQTierPill) {
       const pts = Number(fr.question && fr.question.points) || 600;
@@ -15367,7 +15385,7 @@
               aria-label="رهان ${escapeHtml(team.name)}"
             />
             <button type="button" class="btn ${w.locked ? "btn-ghost" : "btn-primary"} btn-xs btn-lock-wager">
-              ${w.locked ? "🔓 تعديل" : "✅ تثبيت الرهان"}
+              ${w.locked ? `${uiIcon("unlock")}<span>تعديل</span>` : `${uiIcon("check-circle")}<span>تثبيت الرهان</span>`}
             </button>
           </div>
           <div class="final-wager-presets">
@@ -15447,10 +15465,10 @@
             </div>
             <div class="final-judge-btns">
               <button type="button" class="btn btn-xs final-judge-btn is-correct${curJ === "correct" ? " active" : ""}" data-judge="correct">
-                ✅ صحيحة (+${w.amount})
+                ${uiIcon("check-circle")}<span>صحيحة (+${w.amount})</span>
               </button>
               <button type="button" class="btn btn-xs final-judge-btn is-wrong${curJ === "wrong" ? " active" : ""}" data-judge="wrong">
-                ❌ خاطئة (-${w.amount})
+                ${uiIcon("x-circle")}<span>خاطئة (-${w.amount})</span>
               </button>
             </div>
           `;
@@ -15476,7 +15494,7 @@
       const exp = typeof fr.question.explanation === "string" ? fr.question.explanation.trim() : "";
       if (dom.finalRevealExpText) {
         dom.finalRevealExpText.hidden = !exp;
-        dom.finalRevealExpText.textContent = exp ? `📌 التوضيح: ${exp}` : "";
+        dom.finalRevealExpText.innerHTML = exp ? `${uiIcon("pin")}<span>التوضيح: ${escapeHtml(exp)}</span>` : "";
       }
 
       if (dom.finalResultsGrid && fr.results) {
@@ -15496,7 +15514,7 @@
                   <span class="team-badge-dot team-${teamIdx + 1}-dot"></span>
                   <strong>${escapeHtml(r.teamName)}</strong>
                   <span class="final-verdict-pill ${r.correct ? "ok" : "bad"}">
-                    ${r.correct ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة"}
+                    ${r.correct ? `${uiIcon("check-circle")}<span>إجابة صحيحة</span>` : `${uiIcon("x-circle")}<span>إجابة خاطئة</span>`}
                   </span>
                 </div>
                 <div class="final-result-body">
@@ -16064,12 +16082,12 @@
       });
     }
     if (dom.blitzSourceGroup) {
-      dom.blitzSourceGroup.innerHTML = `<option value="all">✨ كل الفئات النصية المتاحة</option>`;
+      dom.blitzSourceGroup.innerHTML = `<option value="all">كل الفئات النصية المتاحة</option>`;
       CATEGORY_GROUPS.filter((g) => g.id !== "all" && g.id !== "charades" && g.id !== "visual").forEach(
         (g) => {
           const opt = document.createElement("option");
           opt.value = g.id;
-          opt.textContent = `${g.icon} ${g.label}`;
+          opt.textContent = g.label;
           if (g.id === cfg.groupId) opt.selected = true;
           dom.blitzSourceGroup.appendChild(opt);
         }
@@ -16243,8 +16261,16 @@
     const btnExit = document.getElementById("btn-blitz-exit-full-display");
     if (lobbyEl) lobbyEl.innerHTML = renderQuickRoomLobbyHTML("blitz", state.blitzQuick, getBlitzPreviewTeams());
     renderQuickMidgameQrBar("blitz", state.blitzQuick, barEl);
-    if (btnQr) btnQr.textContent = state.blitzQuick.qrDrawerVisible ? "🙈 إخفاء رمز QR" : "📱 إظهار رمز QR";
-    if (btnFull) btnFull.textContent = state.blitzQuick.fullDisplay ? "✕ إنهاء العرض الكامل" : "📺 وضع العرض الكامل";
+    if (btnQr) {
+      btnQr.innerHTML = state.blitzQuick.qrDrawerVisible
+        ? `${uiIcon("eye-off")}<span>إخفاء رمز QR</span>`
+        : `${uiIcon("smartphone")}<span>إظهار رمز QR</span>`;
+    }
+    if (btnFull) {
+      btnFull.innerHTML = state.blitzQuick.fullDisplay
+        ? `${uiIcon("x")}<span>إنهاء العرض الكامل</span>`
+        : `${uiIcon("tv")}<span>وضع العرض الكامل</span>`;
+    }
     if (btnExit) btnExit.hidden = !state.blitzQuick.fullDisplay;
     if (dom.blitzModal) dom.blitzModal.classList.toggle("is-full-display-mode", Boolean(state.blitzQuick.fullDisplay));
   }
@@ -16257,8 +16283,16 @@
     const btnExit = document.getElementById("btn-csolo-exit-full-display");
     if (lobbyEl) lobbyEl.innerHTML = renderQuickRoomLobbyHTML("mgk", state.csoloQuick, getCsoloPreviewTeams());
     renderQuickMidgameQrBar("mgk", state.csoloQuick, barEl);
-    if (btnQr) btnQr.textContent = state.csoloQuick.qrDrawerVisible ? "🙈 إخفاء رمز QR" : "📱 إظهار رمز QR";
-    if (btnFull) btnFull.textContent = state.csoloQuick.fullDisplay ? "✕ إنهاء العرض الكامل" : "📺 وضع العرض الكامل";
+    if (btnQr) {
+      btnQr.innerHTML = state.csoloQuick.qrDrawerVisible
+        ? `${uiIcon("eye-off")}<span>إخفاء رمز QR</span>`
+        : `${uiIcon("smartphone")}<span>إظهار رمز QR</span>`;
+    }
+    if (btnFull) {
+      btnFull.innerHTML = state.csoloQuick.fullDisplay
+        ? `${uiIcon("x")}<span>إنهاء العرض الكامل</span>`
+        : `${uiIcon("tv")}<span>وضع العرض الكامل</span>`;
+    }
     if (btnExit) btnExit.hidden = !state.csoloQuick.fullDisplay;
     if (dom.charadesSoloModal) dom.charadesSoloModal.classList.toggle("is-full-display-mode", Boolean(state.csoloQuick.fullDisplay));
   }
@@ -16901,7 +16935,7 @@
       if (dom.blitzPlayTeamScore) dom.blitzPlayTeamScore.textContent = `${activeTeam.score} نقطة`;
       if (dom.blitzStreakPill) {
         if (s.currentStreak >= 2) {
-          dom.blitzStreakPill.textContent = `🔥 سلسلة ×${s.currentStreak}`;
+          dom.blitzStreakPill.innerHTML = `${uiIcon("flame")}<span>سلسلة ×${s.currentStreak}</span>`;
           dom.blitzStreakPill.hidden = false;
         } else {
           dom.blitzStreakPill.hidden = true;
@@ -16915,7 +16949,7 @@
         const bz = state.blitzQuick.buzzer;
         if (state.blitzQuick.active && bz && bz.status === "buzzed" && bz.winnerName) {
           bzBanner.hidden = false;
-          bzBanner.innerHTML = `<span>🔔 الأسرع بالجرس: <strong>${escapeHtml(bz.winnerAvatar || "🎯")} ${escapeHtml(bz.winnerName)}</strong>${bz.winnerTeamName ? ` (${escapeHtml(bz.winnerTeamName)})` : ""}</span>`;
+          bzBanner.innerHTML = `<span>${uiIcon("bell")} الأسرع بالجرس: <strong>${escapeHtml(bz.winnerName)}</strong>${bz.winnerTeamName ? ` (${escapeHtml(bz.winnerTeamName)})` : ""}</span>`;
         } else {
           bzBanner.hidden = true;
           bzBanner.innerHTML = "";
@@ -16924,7 +16958,7 @@
 
       if (s.currentQuestion) {
         if (dom.blitzQCatPill) {
-          dom.blitzQCatPill.textContent = `${s.currentQuestion.categoryIcon || "⚡"} ${s.currentQuestion.categoryName}`;
+          dom.blitzQCatPill.innerHTML = `${uiIcon("zap")}<span>${escapeHtml(s.currentQuestion.categoryName)}</span>`;
         }
         if (dom.blitzQText) dom.blitzQText.textContent = s.currentQuestion.question;
 
@@ -16938,17 +16972,17 @@
       }
     } else if (s.phase === "turn-summary") {
       if (dom.blitzSummaryTitle) {
-        dom.blitzSummaryTitle.textContent = `⏰ انتهى دور ${activeTeam.name}!`;
+        dom.blitzSummaryTitle.innerHTML = `${uiIcon("timer")}<span>انتهى دور ${escapeHtml(activeTeam.name)}!</span>`;
       }
       const correctInTurn = s.turnLog.filter((x) => x.outcome === "correct").length;
       const wrongInTurn = s.turnLog.filter((x) => x.outcome === "wrong").length;
       const skippedInTurn = s.turnLog.filter((x) => x.outcome === "skip").length;
       if (dom.blitzSummaryStats) {
         dom.blitzSummaryStats.innerHTML = `
-          <span class="analytics-metric-chip">✅ صح: ${correctInTurn} (+${correctInTurn * 100})</span>
-          <span class="analytics-metric-chip">❌ خطأ: ${wrongInTurn}</span>
-          <span class="analytics-metric-chip">⏭️ تخطي: ${skippedInTurn}</span>
-          <span class="analytics-metric-chip">🔥 أفضل سلسلة: ${activeTeam.bestStreak}</span>
+          <span class="analytics-metric-chip">${uiIcon("check-circle")}<span>صح: ${correctInTurn} (+${correctInTurn * 100})</span></span>
+          <span class="analytics-metric-chip">${uiIcon("x-circle")}<span>خطأ: ${wrongInTurn}</span></span>
+          <span class="analytics-metric-chip">${uiIcon("skip-forward")}<span>تخطي: ${skippedInTurn}</span></span>
+          <span class="analytics-metric-chip">${uiIcon("flame")}<span>أفضل سلسلة: ${activeTeam.bestStreak}</span></span>
         `;
       }
       if (dom.blitzSummaryList) {
@@ -16959,15 +16993,15 @@
                 .map((item) => {
                   const tag =
                     item.outcome === "correct"
-                      ? `<span class="ev-tag tag-double">✅ +100</span>`
+                      ? `<span class="ev-tag tag-double">${uiIcon("check-circle")}<span>+100</span></span>`
                       : item.outcome === "wrong"
-                        ? `<span class="ev-tag tag-steal">❌ خطأ</span>`
-                        : `<span class="ev-tag tag-swap">⏭️ تخطي</span>`;
+                        ? `<span class="ev-tag tag-steal">${uiIcon("x-circle")}<span>خطأ</span></span>`
+                        : `<span class="ev-tag tag-swap">${uiIcon("skip-forward")}<span>تخطي</span></span>`;
                   return `
                     <div class="side-summary-item">
                       <div class="side-summary-q">${escapeHtml(item.question)}</div>
                       <div class="side-summary-bottom">
-                        <span class="side-summary-a">✅ ${escapeHtml(item.answer)}</span>
+                        <span class="side-summary-a">${uiIcon("check-circle")}<span>${escapeHtml(item.answer)}</span></span>
                         ${tag}
                       </div>
                     </div>
@@ -16977,10 +17011,12 @@
       }
       if (dom.btnBlitzNextTurn) {
         const isLastTurn = s.currentTurnNumber + 1 >= s.totalTurns;
-        dom.btnBlitzNextTurn.textContent = isLastTurn ? "🏆 عرض النتيجة النهائية" : "الدور التالي ←";
+        dom.btnBlitzNextTurn.innerHTML = isLastTurn
+          ? `${uiIcon("trophy")}<span>عرض النتيجة النهائية</span>`
+          : `<span>الدور التالي ←</span>`;
       }
     } else if (s.phase === "finished") {
-      const winPayload = buildSideModeWinnerPayload(s.teams, "⚡ نهاية جولة البرق السريعة!");
+      const winPayload = buildSideModeWinnerPayload(s.teams, "نهاية جولة البرق السريعة!");
       if (dom.blitzFinishTitle) dom.blitzFinishTitle.textContent = winPayload.title;
       if (dom.blitzFinishScores) {
         dom.blitzFinishScores.dataset.teamCount = String(s.teams.length);
@@ -16989,10 +17025,10 @@
             const isLeader = winPayload.leaderIndices.includes(idx);
             return `
               <div class="winner-team-box team-${idx + 1}-box${isLeader ? " is-winner" : ""}">
-                ${isLeader ? `<div class="winner-crown">👑 الصدارة</div>` : ""}
+                ${isLeader ? `<div class="winner-crown">${uiIcon("crown")}<span>الصدارة</span></div>` : ""}
                 <div class="winner-team-name">${escapeHtml(t.name)}</div>
                 <div class="winner-team-score">${t.score}</div>
-                <div class="winner-score-unit">✅ ${t.correctCount} صح • 🔥 سلسلة ${t.bestStreak}</div>
+                <div class="winner-score-unit">${uiIcon("check-circle")} ${t.correctCount} صح • ${uiIcon("flame")} سلسلة ${t.bestStreak}</div>
               </div>
             `;
           })
@@ -17024,8 +17060,8 @@
     }
     if (dom.btnBlitzPause) {
       dom.btnBlitzPause.innerHTML = s.timerRunning
-        ? `⏸️ إيقاف <kbd class="kbd-hint">Space</kbd>`
-        : `▶️ استئناف <kbd class="kbd-hint">Space</kbd>`;
+        ? `${uiIcon("pause")}<span>إيقاف</span> <kbd class="kbd-hint">Space</kbd>`
+        : `${uiIcon("play")}<span>استئناف</span> <kbd class="kbd-hint">Space</kbd>`;
     }
   }
 
@@ -17516,7 +17552,9 @@
       dom.csoloTimerProgress.classList.toggle("danger", isDanger);
     }
     if (dom.btnCsoloPause) {
-      dom.btnCsoloPause.textContent = s.timerRunning ? "⏸️ إيقاف" : "▶️ استئناف";
+      dom.btnCsoloPause.innerHTML = s.timerRunning
+        ? `${uiIcon("pause")}<span>إيقاف</span>`
+        : `${uiIcon("play")}<span>استئناف</span>`;
     }
   }
 
@@ -17534,8 +17572,8 @@
       if (dom.csoloReadyBadge) dom.csoloReadyBadge.textContent = `الجولة ${currentRound} من ${s.roundsPerTeam}`;
       if (dom.csoloReadyTeamTitle) dom.csoloReadyTeamTitle.textContent = `دور التمثيل: ${activeTeam.name}`;
       if (dom.csoloReadyDesc) {
-        dom.csoloReadyDesc.textContent = state.dualScreen.connected
-          ? `📺 شاشة التلفزيون متصلة — ستظهر الكلمة وفكرة التمثيل لك هنا سراً فقط بينما يشاهد الجمهور التصنيف وعدد الكلمات.`
+        dom.csoloReadyDesc.innerHTML = state.dualScreen.connected
+          ? `${uiIcon("tv")}<span>شاشة التلفزيون متصلة — ستظهر الكلمة وفكرة التمثيل لك هنا سراً فقط بينما يشاهد الجمهور التصنيف وعدد الكلمات.</span>`
           : `يستعد الممثّل أمام الشاشة بينما يدير الفريق ظهره، ويستخدم زر الضغط المطوّل لكشف الكلمة سراً.`;
       }
       if (dom.csoloReadyScoreboard) {
@@ -17559,11 +17597,14 @@
 
       const card = s.currentCard;
       if (card) {
-        const hdr = card.header || { eyebrow: "🎭 من غير كلام", topic: card.categoryName, wordCount: "" };
-        if (dom.csoloEyebrow) dom.csoloEyebrow.textContent = hdr.eyebrow || "🎭 من غير كلام";
+        const hdr = card.header || { eyebrow: "من غير كلام", topic: card.categoryName, wordCount: "" };
+        const cleanEyebrow = String(hdr.eyebrow || "من غير كلام")
+          .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F]/gu, "")
+          .trim() || "من غير كلام";
+        if (dom.csoloEyebrow) dom.csoloEyebrow.innerHTML = `${uiIcon("drama")}<span>${escapeHtml(cleanEyebrow)}</span>`;
         if (dom.csoloTopic) dom.csoloTopic.textContent = hdr.topic || card.categoryName;
         if (dom.csoloWordCount) {
-          dom.csoloWordCount.textContent = `🔢 عدد الكلمات: ${hdr.wordCount || hdr.wordCountLabel || ""}`;
+          dom.csoloWordCount.innerHTML = `${uiIcon("hash")}<span>عدد الكلمات: ${escapeHtml(String(hdr.wordCount || hdr.wordCountLabel || ""))}</span>`;
         }
 
         const hideSecretOnMain = Boolean(state.csoloQuick.active || state.csoloQuick.fullDisplay);
@@ -17578,9 +17619,8 @@
           if (actorCard) {
             const actorObj = state.csoloQuick.activeActorUid && state.csoloQuick.playersMap[state.csoloQuick.activeActorUid];
             const aName = actorObj ? actorObj.name : activeTeam.name;
-            const aAvatar = actorObj ? actorObj.avatar || "🎭" : "🎭";
             actorCard.hidden = false;
-            actorCard.innerHTML = `<div class="qg-actor-live-main"><span>${escapeHtml(aAvatar)}</span><span>الممثّل الآن: ${escapeHtml(aName)}</span></div><span class="qg-actor-live-note">🔒 الكلمة السرية ظاهرة على هاتف الممثّل فقط</span>`;
+            actorCard.innerHTML = `<div class="qg-actor-live-main"><span>${uiIcon("drama")}</span><span>الممثّل الآن: ${escapeHtml(aName)}</span></div><span class="qg-actor-live-note">${uiIcon("lock")}<span>الكلمة السرية ظاهرة على هاتف الممثّل فقط</span></span>`;
           }
         } else {
           if (actorCard) {
@@ -17593,14 +17633,16 @@
           if (dom.csoloHostExp) dom.csoloHostExp.textContent = "";
           if (dom.csoloSecretWord) dom.csoloSecretWord.textContent = card.answer;
           if (dom.csoloSecretExp) {
-            dom.csoloSecretExp.textContent = card.explanation ? `🎬 فكرة التمثيل: ${card.explanation}` : "";
+            dom.csoloSecretExp.innerHTML = card.explanation
+              ? `${uiIcon("clapperboard")}<span>فكرة التمثيل: ${escapeHtml(card.explanation)}</span>`
+              : "";
             dom.csoloSecretExp.hidden = !card.explanation;
           }
         }
 
         if (dom.csoloHintBox) {
           if (s.hintRevealedForCurrent && card.hint) {
-            dom.csoloHintBox.textContent = `💡 تلميح للجمهور: ${card.hint}`;
+            dom.csoloHintBox.innerHTML = `${uiIcon("lightbulb")}<span>تلميح للجمهور: ${escapeHtml(card.hint)}</span>`;
             dom.csoloHintBox.hidden = false;
           } else {
             dom.csoloHintBox.hidden = true;
@@ -17609,24 +17651,24 @@
         }
         if (dom.btnCsoloHint) {
           dom.btnCsoloHint.disabled = !card.hint || s.hintRevealedForCurrent;
-          dom.btnCsoloHint.textContent = !card.hint
-            ? "💡 لا يوجد تلميح"
+          dom.btnCsoloHint.innerHTML = !card.hint
+            ? `${uiIcon("lightbulb")}<span>لا يوجد تلميح</span>`
             : s.hintRevealedForCurrent
-              ? "✓ التلميح ظاهر للجمهور"
-              : "💡 تلميح للجمهور";
+              ? `${uiIcon("check")}<span>التلميح ظاهر للجمهور</span>`
+              : `${uiIcon("lightbulb")}<span>تلميح للجمهور</span>`;
         }
         if (dom.btnCsoloSkip && charadesEngine) {
           dom.btnCsoloSkip.disabled = !charadesEngine.canSkipInCurrentTurn(s);
         }
       }
     } else if (s.phase === "turn-summary") {
-      if (dom.csoloSummaryTitle) dom.csoloSummaryTitle.textContent = `⏰ انتهى دور ${activeTeam.name}!`;
+      if (dom.csoloSummaryTitle) dom.csoloSummaryTitle.innerHTML = `${uiIcon("timer")}<span>انتهى دور ${escapeHtml(activeTeam.name)}!</span>`;
       const guessedCount = s.turnLog.filter((x) => x.outcome === "guessed").length;
       const skippedCount = s.turnLog.filter((x) => x.outcome === "skip").length;
       if (dom.csoloSummaryStats) {
         dom.csoloSummaryStats.innerHTML = `
-          <span class="analytics-metric-chip">✅ تم التخمين: ${guessedCount} (+${guessedCount * 100})</span>
-          <span class="analytics-metric-chip">⏭️ تخطي: ${skippedCount}</span>
+          <span class="analytics-metric-chip">${uiIcon("check-circle")}<span>تم التخمين: ${guessedCount} (+${guessedCount * 100})</span></span>
+          <span class="analytics-metric-chip">${uiIcon("skip-forward")}<span>تخطي: ${skippedCount}</span></span>
         `;
       }
       if (dom.csoloSummaryList) {
@@ -17637,11 +17679,11 @@
                 .map((item) => {
                   const tag =
                     item.outcome === "guessed"
-                      ? `<span class="ev-tag tag-double">✅ +100</span>`
-                      : `<span class="ev-tag tag-swap">⏭️ تخطي</span>`;
+                      ? `<span class="ev-tag tag-double">${uiIcon("check-circle")}<span>+100</span></span>`
+                      : `<span class="ev-tag tag-swap">${uiIcon("skip-forward")}<span>تخطي</span></span>`;
                   return `
                     <div class="side-summary-item">
-                      <div class="side-summary-q">🎭 ${escapeHtml(item.answer || item.word)}</div>
+                      <div class="side-summary-q">${uiIcon("drama")}<span>${escapeHtml(item.answer || item.word)}</span></div>
                       <div class="side-summary-bottom">
                         <span class="side-summary-a">${escapeHtml(item.topic || item.categoryName)}</span>
                         ${tag}
@@ -17653,10 +17695,12 @@
       }
       if (dom.btnCsoloNextTurn) {
         const isLast = s.currentTurnNumber + 1 >= s.totalTurns;
-        dom.btnCsoloNextTurn.textContent = isLast ? "🏆 عرض النتيجة النهائية" : "الدور التالي ←";
+        dom.btnCsoloNextTurn.innerHTML = isLast
+          ? `${uiIcon("trophy")}<span>عرض النتيجة النهائية</span>`
+          : `<span>الدور التالي ←</span>`;
       }
     } else if (s.phase === "finished") {
-      const winPayload = buildSideModeWinnerPayload(s.teams, "🎭 نهاية تحدي «من غير كلام»!");
+      const winPayload = buildSideModeWinnerPayload(s.teams, "نهاية تحدي «من غير كلام»!");
       if (dom.csoloFinishTitle) dom.csoloFinishTitle.textContent = winPayload.title;
       if (dom.csoloFinishScores) {
         dom.csoloFinishScores.dataset.teamCount = String(s.teams.length);
@@ -17665,10 +17709,10 @@
             const isLeader = winPayload.leaderIndices.includes(idx);
             return `
               <div class="winner-team-box team-${idx + 1}-box${isLeader ? " is-winner" : ""}">
-                ${isLeader ? `<div class="winner-crown">👑 الفائز</div>` : ""}
+                ${isLeader ? `<div class="winner-crown">${uiIcon("crown")}<span>الفائز</span></div>` : ""}
                 <div class="winner-team-name">${escapeHtml(t.name)}</div>
                 <div class="winner-team-score">${t.score}</div>
-                <div class="winner-score-unit">✅ ${t.guessedCount} كلمة • ⏭️ ${t.skippedCount} تخطي</div>
+                <div class="winner-score-unit">${uiIcon("check-circle")} ${t.guessedCount} كلمة • ${uiIcon("skip-forward")} ${t.skippedCount} تخطي</div>
               </div>
             `;
           })
@@ -18055,26 +18099,26 @@
         dom.hofQuizRaceTotalPill.textContent = `${qrHof.totalRaces} سباق`;
       }
       if (dom.btnHofClearArchive) {
-        dom.btnHofClearArchive.textContent = "🗑️ تصفير إحصائيات تحدي الكل للمجموعة";
+        dom.btnHofClearArchive.innerHTML = `${uiIcon("trash-2")}<span>تصفير إحصائيات تحدي الكل للمجموعة</span>`;
         dom.btnHofClearArchive.disabled = qrHof.totalRaces === 0;
       }
 
       if (dom.hofQuizRaceRecordsGrid) {
         dom.hofQuizRaceRecordsGrid.innerHTML = `
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🏆</div>
+            <div class="hof-rec-icon">${uiIcon("trophy")}</div>
             <div class="hof-rec-val">${rec.highestScore ? rec.highestScore.score : "—"}</div>
             <div class="hof-rec-lbl">أعلى رصيد في سباق</div>
             <div class="hof-rec-sub">${rec.highestScore ? escapeHtml(rec.highestScore.name) : "لم يُسجّل سباق بعد"}</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">⚡</div>
+            <div class="hof-rec-icon">${uiIcon("zap")}</div>
             <div class="hof-rec-val">${rec.fastestAnswer ? `${(rec.fastestAnswer.fastestMs / 1000).toFixed(2)}ث` : "—"}</div>
             <div class="hof-rec-lbl">أسرع إجابة صحيحة</div>
             <div class="hof-rec-sub">${rec.fastestAnswer ? escapeHtml(rec.fastestAnswer.name) : "لم يُسجّل سباق بعد"}</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🔥</div>
+            <div class="hof-rec-icon">${uiIcon("flame")}</div>
             <div class="hof-rec-val">${rec.bestStreak ? `×${rec.bestStreak.streak}` : "—"}</div>
             <div class="hof-rec-lbl">أطول سلسلة صحيحة</div>
             <div class="hof-rec-sub">${rec.bestStreak ? escapeHtml(rec.bestStreak.name) : "لم يُسجّل سباق بعد"}</div>
@@ -18138,26 +18182,26 @@
         dom.hofMafiaTotalSessionsPill.textContent = `${mafiaHof.totalSessions} جلسة`;
       }
       if (dom.btnHofClearArchive) {
-        dom.btnHofClearArchive.textContent = "🗑️ تصفير إحصائيات المافيا للمجموعة";
+        dom.btnHofClearArchive.innerHTML = `${uiIcon("trash-2")}<span>تصفير إحصائيات المافيا للمجموعة</span>`;
         dom.btnHofClearArchive.disabled = mafiaHof.totalSessions === 0;
       }
 
       if (dom.hofMafiaRecordsGrid) {
         dom.hofMafiaRecordsGrid.innerHTML = `
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🕵️</div>
+            <div class="hof-rec-icon">${uiIcon("mask")}</div>
             <div class="hof-rec-val">${sm.mafiaWins || 0}</div>
             <div class="hof-rec-lbl">انتصارات المافيا</div>
             <div class="hof-rec-sub">مقابل ${sm.citizenWins || 0} للمواطنين${sm.jesterWins ? ` • ${sm.jesterWins} للمهرج` : ""}</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🩺</div>
+            <div class="hof-rec-icon">${uiIcon("stethoscope")}</div>
             <div class="hof-rec-val">${sm.totalDoctorSaves || 0}</div>
             <div class="hof-rec-lbl">إنقاذات الطبيب</div>
             <div class="hof-rec-sub">عمليات حماية ليلية ناجحة</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🔍</div>
+            <div class="hof-rec-icon">${uiIcon("search")}</div>
             <div class="hof-rec-val">${sm.detectiveChecks > 0 ? `${sm.detectiveAccuracy}%` : "—"}</div>
             <div class="hof-rec-lbl">دقة كشوفات المحقق</div>
             <div class="hof-rec-sub">${sm.detectiveChecks > 0 ? `${sm.detectiveHits} كشف مافيا من ${sm.detectiveChecks}` : "لا توجد فحوصات بعد"}</div>
@@ -18220,7 +18264,7 @@
         dom.hofBaraTotalRoundsPill.textContent = `${baraHof.totalRounds} جولة`;
       }
       if (dom.btnHofClearArchive) {
-        dom.btnHofClearArchive.textContent = "🗑️ تصفير إحصائيات برا السالفة للمجموعة";
+        dom.btnHofClearArchive.innerHTML = `${uiIcon("trash-2")}<span>تصفير إحصائيات برا السالفة للمجموعة</span>`;
         dom.btnHofClearArchive.disabled = baraHof.totalRounds === 0;
       }
 
@@ -18228,19 +18272,19 @@
         const br = baraHof.records || {};
         dom.hofBaraRecordsGrid.innerHTML = `
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🔍</div>
+            <div class="hof-rec-icon">${uiIcon("search")}</div>
             <div class="hof-rec-val">${br.topDetective ? `${br.topDetective.rate}%` : "—"}</div>
             <div class="hof-rec-lbl">أفضل محقق</div>
             <div class="hof-rec-sub">${br.topDetective ? `${escapeHtml(br.topDetective.name)} (${br.topDetective.correctVotes} تصويت صائب)` : "لا توجد جولات بعد"}</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">🎭</div>
+            <div class="hof-rec-icon">${uiIcon("detective")}</div>
             <div class="hof-rec-val">${br.topInfiltrator ? `${br.topInfiltrator.rate}%` : "—"}</div>
             <div class="hof-rec-lbl">أخطر متسلّل</div>
             <div class="hof-rec-sub">${br.topInfiltrator ? `${escapeHtml(br.topInfiltrator.name)} (${br.topInfiltrator.correctGuesses} تخمين ناجح)` : "بانتظار المتسللين"}</div>
           </div>
           <div class="hof-record-card">
-            <div class="hof-rec-icon">👑</div>
+            <div class="hof-rec-icon">${uiIcon("crown")}</div>
             <div class="hof-rec-val">${br.topScorer ? `${br.topScorer.score} نقطة` : "—"}</div>
             <div class="hof-rec-lbl">أعلى مجموع نقاط</div>
             <div class="hof-rec-sub">${br.topScorer ? `${escapeHtml(br.topScorer.name)} (${br.topScorer.rounds} جولة)` : "أكمل أول جولة"}</div>
@@ -18300,7 +18344,7 @@
       dom.hofTotalMatchesPill.textContent = `${hof.totalMatches} مباراة`;
     }
     if (dom.btnHofClearArchive) {
-      dom.btnHofClearArchive.textContent = "🗑️ تصفير أرشيف المجموعة النشطة";
+      dom.btnHofClearArchive.innerHTML = `${uiIcon("trash-2")}<span>تصفير أرشيف المجموعة النشطة</span>`;
       dom.btnHofClearArchive.disabled = hof.totalMatches === 0;
     }
 
@@ -18315,25 +18359,25 @@
       const r = hof.records;
       dom.hofRecordsGrid.innerHTML = `
         <div class="hof-record-card">
-          <div class="hof-rec-icon">💎</div>
+          <div class="hof-rec-icon">${uiIcon("gem")}</div>
           <div class="hof-rec-val">${r.highestScore ? r.highestScore.score : "—"}</div>
           <div class="hof-rec-lbl">أعلى رصيد في مباراة</div>
           <div class="hof-rec-sub">${r.highestScore ? escapeHtml(r.highestScore.teamName) : "لا توجد مباريات بعد"}</div>
         </div>
         <div class="hof-record-card">
-          <div class="hof-rec-icon">🌟</div>
+          <div class="hof-rec-icon">${uiIcon("star")}</div>
           <div class="hof-rec-val">${r.highestSingleHit ? `+${r.highestSingleHit.points}` : "—"}</div>
           <div class="hof-rec-lbl">أكبر ضربة سؤال كلاسيكي</div>
           <div class="hof-rec-sub">${r.highestSingleHit ? escapeHtml(r.highestSingleHit.category || "مربع ذهبي / 2x") : "مضاعفة أو مربع ذهبي"}</div>
         </div>
         <div class="hof-record-card">
-          <div class="hof-rec-icon">👑</div>
+          <div class="hof-rec-icon">${uiIcon("crown")}</div>
           <div class="hof-rec-val">${r.mostWinsTeam ? `${r.mostWinsTeam.wins} فوز` : "—"}</div>
           <div class="hof-rec-lbl">أكثر فريق فوزاً</div>
           <div class="hof-rec-sub">${r.mostWinsTeam ? `${escapeHtml(r.mostWinsTeam.name)} (${r.mostWinsTeam.winRate}%)` : "بانتظار الأبطال"}</div>
         </div>
         <div class="hof-record-card">
-          <div class="hof-rec-icon">🔥</div>
+          <div class="hof-rec-icon">${uiIcon("flame")}</div>
           <div class="hof-rec-val">${r.longestWinStreak ? `×${r.longestWinStreak.streak}` : "—"}</div>
           <div class="hof-rec-lbl">أطول سلسلة انتصارات</div>
           <div class="hof-rec-sub">${r.longestWinStreak ? escapeHtml(r.longestWinStreak.name) : "انتصارات متتالية"}</div>
@@ -18391,9 +18435,9 @@
         return;
       }
       const modeBadges = {
-        classic: `<span class="hof-mode-badge mode-classic">🎯 كلاسيكي</span>`,
-        blitz: `<span class="hof-mode-badge mode-blitz">⚡ البرق</span>`,
-        charades: `<span class="hof-mode-badge mode-charades">🎭 من غير كلام</span>`
+        classic: `<span class="hof-mode-badge mode-classic">${uiIcon("target")}<span>كلاسيكي</span></span>`,
+        blitz: `<span class="hof-mode-badge mode-blitz">${uiIcon("zap")}<span>البرق</span></span>`,
+        charades: `<span class="hof-mode-badge mode-charades">${uiIcon("drama")}<span>من غير كلام</span></span>`
       };
 
       dom.hofArchiveList.innerHTML = "";
@@ -18409,10 +18453,10 @@
           )
           .join("");
         const outcomeText = rec.isDraw
-          ? "🤝 تعادل"
+          ? `${uiIcon("handshake")}<span>تعادل</span>`
           : primaryWinner
-            ? `🏆 الفائز: ${escapeHtml(primaryWinner)}`
-            : "🏁 مكتملة";
+            ? `${uiIcon("trophy")}<span>الفائز: ${escapeHtml(primaryWinner)}</span>`
+            : `${uiIcon("flag")}<span>مكتملة</span>`;
 
         card.innerHTML = `
           <div class="hof-archive-top">
@@ -18423,18 +18467,18 @@
             </div>
             <div class="hof-archive-actions">
               <button type="button" class="btn btn-gold-outline btn-xxs" data-hof-card="${escapeHtml(rec.matchId)}" title="توليد بطاقة نتيجة PNG لهذه المباراة">
-                📸 بطاقة النتيجة
+                ${uiIcon("camera")}<span>بطاقة النتيجة</span>
               </button>
               <button type="button" class="btn btn-danger-outline btn-xxs" data-hof-del="${escapeHtml(rec.matchId)}" title="حذف السجل">
-                🗑️
+                ${uiIcon("trash-2")}
               </button>
             </div>
           </div>
           <div class="hof-archive-teams">${scoresHtml}</div>
           <div class="hof-archive-foot">
-            <span>📊 الأسئلة: <strong>${rec.totalQuestions}</strong></span>
-            ${rec.highestSingleHit > 0 && rec.mode === "classic" ? `<span>🌟 أكبر ضربة: <strong>+${rec.highestSingleHit}</strong></span>` : ""}
-            ${rec.topCategory ? `<span>🎯 ${escapeHtml(rec.topCategory)}</span>` : ""}
+            <span>${uiIcon("bar-chart-3")}<span>الأسئلة: <strong>${rec.totalQuestions}</strong></span></span>
+            ${rec.highestSingleHit > 0 && rec.mode === "classic" ? `<span>${uiIcon("star")}<span>أكبر ضربة: <strong>+${rec.highestSingleHit}</strong></span></span>` : ""}
+            ${rec.topCategory ? `<span>${uiIcon("target")}<span>${escapeHtml(rec.topCategory)}</span></span>` : ""}
           </div>
         `;
 

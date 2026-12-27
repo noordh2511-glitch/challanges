@@ -53,7 +53,7 @@
         const parsedHeader =
           typeof parseHeaderFn === "function"
             ? parseHeaderFn(q.question || "", q.answer, cat.name)
-            : { eyebrow: "🎭 من غير كلام", topic: cat.name, wordCountLabel: "" };
+            : { eyebrow: "من غير كلام", topic: cat.name, wordCountLabel: "" };
 
         candidates.push({
           id: q.id,

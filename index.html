@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.62" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.63" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.62</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.63</span>
                 </div>
               </div>
             </div>
@@ -967,7 +967,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.62</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.63</span>
           </div>
         </footer>
       </section>
@@ -3162,7 +3162,7 @@
        ========================================================= -->
   <div id="confirm-modal" class="modal-overlay confirm-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-hidden="true">
     <div class="modal-card confirm-modal-card">
-      <div class="confirm-icon">⚠️</div>
+      <div class="confirm-icon" aria-hidden="true"><svg class="ui-icon confirm-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></div>
       <h3 id="confirm-title" class="confirm-title">تصفير سجل الأسئلة الملعوبة؟</h3>
       <p id="confirm-message" class="confirm-message">
         سيتم مسح سجل الأسئلة السابقة لتصبح جميع أسئلة البنك متاحة مجدداً كـ «أسئلة جديدة».
@@ -3179,7 +3179,7 @@
        ========================================================= -->
   <div id="resume-match-modal" class="modal-overlay resume-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="resume-modal-title" aria-hidden="true">
     <div class="modal-card resume-modal-card">
-      <div class="resume-modal-badge">💾 حفظ تلقائي للمباراة</div>
+      <div class="resume-modal-badge"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg><span>حفظ تلقائي للمباراة</span></div>
       <h3 id="resume-modal-title" class="resume-modal-title">توجد مباراة سابقة غير مكتملة!</h3>
       <p class="resume-modal-desc">
         عثرنا على جولة جارية محفوظة تلقائياً. هل تود متابعتها من حيث توقفت أم بدء مباراة جديدة؟
@@ -3191,10 +3191,12 @@
 
       <div class="resume-modal-actions">
         <button type="button" id="btn-resume-saved-match" class="btn btn-primary btn-lg">
-          ▶️ متابعة المباراة السابقة
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+          <span>متابعة المباراة السابقة</span>
         </button>
         <button type="button" id="btn-discard-saved-match" class="btn btn-secondary btn-lg">
-          🆕 بدء مباراة جديدة
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
+          <span>بدء مباراة جديدة</span>
         </button>
       </div>
     </div>
@@ -3205,7 +3207,7 @@
        ========================================================= -->
   <div id="pwa-install-guide-modal" class="modal-overlay pwa-guide-overlay" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" aria-hidden="true">
     <div class="modal-card pwa-guide-card">
-      <button type="button" id="btn-pwa-guide-x" class="q-modal-close-btn pwa-guide-close-x" aria-label="إغلاق نافذة التثبيت" title="إغلاق">×</button>
+      <button type="button" id="btn-pwa-guide-x" class="q-modal-close-btn pwa-guide-close-x" aria-label="إغلاق نافذة التثبيت" title="إغلاق"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
       <div class="pwa-guide-header">
         <img src="src/assets/icons/icon-192.png" alt="أيقونة تطبيق تعليلة" class="pwa-guide-app-icon" width="56" height="56" loading="lazy" decoding="async" />
         <div class="pwa-guide-headings">
@@ -3216,7 +3218,7 @@
       <ol id="pwa-guide-steps" class="pwa-guide-steps" aria-label="خطوات إضافة التطبيق إلى الشاشة الرئيسية"></ol>
       <div class="pwa-guide-actions">
         <button type="button" id="btn-pwa-guide-native" class="btn btn-primary" hidden>
-          <span class="btn-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
+          <span class="btn-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
           <span>تثبيت مباشر الآن</span>
         </button>
         <button type="button" id="btn-pwa-guide-close" class="btn btn-secondary">فهمت</button>
@@ -3244,13 +3246,13 @@
     <div class="modal-card final-round-card">
       <div class="final-round-header">
         <div class="final-header-title-wrap">
-          <span id="final-round-eyebrow" class="final-eyebrow">⚔️ جولة الحسم الختامية</span>
+          <span id="final-round-eyebrow" class="final-eyebrow"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" x2="19" y1="19" y2="13"></line><line x1="16" x2="20" y1="16" y2="20"></line><line x1="19" x2="21" y1="21" y2="19"></line><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline><line x1="5" x2="14" y1="14" y2="5"></line><line x1="7" x2="4" y1="17" y2="20"></line><line x1="3" x2="5" y1="19" y2="21"></line></svg><span>جولة الحسم الختامية</span></span>
           <h2 id="final-round-title" class="final-title">جولة الرهان النهائي</h2>
         </div>
         <div class="final-header-end">
-          <span id="final-tv-status-pill" class="host-tv-vis-pill state-hidden" hidden>📺 التلفزيون: الفئة فقط</span>
+          <span id="final-tv-status-pill" class="host-tv-vis-pill state-hidden" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg><span>التلفزيون: الفئة فقط</span></span>
           <button type="button" id="btn-final-cancel" class="q-modal-close-btn" title="إلغاء الجولة النهائية والعودة" aria-label="إغلاق الجولة النهائية">
-            ✕
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
           </button>
         </div>
       </div>
@@ -3268,7 +3270,7 @@
         <!-- بطاقة الفئة المختارة -->
         <div id="final-category-banner" class="final-category-banner">
           <div class="final-cat-identity">
-            <span id="final-cat-icon" class="final-cat-icon">🏆</span>
+            <span id="final-cat-icon" class="final-cat-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg></span>
             <div>
               <div class="final-cat-label">فئة سؤال الحسم</div>
               <div id="final-cat-name" class="final-cat-name">تاريخ وحضارات</div>
@@ -3277,7 +3279,8 @@
           <div class="final-cat-actions">
             <span id="final-q-tier-pill" class="q-points-pill pts-600">600 نقطة</span>
             <button type="button" id="btn-final-reroll" class="btn btn-secondary btn-xs" title="اختيار سؤال حسم بديل من فئة أخرى قبل العرض">
-              🔄 تغيير سؤال الحسم
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+              <span>تغيير سؤال الحسم</span>
             </button>
           </div>
         </div>
@@ -3301,11 +3304,12 @@
             </div>
             <div class="timer-controls">
               <button type="button" id="btn-final-timer-toggle" class="btn btn-secondary btn-xs">
-                <span id="final-timer-toggle-icon">▶️</span>
+                <span id="final-timer-toggle-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></span>
                 <span id="final-timer-toggle-text">ابدأ</span>
               </button>
               <button type="button" id="btn-final-timer-reset" class="btn btn-ghost btn-xs">
-                🔄 إعادة ضبط
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                <span>إعادة ضبط</span>
               </button>
             </div>
           </div>
@@ -3320,30 +3324,30 @@
           <!-- بطاقة الإجابة السرية للمقدّم فقط -->
           <div id="final-host-answer-box" class="host-cockpit-card final-host-cockpit">
             <div class="host-cockpit-header">
-              <span class="host-cockpit-badge">🎙️ للمقدّم فقط (مخفية عن الجمهور على التلفزيون)</span>
+              <span class="host-cockpit-badge"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg><span>للمقدّم فقط (مخفية عن الجمهور على التلفزيون)</span></span>
             </div>
             <div class="host-cockpit-answer-box">
-              <span class="host-cockpit-field-label">✅ الإجابة الصحيحة:</span>
+              <span class="host-cockpit-field-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg><span>الإجابة الصحيحة:</span></span>
               <div id="final-host-answer-text" class="host-cockpit-answer-text"></div>
             </div>
             <div id="final-host-exp-row" class="host-cockpit-detail-row" hidden>
               <div class="host-cockpit-detail-content">
-                <span class="host-cockpit-field-label">📌 الشرح:</span>
+                <span class="host-cockpit-field-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg><span>الشرح:</span></span>
                 <span id="final-host-exp-text" class="host-cockpit-detail-text"></span>
               </div>
             </div>
           </div>
 
-          <div class="final-judge-heading">⚖️ حدّد نتيجة إجابة كل فريق مشارك:</div>
+          <div class="final-judge-heading"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="M7 21h10"></path><path d="M12 3v18"></path><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></svg><span>حدّد نتيجة إجابة كل فريق مشارك:</span></div>
           <div id="final-judgments-grid" class="final-judgments-grid">
-            <!-- يتم توليد أزرار التحكيم (✅ / ❌) لكل فريق مشارك -->
+            <!-- يتم توليد أزرار التحكيم لكل فريق مشارك -->
           </div>
         </section>
 
         <!-- المرحلة 3: كشف الإجابة والرهانات والنتائج -->
         <section id="final-phase-reveal" class="final-phase-section" hidden>
           <div class="answer-card final-reveal-answer-card">
-            <div class="answer-label">✅ الإجابة الصحيحة لسؤال الحسم</div>
+            <div class="answer-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg><span>الإجابة الصحيحة لسؤال الحسم</span></div>
             <div id="final-reveal-answer-text" class="answer-text"></div>
             <div id="final-reveal-exp-text" class="answer-explanation" hidden></div>
           </div>
@@ -3357,17 +3361,21 @@
       <!-- تذييل الجولة النهائية -->
       <div class="final-round-footer">
         <button type="button" id="btn-final-show-question" class="btn btn-primary btn-lg" disabled>
-          👁️ عرض سؤال الحسم
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          <span>عرض سؤال الحسم</span>
         </button>
         <button type="button" id="btn-final-reveal-results" class="btn btn-amber btn-lg" hidden disabled>
-          🏆 إظهار الإجابة وكشف الرهانات
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          <span>إظهار الإجابة وكشف الرهانات</span>
         </button>
         <div id="final-reveal-footer-actions" class="final-reveal-footer-actions" hidden>
           <button type="button" id="btn-final-extra-tiebreaker" class="btn btn-amber btn-lg" hidden>
-            ⚔️ سؤال كسر تعادل إضافي
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" x2="19" y1="19" y2="13"></line><line x1="16" x2="20" y1="16" y2="20"></line><line x1="19" x2="21" y1="21" y2="19"></line><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline><line x1="5" x2="14" y1="14" y2="5"></line><line x1="7" x2="4" y1="17" y2="20"></line><line x1="3" x2="5" y1="19" y2="21"></line></svg>
+            <span>سؤال كسر تعادل إضافي</span>
           </button>
           <button type="button" id="btn-final-go-winner" class="btn btn-primary btn-lg">
-            🏆 الانتقال لشاشة الفائز والإحصائيات
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+            <span>الانتقال لشاشة الفائز والإحصائيات</span>
           </button>
         </div>
       </div>
@@ -3439,13 +3447,13 @@
     <div class="modal-card side-mode-card blitz-modal-card">
       <div class="side-mode-header">
         <div>
-          <span class="final-eyebrow">⚡ تحدي السرعة والحماس</span>
+          <span class="final-eyebrow"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>تحدي السرعة والحماس</span></span>
           <h2 id="blitz-modal-title" class="final-title">جولة البرق السريعة</h2>
         </div>
         <div class="side-mode-header-actions">
-          <button type="button" id="btn-blitz-toggle-qr" class="btn btn-secondary btn-xs" title="إظهار أو إخفاء رمز QR لانضمام اللاعبين بهواتفهم">📱 إظهار رمز QR</button>
-          <button type="button" id="btn-blitz-full-display" class="btn btn-gold-outline btn-xs" title="تحويل الشاشة الرئيسية إلى وضع العرض الكامل للجميع">📺 وضع العرض الكامل</button>
-          <button type="button" id="btn-close-blitz" class="btn btn-secondary btn-xs" aria-label="العودة للقائمة الرئيسية">⬅️ القائمة الرئيسية</button>
+          <button type="button" id="btn-blitz-toggle-qr" class="btn btn-secondary btn-xs" title="إظهار أو إخفاء رمز QR لانضمام اللاعبين بهواتفهم"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg><span>إظهار رمز QR</span></button>
+          <button type="button" id="btn-blitz-full-display" class="btn btn-gold-outline btn-xs" title="تحويل الشاشة الرئيسية إلى وضع العرض الكامل للجميع"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg><span>وضع العرض الكامل</span></button>
+          <button type="button" id="btn-close-blitz" class="btn btn-secondary btn-xs" aria-label="العودة للقائمة الرئيسية"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg><span>القائمة الرئيسية</span></button>
         </div>
       </div>
 
@@ -3482,14 +3490,14 @@
 
               <label for="blitz-source-group" class="tactical-opt-label" style="margin-top:0.6rem">مصدر الأسئلة (نصي عادي فقط):</label>
               <select id="blitz-source-group" class="side-select-input">
-                <option value="all">✨ كل الفئات النصية المتاحة</option>
+                <option value="all">كل الفئات النصية المتاحة</option>
               </select>
             </div>
           </div>
           <div id="blitz-qr-lobby-box" class="qg-setup-qr-section"></div>
           <div class="side-mode-footer qg-setup-footer-row">
-            <button type="button" id="btn-blitz-start-session" class="btn btn-primary btn-lg">⚡ ابدأ جولة البرق</button>
-            <button type="button" id="btn-blitz-start-offline" class="btn btn-secondary btn-md">▶️ بدء اللعب مباشرة بدون هواتف</button>
+            <button type="button" id="btn-blitz-start-session" class="btn btn-primary btn-lg"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>ابدأ جولة البرق</span></button>
+            <button type="button" id="btn-blitz-start-offline" class="btn btn-secondary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>بدء اللعب مباشرة بدون هواتف</span></button>
           </div>
         </section>
 
@@ -3501,7 +3509,7 @@
             أجب على أكبر عدد ممكن من الأسئلة خلال 60 ثانية (+100 نقطة لكل إجابة صحيحة)!
           </p>
           <div id="blitz-ready-scoreboard" class="side-mini-scores"></div>
-          <button type="button" id="btn-blitz-begin-turn" class="btn btn-amber btn-lg">🚀 ابدأ المؤقت الآن!</button>
+          <button type="button" id="btn-blitz-begin-turn" class="btn btn-amber btn-lg"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg><span>ابدأ المؤقت الآن!</span></button>
         </section>
 
         <!-- 3) شاشة اللعب السريع للمقدّم -->
@@ -3510,11 +3518,11 @@
             <div class="blitz-hud-team">
               <strong id="blitz-play-team-name">اللاعب الأول</strong>
               <span id="blitz-play-team-score" class="blitz-score-pill">0 نقطة</span>
-              <span id="blitz-streak-pill" class="blitz-streak-pill" hidden>🔥 سلسلة ×0</span>
+              <span id="blitz-streak-pill" class="blitz-streak-pill" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg><span>سلسلة ×0</span></span>
             </div>
             <div class="blitz-hud-timer">
               <div id="blitz-timer-display" class="timer-display">01:00</div>
-              <button type="button" id="btn-blitz-pause" class="btn btn-secondary btn-xs">⏸️ إيقاف <kbd class="kbd-hint">Space</kbd></button>
+              <button type="button" id="btn-blitz-pause" class="btn btn-secondary btn-xs"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"></rect><rect x="6" y="4" width="4" height="16" rx="1"></rect></svg><span>إيقاف</span> <kbd class="kbd-hint">Space</kbd></button>
             </div>
           </div>
           <div class="timer-progress-track" aria-hidden="true">
@@ -3524,27 +3532,27 @@
           <div id="blitz-live-buzzer-banner" class="qg-host-buzzer-banner" hidden></div>
           <div class="blitz-question-stage">
             <div class="blitz-q-meta-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;">
-              <span id="blitz-q-cat-pill" class="q-category-pill">⚡ فئة</span>
-              <button type="button" id="btn-blitz-report-question" class="qrep-trigger-btn is-compact" title="تبليغ عن خطأ بالسؤال" aria-label="تبليغ عن خطأ بالسؤال">🚩 تبليغ عن خطأ</button>
+              <span id="blitz-q-cat-pill" class="q-category-pill"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>فئة</span></span>
+              <button type="button" id="btn-blitz-report-question" class="qrep-trigger-btn is-compact" title="تبليغ عن خطأ بالسؤال" aria-label="تبليغ عن خطأ بالسؤال"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg><span>تبليغ عن خطأ</span></button>
             </div>
             <p id="blitz-q-text" class="blitz-q-text"></p>
             <div id="blitz-answer-cockpit" class="host-cockpit-card blitz-answer-cockpit">
-              <span id="blitz-answer-cockpit-label" class="host-cockpit-field-label">✅ الإجابة الصحيحة (تُخفى تلقائياً في العرض الكامل وعند تعيين حكم):</span>
+              <span id="blitz-answer-cockpit-label" class="host-cockpit-field-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg><span>الإجابة الصحيحة (تُخفى تلقائياً في العرض الكامل وعند تعيين حكم):</span></span>
               <div id="blitz-q-answer" class="host-cockpit-answer-text"></div>
             </div>
           </div>
 
           <div class="blitz-judge-actions">
             <button type="button" id="btn-blitz-correct" class="btn btn-steal-win blitz-big-btn">
-              <span>✅ صح (+100)</span>
+              <span class="blitz-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg><span>صح (+100)</span></span>
               <kbd class="kbd-hint kbd-hint-light">Enter / →</kbd>
             </button>
             <button type="button" id="btn-blitz-skip" class="btn btn-secondary blitz-big-btn">
-              <span>⏭️ تخطي (0)</span>
+              <span class="blitz-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" x2="19" y1="5" y2="19"></line></svg><span>تخطي (0)</span></span>
               <kbd class="kbd-hint">←</kbd>
             </button>
             <button type="button" id="btn-blitz-wrong" class="btn btn-danger-outline blitz-big-btn">
-              <span>❌ خطأ (0)</span>
+              <span class="blitz-btn-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg><span>خطأ (0)</span></span>
               <kbd class="kbd-hint">↓</kbd>
             </button>
           </div>
@@ -3562,20 +3570,21 @@
 
         <!-- 5) شاشة الفائز في جولة البرق -->
         <section id="blitz-finish-view" class="side-mode-view side-finish-box" hidden>
-          <div class="winner-trophy">🏆</div>
+          <div class="winner-trophy" aria-hidden="true"><svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg></div>
           <h3 id="blitz-finish-title" class="winner-title">نهاية جولة البرق!</h3>
           <div id="blitz-finish-scores" class="winner-scores-grid"></div>
           <div class="side-finish-actions">
-            <button type="button" id="btn-blitz-return-tournament" class="btn btn-amber btn-md" hidden>🏆 العودة لجدول البطولة</button>
-            <button type="button" id="btn-blitz-result-card" class="btn btn-gold-outline btn-md">📸 حفظ بطاقة النتيجة</button>
-            <button type="button" id="btn-blitz-open-hof" class="btn btn-secondary btn-md">🏆 قاعة المشاهير</button>
-            <button type="button" id="btn-blitz-play-again" class="btn btn-primary btn-md">🔄 جولة برق جديدة</button>
+            <button type="button" id="btn-blitz-return-tournament" class="btn btn-amber btn-md" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span>العودة لجدول البطولة</span></button>
+            <button type="button" id="btn-blitz-result-card" class="btn btn-gold-outline btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg><span>حفظ بطاقة النتيجة</span></button>
+            <button type="button" id="btn-blitz-open-hof" class="btn btn-secondary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span>قاعة المشاهير</span></button>
+            <button type="button" id="btn-blitz-play-again" class="btn btn-primary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg><span>جولة برق جديدة</span></button>
           </div>
         </section>
       </div>
     </div>
     <button type="button" id="btn-blitz-exit-full-display" class="btn btn-secondary btn-xs bara-exit-clean-btn" hidden>
-      ✕ خروج من العرض الكامل
+      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      <span>خروج من العرض الكامل</span>
     </button>
   </div>
 
@@ -3586,13 +3595,13 @@
     <div class="modal-card side-mode-card charades-solo-card">
       <div class="side-mode-header">
         <div>
-          <span class="final-eyebrow">🎭 التمثيل الصامت السريع</span>
+          <span class="final-eyebrow"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11h.01"></path><path d="M14 6h.01"></path><path d="M18 6h.01"></path><path d="M6.5 13.1h.01"></path><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"></path><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"></path><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"></path><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"></path></svg><span>التمثيل الصامت السريع</span></span>
           <h2 id="charades-solo-title" class="final-title">طور «من غير كلام» المستقل</h2>
         </div>
         <div class="side-mode-header-actions">
-          <button type="button" id="btn-csolo-toggle-qr" class="btn btn-secondary btn-xs" title="إظهار أو إخفاء رمز QR لانضمام اللاعبين بهواتفهم">📱 إظهار رمز QR</button>
-          <button type="button" id="btn-csolo-full-display" class="btn btn-gold-outline btn-xs" title="تحويل الشاشة الرئيسية إلى وضع العرض الكامل للجميع">📺 وضع العرض الكامل</button>
-          <button type="button" id="btn-close-charades-solo" class="btn btn-secondary btn-xs" aria-label="العودة للقائمة الرئيسية">⬅️ القائمة الرئيسية</button>
+          <button type="button" id="btn-csolo-toggle-qr" class="btn btn-secondary btn-xs" title="إظهار أو إخفاء رمز QR لانضمام اللاعبين بهواتفهم"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg><span>إظهار رمز QR</span></button>
+          <button type="button" id="btn-csolo-full-display" class="btn btn-gold-outline btn-xs" title="تحويل الشاشة الرئيسية إلى وضع العرض الكامل للجميع"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg><span>وضع العرض الكامل</span></button>
+          <button type="button" id="btn-close-charades-solo" class="btn btn-secondary btn-xs" aria-label="العودة للقائمة الرئيسية"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg><span>القائمة الرئيسية</span></button>
         </div>
       </div>
 
@@ -3639,8 +3648,8 @@
           </div>
           <div id="csolo-qr-lobby-box" class="qg-setup-qr-section"></div>
           <div class="side-mode-footer qg-setup-footer-row">
-            <button type="button" id="btn-csolo-start-session" class="btn btn-primary btn-lg">🎭 ابدأ اللعب الآن</button>
-            <button type="button" id="btn-csolo-start-offline" class="btn btn-secondary btn-md">▶️ بدء اللعب مباشرة بدون هواتف</button>
+            <button type="button" id="btn-csolo-start-session" class="btn btn-primary btn-lg"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11h.01"></path><path d="M14 6h.01"></path><path d="M18 6h.01"></path><path d="M6.5 13.1h.01"></path><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"></path><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"></path><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"></path><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"></path></svg><span>ابدأ اللعب الآن</span></button>
+            <button type="button" id="btn-csolo-start-offline" class="btn btn-secondary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>بدء اللعب مباشرة بدون هواتف</span></button>
           </div>
         </section>
 
@@ -3652,7 +3661,7 @@
             يستعد الممثّل أمام الشاشة بينما يدير الفريق ظهره للشاشة، ثم ابدأ المؤقت!
           </p>
           <div id="csolo-ready-scoreboard" class="side-mini-scores"></div>
-          <button type="button" id="btn-csolo-begin-turn" class="btn btn-amber btn-lg">🎬 ابدأ جولة التمثيل!</button>
+          <button type="button" id="btn-csolo-begin-turn" class="btn btn-amber btn-lg"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"></path><path d="m6.2 5.3 3.1 3.9"></path><path d="m12.4 3.4 3.1 4"></path><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg><span>ابدأ جولة التمثيل!</span></button>
         </section>
 
         <!-- 3) شاشة اللعب (Hold-to-Reveal في شاشة واحدة / لوحة مقدّم فورية في شاشتين) -->
@@ -3665,7 +3674,7 @@
             </div>
             <div class="blitz-hud-timer">
               <div id="csolo-timer-display" class="timer-display">01:30</div>
-              <button type="button" id="btn-csolo-pause" class="btn btn-secondary btn-xs">⏸️ إيقاف</button>
+              <button type="button" id="btn-csolo-pause" class="btn btn-secondary btn-xs"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"></rect><rect x="6" y="4" width="4" height="16" rx="1"></rect></svg><span>إيقاف</span></button>
             </div>
           </div>
           <div class="timer-progress-track" aria-hidden="true">
@@ -3674,23 +3683,23 @@
 
           <div id="csolo-actor-live-card" class="qg-actor-live-card" hidden></div>
           <div class="charades-header-card csolo-header-card">
-            <div id="csolo-eyebrow" class="charades-header-eyebrow">🎭 من غير كلام</div>
+            <div id="csolo-eyebrow" class="charades-header-eyebrow"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11h.01"></path><path d="M14 6h.01"></path><path d="M18 6h.01"></path><path d="M6.5 13.1h.01"></path><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"></path><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"></path><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"></path><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"></path></svg><span>من غير كلام</span></div>
             <h3 id="csolo-topic" class="charades-topic-title">التصنيف الفرعي</h3>
-            <span id="csolo-word-count" class="charades-word-count-pill">🔢 عدد الكلمات</span>
+            <span id="csolo-word-count" class="charades-word-count-pill"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"></line><line x1="4" x2="20" y1="15" y2="15"></line><line x1="10" x2="8" y1="3" y2="21"></line><line x1="16" x2="14" y1="3" y2="21"></line></svg><span>عدد الكلمات</span></span>
           </div>
 
           <!-- لوحة المقدّم الفورية عند اتصال التلفزيون -->
           <div id="csolo-host-secret-box" class="host-cockpit-card" hidden>
             <div class="host-cockpit-header">
-              <span class="host-cockpit-badge">🎙️ للمقدّم والممثّل فقط (مخفية تماماً عن التلفزيون)</span>
+              <span class="host-cockpit-badge"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg><span>للمقدّم والممثّل فقط (مخفية تماماً عن التلفزيون)</span></span>
             </div>
             <div class="host-cockpit-answer-box">
-              <span class="host-cockpit-field-label">🎭 الكلمة المطلوب تمثيلها:</span>
+              <span class="host-cockpit-field-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11h.01"></path><path d="M14 6h.01"></path><path d="M18 6h.01"></path><path d="M6.5 13.1h.01"></path><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"></path><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"></path><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"></path><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"></path></svg><span>الكلمة المطلوب تمثيلها:</span></span>
               <div id="csolo-host-word" class="host-cockpit-answer-text"></div>
             </div>
             <div id="csolo-host-exp-row" class="host-cockpit-detail-row" hidden>
               <div class="host-cockpit-detail-content">
-                <span class="host-cockpit-field-label">🎬 فكرة التمثيل:</span>
+                <span class="host-cockpit-field-label"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"></path><path d="m6.2 5.3 3.1 3.9"></path><path d="m12.4 3.4 3.1 4"></path><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg><span>فكرة التمثيل:</span></span>
                 <span id="csolo-host-exp" class="host-cockpit-detail-text"></span>
               </div>
             </div>
@@ -3700,18 +3709,18 @@
           <div id="csolo-hold-stage" class="charades-actor-stage select-none">
             <div class="charades-card-viewport">
               <div id="csolo-decoy-card" class="charades-decoy-card">
-                <div class="charades-decoy-icon" aria-hidden="true">🙈</div>
+                <div class="charades-decoy-icon" aria-hidden="true"><svg class="ui-icon charades-decoy-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></svg></div>
                 <div class="charades-decoy-title">شاشة التمويه الآمنة</div>
                 <p class="charades-decoy-desc">اضغط مطوّلاً بالأسفل لكشف الكلمة وفكرة التمثيل سراً للممثّل.</p>
               </div>
               <div id="csolo-secret-card" class="charades-secret-card" hidden>
-                <div class="charades-secret-badge">🤫 للممثّل فقط!</div>
+                <div class="charades-secret-badge"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>للممثّل فقط!</span></div>
                 <div id="csolo-secret-word" class="charades-secret-answer"></div>
                 <div id="csolo-secret-exp" class="charades-secret-explanation" hidden></div>
               </div>
             </div>
             <button type="button" id="btn-csolo-hold-reveal" class="btn charades-hold-btn select-none">
-              <span aria-hidden="true">👆</span>
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
               <span>اضغط مع الاستمرار لكشف الكلمة سراً</span>
             </button>
           </div>
@@ -3720,13 +3729,16 @@
 
           <div class="blitz-judge-actions csolo-actions">
             <button type="button" id="btn-csolo-guessed" class="btn btn-steal-win blitz-big-btn">
-              ✅ تمّ التخمين (+100)
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+              <span>تمّ التخمين (+100)</span>
             </button>
             <button type="button" id="btn-csolo-skip" class="btn btn-secondary blitz-big-btn">
-              ⏭️ تخطي الكلمة
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" x2="19" y1="5" y2="19"></line></svg>
+              <span>تخطي الكلمة</span>
             </button>
             <button type="button" id="btn-csolo-hint" class="btn btn-gold-outline blitz-big-btn">
-              💡 تلميح للجمهور
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>
+              <span>تلميح للجمهور</span>
             </button>
           </div>
         </section>
@@ -3743,19 +3755,20 @@
 
         <!-- 5) شاشة التتويج -->
         <section id="csolo-finish-view" class="side-mode-view side-finish-box" hidden>
-          <div class="winner-trophy">🏆</div>
+          <div class="winner-trophy" aria-hidden="true"><svg class="ui-icon winner-trophy-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg></div>
           <h3 id="csolo-finish-title" class="winner-title">نهاية تحدي «من غير كلام»!</h3>
           <div id="csolo-finish-scores" class="winner-scores-grid"></div>
           <div class="side-finish-actions">
-            <button type="button" id="btn-csolo-result-card" class="btn btn-gold-outline btn-md">📸 حفظ بطاقة النتيجة</button>
-            <button type="button" id="btn-csolo-open-hof" class="btn btn-secondary btn-md">🏆 قاعة المشاهير</button>
-            <button type="button" id="btn-csolo-play-again" class="btn btn-primary btn-md">🔄 جولة جديدة</button>
+            <button type="button" id="btn-csolo-result-card" class="btn btn-gold-outline btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg><span>حفظ بطاقة النتيجة</span></button>
+            <button type="button" id="btn-csolo-open-hof" class="btn btn-secondary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span>قاعة المشاهير</span></button>
+            <button type="button" id="btn-csolo-play-again" class="btn btn-primary btn-md"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg><span>جولة جديدة</span></button>
           </div>
         </section>
       </div>
     </div>
     <button type="button" id="btn-csolo-exit-full-display" class="btn btn-secondary btn-xs bara-exit-clean-btn" hidden>
-      ✕ خروج من العرض الكامل
+      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      <span>خروج من العرض الكامل</span>
     </button>
   </div>
 
@@ -3767,28 +3780,32 @@
       <div class="bank-modal-header">
         <div class="bank-modal-title-group">
           <h2 id="hof-modal-title" class="bank-modal-title">
-            <span>🏆</span>
-            قاعة المشاهير وأرشيف المباريات
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+            <span>قاعة المشاهير وأرشيف المباريات</span>
           </h2>
           <p id="hof-profile-subtitle" class="bank-sources-summary">المجموعة النشطة: عام</p>
         </div>
-        <button type="button" id="btn-close-hof" class="q-modal-close-btn" aria-label="إغلاق قاعة المشاهير">✕</button>
+        <button type="button" id="btn-close-hof" class="q-modal-close-btn" aria-label="إغلاق قاعة المشاهير"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
       </div>
 
       <div class="bank-modal-scroll-body">
         <!-- تبويب التبديل بين إحصائيات «سين جيم» و«برا السالفة» و«المافيا» و«تحدي الكل» -->
         <div id="hof-view-tabs" class="hof-view-tabs" role="tablist" aria-label="اختر نوع الإحصائيات">
           <button type="button" class="hof-view-tab active" data-hof-view="seen-jeem" role="tab" aria-selected="true">
-            🏆 إحصائيات تعليلة
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+            <span>إحصائيات تعليلة</span>
           </button>
           <button type="button" class="hof-view-tab" data-hof-view="bara-salfa" role="tab" aria-selected="false">
-            🕵️ إحصائيات برا السالفة
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="4"></circle><path d="M10.3 15H7a4 4 0 0 0-4 4v2"></path><circle cx="17" cy="17" r="3"></circle><path d="m21 21-1.9-1.9"></path></svg>
+            <span>إحصائيات برا السالفة</span>
           </button>
           <button type="button" class="hof-view-tab" data-hof-view="mafia" role="tab" aria-selected="false">
-            🎭 إحصائيات المافيا
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"></path><path d="M6 11c1.5 0 3 .5 3 2-2 0-3 0-3-2Z"></path><path d="M18 11c-1.5 0-3 .5-3 2 2 0 3 0 3-2Z"></path></svg>
+            <span>إحصائيات المافيا</span>
           </button>
           <button type="button" class="hof-view-tab" data-hof-view="quiz-race" role="tab" aria-selected="false">
-            🏁 إحصائيات تحدي الكل
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+            <span>إحصائيات تحدي الكل</span>
           </button>
         </div>
 
@@ -3796,7 +3813,7 @@
         <!-- 1) الأرقام القياسية -->
         <section class="bank-section">
           <div class="bank-section-header">
-            <h3 class="bank-section-title">🥇 الأرقام القياسية للمجموعة</h3>
+            <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"></path><path d="M11 12 5.12 2.2"></path><path d="m13 12 5.88-9.8"></path><path d="M8 7h8"></path><circle cx="12" cy="17" r="5"></circle><path d="M12 18v-2h-.5"></path></svg><span>الأرقام القياسية للمجموعة</span></h3>
             <span id="hof-total-matches-pill" class="bank-count-pill">0 مباريات</span>
           </div>
           <div id="hof-records-grid" class="hof-records-grid"></div>
@@ -3805,7 +3822,7 @@
         <!-- 2) جدول المتصدرين التراكمي -->
         <section class="bank-section">
           <div class="bank-section-header">
-            <h3 class="bank-section-title">📊 جدول المتصدرين التراكمي</h3>
+            <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span>جدول المتصدرين التراكمي</span></h3>
           </div>
           <div id="hof-leaderboard-wrap" class="hof-leaderboard-wrap"></div>
         </section>
@@ -3813,12 +3830,12 @@
         <!-- 3) أرشيف المباريات السابقة -->
         <section class="bank-section">
           <div class="bank-section-header">
-            <h3 class="bank-section-title">🗂️ أرشيف المباريات (آخر 50 مباراة)</h3>
+            <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"></rect><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path><path d="M10 12h4"></path></svg><span>أرشيف المباريات (آخر 50 مباراة)</span></h3>
             <div id="hof-mode-filters" class="hof-mode-filters" role="tablist">
               <button type="button" class="hof-filter-pill active" data-hof-mode="all">الكل</button>
               <button type="button" class="hof-filter-pill" data-hof-mode="classic">كلاسيكي</button>
-              <button type="button" class="hof-filter-pill" data-hof-mode="blitz">⚡ البرق</button>
-              <button type="button" class="hof-filter-pill" data-hof-mode="charades">🎭 من غير كلام</button>
+              <button type="button" class="hof-filter-pill" data-hof-mode="blitz"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>البرق</span></button>
+              <button type="button" class="hof-filter-pill" data-hof-mode="charades"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11h.01"></path><path d="M14 6h.01"></path><path d="M18 6h.01"></path><path d="M6.5 13.1h.01"></path><path d="M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3"></path><path d="M17.4 9.9c-.8.8-2 .8-2.8 0"></path><path d="M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7"></path><path d="M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4"></path></svg><span>من غير كلام</span></button>
             </div>
           </div>
           <div id="hof-archive-list" class="hof-archive-list"></div>
@@ -3829,7 +3846,7 @@
         <div id="hof-bara-salfa-section" hidden>
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">🕵️ أرقام «برا السالفة» القياسية</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="4"></circle><path d="M10.3 15H7a4 4 0 0 0-4 4v2"></path><circle cx="17" cy="17" r="3"></circle><path d="m21 21-1.9-1.9"></path></svg><span>أرقام «برا السالفة» القياسية</span></h3>
               <span id="hof-bara-total-rounds-pill" class="bank-count-pill">0 جولات</span>
             </div>
             <div id="hof-bara-records-grid" class="hof-records-grid"></div>
@@ -3837,7 +3854,7 @@
 
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">📊 جدول متصدري «برا السالفة»</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span>جدول متصدري «برا السالفة»</span></h3>
             </div>
             <div id="hof-bara-leaderboard-wrap" class="hof-leaderboard-wrap"></div>
           </section>
@@ -3847,7 +3864,7 @@
         <div id="hof-mafia-section" hidden>
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">🎭 ملخص جلسات «المافيا»</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"></path><path d="M6 11c1.5 0 3 .5 3 2-2 0-3 0-3-2Z"></path><path d="M18 11c-1.5 0-3 .5-3 2 2 0 3 0 3-2Z"></path></svg><span>ملخص جلسات «المافيا»</span></h3>
               <span id="hof-mafia-total-sessions-pill" class="bank-count-pill">0 جلسة</span>
             </div>
             <div id="hof-mafia-records-grid" class="hof-records-grid"></div>
@@ -3855,7 +3872,7 @@
 
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">📊 سجل لاعبي «المافيا» التراكمي</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span>سجل لاعبي «المافيا» التراكمي</span></h3>
             </div>
             <div id="hof-mafia-leaderboard-wrap" class="hof-leaderboard-wrap"></div>
           </section>
@@ -3865,7 +3882,7 @@
         <div id="hof-quiz-race-section" hidden>
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">🏁 أرقام سباق «تحدي الكل» القياسية</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg><span>أرقام سباق «تحدي الكل» القياسية</span></h3>
               <span id="hof-quiz-race-total-pill" class="bank-count-pill">0 سباق</span>
             </div>
             <div id="hof-quiz-race-records-grid" class="hof-records-grid"></div>
@@ -3873,7 +3890,7 @@
 
           <section class="bank-section">
             <div class="bank-section-header">
-              <h3 class="bank-section-title">📊 جدول متصدري «تحدي الكل»</h3>
+              <h3 class="bank-section-title"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span>جدول متصدري «تحدي الكل»</span></h3>
             </div>
             <div id="hof-quiz-race-leaderboard-wrap" class="hof-leaderboard-wrap"></div>
           </section>
@@ -3882,7 +3899,8 @@
 
       <div class="bank-modal-footer">
         <button type="button" id="btn-hof-clear-archive" class="btn btn-danger-outline btn-sm" disabled>
-          🗑️ تصفير أرشيف المجموعة النشطة
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
+          <span>تصفير أرشيف المجموعة النشطة</span>
         </button>
         <button type="button" id="btn-hof-footer-close" class="btn btn-secondary btn-sm">إغلاق</button>
       </div>
