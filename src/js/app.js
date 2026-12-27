@@ -2121,6 +2121,140 @@
     }
   }
 
+  let _curatedPackLaunching = false;
+
+  function renderCuratedPacksStrip() {
+    const strip = document.getElementById("sj-curated-packs-strip");
+    if (!strip) return;
+    const browser = window.SeenJeemCategoryBrowser;
+    const packs = browser && Array.isArray(browser.CURATED_PACKS) ? browser.CURATED_PACKS : [];
+    const section = document.getElementById("sj-curated-packs-section");
+    if (packs.length === 0) {
+      if (section) section.hidden = true;
+      strip.innerHTML = "";
+      return;
+    }
+    if (section) section.hidden = false;
+
+    const getIconSvg = (name, cls) =>
+      window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function"
+        ? window.TaaleelahIcons.getIcon(name, cls)
+        : "";
+
+    const playIcon = getIconSvg("play", "ui-icon sj-curated-launch-svg");
+    const slidersIcon = getIconSvg("sliders", "ui-icon sj-curated-edit-svg");
+
+    strip.innerHTML = packs
+      .map((pack) => {
+        const packIcon = getIconSvg(pack.icon, "ui-icon sj-curated-pack-svg");
+        const safeId = escapeHtml(pack.id);
+        const safeTitle = escapeHtml(pack.title);
+        const safeSub = escapeHtml(pack.subtitle || "");
+        const editAria = escapeHtml(`تخصيص الفرق والفئات لحزمة ${pack.title}`);
+        return `
+          <div class="sj-curated-pack-card" role="listitem" data-pack-card-id="${safeId}">
+            <button
+              type="button"
+              class="sj-curated-pack-main"
+              data-curated-pack-id="${safeId}"
+              data-curated-action="launch"
+            >
+              <span class="sj-curated-pack-top">
+                <span class="sj-curated-pack-ico" aria-hidden="true">${packIcon}</span>
+                <strong class="sj-curated-pack-title">${safeTitle}</strong>
+              </span>
+              <span class="sj-curated-pack-desc">${safeSub}</span>
+              <span class="sj-curated-pack-cta">
+                <span class="sj-curated-launch-pill">${playIcon}<span>انطلق</span></span>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="sj-curated-pack-edit"
+              data-curated-pack-id="${safeId}"
+              data-curated-action="customize"
+              aria-label="${editAria}"
+              title="اختيار الفئات وتخصيص الفرق"
+            >${slidersIcon}</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function applyCuratedPack(packId, { autoLaunch = true } = {}) {
+    if (_curatedPackLaunching) return;
+    const browser = window.SeenJeemCategoryBrowser;
+    if (!browser || typeof browser.selectCuratedPackCategories !== "function") {
+      showToast("تعذّر تحميل نظام الحزم الجاهزة حالياً — يمكنك اختيار الفئات يدوياً.", "warning");
+      return;
+    }
+
+    _curatedPackLaunching = true;
+    const strip = document.getElementById("sj-curated-packs-strip");
+    if (strip) strip.classList.add("is-busy");
+
+    try {
+      if (!Array.isArray(state.allCategories) || state.allCategories.length < 6) {
+        if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+          await ensureCategoryMetaLoaded().catch(() => {});
+        }
+      }
+
+      if (!Array.isArray(state.allCategories) || state.allCategories.length === 0) {
+        showToast("جاري تحميل بنك الفئات — حاول مجدداً بعد لحظة.", "warning");
+        return;
+      }
+
+      const res = browser.selectCuratedPackCategories(packId, state.allCategories, 6, {
+        resolveGroupFn: resolveCategoryGroup,
+        customIdsSet: getCustomCategoryIdsSet(),
+        getNewCountFn: getCategoryNewCount,
+        hasMinQuestionsFn: hasMinimumBoardQuestions
+      });
+
+      if (!res || !res.pack || !Array.isArray(res.selectedIds) || res.selectedIds.length < 6) {
+        showToast("لا تتوفر 6 فئات صالحة كافية لتشغيل هذه الحزمة حالياً.", "warning");
+        return;
+      }
+
+      state.setupPresetMode = "classic-6";
+      state.requiredCategories = 6;
+      document.querySelectorAll("#sj-presets-bar .sj-preset-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.presetMode === "classic-6");
+      });
+
+      state.selectedCategoryIds = res.selectedIds.slice(0, 6);
+      state._sjDraftPendingCategoryIds = null;
+      saveSeenJeemSetupDraft();
+
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+        window.SeenJeemAudio.playTileOpen();
+      }
+      if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+        window.TaaleelahHaptics.tap();
+      }
+
+      if (autoLaunch === true) {
+        const loadRes = await ensureCategoriesQuestionsLoaded(state.selectedCategoryIds).catch(() => null);
+        if (loadRes && Array.isArray(loadRes.failedIds) && loadRes.failedIds.length > 0 && loadRes.loadedIds.length === 0) {
+          showToast("تعذّر تحميل أسئلة الفئات المختارة — تحقق من الاتصال وحاول مجدداً.", "warning");
+          return;
+        }
+        flushScheduledRebuild();
+        showToast(`تم تجهيز حزمة «${res.pack.title}» — انطلقت الجولة!`, "success");
+        startNewGame({ requiredCategories: 6 });
+      } else {
+        renderSetupScreen();
+        showToast(`تم اختيار 6 فئات لحزمة «${res.pack.title}» — خصّص فرقك الآن!`, "success");
+        setSetupWizardStep(2);
+      }
+    } finally {
+      _curatedPackLaunching = false;
+      if (strip) strip.classList.remove("is-busy");
+    }
+  }
+
   function completeRemainingCategoriesRandomly() {
     const browser = window.SeenJeemCategoryBrowser;
     const reqCount = getTargetCategoriesCount();
@@ -2270,6 +2404,10 @@
     renderProfileSwitcher();
     renderTeamCountSetupUI();
     renderTacticalSetupPanel();
+    const curatedStripEl = document.getElementById("sj-curated-packs-strip");
+    if (curatedStripEl && curatedStripEl.childElementCount === 0) {
+      renderCuratedPacksStrip();
+    }
 
     const reqCount = getTargetCategoriesCount();
     const headingText = document.getElementById("sj-categories-heading-text");
@@ -19843,6 +19981,22 @@
     document.querySelectorAll("#sj-presets-bar [data-preset-mode]").forEach((btn) => {
       btn.addEventListener("click", () => applySetupPreset(btn.dataset.presetMode || "classic-6"));
     });
+
+    renderCuratedPacksStrip();
+    const curatedPacksStrip = document.getElementById("sj-curated-packs-strip");
+    if (curatedPacksStrip) {
+      curatedPacksStrip.addEventListener("click", (ev) => {
+        const targetBtn =
+          ev.target && typeof ev.target.closest === "function"
+            ? ev.target.closest("[data-curated-pack-id]")
+            : null;
+        if (!targetBtn || !curatedPacksStrip.contains(targetBtn)) return;
+        const packId = targetBtn.dataset.curatedPackId || "";
+        if (!packId) return;
+        const action = targetBtn.dataset.curatedAction || "launch";
+        applyCuratedPack(packId, { autoLaunch: action !== "customize" });
+      });
+    }
 
     const quickFiltersBar = document.getElementById("category-quick-filters");
     if (quickFiltersBar) {

@@ -1276,9 +1276,195 @@
     return { selectedIds: result, addedCount, addedGroupsCount: addedGroups.size };
   }
 
+  /**
+   * الحزم الجاهزة بضغطة واحدة (Phase G2 — 1-Tap Curated Packs)
+   * 4 حزم متوازنة تستخدم معرفات MAIN_CATEGORY_CATALOG الفعلية وأيقونات SVG من TaaleelahIcons
+   */
+  const CURATED_PACKS = Object.freeze([
+    Object.freeze({
+      id: "family-night",
+      title: "جمعة عائلية",
+      subtitle: "أردن • إسلاميات • ثقافة ودراما",
+      icon: "users",
+      preferredMainIds: Object.freeze(["jordan", "islamic", "arab-countries", "lifestyle", "culture-geo", "movies-series"])
+    }),
+    Object.freeze({
+      id: "friends-night",
+      title: "سهرة شباب",
+      subtitle: "كورة • أفلام • ألغاز وتحديات",
+      icon: "flame",
+      preferredMainIds: Object.freeze(["football", "movies-series", "entertainment", "puzzles", "visual", "sports"])
+    }),
+    Object.freeze({
+      id: "sports-cinema",
+      title: "كورة وفن",
+      subtitle: "كرة قدم • رياضة • سينما ومسلسلات",
+      icon: "trophy",
+      preferredMainIds: Object.freeze(["football", "sports", "movies-series", "entertainment", "visual"])
+    }),
+    Object.freeze({
+      id: "brain-masters",
+      title: "تحدي الأذكياء",
+      subtitle: "علوم • ألغاز • تاريخ وبصريات",
+      icon: "brain",
+      preferredMainIds: Object.freeze(["science-tech", "puzzles", "culture-geo", "visual", "islamic", "arab-countries"])
+    })
+  ]);
+
+  /**
+   * اختيار فئات متوازنة لحزمة جاهزة بضغطة واحدة:
+   * - يصفّي الفئات الصالحة للعب فقط مع تفضيل hasMinQuestionsFn متى توفّر عدد كافٍ
+   * - يُعطي الأولوية للفئات غير الملعوبة داخل preferredMainIds مع جولة أولى متوازنة (فئة لكل مجموعة رئيسية مفضلة)
+   * - يُكمل من بقية غير الملعوبة ثم الملعوبة داخل preferredMainIds ثم completeRandomSelection كاحتياط مضمون
+   */
+  function selectCuratedPackCategories(
+    packId,
+    allCategories,
+    targetCount = 6,
+    { resolveGroupFn = null, customIdsSet = null, getNewCountFn = null, hasMinQuestionsFn = null } = {}
+  ) {
+    const cleanPackId = String(packId || "").trim().toLowerCase();
+    const pack = CURATED_PACKS.find((p) => p.id === cleanPackId) || null;
+    if (!pack) {
+      return { pack: null, selectedIds: [], matchedPreferredCount: 0 };
+    }
+
+    const target = Math.max(1, Number(targetCount) || 6);
+    const all = Array.isArray(allCategories)
+      ? allCategories.filter(
+          (c) => c && c.id && !isCategoryHiddenFromPlayers(c) && !isComingSoonCategory(c) && hasValidQuestions(c)
+        )
+      : [];
+
+    if (all.length === 0) {
+      return { pack, selectedIds: [], matchedPreferredCount: 0 };
+    }
+
+    const eligible =
+      typeof hasMinQuestionsFn === "function" && all.filter(hasMinQuestionsFn).length >= target
+        ? all.filter(hasMinQuestionsFn)
+        : all;
+
+    const newCountOf = (cat) =>
+      typeof getNewCountFn === "function"
+        ? getNewCountFn(cat)
+        : cat._questionsLoaded === false
+          ? Math.max(0, Number(cat.questionCount) || 0)
+          : cat.questions
+            ? cat.questions.length
+            : 0;
+
+    const mainIdCache = new Map();
+    const getMainId = (cat) => {
+      if (mainIdCache.has(cat.id)) return mainIdCache.get(cat.id);
+      const mId = resolveMainCategoryInfo(cat, { resolveGroupFn, customIdsSet }).id;
+      mainIdCache.set(cat.id, mId);
+      return mId;
+    };
+
+    const preferredIds = Array.isArray(pack.preferredMainIds) ? pack.preferredMainIds : [];
+    const preferredSet = new Set(preferredIds);
+
+    // تجميع الفئات المرشحة ضمن المجموعات الرئيسية المفضلة مع عشوائية خفيفة بين الفئات المتساوية لتجديد كل جولة
+    const unplayedByMain = new Map();
+    const playedByMain = new Map();
+    preferredIds.forEach((mId) => {
+      unplayedByMain.set(mId, []);
+      playedByMain.set(mId, []);
+    });
+
+    eligible.forEach((cat) => {
+      const mId = getMainId(cat);
+      if (!preferredSet.has(mId)) return;
+      if (newCountOf(cat) > 0) {
+        unplayedByMain.get(mId).push(cat);
+      } else {
+        playedByMain.get(mId).push(cat);
+      }
+    });
+
+    const sortWithLightRandomness = (list) =>
+      shuffle(list).sort((a, b) => newCountOf(b) - newCountOf(a));
+
+    unplayedByMain.forEach((list, mId) => {
+      unplayedByMain.set(mId, sortWithLightRandomness(list));
+    });
+    playedByMain.forEach((list, mId) => {
+      playedByMain.set(mId, shuffle(list));
+    });
+
+    const selectedIds = [];
+    const selectedSet = new Set();
+    let matchedPreferredCount = 0;
+
+    const pickCat = (cat, isPreferred) => {
+      if (!cat || !cat.id || selectedSet.has(cat.id) || selectedIds.length >= target) return false;
+      selectedIds.push(cat.id);
+      selectedSet.add(cat.id);
+      if (isPreferred) matchedPreferredCount += 1;
+      return true;
+    };
+
+    // 1) الجولة الأولى المتوازنة: فئة غير ملعوبة واحدة من كل مجموعة رئيسية مفضلة قبل تكرار أي مجموعة
+    const preferredOrderFirstPass = preferredIds.length > target ? shuffle(preferredIds) : preferredIds;
+    for (let i = 0; i < preferredOrderFirstPass.length && selectedIds.length < target; i++) {
+      const bucket = unplayedByMain.get(preferredOrderFirstPass[i]);
+      if (bucket && bucket.length > 0) {
+        pickCat(bucket.shift(), true);
+      }
+    }
+
+    // 2) إكمال من بقية الفئات غير الملعوبة داخل preferredMainIds بتناوب متوازن بين المجموعات
+    let progressed = true;
+    while (selectedIds.length < target && progressed) {
+      progressed = false;
+      const cycleOrder = shuffle(preferredIds);
+      for (let i = 0; i < cycleOrder.length && selectedIds.length < target; i++) {
+        const bucket = unplayedByMain.get(cycleOrder[i]);
+        if (bucket && bucket.length > 0) {
+          if (pickCat(bucket.shift(), true)) progressed = true;
+        }
+      }
+    }
+
+    // 3) إكمال من الفئات الملعوبة داخل preferredMainIds (بتناوب متوازن) عند استنفاد غير الملعوبة
+    progressed = true;
+    while (selectedIds.length < target && progressed) {
+      progressed = false;
+      const cycleOrder = shuffle(preferredIds);
+      for (let i = 0; i < cycleOrder.length && selectedIds.length < target; i++) {
+        const bucket = playedByMain.get(cycleOrder[i]);
+        if (bucket && bucket.length > 0) {
+          if (pickCat(bucket.shift(), true)) progressed = true;
+        }
+      }
+    }
+
+    // 4) احتياط أخير: الاستعانة بـ completeRandomSelection حتى ترجع دائماً target فئات صالحة (أو أقصى المتاح)
+    if (selectedIds.length < target) {
+      const fallback = completeRandomSelection(all, selectedIds, target, {
+        resolveGroupFn,
+        customIdsSet,
+        getNewCountFn,
+        hasMinQuestionsFn
+      });
+      if (fallback && Array.isArray(fallback.selectedIds)) {
+        fallback.selectedIds.forEach((id) => {
+          if (!selectedSet.has(id) && selectedIds.length < target) {
+            selectedIds.push(id);
+            selectedSet.add(id);
+          }
+        });
+      }
+    }
+
+    return { pack, selectedIds, matchedPreferredCount };
+  }
+
   window.SeenJeemCategoryBrowser = {
     FAVORITES_STORAGE_KEY,
     MAIN_CATEGORY_CATALOG,
+    CURATED_PACKS,
     MIN_PLAYABLE_QUESTIONS,
     getUiIcon,
     getControlIcon,
@@ -1305,6 +1491,7 @@
     buildMainCategoryGroups,
     filterSubcategories,
     completeRandomSelection,
+    selectCuratedPackCategories,
     GENERATED_CATEGORY_COVERS,
     isDefaultCoverSrc,
     resolveGeneratedCategoryCoverPath,
