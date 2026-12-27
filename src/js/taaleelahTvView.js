@@ -121,6 +121,144 @@
       .replace(/'/g, "&#39;");
   }
 
+  function tvIcon(name, cls = "") {
+    if (
+      typeof window !== "undefined" &&
+      window.TaaleelahIcons &&
+      typeof window.TaaleelahIcons.getIcon === "function"
+    ) {
+      const svg = window.TaaleelahIcons.getIcon(name, cls);
+      if (svg) return svg;
+    }
+    return "";
+  }
+
+  function tvTeamDot(team) {
+    const isB = team === "B" || team === 1 || team === "1";
+    return `<span class="ttv-team-dot is-team-${isB ? "b" : "a"}" aria-hidden="true"></span>`;
+  }
+
+  function tvStatusDot(variant = "alive") {
+    return `<span class="ttv-status-dot is-${escapeHtml(String(variant || "alive"))}" aria-hidden="true"></span>`;
+  }
+
+  function tvConnMarkup(isConnected) {
+    return `<span class="ttv-conn-dot" aria-hidden="true"></span><span>${isConnected ? "متصل مباشر" : "جاري الاتصال..."}</span>`;
+  }
+
+  function tvRankBadge(idx) {
+    if (idx === 0) return tvIcon("medal", "ttv-medal-ico is-rank-1");
+    if (idx === 1) return tvIcon("medal", "ttv-medal-ico is-rank-2");
+    if (idx === 2) return tvIcon("medal", "ttv-medal-ico is-rank-3");
+    return `#${idx + 1}`;
+  }
+
+  const TV_EMOJI_TO_ICON = Object.freeze({
+    "📺": "tv",
+    "🎯": "target",
+    "🎤": "mic",
+    "🎙️": "mic",
+    "🎙": "mic",
+    "🎭": "drama",
+    "🕶️": "mask",
+    "🕶": "mask",
+    "🕵️": "detective",
+    "🕵": "detective",
+    "🩺": "stethoscope",
+    "🔍": "search",
+    "🔎": "search",
+    "🤐": "mic-off",
+    "🌙": "moon",
+    "☀️": "sun",
+    "☀": "sun",
+    "🌅": "sunrise",
+    "⚖️": "scale",
+    "⚖": "scale",
+    "🗳️": "vote",
+    "🗳": "vote",
+    "💀": "skull",
+    "🛡️": "shield",
+    "🛡": "shield",
+    "🏘️": "home",
+    "🏘": "home",
+    "🏆": "trophy",
+    "👑": "crown",
+    "🏅": "medal",
+    "🎖️": "award",
+    "🎖": "award",
+    "⚡": "zap",
+    "🔥": "flame",
+    "🔔": "bell",
+    "💡": "lightbulb",
+    "🔒": "lock",
+    "🔐": "lock",
+    "🔑": "key",
+    "🎬": "clapperboard",
+    "🎥": "video",
+    "📸": "camera",
+    "🖼️": "image",
+    "🖼": "image",
+    "🧠": "brain",
+    "👥": "users",
+    "👤": "user",
+    "👀": "eye",
+    "👁️": "eye",
+    "👁": "eye",
+    "🙈": "eye-off",
+    "✨": "sparkles",
+    "🎉": "party-popper",
+    "🎊": "party-popper",
+    "🤝": "handshake",
+    "🕊️": "shield-check",
+    "🕊": "shield-check",
+    "🏹": "crosshair",
+    "🃏": "drama",
+    "🔪": "swords",
+    "📂": "folder",
+    "📚": "book-open",
+    "🌍": "globe",
+    "🌐": "globe",
+    "🎵": "music",
+    "🎶": "music",
+    "⏱️": "timer",
+    "⏱": "timer",
+    "⏳": "clock",
+    "⏸️": "pause",
+    "⏸": "pause",
+    "🔄": "refresh-cw",
+    "🔁": "repeat",
+    "🎮": "gamepad-2",
+    "📱": "smartphone",
+    "⌨️": "keyboard",
+    "⌨": "keyboard",
+    "🔗": "link",
+    "💬": "message-square",
+    "📡": "radio",
+    "🚀": "rocket",
+    "⭐": "star",
+    "🌟": "star",
+    "👏": "award"
+  });
+
+  function tvResolveIcon(rawIcon, fallbackIconName = "target", cls = "") {
+    const clean = typeof rawIcon === "string" ? rawIcon.trim() : "";
+    if (clean) {
+      if (/^[a-z0-9-]+$/i.test(clean) && window.TaaleelahIcons && typeof window.TaaleelahIcons.hasIcon === "function" && window.TaaleelahIcons.hasIcon(clean)) {
+        return tvIcon(clean, cls);
+      }
+      if (TV_EMOJI_TO_ICON[clean]) {
+        return tvIcon(TV_EMOJI_TO_ICON[clean], cls);
+      }
+      // فحص أول رمز إذا كان مركباً (مثل 🩺✨ أو 🛡️💀)
+      for (const key of Object.keys(TV_EMOJI_TO_ICON)) {
+        if (clean.includes(key)) {
+          return tvIcon(TV_EMOJI_TO_ICON[key], cls);
+        }
+      }
+    }
+    return tvIcon(fallbackIconName, cls);
+  }
+
   function formatSpacedCode(code) {
     return String(code || "----")
       .split("")
@@ -570,7 +708,8 @@
         this._bankToastEl = el;
       }
       const toast = this._bankToastEl;
-      toast.textContent = String(message);
+      const icoName = variant === "warning" ? "alert-triangle" : variant === "info" ? "info" : "check-circle";
+      toast.innerHTML = `${tvIcon(icoName, "ttv-toast-ico")}<span>${escapeHtml(String(message))}</span>`;
       toast.classList.remove("is-info", "is-warning", "is-success", "is-visible");
       toast.classList.add(
         variant === "warning" ? "is-warning" : variant === "info" ? "is-info" : "is-success"
@@ -748,7 +887,7 @@
           source: "tv-auto-sync"
         });
         if (res && res.ok && showAutoToast) {
-          this._showTvToast("✨ تم تحديث بنك الأسئلة تلقائياً", "success", 4500);
+          this._showTvToast("تم تحديث بنك الأسئلة تلقائياً", "success", 4500);
         }
         return res;
       } catch (_err) {
@@ -777,7 +916,7 @@
     async forceRefreshQuestionBank() {
       const roomSync = window.TaaleelahTvRoomSync;
       if (!roomSync || typeof roomSync.reloadFullCategoryBank !== "function") {
-        this._showTvToast("⚠️ تعذّر الوصول لبنك الأسئلة حالياً.", "warning", 3500);
+        this._showTvToast("تعذّر الوصول لبنك الأسئلة حالياً.", "warning", 3500);
         return { ok: false };
       }
       if (this._bankSyncBusy) return { ok: true, busy: true };
@@ -786,7 +925,7 @@
       this.pendingBankSync = false;
       this._pendingBankSyncReason = "";
       this._render();
-      this._showTvToast("⏳ جاري مسح الكاش وتحديث بنك الأسئلة...", "info", 3200);
+      this._showTvToast("جاري مسح الكاش وتحديث بنك الأسئلة...", "info", 3200);
       try {
         if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.clearBankOverridesCache === "function") {
           await window.AlMaidanPlatform.clearBankOverridesCache({ resetVersion: false }).catch(() => {});
@@ -798,16 +937,16 @@
         });
         if (res && res.ok) {
           this._showTvToast(
-            `✅ تم تحديث بنك الأسئلة (${res.categoriesCount} فئة • ${res.questionsCount.toLocaleString("ar-EG")} سؤال)`,
+            `تم تحديث بنك الأسئلة (${res.categoriesCount} فئة • ${res.questionsCount.toLocaleString("ar-EG")} سؤال)`,
             "success",
             4800
           );
         } else {
-          this._showTvToast("⚠️ تعذّر تحديث الأسئلة — تحقق من اتصال الإنترنت وحاول مجدداً.", "warning", 4500);
+          this._showTvToast("تعذّر تحديث الأسئلة — تحقق من اتصال الإنترنت وحاول مجدداً.", "warning", 4500);
         }
         return res;
       } catch (_err) {
-        this._showTvToast("⚠️ حدث خطأ أثناء تحديث الأسئلة.", "warning", 4500);
+        this._showTvToast("حدث خطأ أثناء تحديث الأسئلة.", "warning", 4500);
         return { ok: false };
       } finally {
         this._selfSyncingOverrides = false;
@@ -1294,7 +1433,7 @@
       bubble.style.setProperty("--rx-drift", `${driftX + laneOffset}px`);
       bubble.innerHTML = `
         <span class="ttv-rx-content">${escapeHtml(String(rx.content || ""))}</span>
-        <span class="ttv-rx-sender">${rx.senderRole === "audience" ? "👀 " : ""}${escapeHtml(String(rx.senderName || ""))}</span>
+        <span class="ttv-rx-sender">${rx.senderRole === "audience" ? tvIcon("eye", "ttv-rx-aud-ico") : ""}${escapeHtml(String(rx.senderName || ""))}</span>
       `;
       const removeBubble = () => {
         if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
@@ -1445,7 +1584,7 @@
       const themeBtn = document.getElementById("ttv-btn-theme-cycle");
       if (themeBtn) {
         const labels = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
-        themeBtn.textContent = `🎨 ${labels[resolved] || "الأصلي"}`;
+        themeBtn.innerHTML = `${tvIcon("palette")}<span>${labels[resolved] || "الأصلي"}</span>`;
       }
     }
 
@@ -1470,7 +1609,7 @@
       const themeBtn = document.getElementById("ttv-btn-theme-cycle");
       if (themeBtn) {
         const labels = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
-        themeBtn.textContent = `🎨 ${labels[next] || "الأصلي"}`;
+        themeBtn.innerHTML = `${tvIcon("palette")}<span>${labels[next] || "الأصلي"}</span>`;
       }
     }
 
@@ -1478,7 +1617,7 @@
       const pill = document.getElementById("ttv-conn-pill");
       if (!pill) return;
       pill.className = `ttv-conn-pill ${this.connected ? "is-on" : "is-off"}`;
-      pill.textContent = this.connected ? "🟢 متصل مباشر" : "🟡 جاري الاتصال...";
+      pill.innerHTML = tvConnMarkup(this.connected);
     }
 
     /* =========================================================
@@ -1793,9 +1932,10 @@
       const isComeback = multiplier === 3 && diff >= 100;
       this._feudMultBanner = {
         multiplier,
-        title: multiplier === 3 ? "🔥 جولة الثلاثة أضعاف ×3!" : "⚡ جولة النقاط المضاعفة ×2!",
+        icon: multiplier === 3 ? "flame" : "zap",
+        title: multiplier === 3 ? "جولة الثلاثة أضعاف ×3!" : "جولة النقاط المضاعفة ×2!",
         subtitle: isComeback
-          ? `🔥 فرصة الريمونتادا! الفارق ${diff} نقطة — كل شيء ممكن الآن!`
+          ? `فرصة الريمونتادا! الفارق ${diff} نقطة — كل شيء ممكن الآن!`
           : multiplier === 3
             ? "كل إجابة صحيحة تُضرب في 3!"
             : "كل إجابة صحيحة تُضرب في 2!",
@@ -2278,7 +2418,7 @@
         const icoEl = document.getElementById("ttv-mafia-night-cue-icon");
         const titleEl = document.getElementById("ttv-mafia-night-cue-title");
         const subEl = document.getElementById("ttv-mafia-night-cue-sub");
-        if (icoEl) icoEl.textContent = activeCue.icon || "🌙";
+        if (icoEl) icoEl.innerHTML = tvResolveIcon(activeCue.icon, "moon", "ttv-hero-svg-md");
         if (titleEl) titleEl.textContent = activeCue.title || "";
         if (subEl) subEl.textContent = activeCue.subtitle || "";
         this.root.querySelectorAll("[data-mafia-cue-step]").forEach((el) => {
@@ -2727,7 +2867,7 @@
           if (box && !box.querySelector(".ttv-img-fallback-box")) {
             const fb = document.createElement("div");
             fb.className = "ttv-img-fallback-box";
-            fb.innerHTML = `<span>🖼️</span><strong>تعذّر تحميل الصورة</strong>`;
+            fb.innerHTML = `${tvIcon("image", "ttv-img-fb-ico")}<strong>تعذّر تحميل الصورة</strong>`;
             box.appendChild(fb);
           }
         };
@@ -2822,16 +2962,16 @@
           <div class="ttv-topbar-controls">
             ${
               showRoomBadge
-                ? `<div class="ttv-session-pill">📺 كود الشاشة: <strong>${escapeHtml(this.code)}</strong></div>`
+                ? `<div class="ttv-session-pill">${tvIcon("tv")}<span>كود الشاشة:</span><strong dir="ltr">${escapeHtml(this.code)}</strong></div>`
                 : ""
             }
             ${
               isTvRoom
-                ? `<div id="ttv-audience-pill" class="ttv-audience-pill">👥 الجمهور: <strong>${audienceCount}</strong></div>`
+                ? `<div id="ttv-audience-pill" class="ttv-audience-pill">${tvIcon("users")}<span>الجمهور:</span><strong>${audienceCount}</strong></div>`
                 : ""
             }
             <span id="ttv-conn-pill" class="ttv-conn-pill ${this.connected ? "is-on" : "is-off"}">
-              ${this.connected ? "🟢 متصل مباشر" : "🟡 جاري الاتصال..."}
+              ${tvConnMarkup(this.connected)}
             </span>
             ${
               needsAudioUnlock
@@ -2842,7 +2982,7 @@
                     data-tv-focusable="true"
                     data-tv-focus-id="studio-unlock"
                   >
-                    🔊 تفعيل صوت الاستوديو
+                    ${tvIcon("volume-2")}<span>تفعيل صوت الاستوديو</span>
                   </button>`
                 : ""
             }
@@ -2854,7 +2994,7 @@
               data-tv-focus-id="theme-cycle"
               title="تبديل مظهر شاشة التلفزيون (الأصلي / أركيد / مجلس)"
             >
-              🎨 ${({ original: "الأصلي", retro: "أركيد", majlis: "مجلس" })[this.activeTheme || (window.TaaleelahTheme ? window.TaaleelahTheme.getCurrent() : "original")] || "الأصلي"}
+              ${tvIcon("palette")}<span>${({ original: "الأصلي", retro: "أركيد", majlis: "مجلس" })[this.activeTheme || (window.TaaleelahTheme ? window.TaaleelahTheme.getCurrent() : "original")] || "الأصلي"}</span>
             </button>
             <button
               type="button"
@@ -2863,7 +3003,7 @@
               data-tv-focusable="true"
               data-tv-focus-id="sound-toggle"
             >
-              ${this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم"}
+              ${tvIcon(this.soundEnabled ? "volume-2" : "volume-x")}<span>${this.soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم"}</span>
             </button>
             ${
               isTvRoom &&
@@ -2886,7 +3026,7 @@
                       aria-pressed="${String(bgmMuted)}"
                       title="كتم أو تشغيل موسيقى الخلفية"
                     >
-                      ${bgmMuted ? "🎵 موسيقى: صامت" : "🎵 موسيقى: شغالة"}
+                      ${tvIcon(bgmMuted ? "volume-x" : "music")}<span>${bgmMuted ? "موسيقى: صامت" : "موسيقى: شغالة"}</span>
                     </button>`;
                   })()
                 : ""
@@ -2901,7 +3041,7 @@
                     data-tv-focus-id="test-narrator"
                     title="تشغيل مقطع اختباري لصوت الراوي الاحترافي"
                   >
-                    🎙️ اختبار الراوي
+                    ${tvIcon("mic")}<span>اختبار الراوي</span>
                   </button>`
                 : ""
             }
@@ -2916,7 +3056,7 @@
                     data-tv-focus-id="narrator-toggle"
                     title="قراءة نصوص الراوي بالصوت العربي التلقائي على سماعات التلفزيون"
                   >
-                    ${this.narratorVoiceEnabled ? "🎙️ الراوي: مفعّل" : "🔇 الراوي: مكتوم"}
+                    ${tvIcon(this.narratorVoiceEnabled ? "mic" : "mic-off")}<span>${this.narratorVoiceEnabled ? "الراوي: مفعّل" : "الراوي: مكتوم"}</span>
                   </button>`
                 : ""
             }
@@ -2930,7 +3070,7 @@
                     data-tv-focus-id="open-admin-sim"
                     title="محاكي الاختبار الفردي (خاص بالأدمن فقط)"
                   >
-                    🧪 محاكي الاختبار (أدمن)
+                    ${tvIcon("flask-conical")}<span>محاكي الاختبار (أدمن)</span>
                   </button>`
                 : ""
             }
@@ -2938,7 +3078,7 @@
               (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.status !== "lobby") ||
               s.status === "playing" ||
               s.status === "paired"
-                ? `<button type="button" id="ttv-btn-new-session" class="ttv-dpad-btn ttv-ghost-btn" data-tv-focusable="true" data-tv-focus-id="new-session">🔄 غرفة جديدة</button>`
+                ? `<button type="button" id="ttv-btn-new-session" class="ttv-dpad-btn ttv-ghost-btn" data-tv-focusable="true" data-tv-focus-id="new-session">${tvIcon("refresh-cw")}<span>غرفة جديدة</span></button>`
                 : ""
             }
           </div>
@@ -2952,13 +3092,13 @@
         <div class="ttv-keypad-overlay" role="dialog" aria-modal="true" aria-label="أدخل كود غرفة جاهزة">
           <div class="ttv-keypad-card">
             <div class="ttv-keypad-head">
-              <h2>⌨️ أدخل كود غرفة جاهزة</h2>
+              <h2>${tvIcon("keyboard")}<span>أدخل كود غرفة جاهزة</span></h2>
               <p>استخدم أسهم ريموت التلفزيون لإدخال كود الغرفة (مثل <strong>SUPC</strong> أو <strong>4829</strong>)</p>
             </div>
-            <div class="ttv-keypad-display" aria-live="polite">
+            <div class="ttv-keypad-display" dir="ltr" aria-live="polite">
               ${escapeHtml(this.keypadValue || "____")}
             </div>
-            ${this.keypadError ? `<div class="ttv-keypad-error">⚠️ ${escapeHtml(this.keypadError)}</div>` : ""}
+            ${this.keypadError ? `<div class="ttv-keypad-error">${tvIcon("alert-triangle")}<span>${escapeHtml(this.keypadError)}</span></div>` : ""}
             <div class="ttv-keypad-grid">
               ${KEYPAD_ROWS.map((row) =>
                 row
@@ -2966,16 +3106,16 @@
                     let label = k;
                     let cls = "ttv-dpad-btn ttv-key-btn";
                     if (k === "BACK") {
-                      label = "⌫ مسح";
+                      label = `${tvIcon("delete")}<span>مسح</span>`;
                       cls += " is-action";
                     } else if (k === "CLEAR") {
                       label = "تفريغ";
                       cls += " is-action";
                     } else if (k === "GO") {
-                      label = this.keypadBusy ? "⏳..." : "✅ اتصال";
+                      label = this.keypadBusy ? `${tvIcon("clock")}<span>...</span>` : `${tvIcon("check")}<span>اتصال</span>`;
                       cls += " is-confirm";
                     } else if (k === "CLOSE") {
-                      label = "⬅️ رجوع";
+                      label = `${tvIcon("arrow-right")}<span>رجوع</span>`;
                       cls += " is-cancel";
                     }
                     return `<button type="button" class="${cls}" data-tv-focusable="true" data-tv-focus-id="key-${k}" data-ttv-key="${k}" ${this.keypadBusy ? "disabled" : ""}>${label}</button>`;
@@ -2994,15 +3134,15 @@
         <main class="ttv-landing-stage">
           <div class="ttv-landing-grid">
             <section class="ttv-pair-card ttv-pair-primary">
-              <div class="ttv-step-pill">الطريقة الأسرع • امسح أو أدخل الكود</div>
+              <div class="ttv-step-pill">${tvIcon("tv")}<span>الطريقة الأسرع • امسح أو أدخل الكود</span></div>
               <h1 class="ttv-hero-heading">اربط هاتفك بالتلفزيون في ثانيتين!</h1>
               <p class="ttv-hero-desc">
-                امسح رمز <strong>QR</strong> بكاميرا هاتفك، أو افتح <strong>meedanplay.app</strong> واختر «📺 عرض على التلفزيون» ثم أدخل الكود:
+                امسح رمز <strong>QR</strong> بكاميرا هاتفك، أو افتح <strong>meedanplay.app</strong> واختر «عرض على التلفزيون» ثم أدخل الكود:
               </p>
-              <div class="ttv-big-code-box" aria-label="كود الربط ${escapeHtml(this.code)}">
-                ${this.loading ? `<span class="ttv-code-loading">⏳ جاري توليد الكود...</span>` : formatSpacedCode(this.code)}
+              <div class="ttv-big-code-box" dir="ltr" aria-label="كود الربط ${escapeHtml(this.code)}">
+                ${this.loading ? `<span class="ttv-code-loading">${tvIcon("clock")}<span>جاري توليد الكود...</span></span>` : formatSpacedCode(this.code)}
               </div>
-              ${this.errorMessage ? `<div class="ttv-error-banner">⚠️ ${escapeHtml(this.errorMessage)}</div>` : ""}
+              ${this.errorMessage ? `<div class="ttv-error-banner">${tvIcon("alert-triangle")}<span>${escapeHtml(this.errorMessage)}</span></div>` : ""}
               <div class="ttv-landing-actions">
                 <button
                   type="button"
@@ -3011,7 +3151,7 @@
                   data-tv-focusable="true"
                   data-tv-focus-id="open-keypad"
                 >
-                  ⌨️ أدخل كود غرفة جاهزة
+                  ${tvIcon("keyboard")}<span>أدخل كود غرفة جاهزة</span>
                 </button>
                 <button
                   type="button"
@@ -3020,7 +3160,7 @@
                   data-tv-focusable="true"
                   data-tv-focus-id="refresh-code"
                 >
-                  🔄 توليد كود جديد
+                  ${tvIcon("refresh-cw")}<span>توليد كود جديد</span>
                 </button>
                 <button
                   type="button"
@@ -3030,23 +3170,23 @@
                   data-tv-focus-id="refresh-bank"
                   ${this._bankSyncBusy ? "disabled" : ""}
                 >
-                  ${this._bankSyncBusy ? "⏳ جاري التحديث..." : "🔄 تحديث الأسئلة"}
+                  ${this._bankSyncBusy ? `${tvIcon("clock")}<span>جاري التحديث...</span>` : `${tvIcon("refresh-cw")}<span>تحديث الأسئلة</span>`}
                 </button>
               </div>
             </section>
 
             <section class="ttv-pair-card ttv-pair-qr-panel">
               <div class="ttv-qr-frame">
-                ${qrSvg || `<div class="ttv-qr-placeholder">⏳</div>`}
+                ${qrSvg || `<div class="ttv-qr-placeholder">${tvIcon("clock", "ttv-hero-svg-md")}</div>`}
               </div>
               <div class="ttv-qr-caption">
-                <strong>📱 امسح الرمز للربط الفوري</strong>
-                <span>${escapeHtml(this.pairUrl || "https://meedanplay.app/?pairTV=...")}</span>
+                <strong>${tvIcon("smartphone")}<span>امسح الرمز للربط الفوري</span></strong>
+                <span dir="ltr">${escapeHtml(this.pairUrl || "https://meedanplay.app/?pairTV=...")}</span>
               </div>
               <div class="ttv-games-badges">
-                <span>🎤 تحدي الجمهور</span>
-                <span>🎯 التحدي الثقافي</span>
-                <span>🕶️ المافيا</span>
+                <span>${tvIcon("mic")}<span>تحدي الجمهور</span></span>
+                <span>${tvIcon("target")}<span>التحدي الثقافي</span></span>
+                <span>${tvIcon("mask")}<span>المافيا</span></span>
               </div>
             </section>
           </div>
@@ -3056,24 +3196,32 @@
 
     _renderPairedLobbyHtml(session) {
       const hostName = session.hostName || "المقدم";
+      const gameIconName =
+        session.gameId === "audience-challenge"
+          ? "mic"
+          : session.gameId === "trivia"
+            ? "target"
+            : session.gameId === "mafia"
+              ? "mask"
+              : "gamepad-2";
       const gameLabel =
         session.gameId === "audience-challenge"
-          ? "🎤 تحدي الجمهور"
+          ? "تحدي الجمهور"
           : session.gameId === "trivia"
-            ? "🎯 التحدي الثقافي (سين جيم)"
+            ? "التحدي الثقافي (سين جيم)"
             : session.gameId === "mafia"
-              ? "🕶️ لعبة المافيا — الراوي الآلي"
+              ? "لعبة المافيا — الراوي الآلي"
               : "جاري اختيار اللعبة من هاتف المقدم...";
 
       return `
         <main class="ttv-lobby-stage">
           <div class="ttv-lobby-card">
-            <div class="ttv-lobby-pulse">📺</div>
-            <div class="ttv-connected-tag">🟢 تم الربط بنجاح مع هاتف المقدم</div>
+            <div class="ttv-lobby-pulse">${tvIcon("tv", "ttv-hero-svg-lg")}</div>
+            <div class="ttv-connected-tag"><span class="ttv-conn-dot is-on" aria-hidden="true"></span><span>تم الربط بنجاح مع هاتف المقدم</span></div>
             <h1 class="ttv-lobby-title">أهلاً يا ${escapeHtml(hostName)}!</h1>
-            <p class="ttv-lobby-sub">${escapeHtml(gameLabel)}</p>
+            <p class="ttv-lobby-sub">${tvIcon(gameIconName)}<span>${escapeHtml(gameLabel)}</span></p>
             <div class="ttv-lobby-hint">
-              ستبدأ الشاشة بالعرض التلقائي فور انطلاق الجولة من الهاتف • الإجابات السرية محمية بالكامل 🔒
+              ${tvIcon("lock")}<span>ستبدأ الشاشة بالعرض التلقائي فور انطلاق الجولة من الهاتف • الإجابات السرية محمية بالكامل</span>
             </div>
           </div>
         </main>
@@ -3102,18 +3250,18 @@
         const winIdx = scores[0] >= scores[1] ? 0 : 1;
         return `
           <main class="ttv-game-stage ttv-winner-stage">
-            <div class="ttv-winner-trophy">🏆</div>
+            <div class="ttv-winner-trophy">${tvIcon("trophy", "ttv-trophy-svg")}</div>
             <div class="ttv-phase-pill">نهاية تحدي الجمهور</div>
             <h1 class="ttv-winner-headline">
-              ${isDraw ? "🤝 تعادل مثير بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(teamNames[winIdx])}»!`}
+              ${isDraw ? `${tvIcon("handshake")}<span>تعادل مثير بين الفريقين!</span>` : `مبروك الفوز لـ «${escapeHtml(teamNames[winIdx])}»!`}
             </h1>
             <div class="ttv-winner-scores-grid">
               <div class="ttv-winner-card is-team-0${!isDraw && winIdx === 0 ? " is-champ" : ""}">
-                <span>🔵 ${escapeHtml(teamNames[0])}</span>
+                <span>${tvTeamDot("A")}${escapeHtml(teamNames[0])}</span>
                 <strong>${scores[0]}</strong>
               </div>
               <div class="ttv-winner-card is-team-1${!isDraw && winIdx === 1 ? " is-champ" : ""}">
-                <span>🟠 ${escapeHtml(teamNames[1])}</span>
+                <span>${tvTeamDot("B")}${escapeHtml(teamNames[1])}</span>
                 <strong>${scores[1]}</strong>
               </div>
             </div>
@@ -3132,11 +3280,11 @@
 
         return `
           <main class="ttv-game-stage ttv-ff-fm-stage">
-            ${fm.duplicateFlash ? `<div class="ttv-strike-overlay"><div class="ttv-dup-massive">🔁 إجابة مكررة!</div></div>` : ""}
+            ${fm.duplicateFlash ? `<div class="ttv-strike-overlay"><div class="ttv-dup-massive">${tvIcon("repeat")}<span>إجابة مكررة!</span></div></div>` : ""}
             <div class="ttv-fm-header">
               <div>
-                <div class="ttv-phase-pill">⚡ الجولة السريعة (Fast Money) — ${escapeHtml(fm.teamName || "")}</div>
-                <h1 class="ttv-fm-heading">${fm.subPhase === "p1" ? "دور اللاعب الأول" : fm.subPhase === "p2" ? "دور اللاعب الثاني (إجابات الأول مخفية 🙈)" : "الكشف الحماسي نحو 200 نقطة!"}</h1>
+                <div class="ttv-phase-pill">${tvIcon("zap")}<span>الجولة السريعة (Fast Money) — ${escapeHtml(fm.teamName || "")}</span></div>
+                <h1 class="ttv-fm-heading">${fm.subPhase === "p1" ? "دور اللاعب الأول" : fm.subPhase === "p2" ? `${tvIcon("eye-off")}<span>دور اللاعب الثاني (إجابات الأول مخفية)</span>` : "الكشف الحماسي نحو 200 نقطة!"}</h1>
               </div>
               <div class="ttv-fm-meters">
                 ${fm.subPhase !== "reveal" ? `<div class="ttv-fm-clock${(fm.timeLeft || 0) <= 5 ? " is-urgent" : ""}"><span>الوقت</span><strong>${fm.timeLeft || 0}</strong></div>` : ""}
@@ -3152,7 +3300,7 @@
                   return `
                     <div class="ttv-fm-row${fm.activeQIdx === i && fm.subPhase !== "reveal" ? " is-active" : ""}">
                       <div class="ttv-fm-cell${a1.revealed ? " is-shown" : ""}">
-                        <span>${a1.revealed ? escapeHtml(a1.text || "—") : fm.subPhase === "p2" ? "🙈 مخفية" : "••••••"}</span>
+                        <span>${a1.revealed ? escapeHtml(a1.text || "—") : fm.subPhase === "p2" ? `${tvIcon("eye-off")}<span>مخفية</span>` : "••••••"}</span>
                         <strong>${a1.revealed ? a1.points : "—"}</strong>
                       </div>
                       <div class="ttv-fm-idx">#${i + 1}</div>
@@ -3174,7 +3322,11 @@
       const isSteal = p.phase === "steal";
       const strikes = Number(p.strikes) || 0;
       const multBadge =
-        mult === 3 ? "🔥 ×3" : mult === 2 ? "⚡ ×2" : `الجولة ${p.roundNumber || 1} / ${p.totalRounds || 4}`;
+        mult === 3
+          ? `${tvIcon("flame")}<span>×3</span>`
+          : mult === 2
+            ? `${tvIcon("zap")}<span>×2</span>`
+            : `الجولة ${p.roundNumber || 1} / ${p.totalRounds || 4}`;
 
       return `
         <main class="ttv-game-stage ttv-ff-stage${isSteal ? " is-steal" : ""}">
@@ -3182,7 +3334,7 @@
 
           <section class="ttv-ff-scoreboard">
             <div class="ttv-team-pillar is-team-0${spotTeam === 0 ? " is-spotlight" : ""}">
-              <span class="ttv-team-name">🔵 ${escapeHtml(teamNames[0])}</span>
+              <span class="ttv-team-name">${tvTeamDot("A")}${escapeHtml(teamNames[0])}</span>
               <strong class="ttv-team-score">${scores[0]}</strong>
             </div>
             <div class="ttv-pot-pillar">
@@ -3191,7 +3343,7 @@
               <span class="ttv-mult-pill">${multBadge}</span>
             </div>
             <div class="ttv-team-pillar is-team-1${spotTeam === 1 ? " is-spotlight" : ""}">
-              <span class="ttv-team-name">🟠 ${escapeHtml(teamNames[1])}</span>
+              <span class="ttv-team-name">${tvTeamDot("B")}${escapeHtml(teamNames[1])}</span>
               <strong class="ttv-team-score">${scores[1]}</strong>
             </div>
           </section>
@@ -3207,15 +3359,15 @@
             screen === "faceoff"
               ? bw && bw.name
                 ? `<div class="ttv-buzzer-spotlight is-team-${Number(bw.teamIdx ?? bw.team ?? 0)}">
-                     <span class="ttv-buzz-ico">🔔</span>
+                     <span class="ttv-buzz-ico">${tvIcon("bell")}</span>
                      <strong>أسرع جرس: ${escapeHtml(bw.name)}</strong>
-                     <span>(${escapeHtml(teamNames[Number(bw.teamIdx ?? bw.team ?? 0)])})${bw.reactionMs != null ? ` • ⏱️ ${bw.reactionMs}ms` : ""}</span>
+                     <span>(${escapeHtml(teamNames[Number(bw.teamIdx ?? bw.team ?? 0)])})${bw.reactionMs != null ? ` • ${tvIcon("timer")} ${bw.reactionMs}ms` : ""}</span>
                    </div>`
-                : `<div class="ttv-buzzer-open-banner">🔔 مرحلة المواجهة (Face-Off) — الجرس مفتوح الآن!</div>`
+                : `<div class="ttv-buzzer-open-banner">${tvIcon("bell")}<span>مرحلة المواجهة (Face-Off) — الجرس مفتوح الآن!</span></div>`
               : isSteal
-                ? `<div class="ttv-steal-banner">⚡ فرصة السرقة الآن لـ «${escapeHtml(teamNames[p.stealTeamIdx] || "")}» — إجابة واحدة تسرق ${p.roundPot || 0} نقطة!</div>`
+                ? `<div class="ttv-steal-banner">${tvIcon("zap")}<span>فرصة السرقة الآن لـ «${escapeHtml(teamNames[p.stealTeamIdx] || "")}» — إجابة واحدة تسرق ${p.roundPot || 0} نقطة!</span></div>`
                 : p.awardedToTeam !== null && p.awardedToTeam !== undefined
-                  ? `<div class="ttv-award-banner">🏆 تم منح ${p.roundPot || 0} نقطة إلى «${escapeHtml(teamNames[p.awardedToTeam] || "")}»!</div>`
+                  ? `<div class="ttv-award-banner">${tvIcon("trophy")}<span>تم منح ${p.roundPot || 0} نقطة إلى «${escapeHtml(teamNames[p.awardedToTeam] || "")}»!</span></div>`
                   : ""
           }
 
@@ -3272,15 +3424,15 @@
                     ${
                       pu
                         ? `<div class="ttv-team-powerups">
-                            ${doubleLeft !== null ? `<span class="ttv-pu-chip${doubleLeft <= 0 ? " is-used" : ""}${isActive && doubleArmed ? " is-armed" : ""}">⚡ 2× (${doubleLeft})</span>` : ""}
-                            ${swapLeft !== null ? `<span class="ttv-pu-chip${swapLeft <= 0 ? " is-used" : ""}">🔄 تبديل (${swapLeft})</span>` : ""}
+                            ${doubleLeft !== null ? `<span class="ttv-pu-chip${doubleLeft <= 0 ? " is-used" : ""}${isActive && doubleArmed ? " is-armed" : ""}">${tvIcon("zap")}<span>2× (${doubleLeft})</span></span>` : ""}
+                            ${swapLeft !== null ? `<span class="ttv-pu-chip${swapLeft <= 0 ? " is-used" : ""}">${tvIcon("repeat")}<span>تبديل (${swapLeft})</span></span>` : ""}
                            </div>`
                         : ""
                     }
                   </div>
                   <div class="ttv-trivia-team-right">
                     <strong class="ttv-trivia-team-score">${Number(t && t.score) || 0}</strong>
-                    ${isActive ? `<span class="ttv-turn-chip">${doubleArmed ? "⚡ 2× نشطة" : "🔦 الدور الآن"}</span>` : ""}
+                    ${isActive ? `<span class="ttv-turn-chip">${doubleArmed ? `${tvIcon("zap")}<span>2× نشطة</span>` : `${tvIcon("target")}<span>الدور الآن</span>`}</span>` : ""}
                   </div>
                 </div>
               `;
@@ -3310,7 +3462,7 @@
       if (memInfo.isMemory && !isRevealed && memInfo.phase === "question") {
         return `
           <div class="ttv-memory-hidden-banner">
-            <span>🧠</span>
+            ${tvIcon("brain", "ttv-hero-svg-md")}
             <strong>انتهى وقت المعاينة — أجب من ذاكرتك</strong>
           </div>
         `;
@@ -3323,7 +3475,7 @@
       if (imgs.length >= 2) {
         const isPair = imgs.length === 2;
         const isSpotDiff = visualType === "spot-diff";
-        const connectorIcon = qv.showPlus ? "+" : "🔗";
+        const connectorIcon = qv.showPlus ? "+" : tvIcon("link");
         return `
           <div class="ttv-multi-media-wrap${isPair ? " is-pair" : ""}${isSpotDiff ? " is-spot-diff" : ""}" style="--ttv-img-cols:${isPair ? 2 : Math.min(4, imgs.length)}">
             ${imgs
@@ -3441,7 +3593,7 @@
         const sortedTeams = (Array.isArray(w.teams) ? w.teams : teams).slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
         return `
           <main class="ttv-game-stage ttv-winner-stage">
-            <div class="ttv-winner-trophy">🏆</div>
+            <div class="ttv-winner-trophy">${tvIcon("trophy", "ttv-trophy-svg")}</div>
             <div class="ttv-phase-pill">${escapeHtml(w.eyebrow || "مبروك الفوز!")}</div>
             <h1 class="ttv-winner-headline">${escapeHtml(w.title || "نهاية التحدي الثقافي!")}</h1>
             <div class="ttv-winner-scores-grid" style="grid-template-columns: repeat(${Math.min(4, Math.max(2, sortedTeams.length))}, minmax(0, 1fr));">
@@ -3449,7 +3601,7 @@
                 .map(
                   (t, idx) => `
                 <div class="ttv-winner-card is-team-${idx % 4}${idx === 0 ? " is-champ" : ""}">
-                  <span>${idx === 0 ? "👑 " : ""}${escapeHtml(t.name || `الفريق ${idx + 1}`)}</span>
+                  <span>${idx === 0 ? tvIcon("crown", "ttv-crown-ico") : tvTeamDot(idx)}${escapeHtml(t.name || `الفريق ${idx + 1}`)}</span>
                   <strong>${Number(t.score) || 0}</strong>
                 </div>
               `
@@ -3504,7 +3656,9 @@
         const vs = qv && (qv.videoScene || (visualType === "video" ? qv : null));
         const isVideoQuestion = Boolean(visualType === "video" && vs && (vs.videoId || vs.videoUrl));
         const isCompleteScene = String((vs && vs.videoMode) || qv.videoMode || "").trim().toLowerCase() === "complete-scene";
-        const videoModeLabel = isCompleteScene ? "🎬 أكمل المشهد" : "🎥 سؤال على المشهد";
+        const videoModeLabel = isCompleteScene
+          ? `${tvIcon("clapperboard")}<span>أكمل المشهد</span>`
+          : `${tvIcon("video")}<span>سؤال على المشهد</span>`;
         const ansImgInBox =
           isRevealed && qv.answerImage && extractQuestionImages(qv).length >= 2
             ? `<div class="ttv-answer-img-wrap"><img src="${escapeHtml(normalizeMediaUrl(qv.answerImage))}" alt="صورة الإجابة" class="ttv-answer-img ttv-managed-img" referrerpolicy="no-referrer" decoding="async" /></div>`
@@ -3517,7 +3671,7 @@
                   .map(
                     (hintStr, idx) => `
                       <div class="ttv-clue-card">
-                        <span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span>
+                        <span class="ttv-clue-badge">${tvIcon("lightbulb")}<span>تلميح ${idx + 1}</span></span>
                         <span class="ttv-clue-text">${escapeHtml(hintStr)}</span>
                       </div>
                     `
@@ -3530,7 +3684,7 @@
           isRevealed && (qv.answerText || ansImgInBox)
             ? `
               <div class="ttv-answer-reveal-box${isVideoQuestion ? " is-side-reveal" : ""}">
-                <span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span>
+                <span class="ttv-answer-reveal-tag">${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span>
                 ${qv.answerText ? `<strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>` : ""}
                 ${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}
                 ${ansImgInBox}
@@ -3544,10 +3698,10 @@
 
             <section class="ttv-trivia-q-card${isVideoQuestion ? " is-video-q-card" : ""}">
               <div class="ttv-trivia-q-meta">
-                <span class="ttv-cat-badge">${escapeHtml(qv.categoryIcon || "🎯")} ${escapeHtml(qv.categoryName || "التحدي الثقافي")}</span>
-                <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points || qv.basePoints) || 200} نقطة${qv.doubleActive ? " • ⚡ 2×" : ""}</span>
+                <span class="ttv-cat-badge">${tvResolveIcon(qv.categoryIcon, "target")}<span>${escapeHtml(qv.categoryName || "التحدي الثقافي")}</span></span>
+                <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points || qv.basePoints) || 200} نقطة${qv.doubleActive ? ` • ${tvIcon("zap")} 2×` : ""}</span>
                 <div class="ttv-trivia-timer-pill${isPaused ? " is-paused" : ""}">
-                  <span>${isPaused ? "⏸️" : "⏱️"}</span>
+                  <span>${tvIcon(isPaused ? "pause" : "timer")}</span>
                   <strong id="ttv-trivia-timer-num" class="${!isUnlimited && remSec <= 10 && remSec > 0 ? "is-urgent" : ""}">${isUnlimited ? "∞" : remSec}</strong>
                   ${isUnlimited ? "" : `<span>${isPaused ? "متوقف" : "ث"}</span>`}
                 </div>
@@ -3580,10 +3734,10 @@
                     <div class="ttv-trivia-q-body${mediaHtml ? " has-media" : ""}${hints.length > 0 ? " has-hints" : ""}">
                       ${
                         isLegacyMemPreview
-                          ? `<div class="ttv-memory-wait-banner">👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</div>`
+                          ? `<div class="ttv-memory-wait-banner">${tvIcon("eye")}<span>ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</span></div>`
                           : displayQuestionText || qv.isCharades
                             ? `<h1 class="ttv-trivia-q-text${mediaHtml ? " is-with-media" : ""}">
-                                ${escapeHtml(displayQuestionText || (qv.isCharades ? "🎭 تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
+                                ${escapeHtml(displayQuestionText || (qv.isCharades ? "تحدي التمثيل — شاهد الممثّل وخمّن الإجابة!" : ""))}
                                </h1>`
                             : ""
                       }
@@ -3614,7 +3768,7 @@
                 return `
                   <div class="ttv-cat-column" style="--ttv-cat-color:${escapeHtml(cat.color || "#38bdf8")}">
                     <div class="ttv-cat-header">
-                      <span class="ttv-cat-ico">${escapeHtml(cat.icon || "🎯")}</span>
+                      <span class="ttv-cat-ico">${tvResolveIcon(cat.icon, "target")}</span>
                       <strong class="ttv-cat-name">${escapeHtml(cat.name || "")}</strong>
                     </div>
                     <div class="ttv-cat-slots-pair">
@@ -3622,7 +3776,7 @@
                         ${rightCol
                           .map(
                             (s) =>
-                              `<div class="ttv-pt-tile${s.played ? " is-played" : ""}">${s.played ? "✓" : Number(s.points) || 200}</div>`
+                              `<div class="ttv-pt-tile${s.played ? " is-played" : ""}">${s.played ? tvIcon("check") : Number(s.points) || 200}</div>`
                           )
                           .join("")}
                       </div>
@@ -3630,7 +3784,7 @@
                         ${leftCol
                           .map(
                             (s) =>
-                              `<div class="ttv-pt-tile${s.played ? " is-played" : ""}">${s.played ? "✓" : Number(s.points) || 200}</div>`
+                              `<div class="ttv-pt-tile${s.played ? " is-played" : ""}">${s.played ? tvIcon("check") : Number(s.points) || 200}</div>`
                           )
                           .join("")}
                       </div>
@@ -3693,7 +3847,7 @@
           <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-lobby-stage">
             <div class="ttv-mafia-lobby-top">
               <div class="ttv-mafia-title-block">
-                <span class="ttv-mafia-badge">${isRoleReveal ? "🔐 توزيع الأدوار السرية" : "🕶️ لعبة المافيا — الراوي الآلي"}</span>
+                <span class="ttv-mafia-badge">${isRoleReveal ? `${tvIcon("lock")}<span>توزيع الأدوار السرية</span>` : `${tvIcon("mask")}<span>لعبة المافيا — الراوي الآلي</span>`}</span>
                 <h1 class="ttv-mafia-headline">
                   ${isRoleReveal ? "تفقدوا هواتفكم الآن لمعرفة أدواركم سراً!" : "انضمّوا الآن إلى غرفة المافيا"}
                 </h1>
@@ -3704,12 +3858,12 @@
                     ? rolesBreakdown
                         .map(
                           (r) =>
-                            `<span class="ttv-mafia-role-pill team-${escapeHtml(r.team || "citizens")}">${escapeHtml(r.icon || "🎭")} ${escapeHtml(r.label || "")} ×${Number(r.count) || 1}</span>`
+                            `<span class="ttv-mafia-role-pill team-${escapeHtml(r.team || "citizens")}">${tvResolveIcon(r.icon, "mask")}<span>${escapeHtml(r.label || "")} ×${Number(r.count) || 1}</span></span>`
                         )
                         .join("")
                     : rolesSummaryText
                       ? `<span class="ttv-mafia-role-pill">${escapeHtml(rolesSummaryText)}</span>`
-                      : `<span class="ttv-mafia-role-pill">🕵️ مافيا • 🩺 طبيب • 🔍 محقق • 🏘️ مواطنون</span>`
+                      : `<span class="ttv-mafia-role-pill">${tvIcon("detective")}<span>مافيا</span> • ${tvIcon("stethoscope")}<span>طبيب</span> • ${tvIcon("search")}<span>محقق</span> • ${tvIcon("home")}<span>مواطنون</span></span>`
                 }
               </div>
             </div>
@@ -3721,13 +3875,13 @@
                     <aside class="ttv-mafia-join-panel">
                       <div class="ttv-mafia-room-code-box">
                         <span>رمز غرفة المافيا</span>
-                        <strong>${escapeHtml(p.roomCode || "----")}</strong>
+                        <strong dir="ltr">${escapeHtml(p.roomCode || "----")}</strong>
                       </div>
                       ${
                         qrSvg
-                          ? `<div class="ttv-mafia-qr-card">${qrSvg}<span>📱 امسح الرمز للانضمام بهاتفك</span></div>`
+                          ? `<div class="ttv-mafia-qr-card">${qrSvg}<span>${tvIcon("smartphone")}<span>امسح الرمز للانضمام بهاتفك</span></span></div>`
                           : `<div class="ttv-mafia-qr-empty">
-                              <span>📡</span>
+                              <span>${tvIcon("radio", "ttv-hero-svg-md")}</span>
                               <strong>${p.roomActive ? "رمز QR مخفي من المقدم" : "افتح غرفة المافيا من هاتف المقدم"}</strong>
                              </div>`
                       }
@@ -3738,22 +3892,22 @@
 
               <section class="ttv-mafia-players-panel">
                 <div class="ttv-mafia-panel-head">
-                  <strong>${isRoleReveal ? `✅ جاهزية اللاعبين (${Number(prog.readyCount) || 0} / ${players.length})` : `👥 اللاعبون المنضمّون (${players.length} / 16)`}</strong>
-                  <span>${isRoleReveal ? "اضغط مع الاستمرار على بطاقتك في هاتفك لكشف دورك سراً 🔒" : players.length < 4 ? `بانتظار ${4 - players.length} لاعبين على الأقل للبدء...` : "🟢 الغرفة جاهزة للانطلاق!"}</span>
+                  <strong>${isRoleReveal ? `${tvIcon("check-circle")}<span>جاهزية اللاعبين (${Number(prog.readyCount) || 0} / ${players.length})</span>` : `${tvIcon("users")}<span>اللاعبون المنضمّون (${players.length} / 16)</span>`}</strong>
+                  <span>${isRoleReveal ? `${tvIcon("lock")}<span>اضغط مع الاستمرار على بطاقتك في هاتفك لكشف دورك سراً</span>` : players.length < 4 ? `بانتظار ${4 - players.length} لاعبين على الأقل للبدء...` : `${tvStatusDot("alive")}<span>الغرفة جاهزة للانطلاق!</span>`}</span>
                 </div>
                 ${
                   players.length === 0
-                    ? `<div class="ttv-mafia-empty-wait"><span>🕶️</span><p>بانتظار انضمام اللاعبين عبر رمز QR أو كود الغرفة...</p></div>`
+                    ? `<div class="ttv-mafia-empty-wait">${tvIcon("mask", "ttv-hero-svg-lg")}<p>بانتظار انضمام اللاعبين عبر رمز QR أو كود الغرفة...</p></div>`
                     : `<div class="ttv-mafia-lobby-players-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
                         ${players
                           .map(
                             (pl) => `
                           <div class="ttv-mafia-lobby-card${pl.isReady ? " is-ready" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
-                            <div class="ttv-mafia-avatar-circle">${escapeHtml(pl.avatar || "👤")}</div>
+                            <div class="ttv-mafia-avatar-circle">${tvIcon("user")}</div>
                             <strong class="ttv-mafia-lobby-name">${escapeHtml(pl.name || "لاعب")}</strong>
                             ${
                               isRoleReveal
-                                ? `<span class="ttv-mafia-ready-chip ${pl.isReady ? "is-done" : ""}">${pl.isReady ? "✅ جاهز" : "⏳ يتفقد دوره"}</span>`
+                                ? `<span class="ttv-mafia-ready-chip ${pl.isReady ? "is-done" : ""}">${pl.isReady ? `${tvIcon("check-circle")}<span>جاهز</span>` : `${tvIcon("clock")}<span>يتفقد دوره</span>`}</span>`
                                 : ""
                             }
                           </div>
@@ -3774,10 +3928,10 @@
           Array.isArray(p.nightCues) && p.nightCues.length > 0
             ? p.nightCues
             : [
-                { icon: "🌙", title: "المدينة تنام... أغلقوا أعينكم", subtitle: "تبدأ التحركات السرية في الظلام" },
-                { icon: "🕵️", title: "المافيا تستيقظ لاختيار الهدف", subtitle: "تختار المافيا هدفها سراً عبر الهواتف" },
-                { icon: "🩺", title: "الطبيب يستيقظ", subtitle: "يختار الطبيب لاعباً لحمايته هذه الليلة" },
-                { icon: "🔍", title: "المحقق يستيقظ", subtitle: "يفحص المحقق أحد المشتبه بهم سراً" }
+                { icon: "moon", title: "المدينة تنام... أغلقوا أعينكم", subtitle: "تبدأ التحركات السرية في الظلام" },
+                { icon: "detective", title: "المافيا تستيقظ لاختيار الهدف", subtitle: "تختار المافيا هدفها سراً عبر الهواتف" },
+                { icon: "stethoscope", title: "الطبيب يستيقظ", subtitle: "يختار الطبيب لاعباً لحمايته هذه الليلة" },
+                { icon: "search", title: "المحقق يستيقظ", subtitle: "يفحص المحقق أحد المشتبه بهم سراً" }
               ];
         const activeIdx = this._mafiaNightCueIdx % cues.length;
         const activeCue = cues[activeIdx] || cues[0];
@@ -3797,13 +3951,13 @@
 
             <div class="ttv-mafia-night-hero">
               <div class="ttv-mafia-moon-glow" aria-hidden="true">
-                <div class="ttv-mafia-moon-orb">🌙</div>
+                <div class="ttv-mafia-moon-orb">${tvIcon("moon", "ttv-hero-svg-lg")}</div>
               </div>
 
-              <div class="ttv-mafia-night-pill">🌙 الليلة ${roundNum}</div>
+              <div class="ttv-mafia-night-pill">${tvIcon("moon")}<span>الليلة ${roundNum}</span></div>
 
               <div class="ttv-mafia-narrator-prompt-card">
-                <span id="ttv-mafia-night-cue-icon" class="ttv-mafia-cue-icon">${escapeHtml(activeCue.icon || "🌙")}</span>
+                <span id="ttv-mafia-night-cue-icon" class="ttv-mafia-cue-icon">${tvResolveIcon(activeCue.icon, "moon", "ttv-hero-svg-md")}</span>
                 <h1 id="ttv-mafia-night-cue-title" class="ttv-mafia-cue-title">${escapeHtml(activeCue.title || "المدينة تنام... أغلقوا أعينكم")}</h1>
                 <p id="ttv-mafia-night-cue-sub" class="ttv-mafia-cue-sub">${escapeHtml(activeCue.subtitle || "")}</p>
               </div>
@@ -3811,7 +3965,7 @@
               ${
                 sc && sc.text
                   ? `<div class="ttv-mafia-scenario-quote is-night">
-                      <span>🎙️ ${escapeHtml(sc.title || "الراوي")}</span>
+                      <span>${tvIcon("mic")}<span>${escapeHtml(sc.title || "الراوي")}</span></span>
                       <p>${escapeHtml(sc.text)}</p>
                     </div>`
                   : ""
@@ -3821,7 +3975,7 @@
                 ${cues
                   .map(
                     (c, idx) =>
-                      `<span class="ttv-mafia-cue-pill${idx === activeIdx ? " is-active" : ""}" data-mafia-cue-step="${idx}">${escapeHtml(c.icon || "🌙")} ${escapeHtml(c.title || "")}</span>`
+                      `<span class="ttv-mafia-cue-pill${idx === activeIdx ? " is-active" : ""}" data-mafia-cue-step="${idx}">${tvResolveIcon(c.icon, "moon")}<span>${escapeHtml(c.title || "")}</span></span>`
                   )
                   .join("")}
               </div>
@@ -3830,7 +3984,7 @@
             <footer class="ttv-mafia-night-footer">
               <div class="ttv-mafia-waiting-pill">
                 <span class="ttv-pulse-dot"></span>
-                <span>🔒 ${nightDone} / ${aliveTotal} أكملوا إجراء الليل على هواتفهم</span>
+                <span>${tvIcon("lock")}<span>${nightDone} / ${aliveTotal} أكملوا إجراء الليل على هواتفهم</span></span>
               </div>
               <div class="ttv-mafia-timer-wrap">
                 <div class="ttv-mafia-timer-track">
@@ -3850,9 +4004,9 @@
           const tInfo = this._computeMafiaRemainingSeconds(p.timer);
           return `
             <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-morning-stage is-hunter-alert">
-              <div class="ttv-mafia-morning-pill is-danger">🏹 رصاصة الصياد الأخيرة!</div>
+              <div class="ttv-mafia-morning-pill is-danger">${tvIcon("crosshair")}<span>رصاصة الصياد الأخيرة!</span></div>
               <div class="ttv-mafia-hunter-card">
-                <div class="ttv-mafia-hunter-ico">🏹</div>
+                <div class="ttv-mafia-hunter-ico">${tvIcon("crosshair", "ttv-hero-svg-lg")}</div>
                 <h1>تم إقصاء الصياد «${escapeHtml(hr.hunterName || "الصياد")}»!</h1>
                 <p>أمامه الآن 15 ثانية على هاتفه لاختيار لاعب واحد يأخذه معه خارج اللعبة فوراً!</p>
                 <div class="ttv-mafia-timer-huge">
@@ -3879,14 +4033,14 @@
             <div class="ttv-mafia-sun-horizon" aria-hidden="true"></div>
 
             <div class="ttv-mafia-morning-top">
-              <span class="ttv-mafia-morning-pill">☀️ صباح اليوم ${roundNum} — تقرير الفجر</span>
+              <span class="ttv-mafia-morning-pill">${tvIcon("sun")}<span>صباح اليوم ${roundNum} — تقرير الفجر</span></span>
             </div>
 
             ${
               sc && (sc.title || sc.text)
                 ? `
                   <section class="ttv-mafia-morning-story">
-                    <div class="ttv-mafia-story-eyebrow">🎙️ ${escapeHtml(sc.title || "حكاية الفجر")}</div>
+                    <div class="ttv-mafia-story-eyebrow">${tvIcon("mic")}<span>${escapeHtml(sc.title || "حكاية الفجر")}</span></div>
                     <p class="ttv-mafia-story-text">${escapeHtml(sc.text || "")}</p>
                   </section>
                 `
@@ -3897,12 +4051,12 @@
               ${
                 nobodyDied
                   ? `
-                    <div class="ttv-mafia-outcome-icon">${dawn.saved ? "🩺✨" : "☀️🕊️"}</div>
+                    <div class="ttv-mafia-outcome-icon">${tvIcon(dawn.saved ? "stethoscope" : "shield-check", "ttv-hero-svg-lg")}</div>
                     <h1 class="ttv-mafia-outcome-title">لم يُقتل أحد الليلة — نجا الجميع!</h1>
                     <p class="ttv-mafia-outcome-sub">${escapeHtml(dawn.subtitle || "أشرقت الشمس بسلام على جميع سكان المدينة.")}</p>
                   `
                   : `
-                    <div class="ttv-mafia-outcome-icon">${dawn.bodyguardSacrificed ? "🛡️💀" : "💀"}</div>
+                    <div class="ttv-mafia-outcome-icon">${tvIcon(dawn.bodyguardSacrificed ? "shield" : "skull", "ttv-hero-svg-lg")}</div>
                     <h1 class="ttv-mafia-outcome-title">${escapeHtml(dawn.headline || "فقدت المدينة أحد سكانها هذه الليلة!")}</h1>
                     <div class="ttv-mafia-victims-row">
                       ${elimList
@@ -3911,13 +4065,13 @@
                           const rr = ev.revealedRole || pInfo.revealedRole || null;
                           return `
                             <div class="ttv-mafia-victim-card" style="--pl-color:${escapeHtml(pInfo.color || "#f43f5e")}">
-                              <div class="ttv-mafia-avatar-circle is-victim">${escapeHtml(pInfo.avatar || "💀")}<span class="ttv-mafia-dead-x">✕</span></div>
+                              <div class="ttv-mafia-avatar-circle is-victim">${tvIcon("skull")}<span class="ttv-mafia-dead-x">✕</span></div>
                               <div class="ttv-mafia-victim-meta">
                                 <strong>${escapeHtml(ev.name || pInfo.name || "لاعب")}</strong>
                                 ${
                                   rr
-                                    ? `<span class="ttv-mafia-revealed-tag">${escapeHtml(rr.icon || "🎭")} كان دوره: ${escapeHtml(rr.label || "")}</span>`
-                                    : `<span class="ttv-mafia-hidden-tag">🔒 دوره مخفي حسب قواعد الجلسة</span>`
+                                    ? `<span class="ttv-mafia-revealed-tag">${tvResolveIcon(rr.icon, "mask")}<span>كان دوره: ${escapeHtml(rr.label || "")}</span></span>`
+                                    : `<span class="ttv-mafia-hidden-tag">${tvIcon("lock")}<span>دوره مخفي حسب قواعد الجلسة</span></span>`
                                 }
                               </div>
                             </div>
@@ -3937,7 +4091,7 @@
               }
               ${
                 p.silencedPlayer && p.silencedPlayer.name
-                  ? `<div class="ttv-mafia-alert-pill is-silenced">🤐 اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام ومسموح له بالتصويت فقط!</div>`
+                  ? `<div class="ttv-mafia-alert-pill is-silenced">${tvIcon("mic-off")}<span>اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام ومسموح له بالتصويت فقط!</span></div>`
                   : ""
               }
             </div>
@@ -3969,12 +4123,12 @@
             <header class="ttv-mafia-day-header">
               <div class="ttv-mafia-day-title-wrap">
                 <span class="ttv-mafia-badge${isVoting ? " is-vote" : " is-day"}">
-                  ${isResult ? `⚖️ نتيجة تصويت اليوم ${roundNum}` : isVoting ? `🗳️ التصويت المباشر — اليوم ${roundNum}` : `💬 نقاش النهار — اليوم ${roundNum}`}
+                  ${isResult ? `${tvIcon("scale")}<span>نتيجة تصويت اليوم ${roundNum}</span>` : isVoting ? `${tvIcon("vote")}<span>التصويت المباشر — اليوم ${roundNum}</span>` : `${tvIcon("message-square")}<span>نقاش النهار — اليوم ${roundNum}</span>`}
                 </span>
                 <div class="ttv-mafia-life-stats">
-                  <span class="is-alive">🟢 الأحياء: ${aliveCount}</span>
-                  <span class="is-dead">💀 المُقصَون: ${deadCount}</span>
-                  ${isVoting ? `<span class="is-voted">🗳️ صوّتوا: ${Number(vs.votedCount) || 0} / ${aliveCount}</span>` : ""}
+                  <span class="is-alive">${tvStatusDot("alive")}<span>الأحياء: ${aliveCount}</span></span>
+                  <span class="is-dead">${tvIcon("skull")}<span>المُقصَون: ${deadCount}</span></span>
+                  ${isVoting ? `<span class="is-voted">${tvIcon("vote")}<span>صوّتوا: ${Number(vs.votedCount) || 0} / ${aliveCount}</span></span>` : ""}
                 </div>
               </div>
 
@@ -3982,7 +4136,7 @@
                 !isResult
                   ? `
                     <div class="ttv-mafia-day-timer-card">
-                      <span class="ttv-mafia-timer-lbl">${isVoting ? "⏱️ وقت التصويت" : "⏱️ وقت النقاش"}</span>
+                      <span class="ttv-mafia-timer-lbl">${tvIcon("timer")}<span>${isVoting ? "وقت التصويت" : "وقت النقاش"}</span></span>
                       <strong id="ttv-mafia-timer-val" class="ttv-mafia-day-timer-num${!tInfo.isUnlimited && tInfo.remSec <= 10 && tInfo.remSec > 0 ? " is-urgent" : ""}">
                         ${tInfo.isUnlimited ? "∞" : formatTimerClock(tInfo.remSec)}
                       </strong>
@@ -4004,12 +4158,12 @@
             }
             ${
               p.silencedPlayer && p.silencedPlayer.name && !isResult
-                ? `<div class="ttv-mafia-alert-pill is-silenced">🤐 اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام!</div>`
+                ? `<div class="ttv-mafia-alert-pill is-silenced">${tvIcon("mic-off")}<span>اللاعب <strong>${escapeHtml(p.silencedPlayer.name)}</strong> مكمّم اليوم — ممنوع من الكلام!</span></div>`
                 : ""
             }
             ${
               sc && sc.text
-                ? `<div class="ttv-mafia-day-prompt-strip">🎙️ ${escapeHtml(sc.text)}</div>`
+                ? `<div class="ttv-mafia-day-prompt-strip">${tvIcon("mic")}<span>${escapeHtml(sc.text)}</span></div>`
                 : ""
             }
 
@@ -4017,7 +4171,7 @@
               isResult && res
                 ? `
                   <section class="ttv-mafia-vote-result-banner${res.eliminated ? " is-elim" : " is-safe"}">
-                    <div class="ttv-mafia-vr-icon">${res.eliminated ? "⚖️💀" : "🕊️"}</div>
+                    <div class="ttv-mafia-vr-icon">${tvIcon(res.eliminated ? "gavel" : "shield-check", "ttv-hero-svg-md")}</div>
                     <div class="ttv-mafia-vr-copy">
                       <h2>${escapeHtml(res.headline || "انتهى التصويت!")}</h2>
                       <p>${escapeHtml(res.subtitle || "")}</p>
@@ -4040,7 +4194,7 @@
                     <div class="ttv-mafia-player-card ${isAlive ? "is-alive" : "is-eliminated"}${votes > 0 && isVoting ? " has-votes" : ""}${isElimHighlight ? " is-elim-target" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
                       <div class="ttv-mafia-player-top">
                         <div class="ttv-mafia-avatar-circle">
-                          ${escapeHtml(pl.avatar || "👤")}
+                          ${tvIcon(isAlive ? "user" : "skull")}
                           ${!isAlive ? `<span class="ttv-mafia-dead-x" aria-label="مُقصى">✕</span>` : ""}
                         </div>
                         <div class="ttv-mafia-player-info">
@@ -4048,13 +4202,13 @@
                           <div class="ttv-mafia-player-tags">
                             ${
                               !isAlive
-                                ? `<span class="ttv-mafia-tag is-dead-tag">✕ مُقصى${rr ? ` • ${escapeHtml(rr.icon || "")} ${escapeHtml(rr.label || "")}` : ""}</span>`
+                                ? `<span class="ttv-mafia-tag is-dead-tag">✕ مُقصى${rr ? ` • ${tvResolveIcon(rr.icon, "mask")} ${escapeHtml(rr.label || "")}` : ""}</span>`
                                 : pl.isRevealedMayor
-                                  ? `<span class="ttv-mafia-tag is-mayor-tag">🎖️ العمدة ×2</span>`
-                                  : `<span class="ttv-mafia-tag is-alive-tag">🟢 على قيد الحياة</span>`
+                                  ? `<span class="ttv-mafia-tag is-mayor-tag">${tvIcon("award")}<span>العمدة ×2</span></span>`
+                                  : `<span class="ttv-mafia-tag is-alive-tag">${tvStatusDot("alive")}<span>على قيد الحياة</span></span>`
                             }
-                            ${isAlive && pl.isSilenced ? `<span class="ttv-mafia-tag is-silenced-tag">🤐 مكمّم</span>` : ""}
-                            ${isAlive && isVoting && !isResult && pl.hasVoted ? `<span class="ttv-mafia-tag is-voted-tag">✓ صوّت</span>` : ""}
+                            ${isAlive && pl.isSilenced ? `<span class="ttv-mafia-tag is-silenced-tag">${tvIcon("mic-off")}<span>مكمّم</span></span>` : ""}
+                            ${isAlive && isVoting && !isResult && pl.hasVoted ? `<span class="ttv-mafia-tag is-voted-tag">${tvIcon("check")}<span>صوّت</span></span>` : ""}
                           </div>
                         </div>
                         ${
@@ -4083,7 +4237,7 @@
               isVoting
                 ? `
                   <footer class="ttv-mafia-skip-bar-wrap">
-                    <span class="ttv-mafia-skip-label">⏭️ تخطي التصويت</span>
+                    <span class="ttv-mafia-skip-label">${tvIcon("skip-forward")}<span>تخطي التصويت</span></span>
                     <div class="ttv-mafia-vote-bar-track is-skip">
                       <div class="ttv-mafia-vote-bar-fill is-skip" style="width:${Math.min(100, Math.round((skipVotes / maxVoteBase) * 100))}%"></div>
                     </div>
@@ -4108,16 +4262,16 @@
           : faction === "serial_killer"
             ? "فاز القاتل المتسلسل!"
             : "فاز المواطنون!";
-      const bannerIcon = isMafiaWin ? "🕵️🩸" : faction === "jester" ? "🃏👑" : faction === "serial_killer" ? "🔪👑" : "🏘️🏆";
+      const bannerIconName = isMafiaWin ? "mask" : faction === "jester" ? "drama" : faction === "serial_killer" ? "swords" : "trophy";
       const winnerThemeClass = isMafiaWin ? "is-win-mafia" : isNeutralWin ? "is-win-neutral" : "is-win-citizens";
       const finalCols = players.length > 10 ? 4 : players.length > 6 ? 4 : players.length > 4 ? 3 : 2;
 
       return `
         <main class="ttv-game-stage ttv-mafia-stage ttv-mafia-winner-stage ${winnerThemeClass}">
           <section class="ttv-mafia-winner-banner">
-            <div class="ttv-mafia-winner-ico">${bannerIcon}</div>
+            <div class="ttv-mafia-winner-ico">${tvIcon(bannerIconName, "ttv-trophy-svg")}</div>
             <div class="ttv-mafia-winner-copy">
-              <span class="ttv-mafia-winner-eyebrow">🎭 نهاية لعبة المافيا — الكشف الكامل للأدوار</span>
+              <span class="ttv-mafia-winner-eyebrow">${tvIcon("drama")}<span>نهاية لعبة المافيا — الكشف الكامل للأدوار</span></span>
               <h1 class="ttv-mafia-winner-title">${escapeHtml(bannerTitle)}</h1>
               <p class="ttv-mafia-winner-sub">${escapeHtml(wd.subtitle || "")}</p>
             </div>
@@ -4129,12 +4283,12 @@
                 (pl) => `
               <div class="ttv-mafia-final-card team-${escapeHtml(pl.team || "citizens")}${pl.won ? " is-winner-card" : ""}" style="--pl-color:${escapeHtml(pl.color || "#38bdf8")}">
                 <div class="ttv-mafia-final-head">
-                  <div class="ttv-mafia-avatar-circle is-sm">${escapeHtml(pl.avatar || "👤")}</div>
-                  <strong class="ttv-mafia-final-name">${pl.won ? "👑 " : ""}${escapeHtml(pl.name || "لاعب")}</strong>
-                  <span class="ttv-mafia-final-life ${pl.alive ? "is-alive" : "is-dead"}">${pl.alive ? "🟢 نجا" : "💀 أُقصي"}</span>
+                  <div class="ttv-mafia-avatar-circle is-sm">${tvIcon(pl.alive ? "user" : "skull")}</div>
+                  <strong class="ttv-mafia-final-name">${pl.won ? tvIcon("crown", "ttv-crown-ico") : ""}${escapeHtml(pl.name || "لاعب")}</strong>
+                  <span class="ttv-mafia-final-life ${pl.alive ? "is-alive" : "is-dead"}">${pl.alive ? `${tvStatusDot("alive")}<span>نجا</span>` : `${tvIcon("skull")}<span>أُقصي</span>`}</span>
                 </div>
                 <div class="ttv-mafia-final-role">
-                  <span class="ttv-mafia-final-role-ico">${escapeHtml(pl.roleIcon || "🎭")}</span>
+                  <span class="ttv-mafia-final-role-ico">${tvResolveIcon(pl.roleIcon, "mask")}</span>
                   <strong>${escapeHtml(pl.roleLabel || "مواطن")}</strong>
                 </div>
               </div>
@@ -4233,24 +4387,24 @@
         <main class="ttv-landing-stage">
           <div class="ttv-room-lobby-grid">
             <section class="ttv-room-code-panel">
-              <div class="ttv-step-pill">📺 انضم من جوالك بالـ QR أو الكود القصير</div>
+              <div class="ttv-step-pill">${tvIcon("tv")}<span>انضم من جوالك بالـ QR أو الكود القصير</span></div>
               <h1 class="ttv-hero-heading">امسح الرمز للانضمام والتحكم فوراً!</h1>
 
               <div class="ttv-room-join-top">
                 <div class="ttv-room-qr-wrap">
-                  ${qrSvg || `<div class="ttv-qr-placeholder">⏳</div>`}
+                  ${qrSvg || `<div class="ttv-qr-placeholder">${tvIcon("clock", "ttv-hero-svg-md")}</div>`}
                 </div>
                 <div class="ttv-room-code-meta">
-                  <div class="ttv-big-code-box" aria-label="كود الغرفة ${escapeHtml(this.code)}">
-                    ${this.loading ? `<span class="ttv-code-loading">⏳ جاري توليد الكود...</span>` : formatSpacedCode(this.code)}
+                  <div class="ttv-big-code-box" dir="ltr" aria-label="كود الغرفة ${escapeHtml(this.code)}">
+                    ${this.loading ? `<span class="ttv-code-loading">${tvIcon("clock")}<span>جاري توليد الكود...</span></span>` : formatSpacedCode(this.code)}
                   </div>
                   <div class="ttv-room-url-chip" title="${escapeHtml(joinUrl)}">
-                    🔗 ${escapeHtml(joinUrl || "meedanplay.app/?join=...")}
+                    ${tvIcon("link")}<span dir="ltr">${escapeHtml(joinUrl || "meedanplay.app/?join=...")}</span>
                   </div>
                 </div>
               </div>
 
-              ${this.errorMessage ? `<div class="ttv-error-banner">⚠️ ${escapeHtml(this.errorMessage)}</div>` : ""}
+              ${this.errorMessage ? `<div class="ttv-error-banner">${tvIcon("alert-triangle")}<span>${escapeHtml(this.errorMessage)}</span></div>` : ""}
 
               <div class="ttv-landing-actions">
                 <button
@@ -4260,7 +4414,7 @@
                   data-tv-focusable="true"
                   data-tv-focus-id="open-keypad"
                 >
-                  ⌨️ أدخل كود غرفة جاهزة
+                  ${tvIcon("keyboard")}<span>أدخل كود غرفة جاهزة</span>
                 </button>
                 <button
                   type="button"
@@ -4269,7 +4423,7 @@
                   data-tv-focusable="true"
                   data-tv-focus-id="refresh-code"
                 >
-                  🔄 توليد كود جديد
+                  ${tvIcon("refresh-cw")}<span>توليد كود جديد</span>
                 </button>
                 <button
                   type="button"
@@ -4279,14 +4433,14 @@
                   data-tv-focus-id="refresh-bank"
                   ${this._bankSyncBusy ? "disabled" : ""}
                 >
-                  ${this._bankSyncBusy ? "⏳ جاري التحديث..." : "🔄 تحديث الأسئلة"}
+                  ${this._bankSyncBusy ? `${tvIcon("clock")}<span>جاري التحديث...</span>` : `${tvIcon("refresh-cw")}<span>تحديث الأسئلة</span>`}
                 </button>
               </div>
             </section>
 
             <section class="ttv-room-side-panel">
               <div class="ttv-room-players-header">
-                <h2>👥 اللاعبون المنضمّون</h2>
+                <h2>${tvIcon("users")}<span>اللاعبون المنضمّون</span></h2>
                 <span class="ttv-room-players-count">${onlineCount} متصل</span>
               </div>
 
@@ -4294,9 +4448,9 @@
                 players.length === 0
                   ? `
                     <div class="ttv-room-empty-players">
-                      <span style="font-size:2.6rem;">📱</span>
+                      <span class="ttv-room-empty-ico">${tvIcon("smartphone", "ttv-hero-svg-lg")}</span>
                       <div>بانتظار انضمام اللاعبين من هواتفهم...</div>
-                      <small style="color:#fde68a;">👑 أول لاعب ينضم يحصل تلقائياً على ريموت المُقدّم الذكي</small>
+                      <small class="ttv-room-host-hint">${tvIcon("crown")}<span>أول لاعب ينضم يحصل تلقائياً على ريموت المُقدّم الذكي</span></small>
                     </div>
                   `
                   : `
@@ -4307,17 +4461,22 @@
                           const isAud = pl.role === "audience";
                           const tClass = isAud ? "is-audience" : pl.team === "B" ? "is-team-b" : "is-team-a";
                           const tName = isAud
-                            ? "👀 جمهور"
+                            ? "جمهور"
                             : pl.team === "B"
-                              ? `🟠 ${teamNames.B}`
-                              : `🔵 ${teamNames.A}`;
+                              ? teamNames.B
+                              : teamNames.A;
+                          const leadIcon = isAud
+                            ? tvIcon("eye", "ttv-chip-ico")
+                            : pl.isHost
+                              ? tvIcon("crown", "ttv-chip-ico is-gold")
+                              : tvTeamDot(pl.team);
                           return `
                             <div class="ttv-room-player-chip ${tClass}${pl.isHost ? " is-host" : ""}${!isOnline ? " is-offline" : ""}">
-                              <span style="font-size:1.5rem;flex-shrink:0;">${isAud ? "👀" : pl.isHost ? "👑" : pl.team === "B" ? "🟠" : "🔵"}</span>
+                              <span class="ttv-room-player-lead">${leadIcon}</span>
                               <div style="min-width:0;flex:1 1 auto;">
                                 <div class="ttv-room-player-name">${escapeHtml(pl.name)}</div>
                                 <div class="ttv-room-player-sub">
-                                  ${escapeHtml(tName)}${pl.isHost ? " • المُقدّم" : ""}${!isOnline ? " • غير متصل" : ""}
+                                  ${!isAud ? tvTeamDot(pl.team) : ""}${escapeHtml(tName)}${pl.isHost ? " • المُقدّم" : ""}${!isOnline ? " • غير متصل" : ""}
                                 </div>
                               </div>
                             </div>
@@ -4329,10 +4488,10 @@
               }
 
               <div class="ttv-games-badges">
-                <span>🎤 تحدي الجمهور</span>
-                <span>🎮 ريموت المُقدّم الذكي</span>
-                <span>🔔 جرس السرعة المتزامن</span>
-                <span>🔄 إعادة اتصال تلقائي</span>
+                <span>${tvIcon("mic")}<span>تحدي الجمهور</span></span>
+                <span>${tvIcon("gamepad-2")}<span>ريموت المُقدّم الذكي</span></span>
+                <span>${tvIcon("bell")}<span>جرس السرعة المتزامن</span></span>
+                <span>${tvIcon("refresh-cw")}<span>إعادة اتصال تلقائي</span></span>
               </div>
             </section>
           </div>
@@ -4349,7 +4508,7 @@
       const cardMeta = TV_PARTY_CARDS_MANIFEST[roleKey] || TV_PARTY_CARDS_MANIFEST.citizen;
       const fallbackArt =
         roleKey === "citizen"
-          ? `<span class="ttv-elim-fallback-ico">${escapeHtml(elimPlayer.roleIcon || "🏘️")}</span>`
+          ? `<span class="ttv-elim-fallback-ico">${tvResolveIcon(elimPlayer.roleIcon, "home", "ttv-hero-svg-lg")}</span>`
           : getMafiaCharacterPortraitSvg(roleKey);
       return `
         <div id="ttv-mafia-elim-flip-card" class="ttv-elim-3d-stage" style="--card-accent:${cardMeta.accentColor};--card-glow:${cardMeta.glowColor};" data-revealed-role="${escapeHtml(roleKey)}">
@@ -4377,9 +4536,9 @@
                 </div>
                 <div class="ttv-card-foil-shimmer" aria-hidden="true"></div>
                 <div class="ttv-party-art-card-caption is-elim-caption">
-                  <span class="ttv-reveal-card-kicker">💀 تم كشف الدور</span>
+                  <span class="ttv-reveal-card-kicker">${tvIcon("skull")}<span>تم كشف الدور</span></span>
                   <strong class="ttv-reveal-card-name">${escapeHtml(elimPlayer.name || "لاعب")}</strong>
-                  <span class="ttv-reveal-card-role">${escapeHtml(elimPlayer.roleIcon || "🎭")} ${escapeHtml(elimPlayer.roleLabel || cardMeta.titleAr)}</span>
+                  <span class="ttv-reveal-card-role">${tvResolveIcon(elimPlayer.roleIcon, "mask")}<span>${escapeHtml(elimPlayer.roleLabel || cardMeta.titleAr)}</span></span>
                 </div>
               </div>
             </div>
@@ -4412,11 +4571,11 @@
              <div class="ttv-feud-intro-bg" aria-hidden="true"></div>
              <div class="ttv-feud-intro-vignette" aria-hidden="true"></div>
              <div class="ttv-feud-intro-content">
-               <div class="ttv-feud-intro-eyebrow">✨ استوديو تعليلة TV المباشر ✨</div>
+               <div class="ttv-feud-intro-eyebrow">${tvIcon("sparkles")}<span>استوديو تعليلة TV المباشر</span>${tvIcon("sparkles")}</div>
                <h1 class="ttv-feud-intro-logo"><span class="ttv-feud-foil-text">تحدي الجمهور</span></h1>
                <p class="ttv-feud-intro-sub">سألنا 100 شخص... استعدوا لأقوى مواجهة عائلية!</p>
                <div class="ttv-feud-intro-progress" aria-hidden="true"><div class="ttv-feud-intro-progress-fill"></div></div>
-               <button type="button" id="ttv-btn-skip-feud-intro" class="ttv-dpad-btn ttv-secondary-action-btn ttv-feud-intro-skip">تخطي ⏭️</button>
+               <button type="button" id="ttv-btn-skip-feud-intro" class="ttv-dpad-btn ttv-secondary-action-btn ttv-feud-intro-skip"><span>تخطي</span>${tvIcon("skip-forward")}</button>
              </div>
            </div>`
         : "";
@@ -4424,7 +4583,7 @@
       const multOverlay = this._feudMultBanner
         ? `<div id="ttv-feud-mult-overlay" class="ttv-feud-mult-overlay${this._feudMultBanner.isComeback ? " is-comeback" : ""}" aria-live="assertive">
              <div class="ttv-feud-mult-card">
-               <div class="ttv-feud-mult-title">${escapeHtml(this._feudMultBanner.title)}</div>
+               <div class="ttv-feud-mult-title">${tvIcon(this._feudMultBanner.icon || "zap")}<span>${escapeHtml(this._feudMultBanner.title)}</span></div>
                <div class="ttv-feud-mult-sub">${escapeHtml(this._feudMultBanner.subtitle)}</div>
              </div>
            </div>`
@@ -4440,22 +4599,22 @@
         return `
           <main id="ttv-feud-stage" class="ttv-party-stage ttv-feud-stage is-gameover">
             <div class="ttv-feud-gameover-card">
-              <div class="ttv-feud-trophy">🏆</div>
-              <div class="ttv-feud-mult-pill">🎤 نهاية تحدي الجمهور</div>
-              <h1 class="ttv-feud-winner-heading">${isDraw ? "🤝 تعادل مثير بين الفريقين!" : `مبروك الفوز لـ «${escapeHtml(teamNames[winIdx])}»!`}</h1>
+              <div class="ttv-feud-trophy">${tvIcon("trophy", "ttv-trophy-svg")}</div>
+              <div class="ttv-feud-mult-pill">${tvIcon("mic")}<span>نهاية تحدي الجمهور</span></div>
+              <h1 class="ttv-feud-winner-heading">${isDraw ? `${tvIcon("handshake")}<span>تعادل مثير بين الفريقين!</span>` : `مبروك الفوز لـ «${escapeHtml(teamNames[winIdx])}»!`}</h1>
               <div class="ttv-feud-final-scores">
                 <div class="ttv-feud-final-box is-team-0${!isDraw && winIdx === 0 ? " is-winner" : ""}">
-                  <span>🔵 ${escapeHtml(teamNames[0])}</span>
+                  <span>${tvTeamDot("A")}${escapeHtml(teamNames[0])}</span>
                   <strong>${s0}</strong>
                 </div>
                 <div class="ttv-feud-final-box is-team-1${!isDraw && winIdx === 1 ? " is-winner" : ""}">
-                  <span>🟠 ${escapeHtml(teamNames[1])}</span>
+                  <span>${tvTeamDot("B")}${escapeHtml(teamNames[1])}</span>
                   <strong>${s1}</strong>
                 </div>
               </div>
               ${
                 fmPub
-                  ? `<div class="ttv-feud-banner is-win">⚡ نتيجة الجولة السريعة: <strong>${Number(fmPub.visibleTotal) || 0} / ${Number(fmPub.target) || 200}</strong>${fmPub.wonGrandPrize ? " — 🏆 أبطال الجائزة الكبرى!" : ""}</div>`
+                  ? `<div class="ttv-feud-banner is-win">${tvIcon("zap")}<span>نتيجة الجولة السريعة: <strong>${Number(fmPub.visibleTotal) || 0} / ${Number(fmPub.target) || 200}</strong>${fmPub.wonGrandPrize ? ` — ${tvIcon("trophy")} أبطال الجائزة الكبرى!` : ""}</span></div>`
                   : ""
               }
             </div>
@@ -4473,14 +4632,14 @@
         const durSec = Number(fm.durationSeconds) || (fm.subPhase === "p2" ? 25 : 20);
         const phaseLabel =
           fm.subPhase === "p1"
-            ? `⚡ الجولة السريعة — اللاعب الأول (${durSec}ث)`
+            ? `${tvIcon("zap")}<span>الجولة السريعة — اللاعب الأول (${durSec}ث)</span>`
             : fm.subPhase === "p2"
-              ? `🙈 الجولة السريعة — اللاعب الثاني (${durSec}ث • إجابات الأول مخفية!)`
-              : "🎉 الكشف الحماسي لنقاط الجولة السريعة!";
+              ? `${tvIcon("eye-off")}<span>الجولة السريعة — اللاعب الثاني (${durSec}ث • إجابات الأول مخفية!)</span>`
+              : `${tvIcon("party-popper")}<span>الكشف الحماسي لنقاط الجولة السريعة!</span>`;
 
         const dupOverlay = fm.duplicateFlash
           ? `<div class="ttv-feud-strike-overlay is-dup" aria-live="assertive">
-               <div class="ttv-feud-dup-box">🔁 إجابة مكررة! غيّر الإجابة فوراً!</div>
+               <div class="ttv-feud-dup-box">${tvIcon("repeat")}<span>إجابة مكررة! غيّر الإجابة فوراً!</span></div>
              </div>`
           : "";
 
@@ -4494,16 +4653,16 @@
                 ? escapeHtml(a1.text || "—")
                 : "••••••"
               : fm.subPhase === "p2"
-                ? "🙈 مخفية"
+                ? `${tvIcon("eye-off")}<span>مخفية</span>`
                 : a1.filled
-                  ? escapeHtml(a1.text || "✓ مسجّلة")
+                  ? escapeHtml(a1.text || "مسجّلة")
                   : "••••••";
             const p2Txt = isReveal
               ? a2.revealed
                 ? escapeHtml(a2.text || "—")
                 : "••••••"
               : fm.subPhase === "p2" && a2.filled
-                ? escapeHtml(a2.text || "✓ مسجّلة")
+                ? escapeHtml(a2.text || "مسجّلة")
                 : "••••••";
             return `
               <div class="ttv-feud-fm-row${isActive ? " is-active" : ""}">
@@ -4528,7 +4687,7 @@
             <section class="ttv-feud-fm-top">
               <div class="ttv-feud-fm-title">
                 <span class="ttv-feud-mult-pill">${phaseLabel}</span>
-                <h2>🏆 الفريق المتأهل: ${escapeHtml(fm.teamName || teamNames[0])}</h2>
+                <h2>${tvIcon("trophy")}<span>الفريق المتأهل: ${escapeHtml(fm.teamName || teamNames[0])}</span></h2>
               </div>
               <div class="ttv-feud-fm-meters">
                 ${
@@ -4548,15 +4707,15 @@
             <div class="ttv-feud-fm-progress"><div class="ttv-feud-fm-progress-fill" style="width:${pct}%"></div></div>
             ${
               fm.wonGrandPrize
-                ? `<div class="ttv-feud-banner is-win">🎊 مبرووووك! حققتم ${visTotal} نقطة وفزتم بالجائزة الكبرى! 🏆</div>`
+                ? `<div class="ttv-feud-banner is-win">${tvIcon("trophy")}<span>مبرووووك! حققتم ${visTotal} نقطة وفزتم بالجائزة الكبرى!</span></div>`
                 : isReveal && Number(fm.revealStep) >= 10
-                  ? `<div class="ttv-feud-banner is-steal">👏 محاولة رائعة! جمعتم ${visTotal} من ${target} نقطة!</div>`
+                  ? `<div class="ttv-feud-banner is-steal">${tvIcon("award")}<span>محاولة رائعة! جمعتم ${visTotal} من ${target} نقطة!</span></div>`
                   : ""
             }
             <div class="ttv-feud-fm-head">
-              <span>👤 اللاعب الأول</span>
+              <span>${tvIcon("user")}<span>اللاعب الأول</span></span>
               <span>السؤال</span>
-              <span>👤 اللاعب الثاني</span>
+              <span>${tvIcon("user")}<span>اللاعب الثاني</span></span>
             </div>
             <div class="ttv-feud-fm-grid">${rowsHtml}</div>
           </main>
@@ -4564,7 +4723,12 @@
       }
 
       // 3) اللوحة الرئيسية (faceoff | play_or_pass | board | steal | round_end)
-      const multLabel = mult === 3 ? "🔥 ×3 ثلاثة أضعاف" : mult === 2 ? "⚡ ×2 مضاعفة" : `×1 • الجولة ${pub.roundNumber || 1}/${pub.totalRounds || 4}`;
+      const multLabel =
+        mult === 3
+          ? `${tvIcon("flame")}<span>×3 ثلاثة أضعاف</span>`
+          : mult === 2
+            ? `${tvIcon("zap")}<span>×2 مضاعفة</span>`
+            : `×1 • الجولة ${pub.roundNumber || 1}/${pub.totalRounds || 4}`;
       const strikesHtml = [0, 1, 2]
         .map((i) => `<span class="ttv-feud-strike-slot${i < strikes ? " is-hit" : ""}">✕</span>`)
         .join("");
@@ -4575,32 +4739,32 @@
           const msTxt = bw.reactionMs != null ? ` • ${bw.reactionMs}ms` : "";
           phaseBannerHtml = `
             <div class="ttv-feud-banner is-buzz is-team-${Number(bw.teamIdx) === 1 ? "1" : "0"}">
-              🔔 أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[Number(bw.teamIdx) === 1 ? 1 : 0])}${msTxt})
-              ${fo.awaitingCounter ? ` — 🔁 الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإجابة أعلى!` : ""}
+              ${tvIcon("bell")}<span>أسرع جرس: <strong>${escapeHtml(bw.name)}</strong> (${escapeHtml(bw.teamName || teamNames[Number(bw.teamIdx) === 1 ? 1 : 0])}${msTxt})</span>
+              ${fo.awaitingCounter ? ` — ${tvIcon("repeat")}<span>الدور الآن على <strong>${escapeHtml(teamNames[fo.secondTeamIdx ?? 1])}</strong> لإجابة أعلى!</span>` : ""}
             </div>
           `;
         } else {
-          phaseBannerHtml = `<div class="ttv-feud-banner is-faceoff-open">🔔 مرحلة المواجهة (Face-Off) — الجرس مفتوح على هواتف اللاعبين الآن!</div>`;
+          phaseBannerHtml = `<div class="ttv-feud-banner is-faceoff-open">${tvIcon("bell")}<span>مرحلة المواجهة (Face-Off) — الجرس مفتوح على هواتف اللاعبين الآن!</span></div>`;
         }
       } else if (phase === "play_or_pass") {
         const wIdx = fo.winnerTeamIdx !== null && fo.winnerTeamIdx !== undefined ? Number(fo.winnerTeamIdx) : 0;
         phaseBannerHtml = `
           <div class="ttv-feud-banner is-playpass is-team-${wIdx}">
-            🏆 <strong>${escapeHtml(teamNames[wIdx])}</strong> فاز بالمواجهة! القرار الآن: <strong>العب الجولة (Play)</strong> أم <strong>مرّر للخصم (Pass)</strong>؟
+            ${tvIcon("trophy")}<span><strong>${escapeHtml(teamNames[wIdx])}</strong> فاز بالمواجهة! القرار الآن: <strong>العب الجولة (Play)</strong> أم <strong>مرّر للخصم (Pass)</strong>؟</span>
           </div>
         `;
       } else if (phase === "steal") {
         const sIdx = Number(pub.stealTeamIdx) === 1 ? 1 : 0;
         phaseBannerHtml = `
           <div class="ttv-feud-banner is-steal">
-            ⚡ 3 أخطاء! فرصة السرقة الآن لـ «<strong>${escapeHtml(teamNames[sIdx])}</strong>» — إجابة واحدة تسرق ${roundPot} نقطة!
+            ${tvIcon("zap")}<span>3 أخطاء! فرصة السرقة الآن لـ «<strong>${escapeHtml(teamNames[sIdx])}</strong>» — إجابة واحدة تسرق ${roundPot} نقطة!</span>
           </div>
         `;
       } else if (phase === "round_end" && pub.awardedToTeam !== null && pub.awardedToTeam !== undefined) {
         const aIdx = Number(pub.awardedToTeam) === 1 ? 1 : 0;
         phaseBannerHtml = `
           <div class="ttv-feud-banner is-win">
-            🏆 تمت إضافة ${roundPot} نقطة إلى «<strong>${escapeHtml(teamNames[aIdx])}</strong>»!
+            ${tvIcon("trophy")}<span>تمت إضافة ${roundPot} نقطة إلى «<strong>${escapeHtml(teamNames[aIdx])}</strong>»!</span>
           </div>
         `;
       }
@@ -4619,7 +4783,7 @@
                 <div class="ttv-feud-face ttv-feud-front">
                   <span class="ttv-feud-rank">${ans.rank || idx + 1}</span>
                   <span class="ttv-feud-dots" aria-hidden="true">• • • • • •</span>
-                  <span class="ttv-feud-front-badge">🎤</span>
+                  <span class="ttv-feud-front-badge">${tvIcon("mic")}</span>
                 </div>
                 <div class="ttv-feud-face ttv-feud-back">
                   <span class="ttv-feud-back-rank">${ans.rank || idx + 1}</span>
@@ -4641,9 +4805,9 @@
           ${strikeOverlay}
           <section class="ttv-feud-scoreboard">
             <div class="ttv-feud-pillar is-team-0${spotTeam === 0 ? " has-spotlight" : ""}">
-              <span class="ttv-feud-team-name">🔵 ${escapeHtml(teamNames[0])}</span>
+              <span class="ttv-feud-team-name">${tvTeamDot("A")}${escapeHtml(teamNames[0])}</span>
               <strong id="ttv-feud-score-0" class="ttv-feud-team-score">${Number(scores[0]) || 0}</strong>
-              ${spotTeam === 0 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
+              ${spotTeam === 0 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? `${tvIcon("zap")}<span>سرقة</span>` : `${tvIcon("target")}<span>الدور</span>`}</span>` : ""}
             </div>
             <div class="ttv-feud-pot-box">
               <span class="ttv-feud-pot-lbl">نقاط الجولة</span>
@@ -4651,9 +4815,9 @@
               <span class="ttv-feud-mult-pill${mult >= 2 ? " is-boost" : ""}">${multLabel}</span>
             </div>
             <div class="ttv-feud-pillar is-team-1${spotTeam === 1 ? " has-spotlight" : ""}">
-              <span class="ttv-feud-team-name">🟠 ${escapeHtml(teamNames[1])}</span>
+              <span class="ttv-feud-team-name">${tvTeamDot("B")}${escapeHtml(teamNames[1])}</span>
               <strong id="ttv-feud-score-1" class="ttv-feud-team-score">${Number(scores[1]) || 0}</strong>
-              ${spotTeam === 1 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? "⚡ سرقة" : "🔦 الدور"}</span>` : ""}
+              ${spotTeam === 1 ? `<span class="ttv-feud-spot-pill">${phase === "steal" ? `${tvIcon("zap")}<span>سرقة</span>` : `${tvIcon("target")}<span>الدور</span>`}</span>` : ""}
             </div>
           </section>
 
@@ -4710,12 +4874,11 @@
               }))
               .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
             if (rankedPlayers.length === 0) return "";
-            const medals = ["🥇", "🥈", "🥉"];
             return `
               <section id="ttv-ool-individual-scores" class="ttv-ool-leaderboard-strip" aria-label="النقاط الفردية للاعبين">
                 ${rankedPlayers
                   .map((pl, idx) => {
-                    const rankBadge = medals[idx] || `#${idx + 1}`;
+                    const rankBadge = tvRankBadge(idx);
                     return `
                       <div class="ttv-ool-lb-chip${idx === 0 && pl.score > 0 ? " is-leader" : ""}" data-ool-tv-player="${escapeHtml(pl.id)}">
                         <span class="ttv-ool-lb-rank">${rankBadge}</span>
@@ -4733,21 +4896,21 @@
       const headerBar = `
         <section class="ttv-party-header-bar">
           <div class="ttv-party-badges">
-            <span class="ttv-room-q-badge is-gold">${isCharades ? "🎭 من غير كلام" : isOol ? "🕵️ مين برا السالفة" : "🕶️ لعبة المافيا"}</span>
-            <span class="ttv-room-q-badge">${escapeHtml(pub.categoryIcon || "🎭")} ${escapeHtml(pub.categoryName || "")}</span>
+            <span class="ttv-room-q-badge is-gold">${isCharades ? `${tvIcon("drama")}<span>من غير كلام</span>` : isOol ? `${tvIcon("detective")}<span>مين برا السالفة</span>` : `${tvIcon("mask")}<span>لعبة المافيا</span>`}</span>
+            <span class="ttv-room-q-badge">${tvResolveIcon(pub.categoryIcon, "drama")}<span>${escapeHtml(pub.categoryName || "")}</span></span>
             ${
               isCharades
-                ? `<span class="ttv-room-q-badge">🎬 الكلمة #${Number(pub.cardNumber) || 1} • ✅ ${Number(pub.guessedCount) || 0}</span>`
+                ? `<span class="ttv-room-q-badge">${tvIcon("clapperboard")}<span>الكلمة #${Number(pub.cardNumber) || 1}</span> • ${tvIcon("check-circle")}<span>${Number(pub.guessedCount) || 0}</span></span>`
                 : !isOol
-                  ? `<span class="ttv-room-q-badge">🌙 الليلة ${Number(pub.nightNumber) || 1} • 🟢 ${aliveIds.length} أحياء</span>`
-                  : `<span class="ttv-room-q-badge">🏆 نقاط فردية • ${aliveIds.length} لاعبين</span>`
+                  ? `<span class="ttv-room-q-badge">${tvIcon("moon")}<span>الليلة ${Number(pub.nightNumber) || 1}</span> • ${tvStatusDot("alive")}<span>${aliveIds.length} أحياء</span></span>`
+                  : `<span class="ttv-room-q-badge">${tvIcon("trophy")}<span>نقاط فردية • ${aliveIds.length} لاعبين</span></span>`
             }
           </div>
           ${
             hasTimer
               ? `
                 <div class="ttv-party-timer-pill">
-                  <span>⏱️</span>
+                  <span>${tvIcon("timer")}</span>
                   <strong id="ttv-party-timer-val" class="${remSec > 0 && remSec <= 5 ? "is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
                 </div>
               `
@@ -4767,30 +4930,31 @@
       if (isCharades) {
         const teamNames = pub.teamNames || (room && room.state && room.state.teamNames) || { A: "الفريق الأول", B: "الفريق الثاني" };
         const teamScores = pub.teamScores || (room && room.state && room.state.teamScores) || { A: 0, B: 0 };
-        const actorTeamLabel = pub.actorTeam === "B" ? `🟠 ${teamNames.B}` : `🔵 ${teamNames.A}`;
+        const actorTeamDot = tvTeamDot(pub.actorTeam === "B" ? "B" : "A");
+        const actorTeamName = pub.actorTeam === "B" ? teamNames.B : teamNames.A;
 
         if (phase === "revealed") {
           stageBody = `
             <section class="ttv-room-scores-bar">
               <div class="ttv-room-team-card is-team-a">
-                <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                <span class="ttv-room-team-label">${tvTeamDot("A")}${escapeHtml(teamNames.A || "الفريق الأول")}</span>
                 <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
               </div>
               <div class="ttv-room-timer-box">
                 <span>تم الكشف</span>
-                <strong>${escapeHtml((rb && rb.icon) || "🎭")}</strong>
+                <strong>${tvResolveIcon(rb && rb.icon, "drama")}</strong>
               </div>
               <div class="ttv-room-team-card is-team-b">
-                <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                <span class="ttv-room-team-label">${tvTeamDot("B")}${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
                 <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
               </div>
             </section>
             <section class="ttv-party-hero-card is-summary">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🎭")}</div>
+              <div class="ttv-party-hero-ico">${tvResolveIcon(rb && rb.icon, "drama", "ttv-hero-svg-lg")}</div>
               <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف الكلمة!")}</h1>
               ${
                 pub.lastRevealedWord
-                  ? `<div class="ttv-ool-word-reveal-badge">🔑 الكلمة: <strong>${escapeHtml(pub.lastRevealedWord)}</strong></div>`
+                  ? `<div class="ttv-ool-word-reveal-badge">${tvIcon("key")}<span>الكلمة: <strong>${escapeHtml(pub.lastRevealedWord)}</strong></span></div>`
                   : ""
               }
               <p class="ttv-party-hero-sub">بانتظار الكلمة التالية أو تبديل الممثّل من الجوال...</p>
@@ -4801,26 +4965,26 @@
           stageBody = `
             <section class="ttv-room-scores-bar">
               <div class="ttv-room-team-card is-team-a${pub.actorTeam !== "B" ? " is-spotlight" : ""}">
-                <span class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                <span class="ttv-room-team-label">${tvTeamDot("A")}${escapeHtml(teamNames.A || "الفريق الأول")}</span>
                 <strong class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
               </div>
               <div class="ttv-room-timer-box">
-                <span>⏱️ وقت التمثيل</span>
+                <span>${tvIcon("timer")}<span>وقت التمثيل</span></span>
                 <strong id="ttv-party-timer-val-mirror">${formatTimerClock(remSec)}</strong>
               </div>
               <div class="ttv-room-team-card is-team-b${pub.actorTeam === "B" ? " is-spotlight" : ""}">
-                <span class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                <span class="ttv-room-team-label">${tvTeamDot("B")}${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
                 <strong class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
               </div>
             </section>
             <section class="ttv-party-hero-card is-charades-acting">
-              <div class="ttv-party-hero-ico">🎭</div>
-              <div class="ttv-step-pill">🔒 الكلمة السرية على جوال الممثّل فقط — بدون كلام!</div>
+              <div class="ttv-party-hero-ico">${tvIcon("drama", "ttv-hero-svg-lg")}</div>
+              <div class="ttv-step-pill">${tvIcon("lock")}<span>الكلمة السرية على جوال الممثّل فقط — بدون كلام!</span></div>
               <h1 class="ttv-party-hero-title">الممثّل الآن: ${escapeHtml(pub.actorName || "لاعب")}</h1>
               <div class="ttv-party-roster-chips">
-                <div class="ttv-party-pchip is-done"><span>🏆</span><strong>${escapeHtml(actorTeamLabel)}</strong></div>
-                <div class="ttv-party-pchip"><span>${escapeHtml(pub.categoryIcon || "📂")}</span><strong>${escapeHtml(pub.categoryName || "")}</strong></div>
-                ${pub.wordCountHint ? `<div class="ttv-party-pchip"><span>🔤</span><strong>${escapeHtml(pub.wordCountHint)}</strong></div>` : ""}
+                <div class="ttv-party-pchip is-done">${actorTeamDot}<strong>${escapeHtml(actorTeamName)}</strong></div>
+                <div class="ttv-party-pchip">${tvResolveIcon(pub.categoryIcon, "folder")}<strong>${escapeHtml(pub.categoryName || "")}</strong></div>
+                ${pub.wordCountHint ? `<div class="ttv-party-pchip">${tvIcon("type")}<strong>${escapeHtml(pub.wordCountHint)}</strong></div>` : ""}
               </div>
               <p class="ttv-party-hero-sub">خمّنوا الكلمة من الحركات والإشارات قبل انتهاء المؤقت!</p>
             </section>
@@ -4831,10 +4995,10 @@
           const pct = Math.round((readyCount / totalAlive) * 100);
           stageBody = `
             <section class="ttv-party-hero-card">
-              <div class="ttv-party-hero-ico">🔐</div>
+              <div class="ttv-party-hero-ico">${tvIcon("lock", "ttv-hero-svg-lg")}</div>
               <h1 class="ttv-party-hero-title">تفقدوا جوالاتكم الآن!</h1>
               <p class="ttv-party-hero-sub">
-                الفئة المختارة: <strong>«${escapeHtml(pub.categoryName || "")}»</strong> — اضغط مطولاً على شاشة جوالك لكشف كلمتك السرية ثم اضغط <strong>«جاهز ✅»</strong>
+                الفئة المختارة: <strong>«${escapeHtml(pub.categoryName || "")}»</strong> — اضغط مطولاً على شاشة جوالك لكشف كلمتك السرية ثم اضغط <strong>«جاهز»</strong>
               </p>
               <div class="ttv-party-progress-box">
                 <div class="ttv-party-progress-head">
@@ -4849,7 +5013,7 @@
                     const p = playersById.get(id);
                     if (!p) return "";
                     const ok = Boolean(readyMap[id]);
-                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "✅" : "⏳"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}">${tvIcon(ok ? "check-circle" : "clock")}<strong>${escapeHtml(p.name)}</strong></div>`;
                   })
                   .join("")}
               </div>
@@ -4859,27 +5023,27 @@
           const pair = pub.turnPair || null;
           stageBody = `
             <section class="ttv-party-hero-card is-discussion">
-              <div class="ttv-step-pill">💬 مرحلة الأسئلة والنقاش • جولة ذكية بدون فضح الكلمة</div>
+              <div class="ttv-step-pill">${tvIcon("message-square")}<span>مرحلة الأسئلة والنقاش • جولة ذكية بدون فضح الكلمة</span></div>
               ${
                 pair
                   ? `
                     <div class="ttv-ool-pair-spotlight">
                       <div class="ttv-ool-pair-box is-asker">
-                        <span class="ttv-ool-pair-role">🎤 السائل</span>
+                        <span class="ttv-ool-pair-role">${tvIcon("mic")}<span>السائل</span></span>
                         <strong>${escapeHtml(pair.askerName)}</strong>
                       </div>
                       <div class="ttv-ool-pair-arrow">
                         <span>يسأل</span>
-                        <strong>⬅️</strong>
+                        <strong>${tvIcon("arrow-left")}</strong>
                         <small>${(Number(pair.index) || 0) + 1} / ${Number(pair.total) || 1}</small>
                       </div>
                       <div class="ttv-ool-pair-box is-target">
-                        <span class="ttv-ool-pair-role">🎯 المُجيب</span>
+                        <span class="ttv-ool-pair-role">${tvIcon("target")}<span>المُجيب</span></span>
                         <strong>${escapeHtml(pair.targetName)}</strong>
                       </div>
                     </div>
                   `
-                  : `<h1 class="ttv-party-hero-title">💬 وقت النقاش الحر!</h1>`
+                  : `<h1 class="ttv-party-hero-title">${tvIcon("message-square")}<span>وقت النقاش الحر!</span></h1>`
               }
               <p class="ttv-party-hero-sub">اسألوا أسئلة ذكية تفضح اللي برا السالفة بدون ما تعطونه الكلمة السرية!</p>
             </section>
@@ -4888,7 +5052,7 @@
           const pct = Math.round((votedCount / totalAlive) * 100);
           stageBody = `
             <section class="ttv-party-hero-card is-voting">
-              <div class="ttv-party-hero-ico">🗳️</div>
+              <div class="ttv-party-hero-ico">${tvIcon("vote", "ttv-hero-svg-lg")}</div>
               <h1 class="ttv-party-hero-title">التصويت السري مفتوح الآن!</h1>
               <p class="ttv-party-hero-sub">اختر من جوالك الشخص الذي تشك أنه «برا السالفة» — الأصوات سرية حتى إغلاق التصويت</p>
               <div class="ttv-party-progress-box">
@@ -4904,7 +5068,7 @@
                     const p = playersById.get(id);
                     if (!p) return "";
                     const ok = Boolean(votedMap[id]);
-                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}">${tvIcon(ok ? "vote" : "clock")}<strong>${escapeHtml(p.name)}</strong></div>`;
                   })
                   .join("")}
               </div>
@@ -4931,18 +5095,18 @@
                       alt="${escapeHtml(impMeta.titleAr)}"
                     />
                     <div class="ttv-party-art-fallback is-impostor-fallback" aria-hidden="true">
-                      <span>🎭</span>
+                      ${tvIcon("detective", "ttv-hero-svg-lg")}
                     </div>
                     <div class="ttv-card-foil-shimmer is-impostor-shimmer" aria-hidden="true"></div>
                     <div class="ttv-party-art-card-caption is-impostor-caption">
-                      <span class="ttv-reveal-card-kicker">🎭 برا السالفة!</span>
+                      <span class="ttv-reveal-card-kicker">${tvIcon("detective")}<span>برا السالفة!</span></span>
                       ${exposedDisplayName ? `<strong class="ttv-reveal-card-name">${escapeHtml(exposedDisplayName)}</strong>` : ""}
                     </div>
                   </div>
                 </div>
 
                 <div class="ttv-reveal-copy-col">
-                  <div class="ttv-step-pill is-impostor-pill">🎯 الفرصة الأخيرة لتخمين الكلمة السرية!</div>
+                  <div class="ttv-step-pill is-impostor-pill">${tvIcon("target")}<span>الفرصة الأخيرة لتخمين الكلمة السرية!</span></div>
                   <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "تم كشف اللي برا السالفة!")}</h1>
                   <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "بانتظار اختيار الكلمة من جوال اللاعب...")}</p>
                   ${
@@ -4976,15 +5140,14 @@
               score: Number(scoresObj[id]) || 0
             }))
             .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
-          const medals = ["🥇", "🥈", "🥉"];
           stageBody = `
             <section class="ttv-party-hero-card is-summary">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🏆")}</div>
+              <div class="ttv-party-hero-ico">${tvResolveIcon(rb && rb.icon, "trophy", "ttv-hero-svg-lg")}</div>
               <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة الجولة")}</h1>
               <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
               ${
                 rb && rb.revealedWord
-                  ? `<div class="ttv-ool-word-reveal-badge">🔑 الكلمة السرية: <strong>${escapeHtml(rb.revealedWord)}</strong></div>`
+                  ? `<div class="ttv-ool-word-reveal-badge">${tvIcon("key")}<span>الكلمة السرية: <strong>${escapeHtml(rb.revealedWord)}</strong></span></div>`
                   : ""
               }
               <div class="ttv-party-scores-grid">
@@ -4993,7 +5156,7 @@
                   .map(
                     (pl, idx) => `
                   <div class="ttv-party-score-pill${idx === 0 ? " is-leader" : ""}">
-                    <span>${medals[idx] || `#${idx + 1}`} ${escapeHtml(pl.name)}</span>
+                    <span>${tvRankBadge(idx)}<span>${escapeHtml(pl.name)}</span></span>
                     <strong>${pl.score}</strong>
                   </div>
                 `
@@ -5009,9 +5172,9 @@
           const pct = Math.round((readyCount / totalAlive) * 100);
           stageBody = `
             <section class="ttv-party-hero-card">
-              <div class="ttv-party-hero-ico">🎭</div>
+              <div class="ttv-party-hero-ico">${tvIcon("mask", "ttv-hero-svg-lg")}</div>
               <h1 class="ttv-party-hero-title">توزيع الأدوار السرية</h1>
-              <p class="ttv-party-hero-sub">اضغط مطولاً على بطاقة جوالك لكشف دورك السري ثم اضغط <strong>«جاهز ✅»</strong> — احتفظ بدورك سراً!</p>
+              <p class="ttv-party-hero-sub">اضغط مطولاً على بطاقة جوالك لكشف دورك السري ثم اضغط <strong>«جاهز»</strong> — احتفظ بدورك سراً!</p>
               <div class="ttv-party-progress-box">
                 <div class="ttv-party-progress-head">
                   <span>جاهزية سكان المدينة</span>
@@ -5025,7 +5188,7 @@
                     const p = playersById.get(id);
                     if (!p) return "";
                     const ok = Boolean(readyMap[id]);
-                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}"><span>${ok ? "✅" : "⏳"}</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}">${tvIcon(ok ? "check-circle" : "clock")}<strong>${escapeHtml(p.name)}</strong></div>`;
                   })
                   .join("")}
               </div>
@@ -5041,32 +5204,39 @@
             : ["night_intro", "mafia_turn", "detective_turn", "night_awaiting_host"];
           const curIdx = Math.max(0, stepOrder.indexOf(step));
           const stepChipLabel = (sKey) => {
-            if (sKey === "night_intro") return "🌙 الليل";
-            if (sKey === "mafia_turn") return "🕵️ المافيا";
-            if (sKey === "silencer_turn") return "🤐 المُسكّت";
-            if (sKey === "doctor_turn") return "🩺 الطبيب";
-            if (sKey === "detective_turn") return "🔍 المحقق";
-            return "🌅 تأكيد المُقدّم";
+            if (sKey === "night_intro") return `${tvIcon("moon")}<span>الليل</span>`;
+            if (sKey === "mafia_turn") return `${tvIcon("detective")}<span>المافيا</span>`;
+            if (sKey === "silencer_turn") return `${tvIcon("mic-off")}<span>المُسكّت</span>`;
+            if (sKey === "doctor_turn") return `${tvIcon("stethoscope")}<span>الطبيب</span>`;
+            if (sKey === "detective_turn") return `${tvIcon("search")}<span>المحقق</span>`;
+            return `${tvIcon("sunrise")}<span>تأكيد المُقدّم</span>`;
           };
           const charTitleMap = {
             narrator: step === "night_awaiting_host" ? "الراوي — انتهت أدوار الليل" : "الراوي — حلّ الليل",
-            mafia: "🕵️ دور المافيا",
-            silencer: "🤐 دور المُسكّت",
-            doctor: "🩺 دور الطبيب",
-            detective: "🔍 دور المحقق"
+            mafia: "دور المافيا",
+            silencer: "دور المُسكّت",
+            doctor: "دور الطبيب",
+            detective: "دور المحقق"
+          };
+          const charIconMap = {
+            narrator: "moon",
+            mafia: "detective",
+            silencer: "mic-off",
+            doctor: "stethoscope",
+            detective: "search"
           };
           const isSpeaking = Boolean(window.TaaleelahTvAudio && window.TaaleelahTvAudio.isSpeaking());
           const captionText =
             pub.narratorCaption ||
             "حلّ الليل على المدينة... الجميع يغلق عينيه";
-          const statusFooter =
+          const statusFooterHtml =
             step === "night_awaiting_host"
-              ? "👑 بانتظار ضغط المُقدّم على «تأكيد انتهاء الليل وبدء النقاش النهاري»"
+              ? `${tvIcon("crown")}<span>بانتظار ضغط المُقدّم على «تأكيد انتهاء الليل وبدء النقاش النهاري»</span>`
               : stage === "closing"
-                ? "🌙 يرجع الدور إلى النوم بصمت تام..."
+                ? `${tvIcon("moon")}<span>يرجع الدور إلى النوم بصمت تام...</span>`
                 : step === "night_intro"
-                  ? "🤫 أغمضوا أعينكم — سيبدأ أول دور خلال لحظات..."
-                  : "🔒 الواجهة مفعّلة على جوال صاحب الدور النشط فقط — عزل تام للأسرار";
+                  ? `${tvIcon("eye-off")}<span>أغمضوا أعينكم — سيبدأ أول دور خلال لحظات...</span>`
+                  : `${tvIcon("lock")}<span>الواجهة مفعّلة على جوال صاحب الدور النشط فقط — عزل تام للأسرار</span>`;
 
           const nightCardMeta = TV_PARTY_CARDS_MANIFEST[character] || TV_PARTY_CARDS_MANIFEST.narrator;
           stageBody = `
@@ -5105,13 +5275,13 @@
 
                 <div class="ttv-narrator-copy-col">
                   <div class="ttv-narrator-badge-row">
-                    <span class="ttv-step-pill is-night-role-pill">🌙 الليلة ${nightNum} • ${escapeHtml(charTitleMap[character] || pub.nightStepLabel || "الراوي")}</span>
+                    <span class="ttv-step-pill is-night-role-pill">${tvIcon(charIconMap[character] || "moon")}<span>الليلة ${nightNum} • ${escapeHtml(charTitleMap[character] || pub.nightStepLabel || "الراوي")}</span></span>
                     <div id="ttv-narrator-wave" class="ttv-narrator-wave${isSpeaking ? " is-speaking" : ""}" aria-label="مؤشر صوت الراوي">
                       <span></span><span></span><span></span><span></span><span></span>
                     </div>
                   </div>
                   <h1 id="ttv-narrator-caption" class="ttv-narrator-caption">${escapeHtml(captionText)}</h1>
-                  <div class="ttv-night-status-pill">${escapeHtml(statusFooter)}</div>
+                  <div class="ttv-night-status-pill">${statusFooterHtml}</div>
                 </div>
               </div>
             </section>
@@ -5129,14 +5299,14 @@
                   const p = playersById.get(id);
                   if (!p) return "";
                   const isSil = Boolean(silencedId && id === silencedId);
-                  return `<div class="ttv-party-pchip is-alive${isSil ? " is-silenced" : ""}"><span>${isSil ? "🤐" : "🟢"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">مُسكّت</em>` : ""}</div>`;
+                  return `<div class="ttv-party-pchip is-alive${isSil ? " is-silenced" : ""}">${isSil ? tvIcon("mic-off") : tvStatusDot("alive")}<strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">مُسكّت</em>` : ""}</div>`;
                 })
                 .join("")}
               ${elimIds
                 .map((id) => {
                   const p = playersById.get(id);
                   if (!p) return "";
-                  return `<div class="ttv-party-pchip is-eliminated"><span>💀</span><strong>${escapeHtml(p.name)}</strong></div>`;
+                  return `<div class="ttv-party-pchip is-eliminated">${tvIcon("skull")}<strong>${escapeHtml(p.name)}</strong></div>`;
                 })
                 .join("")}
             </div>
@@ -5149,17 +5319,17 @@
                     <div class="ttv-reveal-split-grid is-mafia-elim-grid">
                       ${elimCardHtml}
                       <div class="ttv-reveal-copy-col">
-                        <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
+                        <div class="ttv-step-pill">${phase === "day_discussion" ? `${tvIcon("message-square")}<span>وقت النقاش النهاري المفتوح!</span>` : `${tvIcon("sunrise")}<span>أشرق الصباح في المدينة</span>`}</div>
                         <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
                         <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
                         ${
                           phase === "day_reveal" && pub.narratorCaption
-                            ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
+                            ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">${tvIcon("mic")}<span>${escapeHtml(pub.narratorCaption)}</span></div>`
                             : ""
                         }
                         ${
                           silencedName
-                            ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
+                            ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">${tvIcon("mic-off")}<span>تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</span></div>`
                             : ""
                         }
                         ${rosterChipsHtml}
@@ -5167,18 +5337,18 @@
                     </div>
                   `
                   : `
-                    <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "☀️")}</div>
-                    <div class="ttv-step-pill">${phase === "day_discussion" ? "💬 وقت النقاش النهاري المفتوح!" : "🌅 أشرق الصباح في المدينة"}</div>
+                    <div class="ttv-party-hero-ico">${tvResolveIcon(rb && rb.icon, "sun", "ttv-hero-svg-lg")}</div>
+                    <div class="ttv-step-pill">${phase === "day_discussion" ? `${tvIcon("message-square")}<span>وقت النقاش النهاري المفتوح!</span>` : `${tvIcon("sunrise")}<span>أشرق الصباح في المدينة</span>`}</div>
                     <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "أشرق الصباح!")}</h1>
                     <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "ناقشوا المشتبه بهم قبل بدء التصويت النهاري!")}</p>
                     ${
                       phase === "day_reveal" && pub.narratorCaption
-                        ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">🎙️ ${escapeHtml(pub.narratorCaption)}</div>`
+                        ? `<div id="ttv-narrator-caption" class="ttv-morning-narrator-caption">${tvIcon("mic")}<span>${escapeHtml(pub.narratorCaption)}</span></div>`
                         : ""
                     }
                     ${
                       silencedName
-                        ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">🤐 تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</div>`
+                        ? `<div id="ttv-silenced-banner" class="ttv-silenced-banner" role="alert">${tvIcon("mic-off")}<span>تم تسكيت <strong>${escapeHtml(silencedName)}</strong> في هذه الجولة! ممنوع يتكلم طوال النقاش</span></div>`
                         : ""
                     }
                     ${rosterChipsHtml}
@@ -5191,10 +5361,10 @@
           const silencedId = pub.silencedPlayerId || null;
           stageBody = `
             <section class="ttv-party-hero-card is-voting">
-              <div class="ttv-party-hero-ico">⚖️</div>
+              <div class="ttv-party-hero-ico">${tvIcon("scale", "ttv-hero-svg-lg")}</div>
               ${
                 pub.isRevote
-                  ? `<div id="ttv-revote-badge" class="ttv-step-pill is-revote-pill">🔄 تصويت الإعادة (بعد الدفاع)</div>`
+                  ? `<div id="ttv-revote-badge" class="ttv-step-pill is-revote-pill">${tvIcon("repeat")}<span>تصويت الإعادة (بعد الدفاع)</span></div>`
                   : ""
               }
               <h1 class="ttv-party-hero-title">${pub.isRevote ? "تصويت الإعادة — قراركم النهائي!" : "التصويت النهاري — من المافيا؟"}</h1>
@@ -5213,7 +5383,7 @@
                     if (!p) return "";
                     const ok = Boolean(votedMap[id]);
                     const isSil = Boolean(silencedId && id === silencedId);
-                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}${isSil ? " is-silenced" : ""}"><span>${ok ? "🗳️" : "🤔"}</span><strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">🤐 مُسكّت</em>` : ""}</div>`;
+                    return `<div class="ttv-party-pchip${ok ? " is-done" : ""}${isSil ? " is-silenced" : ""}">${tvIcon(ok ? "vote" : "clock")}<strong>${escapeHtml(p.name)}</strong>${isSil ? `<em class="ttv-silenced-tag">${tvIcon("mic-off")}<span>مُسكّت</span></em>` : ""}</div>`;
                   })
                   .join("")}
               </div>
@@ -5228,8 +5398,8 @@
           const pausedClock = formatTimerClock(Number(ds.remainingSec) || 0);
           stageBody = `
             <section class="ttv-party-hero-card is-defense">
-              <div class="ttv-party-hero-ico">⚖️</div>
-              <div class="ttv-step-pill">⚖️ الدفاع عن النفس ${isPaused ? `• ⏸️ المؤقت متوقف (${pausedClock})` : "• استمعوا للدفاع قبل الحسم!"}</div>
+              <div class="ttv-party-hero-ico">${tvIcon("scale", "ttv-hero-svg-lg")}</div>
+              <div class="ttv-step-pill">${tvIcon("scale")}<span>الدفاع عن النفس</span> ${isPaused ? `• ${tvIcon("pause")}<span>المؤقت متوقف (${pausedClock})</span>` : "• استمعوا للدفاع قبل الحسم!"}</div>
               <h1 class="ttv-party-hero-title">الدفاع عن النفس</h1>
               <div class="ttv-defense-accused-row">
                 ${accused
@@ -5237,9 +5407,9 @@
                     const isSilAccused = Boolean(silencedId && a.id === silencedId);
                     return `
                       <div class="ttv-defense-accused-card${isSilAccused ? " is-silenced" : ""}">
-                        <span class="ttv-defense-votes-pill">🗳️ ${Number(a.votes) || 0} صوت</span>
+                        <span class="ttv-defense-votes-pill">${tvIcon("vote")}<span>${Number(a.votes) || 0} صوت</span></span>
                         <strong>${escapeHtml(a.name)}</strong>
-                        ${isSilAccused ? `<div class="ttv-silenced-defense-note">🤐 مُسكّت — يدافع بالإشارة فقط!</div>` : ""}
+                        ${isSilAccused ? `<div class="ttv-silenced-defense-note">${tvIcon("mic-off")}<span>مُسكّت — يدافع بالإشارة فقط!</span></div>` : ""}
                       </div>
                     `;
                   })
@@ -5294,7 +5464,7 @@
                     <div class="ttv-reveal-split-grid is-mafia-elim-grid">
                       ${elimCardHtml}
                       <div class="ttv-reveal-copy-col">
-                        <div class="ttv-step-pill">⚖️ الكشف الرسمي لدور المُقصى</div>
+                        <div class="ttv-step-pill">${tvIcon("scale")}<span>الكشف الرسمي لدور المُقصى</span></div>
                         <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
                         <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
                         ${tallyHtml}
@@ -5302,7 +5472,7 @@
                     </div>
                   `
                   : `
-                    <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "⚖️")}</div>
+                    <div class="ttv-party-hero-ico">${tvResolveIcon(rb && rb.icon, "scale", "ttv-hero-svg-lg")}</div>
                     <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "نتيجة التصويت النهاري")}</h1>
                     <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
                     ${tallyHtml}
@@ -5314,8 +5484,8 @@
           const finalRoles = Array.isArray(pub.finalRoles) ? pub.finalRoles : [];
           stageBody = `
             <section class="ttv-party-hero-card is-summary">
-              <div class="ttv-party-hero-ico">${escapeHtml((rb && rb.icon) || "🏆")}</div>
-              <div class="ttv-step-pill">🎭 نهاية لعبة المافيا — الكشف الكامل للأدوار</div>
+              <div class="ttv-party-hero-ico">${tvResolveIcon(rb && rb.icon, "trophy", "ttv-hero-svg-lg")}</div>
+              <div class="ttv-step-pill">${tvIcon("drama")}<span>نهاية لعبة المافيا — الكشف الكامل للأدوار</span></div>
               <h1 class="ttv-party-hero-title">${escapeHtml((rb && rb.title) || "انتهت اللعبة!")}</h1>
               <p class="ttv-party-hero-sub">${escapeHtml((rb && rb.subtitle) || "")}</p>
               ${
@@ -5326,10 +5496,10 @@
                         .map(
                           (fr) => `
                         <div class="ttv-party-role-card is-team-${escapeHtml(fr.team || "citizens")}${fr.alive ? "" : " is-dead"}">
-                          <span class="ttv-party-role-ico">${escapeHtml(fr.roleIcon || "🎭")}</span>
+                          <span class="ttv-party-role-ico">${tvResolveIcon(fr.roleIcon, "mask")}</span>
                           <div>
                             <strong>${escapeHtml(fr.name)}</strong>
-                            <small>${escapeHtml(fr.roleLabel)} • ${fr.alive ? "🟢 نجا" : "💀 أُقصي"}</small>
+                            <small>${escapeHtml(fr.roleLabel)} • ${fr.alive ? `${tvStatusDot("alive")} نجا` : `${tvIcon("skull")} أُقصي`}</small>
                           </div>
                         </div>
                       `
@@ -5373,24 +5543,24 @@
             <div class="ttv-board-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
               <div class="ttv-board-team-info">
                 <div class="ttv-board-team-name-row">
-                  <span class="ttv-board-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}</span>
-                  ${activeTeam === 1 ? `<span class="ttv-turn-now-badge">🎯 الدور الآن</span>` : ""}
+                  <span class="ttv-board-team-label">${tvTeamDot("A")}${escapeHtml(teamNames.A || "الفريق الأول")}</span>
+                  ${activeTeam === 1 ? `<span class="ttv-turn-now-badge">${tvIcon("target")}<span>الدور الآن</span></span>` : ""}
                 </div>
                 <div class="ttv-board-lifelines-row">
-                  <span class="ttv-life-pill${t1Life.double2x === false ? " is-used" : ""}">2x ⚡</span>
-                  <span class="ttv-life-pill${t1Life.swapQuestion === false ? " is-used" : ""}">تبديل 🔄</span>
+                  <span class="ttv-life-pill${t1Life.double2x === false ? " is-used" : ""}"><span>2x</span>${tvIcon("zap")}</span>
+                  <span class="ttv-life-pill${t1Life.swapQuestion === false ? " is-used" : ""}"><span>تبديل</span>${tvIcon("repeat")}</span>
                 </div>
               </div>
               <strong class="ttv-board-team-score">${Number(teamScores.A) || 0}</strong>
             </div>
 
             <div class="ttv-board-center-pill">
-              <span class="ttv-board-brand-chip">🎯 التحدي الثقافي</span>
+              <span class="ttv-board-brand-chip">${tvIcon("target")}<span>التحدي الثقافي</span></span>
               <strong id="ttv-board-remaining-counter">متبقي ${remainingTiles} / ${totalTiles}</strong>
-              ${board.doubleActiveForCurrent ? `<span class="ttv-board-2x-armed">⚡ 2x جاهزة!</span>` : ""}
+              ${board.doubleActiveForCurrent ? `<span class="ttv-board-2x-armed">${tvIcon("zap")}<span>2x جاهزة!</span></span>` : ""}
               ${
                 recentAward
-                  ? `<span class="ttv-board-mini-award">🎉 +${Number(recentAward.points) || 200} لـ ${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}</span>`
+                  ? `<span class="ttv-board-mini-award">${tvIcon("sparkles")}<span>+${Number(recentAward.points) || 200} لـ ${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}</span></span>`
                   : ""
               }
             </div>
@@ -5398,12 +5568,12 @@
             <div class="ttv-board-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
               <div class="ttv-board-team-info">
                 <div class="ttv-board-team-name-row">
-                  <span class="ttv-board-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
-                  ${activeTeam === 2 ? `<span class="ttv-turn-now-badge">🎯 الدور الآن</span>` : ""}
+                  <span class="ttv-board-team-label">${tvTeamDot("B")}${escapeHtml(teamNames.B || "الفريق الثاني")}</span>
+                  ${activeTeam === 2 ? `<span class="ttv-turn-now-badge">${tvIcon("target")}<span>الدور الآن</span></span>` : ""}
                 </div>
                 <div class="ttv-board-lifelines-row">
-                  <span class="ttv-life-pill${t2Life.double2x === false ? " is-used" : ""}">2x ⚡</span>
-                  <span class="ttv-life-pill${t2Life.swapQuestion === false ? " is-used" : ""}">تبديل 🔄</span>
+                  <span class="ttv-life-pill${t2Life.double2x === false ? " is-used" : ""}"><span>2x</span>${tvIcon("zap")}</span>
+                  <span class="ttv-life-pill${t2Life.swapQuestion === false ? " is-used" : ""}"><span>تبديل</span>${tvIcon("repeat")}</span>
                 </div>
               </div>
               <strong class="ttv-board-team-score">${Number(teamScores.B) || 0}</strong>
@@ -5423,7 +5593,7 @@
                       <div class="ttv-cultural-cat-scrim" aria-hidden="true"></div>
                       <span class="ttv-cultural-cat-rem">${colRem}/${tiles.length}</span>
                       <div class="ttv-cultural-cat-caption">
-                        <span class="ttv-cultural-cat-ico">${escapeHtml(col.categoryIcon || "🎯")}</span>
+                        <span class="ttv-cultural-cat-ico">${tvResolveIcon(col.categoryIcon, "target")}</span>
                         <strong class="ttv-cultural-cat-name">${escapeHtml(col.categoryName)}</strong>
                       </div>
                     </div>
@@ -5440,7 +5610,7 @@
                               data-tv-tile-idx="${tIdx}"
                               data-tv-tile-pts="${pts}"
                             >
-                              ${isUsed ? `<span class="ttv-tile-done-mark">✓</span>` : `<span>${pts}</span>`}
+                              ${isUsed ? `<span class="ttv-tile-done-mark">${tvIcon("check")}</span>` : `<span>${pts}</span>`}
                             </div>
                           `;
                         })
@@ -5510,15 +5680,15 @@
             ? " is-medium-text"
             : "";
 
-      const timerLabelText = isMemViewing
-        ? "👁️ معاينة المشهد"
+      const timerLabelHtml = isMemViewing
+        ? `${tvIcon("eye")}<span>معاينة المشهد</span>`
         : timer.awaitingVideoReady
-          ? "🎬 تجهيز الفيديو..."
+          ? `${tvIcon("clapperboard")}<span>تجهيز الفيديو...</span>`
           : isTimerUnlimited
             ? "∞ بدون مؤقت"
             : timer.status === "paused"
-              ? "⏸️ متوقف"
-              : "⏱️ المؤقت";
+              ? `${tvIcon("pause")}<span>متوقف</span>`
+              : `${tvIcon("timer")}<span>المؤقت</span>`;
       const memPct = isMemViewing && memInfo.totalSec > 0
         ? Math.max(0, Math.min(100, Math.round((memInfo.remSec / memInfo.totalSec) * 100)))
         : 0;
@@ -5527,33 +5697,33 @@
         <main class="ttv-room-play-stage${isBoardQ ? " is-board-question-stage" : ""}">
           <section class="ttv-room-scores-bar">
             <div id="ttv-room-team-card-a" class="ttv-room-team-card is-team-a${activeTeam === 1 ? " is-active-turn" : ""}">
-              <span id="ttv-room-team-label-a" class="ttv-room-team-label">🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
+              <span id="ttv-room-team-label-a" class="ttv-room-team-label">${tvTeamDot("A")}${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">${tvIcon("target")}<span>الدور</span></em>` : ""}</span>
               <strong id="ttv-room-score-a" class="ttv-room-team-score">${Number(teamScores.A) || 0}</strong>
             </div>
 
             <div class="ttv-room-timer-box${isMemViewing ? " is-memory-preview" : ""}">
-              <span id="ttv-room-timer-label">${timerLabelText}</span>
+              <span id="ttv-room-timer-label">${timerLabelHtml}</span>
               <strong id="ttv-room-timer-val" class="${!isTimerUnlimited && remSec > 0 && remSec <= (isMemViewing ? 3 : 8) ? "is-urgent" : ""}">${isTimerUnlimited ? "∞" : formatTimerClock(remSec)}</strong>
             </div>
 
             <div id="ttv-room-team-card-b" class="ttv-room-team-card is-team-b${activeTeam === 2 ? " is-active-turn" : ""}">
-              <span id="ttv-room-team-label-b" class="ttv-room-team-label">🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}</span>
+              <span id="ttv-room-team-label-b" class="ttv-room-team-label">${tvTeamDot("B")}${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">${tvIcon("target")}<span>الدور</span></em>` : ""}</span>
               <strong id="ttv-room-score-b" class="ttv-room-team-score">${Number(teamScores.B) || 0}</strong>
             </div>
           </section>
 
           <section id="ttv-room-q-panel" class="ttv-room-q-panel${mediaHtml ? " has-media" : ""}${isMemViewing ? " is-memory-preview-phase" : ""}" data-question-category="${escapeHtml(st.categoryId || "")}" data-question-points="${Number(st.questionPoints) || 200}">
             <div class="ttv-room-q-meta">
-              <span id="ttv-room-q-cat-badge" class="ttv-room-q-badge">${escapeHtml(st.categoryIcon || "🎯")} ${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span>
-              <span id="ttv-room-q-pts-badge" class="ttv-room-q-badge is-gold">${isBoardQ ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}` : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`}</span>
+              <span id="ttv-room-q-cat-badge" class="ttv-room-q-badge">${tvResolveIcon(st.categoryIcon, "target")}<span>${escapeHtml(st.categoryName || st.activeGameName || "التحدي")}</span></span>
+              <span id="ttv-room-q-pts-badge" class="ttv-room-q-badge is-gold">${isBoardQ ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? ` • ${tvIcon("zap")} 2x` : ""}` : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`}</span>
               <span id="ttv-room-buzzer-badge" class="ttv-room-q-badge${!isMemViewing && buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
-                ${isMemViewing ? "👁️ وقت المعاينة — الجرس مقفل" : hasWinner ? `🔔 الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}` : buzzer.open ? "🔔 الجرس مفتوح الآن!" : "🔒 الجرس مغلق"}
+                ${isMemViewing ? `${tvIcon("eye")}<span>وقت المعاينة — الجرس مقفل</span>` : hasWinner ? `${tvIcon("bell")}<span>الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}</span>` : buzzer.open ? `${tvIcon("bell")}<span>الجرس مفتوح الآن!</span>` : `${tvIcon("lock")}<span>الجرس مغلق</span>`}
               </span>
             </div>
 
             <div id="ttv-room-award-slot">${
               recentAward
-                ? `<div class="ttv-room-award-toast">🎉 +${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</div>`
+                ? `<div class="ttv-room-award-toast">${tvIcon("sparkles")}<span>+${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</span></div>`
                 : ""
             }</div>
 
@@ -5563,7 +5733,7 @@
                   ? `
                     <div id="ttv-room-memory-wait" class="ttv-memory-wait-banner">
                       <div class="ttv-memory-wait-top">
-                        <span>👁️ ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</span>
+                        <span>${tvIcon("eye")}<span>ركّز في تفاصيل الصورة جيداً... سيظهر السؤال بعد انتهاء المعاينة</span></span>
                         <strong class="ttv-memory-wait-secs"><span id="ttv-memory-preview-secs">${memInfo.remSec}</span> ث</strong>
                       </div>
                       <div class="ttv-memory-preview-track" aria-hidden="true">
@@ -5580,9 +5750,9 @@
               !isMemViewing && hasWinner
                 ? `
                   <div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
-                    <span class="ttv-buzz-bell">🔔</span>
+                    <span class="ttv-buzz-bell">${tvIcon("bell")}</span>
                     <strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
-                    <span>• ${buzzer.winnerTeam === "B" ? "🟠" : "🔵"} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}</span>
+                    <span>• ${tvTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ${tvIcon("timer")} ${reactionMs}ms` : ""}</span>
                   </div>
                 `
                 : ""
@@ -5590,7 +5760,7 @@
 
             <div id="ttv-room-hint-slot">${
               !isMemViewing && st.showHint && effectiveTvHintText
-                ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effectiveTvHintText)}</div>`
+                ? `<div class="ttv-room-hint-banner">${tvIcon("lightbulb")}<span>تلميح: ${escapeHtml(effectiveTvHintText)}</span></div>`
                 : ""
             }</div>
 
@@ -5598,7 +5768,7 @@
               !isMemViewing && st.showAnswer && st.answerText
                 ? `
                   <div class="ttv-room-answer-banner">
-                    <span>✅ الإجابة الصحيحة</span>
+                    <span>${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span>
                     <strong>${escapeHtml(st.answerText)}</strong>
                     ${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}
                   </div>
@@ -5627,7 +5797,7 @@
         <main class="ttv-room-recap-stage">
           <section class="ttv-recap-left-col">
             <div class="ttv-recap-podium-head">
-              <span class="ttv-recap-trophy-lg">🏆</span>
+              <span class="ttv-recap-trophy-lg">${tvIcon("trophy", "ttv-trophy-svg")}</span>
               <div>
                 <div class="ttv-phase-pill">منصة التتويج • تعليلة TV</div>
                 <h1 class="ttv-recap-headline">
@@ -5635,7 +5805,7 @@
                     summary && summary.partyHeadline
                       ? escapeHtml(summary.partyHeadline)
                       : isDraw
-                        ? "🤝 تعادل رائع بين الفريقين!"
+                        ? `${tvIcon("handshake")}<span>تعادل رائع بين الفريقين!</span>`
                         : `مبروك الفوز لـ «${escapeHtml(winTeam === "A" ? teamNames.A : teamNames.B)}»!`
                   }
                 </h1>
@@ -5649,10 +5819,9 @@
                     ${summary.individualRanking
                       .slice(0, 6)
                       .map((pl, idx) => {
-                        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
                         return `
                           <div class="ttv-winner-card ttv-indiv-podium-card${idx === 0 ? " is-champ" : ""}">
-                            <span>${medal} ${escapeHtml(pl.name)}</span>
+                            <span>${tvRankBadge(idx)}<span>${escapeHtml(pl.name)}</span></span>
                             <strong>${pl.score}</strong>
                           </div>
                         `;
@@ -5663,11 +5832,11 @@
                 : `
                   <div class="ttv-recap-scores-row">
                     <div class="ttv-winner-card is-team-0${!isDraw && winTeam === "A" ? " is-champ" : ""}">
-                      <span>🔵 ${escapeHtml(teamNames.A)}</span>
+                      <span>${tvTeamDot("A")}${escapeHtml(teamNames.A)}</span>
                       <strong>${scoreA}</strong>
                     </div>
                     <div class="ttv-winner-card is-team-1${!isDraw && winTeam === "B" ? " is-champ" : ""}">
-                      <span>🟠 ${escapeHtml(teamNames.B)}</span>
+                      <span>${tvTeamDot("B")}${escapeHtml(teamNames.B)}</span>
                       <strong>${scoreB}</strong>
                     </div>
                   </div>
@@ -5682,7 +5851,7 @@
                       .map(
                         (aw) => `
                       <div class="ttv-recap-award-card" style="--aw-accent:${escapeHtml(aw.accent)}">
-                        <span class="ttv-recap-award-ico">${escapeHtml(aw.icon)}</span>
+                        <span class="ttv-recap-award-ico">${tvResolveIcon(aw.icon, "award", "ttv-award-svg")}</span>
                         <div class="ttv-recap-award-copy">
                           <span class="ttv-recap-award-lbl">${escapeHtml(aw.title)}</span>
                           <strong>${escapeHtml(aw.winner)}</strong>
@@ -5705,7 +5874,7 @@
                 data-tv-focusable="true"
                 data-tv-focus-id="download-recap"
               >
-                📸 تحميل بطاقة الستوري (9:16)
+                ${tvIcon("camera")}<span>تحميل بطاقة الستوري (9:16)</span>
               </button>
               <button
                 type="button"
@@ -5714,7 +5883,7 @@
                 data-tv-focusable="true"
                 data-tv-focus-id="recap-new-room"
               >
-                🔄 غرفة جديدة
+                ${tvIcon("refresh-cw")}<span>غرفة جديدة</span>
               </button>
             </div>
           </section>
@@ -5728,14 +5897,14 @@
                 src="${this._tvRecapDataUrl || ""}"
                 ${this._tvRecapDataUrl ? "" : "hidden"}
               />
-              ${!this._tvRecapDataUrl ? `<div class="ttv-recap-story-loading">✨ جاري رسم بطاقة 9:16...</div>` : ""}
+              ${!this._tvRecapDataUrl ? `<div class="ttv-recap-story-loading">${tvIcon("sparkles")}<span>جاري رسم بطاقة 9:16...</span></div>` : ""}
             </div>
             ${
               miniQr
                 ? `<div class="ttv-recap-mini-qr">
                     <div class="ttv-recap-mini-qr-svg">${miniQr}</div>
                     <div class="ttv-recap-mini-qr-txt">
-                      <strong>📱 شاركها في الستوري!</strong>
+                      <strong>${tvIcon("smartphone")}<span>شاركها في الستوري!</span></strong>
                       <span>امسح الرمز لحفظ البطاقة على جوالك فوراً</span>
                     </div>
                   </div>`
@@ -5817,14 +5986,14 @@
       const allParticipants = this._getTvRoomPlayersList(room);
       const audienceCount = allParticipants.filter((p) => p.role === "audience" && p.online !== false).length;
       const audPill = document.getElementById("ttv-audience-pill");
-      if (audPill) audPill.innerHTML = `👥 الجمهور: <strong>${audienceCount}</strong>`;
+      if (audPill) audPill.innerHTML = `${tvIcon("users")}<span>الجمهور:</span><strong>${audienceCount}</strong>`;
       const themeBtn = document.getElementById("ttv-btn-theme-cycle");
       if (themeBtn) themeBtn.addEventListener("click", () => this.cycleTvTheme());
 
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) {
         soundBtn.classList.toggle("is-sound-on", Boolean(this.soundEnabled));
-        soundBtn.textContent = this.soundEnabled ? "🔊 الصوت مفعّل" : "🔇 الصوت مكتوم";
+        soundBtn.innerHTML = `${tvIcon(this.soundEnabled ? "volume-2" : "volume-x")}<span>${this.soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم"}</span>`;
       }
 
       // 2) Scores & active turn
@@ -5838,8 +6007,8 @@
       if (cardB) cardB.classList.toggle("is-active-turn", activeTeam === 2);
       const lblA = document.getElementById("ttv-room-team-label-a");
       const lblB = document.getElementById("ttv-room-team-label-b");
-      if (lblA) lblA.innerHTML = `🔵 ${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}`;
-      if (lblB) lblB.innerHTML = `🟠 ${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">🎯 الدور</em>` : ""}`;
+      if (lblA) lblA.innerHTML = `${tvTeamDot("A")}${escapeHtml(teamNames.A || "الفريق الأول")}${activeTeam === 1 ? ` <em class="ttv-turn-now-inline">${tvIcon("target")}<span>الدور</span></em>` : ""}`;
+      if (lblB) lblB.innerHTML = `${tvTeamDot("B")}${escapeHtml(teamNames.B || "الفريق الثاني")}${activeTeam === 2 ? ` <em class="ttv-turn-now-inline">${tvIcon("target")}<span>الدور</span></em>` : ""}`;
 
       // 3) Timer label & clock (without touching video/image DOM)
       const timer = st.timer || { status: "idle", durationSec: 30, remainingSec: 30 };
@@ -5857,15 +6026,15 @@
             : Math.max(0, Number(timer.remainingSec ?? timer.durationSec) || 0);
       const timerLbl = document.getElementById("ttv-room-timer-label");
       if (timerLbl) {
-        timerLbl.textContent = isMemViewing
-          ? "👁️ معاينة المشهد"
+        timerLbl.innerHTML = isMemViewing
+          ? `${tvIcon("eye")}<span>معاينة المشهد</span>`
           : timer.awaitingVideoReady
-            ? "🎬 تجهيز الفيديو..."
+            ? `${tvIcon("clapperboard")}<span>تجهيز الفيديو...</span>`
             : isTimerUnlimited
               ? "∞ بدون مؤقت"
               : timer.status === "paused"
-                ? "⏸️ متوقف"
-                : "⏱️ المؤقت";
+                ? `${tvIcon("pause")}<span>متوقف</span>`
+                : `${tvIcon("timer")}<span>المؤقت</span>`;
       }
       const timerVal = document.getElementById("ttv-room-timer-val");
       if (timerVal) {
@@ -5876,8 +6045,8 @@
       // 4) Points badge, buzzer badge, buzzer spotlight, award toast, hint, answer
       const ptsBadge = document.getElementById("ttv-room-q-pts-badge");
       if (ptsBadge) {
-        ptsBadge.textContent = isBoardQ
-          ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? " • ⚡ 2x" : ""}`
+        ptsBadge.innerHTML = isBoardQ
+          ? `${Number(st.questionPoints) || 200} نقطة${st.doubleActive ? ` • ${tvIcon("zap")} 2x` : ""}`
           : `السؤال ${(Number(st.questionIndex) || 0) + 1} • ${Number(st.questionPoints) || 200} نقطة`;
       }
 
@@ -5891,17 +6060,17 @@
       const buzzerBadge = document.getElementById("ttv-room-buzzer-badge");
       if (buzzerBadge) {
         buzzerBadge.classList.toggle("is-buzzer-open", Boolean(buzzer.open && !buzzer.locked));
-        buzzerBadge.textContent = hasWinner
-          ? `🔔 الفائز بالجرس: ${buzzer.winnerName || ""}`
+        buzzerBadge.innerHTML = hasWinner
+          ? `${tvIcon("bell")}<span>الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}</span>`
           : buzzer.open
-            ? "🔔 الجرس مفتوح الآن!"
-            : "🔒 الجرس مغلق";
+            ? `${tvIcon("bell")}<span>الجرس مفتوح الآن!</span>`
+            : `${tvIcon("lock")}<span>الجرس مغلق</span>`;
       }
 
       const buzzerSlot = document.getElementById("ttv-room-buzzer-slot");
       if (buzzerSlot) {
         const nextBuzzHtml = hasWinner
-          ? `<div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert"><span class="ttv-buzz-bell">🔔</span><strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong><span>• ${buzzer.winnerTeam === "B" ? "🟠" : "🔵"} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ⏱️ ${reactionMs}ms` : ""}</span></div>`
+          ? `<div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert"><span class="ttv-buzz-bell">${tvIcon("bell")}</span><strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong><span>• ${tvTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ${tvIcon("timer")} ${reactionMs}ms` : ""}</span></div>`
           : "";
         if (buzzerSlot.innerHTML !== nextBuzzHtml) buzzerSlot.innerHTML = nextBuzzHtml;
       }
@@ -5910,7 +6079,7 @@
       const awardSlot = document.getElementById("ttv-room-award-slot");
       if (awardSlot) {
         const nextAwardHtml = recentAward
-          ? `<div class="ttv-room-award-toast">🎉 +${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</div>`
+          ? `<div class="ttv-room-award-toast">${tvIcon("sparkles")}<span>+${Number(recentAward.points) || 200} نقطة لـ «${escapeHtml(recentAward.team === "B" ? teamNames.B : teamNames.A)}» (${escapeHtml(recentAward.playerName || "")})</span></div>`
           : "";
         if (awardSlot.innerHTML !== nextAwardHtml) awardSlot.innerHTML = nextAwardHtml;
       }
@@ -5923,7 +6092,7 @@
             : { mergedHint: String(st.hintText || "").trim() };
         const effHint = patchSplit.mergedHint || String(st.hintText || "").trim();
         const nextHintHtml = !isMemViewing && st.showHint && effHint
-          ? `<div class="ttv-room-hint-banner">💡 تلميح: ${escapeHtml(effHint)}</div>`
+          ? `<div class="ttv-room-hint-banner">${tvIcon("lightbulb")}<span>تلميح: ${escapeHtml(effHint)}</span></div>`
           : "";
         if (hintSlot.innerHTML !== nextHintHtml) hintSlot.innerHTML = nextHintHtml;
       }
@@ -5931,7 +6100,7 @@
       const answerSlot = document.getElementById("ttv-room-answer-slot");
       if (answerSlot) {
         const nextAnsHtml = st.showAnswer && st.answerText
-          ? `<div class="ttv-room-answer-banner"><span>✅ الإجابة الصحيحة</span><strong>${escapeHtml(st.answerText)}</strong>${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}</div>`
+          ? `<div class="ttv-room-answer-banner"><span>${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong>${escapeHtml(st.answerText)}</strong>${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}</div>`
           : "";
         if (answerSlot.innerHTML !== nextAnsHtml) answerSlot.innerHTML = nextAnsHtml;
       }
@@ -5998,7 +6167,7 @@
             ? `<div id="ttv-clues-list" class="ttv-clues-list" aria-live="polite">${hints
                 .map(
                   (hintStr, idx) =>
-                    `<div class="ttv-clue-card"><span class="ttv-clue-badge">💡 تلميح ${idx + 1}</span><span class="ttv-clue-text">${escapeHtml(hintStr)}</span></div>`
+                    `<div class="ttv-clue-card"><span class="ttv-clue-badge">${tvIcon("lightbulb")}<span>تلميح ${idx + 1}</span></span><span class="ttv-clue-text">${escapeHtml(hintStr)}</span></div>`
                 )
                 .join("")}</div>`
             : "";
@@ -6011,7 +6180,7 @@
         if (isRevealed && qv.answerText && !existingRev) {
           textCol.insertAdjacentHTML(
             "beforeend",
-            `<div class="ttv-answer-reveal-box is-side-reveal"><span class="ttv-answer-reveal-tag">✅ الإجابة الصحيحة</span><strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}</div>`
+            `<div class="ttv-answer-reveal-box is-side-reveal"><span class="ttv-answer-reveal-tag">${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}</div>`
           );
         }
       }

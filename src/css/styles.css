@@ -29024,17 +29024,17 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   position: fixed;
   inset: 0;
   z-index: 15000;
-  width: 100vw;
+  width: 100%;
+  max-width: 100vw;
   min-height: 100dvh;
   height: 100dvh;
   overflow: hidden;
   direction: rtl;
-  color: #f8fafc;
+  font-family: "Cairo", system-ui, -apple-system, sans-serif;
+  color: #f4f6fa;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.16), transparent 55%),
-    radial-gradient(ellipse at 15% 85%, rgba(56, 189, 248, 0.14), transparent 50%),
-    radial-gradient(ellipse at 85% 85%, rgba(245, 158, 11, 0.12), transparent 50%),
-    linear-gradient(160deg, #040817 0%, #0b132b 52%, #050a18 100%);
+    radial-gradient(ellipse 75% 38% at 50% 0%, rgba(245, 185, 66, 0.085), transparent 62%),
+    linear-gradient(180deg, #060913 0%, #0b0f1a 56%, #060913 100%);
 }
 
 .taaleelah-tv-root[hidden] {
@@ -29080,11 +29080,11 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
 
 .ttv-dpad-btn:focus-visible,
 .ttv-dpad-btn.is-tv-focused {
-  outline: 4px solid #fbbf24 !important;
-  outline-offset: 4px;
-  border-color: #fef08a !important;
-  box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.28), 0 0 28px rgba(251, 191, 36, 0.6) !important;
-  transform: scale(1.04);
+  outline: 3px solid #f5b942 !important;
+  outline-offset: 3px;
+  border-color: #f5b942 !important;
+  box-shadow: 0 0 0 6px rgba(245, 185, 66, 0.22) !important;
+  transform: scale(1.02);
   z-index: 5;
 }
 
@@ -29342,7 +29342,7 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   color: #ffffff;
 }
 
-.ttv-qr-caption span {
+.ttv-qr-caption > span {
   font-size: clamp(0.86rem, 1.05vw, 1.15rem);
   color: #7dd3fc;
   direction: ltr;
@@ -29357,7 +29357,7 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   flex-wrap: wrap;
 }
 
-.ttv-games-badges span {
+.ttv-games-badges > span {
   padding: 8px 16px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
