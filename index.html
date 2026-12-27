@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.67" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.68" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.67</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.68</span>
                 </div>
               </div>
             </div>
@@ -638,6 +638,32 @@
               <span>ادعُ شلتك</span>
             </button>
           </div>
+        </div>
+
+        <!-- شريط التحدي اليومي السريع (Phase G3 — Editorial Dark Studio) -->
+        <div id="hub-daily-challenge-card" class="hub-daily-challenge-card" role="region" aria-label="التحدي اليومي السريع">
+          <div class="hub-daily-lead">
+            <span class="hub-daily-ico" aria-hidden="true">
+              <svg class="ui-icon hub-daily-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
+            </span>
+            <div class="hub-daily-copy">
+              <div class="hub-daily-title-row">
+                <strong class="hub-daily-title">التحدي اليومي • 5 أسئلة في دقيقة</strong>
+                <span id="hub-daily-score-pill" class="hub-daily-score-pill" hidden></span>
+                <span id="hub-daily-streak-badge" class="hub-daily-streak-badge" hidden>
+                  <svg class="ui-icon dc-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                  <span id="hub-daily-streak-text"></span>
+                </span>
+              </div>
+              <span id="hub-daily-status-text" class="hub-daily-status">نفس الأسئلة الخمسة لجميع اللاعبين اليوم</span>
+            </div>
+          </div>
+          <button type="button" id="btn-open-daily-challenge" class="btn btn-primary btn-sm hub-daily-cta">
+            <span id="hub-daily-cta-icon" class="hub-daily-cta-icon" aria-hidden="true">
+              <svg class="ui-icon dc-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+            </span>
+            <span id="hub-daily-cta-label">العب تحدي اليوم</span>
+          </button>
         </div>
 
         <!-- شبكة البطاقات المنفصلة -->
@@ -967,7 +993,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.67</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.68</span>
           </div>
         </footer>
       </section>
@@ -4596,6 +4622,45 @@
     </button>
   </div>
 
+  <!-- =========================================================
+       نافذة التحدي اليومي السريع (Phase G3 — Daily 5-Question Challenge)
+       ========================================================= -->
+  <div id="daily-challenge-modal" class="modal-overlay daily-challenge-modal" role="dialog" aria-modal="true" aria-labelledby="dc-edition-heading" aria-hidden="true" hidden>
+    <div class="modal-card daily-challenge-card">
+      <div class="dc-modal-header">
+        <div class="dc-header-title-wrap">
+          <span class="dc-header-ico" aria-hidden="true">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
+          </span>
+          <h2 id="dc-edition-heading" class="dc-modal-title">التحدي اليومي</h2>
+        </div>
+        <button type="button" id="btn-close-daily-challenge" class="dc-close-btn" aria-label="إغلاق التحدي اليومي">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+
+      <div id="dc-progress-row" class="dc-progress-row" hidden>
+        <div id="dc-progress-steps" class="dc-progress-steps" aria-label="تقدم الأسئلة الخمسة"></div>
+        <span id="dc-step-counter" class="dc-step-counter" dir="ltr">1/5</span>
+      </div>
+
+      <div id="dc-timer-bar-wrap" class="dc-timer-bar-wrap" hidden>
+        <div class="dc-timer-top">
+          <span class="dc-timer-label">
+            <svg class="ui-icon dc-timer-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>الوقت المتبقي</span>
+          </span>
+          <strong id="dc-timer-readout" class="dc-timer-readout" dir="ltr">00:15</strong>
+        </div>
+        <div class="dc-timer-track" aria-hidden="true">
+          <div id="dc-timer-bar-fill" class="dc-timer-bar-fill"></div>
+        </div>
+      </div>
+
+      <div id="dc-modal-body" class="dc-modal-body"></div>
+    </div>
+  </div>
+
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
   <script defer src="src/utils/icons.js"></script>
@@ -4641,6 +4706,7 @@
   <script defer src="src/js/heroCarousel.js"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
   <script defer src="src/utils/gameFeel.js"></script>
+  <script defer src="src/js/dailyChallengeMode.js?v=6.0.68"></script>
   <script defer src="src/js/app.js"></script>
 </body>
 </html>

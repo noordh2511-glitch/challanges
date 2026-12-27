@@ -41831,3 +41831,1058 @@ html[data-theme="majlis"] .sj-curated-pack-edit:focus-visible {
     transform: none !important;
   }
 }
+
+/* =========================================================
+   المرحلة G3: التحدي اليومي السريع (Daily 5-Question Challenge — Editorial Dark Studio)
+   - شريط مدمج بحد ذهبي يميني نظيف في الصفحة الرئيسية (#hub-daily-challenge-card)
+   - نافذة التحدي اليومي (#daily-challenge-modal) مع مؤشرات التقدم والمؤقت وبطاقة النتيجة
+   - توافق كامل مع الثيمات الثلاثة (original / retro / majlis) و prefers-reduced-motion
+   ========================================================= */
+
+.hub-daily-challenge-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-inline-start: 3px solid var(--gold, #F5B942);
+  box-shadow: 0 8px 22px rgba(4, 7, 18, 0.34);
+  min-width: 0;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.hub-daily-challenge-card:hover {
+  border-color: rgba(245, 185, 66, 0.32);
+  border-inline-start-color: var(--gold, #F5B942);
+}
+
+.hub-daily-challenge-card.is-completed {
+  border-inline-start-color: var(--emerald, #2DD4BF);
+}
+
+.hub-daily-lead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hub-daily-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  color: var(--gold, #F5B942);
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.24);
+}
+
+.hub-daily-challenge-card.is-completed .hub-daily-ico {
+  color: var(--emerald, #2DD4BF);
+  background: rgba(45, 212, 191, 0.12);
+  border-color: rgba(45, 212, 191, 0.26);
+}
+
+.hub-daily-ico-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.hub-daily-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: right;
+}
+
+.hub-daily-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.hub-daily-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.3;
+}
+
+.hub-daily-status {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.35;
+}
+
+.hub-daily-score-pill,
+.hub-daily-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.hub-daily-score-pill[hidden],
+.hub-daily-streak-badge[hidden] {
+  display: none !important;
+}
+
+.hub-daily-score-pill {
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.34);
+}
+
+.hub-daily-streak-badge {
+  color: var(--gold-light, #FDE68A);
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+}
+
+.dc-inline-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.hub-daily-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 11px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hub-daily-cta-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dc-cta-svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* نافذة التحدي اليومي (#daily-challenge-modal) */
+#daily-challenge-modal[hidden] {
+  display: none !important;
+}
+
+#daily-challenge-modal.daily-challenge-modal {
+  z-index: 260;
+  padding: 14px;
+}
+
+.daily-challenge-card {
+  max-width: 580px;
+  width: 100%;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  border-radius: 20px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 24px 64px rgba(4, 7, 18, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+}
+
+.dc-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dc-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.dc-header-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--gold, #F5B942);
+  background: rgba(245, 185, 66, 0.13);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  flex-shrink: 0;
+}
+
+.dc-header-ico .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dc-modal-title {
+  font-size: 1.06rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.25;
+}
+
+.dc-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 11px;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.dc-close-btn:hover,
+.dc-close-btn:focus-visible {
+  color: var(--text-primary, #F8FAFC);
+  border-color: rgba(245, 185, 66, 0.48);
+  background: rgba(245, 185, 66, 0.12);
+}
+
+.dc-close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* مؤشرات التقدم الخمسة */
+.dc-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dc-progress-row[hidden],
+.dc-timer-bar-wrap[hidden] {
+  display: none !important;
+}
+
+.dc-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  flex: 1 1 auto;
+}
+
+.dc-progress-step {
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.dc-progress-step.is-active {
+  color: var(--gold-light, #FDE68A);
+  background: rgba(245, 185, 66, 0.16);
+  border-color: rgba(245, 185, 66, 0.62);
+}
+
+.dc-progress-step.is-correct {
+  color: #ecfdf5;
+  background: #059669;
+  border-color: #10b981;
+}
+
+.dc-progress-step.is-wrong {
+  color: #fff1f2;
+  background: #e11d48;
+  border-color: #fb7185;
+}
+
+.dc-step-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dc-step-counter {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  padding: 4px 10px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+/* شريط المؤقت (15 ثانية) */
+.dc-timer-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dc-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dc-timer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-timer-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dc-timer-readout {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--gold-light, #FDE68A);
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-timer-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.dc-timer-bar-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-deep, #D97706) 0%, var(--gold, #F5B942) 100%);
+  transition: width 0.25s linear, background-color 0.2s ease;
+}
+
+/* تصعيد آخر 5 ثوانٍ في التحدي اليومي */
+#daily-challenge-modal.is-timer-urgent > .daily-challenge-card {
+  border-color: rgba(244, 63, 94, 0.78);
+}
+
+#daily-challenge-modal.is-timer-urgent .dc-timer-readout {
+  color: #fda4af;
+  animation: gfTimerDigitUrgent 0.68s ease-in-out infinite;
+}
+
+#daily-challenge-modal.is-timer-urgent .dc-timer-bar-fill {
+  background: linear-gradient(90deg, #be123c 0%, #fb7185 100%);
+}
+
+/* جسم السؤال والخيارات */
+.dc-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dc-question-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dc-question-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dc-cat-pill,
+.dc-points-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.79rem;
+  font-weight: 800;
+}
+
+.dc-cat-pill {
+  color: var(--text-primary, #F8FAFC);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.11));
+}
+
+.dc-points-pill.tier-200 {
+  color: #5eead4;
+  background: rgba(13, 148, 136, 0.18);
+  border: 1px solid rgba(45, 212, 191, 0.36);
+}
+
+.dc-points-pill.tier-400 {
+  color: var(--gold-light, #FDE68A);
+  background: rgba(217, 119, 6, 0.18);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+}
+
+.dc-points-pill.tier-600 {
+  color: #fda4af;
+  background: rgba(190, 18, 60, 0.22);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+}
+
+.dc-meta-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.dc-question-text {
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.65;
+  color: var(--text-primary, #F8FAFC);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.08));
+  border-radius: 14px;
+  padding: 15px 16px;
+  text-align: right;
+  word-break: break-word;
+}
+
+.dc-options-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+.dc-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.11));
+  color: var(--text-primary, #F8FAFC);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.dc-option-btn:hover:not(:disabled),
+.dc-option-btn:focus-visible:not(:disabled) {
+  border-color: rgba(245, 185, 66, 0.6);
+  background: rgba(245, 185, 66, 0.1);
+}
+
+.dc-option-btn:focus-visible {
+  outline: 2px solid var(--gold, #F5B942);
+  outline-offset: 2px;
+}
+
+.dc-option-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--gold-light, #FDE68A);
+  background: rgba(245, 185, 66, 0.13);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+}
+
+.dc-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.dc-option-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.dc-opt-status-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dc-option-btn.is-correct {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #ecfdf5;
+}
+
+.dc-option-btn.is-correct .dc-option-letter {
+  background: #10b981;
+  border-color: #10b981;
+  color: #06281e;
+}
+
+.dc-option-btn.is-correct .dc-option-status {
+  color: #34d399;
+}
+
+.dc-option-btn.is-wrong {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: #fb7185;
+  color: #fff1f2;
+}
+
+.dc-option-btn.is-wrong .dc-option-letter {
+  background: #e11d48;
+  border-color: #fb7185;
+  color: #ffffff;
+}
+
+.dc-option-btn.is-wrong .dc-option-status {
+  color: #fda4af;
+}
+
+.dc-option-btn.is-dimmed {
+  opacity: 0.52;
+}
+
+/* منطقة النتيجة الفورية والمعلومة الإضافية */
+.dc-feedback-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dc-feedback-area[hidden] {
+  display: none !important;
+}
+
+.dc-outcome-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.dc-outcome-banner.is-correct {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+}
+
+.dc-outcome-banner.is-wrong {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.36);
+}
+
+.dc-outcome-svg,
+.dc-exp-svg,
+.dc-btn-svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.dc-explanation-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  color: var(--text-secondary, #CBD5E1);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  text-align: right;
+}
+
+.dc-explanation-box .dc-exp-svg {
+  color: var(--gold, #F5B942);
+  margin-top: 2px;
+}
+
+.dc-next-btn {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 13px;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+/* حالة التحميل والخطأ */
+.dc-loading-state,
+.dc-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 14px;
+}
+
+.dc-loading-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid rgba(245, 185, 66, 0.22);
+  border-top-color: var(--gold, #F5B942);
+  animation: dcSpin 0.8s linear infinite;
+}
+
+@keyframes dcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dc-loading-title,
+.dc-error-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.dc-loading-sub,
+.dc-error-desc {
+  font-size: 0.83rem;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-error-icon {
+  color: #fb7185;
+}
+
+.dc-error-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.dc-error-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* شاشة النتيجة والـ Streak والمشاركة */
+.dc-result-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dc-result-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 16px 14px;
+  border-radius: 16px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(245, 185, 66, 0.24);
+}
+
+.dc-result-trophy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  color: var(--gold, #F5B942);
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.32);
+}
+
+.dc-trophy-svg {
+  width: 26px;
+  height: 26px;
+}
+
+.dc-result-score-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-result-score-line strong {
+  font-size: 2.3rem;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--gold-light, #FDE68A);
+}
+
+.dc-result-score-line span {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-result-verdict {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.dc-result-elapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-result-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dc-result-tile {
+  height: 44px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+
+.dc-result-tile.is-correct {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.dc-result-tile.is-wrong {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: #fb7185;
+  color: #fda4af;
+}
+
+.dc-tile-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dc-streak-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dc-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+.dc-stat-card.is-highlight {
+  border-color: rgba(245, 185, 66, 0.36);
+}
+
+.dc-stat-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--gold, #F5B942);
+  background: rgba(245, 185, 66, 0.13);
+  flex-shrink: 0;
+}
+
+.dc-stat-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dc-stat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: right;
+}
+
+.dc-stat-copy strong {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.dc-stat-copy span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-next-countdown-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.08));
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.dc-countdown-svg {
+  width: 16px;
+  height: 16px;
+  color: var(--gold, #F5B942);
+  flex-shrink: 0;
+}
+
+.dc-next-countdown-box strong {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--gold-light, #FDE68A);
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-share-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+}
+
+.dc-share-primary-btn,
+.dc-share-copy-btn {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 13px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+/* استجابة الموبايل (375px / 412px) */
+@media (max-width: 680px) {
+  .hub-daily-challenge-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 11px 12px;
+  }
+
+  .hub-daily-ico {
+    width: 34px;
+    height: 34px;
+  }
+
+  .hub-daily-title {
+    font-size: 0.88rem;
+  }
+
+  .hub-daily-status {
+    font-size: 0.75rem;
+  }
+
+  .hub-daily-cta {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  #daily-challenge-modal.daily-challenge-modal {
+    padding: 10px;
+  }
+
+  .daily-challenge-card {
+    padding: 15px 14px 16px;
+    border-radius: 17px;
+    gap: 12px;
+  }
+
+  .dc-question-text {
+    font-size: 1rem;
+    padding: 13px;
+  }
+
+  .dc-option-btn {
+    min-height: 50px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+  }
+
+  .dc-share-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .hub-daily-challenge-card,
+html[data-theme="retro"] .daily-challenge-card {
+  border-radius: 0 !important;
+  background: var(--bg-surface, #1C1538);
+  border: 2px solid var(--border-subtle, #3B3069);
+  box-shadow: 4px 4px 0 #000000;
+}
+
+html[data-theme="retro"] .hub-daily-challenge-card {
+  border-inline-start: 4px solid #FFE600;
+}
+
+html[data-theme="retro"] .hub-daily-challenge-card.is-completed {
+  border-inline-start-color: #00E5A3;
+}
+
+html[data-theme="retro"] .hub-daily-ico,
+html[data-theme="retro"] .dc-header-ico,
+html[data-theme="retro"] .dc-close-btn,
+html[data-theme="retro"] .dc-progress-step,
+html[data-theme="retro"] .dc-step-counter,
+html[data-theme="retro"] .dc-question-text,
+html[data-theme="retro"] .dc-option-btn,
+html[data-theme="retro"] .dc-option-letter,
+html[data-theme="retro"] .dc-outcome-banner,
+html[data-theme="retro"] .dc-explanation-box,
+html[data-theme="retro"] .dc-next-btn,
+html[data-theme="retro"] .dc-result-hero,
+html[data-theme="retro"] .dc-result-trophy,
+html[data-theme="retro"] .dc-result-tile,
+html[data-theme="retro"] .dc-stat-card,
+html[data-theme="retro"] .dc-stat-ico,
+html[data-theme="retro"] .dc-next-countdown-box,
+html[data-theme="retro"] .dc-share-primary-btn,
+html[data-theme="retro"] .dc-share-copy-btn,
+html[data-theme="retro"] .hub-daily-cta,
+html[data-theme="retro"] .hub-daily-score-pill,
+html[data-theme="retro"] .hub-daily-streak-badge {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .dc-question-text,
+html[data-theme="retro"] .dc-option-btn,
+html[data-theme="retro"] .dc-result-hero,
+html[data-theme="retro"] .dc-stat-card {
+  background: var(--bg-surface-elevated, #271E4D);
+  border-color: var(--border-subtle, #3B3069);
+}
+
+html[data-theme="retro"] .dc-option-btn:hover:not(:disabled) {
+  border-color: #FFE600;
+  background: #332666;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .hub-daily-challenge-card,
+html[data-theme="majlis"] .daily-challenge-card {
+  background: var(--bg-surface, #261814);
+  border-color: var(--border-subtle, rgba(212, 163, 89, 0.34));
+  box-shadow: 0 12px 30px rgba(10, 5, 3, 0.56);
+}
+
+html[data-theme="majlis"] .hub-daily-challenge-card {
+  border-inline-start-color: var(--gold, #D4A359);
+}
+
+html[data-theme="majlis"] .hub-daily-title,
+html[data-theme="majlis"] .dc-modal-title {
+  font-family: var(--font-majlis-display, "Amiri", "Cairo", serif);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .dc-question-text,
+html[data-theme="majlis"] .dc-option-btn,
+html[data-theme="majlis"] .dc-result-hero,
+html[data-theme="majlis"] .dc-stat-card,
+html[data-theme="majlis"] .dc-close-btn,
+html[data-theme="majlis"] .dc-progress-step,
+html[data-theme="majlis"] .dc-step-counter {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .dc-option-btn:hover:not(:disabled) {
+  border-color: rgba(212, 163, 89, 0.72);
+  background: rgba(212, 163, 89, 0.14);
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .hub-daily-challenge-card,
+  .dc-close-btn,
+  .dc-progress-step,
+  .dc-timer-bar-fill,
+  .dc-option-btn,
+  .dc-loading-spinner,
+  #daily-challenge-modal.is-timer-urgent .dc-timer-readout {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
