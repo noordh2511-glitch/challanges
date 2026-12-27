@@ -13,7 +13,7 @@
   "use strict";
 
   const AUTO_MS = 4800;
-  const DEFAULT_BG = "src/assets/brand/main-cover-bg.webp";
+  const DEFAULT_BG = "src/assets/brand/main-cover-bg.webp?v=6.0.60";
   const DEFAULT_TRENDING = [
     { id: "sh3-fb", name: "كرة القدم العالمية", icon: "trophy", gameMode: "jeopardy" },
     { id: "sh2-jo", name: "الأردن والنشامى", icon: "flag", gameMode: "jeopardy" },
@@ -193,7 +193,7 @@
         },
         {
           id: "new-crowd-420",
-          bg: "images/games/family-feud.webp",
+          bg: "images/games/family-feud.webp?v=6.0.60",
           accent: "is-new",
           html: `
             <div class="hc-slide-inner">
