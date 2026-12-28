@@ -45768,3 +45768,493 @@ html[data-theme="majlis"] .var-scan-line {
     top: 50%;
   }
 }
+
+/* ============================================================================
+   المرحلة H5: مواجهة الشبح (Async Ghost Duel — Editorial Dark Studio)
+   ============================================================================ */
+#daily-challenge-modal .dc-modal-header,
+#daily-challenge-modal .dc-progress-row,
+#daily-challenge-modal .dc-timer-bar-wrap {
+  flex-shrink: 0;
+}
+
+.daily-ghost-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-inline-start: 3px solid var(--gold, #F5B942);
+  box-shadow: none;
+  min-width: 0;
+}
+
+.daily-ghost-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.daily-ghost-title,
+.daily-ghost-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.daily-ghost-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  overflow-wrap: anywhere;
+}
+
+.daily-ghost-target {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-ghost-target strong {
+  color: var(--gold-light, #FDE68A);
+  font-weight: 900;
+}
+
+.daily-ghost-svg {
+  width: 15px;
+  height: 15px;
+  color: var(--gold, #F5B942);
+  flex-shrink: 0;
+}
+
+.daily-ghost-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.daily-ghost-live {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+  min-width: 0;
+}
+
+.daily-ghost-live.is-ahead {
+  color: #34d399;
+}
+
+.daily-ghost-live.is-behind {
+  color: #fda4af;
+}
+
+.daily-ghost-live.is-tied {
+  color: var(--gold-light, #FDE68A);
+}
+
+.daily-ghost-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.daily-ghost-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted, #94A3B8);
+}
+
+.daily-ghost-dot.is-hit {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #34d399;
+}
+
+.daily-ghost-dot.is-miss {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: rgba(251, 113, 133, 0.65);
+  color: #fda4af;
+}
+
+.daily-ghost-dot.is-hidden::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.daily-ghost-dot-svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* زر تحدّي الصديق (تأكيد ذهبي هادئ بدون نيون) */
+.daily-duel-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #141008;
+  background: linear-gradient(180deg, #f7c55a 0%, #e5a324 100%);
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
+}
+
+.daily-duel-btn:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.daily-duel-btn:active {
+  transform: translateY(0);
+}
+
+.daily-duel-btn:focus-visible {
+  outline: 2px solid var(--gold-light, #FDE68A);
+  outline-offset: 2px;
+}
+
+/* شاشة حسم المواجهة وجهاً لوجه */
+.daily-duel-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 16px 14px;
+  border-radius: 16px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: none;
+}
+
+.daily-duel-verdict.is-win {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.daily-duel-verdict.is-loss {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.daily-duel-verdict.is-tie {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.daily-duel-verdict-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--gold, #F5B942);
+}
+
+.daily-duel-verdict.is-win .daily-duel-verdict-ico {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
+.daily-duel-verdict-svg {
+  width: 24px;
+  height: 24px;
+}
+
+.daily-duel-verdict-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  overflow-wrap: anywhere;
+}
+
+.daily-duel-verdict-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.daily-duel-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.daily-duel-player-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 10px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  min-width: 0;
+  text-align: center;
+}
+
+.daily-duel-player-card.is-winner {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.daily-duel-player-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.daily-duel-player-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daily-duel-win-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--gold-light, #FDE68A);
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.daily-duel-tag-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.daily-duel-player-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-duel-player-score strong {
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--gold-light, #FDE68A);
+}
+
+.daily-duel-player-score span {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+}
+
+.daily-duel-player-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-duel-mini-dots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 160px;
+}
+
+.daily-duel-mini-dot {
+  height: 26px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+
+.daily-duel-mini-dot.is-correct {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #34d399;
+}
+
+.daily-duel-mini-dot.is-wrong {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.65);
+  color: #fda4af;
+}
+
+.daily-duel-mini-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.daily-duel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.daily-duel-secondary-row {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 10px;
+}
+
+.daily-duel-secondary-btn,
+.daily-duel-close-btn {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 13px;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+@media (max-width: 480px) {
+  .daily-ghost-bar {
+    padding: 10px 11px;
+    gap: 6px;
+  }
+
+  .daily-duel-verdict {
+    padding: 14px 12px;
+  }
+
+  .daily-duel-verdict-title {
+    font-size: 0.98rem;
+  }
+
+  .daily-duel-compare-grid {
+    gap: 8px;
+  }
+
+  .daily-duel-player-card {
+    padding: 11px 8px;
+  }
+
+  .daily-duel-player-score strong {
+    font-size: 1.6rem;
+  }
+
+  .daily-duel-secondary-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .daily-ghost-bar,
+html[data-theme="retro"] .daily-duel-verdict,
+html[data-theme="retro"] .daily-duel-player-card,
+html[data-theme="retro"] .daily-duel-btn,
+html[data-theme="retro"] .daily-duel-secondary-btn,
+html[data-theme="retro"] .daily-duel-close-btn,
+html[data-theme="retro"] .daily-ghost-target,
+html[data-theme="retro"] .daily-ghost-dot,
+html[data-theme="retro"] .daily-duel-verdict-ico,
+html[data-theme="retro"] .daily-duel-win-tag,
+html[data-theme="retro"] .daily-duel-mini-dot {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .daily-ghost-bar,
+html[data-theme="retro"] .daily-duel-verdict,
+html[data-theme="retro"] .daily-duel-player-card {
+  background: var(--bg-surface-elevated, #271E4D);
+  border-color: var(--border-subtle, #3B3069);
+  box-shadow: none;
+}
+
+html[data-theme="retro"] .daily-ghost-bar {
+  border-inline-start: 4px solid #FFE600;
+}
+
+html[data-theme="retro"] .daily-duel-player-card.is-winner {
+  border-color: #FFE600;
+}
+
+html[data-theme="retro"] .daily-duel-btn {
+  background: #FFE600;
+  color: #0B0816;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .daily-ghost-bar,
+html[data-theme="majlis"] .daily-duel-verdict,
+html[data-theme="majlis"] .daily-duel-player-card {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.36);
+}
+
+html[data-theme="majlis"] .daily-ghost-bar {
+  border-inline-start-color: var(--gold, #D4A359);
+}
+
+html[data-theme="majlis"] .daily-duel-verdict-title {
+  font-family: var(--font-majlis-display, "Amiri", "Cairo", serif);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .daily-duel-btn {
+  background: linear-gradient(180deg, #DFB167 0%, #B8863B 100%);
+  color: #180E09;
+  border-color: rgba(212, 163, 89, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-ghost-bar,
+  .daily-duel-verdict,
+  .daily-duel-player-card,
+  .daily-duel-btn,
+  .daily-duel-secondary-btn,
+  .daily-duel-close-btn {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

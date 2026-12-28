@@ -24508,6 +24508,15 @@
         } catch (_cleanErr) {}
       };
 
+      const duelToken = String(params.get("duel") || "").trim();
+      if (duelToken) {
+        cleanDeepLinkParams(["duel"]);
+        if (window.TaaleelahDailyChallenge && typeof window.TaaleelahDailyChallenge.openDuel === "function") {
+          window.TaaleelahDailyChallenge.openDuel(duelToken);
+        }
+        return;
+      }
+
       const dailyParam = String(params.get("daily") || "").trim().toLowerCase();
       const challengeParam = String(params.get("challenge") || "").trim().toLowerCase();
       const rawSpotlight = params.get("spotlight") || params.get("cat") || "";

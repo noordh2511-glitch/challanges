@@ -72,7 +72,9 @@
     timerId: null,
     countdownId: null,
     startedAtMs: 0,
-    lastUrgentSecond: -1
+    lastUrgentSecond: -1,
+    activeDuel: null,
+    duelElapsedSec: 0
   };
 
   /* =========================================================
@@ -695,6 +697,319 @@
   }
 
   /* =========================================================
+     4.5) ترميز وفك ترميز رابط مواجهة الشبح (Phase H5 — Base64URL UTF-8)
+     ========================================================= */
+  const DUEL_TOKEN_VERSION = 1;
+  const DUEL_MAX_ELAPSED_SEC = 600;
+  const DUEL_MAX_NAME_LEN = 24;
+  const DUEL_DEFAULT_NAME = "صديقك";
+
+  function isValidDateKey(dateKey) {
+    const str = String(dateKey || "").trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    if (!m) return false;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return (
+      dt.getUTCFullYear() === y &&
+      dt.getUTCMonth() === mo - 1 &&
+      dt.getUTCDate() === d
+    );
+  }
+
+  function sanitizeDuelName(rawName) {
+    const cleaned = String(rawName || "")
+      .replace(/[\u0000-\u001F\u007F]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, DUEL_MAX_NAME_LEN);
+    if (!cleaned || cleaned === "لاعب جديد") {
+      return DUEL_DEFAULT_NAME;
+    }
+    return cleaned;
+  }
+
+  function getCurrentPlayerDuelName() {
+    try {
+      const profileName = global.SeenJeemProfile?.getProfile?.()?.displayName;
+      return sanitizeDuelName(profileName);
+    } catch (_err) {
+      return DUEL_DEFAULT_NAME;
+    }
+  }
+
+  function normalizeResultsMask(results) {
+    if (typeof results === "string" && /^[01]{5}$/.test(results.trim())) {
+      return results.trim();
+    }
+    const arr = Array.isArray(results) ? results.slice(0, TOTAL_QUESTIONS) : [];
+    let mask = "";
+    for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+      mask += arr[i] ? "1" : "0";
+    }
+    return mask;
+  }
+
+  function bytesToBase64Url(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    let base64 = "";
+    if (typeof global.btoa === "function") {
+      base64 = global.btoa(binary);
+    } else if (typeof Buffer !== "undefined") {
+      base64 = Buffer.from(bytes).toString("base64");
+    }
+    return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function base64UrlToBytes(token) {
+    const clean = String(token || "").trim();
+    if (!clean || clean.length > 512 || !/^[A-Za-z0-9_-]+$/.test(clean)) {
+      return null;
+    }
+    let base64 = clean.replace(/-/g, "+").replace(/_/g, "/");
+    const padLen = base64.length % 4;
+    if (padLen === 1) return null;
+    if (padLen > 0) {
+      base64 += "=".repeat(4 - padLen);
+    }
+    if (typeof global.atob === "function") {
+      const binary = global.atob(base64);
+      const out = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        out[i] = binary.charCodeAt(i);
+      }
+      return out;
+    }
+    if (typeof Buffer !== "undefined") {
+      return new Uint8Array(Buffer.from(base64, "base64"));
+    }
+    return null;
+  }
+
+  function encodeDuelToken(payload) {
+    const input = payload && typeof payload === "object" ? payload : {};
+    const dateKey = isValidDateKey(input.dateKey || input.d)
+      ? String(input.dateKey || input.d).trim()
+      : getTodayDateKey();
+    const cleanName = sanitizeDuelName(input.challengerName != null ? input.challengerName : input.n);
+    const resultsMask = normalizeResultsMask(input.results != null ? input.results : input.r);
+    const derivedScore = resultsMask.split("").filter((ch) => ch === "1").length;
+    const rawScore = input.score != null ? input.score : input.s;
+    const scoreNum =
+      rawScore !== undefined && rawScore !== null && Number.isFinite(Number(rawScore))
+        ? Math.max(0, Math.min(TOTAL_QUESTIONS, Math.round(Number(rawScore))))
+        : derivedScore;
+    const rawElapsed = input.elapsedSec != null ? input.elapsedSec : input.t;
+    const elapsedNum = Number.isFinite(Number(rawElapsed))
+      ? Math.max(0, Math.min(DUEL_MAX_ELAPSED_SEC, Math.round(Number(rawElapsed))))
+      : 0;
+
+    const compact = {
+      v: DUEL_TOKEN_VERSION,
+      d: dateKey,
+      n: cleanName.slice(0, DUEL_MAX_NAME_LEN),
+      s: scoreNum,
+      t: elapsedNum,
+      r: resultsMask
+    };
+
+    const json = JSON.stringify(compact);
+    const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    const bytes = encoder
+      ? encoder.encode(json)
+      : new Uint8Array(Buffer.from(json, "utf8"));
+    return bytesToBase64Url(bytes);
+  }
+
+  function decodeDuelToken(token) {
+    try {
+      if (typeof token !== "string") return null;
+      const bytes = base64UrlToBytes(token);
+      if (!bytes || bytes.length === 0) return null;
+
+      let json = "";
+      if (typeof TextDecoder !== "undefined") {
+        json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } else if (typeof Buffer !== "undefined") {
+        json = Buffer.from(bytes).toString("utf8");
+      } else {
+        return null;
+      }
+
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return null;
+      }
+      if (parsed.v !== DUEL_TOKEN_VERSION) return null;
+      if (typeof parsed.d !== "string" || !isValidDateKey(parsed.d)) return null;
+      if (typeof parsed.s !== "number" || !Number.isInteger(parsed.s) || parsed.s < 0 || parsed.s > TOTAL_QUESTIONS) {
+        return null;
+      }
+      if (typeof parsed.t !== "number" || !Number.isFinite(parsed.t) || parsed.t < 0 || parsed.t > DUEL_MAX_ELAPSED_SEC) {
+        return null;
+      }
+      if (typeof parsed.r !== "string" || !/^[01]{5}$/.test(parsed.r)) {
+        return null;
+      }
+
+      const cleanName = sanitizeDuelName(typeof parsed.n === "string" ? parsed.n : "");
+      const roundedElapsed = Math.round(parsed.t);
+      const resultsBool = parsed.r.split("").map((ch) => ch === "1");
+
+      return {
+        v: DUEL_TOKEN_VERSION,
+        d: parsed.d,
+        n: cleanName,
+        s: parsed.s,
+        t: roundedElapsed,
+        r: parsed.r,
+        dateKey: parsed.d,
+        challengerName: cleanName,
+        score: parsed.s,
+        elapsedSec: roundedElapsed,
+        results: resultsBool
+      };
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function buildDuelUrl(payload) {
+    const token =
+      typeof payload === "string" && payload.trim()
+        ? payload.trim()
+        : encodeDuelToken(payload);
+    let base = "https://meedanplay.app/";
+    try {
+      if (
+        global.location &&
+        global.location.origin &&
+        global.location.origin !== "null"
+      ) {
+        base = `${global.location.origin}${global.location.pathname || "/"}`;
+      }
+    } catch (_err) {}
+    return `${base}?duel=${encodeURIComponent(token)}`;
+  }
+
+  function buildDuelInviteShareText(payload) {
+    const dateKey = payload.dateKey || getTodayDateKey();
+    const edition = getEditionNumber(dateKey);
+    const score = Math.max(0, Math.min(TOTAL_QUESTIONS, Number(payload.score) || 0));
+    const elapsedSec = Math.max(0, Math.round(Number(payload.elapsedSec) || 0));
+    const duelUrl = buildDuelUrl(payload);
+    const timeLine = elapsedSec > 0 ? ` في ${elapsedSec} ثانية` : "";
+
+    return [
+      `تحدّاني بنفس أسئلتي في تعليلة (#${edition})!`,
+      `حقّقت ${score}/${TOTAL_QUESTIONS}${timeLine}`,
+      "تقدر تكسر رقمي على نفس الـ 5 أسئلة بالضبط؟",
+      duelUrl
+    ].join("\n");
+  }
+
+  async function shareOrCopyDuelText(title, text, toastMessage) {
+    triggerHaptics("tap");
+    if (global.navigator && typeof global.navigator.share === "function") {
+      try {
+        await global.navigator.share({ title, text });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      notifyToast(toastMessage || "تم نسخ رابط التحدي للحافظة — أرسله لصديقك على واتساب!", "success");
+    } else {
+      notifyToast("تعذّر النسخ التلقائي — يمكنك نسخ الرابط يدوياً.", "info");
+    }
+  }
+
+  function getLatestOwnDuelPayload() {
+    const stats = getStats();
+    if (session.activeDuel) {
+      return {
+        dateKey: session.activeDuel.d,
+        challengerName: getCurrentPlayerDuelName(),
+        score: session.results.filter(Boolean).length,
+        elapsedSec: session.duelElapsedSec || 1,
+        results: session.results.slice(0, TOTAL_QUESTIONS)
+      };
+    }
+    const rec = stats.todayRecord || {
+      score: session.results.filter(Boolean).length,
+      elapsedSec: 0,
+      results: session.results.slice(0, TOTAL_QUESTIONS)
+    };
+    return {
+      dateKey: stats.dateKey || session.dateKey || getTodayDateKey(),
+      challengerName: getCurrentPlayerDuelName(),
+      score: Number(rec.score) || 0,
+      elapsedSec: Number(rec.elapsedSec) || 0,
+      results: Array.isArray(rec.results) ? rec.results.slice(0, TOTAL_QUESTIONS) : []
+    };
+  }
+
+  async function handleCreateDuelChallenge() {
+    const payload = getLatestOwnDuelPayload();
+    const text = buildDuelInviteShareText(payload);
+    const edition = getEditionNumber(payload.dateKey);
+    await shareOrCopyDuelText(
+      `تحدّاني بنفس أسئلتي في تعليلة #${edition}`,
+      text,
+      "تم نسخ رابط التحدي للحافظة — شاركه مع صديقك على واتساب!"
+    );
+  }
+
+  function evaluateDuelOutcome(myScore, myTime, oppScore, oppTime) {
+    if (myScore > oppScore) return "win";
+    if (myScore < oppScore) return "loss";
+    if (myTime < oppTime) return "win";
+    if (myTime > oppTime) return "loss";
+    return "tie";
+  }
+
+  async function handleShareDuelReply() {
+    const duel = session.activeDuel;
+    if (!duel) {
+      await handleCreateDuelChallenge();
+      return;
+    }
+    const myPayload = getLatestOwnDuelPayload();
+    const myScore = myPayload.score;
+    const myTime = myPayload.elapsedSec;
+    const outcome = evaluateDuelOutcome(myScore, myTime, duel.s, duel.t);
+    const newDuelUrl = buildDuelUrl(myPayload);
+
+    let headline = `تعادل متطابق مع ${duel.n} في تحدي تعليلة!`;
+    if (outcome === "win") {
+      headline = `كسرت رقم ${duel.n} في تحدي تعليلة!`;
+    } else if (outcome === "loss") {
+      headline = `تقدّم عليّ ${duel.n} هذه المرة في تحدي تعليلة!`;
+    }
+
+    const text = [
+      headline,
+      `نتيجتي: ${myScore}/${TOTAL_QUESTIONS} (${myTime} ث) مقابل ${duel.n}: ${duel.s}/${TOTAL_QUESTIONS} (${duel.t} ث)`,
+      "تحدّاني أنت الآن على نفس الأسئلة:",
+      newDuelUrl
+    ].join("\n");
+
+    await shareOrCopyDuelText(
+      "رد مواجهة تعليلة",
+      text,
+      "تم نسخ الرد ورابط التحدي الجديد — ألصقه في واتساب!"
+    );
+  }
+
+  /* =========================================================
      5) نص المشاركة (Wordle-style) والعدّاد التنازلي
      ========================================================= */
   function buildShareText(statsOverride) {
@@ -977,6 +1292,71 @@
     return items.join("");
   }
 
+  function renderGhostBarInnerHtml() {
+    const duel = session.activeDuel;
+    if (!duel) return "";
+
+    const completedCount = session.results.length;
+    const mySoFar = session.results.filter(Boolean).length;
+    const ghostSoFar = duel.results.slice(0, completedCount).filter(Boolean).length;
+
+    const dotsHtml = [];
+    for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+      if (i < completedCount) {
+        const oppOk = Boolean(duel.results[i]);
+        dotsHtml.push(
+          `<span class="daily-ghost-dot ${oppOk ? "is-hit" : "is-miss"}" title="السؤال ${i + 1}: ${oppOk ? "أجاب صحيح" : "أخطأ"}" aria-label="أداء المتحدي في السؤال ${i + 1}: ${oppOk ? "صحيح" : "خطأ"}">${getIcon(oppOk ? "check" : "x", "daily-ghost-dot-svg")}</span>`
+        );
+      } else {
+        dotsHtml.push(
+          `<span class="daily-ghost-dot is-hidden" aria-label="السؤال ${i + 1}: مخفي حتى الإجابة"></span>`
+        );
+      }
+    }
+
+    let liveStatusClass = "is-neutral";
+    let liveStatusText = "أجب على السؤال الأول لمقارنة أدائك مع الشبح";
+    if (completedCount > 0) {
+      const diff = mySoFar - ghostSoFar;
+      const stateWord =
+        diff > 0
+          ? `متقدّم +${diff}`
+          : diff < 0
+            ? `متأخّر -${Math.abs(diff)}`
+            : "تعادل حتى الآن";
+      liveStatusClass = diff > 0 ? "is-ahead" : diff < 0 ? "is-behind" : "is-tied";
+      liveStatusText = `حتى السؤال ${completedCount}: أنت ${mySoFar} مقابل ${ghostSoFar} • ${stateWord}`;
+    }
+
+    return `
+      <div class="daily-ghost-top">
+        <div class="daily-ghost-title">
+          ${getIcon("swords", "daily-ghost-svg")}
+          <span>مواجهة ضد «${escapeHtml(duel.n)}»</span>
+        </div>
+        <div class="daily-ghost-target">
+          ${getIcon("clock", "daily-ghost-svg")}
+          <span>الهدف: <strong dir="ltr">${duel.s}/${TOTAL_QUESTIONS}</strong> في <strong dir="ltr">${duel.t}</strong> ث</span>
+        </div>
+      </div>
+      <div class="daily-ghost-bottom">
+        <div class="daily-ghost-live ${liveStatusClass}">${escapeHtml(liveStatusText)}</div>
+        <div class="daily-ghost-track" aria-label="أداء المتحدي في الأسئلة المكتملة فقط">
+          ${dotsHtml.join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function updateGhostBarUI() {
+    const modalEl = getModalEl();
+    if (!modalEl || !session.activeDuel) return;
+    const barEl = modalEl.querySelector("#daily-ghost-bar");
+    if (barEl) {
+      barEl.innerHTML = renderGhostBarInnerHtml();
+    }
+  }
+
   function renderLoadingState() {
     const modalEl = getModalEl();
     if (!modalEl) return;
@@ -985,15 +1365,26 @@
     const progressEl = modalEl.querySelector("#dc-progress-row");
     const timerRowEl = modalEl.querySelector("#dc-timer-bar-wrap");
 
-    if (editionEl) editionEl.textContent = `التحدي اليومي #${session.edition}`;
+    const isDuel = Boolean(session.activeDuel);
+    if (editionEl) {
+      editionEl.textContent = isDuel
+        ? `مواجهة الشبح • تحدي #${session.edition}`
+        : `التحدي اليومي #${session.edition}`;
+    }
     if (progressEl) progressEl.hidden = true;
     if (timerRowEl) timerRowEl.hidden = true;
     if (bodyEl) {
+      const loadingTitle = isDuel
+        ? `جاري تجهيز مواجهة «${escapeHtml(session.activeDuel.n)}»...`
+        : `جاري تجهيز أسئلة تحدي اليوم #${session.edition}...`;
+      const loadingSub = isDuel
+        ? "يتم تحميل نفس الأسئلة الخمسة التي لعبها صديقك بالضبط"
+        : "يتم اختيار 5 أسئلة نصية متدرجة من بنك تعليلة";
       bodyEl.innerHTML = `
         <div class="dc-loading-state" role="status" aria-live="polite">
           <div class="dc-loading-spinner" aria-hidden="true"></div>
-          <p class="dc-loading-title">جاري تجهيز أسئلة تحدي اليوم #${session.edition}...</p>
-          <span class="dc-loading-sub">يتم اختيار 5 أسئلة نصية متدرجة من بنك تعليلة</span>
+          <p class="dc-loading-title">${loadingTitle}</p>
+          <span class="dc-loading-sub">${loadingSub}</span>
         </div>
       `;
     }
@@ -1044,7 +1435,11 @@
     const timerWrapEl = modalEl.querySelector("#dc-timer-bar-wrap");
     const bodyEl = modalEl.querySelector("#dc-modal-body");
 
-    if (editionEl) editionEl.textContent = `التحدي اليومي #${session.edition}`;
+    if (editionEl) {
+      editionEl.textContent = session.activeDuel
+        ? `مواجهة الشبح • تحدي #${session.edition}`
+        : `التحدي اليومي #${session.edition}`;
+    }
     if (counterEl) counterEl.textContent = `${session.currentIndex + 1}/${TOTAL_QUESTIONS}`;
     if (progressEl) progressEl.hidden = false;
     if (stepsEl) stepsEl.innerHTML = renderProgressDotsHtml();
@@ -1052,6 +1447,10 @@
 
     const pointsTierClass =
       q.points >= 600 ? "tier-600" : q.points >= 400 ? "tier-400" : "tier-200";
+
+    const ghostBarHtml = session.activeDuel
+      ? `<div id="daily-ghost-bar" class="daily-ghost-bar" role="status" aria-live="polite">${renderGhostBarInnerHtml()}</div>`
+      : "";
 
     const optionsHtml = q.options
       .map(
@@ -1073,6 +1472,7 @@
     if (bodyEl) {
       bodyEl.innerHTML = `
         <div class="dc-question-stage">
+          ${ghostBarHtml}
           <div class="dc-question-meta">
             <span class="dc-cat-pill">
               ${getIcon("layers", "dc-meta-svg")}
@@ -1123,10 +1523,13 @@
       triggerHaptics("wrong");
     }
 
-    // تحديث مؤشرات التقدم فوراً
+    // تحديث مؤشرات التقدم وشريط الشبح فوراً
     const stepsEl = modalEl.querySelector("#dc-progress-steps");
     if (stepsEl) {
       stepsEl.innerHTML = renderProgressDotsHtml();
+    }
+    if (session.activeDuel) {
+      updateGhostBarUI();
     }
 
     // تمييز الإجابة الصحيحة والخاطئة وقفل الأزرار
@@ -1148,7 +1551,11 @@
     });
 
     const isLastQuestion = session.currentIndex >= TOTAL_QUESTIONS - 1;
-    const nextLabel = isLastQuestion ? "عرض النتيجة" : "السؤال التالي";
+    const nextLabel = isLastQuestion
+      ? session.activeDuel
+        ? "حسم المواجهة"
+        : "عرض النتيجة"
+      : "السؤال التالي";
     const outcomeBadge = isCorrect
       ? `<div class="dc-outcome-banner is-correct">${getIcon("check", "dc-outcome-svg")}<span>إجابة صحيحة!</span></div>`
       : timedOut
@@ -1185,15 +1592,153 @@
       return;
     }
 
-    // إتمام التحدي اليومي وحفظ السلسلة
+    // إتمام التحدي اليومي أو مواجهة الشبح
     const elapsedSec = session.startedAtMs
       ? Math.max(1, Math.round((Date.now() - session.startedAtMs) / 1000))
-      : 0;
+      : 1;
+
+    if (session.activeDuel) {
+      session.duelElapsedSec = elapsedSec;
+      const todayKey = getTodayDateKey();
+      const currentStats = getStats();
+      if (session.activeDuel.d === todayKey && !currentStats.playedToday) {
+        recordDailyCompletion(todayKey, session.results, elapsedSec);
+      }
+      triggerAudio("complete");
+      triggerHaptics("special");
+      refreshHubBanner();
+      renderDuelResultScreen(elapsedSec);
+      return;
+    }
+
     recordDailyCompletion(session.dateKey || getTodayDateKey(), session.results, elapsedSec);
     triggerAudio("complete");
     triggerHaptics("special");
     refreshHubBanner();
     renderResultScreen();
+  }
+
+  function renderDuelMiniDotsHtml(resultsBool) {
+    const items = [];
+    for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+      const ok = Boolean(resultsBool && resultsBool[i]);
+      items.push(
+        `<span class="daily-duel-mini-dot ${ok ? "is-correct" : "is-wrong"}" aria-label="السؤال ${i + 1}: ${ok ? "صحيح" : "خطأ"}">${getIcon(ok ? "check" : "x", "daily-duel-mini-svg")}</span>`
+      );
+    }
+    return items.join("");
+  }
+
+  function renderDuelResultScreen(elapsedSecOverride) {
+    clearQuestionTimer();
+    clearNextDayCountdown();
+    const modalEl = getModalEl();
+    const duel = session.activeDuel;
+    if (!modalEl || !duel) return;
+
+    const myScore = session.results.filter(Boolean).length;
+    const myTime = Math.max(1, Math.round(Number(elapsedSecOverride || session.duelElapsedSec) || 1));
+    const oppScore = duel.s;
+    const oppTime = duel.t;
+    const outcome = evaluateDuelOutcome(myScore, myTime, oppScore, oppTime);
+
+    let verdictTitle = `تعادل متطابق مع «${duel.n}»!`;
+    let verdictSub = "نفس النتيجة ونفس الزمن بالثانية — مواجهة متكافئة تماماً";
+    let verdictIcon = "swords";
+
+    if (outcome === "win") {
+      verdictTitle = `مبروك! كسرت رقم «${duel.n}»!`;
+      verdictSub =
+        myScore > oppScore
+          ? `تفوّقت بفارق ${myScore - oppScore} في عدد الإجابات الصحيحة`
+          : `تساوت النتيجة وحسمتها بالسرعة بفارق ${Math.max(1, oppTime - myTime)} ثانية`;
+      verdictIcon = "trophy";
+    } else if (outcome === "loss") {
+      verdictTitle = `تقدّم عليك «${duel.n}» هذه المرة!`;
+      verdictSub =
+        oppScore > myScore
+          ? `تقدّم بفارق ${oppScore - myScore} في عدد الإجابات الصحيحة`
+          : `تساوت النتيجة وحسمها بالسرعة بفارق ${Math.max(1, myTime - oppTime)} ثانية`;
+      verdictIcon = "swords";
+    }
+
+    const editionEl = modalEl.querySelector("#dc-edition-heading");
+    const progressEl = modalEl.querySelector("#dc-progress-row");
+    const timerWrapEl = modalEl.querySelector("#dc-timer-bar-wrap");
+    const bodyEl = modalEl.querySelector("#dc-modal-body");
+
+    if (editionEl) editionEl.textContent = `حسم المواجهة • تحدي #${getEditionNumber(duel.d)}`;
+    if (progressEl) progressEl.hidden = true;
+    if (timerWrapEl) timerWrapEl.hidden = true;
+
+    const myRawName = getCurrentPlayerDuelName();
+    const myLabel = myRawName !== DUEL_DEFAULT_NAME ? `أنت (${myRawName})` : "أنت";
+
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div class="dc-result-stage daily-duel-result-stage">
+          <div class="daily-duel-verdict is-${outcome}" role="status" aria-live="polite">
+            <div class="daily-duel-verdict-ico" aria-hidden="true">
+              ${getIcon(verdictIcon, "daily-duel-verdict-svg")}
+            </div>
+            <h3 class="daily-duel-verdict-title">${escapeHtml(verdictTitle)}</h3>
+            <p class="daily-duel-verdict-sub">${escapeHtml(verdictSub)}</p>
+          </div>
+
+          <div class="daily-duel-compare-grid" aria-label="مقارنة النتيجة وجهاً لوجه">
+            <div class="daily-duel-player-card ${outcome === "win" ? "is-winner" : ""}">
+              <div class="daily-duel-player-head">
+                <span class="daily-duel-player-name">${escapeHtml(myLabel)}</span>
+                ${outcome === "win" ? `<span class="daily-duel-win-tag">${getIcon("trophy", "daily-duel-tag-svg")}<span>الفائز</span></span>` : ""}
+              </div>
+              <div class="daily-duel-player-score" dir="ltr">
+                <strong>${myScore}</strong><span>/${TOTAL_QUESTIONS}</span>
+              </div>
+              <div class="daily-duel-player-time">
+                ${getIcon("clock", "dc-meta-svg")}
+                <span>${myTime} ثانية</span>
+              </div>
+              <div class="daily-duel-mini-dots" aria-label="نقاطك في الأسئلة الخمسة">
+                ${renderDuelMiniDotsHtml(session.results)}
+              </div>
+            </div>
+
+            <div class="daily-duel-player-card ${outcome === "loss" ? "is-winner" : ""}">
+              <div class="daily-duel-player-head">
+                <span class="daily-duel-player-name">${escapeHtml(duel.n)}</span>
+                ${outcome === "loss" ? `<span class="daily-duel-win-tag">${getIcon("trophy", "daily-duel-tag-svg")}<span>الفائز</span></span>` : ""}
+              </div>
+              <div class="daily-duel-player-score" dir="ltr">
+                <strong>${oppScore}</strong><span>/${TOTAL_QUESTIONS}</span>
+              </div>
+              <div class="daily-duel-player-time">
+                ${getIcon("clock", "dc-meta-svg")}
+                <span>${oppTime} ثانية</span>
+              </div>
+              <div class="daily-duel-mini-dots" aria-label="نقاط المتحدي في الأسئلة الخمسة">
+                ${renderDuelMiniDotsHtml(duel.results)}
+              </div>
+            </div>
+          </div>
+
+          <div class="daily-duel-actions">
+            <button type="button" id="btn-daily-duel-reply" class="btn btn-primary btn-lg daily-duel-btn">
+              ${getIcon("share", "dc-btn-svg")}
+              <span>إرسال الرد على واتساب</span>
+            </button>
+            <div class="daily-duel-secondary-row">
+              <button type="button" id="btn-daily-duel-new-link" class="btn btn-secondary btn-lg daily-duel-secondary-btn">
+                ${getIcon("swords", "dc-btn-svg")}
+                <span>رابط تحدٍّ جديد بنتيجتك</span>
+              </button>
+              <button type="button" id="btn-daily-duel-close" class="btn btn-secondary btn-lg daily-duel-close-btn">
+                <span>إغلاق</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
   }
 
   function getPerformanceMessage(score, total) {
@@ -1287,6 +1832,11 @@
             <strong id="dc-next-countdown-val" dir="ltr">${formatCountdownToMidnight()}</strong>
           </div>
 
+          <button type="button" id="btn-daily-create-duel" class="btn btn-lg daily-duel-btn">
+            ${getIcon("swords", "dc-btn-svg")}
+            <span>تحدّى صديقك على نفس الأسئلة</span>
+          </button>
+
           <div class="dc-share-actions">
             <button type="button" id="btn-dc-share" class="btn btn-primary btn-lg dc-share-primary-btn">
               ${getIcon("share", "dc-btn-svg")}
@@ -1319,7 +1869,7 @@
         return;
       }
 
-      const closeBtn = ev.target.closest("#btn-close-daily-challenge, #btn-dc-close-err");
+      const closeBtn = ev.target.closest("#btn-close-daily-challenge, #btn-dc-close-err, #btn-daily-duel-close");
       if (closeBtn) {
         close();
         return;
@@ -1339,6 +1889,16 @@
         return;
       }
 
+      if (ev.target.closest("#btn-daily-create-duel") || ev.target.closest("#btn-daily-duel-new-link")) {
+        handleCreateDuelChallenge();
+        return;
+      }
+
+      if (ev.target.closest("#btn-daily-duel-reply")) {
+        handleShareDuelReply();
+        return;
+      }
+
       if (ev.target.closest("#btn-dc-share")) {
         handleShareResult();
         return;
@@ -1350,7 +1910,7 @@
       }
 
       if (ev.target.closest("#btn-dc-retry")) {
-        startFreshDailyRun();
+        startFreshDailyRun(session.activeDuel ? session.activeDuel.d : undefined);
       }
     });
 
@@ -1361,10 +1921,10 @@
     });
   }
 
-  async function startFreshDailyRun() {
-    const todayKey = getTodayDateKey();
-    session.dateKey = todayKey;
-    session.edition = getEditionNumber(todayKey);
+  async function startFreshDailyRun(targetDateKey) {
+    const runDateKey = isValidDateKey(targetDateKey) ? String(targetDateKey).trim() : getTodayDateKey();
+    session.dateKey = runDateKey;
+    session.edition = getEditionNumber(runDateKey);
     session.isLoading = true;
     session.questions = [];
     session.currentIndex = 0;
@@ -1372,11 +1932,12 @@
     session.answered = false;
     session.selectedOptionIndex = -1;
     session.timedOut = false;
+    session.duelElapsedSec = 0;
 
     renderLoadingState();
 
     try {
-      const questions = await buildDailyQuestionSet(todayKey);
+      const questions = await buildDailyQuestionSet(runDateKey);
       if (!session.isOpen) return;
       session.isLoading = false;
 
@@ -1404,12 +1965,15 @@
     clearNextDayCountdown();
 
     const todayKey = getTodayDateKey();
+    session.activeDuel = null;
+    session.duelElapsedSec = 0;
     session.dateKey = todayKey;
     session.edition = getEditionNumber(todayKey);
     session.isOpen = true;
 
     modalEl.hidden = false;
     modalEl.classList.add("open");
+    modalEl.classList.remove("is-duel-mode");
     modalEl.setAttribute("aria-hidden", "false");
     try {
       document.body.style.overflow = "hidden";
@@ -1424,18 +1988,53 @@
       return;
     }
 
-    await startFreshDailyRun();
+    await startFreshDailyRun(todayKey);
+  }
+
+  async function openDuel(token) {
+    const decoded = decodeDuelToken(token);
+    if (!decoded) {
+      notifyToast("رابط التحدي غير صالح أو تالف — تم فتح تحدي اليوم العادي بدلاً منه.", "info");
+      return open();
+    }
+
+    const modalEl = getModalEl();
+    if (!modalEl) return;
+
+    bindModalEvents();
+    clearQuestionTimer();
+    clearNextDayCountdown();
+
+    session.activeDuel = decoded;
+    session.duelElapsedSec = 0;
+    session.dateKey = decoded.d;
+    session.edition = getEditionNumber(decoded.d);
+    session.isOpen = true;
+
+    modalEl.hidden = false;
+    modalEl.classList.add("open", "is-duel-mode");
+    modalEl.setAttribute("aria-hidden", "false");
+    try {
+      document.body.style.overflow = "hidden";
+    } catch (_err) {}
+
+    triggerAudio("open");
+    triggerHaptics("tap");
+
+    await startFreshDailyRun(decoded.d);
   }
 
   function close() {
     const modalEl = getModalEl();
     session.isOpen = false;
     session.isLoading = false;
+    session.activeDuel = null;
+    session.duelElapsedSec = 0;
     clearQuestionTimer();
     clearNextDayCountdown();
 
     if (modalEl) {
-      modalEl.classList.remove("open");
+      modalEl.classList.remove("open", "is-duel-mode");
       modalEl.hidden = true;
       modalEl.setAttribute("aria-hidden", "true");
     }
@@ -1487,12 +2086,16 @@
   const api = Object.freeze({
     init,
     open,
+    openDuel,
     close,
     refreshHubBanner,
     getStats,
     getTodayDateKey,
     getEditionNumber,
     buildShareText,
+    encodeDuelToken,
+    decodeDuelToken,
+    buildDuelUrl,
     isInitialized: () => initialized
   });
 
