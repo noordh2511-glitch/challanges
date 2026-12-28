@@ -48151,3 +48151,446 @@ html[data-theme="majlis"] .oly-primary-btn {
     transform: none !important;
   }
 }
+
+/* ============================================================================
+   المرحلة I2: المُقدّم الناطق لأسئلة سين جيم (Hands-Free Voice Host TTS)
+   - تصميم Editorial Dark Studio نظيف + توافق كامل مع الثيمات الثلاثة (original / retro / majlis)
+   - حد أدنى لمس >= 44px لجميع الأزرار وعناصر التحكم + 0px horizontal overflow على RTL
+   ============================================================================ */
+#question-modal .q-modal-header {
+  flex-shrink: 0;
+}
+
+#question-modal .q-header-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#question-modal .q-header-end .q-voice-host-read-btn,
+#question-modal .q-header-end .q-voice-host-settings-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-voice-host-read-btn,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .q-voice-host-settings-btn {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(19, 25, 41, 0.9);
+  color: #e2e8f0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.q-voice-host-read-btn:hover,
+.q-voice-host-settings-btn:hover {
+  border-color: rgba(245, 185, 66, 0.52);
+  background: rgba(245, 185, 66, 0.14);
+  color: #fef08a;
+}
+
+.q-voice-host-settings-btn.is-active {
+  border-color: rgba(245, 185, 66, 0.62);
+  background: rgba(245, 185, 66, 0.16);
+  color: #fde68a;
+}
+
+.q-voice-host-read-btn.is-speaking {
+  border-color: rgba(245, 185, 66, 0.85);
+  background: rgba(245, 185, 66, 0.22);
+  color: #fef3c7;
+  animation: voiceHostSpeakingBeat 1.35s ease-in-out infinite;
+}
+
+.q-voice-host-read-btn.is-unsupported {
+  opacity: 0.55;
+}
+
+@keyframes voiceHostSpeakingBeat {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 185, 66, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 185, 66, 0.14);
+  }
+}
+
+.voice-host-drawer {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 12px 16px;
+  background: #131929;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f4f6fa;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.voice-host-drawer[hidden] {
+  display: none !important;
+}
+
+.voice-host-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voice-host-drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.voice-host-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.voice-host-close-btn:hover {
+  border-color: rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.12);
+  color: #ffffff;
+}
+
+.voice-host-unsupported-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.voice-host-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voice-host-controls[hidden] {
+  display: none !important;
+}
+
+.voice-host-toggles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.voice-host-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 12px;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #0e1424;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.voice-host-toggle-label {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.voice-host-switch {
+  position: relative;
+  width: 52px;
+  min-width: 52px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  cursor: pointer;
+  flex-shrink: 0;
+  direction: ltr;
+}
+
+.voice-host-switch::before {
+  content: "";
+  position: absolute;
+  inset: 9px 0;
+  border-radius: 999px;
+  background: rgba(71, 85, 105, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.voice-host-switch.active {
+  justify-content: flex-end;
+}
+
+.voice-host-switch.active::before {
+  background: #f5b942;
+  border-color: rgba(254, 240, 138, 0.72);
+}
+
+.voice-host-switch .tactical-switch-thumb {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.voice-host-bottom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.voice-host-rate-wrap,
+.voice-host-voice-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.voice-host-voice-wrap {
+  flex: 1 1 220px;
+}
+
+.voice-host-voice-wrap[hidden] {
+  display: none !important;
+}
+
+.voice-host-field-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #9aa3b2;
+  white-space: nowrap;
+}
+
+.voice-host-rate-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-host-rate-btn {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0e1424;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.voice-host-rate-btn:hover {
+  border-color: rgba(245, 185, 66, 0.45);
+  color: #ffffff;
+}
+
+.voice-host-rate-btn.active {
+  background: rgba(245, 185, 66, 0.18);
+  border-color: rgba(245, 185, 66, 0.72);
+  color: #fef08a;
+}
+
+.voice-host-select {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0b0f1a;
+  color: #f4f6fa;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.voice-host-select:focus-visible,
+.voice-host-rate-btn:focus-visible,
+.voice-host-close-btn:focus-visible,
+.voice-host-switch:focus-visible,
+.q-voice-host-read-btn:focus-visible,
+.q-voice-host-settings-btn:focus-visible {
+  outline: 2px solid #f5b942;
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  .voice-host-drawer {
+    padding: 10px 12px;
+  }
+  .voice-host-toggles-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .voice-host-bottom-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .voice-host-rate-wrap {
+    justify-content: space-between;
+  }
+}
+
+/* توافق ثيم «أركيد / بيكسل» (retro) */
+html[data-theme="retro"] .q-voice-host-read-btn,
+html[data-theme="retro"] .q-voice-host-settings-btn,
+html[data-theme="retro"] .voice-host-drawer,
+html[data-theme="retro"] .voice-host-close-btn,
+html[data-theme="retro"] .voice-host-toggle-row,
+html[data-theme="retro"] .voice-host-rate-btn,
+html[data-theme="retro"] .voice-host-select {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .q-voice-host-read-btn,
+html[data-theme="retro"] .q-voice-host-settings-btn {
+  background: #1B1336;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .q-voice-host-read-btn.is-speaking,
+html[data-theme="retro"] .q-voice-host-settings-btn.is-active {
+  background: #FFE600;
+  border-color: #FFE600;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .voice-host-drawer {
+  background: #140E29;
+  border-bottom: 2px solid #FFE600;
+}
+
+html[data-theme="retro"] .voice-host-drawer-title {
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .voice-host-toggle-row,
+html[data-theme="retro"] .voice-host-rate-btn,
+html[data-theme="retro"] .voice-host-select,
+html[data-theme="retro"] .voice-host-close-btn {
+  background: #0B0816;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .voice-host-rate-btn.active {
+  background: #FFE600;
+  border-color: #FFE600;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .voice-host-switch::before {
+  border-radius: 0px !important;
+  border: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .voice-host-switch.active::before {
+  background: #00F5D4;
+  border-color: #00F5D4;
+}
+
+html[data-theme="retro"] .voice-host-switch .tactical-switch-thumb {
+  border-radius: 0px !important;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .q-voice-host-read-btn,
+html[data-theme="majlis"] .q-voice-host-settings-btn {
+  background: #2C1B15;
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .q-voice-host-read-btn.is-speaking,
+html[data-theme="majlis"] .q-voice-host-settings-btn.is-active {
+  background: rgba(212, 163, 89, 0.24);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .voice-host-drawer {
+  background: #221510;
+  border-bottom-color: rgba(212, 163, 89, 0.32);
+}
+
+html[data-theme="majlis"] .voice-host-drawer-title {
+  color: #E7C07A;
+}
+
+html[data-theme="majlis"] .voice-host-toggle-row,
+html[data-theme="majlis"] .voice-host-rate-btn,
+html[data-theme="majlis"] .voice-host-select,
+html[data-theme="majlis"] .voice-host-close-btn {
+  background: #2E1D17;
+  border-color: rgba(212, 163, 89, 0.28);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .voice-host-rate-btn.active {
+  background: rgba(212, 163, 89, 0.26);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .voice-host-switch.active::before {
+  background: #D4A359;
+  border-color: #F3D49B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-voice-host-read-btn,
+  .q-voice-host-settings-btn,
+  .q-voice-host-read-btn.is-speaking,
+  .voice-host-close-btn,
+  .voice-host-rate-btn,
+  .voice-host-switch::before,
+  .voice-host-switch .tactical-switch-thumb {
+    animation: none !important;
+    transition: none !important;
+  }
+}

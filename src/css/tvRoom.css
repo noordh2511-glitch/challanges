@@ -3187,6 +3187,7 @@
   .ttv-conn-pill,
   .ttv-studio-unlock-btn,
   .ttv-sound-btn,
+  .ttv-voice-host-btn,
   .ttv-ghost-btn,
   .ttv-narrator-btn {
     padding: 6px 12px !important;
@@ -7670,6 +7671,7 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) .ttv-games-badges > sp
   .ttv-studio-unlock-btn,
   .ttv-theme-btn,
   .ttv-sound-btn,
+  .ttv-voice-host-btn,
   .ttv-narrator-test-btn,
   .ttv-narrator-btn,
   .ttv-admin-sim-btn,
@@ -7719,6 +7721,7 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) .ttv-games-badges > sp
   .ttv-studio-unlock-btn,
   .ttv-theme-btn,
   .ttv-sound-btn,
+  .ttv-voice-host-btn,
   .ttv-narrator-test-btn,
   .ttv-ghost-btn,
   .ttv-narrator-btn {
@@ -9378,5 +9381,89 @@ html[data-theme="retro"] .mh-custom-speech-badge {
   .mh-replay-narrator-btn:active,
   .ttv-narrator-replay-btn:active {
     transform: none !important;
+  }
+}
+
+/* ============================================================================
+   المرحلة I2: زر قراءة أسئلة سين جيم صوتياً على شاشة التلفزيون (TV Voice Host)
+   ============================================================================ */
+.ttv-voice-host-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(19, 25, 41, 0.9);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: clamp(0.8rem, 0.94vw, 1rem);
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.ttv-voice-host-btn:hover {
+  border-color: rgba(245, 185, 66, 0.52);
+  color: #fef08a;
+}
+
+.ttv-voice-host-btn.is-voice-on {
+  background: rgba(245, 185, 66, 0.18);
+  border-color: rgba(245, 185, 66, 0.62);
+  color: #fef08a;
+}
+
+.ttv-voice-host-btn.is-speaking {
+  background: rgba(245, 185, 66, 0.26);
+  border-color: rgba(254, 240, 138, 0.85);
+  color: #ffffff;
+  animation: ttvVoiceHostBeat 1.35s ease-in-out infinite;
+}
+
+@keyframes ttvVoiceHostBeat {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 185, 66, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 185, 66, 0.14);
+  }
+}
+
+html[data-theme="retro"] .ttv-voice-host-btn {
+  border-radius: 0px !important;
+  background: #1B1336;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .ttv-voice-host-btn.is-voice-on,
+html[data-theme="retro"] .ttv-voice-host-btn.is-speaking {
+  background: #FFE600;
+  border-color: #FFE600;
+  color: #0B0816;
+}
+
+html[data-theme="majlis"] .ttv-voice-host-btn {
+  background: #2C1B15;
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .ttv-voice-host-btn.is-voice-on,
+html[data-theme="majlis"] .ttv-voice-host-btn.is-speaking {
+  background: rgba(212, 163, 89, 0.26);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttv-voice-host-btn,
+  .ttv-voice-host-btn.is-speaking {
+    animation: none !important;
+    transition: none !important;
   }
 }

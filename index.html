@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.80" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.81" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.80</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.81</span>
                 </div>
               </div>
             </div>
@@ -1010,7 +1010,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.80</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.81</span>
           </div>
         </footer>
       </section>
@@ -1915,6 +1915,27 @@
           </button>
           <button
             type="button"
+            id="btn-voice-host-read"
+            class="q-flag-btn q-mini-tool-btn q-voice-host-read-btn"
+            title="قراءة السؤال صوتياً"
+            aria-label="قراءة السؤال صوتياً"
+            aria-pressed="false"
+          >
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+          </button>
+          <button
+            type="button"
+            id="btn-voice-host-settings"
+            class="q-flag-btn q-mini-tool-btn q-voice-host-settings-btn"
+            title="إعدادات المُقدّم الناطق"
+            aria-label="إعدادات المُقدّم الناطق"
+            aria-expanded="false"
+            aria-controls="voice-host-popover"
+          >
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </button>
+          <button
+            type="button"
             id="btn-intermission-in-question"
             class="q-flag-btn q-mini-tool-btn"
             title="تفعيل شاشة الاستراحة (توقف المؤقت مؤقتاً دون إغلاق السؤال)"
@@ -1943,6 +1964,70 @@
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             <span>العودة للوحة</span>
           </button>
+        </div>
+      </div>
+
+      <!-- درج إعدادات المُقدّم الناطق (Hands-Free Voice Host TTS — Phase I2) -->
+      <div id="voice-host-popover" class="voice-host-drawer" hidden role="region" aria-label="إعدادات المُقدّم الناطق">
+        <div class="voice-host-drawer-head">
+          <span class="voice-host-drawer-title">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+            <span>المُقدّم الناطق</span>
+          </span>
+          <button type="button" id="btn-close-voice-host-popover" class="voice-host-close-btn" aria-label="إغلاق إعدادات المُقدّم الناطق">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </button>
+        </div>
+
+        <p id="voice-host-unsupported-msg" class="voice-host-unsupported-msg" hidden>
+          متصفحك الحالي لا يدعم القراءة الصوتية العربية (Web Speech API).
+        </p>
+
+        <div id="voice-host-controls" class="voice-host-controls">
+          <div class="voice-host-toggles-grid">
+            <div class="voice-host-toggle-row">
+              <span class="voice-host-toggle-label">القراءة التلقائية عند فتح كل سؤال</span>
+              <button
+                type="button"
+                id="toggle-voice-host-auto"
+                class="tactical-switch voice-host-switch"
+                role="switch"
+                aria-checked="false"
+                aria-label="تفعيل أو إيقاف القراءة التلقائية عند فتح كل سؤال"
+              >
+                <span class="tactical-switch-thumb"></span>
+              </button>
+            </div>
+            <div class="voice-host-toggle-row">
+              <span class="voice-host-toggle-label">قراءة الإجابة عند الكشف</span>
+              <button
+                type="button"
+                id="toggle-voice-host-answer"
+                class="tactical-switch voice-host-switch"
+                role="switch"
+                aria-checked="false"
+                aria-label="تفعيل أو إيقاف قراءة الإجابة عند الكشف"
+              >
+                <span class="tactical-switch-thumb"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="voice-host-bottom-row">
+            <div class="voice-host-rate-wrap">
+              <span class="voice-host-field-label">سرعة القراءة</span>
+              <div id="voice-host-rate-group" class="voice-host-rate-group" role="radiogroup" aria-label="سرعة القراءة">
+                <button type="button" class="voice-host-rate-btn" data-voice-rate="0.85" role="radio" aria-checked="false" dir="ltr">0.85×</button>
+                <button type="button" class="voice-host-rate-btn active" data-voice-rate="1" role="radio" aria-checked="true" dir="ltr">1.0×</button>
+                <button type="button" class="voice-host-rate-btn" data-voice-rate="1.2" role="radio" aria-checked="false" dir="ltr">1.2×</button>
+              </div>
+            </div>
+
+            <div id="voice-host-voice-row" class="voice-host-voice-wrap" hidden>
+              <label for="select-voice-host-voice" class="voice-host-field-label">الصوت العربي</label>
+              <select id="select-voice-host-voice" class="voice-host-select" aria-label="اختيار الصوت العربي"></select>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -4958,11 +5043,12 @@
   <script defer src="src/js/heroCarousel.js?v=6.0.72"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
   <script defer src="src/utils/gameFeel.js?v=6.0.75"></script>
+  <script defer src="src/utils/voiceHost.js?v=6.0.81"></script>
   <script defer src="src/js/dailyChallengeMode.js?v=6.0.77"></script>
   <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.78"></script>
   <script defer src="src/js/olympiadMode.js?v=6.0.79"></script>
-  <script defer src="src/js/app.js?v=6.0.80"></script>
+  <script defer src="src/js/app.js?v=6.0.81"></script>
 </body>
 </html>

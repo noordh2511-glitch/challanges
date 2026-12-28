@@ -646,6 +646,9 @@
 
       this.soundEnabled = true;
       this.narratorVoiceEnabled = true;
+      this.tvVoiceHostEnabled = this._loadTvVoiceHostPref();
+      this._lastTvVoiceHostKey = "";
+      this._tvVoiceHostUnsub = null;
       this._audioCtx = null;
       this._lastSfxTs = 0;
       this._lastSpokenKey = "";
@@ -1136,6 +1139,11 @@
         this._stopTimerLoop();
         this._stopMafiaNightCycle();
         this._stopNarratorSpeech();
+        this._stopTvVoiceHost(true);
+        if (this._tvVoiceHostUnsub) {
+          this._tvVoiceHostUnsub();
+          this._tvVoiceHostUnsub = null;
+        }
         if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setAmbienceMode === "function") {
           window.TaaleelahTvAudio.setAmbienceMode("off");
         }
@@ -1427,6 +1435,7 @@
         this._render();
         this._syncTimerLoop();
         this._syncTriviaVideoPlayer();
+        this._syncTvVoiceHostForTrivia();
       }
 
       if (meta.status === "ended") {
@@ -1606,6 +1615,7 @@
       this._syncTimerLoop();
       this._syncMafiaNightCycle();
       this._syncTriviaVideoPlayer();
+      this._syncTvVoiceHostForTrivia();
       this._syncHintScrollAndAnimation();
       this._maybeSpeakMafiaNarrator(doc);
       if (!this.isMatchInProgress()) {
@@ -1723,12 +1733,214 @@
         }
       } else {
         this._stopNarratorSpeech();
+        this._stopTvVoiceHost(false);
         if (window.SeenJeemAudio && typeof window.SeenJeemAudio.setMuted === "function") {
           window.SeenJeemAudio.setMuted(true, false);
         }
       }
       this._render();
       this._syncTriviaVideoPlayer();
+      this._syncTvVoiceHostForTrivia();
+    }
+
+    _loadTvVoiceHostPref() {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          return window.localStorage.getItem("taaleelah_tv_voice_host_v1") === "1";
+        }
+      } catch (_err) {}
+      return false;
+    }
+
+    _saveTvVoiceHostPref(enabled) {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem("taaleelah_tv_voice_host_v1", enabled ? "1" : "0");
+        }
+      } catch (_err) {}
+    }
+
+    _ensureTvVoiceHostStateSubscription() {
+      if (this._tvVoiceHostUnsub) return;
+      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+      if (vh && typeof vh.onStateChange === "function") {
+        this._tvVoiceHostUnsub = vh.onStateChange(() => {
+          this._updateTvVoiceHostButtonState();
+        });
+      }
+    }
+
+    _updateTvVoiceHostButtonState() {
+      const btn = document.getElementById("ttv-btn-voice-host-toggle");
+      if (!btn) return;
+      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+      const speaking = Boolean(vh && typeof vh.isSpeaking === "function" && vh.isSpeaking());
+      const isTvMuted = Boolean(
+        !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
+      );
+      btn.classList.toggle("is-voice-on", Boolean(this.tvVoiceHostEnabled && !isTvMuted));
+      btn.classList.toggle("is-speaking", Boolean(speaking && this.tvVoiceHostEnabled && !isTvMuted));
+      btn.setAttribute("aria-pressed", String(Boolean(this.tvVoiceHostEnabled)));
+    }
+
+    _stopTvVoiceHost(clearKey = false) {
+      if (clearKey) {
+        this._lastTvVoiceHostKey = "";
+      }
+      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+      if (vh && typeof vh.stop === "function") {
+        vh.stop();
+      }
+    }
+
+    toggleTvVoiceHost() {
+      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+      if (!vh || typeof vh.isSupported !== "function" || !vh.isSupported()) {
+        this._showTvToast("متصفح الشاشة لا يدعم القراءة الصوتية العربية.", "info");
+        return;
+      }
+      this.tvVoiceHostEnabled = !this.tvVoiceHostEnabled;
+      this._saveTvVoiceHostPref(this.tvVoiceHostEnabled);
+      if (!this.tvVoiceHostEnabled) {
+        this._stopTvVoiceHost(true);
+      } else {
+        const isTvMuted = Boolean(
+          !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
+        );
+        if (isTvMuted) {
+          this._showTvToast("تم تفعيل قراءة الأسئلة — ألغِ كتم الصوت لسماعها.", "info");
+        } else {
+          this._lastTvVoiceHostKey = "";
+          this._syncTvVoiceHostForTrivia();
+        }
+      }
+      this._render();
+    }
+
+    _syncTvVoiceHostForTrivia() {
+      this._ensureTvVoiceHostStateSubscription();
+      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+      if (!vh || typeof vh.isSupported !== "function" || !vh.isSupported()) return;
+
+      const isTvMuted = Boolean(
+        !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
+      );
+      if (!this.tvVoiceHostEnabled || isTvMuted) {
+        if (typeof vh.isSpeaking === "function" && vh.isSpeaking()) {
+          vh.stop();
+        }
+        this._updateTvVoiceHostButtonState();
+        return;
+      }
+
+      if (this.tvMode === "tvRoom") {
+        const room = this.tvRoom || {};
+        const meta = room.meta || {};
+        const pgPub = room.partyGame && room.partyGame.public;
+        if (meta.status !== "playing" || (pgPub && pgPub.gameType)) {
+          this._stopTvVoiceHost(true);
+          return;
+        }
+        const st = room.state || {};
+        if (st.activeGame === "trivia" && st.board && st.board.view === "board") {
+          this._stopTvVoiceHost(true);
+          return;
+        }
+        if (st.showAnswer) {
+          this._stopTvVoiceHost(false);
+          return;
+        }
+        const memInfo = this._resolveTvMemoryPhase(st, false);
+        if (memInfo.isMemory && memInfo.phase === "viewing") {
+          this._stopTvVoiceHost(false);
+          return;
+        }
+        const tvRoomSplit =
+          window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st, { categoryId: st.categoryId, categoryName: st.categoryName })
+            : { cleanQuestion: String(st.questionText || "").trim() };
+        const cleanText = String(tvRoomSplit.cleanQuestion || st.questionText || "").trim();
+        const vt = String(st.visualType || st.type || "normal").trim().toLowerCase();
+        const hasMediaAudio = Boolean(
+          vt === "audio" ||
+            vt === "video" ||
+            (st.audioUrl && String(st.audioUrl).trim()) ||
+            (st.videoId && String(st.videoId).trim()) ||
+            (st.videoUrl && String(st.videoUrl).trim()) ||
+            (st.videoScene && (st.videoScene.videoId || st.videoScene.videoUrl))
+        );
+        const qKey = `tvRoom:${st.questionId || st.questionIndex || ""}:${cleanText}`;
+        if (!cleanText) return;
+        if (qKey !== this._lastTvVoiceHostKey) {
+          this._lastTvVoiceHostKey = qKey;
+          vh.stop();
+          if (!hasMediaAudio) {
+            vh.speakQuestion(cleanText, {
+              category: st.categoryName || "",
+              points: Number(st.questionPoints) || 0,
+              hasMediaAudio: false,
+              force: false
+            });
+          }
+        }
+        return;
+      }
+
+      // وضع الجلسة المزدوجة التقليدي (legacySession)
+      const s = this.session || {};
+      const ds = s.displayState || {};
+      const screen = ds.screen || "";
+      const p = ds.payload || {};
+      if (s.status !== "playing" || s.gameId !== "trivia") {
+        this._stopTvVoiceHost(true);
+        return;
+      }
+      if (screen !== "question" && screen !== "reveal") {
+        this._stopTvVoiceHost(true);
+        return;
+      }
+      const qv = p.questionView || p.currentQuestion || p;
+      const isRevealed = Boolean(screen === "reveal" || qv.answerRevealed || p.answerRevealed);
+      if (isRevealed) {
+        this._stopTvVoiceHost(false);
+        return;
+      }
+      const legacyMemInfo = this._resolveTvMemoryPhase(qv, false);
+      if (
+        legacyMemInfo.isMemory &&
+        (legacyMemInfo.phase === "viewing" || legacyMemInfo.phase === "loading" || legacyMemInfo.phase === "ready")
+      ) {
+        this._stopTvVoiceHost(false);
+        return;
+      }
+      const smartVis =
+        window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
+          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv, { categoryId: qv.categoryId, categoryName: qv.categoryName })
+          : { cleanQuestion: String((qv && qv.questionText) || "").trim() };
+      const cleanText = String(smartVis.cleanQuestion || (qv && qv.questionText) || "").trim();
+      const vt = String((qv && (qv.visualType || qv.type)) || "normal").trim().toLowerCase();
+      const vs = qv && (qv.videoScene || (vt === "video" ? qv : null));
+      const hasMediaAudio = Boolean(
+        vt === "audio" ||
+          vt === "video" ||
+          (qv && qv.audioUrl && String(qv.audioUrl).trim()) ||
+          (vs && (vs.videoId || vs.videoUrl)) ||
+          (qv && (qv.videoId || qv.videoUrl))
+      );
+      const qKey = `legacy:${(qv && qv.questionId) || ""}:${cleanText}`;
+      if (!cleanText) return;
+      if (qKey !== this._lastTvVoiceHostKey) {
+        this._lastTvVoiceHostKey = qKey;
+        vh.stop();
+        if (!hasMediaAudio) {
+          vh.speakQuestion(cleanText, {
+            category: (qv && qv.categoryName) || "",
+            points: Number((qv && qv.points) || 0),
+            hasMediaAudio: false,
+            force: false
+          });
+        }
+      }
     }
 
     toggleNarratorVoice() {
@@ -3127,6 +3339,24 @@
             >
               ${tvIcon(this.soundEnabled ? "volume-2" : "volume-x")}<span>${this.soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم"}</span>
             </button>
+            ${(() => {
+              const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
+              const vhSupported = Boolean(vh && typeof vh.isSupported === "function" && vh.isSupported());
+              const vhSpeaking = Boolean(vh && typeof vh.isSpeaking === "function" && vh.isSpeaking());
+              const isVoiceOn = Boolean(this.tvVoiceHostEnabled && this.soundEnabled);
+              if (!vhSupported) return "";
+              return `<button
+                type="button"
+                id="ttv-btn-voice-host-toggle"
+                class="ttv-dpad-btn ttv-voice-host-btn${isVoiceOn ? " is-voice-on" : ""}${vhSpeaking && isVoiceOn ? " is-speaking" : ""}"
+                data-tv-focusable="true"
+                data-tv-focus-id="voice-host-toggle"
+                aria-pressed="${String(Boolean(this.tvVoiceHostEnabled))}"
+                title="تفعيل أو إيقاف قراءة أسئلة سين جيم صوتياً على التلفزيون"
+              >
+                ${tvIcon(vhSpeaking && isVoiceOn ? "audio-lines" : this.tvVoiceHostEnabled ? "mic" : "mic-off")}<span>${this.tvVoiceHostEnabled ? "قراءة الأسئلة: مفعّل" : "قراءة الأسئلة صوتياً"}</span>
+              </button>`;
+            })()}
             ${
               isTvRoom &&
               this.tvRoom &&
@@ -6472,6 +6702,10 @@
 
       const soundBtn = document.getElementById("ttv-btn-sound-toggle");
       if (soundBtn) soundBtn.addEventListener("click", () => this.toggleTvSound());
+
+      const voiceHostBtn = document.getElementById("ttv-btn-voice-host-toggle");
+      if (voiceHostBtn) voiceHostBtn.addEventListener("click", () => this.toggleTvVoiceHost());
+      this._ensureTvVoiceHostStateSubscription();
 
       const feudBgmBtn = document.getElementById("ttv-btn-feud-bgm-toggle");
       if (feudBgmBtn) {
