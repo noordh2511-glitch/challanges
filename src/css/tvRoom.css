@@ -8805,3 +8805,578 @@ html[data-theme="retro"] .ttv-buzz-title-pill {
   color: #FFE600;
   box-shadow: none !important;
 }
+
+/* ============================================================================
+   Track I1 — لوحة إعدادات الراوي الذكي وإعادة آخر إعلان وتخصيص نطق الأسماء
+   (Editorial Dark Studio + توافق كامل مع original / majlis / retro + RTL 0px Overflow)
+   ============================================================================ */
+.mh-inline-ico,
+.mh-section-ico {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.mh-section-ico {
+  width: 1.2em;
+  height: 1.2em;
+  color: #f5b942;
+}
+
+.mh-narrator-studio-section {
+  background: #131929;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.mh-narrator-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mh-narrator-studio-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #f4f6fa;
+  flex-shrink: 0;
+}
+
+.mh-narrator-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.mh-narrator-status-pill.is-active {
+  background: rgba(245, 185, 66, 0.14);
+  border-color: rgba(245, 185, 66, 0.42);
+  color: #fde68a;
+}
+
+.mh-narrator-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mh-narrator-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #0b0f1a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.mh-narrator-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #9aa3b2;
+}
+
+.mh-narrator-label .mh-inline-ico {
+  color: #f5b942;
+}
+
+.mh-seg-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.mh-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #131929;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  touch-action: manipulation;
+  min-width: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.mh-seg-btn:hover {
+  border-color: rgba(245, 185, 66, 0.38);
+  color: #f4f6fa;
+}
+
+.mh-seg-btn:active {
+  transform: scale(0.98);
+}
+
+.mh-seg-btn.is-active {
+  background: rgba(245, 185, 66, 0.16);
+  border-color: #f5b942;
+  color: #fef08a;
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.28);
+}
+
+.mh-ambience-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #131929;
+  color: #9aa3b2;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.mh-ambience-toggle-btn.is-on {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.mh-narrator-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #131929;
+  color: #f4f6fa;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.mh-narrator-select:focus-visible,
+.mh-speech-input:focus-visible,
+.mh-seg-btn:focus-visible,
+.mh-ambience-toggle-btn:focus-visible,
+.mh-narrator-test-names-btn:focus-visible,
+.mh-speech-edit-btn:focus-visible,
+.mh-editor-btn:focus-visible,
+.mh-replay-narrator-btn:focus-visible,
+.ttv-narrator-replay-btn:focus-visible {
+  outline: 2px solid #f5b942;
+  outline-offset: 2px;
+}
+
+.mh-narrator-voice-note {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #9aa3b2;
+}
+
+.mh-narrator-voice-note .mh-inline-ico {
+  margin-top: 2px;
+  color: #f5b942;
+}
+
+.mh-narrator-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mh-narrator-test-names-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 185, 66, 0.5);
+  background: rgba(245, 185, 66, 0.14);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.mh-narrator-test-names-btn:hover {
+  background: rgba(245, 185, 66, 0.22);
+  border-color: #f5b942;
+}
+
+.mh-narrator-test-names-btn:active {
+  transform: scale(0.98);
+}
+
+/* تعديل نطق اسم اللاعب داخل قائمة اللوبي */
+.mafia-lobby-player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mh-player-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mafia-lobby-player .mafia-player-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mh-custom-speech-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  color: #fde68a;
+  max-width: 100%;
+}
+
+.mafia-player-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mh-speech-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0b0f1a;
+  color: #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.mh-speech-edit-btn:hover,
+.mh-speech-edit-btn.has-custom {
+  border-color: rgba(245, 185, 66, 0.55);
+  color: #fde68a;
+  background: rgba(245, 185, 66, 0.12);
+}
+
+.mh-touch-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mh-speech-editor-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #0b0f1a;
+  border: 1px solid rgba(245, 185, 66, 0.32);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mh-speech-editor-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.mh-speech-editor-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mh-speech-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #131929;
+  color: #f4f6fa;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.mh-editor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #131929;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.mh-editor-btn.is-save {
+  background: linear-gradient(135deg, #f5b942 0%, #e5a229 100%);
+  color: #0b0f1a;
+  border-color: rgba(254, 240, 138, 0.55);
+}
+
+.mh-editor-btn.is-clear {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fecaca;
+}
+
+/* زر «إعادة آخر إعلان» في المودال وشاشة التلفزيون */
+.mh-replay-narrator-btn,
+.ttv-narrator-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 185, 66, 0.48);
+  background: rgba(245, 185, 66, 0.14);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.mh-replay-narrator-btn:hover,
+.ttv-narrator-replay-btn:hover {
+  background: rgba(245, 185, 66, 0.24);
+  border-color: #f5b942;
+}
+
+.mh-replay-narrator-btn:active,
+.ttv-narrator-replay-btn:active {
+  transform: scale(0.97);
+}
+
+.mh-room-strip-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .mh-narrator-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mh-narrator-test-names-btn {
+    width: 100%;
+  }
+}
+
+/* ثيم «مجلس» لإعدادات الراوي الذكي */
+html[data-theme="majlis"] .mh-narrator-studio-section {
+  background: #1A110E;
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .mh-narrator-field,
+html[data-theme="majlis"] .mh-speech-edit-btn,
+html[data-theme="majlis"] .mh-speech-editor-row {
+  background: #120B09;
+  border-color: rgba(212, 163, 89, 0.24);
+}
+
+html[data-theme="majlis"] .mh-seg-btn,
+html[data-theme="majlis"] .mh-ambience-toggle-btn,
+html[data-theme="majlis"] .mh-narrator-select,
+html[data-theme="majlis"] .mh-speech-input,
+html[data-theme="majlis"] .mh-editor-btn {
+  background: #241713;
+  border-color: rgba(212, 163, 89, 0.3);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .mh-seg-btn.is-active,
+html[data-theme="majlis"] .mh-narrator-status-pill.is-active,
+html[data-theme="majlis"] .mh-narrator-test-names-btn,
+html[data-theme="majlis"] .mh-replay-narrator-btn,
+html[data-theme="majlis"] .ttv-narrator-replay-btn,
+html[data-theme="majlis"] .mh-custom-speech-badge {
+  background: rgba(212, 163, 89, 0.2);
+  border-color: #D4A359;
+  color: #FFF3DC;
+}
+
+html[data-theme="majlis"] .mh-section-ico,
+html[data-theme="majlis"] .mh-narrator-label .mh-inline-ico {
+  color: #D4A359;
+}
+
+/* ثيم «أركيد» (retro) لإعدادات الراوي الذكي */
+html[data-theme="retro"] .mh-narrator-studio-section,
+html[data-theme="retro"] .mh-narrator-field,
+html[data-theme="retro"] .mh-seg-btn,
+html[data-theme="retro"] .mh-ambience-toggle-btn,
+html[data-theme="retro"] .mh-narrator-select,
+html[data-theme="retro"] .mh-narrator-status-pill,
+html[data-theme="retro"] .mh-narrator-test-names-btn,
+html[data-theme="retro"] .mh-speech-edit-btn,
+html[data-theme="retro"] .mh-speech-editor-row,
+html[data-theme="retro"] .mh-speech-input,
+html[data-theme="retro"] .mh-editor-btn,
+html[data-theme="retro"] .mh-custom-speech-badge,
+html[data-theme="retro"] .mh-replay-narrator-btn,
+html[data-theme="retro"] .ttv-narrator-replay-btn {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .mh-narrator-studio-section {
+  background: #120D24;
+  border: 2px solid #FFE600;
+}
+
+html[data-theme="retro"] .mh-narrator-field,
+html[data-theme="retro"] .mh-speech-editor-row {
+  background: #0B0816;
+  border: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .mh-seg-btn,
+html[data-theme="retro"] .mh-ambience-toggle-btn,
+html[data-theme="retro"] .mh-narrator-select,
+html[data-theme="retro"] .mh-speech-edit-btn,
+html[data-theme="retro"] .mh-speech-input,
+html[data-theme="retro"] .mh-editor-btn {
+  background: #1B1336;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .mh-seg-btn.is-active,
+html[data-theme="retro"] .mh-narrator-test-names-btn,
+html[data-theme="retro"] .mh-replay-narrator-btn,
+html[data-theme="retro"] .ttv-narrator-replay-btn,
+html[data-theme="retro"] .mh-editor-btn.is-save {
+  background: #FFE600;
+  border: 2px solid #FFE600;
+  border-bottom: 3px solid #000000;
+  color: #0B0816;
+  box-shadow: none;
+}
+
+html[data-theme="retro"] .mh-ambience-toggle-btn.is-on {
+  background: #00F5D4;
+  border-color: #00F5D4;
+  color: #0B0816;
+}
+
+html[data-theme="retro"] .mh-narrator-status-pill.is-active,
+html[data-theme="retro"] .mh-custom-speech-badge {
+  background: #1B1336;
+  border: 2px solid #FFE600;
+  color: #FFE600;
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .mh-seg-btn,
+  .mh-ambience-toggle-btn,
+  .mh-narrator-test-names-btn,
+  .mh-speech-edit-btn,
+  .mh-replay-narrator-btn,
+  .ttv-narrator-replay-btn {
+    transition: none !important;
+  }
+  .mh-seg-btn:active,
+  .mh-narrator-test-names-btn:active,
+  .mh-replay-narrator-btn:active,
+  .ttv-narrator-replay-btn:active {
+    transform: none !important;
+  }
+}

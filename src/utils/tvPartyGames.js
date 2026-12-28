@@ -57,6 +57,240 @@
     return roleId === "mafia" || roleId === "silencer";
   }
 
+  const MAFIA_NARRATOR_PREFS_KEY = "taaleelah_mafia_narrator_prefs_v1";
+  const MAFIA_SUSPENSE_EVENTS = new Set(["eliminated", "vote_eliminated", "winner_mafia", "winner_citizens"]);
+
+  function joinArabicNamesList(names) {
+    const clean = (Array.isArray(names) ? names : [])
+      .map((n) => String(n || "").trim())
+      .filter(Boolean);
+    if (clean.length === 0) return "";
+    if (clean.length === 1) return clean[0];
+    if (clean.length === 2) return `${clean[0]} و${clean[1]}`;
+    return `${clean.slice(0, -1).join("، ")}، و${clean[clean.length - 1]}`;
+  }
+
+  /**
+   * مكتبة القوالب القصصية العربية المتنوعة للراوي الذكي (14 قالباً لكل حدث × 8 أحداث = 112 قالباً)
+   * موزّعة على الشخصيات الثلاث:
+   * - dramatic: سينمائي غامض (5 قوالب لكل حدث)
+   * - witty: شبابي ساخر خفيف الظل (5 قوالب لكل حدث)
+   * - turbo: سريع ومختصر (4 قوالب لكل حدث)
+   */
+  const MAFIA_STORY_TEMPLATES = Object.freeze({
+    eliminated: Object.freeze({
+      dramatic: [
+        { leadIn: "أشرق الصباح على مدينة صامتة... وفي إحدى الزوايا المعتمة، سقطت ضحية الليلة:", nameSegment: "{name}", revealSegment: "كان دوره الحقيقي: {role}." },
+        { leadIn: "مع أول خيوط الفجر، تجمّع السكان في الساحة... ليكتشفوا اختفاء أحدهم إلى الأبد، والضحية هو:", nameSegment: "{name}", revealSegment: "نكشف لكم الآن هويته: لقد كان {role}." },
+        { leadIn: "ليلة باردة ومليئة بالأسرار انتهت بضربة غادرة من المافيا... والمفقود هذا الصباح هو:", nameSegment: "{name}", revealSegment: "يرحل عن المدينة وهو يحمل دور: {role}." },
+        { leadIn: "دقّت أجراس المدينة معلنةً فجراً حزيناً... فقد طالت أيادي الظلام هذه الليلة اللاعب:", nameSegment: "{name}", revealSegment: "وكانت بطاقته السرية تكشف أنه: {role}." },
+        { leadIn: "انقشع الضباب عن خبر صادم هزّ أرجاء المدينة... الضحية التي لم تستيقظ اليوم هي:", nameSegment: "{name}", revealSegment: "وبالعودة لسجلات المدينة، تبيّن أنه كان: {role}." }
+      ],
+      witty: [
+        { leadIn: "صباح الخير للجميع... إلا لشخص واحد للأسف المافيا طلّعوه من السهرة بدري، وهو:", nameSegment: "{name}", revealSegment: "المسكين طلع دوره: {role}!" },
+        { leadIn: "أشرقت الشمس والقهوة جاهزة، بس كرسي واحد فاضي اليوم... الضحية اللي ودّعتنا بالليل هي:", nameSegment: "{name}", revealSegment: "والمفاجأة إنه كان: {role}." },
+        { leadIn: "يبدو إن المافيا ما كانوا نايمين أبداً الليلة، واختاروا يخلّصوا على:", nameSegment: "{name}", revealSegment: "طارت بطاقته وانكشف سره: كان {role}." },
+        { leadIn: "صحينا على فوضى في الحارة... أحدهم راح ضحية غدرة مرتّبة، وهو:", nameSegment: "{name}", revealSegment: "وللعلم فقط، كان دوره: {role}." },
+        { leadIn: "المافيا أرسلوا تذكرة خروج مجانية من الجولة لبطلنا:", nameSegment: "{name}", revealSegment: "وداعاً يا صاحبي، كنت معنا بدور: {role}." }
+      ],
+      turbo: [
+        { leadIn: "أشرق الصباح... ضحية الليلة:", nameSegment: "{name}", revealSegment: "دوره: {role}." },
+        { leadIn: "فجر جديد وإقصاء ليلي للاعب:", nameSegment: "{name}", revealSegment: "كان {role}." },
+        { leadIn: "المافيا أقصوا هذه الليلة:", nameSegment: "{name}", revealSegment: "الهوية: {role}." },
+        { leadIn: "سقط الليلة في المدينة:", nameSegment: "{name}", revealSegment: "الدور المكشوف: {role}." }
+      ]
+    }),
+    saved: Object.freeze({
+      dramatic: [
+        { leadIn: "أشرق الصباح بسلام غير متوقع! حاولت المافيا ضربتها في الظلام، لكن يد الطبيب وصلت في اللحظة الأخيرة وأنقذت الضحية.", nameSegment: "", revealSegment: "لم يُقصَ أحد هذه الليلة... ابدؤوا النقاش بحذر." },
+        { leadIn: "في ليلة كادت أن تنتهي بفاجعة، وقف الطبيب سداً منيعاً أمام غدر المافيا وأفشل خطتهم بالكامل!", nameSegment: "", revealSegment: "جميع سكان المدينة أحياء هذا الصباح." },
+        { leadIn: "تنفّست المدينة الصعداء مع شروق الشمس... فقد تدخّل الطبيب ببراعة وحمى الهدف المنشود في الوقت الحاسم.", nameSegment: "", revealSegment: "لا ضحايا الليلة، لكن المافيا ما زالت بينكم!" },
+        { leadIn: "خطوات الظلام تعثّرت عند باب الضحية! بفضل يقظة الطبيب، باءت محاولة الاغتيال بالفشل الذريع.", nameSegment: "", revealSegment: "استيقظ الجميع سالمين، حان وقت كشف الخيوط." },
+        { leadIn: "معجزة فجر جديدة في المدينة! الطبيب قرأ نوايا المافيا ببراعة وأنقذ حياة أحد السكان من الموت المحقّق.", nameSegment: "", revealSegment: "الكل حاضر في ساحة النقاش الآن." }
+      ],
+      witty: [
+        { leadIn: "صباح الفل! المافيا تعبوا وخطّطوا طول الليل، بس الطبيب خرب عليهم الفيلم وأنقذ الضحية بآخر ثانية!", nameSegment: "", revealSegment: "ما في أي إقصاء اليوم... برافو يا دكتور!" },
+        { leadIn: "أهلاً بالجميع! الليلة المافيا طلعوا بمقلب مرتّب من الطبيب اللي لحق الضحية على الملي ثانية.", nameSegment: "", revealSegment: "الكل صاحي وبخير، خلّونا نشوف مين المافيا المتوتر!" },
+        { leadIn: "عملية اغتيال فاشلة بامتياز! الطبيب مسك المافيا متلبسين بالنية وأنقذ الموقف ببطولة.", nameSegment: "", revealSegment: "صفر ضحايا الليلة، ابدؤوا التحقيق!" },
+        { leadIn: "يبدو إن طبيب المدينة شارب قهوة زيادة الليلة... قرأ خطة المافيا وأنقذ الضحية ببساطة!", nameSegment: "", revealSegment: "الجميع على قيد الحياة، افتحوا النقاش!" },
+        { leadIn: "حظ أوفر للمافيا المرة الجاية! الطبيب كان بالمرصاد وأغلق الباب في وجوههم.", nameSegment: "", revealSegment: "ما نقص أحد من الجلسة، يلا على النقاش!" }
+      ],
+      turbo: [
+        { leadIn: "نجح الطبيب في إنقاذ الضحية! لا إقصاء هذه الليلة.", nameSegment: "", revealSegment: "ابدؤوا النقاش." },
+        { leadIn: "الطبيب أفشل محاولة المافيا... الجميع سالمون.", nameSegment: "", revealSegment: "وقت النقاش الآن." },
+        { leadIn: "إنقاذ ناجح من الطبيب! صفر ضحايا هذا الصباح.", nameSegment: "", revealSegment: "انطلقوا في النقاش." },
+        { leadIn: "صباح هادئ بفضل الطبيب، لم يُقصَ أحد.", nameSegment: "", revealSegment: "ابدؤوا النقاش فوراً." }
+      ]
+    }),
+    silenced: Object.freeze({
+      dramatic: [
+        { leadIn: "وفي خضمّ الصباح، لاحظ السكان ختماً غامضاً على فم أحدهم... فقد اختار المُسكّت هذه الليلة إسكات:", nameSegment: "{name}", revealSegment: "يُمنع من الكلام طوال هذا النهار، ويحق له التصويت فقط." },
+        { leadIn: "ظلّ المُسكّت مرّ بهدوء قبل الفجر وفرض صمتاً إجبارياً على اللاعب:", nameSegment: "{name}", revealSegment: "سيكتفي بالإشارات والتصويت الصامت طوال هذه الجولة." },
+        { leadIn: "انقطعت الكلمات فجأة في الساحة! المُسكّت قرر تكميم صوت:", nameSegment: "{name}", revealSegment: "لا يُسمح له بالنطق حتى يحلّ الليل القادم." },
+        { leadIn: "بطاقة الصمت هذا اليوم كانت من نصيب:", nameSegment: "{name}", revealSegment: "ممنوع من الكلام طوال النقاش النهاري." },
+        { leadIn: "انتبهوا جيداً... فقد خُطف صوت أحدكم في الظلام، والمُسكّت هذا الصباح هو:", nameSegment: "{name}", revealSegment: "تقتصر مشاركته اليوم على التصويت السري فقط." }
+      ],
+      witty: [
+        { leadIn: "لحظة هدوء لو سمحتوا! المُسكّت حطّ وضع الصامت اليوم على:", nameSegment: "{name}", revealSegment: "ممنوع ولا كلمة طول النقاش... عبّر بحواجبك بس!" },
+        { leadIn: "الظاهر إن كلامه كان خطير زيادة، فالمُسكّت سحب منه المايك اليوم:", nameSegment: "{name}", revealSegment: "أنت على الميوت طول الجولة، تصويت وبس!" },
+        { leadIn: "أحلى تحية للصامت الإجباري في السهرة، المُسكّت اختار:", nameSegment: "{name}", revealSegment: "ابتسم واستمع بصمت، ممنوع الكلام هالجولة!" },
+        { leadIn: "المُسكّت قال ما بدنا إزعاج اليوم، وقرّر يكمّم:", nameSegment: "{name}", revealSegment: "ممنوع الهمس أو الكلام طوال النهار!" },
+        { leadIn: "اليوم في معنا لاعب بدون صوت نهائياً بقرار من المُسكّت، وهو:", nameSegment: "{name}", revealSegment: "التصويت مسموح، أما الكلام فممنوع تماماً!" }
+      ],
+      turbo: [
+        { leadIn: "تم تسكيت اللاعب:", nameSegment: "{name}", revealSegment: "ممنوع من الكلام طوال الجولة." },
+        { leadIn: "المُسكّت اختار هذا النهار:", nameSegment: "{name}", revealSegment: "تصويت فقط بدون كلام." },
+        { leadIn: "وضع الصامت اليوم على:", nameSegment: "{name}", revealSegment: "يُمنع من الحديث حتى الليل." },
+        { leadIn: "صوت مفقود في الجولة للاعب:", nameSegment: "{name}", revealSegment: "صامت طوال النقاش." }
+      ]
+    }),
+    defense: Object.freeze({
+      dramatic: [
+        { leadIn: "أُغلق صندوق التصويت واتجهت جميع الأنظار نحو قفص الاتهام... المتّهم الذي سيقف للدفاع عن نفسه الآن هو:", nameSegment: "{names}", revealSegment: "أمامك لحظات حاسمة لإقناع المدينة ببراءتك!" },
+        { leadIn: "ساد الصمت في قاعة المحكمة الشعبية... أصوات المدينة وضعت في دائرة الاتهام:", nameSegment: "{names}", revealSegment: "تقدّم الآن وادفع الشبهة عن نفسك قبل القرار النهائي." },
+        { leadIn: "المطرقة تدقّ والعيون تترقّب! حان وقت الدفاع عن النفس للاعب:", nameSegment: "{names}", revealSegment: "كلمتك الأخيرة قد تغيّر مصير هذه الجولة بالكامل." },
+        { leadIn: "تجمّعت أصابع الاتهام نحو شخص واحد في الساحة... المتّهم اليوم هو:", nameSegment: "{names}", revealSegment: "استمعوا جيداً لدفاعه قبل أن تحسموا مصيره." },
+        { leadIn: "لحظة الحقيقة تقترب... المدينة تستدعي إلى منصة الدفاع:", nameSegment: "{names}", revealSegment: "دافع عن نفسك بحكمة قبل أن يُصدر الحكم." }
+      ],
+      witty: [
+        { leadIn: "يا ساتر! الأغلبية اتفقوا يحطّوا تحت الأضواء اليوم:", nameSegment: "{names}", revealSegment: "المايك معك... ورّينا مهاراتك في الإقناع والهروب!" },
+        { leadIn: "انتهى التصويت والكل عيونه على المتّهم الأول:", nameSegment: "{names}", revealSegment: "عندك ثواني معدودة تثبت إنك بريء وما لك علاقة بالمافيا!" },
+        { leadIn: "تفضّل على كرسي الاعتراف والدفاع يا:", nameSegment: "{names}", revealSegment: "اقنع الشلة وإلا تذكرة الخروج جاهزة!" },
+        { leadIn: "وقفوا كل شي... المدينة مسكت طرف الخيط ووجّهت الاتهام لـ:", nameSegment: "{names}", revealSegment: "فرصتك الذهبية للدفاع عن نفسك تبدأ الآن!" },
+        { leadIn: "العيون كلّها متجهة صوب:", nameSegment: "{names}", revealSegment: "دافع عن نفسك من قلبك، الجماعة ما يمزحون!" }
+      ],
+      turbo: [
+        { leadIn: "انتهى التصويت... وقت الدفاع للاعب:", nameSegment: "{names}", revealSegment: "ابدأ دفاعك الآن." },
+        { leadIn: "في قفص الاتهام الآن:", nameSegment: "{names}", revealSegment: "استمعوا لدفاعه قبل الحسم." },
+        { leadIn: "المتّهم الأعلى أصواتاً:", nameSegment: "{names}", revealSegment: "فرصة الدفاع عن النفس بدأت." },
+        { leadIn: "لحظة الدفاع للاعب:", nameSegment: "{names}", revealSegment: "اقنع المدينة قبل القرار النهائي." }
+      ]
+    }),
+    vote_eliminated: Object.freeze({
+      dramatic: [
+        { leadIn: "دقّت مطرقة الحكم وأصدرت المدينة قرارها النهائي... تم إقصاء اللاعب:", nameSegment: "{name}", revealSegment: "وبكشف بطاقته الرسمية، يتضح أمام الجميع أنه كان: {role}." },
+        { leadIn: "لم تكفِ كلمات الدفاع لتغيير قناعة السكان... يُغادر الساحة الآن بالتصويت:", nameSegment: "{name}", revealSegment: "والحقيقة التي أخفاها طوال اللعبة أنه: {role}." },
+        { leadIn: "حسمت المدينة أمرها بلا تردد، وأعلنت إقصاء:", nameSegment: "{name}", revealSegment: "ينكشف الستار أخيراً... لقد كان دوره الحقيقي: {role}." },
+        { leadIn: "انتهت المحاكمة وخرج الحكم الحاسم ضد:", nameSegment: "{name}", revealSegment: "تُرفع الأقنعة الآن: كان يحمل بطاقة {role}." },
+        { leadIn: "قرار الأغلبية لا رجعة فيه... يودّع المدينة اليوم اللاعب:", nameSegment: "{name}", revealSegment: "والكشف الرسمي يعلن أنه كان: {role}." }
+      ],
+      witty: [
+        { leadIn: "المطرقة نزلت والقرار طلع رسمي... وداعاً يا بطل، تم إقصاء:", nameSegment: "{name}", revealSegment: "خلّونا نشوف هل ظلمناه أم لا... طلع دوره: {role}!" },
+        { leadIn: "الدفاع ما مشي حاله اليوم، والجماعة صوّتوا على خروج:", nameSegment: "{name}", revealSegment: "افتحوا البطاقة... يا جماعة طلع: {role}!" },
+        { leadIn: "حسموها الشلة وأعطوا كرت أحمر مباشر لـ:", nameSegment: "{name}", revealSegment: "والحقيقة الصادمة إنه كان: {role}." },
+        { leadIn: "انتهت رحلتك معنا في المدينة بالتصويت يا:", nameSegment: "{name}", revealSegment: "انكشف المستور: بطاقته كانت {role}!" },
+        { leadIn: "أغلبية ساحقة قررت إنهاء مهمة:", nameSegment: "{name}", revealSegment: "والتقرير الرسمي يقول: كان {role}." }
+      ],
+      turbo: [
+        { leadIn: "تم إقصاء اللاعب بالتصويت:", nameSegment: "{name}", revealSegment: "دوره الحقيقي: {role}." },
+        { leadIn: "قرار المدينة: خروج", nameSegment: "{name}", revealSegment: "انكشف دوره: {role}." },
+        { leadIn: "إقصاء رسمي للاعب:", nameSegment: "{name}", revealSegment: "كان {role}." },
+        { leadIn: "أُقصي بالتصويت:", nameSegment: "{name}", revealSegment: "الهوية: {role}." }
+      ]
+    }),
+    vote_tie: Object.freeze({
+      dramatic: [
+        { leadIn: "انقسمت آراء المدينة وتساوت الكفّتان في مشهد متوتر!", nameSegment: "{names}", revealSegment: "لم يُحسم القرار بعد — استمعوا لدفاعهم أو أعيدوا التصويت." },
+        { leadIn: "تعادلٌ حابسٌ للأنفاس في أصوات المدينة!", nameSegment: "{names}", revealSegment: "الشكوك تتوزع بالتساوي، والكلمة الآن لحكمة السكان." },
+        { leadIn: "ترددت المدينة ولم ترجّح كفّة واحدة... الأصوات متعادلة تماماً!", nameSegment: "{names}", revealSegment: "لا إقصاء فورياً قبل الحسم العادل." },
+        { leadIn: "صندوق الاقتراع لم يمنح أغلبية حاسمة اليوم!", nameSegment: "{names}", revealSegment: "ما زال الغموض يخيّم على ساحة المدينة." },
+        { leadIn: "توازنت الأصوات على حافة السكين في هذه الجولة!", nameSegment: "{names}", revealSegment: "قرروا بحذر قبل أن يحلّ الظلام من جديد." }
+      ],
+      witty: [
+        { leadIn: "يا سلام على الانقسام! الأصوات تعادلت وما حد قادر يقرر!", nameSegment: "{names}", revealSegment: "شكله المافيا قاعدين يضحكون بالزاوية!" },
+        { leadIn: "تعادل كامل في التصويت... الشلة محتارين ومشتتين على الآخر!", nameSegment: "{names}", revealSegment: "لازم حسم سريع قبل ما يضيع اليوم!" },
+        { leadIn: "نص المدينة يمين ونصها يسار! تعادل مثير في الأصوات!", nameSegment: "{names}", revealSegment: "خلّونا نسمع الدفاع أو نعيد التصويت." },
+        { leadIn: "النتيجة متعادلة تماماً... ما في أغلبية اليوم!", nameSegment: "{names}", revealSegment: "أعطوهم فرصة ثانية أو روحوا لليل." },
+        { leadIn: "تعادل غير متوقع في لحظة الحسم!", nameSegment: "{names}", revealSegment: "القرار ما زال معلقاً في الهواء!" }
+      ],
+      turbo: [
+        { leadIn: "تعادل في الأصوات!", nameSegment: "{names}", revealSegment: "لا أغلبية حاسمة حتى الآن." },
+        { leadIn: "تساوت الأصوات في الجولة.", nameSegment: "{names}", revealSegment: "بانتظار الحسم أو التخطي." },
+        { leadIn: "نتيجة متعادلة بدون حسم.", nameSegment: "{names}", revealSegment: "استمعوا للدفاع أو أعيدوا التصويت." },
+        { leadIn: "لا أغلبية في التصويت اليوم.", nameSegment: "{names}", revealSegment: "المدينة لم تحسم الإقصاء." }
+      ]
+    }),
+    winner_mafia: Object.freeze({
+      dramatic: [
+        { leadIn: "سقطت المدينة أخيراً في قبضة الظلام... وحقّق فريق المافيا انتصاراً كاسحاً بقيادة:", nameSegment: "{names}", revealSegment: "لقد أحكموا الخدعة حتى اللحظة الأخيرة!" },
+        { leadIn: "تُطفأ أنوار المدينة وتُرفع الستارة على النهاية... الفوز اليوم لفريق المافيا:", nameSegment: "{names}", revealSegment: "سيطروا على الجلسة بذكاء ودهاء لا يُضاهى." },
+        { leadIn: "انتهت المواجهة بانتصار الظلّ على النور! أبطال المافيا في هذه الجولة هم:", nameSegment: "{names}", revealSegment: "مبروك لفريق المافيا هذا الانتصار الدرامي!" },
+        { leadIn: "لم يستطع المواطنون إيقاف الخطة المتقنة... المافيا تحكم المدينة الآن بفضل:", nameSegment: "{names}", revealSegment: "تُكشف الآن جميع الأدوار أمام الجميع." },
+        { leadIn: "انكشفت كل الأقنعة بعد فوات الأوان! الانتصار الساحق لفريق المافيا:", nameSegment: "{names}", revealSegment: "جولة استثنائية من التمويه والإقناع!" }
+      ],
+      witty: [
+        { leadIn: "مبروك للمافيا! ضحكوا على المدينة كلّها وطلعوا منها منتصرين، وهم:", nameSegment: "{names}", revealSegment: "تمثيل يستاهل الأوسكار بصراحة!" },
+        { leadIn: "المدينة راحت فيها يا جماعة! فريق المافيا فازوا بالجولة عن جدارة، والنجوم هم:", nameSegment: "{names}", revealSegment: "يا مواطنين لازم مراجعة سريعة للتحقيقات!" },
+        { leadIn: "الظاهر إن الإقناع غلب الذكاء اليوم! المافيا قلبوا الطاولة وفازوا بقيادة:", nameSegment: "{names}", revealSegment: "كفو يا مافيا، لعبتوها صح!" },
+        { leadIn: "انتهت السهرة بانتصار العصابة! أبطال المافيا اللي خدعوا الكل هم:", nameSegment: "{names}", revealSegment: "ولا واحد شكّ فيهم بالوقت الصح!" },
+        { leadIn: "رفعوا الراية البيضاء يا مواطنين! الفوز رسمياً لفريق المافيا:", nameSegment: "{names}", revealSegment: "جولة نارية بامتياز!" }
+      ],
+      turbo: [
+        { leadIn: "فازت المافيا بالمدينة! فريق المافيا:", nameSegment: "{names}", revealSegment: "انتهت الجولة." },
+        { leadIn: "انتصار فريق المافيا:", nameSegment: "{names}", revealSegment: "انكشفت جميع الأدوار." },
+        { leadIn: "المافيا تحسم الجولة! الفائزون:", nameSegment: "{names}", revealSegment: "مبروك للفائزين." },
+        { leadIn: "النهاية لصالح المافيا:", nameSegment: "{names}", revealSegment: "تم كشف كل البطاقات." }
+      ]
+    }),
+    winner_citizens: Object.freeze({
+      dramatic: [
+        { leadIn: "أشرقت شمس الحرية أخيراً وتم تطهير المدينة من آخر أثر للمافيا! الفوز المجيد للمواطنين:", nameSegment: "{names}", revealSegment: "انتصرت الحقيقة والعدالة في هذه السهرة!" },
+        { leadIn: "سقطت كل خطط الظلام أمام يقظة المدينة! نُعلن الفوز الرسمي لفريق المواطنين:", nameSegment: "{names}", revealSegment: "بفضل ذكائكم وتعاونكم عاد الأمان للمدينة." },
+        { leadIn: "دقّت أجراس النصر في كل الأرجاء... انتصر المواطنون وحموا مدينتهم، وهم:", nameSegment: "{names}", revealSegment: "مبروك هذا الانتصار المستحق!" },
+        { leadIn: "انقشع الليل الطويل بنهاية سعيدة! تم كشف جميع أفراد المافيا وفاز المواطنون:", nameSegment: "{names}", revealSegment: "المدينة آمنة من جديد!" },
+        { leadIn: "بطولة حقيقية في النقاش والاستنتاج! يتوّج بلقب هذه الجولة فريق المواطنين:", nameSegment: "{names}", revealSegment: "كُشفت جميع الأدوار وأسدِل الستار!" }
+      ],
+      witty: [
+        { leadIn: "كفو يا مواطنين! كشفتوا المافيا واحد ورا الثاني، والأبطال الفائزين هم:", nameSegment: "{names}", revealSegment: "ما يمشي عليكم أي تمثيل!" },
+        { leadIn: "فاز المواطنون وطلّعوا المافيا برّا المدينة بكرت أحمر! تحية كبيرة للفائزين:", nameSegment: "{names}", revealSegment: "التحقيق اليوم كان على مستوى عالمي!" },
+        { leadIn: "انتهت خطط المافيا بالفشل الذريع! الفوز المستحق لفريق المواطنين:", nameSegment: "{names}", revealSegment: "المدينة بخير والقهوة على حساب المافيا!" },
+        { leadIn: "ألف مبروك للمواطنين! ذكاء وتعاون كشفوا كل الأقنعة، والمنتصرون هم:", nameSegment: "{names}", revealSegment: "جولة ممتعة وحماسية للنهاية!" },
+        { leadIn: "العدالة انتصرت أخيراً في الجلسة! الفوز لفريق المواطنين:", nameSegment: "{names}", revealSegment: "استعدوا للجولة القادمة!" }
+      ],
+      turbo: [
+        { leadIn: "فاز المواطنون وتم تطهير المدينة! الأبطال:", nameSegment: "{names}", revealSegment: "انتهت الجولة بنجاح." },
+        { leadIn: "انتصار المواطنين:", nameSegment: "{names}", revealSegment: "تم كشف جميع أفراد المافيا." },
+        { leadIn: "المدينة آمنة! الفائزون من المواطنين:", nameSegment: "{names}", revealSegment: "مبروك الفوز." },
+        { leadIn: "حسمها المواطنون! الفائزون:", nameSegment: "{names}", revealSegment: "انكشفت كل الأدوار." }
+      ]
+    })
+  });
+
+  function readActiveMafiaNarratorPersona() {
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.TaaleelahTvAudio &&
+        typeof window.TaaleelahTvAudio.getNarratorPrefs === "function"
+      ) {
+        const p = window.TaaleelahTvAudio.getNarratorPrefs();
+        if (p && p.persona) return String(p.persona);
+      }
+      if (typeof window !== "undefined" && window.localStorage) {
+        const raw = window.localStorage.getItem(MAFIA_NARRATOR_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.persona) return String(parsed.persona);
+        }
+      }
+    } catch (_e) {}
+    return "dramatic";
+  }
+
+  function normalizePersonaKey(raw) {
+    const clean = String(raw || "").trim().toLowerCase();
+    return clean === "witty" || clean === "turbo" ? clean : "dramatic";
+  }
+
+  function interpolateStorySegment(str, ctx) {
+    return String(str || "")
+      .replace(/\{name\}/g, ctx.singleName || "")
+      .replace(/\{names\}/g, ctx.joinedNames || "")
+      .replace(/\{role\}/g, ctx.roleLabel || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function shuffle(arr) {
     const out = Array.isArray(arr) ? arr.slice() : [];
     for (let i = out.length - 1; i > 0; i--) {
@@ -407,6 +641,7 @@
       this._feudFmTimerInterval = null;
       this._feudDupTimer = null;
       this._feudBuzzSyncBusy = false;
+      this._lastStoryTemplateIdx = Object.create(null);
       // توقيتات مضبوطة على المدد الدقيقة لملفات MP3 في /assets/audio/mafia-narrator/manifest.json لمنع تقطّع الراوي نهائياً
       this._timingConfig = {
         introMs: 6800,
@@ -693,6 +928,99 @@
 
     getRecommendedMafiaCounts(playerCount) {
       return getRecommendedMafiaCounts(playerCount);
+    }
+
+    getMafiaStoryTemplates() {
+      return MAFIA_STORY_TEMPLATES;
+    }
+
+    /**
+     * اختيار قالب قصصي متجدد للحدث والشخصية المختارة مع منع تكرار نفس القالب مرتين متتاليتين
+     */
+    pickMafiaStoryTemplate(eventType, persona = null, { randomFn = Math.random } = {}) {
+      const eventKey = String(eventType || "").trim();
+      const eventBucket = MAFIA_STORY_TEMPLATES[eventKey];
+      if (!eventBucket) return null;
+      const personaKey = normalizePersonaKey(persona || readActiveMafiaNarratorPersona());
+      const pool = Array.isArray(eventBucket[personaKey]) && eventBucket[personaKey].length > 0
+        ? eventBucket[personaKey]
+        : eventBucket.dramatic || [];
+      if (pool.length === 0) return null;
+
+      const histKey = `${eventKey}:${personaKey}`;
+      const prevIdx = Number.isInteger(this._lastStoryTemplateIdx[histKey]) ? this._lastStoryTemplateIdx[histKey] : -1;
+      let chosenIdx = 0;
+      if (pool.length === 1) {
+        chosenIdx = 0;
+      } else {
+        const rand = typeof randomFn === "function" ? randomFn : Math.random;
+        let candidate = Math.floor(Math.max(0, Math.min(0.999999, Number(rand()) || 0)) * pool.length);
+        if (candidate === prevIdx) {
+          candidate = (candidate + 1 + Math.floor((Number(rand()) || 0) * (pool.length - 1))) % pool.length;
+        }
+        chosenIdx = candidate;
+      }
+      this._lastStoryTemplateIdx[histKey] = chosenIdx;
+      return {
+        index: chosenIdx,
+        persona: personaKey,
+        eventType: eventKey,
+        template: pool[chosenIdx]
+      };
+    }
+
+    /**
+     * بناء كائن narratorPayload المنظّم للأحداث الديناميكية في المافيا
+     */
+    buildMafiaNarratorPayload(
+      eventType,
+      { playerNames = [], roleLabel = "", persona = null, extraReveal = "", useSuspenseBeat = null } = {}
+    ) {
+      const cleanNames = (Array.isArray(playerNames) ? playerNames : [playerNames])
+        .map((n) => String(n || "").trim())
+        .filter(Boolean);
+      const joinedNames = joinArabicNamesList(cleanNames);
+      const singleName = cleanNames[0] || joinedNames || "";
+      const safeRole = String(roleLabel || "").trim();
+      const picked = this.pickMafiaStoryTemplate(eventType, persona);
+
+      if (!picked || !picked.template) {
+        const fallbackFull = [joinedNames, safeRole, extraReveal].filter(Boolean).join(" — ").trim();
+        return {
+          eventType: String(eventType || "custom"),
+          persona: normalizePersonaKey(persona || readActiveMafiaNarratorPersona()),
+          playerNames: cleanNames,
+          roleLabel: safeRole,
+          leadIn: "",
+          nameSegment: joinedNames,
+          revealSegment: String(extraReveal || "").trim(),
+          fullText: fallbackFull,
+          useSuspenseBeat: Boolean(useSuspenseBeat)
+        };
+      }
+
+      const ctx = { singleName, joinedNames, roleLabel: safeRole };
+      const leadIn = interpolateStorySegment(picked.template.leadIn, ctx);
+      const nameSegment = interpolateStorySegment(picked.template.nameSegment, ctx);
+      const baseReveal = interpolateStorySegment(picked.template.revealSegment, ctx);
+      const revealSegment = [baseReveal, String(extraReveal || "").trim()].filter(Boolean).join(" ").trim();
+      const fullText = [leadIn, nameSegment, revealSegment].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      const suspenseFlag =
+        typeof useSuspenseBeat === "boolean"
+          ? useSuspenseBeat
+          : MAFIA_SUSPENSE_EVENTS.has(picked.eventType) && Boolean(nameSegment);
+
+      return {
+        eventType: picked.eventType,
+        persona: picked.persona,
+        playerNames: cleanNames,
+        roleLabel: safeRole,
+        leadIn,
+        nameSegment,
+        revealSegment,
+        fullText,
+        useSuspenseBeat: suspenseFlag
+      };
     }
 
     /* =========================================================================
@@ -1173,6 +1501,7 @@
         narratorCueKey: null,
         narratorCaption: null,
         narratorSpeechKey: null,
+        narratorPayload: null,
         categoryName: `المافيا (${summaryParts.join(" • ")})`,
         categoryIcon: "🕶️",
         alivePlayerIds: players.map((p) => p.id),
@@ -1270,6 +1599,7 @@
         narratorCueKey: meta.cueKey,
         narratorCaption: meta.caption,
         narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:night_intro:active:${nextSeq}`,
+        narratorPayload: null,
         silencedPlayerId: null,
         silencedPlayerName: null,
         defenseState: null,
@@ -1355,6 +1685,7 @@
           narratorCueKey: meta.cueKey || null,
           narratorCaption: meta.caption,
           narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:${stage}:${nextSeq}`,
+          narratorPayload: null,
           updatedAt: now
         };
         if (meta.sfxType) {
@@ -1428,6 +1759,7 @@
           narratorCueKey: meta.cueKey || null,
           narratorCaption: meta.caption,
           narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:${step}:closing:${nextSeq}`,
+          narratorPayload: null,
           updatedAt: now
         });
 
@@ -1635,28 +1967,84 @@
         };
       }
 
-      const morningSpeechParts = ["أشرق الصباح... استيقظت المدينة!"];
-      if (isRoundOne) {
-        morningSpeechParts.push("الليلة الأولى هادئة، لا إقصاء في الجولة الأولى!");
-      } else if (savedByDoctor) {
-        morningSpeechParts.push("نجح الطبيب في إنقاذ الضحية! لم يُقصَ أحد الليلة.");
-      } else if (eliminatedInfo) {
-        morningSpeechParts.push(`تم إقصاء ${eliminatedInfo.name} هذه الليلة.`);
-      } else {
-        morningSpeechParts.push("ليلة هادئة! لم يُقصَ أحد الليلة.");
-      }
-      if (activeSilencedName) {
-        morningSpeechParts.push(`وتم تسكيت ${activeSilencedName} في هذه الجولة.`);
-      }
-      const morningNarratorCaption = morningSpeechParts.join(" ");
+      const activePersona = readActiveMafiaNarratorPersona();
+      const silencedPayloadPart = activeSilencedName
+        ? this.buildMafiaNarratorPayload("silenced", {
+            playerNames: [activeSilencedName],
+            persona: activePersona,
+            useSuspenseBeat: false
+          })
+        : null;
 
-      const morningCueKey = isRoundOne
-        ? "morning_peaceful_r1"
-        : savedByDoctor
-          ? "morning_saved"
-          : eliminatedInfo
-            ? "morning_eliminated"
-            : null;
+      let morningPayload = null;
+      let morningNarratorCaption = "";
+      let morningCueKey = null;
+
+      if (isRoundOne) {
+        morningCueKey = "morning_peaceful_r1";
+        if (silencedPayloadPart) {
+          const r1Intro = "أشرق الصباح واستيقظت المدينة! الليلة الأولى هادئة بلا إقصاء.";
+          morningPayload = {
+            eventType: "silenced",
+            persona: activePersona,
+            playerNames: [activeSilencedName],
+            roleLabel: "",
+            leadIn: `${r1Intro} ${silencedPayloadPart.leadIn}`.trim(),
+            nameSegment: silencedPayloadPart.nameSegment,
+            revealSegment: silencedPayloadPart.revealSegment,
+            fullText: `${r1Intro} ${silencedPayloadPart.fullText}`.trim(),
+            useSuspenseBeat: false
+          };
+          morningNarratorCaption = morningPayload.fullText;
+        } else {
+          morningNarratorCaption = "أشرق الصباح... استيقظت المدينة! الليلة الأولى هادئة، لا إقصاء في الجولة الأولى!";
+        }
+      } else if (savedByDoctor) {
+        morningCueKey = "morning_saved";
+        morningPayload = this.buildMafiaNarratorPayload("saved", {
+          playerNames: activeSilencedName ? [activeSilencedName] : [],
+          persona: activePersona,
+          extraReveal: silencedPayloadPart ? silencedPayloadPart.fullText : "",
+          useSuspenseBeat: false
+        });
+        morningNarratorCaption = morningPayload.fullText;
+      } else if (eliminatedInfo) {
+        morningCueKey = "morning_eliminated";
+        const namesForMorning = activeSilencedName
+          ? [eliminatedInfo.name, activeSilencedName]
+          : [eliminatedInfo.name];
+        morningPayload = this.buildMafiaNarratorPayload("eliminated", {
+          playerNames: [eliminatedInfo.name],
+          roleLabel: eliminatedInfo.roleLabel,
+          persona: activePersona,
+          extraReveal: silencedPayloadPart ? silencedPayloadPart.fullText : "",
+          useSuspenseBeat: true
+        });
+        morningPayload.playerNames = namesForMorning;
+        morningNarratorCaption = morningPayload.fullText;
+      } else if (silencedPayloadPart) {
+        const calmIntro = "أشرق الصباح! ليلة هادئة لم يُقصَ فيها أحد.";
+        morningPayload = {
+          eventType: "silenced",
+          persona: activePersona,
+          playerNames: [activeSilencedName],
+          roleLabel: "",
+          leadIn: `${calmIntro} ${silencedPayloadPart.leadIn}`.trim(),
+          nameSegment: silencedPayloadPart.nameSegment,
+          revealSegment: silencedPayloadPart.revealSegment,
+          fullText: `${calmIntro} ${silencedPayloadPart.fullText}`.trim(),
+          useSuspenseBeat: false
+        };
+        morningNarratorCaption = morningPayload.fullText;
+      } else {
+        morningPayload = this.buildMafiaNarratorPayload("saved", {
+          playerNames: [],
+          persona: activePersona,
+          useSuspenseBeat: false
+        });
+        morningNarratorCaption = "أشرق الصباح... ليلة هادئة! لم يُقصَ أحد هذه الليلة.";
+        morningPayload.fullText = morningNarratorCaption;
+      }
 
       await sync.updatePartyPublic({
         phase: "day_reveal",
@@ -1671,6 +2059,7 @@
         narratorCueKey: morningCueKey,
         narratorCaption: morningNarratorCaption,
         narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:day_reveal`,
+        narratorPayload: morningPayload,
         alivePlayerIds: nextAlive,
         eliminatedPlayerIds: nextElim,
         silencedPlayerId: activeSilencedId,
@@ -1697,6 +2086,7 @@
         phaseDurationSec: dur,
         phaseEndsAtServer: now + dur * 1000,
         narratorCueKey: null,
+        narratorPayload: null,
         sfx: { type: "reveal", ts: now },
         updatedAt: now
       });
@@ -1723,6 +2113,7 @@
         phaseEndsAtServer: now + dur * 1000,
         votedPlayerIds: {},
         narratorCueKey: isRevote && nextRevoteCount > 0 ? "revote_start" : null,
+        narratorPayload: null,
         sfx: { type: "vote-reveal", ts: now },
         updatedAt: now
       };
@@ -1792,11 +2183,20 @@
 
       // إذا لم يحصل أحد على أغلبية (تخطي التصويت أو صفر أصوات) -> الانتقال مباشرة لنتيجة النهار بدون إقصاء
       if (accusedList.length === 0) {
+        const skipPayload = this.buildMafiaNarratorPayload("vote_tie", {
+          playerNames: [],
+          useSuspenseBeat: false
+        });
         await sync.updatePartyPublic({
           phase: "day_result",
           phaseDurationSec: 0,
           phaseEndsAtServer: null,
           defenseState: null,
+          narratorCharacter: "narrator",
+          narratorCueKey: null,
+          narratorCaption: skipPayload.fullText,
+          narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:r${revoteCount}:vote_skip`,
+          narratorPayload: skipPayload,
           revealBanner: {
             icon: "🕊️",
             title: "قررت المدينة تخطي الإقصاء اليوم",
@@ -1814,7 +2214,12 @@
       // الانتقال التلقائي إلى مرحلة الدفاع عن النفس (day_defense) بدلاً من الإقصاء الفوري
       const defenseDur = Math.max(15, Math.min(120, Number(pg.public.defenseSec) || 45));
       const isTie = accusedList.length > 1;
-      const accusedNames = accusedList.map((a) => a.name).join(" و ");
+      const accusedNamesArr = accusedList.map((a) => a.name);
+      const accusedNames = accusedNamesArr.join(" و ");
+      const defensePayload = this.buildMafiaNarratorPayload(isTie ? "vote_tie" : "defense", {
+        playerNames: accusedNamesArr,
+        useSuspenseBeat: false
+      });
       const defenseState = {
         accused: accusedList,
         primaryAccusedId: accusedList[0].id,
@@ -1831,8 +2236,9 @@
         defenseState,
         narratorCharacter: "narrator",
         narratorCueKey: "day_defense",
-        narratorCaption: "انتهى التصويت... حانت لحظة الدفاع عن النفس.",
+        narratorCaption: defensePayload.fullText || "انتهى التصويت... حانت لحظة الدفاع عن النفس.",
         narratorSpeechKey: `${pg.public.roundId}:n${nightNumber}:r${revoteCount}:day_defense`,
+        narratorPayload: defensePayload,
         revealBanner: {
           icon: "⚖️",
           title: isTie ? `تعادل في الاتهام: ${accusedNames}` : `الدفاع عن النفس: ${accusedNames}`,
@@ -1930,11 +2336,23 @@
         });
       }
 
+      const voteElimPayload = this.buildMafiaNarratorPayload("vote_eliminated", {
+        playerNames: [eliminatedInfo.name],
+        roleLabel: eliminatedInfo.roleLabel,
+        useSuspenseBeat: true
+      });
+      const voteElimNight = Number(pg.public.nightNumber) || 1;
+
       await sync.updatePartyPublic({
         phase: "day_result",
         phaseDurationSec: 0,
         phaseEndsAtServer: null,
         defenseState: null,
+        narratorCharacter: "narrator",
+        narratorCueKey: null,
+        narratorCaption: voteElimPayload.fullText,
+        narratorSpeechKey: `${pg.public.roundId}:n${voteElimNight}:vote_eliminated:${eliminatedInfo.id}`,
+        narratorPayload: voteElimPayload,
         alivePlayerIds: nextAlive,
         eliminatedPlayerIds: nextElim,
         revealBanner: {
@@ -1984,6 +2402,16 @@
         scores[rp.id] = won ? 300 : 50;
       });
 
+      const winnerEventType = winnerTeam === "mafia" ? "winner_mafia" : "winner_citizens";
+      const winningNames = revealedPlayers
+        .filter((rp) => (winnerTeam === "mafia" ? isMafiaTeamRole(rp.role) : !isMafiaTeamRole(rp.role)))
+        .map((rp) => rp.name)
+        .filter(Boolean);
+      const winnerPayload = this.buildMafiaNarratorPayload(winnerEventType, {
+        playerNames: winningNames,
+        useSuspenseBeat: true
+      });
+
       await sync.updatePartyPublic({
         phase: "summary",
         phaseDurationSec: 0,
@@ -1994,8 +2422,10 @@
         nightStepActionPhase: null,
         nightStepEndsAtServer: null,
         narratorCharacter: "narrator",
-        narratorCaption: `${bannerBase.title || "انتهت اللعبة!"} ${bannerBase.subtitle || ""}`.trim(),
+        narratorCueKey: null,
+        narratorCaption: winnerPayload.fullText || `${bannerBase.title || "انتهت اللعبة!"} ${bannerBase.subtitle || ""}`.trim(),
         narratorSpeechKey: `${(sync.getHostPartyBundle().public && sync.getHostPartyBundle().public.roundId) || "maf"}:summary:${now}`,
+        narratorPayload: winnerPayload,
         defenseState: null,
         silencedPlayerId: null,
         silencedPlayerName: null,
@@ -3471,5 +3901,15 @@
     }
   }
 
-  window.TaaleelahTvPartyGames = new TaaleelahTvPartyGamesController();
+  const partyGamesInstance = new TaaleelahTvPartyGamesController();
+  if (typeof window !== "undefined") {
+    window.TaaleelahTvPartyGames = partyGamesInstance;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      TaaleelahTvPartyGamesController,
+      MAFIA_STORY_TEMPLATES,
+      joinArabicNamesList
+    };
+  }
 })();

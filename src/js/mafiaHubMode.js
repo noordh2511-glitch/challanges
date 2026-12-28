@@ -114,6 +114,18 @@
       .replace(/'/g, "&#39;");
   }
 
+  function mhIcon(name, cls = "") {
+    if (
+      typeof window !== "undefined" &&
+      window.TaaleelahIcons &&
+      typeof window.TaaleelahIcons.getIcon === "function"
+    ) {
+      const svg = window.TaaleelahIcons.getIcon(name, cls);
+      if (svg) return svg;
+    }
+    return "";
+  }
+
   function formatClock(secs) {
     const s = Math.max(0, Math.floor(Number(secs) || 0));
     const m = Math.floor(s / 60);
@@ -198,6 +210,8 @@
       this.mafiaDefenseSec = 45;
       this.rulesGuideOpen = false;
       this.busyAction = false;
+      this._editingSpeechPlayer = "";
+      this._lastVoiceCount = -1;
 
       // الصوت والمؤقتات وحفظ التمرير والأرشيف
       this._lastRenderedPhase = null;
@@ -247,6 +261,8 @@
       });
 
       this.body.addEventListener("click", (e) => this._handleBodyClick(e));
+      this.body.addEventListener("change", (e) => this._handleBodyChange(e));
+      this.body.addEventListener("keydown", (e) => this._handleBodyKeydown(e));
     }
 
     isOpen() {
@@ -280,6 +296,17 @@
             if (wave && st) wave.classList.toggle("is-speaking", Boolean(st.speaking));
             const card = document.getElementById("mh-night-character-card");
             if (card && st) card.classList.toggle("is-narrator-speaking", Boolean(st.speaking));
+            // تحديث قائمة الأصوات العربية تلقائياً فور تحميلها من المتصفح في اللوبي
+            if (this._lastRenderedPhase === "lobby" && !this._editingSpeechPlayer) {
+              const voicesCount =
+                typeof window.TaaleelahTvAudio.getAvailableArabicVoices === "function"
+                  ? window.TaaleelahTvAudio.getAvailableArabicVoices().length
+                  : 0;
+              if (voicesCount !== this._lastVoiceCount) {
+                this._lastVoiceCount = voicesCount;
+                this._render();
+              }
+            }
           });
         }
       }
@@ -299,8 +326,13 @@
         } catch (_e) {}
         this._audioStateUnsub = null;
       }
-      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopNarrator === "function") {
-        window.TaaleelahTvAudio.stopNarrator({ clearQueue: true, reason: "mafia_hub_close" });
+      if (window.TaaleelahTvAudio) {
+        if (typeof window.TaaleelahTvAudio.stopNarrator === "function") {
+          window.TaaleelahTvAudio.stopNarrator({ clearQueue: true, reason: "mafia_hub_close" });
+        }
+        if (typeof window.TaaleelahTvAudio.setAmbienceMode === "function") {
+          window.TaaleelahTvAudio.setAmbienceMode("off");
+        }
       }
       if (window.TaaleelahTvPartyGames) {
         if (typeof window.TaaleelahTvPartyGames._clearNightStepTimer === "function") {
@@ -326,6 +358,7 @@
       this._lastSfxTs = 0;
       this._qrCacheUrl = "";
       this._qrCacheSvg = "";
+      this._editingSpeechPlayer = "";
 
       this.setCleanTvMode(false);
       this.isOpenFlag = false;
@@ -427,6 +460,9 @@
       const pub = roomData.partyGame && roomData.partyGame.public;
 
       if (pub && pub.gameType === "mafia") {
+        // مزامنة الأجواء الصوتية التفاعلية حسب المرحلة الحالية
+        this._syncMafiaAmbience(pub, meta);
+
         // مؤثرات المراحل
         if (pub.sfx && pub.sfx.type && Number(pub.sfx.ts) > this._lastSfxTs) {
           const isStale = this._lastSfxTs === 0 && Date.now() - Number(pub.sfx.ts) > 4000;
@@ -436,18 +472,25 @@
           }
         }
 
-        // تشغيل الراوي الصوتي الآلي MP3 (نفس منطق taaleelahTvView.js تماماً)
+        // تشغيل الراوي الهجين الذكي (الإعلانات الديناميكية بأسماء اللاعبين + ملفات MP3 الثابتة للمراحل)
         const cueKey = resolveMafiaNarratorCueKey(pub);
+        const hasPayload = Boolean(pub.narratorPayload && (pub.narratorPayload.fullText || pub.narratorPayload.leadIn));
         const speechKey =
           pub.narratorSpeechKey ||
           (cueKey
             ? `${pub.roundId}:${pub.phase}:${pub.nightNumber || 1}:${pub.nightStep || ""}:${pub.nightStepStage || ""}:${pub.revoteCount || 0}:${cueKey}`
-            : "");
-        if ((cueKey || pub.narratorCaption) && speechKey && speechKey !== this._lastNarratorKey) {
+            : hasPayload
+              ? `${pub.roundId}:${pub.phase}:${pub.nightNumber || 1}:${pub.narratorPayload.eventType || "ann"}`
+              : "");
+        if ((hasPayload || cueKey || pub.narratorCaption) && speechKey && speechKey !== this._lastNarratorKey) {
           this._lastNarratorKey = speechKey;
           if (!meta.tvMuted && !meta.narratorMuted && window.TaaleelahTvAudio) {
-            if (cueKey && typeof window.TaaleelahTvAudio.playNarratorCue === "function") {
+            if (hasPayload && typeof window.TaaleelahTvAudio.playMafiaAnnouncement === "function") {
+              window.TaaleelahTvAudio.playMafiaAnnouncement(pub.narratorPayload, { speechKey });
+            } else if (cueKey && typeof window.TaaleelahTvAudio.playNarratorCue === "function") {
               window.TaaleelahTvAudio.playNarratorCue(cueKey, pub.narratorCaption || "", { speechKey });
+            } else if (pub.narratorCaption && typeof window.TaaleelahTvAudio.playMafiaAnnouncement === "function") {
+              window.TaaleelahTvAudio.playMafiaAnnouncement(pub.narratorCaption, { speechKey });
             } else if (pub.narratorCaption && typeof window.TaaleelahTvAudio.speakNarrator === "function") {
               window.TaaleelahTvAudio.speakNarrator(pub.narratorCaption, { speechKey });
             }
@@ -458,15 +501,45 @@
         if (pub.phase === "summary" && pub.winnerTeam) {
           this._recordMafiaHallOfFameOnce(pub);
         }
-      } else if (this._lastNarratorKey) {
-        this._lastNarratorKey = "";
-        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopNarrator === "function") {
-          window.TaaleelahTvAudio.stopNarrator({ clearQueue: true, reason: "lobby" });
+      } else {
+        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setAmbienceMode === "function") {
+          window.TaaleelahTvAudio.setAmbienceMode("off");
+        }
+        if (this._lastNarratorKey) {
+          this._lastNarratorKey = "";
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.stopNarrator === "function") {
+            window.TaaleelahTvAudio.stopNarrator({ clearQueue: true, reason: "lobby" });
+          }
         }
       }
 
       this._syncCountdownLoop(pub);
       this._render();
+    }
+
+    _syncMafiaAmbience(pub, meta = {}) {
+      const audio = window.TaaleelahTvAudio;
+      if (!audio || typeof audio.setAmbienceMode !== "function") return;
+      if (!this.isOpenFlag || !pub || pub.gameType !== "mafia" || meta.tvMuted) {
+        audio.setAmbienceMode("off");
+        return;
+      }
+      const phase = pub.phase || "";
+      if (phase === "night") {
+        audio.setAmbienceMode("night");
+      } else if (phase === "day_defense") {
+        audio.setAmbienceMode("tension");
+      } else if (phase === "day_voting") {
+        const sync = window.TaaleelahTvRoomSync;
+        const now = sync && typeof sync.getServerNow === "function" ? sync.getServerNow() : Date.now();
+        const endsAt = Number(pub.phaseEndsAtServer) || 0;
+        const remSec = endsAt > 0 ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 99;
+        audio.setAmbienceMode(remSec > 0 && remSec <= 10 ? "tension" : "day");
+      } else if (phase === "day_reveal" || phase === "day_discussion" || phase === "day_result" || phase === "role_reveal") {
+        audio.setAmbienceMode("day");
+      } else {
+        audio.setAmbienceMode("off");
+      }
     }
 
     _playPartySfx(type) {
@@ -521,6 +594,18 @@
           if (el) {
             el.textContent = formatClock(rem);
             el.classList.toggle("danger", rem > 0 && rem <= 10);
+          }
+          if (
+            curPub.phase === "day_voting" &&
+            rem > 0 &&
+            rem <= 10 &&
+            window.TaaleelahTvAudio &&
+            typeof window.TaaleelahTvAudio.setAmbienceMode === "function"
+          ) {
+            const meta = (this.room && this.room.meta) || {};
+            if (!meta.tvMuted) {
+              window.TaaleelahTvAudio.setAmbienceMode("tension");
+            }
           }
         }
       }, 250);
@@ -810,6 +895,93 @@
             );
           }
           break;
+        case "set-narrator-persona": {
+          const val = btn.dataset.val;
+          if (val && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setNarratorPrefs === "function") {
+            window.TaaleelahTvAudio.setNarratorPrefs({ persona: val });
+            this._render();
+          }
+          break;
+        }
+        case "set-narrator-rate": {
+          const val = Number(btn.dataset.val);
+          if (Number.isFinite(val) && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setNarratorPrefs === "function") {
+            window.TaaleelahTvAudio.setNarratorPrefs({ rate: val });
+            this._render();
+          }
+          break;
+        }
+        case "toggle-narrator-ambience": {
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.getNarratorPrefs === "function") {
+            const cur = window.TaaleelahTvAudio.getNarratorPrefs();
+            window.TaaleelahTvAudio.setNarratorPrefs({ ambienceEnabled: !cur.ambienceEnabled });
+            this._render();
+          }
+          break;
+        }
+        case "test-player-names": {
+          const activeList = this._getActivePlayers().map((p) => p.name);
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.testPlayerNames === "function") {
+            window.TaaleelahTvAudio.testPlayerNames(activeList);
+            this._toast(
+              activeList.length > 0
+                ? "جاري نطق أسماء اللاعبين المتصلين للتجربة"
+                : "جاري تشغيل رسالة ترحيبية اختبارية للراوي",
+              "info"
+            );
+          }
+          break;
+        }
+        case "edit-player-speech": {
+          const pName = String(btn.dataset.playerName || "").trim();
+          this._editingSpeechPlayer = this._editingSpeechPlayer === pName ? "" : pName;
+          this._render();
+          if (this._editingSpeechPlayer) {
+            const inp = document.getElementById("mh-custom-speech-input");
+            if (inp) {
+              inp.focus();
+              inp.select();
+            }
+          }
+          break;
+        }
+        case "save-player-speech": {
+          const pName = String(btn.dataset.playerName || this._editingSpeechPlayer || "").trim();
+          const inp = document.getElementById("mh-custom-speech-input");
+          const spokenVal = inp ? String(inp.value || "").trim() : "";
+          if (pName && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setCustomPlayerName === "function") {
+            window.TaaleelahTvAudio.setCustomPlayerName(pName, spokenVal);
+            this._toast(
+              spokenVal ? `تم حفظ النطق البديل: ${spokenVal}` : "تمت إعادة النطق الافتراضي للاعب",
+              "success"
+            );
+          }
+          this._editingSpeechPlayer = "";
+          this._render();
+          break;
+        }
+        case "clear-player-speech": {
+          const pName = String(btn.dataset.playerName || this._editingSpeechPlayer || "").trim();
+          if (pName && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setCustomPlayerName === "function") {
+            window.TaaleelahTvAudio.setCustomPlayerName(pName, "");
+            this._toast("تم مسح النطق البديل واستعادة الافتراضي", "info");
+          }
+          this._editingSpeechPlayer = "";
+          this._render();
+          break;
+        }
+        case "cancel-player-speech":
+          this._editingSpeechPlayer = "";
+          this._render();
+          break;
+        case "replay-narrator":
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.replayLastNarrator === "function") {
+            window.TaaleelahTvAudio.replayLastNarrator(
+              pub && pub.narratorPayload ? pub.narratorPayload : null,
+              (pub && pub.narratorCaption) || ""
+            );
+          }
+          break;
         case "result-card":
           if (pub && window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.openMafiaResultCard === "function") {
             window.SeenJeemHostBridge.openMafiaResultCard(this._buildResultCardData(pub));
@@ -820,6 +992,31 @@
           break;
         default:
           break;
+      }
+    }
+
+    _handleBodyChange(e) {
+      const target = e.target;
+      if (!target) return;
+      if (target.id === "mh-narrator-voice-select") {
+        const uri = String(target.value || "").trim();
+        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setNarratorPrefs === "function") {
+          window.TaaleelahTvAudio.setNarratorPrefs({ voiceURI: uri });
+        }
+      }
+    }
+
+    _handleBodyKeydown(e) {
+      const target = e.target;
+      if (!target || target.id !== "mh-custom-speech-input") return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const saveBtn = this.body && this.body.querySelector('button[data-mh-act="save-player-speech"]');
+        if (saveBtn) saveBtn.click();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        this._editingSpeechPlayer = "";
+        this._render();
       }
     }
 
@@ -913,6 +1110,36 @@
       );
       const canStart = Boolean(this.roomCode && activePlayersCount >= 4 && !this.busyAction);
       const isNarratorMuted = Boolean(this.room && this.room.meta && this.room.meta.narratorMuted);
+      const audioEngine = window.TaaleelahTvAudio;
+      const narratorPrefs =
+        audioEngine && typeof audioEngine.getNarratorPrefs === "function"
+          ? audioEngine.getNarratorPrefs()
+          : { persona: "dramatic", rate: 1.0, ambienceEnabled: true, voiceURI: "", customNames: {} };
+      const customNamesMap = narratorPrefs.customNames || {};
+      const arabicVoices =
+        audioEngine && typeof audioEngine.getAvailableArabicVoices === "function"
+          ? audioEngine.getAvailableArabicVoices()
+          : [];
+      this._lastVoiceCount = arabicVoices.length;
+
+      const personaChoices = [
+        { id: "dramatic", label: "سينمائي", icon: "drama" },
+        { id: "witty", label: "شبابي ساخر", icon: "sparkles" },
+        { id: "turbo", label: "سريع", icon: "zap" }
+      ];
+      const rateChoices = [
+        { val: 0.85, label: "0.85×" },
+        { val: 1.0, label: "1.0×" },
+        { val: 1.2, label: "1.2×" }
+      ];
+      const getSavedCustomSpeech = (rawName) => {
+        const key = String(rawName || "").trim();
+        if (!key) return "";
+        if (customNamesMap[key]) return customNamesMap[key];
+        const low = key.toLowerCase();
+        const foundKey = Object.keys(customNamesMap).find((k) => String(k).trim().toLowerCase() === low);
+        return foundKey ? customNamesMap[foundKey] : "";
+      };
 
       return `
         <div class="mafia-stage mh-lobby-stage">
@@ -995,16 +1222,78 @@
                     ? `<div class="empty-inline-note">امسح رمز QR من جوالات اللاعبين أو ادخل عبر الرابط <code>?mode=tv-join&amp;room=${escapeHtml(this.roomCode)}</code> للانضمام فوراً...</div>`
                     : `<div class="mafia-lobby-list">
                         ${players
-                          .map(
-                            (p, idx) => `
-                          <div class="mafia-lobby-player">
-                            <span class="mafia-player-name">👤 ${escapeHtml(p.name)} <small class="mh-player-idx">#${idx + 1}</small>${p.title ? ` <span class="mh-player-title-pill">${escapeHtml(String(p.title).trim().slice(0, 26))}</span>` : ""}</span>
-                            <div class="mafia-player-tools">
-                              <button type="button" class="btn btn-danger-outline btn-xxs" data-mh-act="kick-player" data-pid="${escapeHtml(p.id)}" title="إخراج اللاعب">🚫 إخراج</button>
+                          .map((p, idx) => {
+                            const customSpoken = getSavedCustomSpeech(p.name);
+                            const isEditingThis = this._editingSpeechPlayer === p.name;
+                            const autoPreview =
+                              audioEngine && typeof audioEngine.normalizeNameForSpeech === "function"
+                                ? audioEngine.normalizeNameForSpeech(p.name, {})
+                                : p.name;
+                            return `
+                          <div class="mafia-lobby-player${isEditingThis ? " is-editing-speech" : ""}">
+                            <div class="mh-player-row-main">
+                              <span class="mafia-player-name">
+                                ${mhIcon("user", "mh-inline-ico")}
+                                <span>${escapeHtml(p.name)}</span>
+                                <small class="mh-player-idx">#${idx + 1}</small>
+                                ${p.title ? ` <span class="mh-player-title-pill">${escapeHtml(String(p.title).trim().slice(0, 26))}</span>` : ""}
+                                ${
+                                  customSpoken
+                                    ? `<span class="mh-custom-speech-badge" title="النطق الصوتي المحفوظ">${mhIcon("mic", "mh-inline-ico")}<span>${escapeHtml(customSpoken)}</span></span>`
+                                    : ""
+                                }
+                              </span>
+                              <div class="mafia-player-tools">
+                                <button
+                                  type="button"
+                                  class="mh-speech-edit-btn${customSpoken ? " has-custom" : ""}"
+                                  data-mh-act="edit-player-speech"
+                                  data-player-name="${escapeHtml(p.name)}"
+                                  aria-label="تعديل نطق اسم ${escapeHtml(p.name)}"
+                                  title="تعديل نطق الاسم صوتياً"
+                                >
+                                  ${mhIcon("pencil", "mh-inline-ico")}
+                                </button>
+                                <button type="button" class="btn btn-danger-outline btn-xxs mh-touch-btn" data-mh-act="kick-player" data-pid="${escapeHtml(p.id)}" title="إخراج اللاعب">${mhIcon("ban", "mh-inline-ico")}<span>إخراج</span></button>
+                              </div>
                             </div>
+                            ${
+                              isEditingThis
+                                ? `
+                              <div class="mh-speech-editor-row">
+                                <label class="mh-speech-editor-label" for="mh-custom-speech-input">
+                                  ${mhIcon("mic", "mh-inline-ico")}
+                                  <span>النطق البديل (مثلاً: عبود)</span>
+                                </label>
+                                <div class="mh-speech-editor-controls">
+                                  <input
+                                    type="text"
+                                    id="mh-custom-speech-input"
+                                    class="mh-speech-input"
+                                    maxlength="40"
+                                    value="${escapeHtml(customSpoken)}"
+                                    placeholder="${escapeHtml(autoPreview || p.name)}"
+                                    autocomplete="off"
+                                  />
+                                  <button type="button" class="mh-editor-btn is-save" data-mh-act="save-player-speech" data-player-name="${escapeHtml(p.name)}" title="حفظ النطق">
+                                    ${mhIcon("check", "mh-inline-ico")}<span>حفظ</span>
+                                  </button>
+                                  ${
+                                    customSpoken
+                                      ? `<button type="button" class="mh-editor-btn is-clear" data-mh-act="clear-player-speech" data-player-name="${escapeHtml(p.name)}" title="مسح النطق المخصص">${mhIcon("rotate-ccw", "mh-inline-ico")}</button>`
+                                      : ""
+                                  }
+                                  <button type="button" class="mh-editor-btn is-cancel" data-mh-act="cancel-player-speech" title="إلغاء">
+                                    ${mhIcon("x", "mh-inline-ico")}
+                                  </button>
+                                </div>
+                              </div>
+                            `
+                                : ""
+                            }
                           </div>
-                        `
-                          )
+                        `;
+                          })
                           .join("")}
                       </div>`
                 }
@@ -1057,6 +1346,104 @@
                   ? `⚠️ تحتاج «المافيا» إلى 4 لاعبين متصلين على الأقل (الحالي: ${activePlayersCount}) — قاعدة الجولة الأولى: بدون إقصاء ليلي للتعارف.`
                   : `✅ التوزيع: ${displayRegMafia > 0 ? `${displayRegMafia} مافيا • ` : ""}${silencerOn ? "1 🤐 مُسكّت • " : ""}${this.mafiaDoctorEnabled ? "1 🩺 طبيب • " : ""}${this.mafiaDetectiveEnabled ? "1 🔍 محقق • " : ""}${citizensEst} 🏘️ مواطن (الجولة الأولى بدون إقصاء)`
               }
+            </div>
+          </section>
+
+          <!-- 3) لوحة إعدادات الراوي الذكي (Editorial Dark Studio — أيقونات SVG موحدة) -->
+          <section class="bank-section mh-narrator-studio-section" aria-label="إعدادات الراوي الذكي">
+            <div class="bank-section-header mh-narrator-studio-head">
+              <h3 class="bank-section-title mh-narrator-studio-title">
+                ${mhIcon("mic", "mh-section-ico")}
+                <span>إعدادات الراوي الذكي</span>
+              </h3>
+              <span class="mh-narrator-status-pill${narratorPrefs.ambienceEnabled ? " is-active" : ""}">
+                ${mhIcon("audio-lines", "mh-inline-ico")}
+                <span>${narratorPrefs.persona === "witty" ? "شبابي ساخر" : narratorPrefs.persona === "turbo" ? "سريع" : "سينمائي"}</span>
+              </span>
+            </div>
+
+            <div class="mh-narrator-grid">
+              <div class="mh-narrator-field">
+                <span class="mh-narrator-label">${mhIcon("drama", "mh-inline-ico")}<span>شخصية الراوي</span></span>
+                <div class="mh-seg-group" role="group" aria-label="شخصية الراوي">
+                  ${personaChoices
+                    .map(
+                      (pc) => `
+                    <button
+                      type="button"
+                      class="mh-seg-btn${narratorPrefs.persona === pc.id ? " is-active" : ""}"
+                      data-mh-act="set-narrator-persona"
+                      data-val="${pc.id}"
+                      aria-pressed="${String(narratorPrefs.persona === pc.id)}"
+                    >
+                      ${mhIcon(pc.icon, "mh-inline-ico")}
+                      <span>${pc.label}</span>
+                    </button>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="mh-narrator-field">
+                <span class="mh-narrator-label">${mhIcon("timer", "mh-inline-ico")}<span>سرعة الصوت</span></span>
+                <div class="mh-seg-group" role="group" aria-label="سرعة صوت الراوي">
+                  ${rateChoices
+                    .map(
+                      (rc) => `
+                    <button
+                      type="button"
+                      class="mh-seg-btn${Number(narratorPrefs.rate) === rc.val ? " is-active" : ""}"
+                      data-mh-act="set-narrator-rate"
+                      data-val="${rc.val}"
+                      aria-pressed="${String(Number(narratorPrefs.rate) === rc.val)}"
+                    >
+                      <span dir="ltr">${rc.label}</span>
+                    </button>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="mh-narrator-field">
+                <span class="mh-narrator-label">${mhIcon("music", "mh-inline-ico")}<span>الأجواء الصوتية</span></span>
+                <button
+                  type="button"
+                  id="mh-toggle-ambience"
+                  class="mh-ambience-toggle-btn${narratorPrefs.ambienceEnabled ? " is-on" : ""}"
+                  data-mh-act="toggle-narrator-ambience"
+                  aria-pressed="${String(Boolean(narratorPrefs.ambienceEnabled))}"
+                >
+                  ${mhIcon(narratorPrefs.ambienceEnabled ? "volume-2" : "volume-x", "mh-inline-ico")}
+                  <span>${narratorPrefs.ambienceEnabled ? "مفعّلة" : "مطفأة"}</span>
+                </button>
+              </div>
+
+              <div class="mh-narrator-field mh-narrator-voice-field">
+                <label class="mh-narrator-label" for="mh-narrator-voice-select">${mhIcon("sliders", "mh-inline-ico")}<span>الصوت العربي</span></label>
+                <select id="mh-narrator-voice-select" class="mh-narrator-select" aria-label="اختيار الصوت العربي للراوي">
+                  <option value="">تلقائي (أفضل صوت عربي متوفر)</option>
+                  ${arabicVoices
+                    .map(
+                      (v) =>
+                        `<option value="${escapeHtml(v.voiceURI || v.name)}"${narratorPrefs.voiceURI === (v.voiceURI || v.name) ? " selected" : ""}>${escapeHtml(v.name)} (${escapeHtml(v.lang || "ar")})</option>`
+                    )
+                    .join("")}
+                </select>
+                ${
+                  arabicVoices.length === 0
+                    ? `<p class="mh-narrator-voice-note">${mhIcon("info", "mh-inline-ico")}<span>لم يتم رصد صوت عربي محلي في هذا المتصفح؛ سيعمل النطق بالصوت الافتراضي ومقاطع الاستوديو الجاهزة.</span></p>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            <div class="mh-narrator-actions-row">
+              <button type="button" id="mh-btn-test-player-names" class="mh-narrator-test-names-btn" data-mh-act="test-player-names">
+                ${mhIcon("volume-2", "mh-inline-ico")}
+                <span>اختبار نطق الأسماء${activePlayersCount > 0 ? ` (${activePlayersCount})` : ""}</span>
+              </button>
             </div>
           </section>
 
@@ -1171,6 +1558,10 @@
                   <div id="mh-narrator-wave" class="mh-narrator-wave${isSpeaking ? " is-speaking" : ""}" aria-label="صوت الراوي">
                     <span></span><span></span><span></span><span></span><span></span>
                   </div>
+                  <button type="button" class="mh-replay-narrator-btn" data-mh-act="replay-narrator" title="إعادة نطق آخر إعلان للراوي">
+                    ${mhIcon("repeat", "mh-inline-ico")}
+                    <span>إعادة آخر إعلان</span>
+                  </button>
                 </div>
                 <h2 class="mafia-big-title">${escapeHtml(pub.narratorCaption || "حلّ الليل على المدينة... الجميع يغلق عينيه.")}</h2>
                 <p class="mafia-big-sub">
@@ -1402,11 +1793,16 @@
           <div class="mh-room-strip">
             <span>📡 غرفة: <strong>${escapeHtml(this.roomCode)}</strong></span>
             <div class="mh-room-strip-actions">
-              <button type="button" class="btn btn-ghost btn-xxs" data-mh-act="toggle-narrator-mute">
-                ${isNarratorMuted ? "🔇 الراوي مكتوم" : "🎙️ الراوي مفعّل"}
+              <button type="button" class="mh-replay-narrator-btn" data-mh-act="replay-narrator" title="إعادة نطق آخر إعلان للراوي">
+                ${mhIcon("repeat", "mh-inline-ico")}
+                <span>إعادة آخر إعلان</span>
               </button>
-              <button type="button" class="btn btn-gold-outline btn-xxs" data-mh-act="open-tv-room">📺 فتح على TV</button>
-              <button type="button" class="btn btn-ghost btn-xxs" data-mh-act="back-to-lobby">🏠 اللوبي</button>
+              <button type="button" class="btn btn-ghost btn-xxs mh-touch-btn" data-mh-act="toggle-narrator-mute">
+                ${mhIcon(isNarratorMuted ? "mic-off" : "mic", "mh-inline-ico")}
+                <span>${isNarratorMuted ? "الراوي مكتوم" : "الراوي مفعّل"}</span>
+              </button>
+              <button type="button" class="btn btn-gold-outline btn-xxs mh-touch-btn" data-mh-act="open-tv-room">${mhIcon("tv", "mh-inline-ico")}<span>فتح على TV</span></button>
+              <button type="button" class="btn btn-ghost btn-xxs mh-touch-btn" data-mh-act="back-to-lobby">${mhIcon("home", "mh-inline-ico")}<span>اللوبي</span></button>
             </div>
           </div>
           ${stageHtml}

@@ -10,6 +10,122 @@
   "use strict";
 
   const NARRATOR_AUDIO_BASE = "/assets/audio/mafia-narrator";
+  const NARRATOR_PREFS_KEY = "taaleelah_mafia_narrator_prefs_v1";
+  const VALID_PERSONAS = new Set(["dramatic", "witty", "turbo"]);
+  const VALID_RATES = [0.85, 1.0, 1.2];
+
+  const ARABIZI_DIGIT_MAP = Object.freeze({
+    "3": "ع",
+    "7": "ح",
+    "5": "خ",
+    "2": "أ",
+    "9": "ص",
+    "6": "ط",
+    "8": "غ"
+  });
+
+  function isReducedMotionPreferred() {
+    try {
+      return (
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function sanitizeRate(rawRate) {
+    const n = Number(rawRate);
+    if (!Number.isFinite(n)) return 1.0;
+    let best = 1.0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < VALID_RATES.length; i++) {
+      const diff = Math.abs(VALID_RATES[i] - n);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = VALID_RATES[i];
+      }
+    }
+    return best;
+  }
+
+  function sanitizePersona(rawPersona) {
+    const clean = String(rawPersona || "").trim().toLowerCase();
+    return VALID_PERSONAS.has(clean) ? clean : "dramatic";
+  }
+
+  /**
+   * تطبيع وتنظيف اسم اللاعب قبل النطق عبر Web Speech API:
+   * - يتحقق أولاً من خريطة النطق المخصص (customMap).
+   * - يزيل الإيموجيز والرموز الزخرفية والأرقام الزائدة.
+   * - يحوّل أرقام العربيزي المدمجة في الأسماء اللاتينية (3→ع، 7→ح، 5→خ، 2→أ، 9→ص، 6→ط، 8→غ).
+   */
+  function normalizeNameForSpeech(rawName, customMap) {
+    const original = String(rawName || "").trim();
+    if (!original) return "اللاعب";
+
+    if (customMap && typeof customMap === "object") {
+      const lowerKey = original.toLowerCase();
+      const customVal =
+        customMap[original] ||
+        customMap[lowerKey] ||
+        (() => {
+          const keys = Object.keys(customMap);
+          for (let i = 0; i < keys.length; i++) {
+            if (String(keys[i] || "").trim().toLowerCase() === lowerKey) {
+              return customMap[keys[i]];
+            }
+          }
+          return "";
+        })();
+      if (typeof customVal === "string" && customVal.trim()) {
+        return customVal.trim().replace(/\s+/g, " ");
+      }
+    }
+
+    // 1) إزالة الإيموجيز والرموز المصوّرة ومحددات الاختلاف ورموز الربط والكشيدة
+    let cleaned = original
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\u0640]/g, "")
+      .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ")
+      .replace(/[\u2600-\u27BF\u2300-\u23FF\u2B00-\u2BFF]/g, " ");
+
+    // 2) تحويل الفواصل والرموز الزخرفية إلى مسافات
+    cleaned = cleaned.replace(/[_\-.,;:!?/\\|()[\]{}<>@#$%^&*+=~`"«»""''،؛؟★☆♡♥✦✧•·…]+/g, " ");
+
+    // 3) معالجة كل كلمة على حدة (تحويل العربيزي في الكلمات اللاتينية وإزالة الأرقام الزائدة)
+    const tokens = cleaned
+      .split(/\s+/)
+      .map((tok) => {
+        if (!tok) return "";
+        // تجاهل الكلمات المكوّنة من أرقام فقط (مثل 2025 أو 99)
+        if (/^[0-9\u0660-\u0669\u06F0-\u06F9]+$/.test(tok)) return "";
+
+        const hasLatin = /[a-zA-Z]/.test(tok);
+        const hasArabic = /[\u0600-\u06FF]/.test(tok);
+
+        if (hasLatin) {
+          // إزالة لاحقة أرقام زائدة في نهاية الاسم (رقمان فأكثر مثل ahmed99 أو 3bood2025)
+          let t = tok.replace(/[0-9]{2,}$/, "");
+          // تحويل أرقام العربيزي المدمجة في الكلمات اللاتينية
+          t = t.replace(/[2356789]/g, (d) => ARABIZI_DIGIT_MAP[d] || "");
+          // إزالة أي أرقام متبقية غير مستخدمة في العربيزي (0, 1, 4)
+          t = t.replace(/[0-9\u0660-\u0669\u06F0-\u06F9]+/g, "");
+          return t.trim();
+        }
+
+        if (hasArabic) {
+          return tok.replace(/[0-9\u0660-\u0669\u06F0-\u06F9]+/g, "").trim();
+        }
+
+        return tok.replace(/[^\u0600-\u06FFa-zA-Z]/g, "").trim();
+      })
+      .filter(Boolean);
+
+    const joined = tokens.join(" ").replace(/\s+/g, " ").trim();
+    return joined || "اللاعب";
+  }
 
   const NARRATOR_MANIFEST = {
     test_voice: {
@@ -159,8 +275,186 @@
       this._listeners = new Set();
       this._volume = 0.82;
       this._gestureBound = false;
+
+      // إعدادات الراوي الذكي (الشخصية + السرعة + الأجواء + الصوت العربي + النطق المخصص للأسماء)
+      this._narratorPrefs = this._loadNarratorPrefs();
+      this._announcementSeqId = 0;
+      this._announcementTimers = [];
+      this._lastAnnouncement = null;
+
+      // الأجواء الصوتية التفاعلية عبر Web Audio API + خفض تلقائي عند الكلام (Audio Ducking)
+      this._ambienceMode = "off";
+      this._desiredAmbienceMode = "off";
+      this._ambienceGain = null;
+      this._ambienceNodes = [];
+      this._ambienceBaseGain = 0;
+      this._ambienceDucked = false;
+      this._ambiencePagehideBound = false;
+
       this._bindAutoUnlockGesture();
       this._bindSpeechVoices();
+    }
+
+    _loadNarratorPrefs() {
+      const defaults = {
+        persona: "dramatic",
+        rate: 1.0,
+        ambienceEnabled: true,
+        voiceURI: "",
+        customNames: {}
+      };
+      try {
+        if (typeof window === "undefined" || !window.localStorage) return defaults;
+        const raw = window.localStorage.getItem(NARRATOR_PREFS_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return defaults;
+        const cleanMap = {};
+        if (parsed.customNames && typeof parsed.customNames === "object") {
+          Object.keys(parsed.customNames).forEach((k) => {
+            const key = String(k || "").trim();
+            const val = String(parsed.customNames[k] || "").trim().slice(0, 40);
+            if (key && val) cleanMap[key] = val;
+          });
+        }
+        return {
+          persona: sanitizePersona(parsed.persona),
+          rate: sanitizeRate(parsed.rate),
+          ambienceEnabled: parsed.ambienceEnabled !== false,
+          voiceURI: typeof parsed.voiceURI === "string" ? parsed.voiceURI.trim() : "",
+          customNames: cleanMap
+        };
+      } catch (_e) {
+        return defaults;
+      }
+    }
+
+    _saveNarratorPrefs() {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem(NARRATOR_PREFS_KEY, JSON.stringify(this._narratorPrefs));
+        }
+      } catch (_e) {}
+    }
+
+    getNarratorPrefs() {
+      return {
+        persona: this._narratorPrefs.persona,
+        rate: this._narratorPrefs.rate,
+        ambienceEnabled: this._narratorPrefs.ambienceEnabled,
+        voiceURI: this._narratorPrefs.voiceURI,
+        customNames: Object.assign({}, this._narratorPrefs.customNames)
+      };
+    }
+
+    setNarratorPrefs(patch = {}) {
+      if (!patch || typeof patch !== "object") return this.getNarratorPrefs();
+      if ("persona" in patch) {
+        this._narratorPrefs.persona = sanitizePersona(patch.persona);
+      }
+      if ("rate" in patch) {
+        this._narratorPrefs.rate = sanitizeRate(patch.rate);
+      }
+      if ("ambienceEnabled" in patch) {
+        this._narratorPrefs.ambienceEnabled = Boolean(patch.ambienceEnabled);
+        if (!this._narratorPrefs.ambienceEnabled) {
+          this._stopAmbienceNodes(true);
+        } else if (this._desiredAmbienceMode && this._desiredAmbienceMode !== "off" && !this._muted) {
+          this.setAmbienceMode(this._desiredAmbienceMode);
+        }
+      }
+      if ("voiceURI" in patch) {
+        this._narratorPrefs.voiceURI = typeof patch.voiceURI === "string" ? patch.voiceURI.trim() : "";
+        this._preferredArabicVoice = this._resolveActiveArabicVoice();
+      }
+      if ("customNames" in patch && patch.customNames && typeof patch.customNames === "object") {
+        const cleanMap = {};
+        Object.keys(patch.customNames).forEach((k) => {
+          const key = String(k || "").trim();
+          const val = String(patch.customNames[k] || "").trim().slice(0, 40);
+          if (key && val) cleanMap[key] = val;
+        });
+        this._narratorPrefs.customNames = cleanMap;
+      }
+      this._saveNarratorPrefs();
+      this._notify();
+      return this.getNarratorPrefs();
+    }
+
+    getCustomNameMap() {
+      return Object.assign({}, this._narratorPrefs.customNames);
+    }
+
+    setCustomPlayerName(rawName, spokenName) {
+      const key = String(rawName || "").trim();
+      if (!key) return this.getCustomNameMap();
+      const val = String(spokenName || "").trim().slice(0, 40);
+      const next = Object.assign({}, this._narratorPrefs.customNames);
+      // إزالة أي مفتاح قديم مطابق بدون حساسية لحالة الأحرف
+      Object.keys(next).forEach((k) => {
+        if (k.toLowerCase() === key.toLowerCase()) delete next[k];
+      });
+      if (val) {
+        next[key] = val;
+      }
+      this._narratorPrefs.customNames = next;
+      this._saveNarratorPrefs();
+      this._notify();
+      return this.getCustomNameMap();
+    }
+
+    normalizeNameForSpeech(rawName, customMap) {
+      return normalizeNameForSpeech(rawName, customMap !== undefined ? customMap : this._narratorPrefs.customNames);
+    }
+
+    getAvailableArabicVoices() {
+      try {
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (!Array.isArray(voices) || voices.length === 0) return [];
+        const arVoices = voices.filter((v) => {
+          const lang = String((v && v.lang) || "").toLowerCase();
+          const name = String((v && v.name) || "").toLowerCase();
+          return lang.startsWith("ar") || name.includes("arabic") || name.includes("عرب");
+        });
+        const scoreVoice = (v) => {
+          const lang = String(v.lang || "").toLowerCase();
+          const name = String(v.name || "").toLowerCase();
+          let score = 10;
+          if (lang.startsWith("ar-sa")) score += 50;
+          else if (lang.startsWith("ar-jo")) score += 44;
+          else if (lang.startsWith("ar-ae") || lang.startsWith("ar-kw") || lang.startsWith("ar-qa")) score += 38;
+          else if (lang.startsWith("ar-eg")) score += 30;
+          else if (lang.startsWith("ar")) score += 20;
+          if (
+            name.includes("natural") ||
+            name.includes("neural") ||
+            name.includes("google") ||
+            name.includes("hamed") ||
+            name.includes("zariyah") ||
+            name.includes("majed") ||
+            name.includes("maged")
+          ) {
+            score += 18;
+          }
+          if (v.localService) score += 5;
+          return score;
+        };
+        return arVoices.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    _resolveActiveArabicVoice() {
+      const voices = this.getAvailableArabicVoices();
+      if (voices.length === 0) return null;
+      const wantedUri = this._narratorPrefs && this._narratorPrefs.voiceURI;
+      if (wantedUri) {
+        const matched = voices.find((v) => v && (v.voiceURI === wantedUri || v.name === wantedUri));
+        if (matched) return matched;
+      }
+      return voices[0] || null;
     }
 
     getNarratorManifest() {
@@ -262,8 +556,9 @@
     _bindSpeechVoices() {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       const refresh = () => {
-        const found = this._findBestArabicVoice();
+        const found = this._resolveActiveArabicVoice();
         if (found) this._preferredArabicVoice = found;
+        this._notify();
       };
       refresh();
       // إعادة محاولة سريعة لـ getVoices() لأن Chrome/Edge تحمّل الأصوات بشكل غير متزامن
@@ -287,38 +582,7 @@
     }
 
     _findBestArabicVoice() {
-      try {
-        if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        if (!Array.isArray(voices) || voices.length === 0) return null;
-        const arVoices = voices.filter((v) => {
-          const lang = String((v && v.lang) || "").toLowerCase();
-          const name = String((v && v.name) || "").toLowerCase();
-          return lang.startsWith("ar") || name.includes("arabic") || name.includes("عرب");
-        });
-        if (arVoices.length === 0) return null;
-
-        const scoreVoice = (v) => {
-          const lang = String(v.lang || "").toLowerCase();
-          const name = String(v.name || "").toLowerCase();
-          let score = 10;
-          if (lang.startsWith("ar-sa")) score += 50;
-          else if (lang.startsWith("ar-jo")) score += 44;
-          else if (lang.startsWith("ar-ae") || lang.startsWith("ar-kw") || lang.startsWith("ar-qa")) score += 38;
-          else if (lang.startsWith("ar-eg")) score += 30;
-          else if (lang.startsWith("ar")) score += 20;
-          if (name.includes("natural") || name.includes("neural") || name.includes("google") || name.includes("hamed") || name.includes("zariyah") || name.includes("majed") || name.includes("maged")) {
-            score += 18;
-          }
-          if (v.localService) score += 5;
-          return score;
-        };
-
-        arVoices.sort((a, b) => scoreVoice(b) - scoreVoice(a));
-        return arVoices[0] || null;
-      } catch (_e) {
-        return null;
-      }
+      return this._resolveActiveArabicVoice();
     }
 
     _notify() {
@@ -344,6 +608,12 @@
         muted: this._muted,
         narratorMuted: this._narratorMuted,
         speaking: this._speaking,
+        ambienceMode: this._ambienceMode,
+        ambienceEnabled: this._narratorPrefs.ambienceEnabled,
+        persona: this._narratorPrefs.persona,
+        rate: this._narratorPrefs.rate,
+        voiceURI: this._narratorPrefs.voiceURI,
+        hasLastAnnouncement: Boolean(this._lastAnnouncement),
         effectiveOn: this._unlocked && !this._muted,
         narratorEffectiveOn: !this._muted && !this._narratorMuted
       };
@@ -410,6 +680,9 @@
           const wasUnlocked = this._unlocked;
           this._unlocked = ctx.state === "running";
           this._syncGain();
+          if (this._unlocked && this._desiredAmbienceMode !== "off" && this._ambienceMode === "off" && this._narratorPrefs.ambienceEnabled && !this._muted) {
+            this.setAmbienceMode(this._desiredAmbienceMode);
+          }
           if (this._unlocked !== wasUnlocked) {
             this._notify();
           }
@@ -431,6 +704,10 @@
       }
     }
 
+    unlockAudio(opts = { silent: true }) {
+      return this.unlock(opts);
+    }
+
     setMuted(muted) {
       const next = Boolean(muted);
       if (this._muted === next) return;
@@ -438,11 +715,17 @@
       if (this._muted) {
         this.stopNarrator();
         this.stopFeudAnnouncer();
+        this._stopAmbienceNodes(true);
         if (this._feudBgmAudio && !this._feudBgmAudio.paused) {
           try { this._feudBgmAudio.pause(); } catch (_e) {}
         }
-      } else if (this._feudBgmWantPlaying && !this._feudBgmMuted) {
-        this.startFeudBgm();
+      } else {
+        if (this._feudBgmWantPlaying && !this._feudBgmMuted) {
+          this.startFeudBgm();
+        }
+        if (this._desiredAmbienceMode && this._desiredAmbienceMode !== "off" && this._narratorPrefs.ambienceEnabled) {
+          this.setAmbienceMode(this._desiredAmbienceMode);
+        }
       }
       this._syncGain();
       this._notify();
@@ -462,10 +745,20 @@
       const next = Boolean(active);
       if (this._speaking === next) return;
       this._speaking = next;
+      this._applyAmbienceDucking(next);
       this._notify();
     }
 
+    _clearAnnouncementTimers() {
+      this._announcementSeqId += 1;
+      if (Array.isArray(this._announcementTimers)) {
+        this._announcementTimers.forEach((id) => clearTimeout(id));
+      }
+      this._announcementTimers = [];
+    }
+
     stopNarrator({ clearQueue = true, reason = "explicit" } = {}) {
+      this._clearAnnouncementTimers();
       if (this._speakDelayTimer) {
         clearTimeout(this._speakDelayTimer);
         this._speakDelayTimer = null;
@@ -570,7 +863,17 @@
         return false;
       }
 
+      if (cleanKey !== "test_voice") {
+        this._lastAnnouncement = {
+          kind: "cue",
+          cueKey: cleanKey,
+          fallbackText: text,
+          speechKey: speechKey || sig
+        };
+      }
+
       const item = {
+        kind: "cue",
         cueKey: cleanKey,
         speechKey: speechKey || sig,
         sig,
@@ -644,6 +947,10 @@
         this._currentNarratorItem = null;
         this._setSpeaking(false);
         return false;
+      }
+
+      if (item.kind === "announcement") {
+        return this._startAnnouncementQueueItem(item);
       }
 
       if (this._narratorCueWatchdog) {
@@ -775,13 +1082,635 @@
     }
 
     /**
+     * استبدال أسماء اللاعبين الخام داخل نص الإعلان بنسختها المطبّعة أو النطق المخصص المحفوظ
+     */
+    _applyNameNormalizationToText(text, rawNames) {
+      let out = String(text || "").trim();
+      if (!out) return "";
+      const list = Array.isArray(rawNames) ? rawNames : [];
+      const seen = new Set();
+      list.forEach((raw) => {
+        const cleanRaw = String(raw || "").trim();
+        if (!cleanRaw || seen.has(cleanRaw)) return;
+        seen.add(cleanRaw);
+        const spoken = this.normalizeNameForSpeech(cleanRaw);
+        if (spoken && spoken !== cleanRaw) {
+          out = out.split(cleanRaw).join(spoken);
+        }
+      });
+      return out.replace(/\s+/g, " ").trim();
+    }
+
+    /**
+     * تشغيل إعلان مافيا ديناميكي بأسماء اللاعبين عبر Web Speech API العربي مع:
+     * - طابور غير قاطع ومنع تكرار عبر speechKey
+     * - تطبيع أسماء اللاعبين وتطبيق النطق المخصص المحفوظ
+     * - وقفة درامية (Suspense Beat) مع نبض قلب مولّد بـ Web Audio في الأحداث الحاسمة
+     */
+    playMafiaAnnouncement(payload, options = {}) {
+      const opts = options && typeof options === "object" ? options : {};
+      const normalizedPayload =
+        typeof payload === "string"
+          ? {
+              eventType: "custom",
+              playerNames: [],
+              roleLabel: "",
+              leadIn: "",
+              nameSegment: "",
+              revealSegment: "",
+              fullText: payload.trim(),
+              useSuspenseBeat: false
+            }
+          : payload && typeof payload === "object"
+            ? payload
+            : null;
+
+      if (!normalizedPayload) return false;
+
+      const rawNames = Array.isArray(normalizedPayload.playerNames) ? normalizedPayload.playerNames : [];
+      const leadIn = this._applyNameNormalizationToText(normalizedPayload.leadIn || "", rawNames);
+      const nameSegment = this._applyNameNormalizationToText(normalizedPayload.nameSegment || "", rawNames);
+      const revealSegment = this._applyNameNormalizationToText(normalizedPayload.revealSegment || "", rawNames);
+      const fullText =
+        this._applyNameNormalizationToText(normalizedPayload.fullText || "", rawNames) ||
+        [leadIn, nameSegment, revealSegment].filter(Boolean).join("... ").trim();
+
+      if (!fullText) return false;
+
+      const speechKey = String(opts.speechKey || normalizedPayload.speechKey || `${normalizedPayload.eventType || "ann"}:${fullText}`).trim();
+      const force = Boolean(opts.force);
+      const immediate = Boolean(opts.immediate);
+      const sig = `ann|${speechKey}`;
+
+      if (!force && sig === this._lastEnqueuedCueSig) {
+        return false;
+      }
+      this._lastEnqueuedCueSig = sig;
+
+      if (!opts.skipSaveLast) {
+        this._lastAnnouncement = {
+          kind: "announcement",
+          payload: Object.assign({}, normalizedPayload),
+          speechKey
+        };
+      }
+
+      if (this._muted || this._narratorMuted) {
+        return false;
+      }
+
+      const item = {
+        kind: "announcement",
+        cueKey: `ann:${normalizedPayload.eventType || "mafia"}`,
+        speechKey,
+        sig,
+        payload: {
+          eventType: normalizedPayload.eventType || "custom",
+          persona: normalizedPayload.persona || this._narratorPrefs.persona,
+          playerNames: rawNames.slice(),
+          roleLabel: normalizedPayload.roleLabel || "",
+          leadIn,
+          nameSegment,
+          revealSegment,
+          fullText,
+          useSuspenseBeat: Boolean(normalizedPayload.useSuspenseBeat)
+        },
+        immediate
+      };
+
+      if (immediate) {
+        this.stopNarrator({ clearQueue: true, reason: "interrupt" });
+        return this._startAnnouncementQueueItem(item);
+      }
+
+      if (this._narratorPlaying && this._currentNarratorItem && this._currentNarratorItem.sig === sig && !force) {
+        return false;
+      }
+      if (this._narratorQueue.some((q) => q.sig === sig)) {
+        return false;
+      }
+
+      if (this._narratorPlaying) {
+        if (this._narratorQueue.length >= 2) {
+          this._narratorQueue[this._narratorQueue.length - 1] = item;
+        } else {
+          this._narratorQueue.push(item);
+        }
+        return true;
+      }
+
+      return this._startAnnouncementQueueItem(item);
+    }
+
+    _startAnnouncementQueueItem(item) {
+      if (!item || !item.payload || this._muted || this._narratorMuted) {
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        this._setSpeaking(false);
+        return false;
+      }
+
+      this._clearAnnouncementTimers();
+      const seqId = this._announcementSeqId;
+      const p = item.payload;
+      const persona = sanitizePersona(p.persona || this._narratorPrefs.persona);
+      const reducedSuspense = persona === "turbo" || isReducedMotionPreferred();
+      const hasSegmentedSuspense = Boolean(p.useSuspenseBeat && p.leadIn && p.nameSegment);
+
+      this._narratorPlaying = true;
+      this._currentNarratorItem = item;
+      this._narratorStats.playedCount += 1;
+      const startedAt = Date.now();
+      this._setSpeaking(true);
+
+      const finishAnnouncement = (completed = true) => {
+        if (seqId !== this._announcementSeqId) return;
+        this._narratorPlaying = false;
+        this._currentNarratorItem = null;
+        if (completed) this._narratorStats.completedCount += 1;
+        this._narratorStats.history.push({
+          cueKey: item.cueKey,
+          completed,
+          usedFallback: false,
+          elapsedMs: Date.now() - startedAt
+        });
+        if (this._narratorStats.history.length > 40) this._narratorStats.history.shift();
+        this._drainNarratorQueue();
+      };
+
+      const scheduleStep = (delayMs, fn) => {
+        const tid = setTimeout(() => {
+          const idx = this._announcementTimers.indexOf(tid);
+          if (idx >= 0) this._announcementTimers.splice(idx, 1);
+          if (seqId !== this._announcementSeqId || this._muted || this._narratorMuted) return;
+          fn();
+        }, Math.max(0, Number(delayMs) || 0));
+        this._announcementTimers.push(tid);
+      };
+
+      const baseRate = this._getEffectiveSpeechRate(persona);
+      const basePitch = this._getEffectiveSpeechPitch(persona);
+
+      if (!hasSegmentedSuspense) {
+        const started = this.speakNarrator(p.fullText, {
+          speechKey: `${item.speechKey}:full`,
+          force: true,
+          immediate: Boolean(item.immediate),
+          rate: baseRate,
+          pitch: basePitch,
+          keepSpeakingOnEnd: false,
+          onComplete: () => finishAnnouncement(true)
+        });
+        if (!started && !this.isSpeechSupported()) {
+          // في حالة عدم دعم Web Speech، speakNarrator ينادي onComplete عبر watchdog
+          return true;
+        }
+        return started;
+      }
+
+      // التسلسل الدرامي: المقدمة ← وقفة تشويقية (1200ms + نبضة قلب أو 250ms في السريع/reduced-motion) ← اسم اللاعب ← وقفة قصيرة (450ms) ← الكشف/الخاتمة
+      const suspenseMs = reducedSuspense ? 250 : 1200;
+      const postNameMs = reducedSuspense ? 160 : 450;
+
+      const speakRevealStep = () => {
+        if (seqId !== this._announcementSeqId) return;
+        if (!p.revealSegment) {
+          finishAnnouncement(true);
+          return;
+        }
+        this.speakNarrator(p.revealSegment, {
+          speechKey: `${item.speechKey}:s3`,
+          force: true,
+          immediate: true,
+          rate: baseRate,
+          pitch: basePitch,
+          keepSpeakingOnEnd: false,
+          onComplete: () => finishAnnouncement(true)
+        });
+      };
+
+      const speakNameStep = () => {
+        if (seqId !== this._announcementSeqId) return;
+        this.speakNarrator(p.nameSegment, {
+          speechKey: `${item.speechKey}:s2`,
+          force: true,
+          immediate: true,
+          rate: Math.max(0.76, baseRate * 0.94),
+          pitch: Math.max(0.84, basePitch - 0.03),
+          keepSpeakingOnEnd: Boolean(p.revealSegment),
+          onComplete: () => {
+            if (seqId !== this._announcementSeqId) return;
+            if (!p.revealSegment) {
+              finishAnnouncement(true);
+              return;
+            }
+            scheduleStep(postNameMs, speakRevealStep);
+          }
+        });
+      };
+
+      this.speakNarrator(p.leadIn, {
+        speechKey: `${item.speechKey}:s1`,
+        force: true,
+        immediate: Boolean(item.immediate),
+        rate: baseRate,
+        pitch: basePitch,
+        keepSpeakingOnEnd: true,
+        onComplete: () => {
+          if (seqId !== this._announcementSeqId) return;
+          if (!reducedSuspense) {
+            this.playHeartbeatBeat({ count: 2, volume: 0.28 });
+          }
+          scheduleStep(suspenseMs, speakNameStep);
+        }
+      });
+
+      return true;
+    }
+
+    _getEffectiveSpeechRate(persona) {
+      const userRate = sanitizeRate(this._narratorPrefs && this._narratorPrefs.rate);
+      const p = sanitizePersona(persona || (this._narratorPrefs && this._narratorPrefs.persona));
+      let mult = 1.0;
+      if (p === "dramatic") mult = 0.96;
+      else if (p === "witty") mult = 1.04;
+      else if (p === "turbo") mult = 1.14;
+      return Math.max(0.75, Math.min(1.38, Number((userRate * mult).toFixed(2))));
+    }
+
+    _getEffectiveSpeechPitch(persona) {
+      const p = sanitizePersona(persona || (this._narratorPrefs && this._narratorPrefs.persona));
+      if (p === "dramatic") return 0.9;
+      if (p === "witty") return 1.02;
+      return 0.96;
+    }
+
+    /** إعادة نطق آخر إعلان أو مقطع راوي فوراً */
+    replayLastNarrator(fallbackPayload = null, fallbackText = "") {
+      this._muted = false;
+      this._narratorMuted = false;
+      this.unlock({ silent: true });
+      this._speechUnlocked = true;
+      this._htmlAudioUnlocked = true;
+      this._syncGain();
+      this._notify();
+
+      const last = this._lastAnnouncement;
+      if (last && last.kind === "announcement" && last.payload) {
+        return this.playMafiaAnnouncement(last.payload, {
+          speechKey: `replay:${Date.now()}`,
+          force: true,
+          immediate: true,
+          skipSaveLast: true
+        });
+      }
+      if (last && last.kind === "cue" && last.cueKey) {
+        this.stopNarrator({ clearQueue: true, reason: "interrupt" });
+        return this.playNarratorCue(last.cueKey, last.fallbackText || "", {
+          speechKey: `replay:${Date.now()}`,
+          force: true
+        });
+      }
+      if (fallbackPayload && typeof fallbackPayload === "object") {
+        return this.playMafiaAnnouncement(fallbackPayload, {
+          speechKey: `replay:${Date.now()}`,
+          force: true,
+          immediate: true
+        });
+      }
+      if (fallbackText && String(fallbackText).trim()) {
+        return this.playMafiaAnnouncement(String(fallbackText).trim(), {
+          speechKey: `replay:${Date.now()}`,
+          force: true,
+          immediate: true
+        });
+      }
+      return this.testNarrator();
+    }
+
+    /** اختبار نطق أسماء اللاعبين المتصلين في اللوبي بجملة ترحيبية قصيرة */
+    testPlayerNames(namesList = []) {
+      this._muted = false;
+      this._narratorMuted = false;
+      this.unlock({ silent: true });
+      this._speechUnlocked = true;
+      this._htmlAudioUnlocked = true;
+      this._syncGain();
+      this._notify();
+
+      const rawList = (Array.isArray(namesList) ? namesList : [])
+        .map((item) => (typeof item === "string" ? item : item && item.name ? item.name : ""))
+        .map((s) => String(s || "").trim())
+        .filter(Boolean);
+
+      if (rawList.length === 0) {
+        return this.playMafiaAnnouncement(
+          {
+            eventType: "lobby_test",
+            playerNames: [],
+            fullText: "أهلاً بكم في سهرة المافيا من تعليلة، بانتظار انضمام اللاعبين للبدء.",
+            useSuspenseBeat: false
+          },
+          { speechKey: `test_names:${Date.now()}`, force: true, immediate: true, skipSaveLast: true }
+        );
+      }
+
+      const spokenNames = rawList.slice(0, 12).map((n) => this.normalizeNameForSpeech(n));
+      const joinedNames =
+        spokenNames.length === 1
+          ? spokenNames[0]
+          : `${spokenNames.slice(0, -1).join("، ")}، و${spokenNames[spokenNames.length - 1]}`;
+
+      return this.playMafiaAnnouncement(
+        {
+          eventType: "lobby_test",
+          playerNames: rawList,
+          fullText: `أهلاً بكم في سهرة المافيا: ${joinedNames}. استعدوا لليلة مليئة بالتشويق!`,
+          useSuspenseBeat: false
+        },
+        { speechKey: `test_names:${Date.now()}`, force: true, immediate: true, skipSaveLast: true }
+      );
+    }
+
+    /** صوت نبضة قلب تشويقية خفيفة مولّدة 100% بـ Web Audio API */
+    playHeartbeatBeat({ count = 2, volume = 0.28 } = {}) {
+      if (!this._canPlay()) return false;
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+      const beats = Math.max(1, Math.min(3, Number(count) || 1));
+      const baseVol = Math.max(0.05, Math.min(0.42, Number(volume) || 0.28));
+
+      for (let i = 0; i < beats; i++) {
+        const offset = i * 0.56;
+        // "Lub" — نبضة أولى أعمق
+        this._tone({
+          freq: 76,
+          freqEnd: 38,
+          duration: 0.14,
+          type: "sine",
+          vol: baseVol,
+          delay: offset
+        });
+        // "Dub" — نبضة ثانية أخف بعد 165ms
+        this._tone({
+          freq: 62,
+          freqEnd: 32,
+          duration: 0.13,
+          type: "triangle",
+          vol: baseVol * 0.72,
+          delay: offset + 0.165
+        });
+      }
+      return true;
+    }
+
+    /* ==================== الأجواء الصوتية التفاعلية + Audio Ducking (100% Web Audio) ==================== */
+    _bindAmbiencePagehide() {
+      if (this._ambiencePagehideBound || typeof window === "undefined") return;
+      this._ambiencePagehideBound = true;
+      window.addEventListener("pagehide", () => {
+        this.setAmbienceMode("off");
+      });
+    }
+
+    _stopAmbienceNodes(immediate = false) {
+      const ctx = this._ctx;
+      const oldGain = this._ambienceGain;
+      const oldNodes = this._ambienceNodes.slice();
+      this._ambienceGain = null;
+      this._ambienceNodes = [];
+      this._ambienceMode = "off";
+      this._ambienceBaseGain = 0;
+      this._ambienceDucked = false;
+
+      if (!oldGain && oldNodes.length === 0) return;
+
+      const teardown = () => {
+        oldNodes.forEach((n) => {
+          try {
+            if (typeof n.stop === "function") n.stop();
+          } catch (_e) {}
+          try {
+            if (typeof n.disconnect === "function") n.disconnect();
+          } catch (_e2) {}
+        });
+        if (oldGain) {
+          try {
+            oldGain.disconnect();
+          } catch (_e3) {}
+        }
+      };
+
+      if (immediate || !ctx || !oldGain) {
+        teardown();
+        return;
+      }
+
+      try {
+        const now = ctx.currentTime;
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value || 0.0001), now);
+        oldGain.gain.linearRampToValueAtTime(0.0001, now + 0.32);
+        setTimeout(teardown, 360);
+      } catch (_e) {
+        teardown();
+      }
+    }
+
+    _applyAmbienceDucking(isSpeaking) {
+      this._ambienceDucked = Boolean(isSpeaking);
+      const ctx = this._ctx;
+      const gainNode = this._ambienceGain;
+      if (!ctx || !gainNode || this._ambienceMode === "off" || this._ambienceBaseGain <= 0) return;
+      try {
+        const now = ctx.currentTime;
+        const target = this._ambienceDucked ? this._ambienceBaseGain * 0.2 : this._ambienceBaseGain;
+        const rampSec = this._ambienceDucked ? 0.18 : 0.48;
+        gainNode.gain.cancelScheduledValues(now);
+        gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value || 0.0001), now);
+        gainNode.gain.linearRampToValueAtTime(Math.max(0.0001, target), now + rampSec);
+      } catch (_e) {}
+    }
+
+    /**
+     * ضبط الأجواء الصوتية التفاعلية للمافيا (100% Web Audio API — صفر ملفات خارجية):
+     * - "night": أجواء ليل غامضة هادئة
+     * - "day": هدوء صباحي دافئ
+     * - "tension": نبض توتر خفيف للدفاع وآخر 10 ثوانٍ من التصويت
+     * - "off": إيقاف سلس
+     */
+    setAmbienceMode(mode = "off") {
+      const clean = String(mode || "off").trim().toLowerCase();
+      const validMode = clean === "night" || clean === "day" || clean === "tension" ? clean : "off";
+      this._desiredAmbienceMode = validMode;
+
+      if (validMode === "off" || this._muted || !this._narratorPrefs.ambienceEnabled) {
+        if (this._ambienceMode !== "off") {
+          this._stopAmbienceNodes(this._muted);
+          this._notify();
+        }
+        return false;
+      }
+
+      if (this._ambienceMode === validMode && this._ambienceGain) {
+        return true;
+      }
+
+      this._bindAmbiencePagehide();
+      if (!this._canPlay()) {
+        // المتصفح لم يفك قفل Autoplay بعد — سنشغّله تلقائياً فور أول نقرة
+        return false;
+      }
+
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+
+      // إيقاف أي خلفية سابقة بسلاسة قبل بناء الخلفية الجديدة
+      if (this._ambienceMode !== "off") {
+        this._stopAmbienceNodes(false);
+      }
+
+      try {
+        const now = ctx.currentTime;
+        const bus = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+
+        let baseGain = 0.06;
+        const nodes = [filter];
+
+        if (validMode === "night") {
+          baseGain = 0.072;
+          filter.frequency.setValueAtTime(240, now);
+          filter.Q.setValueAtTime(1.1, now);
+
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = "sine";
+          osc2.type = "triangle";
+          osc1.frequency.setValueAtTime(73.42, now); // D2
+          osc2.frequency.setValueAtTime(110.0, now); // A2
+          const g1 = ctx.createGain();
+          const g2 = ctx.createGain();
+          g1.gain.setValueAtTime(0.62, now);
+          g2.gain.setValueAtTime(0.28, now);
+
+          // تنفس بطيء للفلتر لإعطاء إحساس ليل سينمائي هادئ
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.type = "sine";
+          lfo.frequency.setValueAtTime(0.14, now);
+          lfoGain.gain.setValueAtTime(65, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+
+          osc1.connect(g1);
+          g1.connect(filter);
+          osc2.connect(g2);
+          g2.connect(filter);
+          osc1.start(now);
+          osc2.start(now);
+          lfo.start(now);
+          nodes.push(osc1, osc2, lfo, g1, g2, lfoGain);
+        } else if (validMode === "day") {
+          baseGain = 0.048;
+          filter.frequency.setValueAtTime(520, now);
+          filter.Q.setValueAtTime(0.7, now);
+
+          const freqs = [220.0, 277.18, 329.63]; // A major warm pad
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(idx === 0 ? 0.44 : 0.24, now);
+            osc.connect(g);
+            g.connect(filter);
+            osc.start(now);
+            nodes.push(osc, g);
+          });
+
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.type = "sine";
+          lfo.frequency.setValueAtTime(0.18, now);
+          lfoGain.gain.setValueAtTime(90, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+          lfo.start(now);
+          nodes.push(lfo, lfoGain);
+        } else {
+          // "tension" — نبض توتر خفيف للدفاع وآخر 10 ثوانٍ من التصويت
+          baseGain = 0.082;
+          filter.frequency.setValueAtTime(210, now);
+          filter.Q.setValueAtTime(1.6, now);
+
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = "sine";
+          osc2.type = "triangle";
+          osc1.frequency.setValueAtTime(55.0, now); // A1
+          osc2.frequency.setValueAtTime(82.41, now); // E2
+
+          const pulseGain = ctx.createGain();
+          pulseGain.gain.setValueAtTime(0.55, now);
+
+          const lfo = ctx.createOscillator();
+          const lfoDepth = ctx.createGain();
+          lfo.type = "sine";
+          lfo.frequency.setValueAtTime(isReducedMotionPreferred() ? 0.35 : 1.35, now);
+          lfoDepth.gain.setValueAtTime(0.32, now);
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(pulseGain.gain);
+
+          osc1.connect(pulseGain);
+          osc2.connect(pulseGain);
+          pulseGain.connect(filter);
+          osc1.start(now);
+          osc2.start(now);
+          lfo.start(now);
+          nodes.push(osc1, osc2, lfo, pulseGain, lfoDepth);
+        }
+
+        const initialTarget = this._speaking ? baseGain * 0.2 : baseGain;
+        bus.gain.setValueAtTime(0.0001, now);
+        bus.gain.linearRampToValueAtTime(Math.max(0.0001, initialTarget), now + 0.55);
+
+        filter.connect(bus);
+        bus.connect(this._masterGain);
+
+        this._ambienceGain = bus;
+        this._ambienceNodes = nodes;
+        this._ambienceMode = validMode;
+        this._ambienceBaseGain = baseGain;
+        this._ambienceDucked = Boolean(this._speaking);
+        this._notify();
+        return true;
+      } catch (_err) {
+        this._stopAmbienceNodes(true);
+        return false;
+      }
+    }
+
+    /**
      * نطق جمل الراوي باللغة العربية على شاشة التلفزيون فقط (Web Speech API)
      * - يعالج خطأ Chrome الشهير عبر تأخير 80ms بعد cancel() قبل speak() (ما عدا عند نقرة المستخدم المباشرة immediate: true).
      * - يحتفظ بمرجع قوي للـ SpeechSynthesisUtterance لمنع حذفه بالـ Garbage Collector.
      * - لا يُلغي النطق أبداً إذا كانت قائمة getVoices() فارغة، بل يضبط lang = "ar-SA" ليستخدم المتصفح الصوت الافتراضي/السحابي.
      * - يفحص speechSynthesis.paused وينفذ resume() قبل النطق.
      */
-    speakNarrator(text, { speechKey = "", force = false, immediate = false, onComplete = null } = {}) {
+    speakNarrator(
+      text,
+      {
+        speechKey = "",
+        force = false,
+        immediate = false,
+        rate = null,
+        pitch = null,
+        keepSpeakingOnEnd = false,
+        onComplete = null
+      } = {}
+    ) {
       const clean = String(text || "").replace(/\s+/g, " ").trim();
       if (!clean) {
         if (typeof onComplete === "function") onComplete();
@@ -832,7 +1761,7 @@
           }
         } catch (_e) {}
 
-        const voice = this._preferredArabicVoice || this._findBestArabicVoice();
+        const voice = this._resolveActiveArabicVoice() || this._preferredArabicVoice;
         if (voice) this._preferredArabicVoice = voice;
 
         try {
@@ -841,8 +1770,14 @@
           if (voice) {
             utt.voice = voice;
           }
-          utt.rate = 0.92;
-          utt.pitch = 0.92;
+          utt.rate =
+            Number.isFinite(Number(rate)) && Number(rate) > 0
+              ? Number(rate)
+              : this._getEffectiveSpeechRate();
+          utt.pitch =
+            Number.isFinite(Number(pitch)) && Number(pitch) > 0
+              ? Number(pitch)
+              : this._getEffectiveSpeechPitch();
           utt.volume = 1;
 
           // حفظ مرجع قوي لمنع Garbage Collector في Chrome من إسقاط الجملة قبل انتهائها
@@ -862,7 +1797,9 @@
             }
             if (this._activeUtterance === utt) {
               this._activeUtterance = null;
-              this._setSpeaking(false);
+              if (!keepSpeakingOnEnd) {
+                this._setSpeaking(false);
+              }
             }
             const idx = this._utterancePool.indexOf(utt);
             if (idx >= 0) this._utterancePool.splice(idx, 1);
@@ -1301,6 +2238,10 @@
       this._tone({ freq: 329.63, freqEnd: 293.66, duration: 0.35, type: "sine", vol: 0.16, delay: 0.42 });
     }
 
+    playSfx(type, meta = {}) {
+      return this.playByType(type, meta);
+    }
+
     playByType(type, meta = {}) {
       if (type === "buzzer") return this.playBuzzer();
       if (type === "correct") return this.playCorrect();
@@ -1313,9 +2254,19 @@
       if (type === "vote-reveal") return this.playVoteReveal();
       if (type === "defense") return this.playDefenseGavel();
       if (type === "narrator-cue") return this.playNarratorChime();
+      if (type === "heartbeat") return this.playHeartbeatBeat(meta);
       return false;
     }
   }
 
-  window.TaaleelahTvAudio = new TaaleelahTvAudioEngine();
+  const engineInstance = new TaaleelahTvAudioEngine();
+  engineInstance.normalizeNameForSpeech = function (rawName, customMap) {
+    return normalizeNameForSpeech(rawName, customMap !== undefined ? customMap : engineInstance._narratorPrefs.customNames);
+  };
+  if (typeof window !== "undefined") {
+    window.TaaleelahTvAudio = engineInstance;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { normalizeNameForSpeech, TaaleelahTvAudioEngine };
+  }
 })();
