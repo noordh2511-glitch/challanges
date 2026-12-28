@@ -8496,3 +8496,312 @@ html[data-theme="retro"] .ttv-code-digit {
 html[data-theme="retro"] .tvj-theme-bar-label {
   color: #D7D2F5;
 }
+
+/* =========================================================
+   المرحلة G6: ألقاب اللاعبين (شاشة الانضمام + لوبي التلفزيون + جرس السرعة)
+   ========================================================= */
+.tvj-title-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tvj-title-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.tvj-title-preview-pill.is-earned {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.24), rgba(217, 119, 6, 0.16));
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fef3c7;
+}
+
+.tvj-title-preview-pill.is-empty {
+  background: rgba(148, 163, 184, 0.1);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+}
+
+.tvj-title-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.tvj-title-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: #0e1424;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tvj-title-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.tvj-title-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tvj-title-chip.is-earned {
+  border-color: rgba(245, 185, 66, 0.34);
+  background: rgba(245, 185, 66, 0.08);
+  color: #fde68a;
+}
+
+.tvj-title-chip.is-none {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #94a3b8;
+}
+
+.tvj-title-chip.is-selected {
+  border-style: solid;
+  border-color: #f5b942;
+  background: rgba(245, 185, 66, 0.18);
+  color: #fef3c7;
+  box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.2);
+}
+
+.tvj-title-chip.is-none.is-selected {
+  border-color: rgba(148, 163, 184, 0.65);
+  background: rgba(148, 163, 184, 0.16);
+  color: #f1f5f9;
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.15);
+}
+
+.tvj-title-chip-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.tvj-title-earned-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.22);
+  color: #fde68a;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+/* شريط تغيير اللقب المباشر داخل قائمة لاعبي الغرفة */
+.tvj-roster-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tvj-roster-head-row .tvj-section-title {
+  margin: 0;
+}
+
+.tvj-live-title-toggle {
+  width: auto !important;
+  min-height: 36px !important;
+  padding: 6px 11px !important;
+  font-size: 0.8rem !important;
+}
+
+.tvj-live-title-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #0b0f1a;
+  border: 1px solid rgba(245, 185, 66, 0.26);
+}
+
+.tvj-live-title-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.tvj-meta-chip.is-title {
+  background: rgba(245, 185, 66, 0.13);
+  border-color: rgba(245, 185, 66, 0.36);
+  color: #fde68a;
+}
+
+.tvj-meta-chip.is-title.is-earned {
+  background: rgba(245, 185, 66, 0.22);
+  border-color: rgba(251, 191, 36, 0.62);
+  color: #fef3c7;
+}
+
+.tvj-wait-title-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+/* شارات ألقاب اللاعبين في لوبي شاشة التلفزيون (3-Meter Legibility) */
+.ttv-room-player-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ttv-room-player-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: clamp(3px, 0.45vh, 6px) clamp(9px, 0.85vw, 13px);
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.44);
+  color: #fde68a;
+  font-size: clamp(0.76rem, 0.96vw, 1.08rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.ttv-room-player-title-badge span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-room-player-title-badge.is-earned {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.25), rgba(217, 119, 6, 0.18));
+  border-color: rgba(251, 191, 36, 0.78);
+  color: #fef3c7;
+  box-shadow: 0 0 12px rgba(245, 185, 66, 0.2);
+}
+
+.ttv-title-badge-ico {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.ttv-buzz-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.18);
+  border: 1.5px solid rgba(245, 185, 66, 0.55);
+  color: #fde68a;
+  font-size: clamp(0.84rem, 1.05vw, 1.18rem);
+  font-weight: 800;
+}
+
+.ttv-buzz-title-pill.is-earned {
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+/* ثيم «مجلس» لألقاب اللاعبين */
+html[data-theme="majlis"] .tvj-title-chip {
+  background: #311F1A;
+  border-color: rgba(212, 163, 89, 0.34);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .tvj-title-chip.is-selected {
+  border-color: #D4A359;
+  background: rgba(212, 163, 89, 0.24);
+  color: #FFF8EC;
+  box-shadow: 0 0 0 2px rgba(212, 163, 89, 0.22);
+}
+
+html[data-theme="majlis"] .tvj-live-title-drawer {
+  background: #1A110E;
+  border-color: rgba(212, 163, 89, 0.4);
+}
+
+html[data-theme="majlis"] .tvj-title-preview-pill,
+html[data-theme="majlis"] .tvj-meta-chip.is-title,
+html[data-theme="majlis"] .ttv-room-player-title-badge,
+html[data-theme="majlis"] .ttv-buzz-title-pill {
+  background: rgba(212, 163, 89, 0.18);
+  border-color: rgba(212, 163, 89, 0.58);
+  color: #F0D29C;
+}
+
+/* ثيم «أركيد» لألقاب اللاعبين */
+html[data-theme="retro"] .tvj-title-chip,
+html[data-theme="retro"] .tvj-title-preview-pill,
+html[data-theme="retro"] .tvj-live-title-drawer,
+html[data-theme="retro"] .tvj-title-earned-tag,
+html[data-theme="retro"] .ttv-room-player-title-badge,
+html[data-theme="retro"] .ttv-buzz-title-pill {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .tvj-title-chip {
+  background: #271E4D;
+  border: 2px solid #3B3069;
+  border-bottom: 3px solid #000000;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .tvj-title-chip.is-selected {
+  background: #FFE600 !important;
+  color: #0B0816 !important;
+  border-color: #FFE600 !important;
+  border-bottom: 3px solid #000000 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="retro"] .tvj-title-chip.is-selected .tvj-title-earned-tag {
+  background: #0B0816;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .tvj-live-title-drawer {
+  background: #120D24;
+  border: 2px solid #FFE600;
+}
+
+html[data-theme="retro"] .tvj-title-preview-pill,
+html[data-theme="retro"] .tvj-meta-chip.is-title,
+html[data-theme="retro"] .ttv-room-player-title-badge,
+html[data-theme="retro"] .ttv-buzz-title-pill {
+  background: #1B1336;
+  border: 2px solid #FFE600;
+  color: #FFE600;
+  box-shadow: none !important;
+}

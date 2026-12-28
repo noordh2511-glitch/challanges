@@ -105,6 +105,15 @@
       .slice(0, ROOM_CODE_LENGTH);
   }
 
+  function sanitizePlayerTitle(raw) {
+    if (typeof raw !== "string") return "";
+    return raw
+      .replace(/[\u0000-\u001F\u007F]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 26);
+  }
+
   function isValidRoomCode(code) {
     return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/.test(String(code || ""));
   }
@@ -2051,6 +2060,7 @@
           name: String(session.name || "").trim().slice(0, 28),
           team: cleanRole === "audience" ? "audience" : session.team === "B" ? "B" : "A",
           role: cleanRole,
+          title: sanitizePlayerTitle(session.title || ""),
           savedAt: Date.now()
         };
         localStorage.setItem(getSessionStorageKey(), JSON.stringify(payload));
@@ -2074,6 +2084,7 @@
           name: String(parsed.name || "").trim().slice(0, 28),
           team: cleanRole === "audience" ? "audience" : parsed.team === "B" ? "B" : "A",
           role: cleanRole,
+          title: typeof parsed.title === "string" ? sanitizePlayerTitle(parsed.title) : undefined,
           savedAt: Number(parsed.savedAt) || Date.now()
         };
       } catch (_err) {
@@ -2822,6 +2833,7 @@
       name,
       team = "A",
       role = "player",
+      title = undefined,
       existingPlayerId = null,
       onRoomUpdate = null,
       onConnectionState = null
@@ -2837,6 +2849,8 @@
       const cleanRole = role === "audience" ? "audience" : "player";
       // نحتفظ بـ team = "A" للجمهور لضمان التوافق التام مع قواعد Firebase الحالية والجديدة مع الاعتماد على role === "audience"
       const cleanTeam = cleanRole === "audience" ? "A" : team === "B" ? "B" : "A";
+      const hasExplicitTitle = typeof title === "string";
+      const explicitCleanTitle = hasExplicitTitle ? sanitizePlayerTitle(title) : "";
 
       this.disconnect();
 
@@ -2876,10 +2890,14 @@
           };
 
           // تسجيل اللاعب أو المشاهد (الجمهور لا يحصل على دور المُقدّم)
+          const resolvedTitle = hasExplicitTitle
+            ? explicitCleanTitle
+            : sanitizePlayerTitle((prevPlayer && prevPlayer.title) || "");
           const playerRecord = {
             id: activePlayerId,
             uid: uid || activePlayerId,
             name: cleanName,
+            title: resolvedTitle,
             team: cleanTeam,
             role: cleanRole,
             isHost: cleanRole === "audience" ? false : Boolean(prevPlayer && prevPlayer.isHost),
@@ -2940,7 +2958,14 @@
           this._playerRole = cleanRole;
           this._playerId = activePlayerId;
           this._lastOnRoomUpdateCb = onRoomUpdate;
-          this.savePlayerSession({ roomCode: code, playerId: activePlayerId, name: cleanName, team: cleanTeam, role: cleanRole });
+          this.savePlayerSession({
+            roomCode: code,
+            playerId: activePlayerId,
+            name: cleanName,
+            team: cleanTeam,
+            role: cleanRole,
+            title: resolvedTitle
+          });
 
           this._attachPublicSubtreeListeners({
             code,
@@ -2969,6 +2994,7 @@
             roomCode: code,
             playerId: activePlayerId,
             name: cleanName,
+            title: resolvedTitle,
             team: cleanTeam,
             role: cleanRole,
             isHost: isHostNow,
@@ -2983,10 +3009,14 @@
             fastestReactionMs: null,
             reactionsCount: 0
           };
+          const resolvedTitle = hasExplicitTitle
+            ? explicitCleanTitle
+            : sanitizePlayerTitle((prevPlayer && prevPlayer.title) || "");
           const playerRecord = {
             id: playerId,
             uid: playerId,
             name: cleanName,
+            title: resolvedTitle,
             team: cleanTeam,
             role: cleanRole,
             isHost: cleanRole === "audience" ? false : Boolean(prevPlayer && prevPlayer.isHost),
@@ -3033,7 +3063,14 @@
           this._role = "player";
           this._playerRole = cleanRole;
           this._playerId = playerId;
-          this.savePlayerSession({ roomCode: code, playerId, name: cleanName, team: cleanTeam, role: cleanRole });
+          this.savePlayerSession({
+            roomCode: code,
+            playerId,
+            name: cleanName,
+            team: cleanTeam,
+            role: cleanRole,
+            title: resolvedTitle
+          });
 
           this._attachPublicSubtreeListeners({
             code,
@@ -3054,6 +3091,7 @@
             roomCode: code,
             playerId,
             name: cleanName,
+            title: resolvedTitle,
             team: cleanTeam,
             role: cleanRole,
             isHost: isHostNow,
@@ -3152,6 +3190,33 @@
         }
       );
       return true;
+    }
+
+    async updatePlayerTitle(title = "") {
+      if (!this._roomCode || !this._playerId) {
+        return { ok: false, title: "" };
+      }
+      const cleanTitle = sanitizePlayerTitle(title);
+      const now = this.getServerNow();
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${this._playerId}`), {
+            title: cleanTitle,
+            lastSeen: now
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/players/${this._playerId}`, {
+            title: cleanTitle,
+            lastSeen: Date.now()
+          });
+        }
+      );
+      const saved = this.loadPlayerSession();
+      if (saved && saved.roomCode === this._roomCode && saved.playerId === this._playerId) {
+        this.savePlayerSession({ ...saved, title: cleanTitle });
+      }
+      return { ok: true, title: cleanTitle };
     }
 
     async leaveRoom() {

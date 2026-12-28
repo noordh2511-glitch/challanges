@@ -231,6 +231,25 @@
 
       const avatars = Array.isArray(pmUtils.AVATAR_PRESETS) ? pmUtils.AVATAR_PRESETS : ["🎯", "🦁", "🦊", "🐺", "🦅", "🐉", "👑", "🎭"];
       const colorHexes = Array.isArray(pmUtils.COLOR_PRESETS) ? pmUtils.COLOR_PRESETS : ["#22d3ee", "#fbbf24", "#34d399", "#e879f9", "#fb7185", "#60a5fa", "#f97316", "#a78bfa"];
+      const currentTitle = pmUtils.sanitizePlayerTitle
+        ? pmUtils.sanitizePlayerTitle(profile.title || "")
+        : String(profile.title || "").trim().slice(0, 26);
+      const currentTitleMeta = pmUtils.getTitleMeta
+        ? pmUtils.getTitleMeta(currentTitle)
+        : { label: currentTitle, icon: "award", isEarned: false };
+      const availableTitles = pm && typeof pm.getAvailableTitles === "function"
+        ? pm.getAvailableTitles()
+        : {
+            unlocked: (Array.isArray(pmUtils.TITLE_PRESETS_META) ? pmUtils.TITLE_PRESETS_META : []).map((t) => ({
+              ...t,
+              isEarned: false,
+              unlocked: true
+            }))
+          };
+      const pfIcon = (iconName) =>
+        window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function"
+          ? window.TaaleelahIcons.getIcon(iconName, "pf-title-svg")
+          : "";
       const contributions = this._collectUserCategoriesAndSubmissions();
       const unlockedBadgesCount = (stats.badges || []).filter((b) => b.unlocked).length;
       const totalBadgesCount = (stats.badges || []).length;
@@ -256,6 +275,11 @@
               </div>
               <div class="pf-rank-row">
                 <span class="pf-rank-badge">${escapeHtml(stats.levelIcon || "🌱")} ${escapeHtml(stats.levelTitle || "لاعب جديد")}</span>
+                ${
+                  currentTitle
+                    ? `<span class="pf-title-badge${currentTitleMeta.isEarned ? " is-earned" : ""}" title="اللقب الظاهر في غرف التلفزيون">${pfIcon(currentTitleMeta.icon || "award")}<span>${escapeHtml(currentTitle)}</span></span>`
+                    : ""
+                }
                 <span class="pf-sync-pill">${cloudSt.signedIn ? "🟢 محفوظ سحابياً" : "⚪ محلي"}</span>
               </div>
               <div class="pf-xp-box">
@@ -277,6 +301,19 @@
               <div class="pf-editor-row">
                 <label for="pf-edit-name" class="input-label">الاسم المستعار:</label>
                 <input type="text" id="pf-edit-name" class="text-input" maxlength="26" value="${escapeHtml(profile.displayName || "")}" placeholder="اكتب اسمك المستعار..." autocomplete="off" />
+              </div>
+
+              <div class="pf-editor-row">
+                <span class="input-label">لقب اللاعب (يظهر على شاشة التلفزيون):</span>
+                <div class="pf-titles-grid" role="radiogroup" aria-label="اختيار لقب اللاعب">
+                  ${(availableTitles.unlocked || [])
+                    .map(
+                      (t) =>
+                        `<button type="button" class="pf-title-opt${t.isEarned ? " is-earned" : ""}${currentTitle === t.label ? " active" : ""}" data-pf-title="${escapeHtml(t.label)}" aria-pressed="${currentTitle === t.label ? "true" : "false"}">${pfIcon(t.icon || "award")}<span>${escapeHtml(t.label)}</span></button>`
+                    )
+                    .join("")}
+                  <button type="button" class="pf-title-opt is-none${!currentTitle ? " active" : ""}" data-pf-title="" aria-pressed="${!currentTitle ? "true" : "false"}"><span>بدون لقب</span></button>
+                </div>
               </div>
 
               <div class="pf-editor-row">
@@ -766,6 +803,18 @@
         let draftAvatarType = showPhoto ? "google" : "emoji";
         let draftAvatar = currentEmoji;
         let draftColor = accent;
+        let draftTitle = String(profile.title || "").trim().slice(0, 26);
+
+        body.querySelectorAll("[data-pf-title]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            draftTitle = String(btn.dataset.pfTitle || "").trim().slice(0, 26);
+            body.querySelectorAll("[data-pf-title]").forEach((b) => {
+              const isAct = b === btn;
+              b.classList.toggle("active", isAct);
+              b.setAttribute("aria-pressed", isAct ? "true" : "false");
+            });
+          });
+        });
 
         const btnGPhoto = body.querySelector("#pf-pick-gphoto");
         if (btnGPhoto) {
@@ -806,6 +855,7 @@
             if (pm) {
               pm.updateProfile({
                 displayName: nextName,
+                title: draftTitle,
                 avatarType: draftAvatarType,
                 avatarEmoji: draftAvatar,
                 avatarPhotoUrl: googlePhoto,

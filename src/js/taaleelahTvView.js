@@ -153,6 +153,31 @@
     return `#${idx + 1}`;
   }
 
+  function tvSanitizePlayerTitle(raw) {
+    if (
+      typeof window !== "undefined" &&
+      window.SeenJeemProfileUtils &&
+      typeof window.SeenJeemProfileUtils.sanitizePlayerTitle === "function"
+    ) {
+      return window.SeenJeemProfileUtils.sanitizePlayerTitle(raw);
+    }
+    if (typeof raw !== "string") return "";
+    return raw.replace(/[\u0000-\u001F\u007F]/g, "").trim().replace(/\s+/g, " ").slice(0, 26);
+  }
+
+  function tvGetPlayerTitleMeta(raw) {
+    const clean = tvSanitizePlayerTitle(raw);
+    if (!clean) return { label: "", icon: "award", isEarned: false };
+    if (
+      typeof window !== "undefined" &&
+      window.SeenJeemProfileUtils &&
+      typeof window.SeenJeemProfileUtils.getTitleMeta === "function"
+    ) {
+      return window.SeenJeemProfileUtils.getTitleMeta(clean);
+    }
+    return { label: clean, icon: "award", isEarned: false };
+  }
+
   const TV_EMOJI_TO_ICON = Object.freeze({
     "📺": "tv",
     "🎯": "target",
@@ -4470,11 +4495,18 @@
                             : pl.isHost
                               ? tvIcon("crown", "ttv-chip-ico is-gold")
                               : tvTeamDot(pl.team);
+                          const plTitle = tvSanitizePlayerTitle(pl.title || "");
+                          const plTitleMeta = tvGetPlayerTitleMeta(plTitle);
                           return `
                             <div class="ttv-room-player-chip ${tClass}${pl.isHost ? " is-host" : ""}${!isOnline ? " is-offline" : ""}">
                               <span class="ttv-room-player-lead">${leadIcon}</span>
-                              <div style="min-width:0;flex:1 1 auto;">
+                              <div class="ttv-room-player-body">
                                 <div class="ttv-room-player-name">${escapeHtml(pl.name)}</div>
+                                ${
+                                  plTitle
+                                    ? `<div class="ttv-room-player-title-badge${plTitleMeta.isEarned ? " is-earned" : ""}">${tvIcon(plTitleMeta.icon || "award", "ttv-title-badge-ico")}<span>${escapeHtml(plTitle)}</span></div>`
+                                    : ""
+                                }
                                 <div class="ttv-room-player-sub">
                                   ${!isAud ? tvTeamDot(pl.team) : ""}${escapeHtml(tName)}${pl.isHost ? " • المُقدّم" : ""}${!isOnline ? " • غير متصل" : ""}
                                 </div>
@@ -5748,13 +5780,23 @@
 
             <div id="ttv-room-buzzer-slot">${
               !isMemViewing && hasWinner
-                ? `
+                ? (() => {
+                    const buzzPlayer = buzzer.winnerId && room && room.players ? room.players[buzzer.winnerId] : null;
+                    const buzzTitle = tvSanitizePlayerTitle((buzzPlayer && buzzPlayer.title) || "");
+                    const buzzTitleMeta = tvGetPlayerTitleMeta(buzzTitle);
+                    return `
                   <div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert">
                     <span class="ttv-buzz-bell">${tvIcon("bell")}</span>
                     <strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong>
+                    ${
+                      buzzTitle
+                        ? `<span class="ttv-buzz-title-pill${buzzTitleMeta.isEarned ? " is-earned" : ""}">${tvIcon(buzzTitleMeta.icon || "award", "ttv-title-badge-ico")}<span>${escapeHtml(buzzTitle)}</span></span>`
+                        : ""
+                    }
                     <span>• ${tvTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ${tvIcon("timer")} ${reactionMs}ms` : ""}</span>
                   </div>
-                `
+                `;
+                  })()
                 : ""
             }</div>
 
@@ -6069,8 +6111,14 @@
 
       const buzzerSlot = document.getElementById("ttv-room-buzzer-slot");
       if (buzzerSlot) {
+        const buzzPlayer = hasWinner && buzzer.winnerId && room && room.players ? room.players[buzzer.winnerId] : null;
+        const buzzTitle = tvSanitizePlayerTitle((buzzPlayer && buzzPlayer.title) || "");
+        const buzzTitleMeta = tvGetPlayerTitleMeta(buzzTitle);
+        const buzzTitleHtml = buzzTitle
+          ? `<span class="ttv-buzz-title-pill${buzzTitleMeta.isEarned ? " is-earned" : ""}">${tvIcon(buzzTitleMeta.icon || "award", "ttv-title-badge-ico")}<span>${escapeHtml(buzzTitle)}</span></span>`
+          : "";
         const nextBuzzHtml = hasWinner
-          ? `<div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert"><span class="ttv-buzz-bell">${tvIcon("bell")}</span><strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong><span>• ${tvTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ${tvIcon("timer")} ${reactionMs}ms` : ""}</span></div>`
+          ? `<div class="ttv-room-buzzer-spotlight is-team-${buzzer.winnerTeam === "B" ? "b" : "a"}" role="alert"><span class="ttv-buzz-bell">${tvIcon("bell")}</span><strong>${escapeHtml(buzzer.winnerName || "لاعب")}</strong>${buzzTitleHtml}<span>• ${tvTeamDot(buzzer.winnerTeam)} ${escapeHtml(buzzerTeamName || "")}${reactionMs ? ` • ${tvIcon("timer")} ${reactionMs}ms` : ""}</span></div>`
           : "";
         if (buzzerSlot.innerHTML !== nextBuzzHtml) buzzerSlot.innerHTML = nextBuzzHtml;
       }

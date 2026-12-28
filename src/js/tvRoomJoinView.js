@@ -157,6 +157,47 @@
     return PARTY_CARDS_MANIFEST[k] || PARTY_CARDS_MANIFEST.citizen;
   }
 
+  const TVJ_FALLBACK_TITLES = Object.freeze([
+    { id: "smart", label: "اللاعب الذكي", icon: "brain", isEarned: false },
+    { id: "detective", label: "المحقق", icon: "detective", isEarned: false },
+    { id: "night-king", label: "ملك السهرة", icon: "crown", isEarned: false },
+    { id: "sniper", label: "قناص النقاط", icon: "crosshair", isEarned: false },
+    { id: "camo", label: "سيد التمويه", icon: "mask", isEarned: false },
+    { id: "quiz-champ", label: "بطل المسابقات", icon: "trophy", isEarned: false },
+    { id: "round-star", label: "نجم الجولة", icon: "star", isEarned: false },
+    { id: "challenger", label: "عاشق التحدي", icon: "flame", isEarned: false }
+  ]);
+
+  function tvjSanitizeTitle(raw) {
+    if (window.SeenJeemProfileUtils && typeof window.SeenJeemProfileUtils.sanitizePlayerTitle === "function") {
+      return window.SeenJeemProfileUtils.sanitizePlayerTitle(raw);
+    }
+    if (typeof raw !== "string") return "";
+    return raw.replace(/[\u0000-\u001F\u007F]/g, "").trim().replace(/\s+/g, " ").slice(0, 26);
+  }
+
+  function tvjGetTitleMeta(titleLabel) {
+    const clean = tvjSanitizeTitle(titleLabel);
+    if (!clean) return { label: "", icon: "award", isEarned: false };
+    if (window.SeenJeemProfileUtils && typeof window.SeenJeemProfileUtils.getTitleMeta === "function") {
+      return window.SeenJeemProfileUtils.getTitleMeta(clean);
+    }
+    const found = TVJ_FALLBACK_TITLES.find((t) => t.label === clean);
+    return found || { label: clean, icon: "award", isEarned: false };
+  }
+
+  function tvjGetAvailableTitles() {
+    if (window.SeenJeemProfile && typeof window.SeenJeemProfile.getAvailableTitles === "function") {
+      try {
+        const res = window.SeenJeemProfile.getAvailableTitles();
+        if (res && Array.isArray(res.unlocked) && res.unlocked.length > 0) {
+          return res.unlocked;
+        }
+      } catch (_e) {}
+    }
+    return TVJ_FALLBACK_TITLES.slice();
+  }
+
   function formatClock(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     const m = Math.floor(s / 60);
@@ -173,6 +214,7 @@
       // حالة نموذج الانضمام
       this.formCode = "";
       this.formName = "";
+      this.formTitle = "";
       this.formTeam = "A";
       this.formRole = "player"; // "player" | "audience"
       this.busy = false;
@@ -185,8 +227,11 @@
       this.roomCode = "";
       this.playerId = "";
       this.playerName = "";
+      this.playerTitle = "";
       this.playerTeam = "A";
       this.playerRole = "player"; // "player" | "audience"
+      this.liveTitlePickerOpen = false;
+      this.titleUpdateBusy = false;
       this.connected = false;
       this.room = null;
       this.transport = "firebase";
@@ -405,8 +450,15 @@
       const saved = this._simEmbedMode ? null : sync.loadPlayerSession();
       this.formCode = urlCode || (saved && saved.roomCode) || "";
       this.formName = (saved && saved.name) || this._getDefaultPlayerName() || (this._simEmbedMode ? "المُقدّم" : "");
+      this.formTitle =
+        saved && typeof saved.title === "string"
+          ? tvjSanitizeTitle(saved.title)
+          : this._simEmbedMode
+            ? "ملك السهرة"
+            : this._getDefaultPlayerTitle();
       this.formRole = (saved && saved.role === "audience") ? "audience" : "player";
       this.formTeam = this.formRole === "audience" ? "audience" : (saved && saved.team === "B" ? "B" : "A");
+      this.liveTitlePickerOpen = false;
 
       this._render(true);
 
@@ -415,6 +467,7 @@
         this._executeJoin({
           roomCode: urlCode,
           name: this.formName || "المُقدّم",
+          title: this.formTitle,
           team: "A",
           role: "player"
         });
@@ -548,12 +601,30 @@
 
     _getDefaultPlayerName() {
       try {
+        if (window.SeenJeemProfile && typeof window.SeenJeemProfile.getRoomIdentity === "function") {
+          const ident = window.SeenJeemProfile.getRoomIdentity();
+          if (ident && ident.name) return String(ident.name).trim().slice(0, 24);
+        }
+      } catch (_e) {}
+      try {
         const cs = window.SeenJeemCloudSync && window.SeenJeemCloudSync.getState ? window.SeenJeemCloudSync.getState() : null;
         if (cs && cs.user && cs.user.displayName) {
           return String(cs.user.displayName).trim().split(" ")[0].slice(0, 20);
         }
       } catch (_e) {}
       return "";
+    }
+
+    _getDefaultPlayerTitle() {
+      try {
+        if (window.SeenJeemProfile && typeof window.SeenJeemProfile.getRoomIdentity === "function") {
+          const ident = window.SeenJeemProfile.getRoomIdentity();
+          if (ident && typeof ident.title === "string") {
+            return tvjSanitizeTitle(ident.title);
+          }
+        }
+      } catch (_e) {}
+      return "اللاعب الذكي";
     }
 
     async _attemptAutoReconnect(saved) {
@@ -578,6 +649,7 @@
         await this._executeJoin({
           roomCode: saved.roomCode,
           name: saved.name,
+          title: typeof saved.title === "string" ? saved.title : this._getDefaultPlayerTitle(),
           team: saved.team,
           role: saved.role || "player",
           existingPlayerId: saved.playerId,
@@ -591,10 +663,11 @@
       }
     }
 
-    async _executeJoin({ roomCode, name, team, role = "player", existingPlayerId = null, isReconnect = false }) {
+    async _executeJoin({ roomCode, name, team, role = "player", title = undefined, existingPlayerId = null, isReconnect = false }) {
       const sync = window.TaaleelahTvRoomSync;
       if (!sync) return;
 
+      const cleanTitle = typeof title === "string" ? tvjSanitizeTitle(title) : tvjSanitizeTitle(this.formTitle);
       this.busy = true;
       this.errorMsg = "";
       this._render(true);
@@ -605,6 +678,7 @@
           name,
           team,
           role,
+          title: cleanTitle,
           existingPlayerId,
           onRoomUpdate: (data, info) => this._handleRoomUpdate(data, info),
           onConnectionState: (isConn) => {
@@ -619,10 +693,19 @@
         this.roomCode = res.roomCode;
         this.playerId = res.playerId;
         this.playerName = res.name;
+        this.playerTitle = tvjSanitizeTitle(typeof res.title === "string" ? res.title : cleanTitle);
+        this.formTitle = this.playerTitle;
         this.playerTeam = res.team;
         this.playerRole = res.role === "audience" ? "audience" : "player";
         this.transport = res.transport || "firebase";
         this._wasHost = Boolean(res.isHost);
+
+        // حفظ اللقب المختار في ملف اللاعب المحلي/السحابي للاستخدام التلقائي في الجلسات القادمة
+        if (!this._simEmbedMode && !isReconnect && window.SeenJeemProfile && typeof window.SeenJeemProfile.setSelectedTitle === "function") {
+          try {
+            window.SeenJeemProfile.setSelectedTitle(this.playerTitle);
+          } catch (_e) {}
+        }
         this.statusBanner = isReconnect
           ? `تمت إعادة الاتصال بالغرفة ${res.roomCode} بنجاح`
           : this.playerRole === "audience"
@@ -769,6 +852,10 @@
       const state = data.state || {};
       const buzzer = data.buzzer || {};
       const isHostNow = Boolean(meta.hostId && meta.hostId === this.playerId);
+      const myLiveRec = data.players && this.playerId ? data.players[this.playerId] : null;
+      if (myLiveRec && typeof myLiveRec.title === "string") {
+        this.playerTitle = tvjSanitizeTitle(myLiveRec.title);
+      }
 
       if (state.teamNames) {
         if (state.teamNames.A) this.teamANameInput = state.teamNames.A;
@@ -1167,7 +1254,50 @@
     /* =========================================================
        1) شاشة الانضمام بالكود القصير
        ========================================================= */
+    _renderTitleChipsHtml({ selectedTitle = "", dataAttr = "data-pick-title", disabled = false } = {}) {
+      const titles = tvjGetAvailableTitles();
+      const activeTitle = tvjSanitizeTitle(selectedTitle);
+      const chips = titles
+        .map((t) => {
+          const isSel = activeTitle === t.label;
+          return `
+            <button
+              type="button"
+              role="radio"
+              aria-checked="${isSel ? "true" : "false"}"
+              class="tvj-title-chip${t.isEarned ? " is-earned" : ""}${isSel ? " is-selected" : ""}"
+              ${dataAttr}="${escapeHtml(t.label)}"
+              ${disabled ? "disabled" : ""}
+              ${t.hint ? `title="${escapeHtml(t.hint)}"` : ""}
+            >
+              ${tvjIcon(t.icon || "award", "tvj-title-chip-ico")}
+              <span>${escapeHtml(t.label)}</span>
+              ${t.isEarned ? `<span class="tvj-title-earned-tag">مكتسب</span>` : ""}
+            </button>
+          `;
+        })
+        .join("");
+
+      const isNoneSel = !activeTitle;
+      return `
+        ${chips}
+        <button
+          type="button"
+          role="radio"
+          aria-checked="${isNoneSel ? "true" : "false"}"
+          class="tvj-title-chip is-none${isNoneSel ? " is-selected" : ""}"
+          ${dataAttr}=""
+          ${disabled ? "disabled" : ""}
+        >
+          ${tvjIcon("x", "tvj-title-chip-ico")}
+          <span>بدون لقب</span>
+        </button>
+      `;
+    }
+
     _renderJoinFormHtml() {
+      const activeTitle = tvjSanitizeTitle(this.formTitle);
+      const activeTitleMeta = tvjGetTitleMeta(activeTitle);
       return `
         <div class="tvj-shell tvj-join-shell">
           <header class="tvj-topbar tvj-join-topbar">
@@ -1256,6 +1386,25 @@
                   ${this.busy ? "disabled" : ""}
                   required
                 />
+              </div>
+
+              <div class="tvj-field">
+                <div class="tvj-title-field-head">
+                  <span class="tvj-field-label tvj-inline-label">
+                    ${tvjIcon("award")}
+                    <span>لقب اللاعب</span>
+                  </span>
+                  <span id="tvj-title-preview-pill" class="tvj-title-preview-pill${activeTitle ? (activeTitleMeta.isEarned ? " is-earned" : "") : " is-empty"}">
+                    ${
+                      activeTitle
+                        ? `${tvjIcon(activeTitleMeta.icon || "award", "tvj-title-chip-ico")}<span>${escapeHtml(activeTitle)}</span>`
+                        : `<span>بدون لقب</span>`
+                    }
+                  </span>
+                </div>
+                <div class="tvj-title-picker" role="radiogroup" aria-label="اختيار لقب اللاعب الظاهر على التلفزيون">
+                  ${this._renderTitleChipsHtml({ selectedTitle: activeTitle, dataAttr: "data-pick-title", disabled: this.busy })}
+                </div>
               </div>
 
               <div class="tvj-field">
@@ -3965,9 +4114,39 @@
         A: "الفريق الأول",
         B: "الفريق الثاني"
       };
+      const myTitle = tvjSanitizeTitle(this.playerTitle);
+      const myTitleMeta = tvjGetTitleMeta(myTitle);
       return `
         <section class="tvj-card tvj-roster-card">
-          <h2 class="tvj-section-title tvj-inline-label">${tvjIcon("users")}<span>اللاعبون في الغرفة (${players.length})</span></h2>
+          <div class="tvj-roster-head-row">
+            <h2 class="tvj-section-title tvj-inline-label">${tvjIcon("users")}<span>اللاعبون في الغرفة (${players.length})</span></h2>
+            <button
+              type="button"
+              class="tvj-btn tvj-btn-ghost tvj-btn-compact tvj-live-title-toggle"
+              data-toggle-live-title="1"
+              aria-expanded="${this.liveTitlePickerOpen ? "true" : "false"}"
+            >
+              ${tvjIcon("award")}
+              <span>${this.liveTitlePickerOpen ? "إغلاق الألقاب" : myTitle ? "تغيير اللقب" : "اختر لقباً"}</span>
+            </button>
+          </div>
+          ${
+            this.liveTitlePickerOpen
+              ? `
+                <div class="tvj-live-title-drawer" role="region" aria-label="تغيير لقبك مباشرة">
+                  <div class="tvj-live-title-head">
+                    <span class="tvj-inline-label">${tvjIcon("sparkles")}<span>لقبك الحالي على التلفزيون:</span></span>
+                    <span class="tvj-title-preview-pill${myTitle ? (myTitleMeta.isEarned ? " is-earned" : "") : " is-empty"}">
+                      ${myTitle ? `${tvjIcon(myTitleMeta.icon || "award", "tvj-title-chip-ico")}<span>${escapeHtml(myTitle)}</span>` : "<span>بدون لقب</span>"}
+                    </span>
+                  </div>
+                  <div class="tvj-title-picker" role="radiogroup" aria-label="اختيار لقب جديد">
+                    ${this._renderTitleChipsHtml({ selectedTitle: myTitle, dataAttr: "data-live-pick-title", disabled: this.titleUpdateBusy })}
+                  </div>
+                </div>
+              `
+              : ""
+          }
           ${
             players.length === 0
               ? `<p class="tvj-empty-note">لا يوجد لاعبون بعد...</p>`
@@ -3978,6 +4157,8 @@
                       const isSelf = p.id === this.playerId;
                       const isAud = p.role === "audience";
                       const isBlocked = Boolean(blocked[p.id]);
+                      const pTitle = tvjSanitizeTitle(p.title || "");
+                      const pTitleMeta = tvjGetTitleMeta(pTitle);
                       const tLabelHtml = isAud
                         ? `${tvjIcon("eye")}<span>جمهور (تفاعل فقط)</span>`
                         : `${tvjTeamDot(p.team)}<span>${escapeHtml(p.team === "B" ? teamNames.B : teamNames.A)}</span>`;
@@ -3988,6 +4169,7 @@
                             <div class="tvj-player-text">
                               <strong>${escapeHtml(p.name)}${isSelf ? " (أنت)" : ""}</strong>
                               <span class="tvj-player-meta">
+                                ${pTitle ? `<span class="tvj-meta-chip is-title${pTitleMeta.isEarned ? " is-earned" : ""}">${tvjIcon(pTitleMeta.icon || "award")}<span>${escapeHtml(pTitle)}</span></span>` : ""}
                                 <span class="tvj-meta-chip">${tLabelHtml}</span>
                                 ${p.isHost ? `<span class="tvj-meta-chip is-host">${tvjIcon("crown")}<span>المُقدّم</span></span>` : ""}
                                 ${isBlocked ? `<span class="tvj-meta-chip is-blocked">${tvjIcon("ban")}<span>محظور بهذا السؤال</span></span>` : ""}
@@ -4156,6 +4338,14 @@
                   <div class="tvj-wait-ico" aria-hidden="true">${tvjIcon(meta.status === "ended" ? "trophy" : "tv", "tvj-wait-svg")}</div>
                   <h2>${meta.status === "ended" ? "انتهت الجولة!" : "أنت متصل بشاشة التلفزيون"}</h2>
                   <p>${meta.status === "ended" ? "بانتظار بدء جولة جديدة من المُقدّم..." : "بانتظار المُقدّم لاختيار اللعبة وبدء الجولة..."}</p>
+                  ${
+                    this.playerTitle
+                      ? (() => {
+                          const tm = tvjGetTitleMeta(this.playerTitle);
+                          return `<div class="tvj-wait-title-row"><span class="tvj-title-preview-pill${tm.isEarned ? " is-earned" : ""}">${tvjIcon(tm.icon || "award", "tvj-title-chip-ico")}<span>${escapeHtml(this.playerTitle)}</span></span></div>`;
+                        })()
+                      : ""
+                  }
                 </section>
               `
           }
@@ -4542,6 +4732,63 @@
         });
       }
 
+      this.root.querySelectorAll("[data-pick-title]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const picked = tvjSanitizeTitle(btn.dataset.pickTitle || "");
+          this.formTitle = picked;
+          const pickedMeta = tvjGetTitleMeta(picked);
+          this.root.querySelectorAll("[data-pick-title]").forEach((b) => {
+            const isAct = b === btn;
+            b.classList.toggle("is-selected", isAct);
+            b.setAttribute("aria-checked", isAct ? "true" : "false");
+          });
+          const previewPill = document.getElementById("tvj-title-preview-pill");
+          if (previewPill) {
+            previewPill.className = `tvj-title-preview-pill${picked ? (pickedMeta.isEarned ? " is-earned" : "") : " is-empty"}`;
+            previewPill.innerHTML = picked
+              ? `${tvjIcon(pickedMeta.icon || "award", "tvj-title-chip-ico")}<span>${escapeHtml(picked)}</span>`
+              : `<span>بدون لقب</span>`;
+          }
+        });
+      });
+
+      this.root.querySelectorAll("[data-toggle-live-title]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.liveTitlePickerOpen = !this.liveTitlePickerOpen;
+          this._render(true);
+        });
+      });
+
+      this.root.querySelectorAll("[data-live-pick-title]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (this.titleUpdateBusy || !sync || typeof sync.updatePlayerTitle !== "function") return;
+          const nextTitle = tvjSanitizeTitle(btn.dataset.livePickTitle || "");
+          this.titleUpdateBusy = true;
+          this.playerTitle = nextTitle;
+          this.formTitle = nextTitle;
+          this._render(true);
+          try {
+            await sync.updatePlayerTitle(nextTitle);
+            if (!this._simEmbedMode && window.SeenJeemProfile && typeof window.SeenJeemProfile.setSelectedTitle === "function") {
+              window.SeenJeemProfile.setSelectedTitle(nextTitle);
+            }
+            this.liveTitlePickerOpen = false;
+            this.statusBanner = nextTitle ? `تم تحديث لقبك إلى «${nextTitle}» على التلفزيون` : "تم إزالة اللقب";
+            setTimeout(() => {
+              if (this.statusBanner.includes("اللقب") || this.statusBanner.includes("لقبك")) {
+                this.statusBanner = "";
+                this._render(true);
+              }
+            }, 2600);
+          } catch (_err) {
+            this.errorMsg = "تعذّر تحديث اللقب حالياً، حاول مجدداً.";
+          } finally {
+            this.titleUpdateBusy = false;
+            this._render(true);
+          }
+        });
+      });
+
       this.root.querySelectorAll("[data-pick-team]").forEach((btn) => {
         btn.addEventListener("click", () => {
           this.formRole = "player";
@@ -4566,7 +4813,13 @@
           const name = String((nameInp && nameInp.value) || this.formName || "").trim();
           this.formCode = code;
           this.formName = name;
-          this._executeJoin({ roomCode: code, name, team: this.formTeam, role: this.formRole });
+          this._executeJoin({
+            roomCode: code,
+            name,
+            title: this.formTitle,
+            team: this.formTeam,
+            role: this.formRole
+          });
         });
       }
 

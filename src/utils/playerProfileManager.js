@@ -29,16 +29,93 @@
     "#a78bfa"
   ]);
 
-  const TITLE_PRESETS = Object.freeze([
-    "اللاعب الذكي",
-    "المحقق",
-    "ملك السهرة",
-    "قناص النقاط",
-    "سيد التمويه",
-    "بطل المسابقات",
-    "نجم الجولة",
-    "عاشق التحدي"
+  const TITLE_PRESETS_META = Object.freeze([
+    { id: "smart", label: "اللاعب الذكي", icon: "brain", source: "preset" },
+    { id: "detective", label: "المحقق", icon: "detective", source: "preset" },
+    { id: "night-king", label: "ملك السهرة", icon: "crown", source: "preset" },
+    { id: "sniper", label: "قناص النقاط", icon: "crosshair", source: "preset" },
+    { id: "camo", label: "سيد التمويه", icon: "mask", source: "preset" },
+    { id: "quiz-champ", label: "بطل المسابقات", icon: "trophy", source: "preset" },
+    { id: "round-star", label: "نجم الجولة", icon: "star", source: "preset" },
+    { id: "challenger", label: "عاشق التحدي", icon: "flame", source: "preset" }
   ]);
+
+  const TITLE_PRESETS = Object.freeze(TITLE_PRESETS_META.map((t) => t.label));
+
+  const EARNED_TITLE_META_MAP = Object.freeze({
+    "متسابق نشيط": { id: "rank-2", icon: "zap", source: "rank", hint: "المستوى 2" },
+    "محترف تعليلة": { id: "rank-3", icon: "flame", source: "rank", hint: "المستوى 3" },
+    "أسطورة التحدي": { id: "rank-4", icon: "crown", source: "rank", hint: "المستوى 4+" },
+    "بطل الجولة": { id: "badge-round-champion", icon: "trophy", source: "earned", hint: "حقق أول فوز" },
+    "مدمن تحديات": { id: "badge-challenge-addict", icon: "flame", source: "earned", hint: "أكمل 10 جولات" },
+    "صانع محتوى": { id: "badge-content-creator", icon: "sparkles", source: "earned", hint: "انشر فئة مقترحة" },
+    "خبير تحدي الجمهور": { id: "badge-feud-expert", icon: "mic", source: "earned", hint: "5 جولات تحدي الجمهور" },
+    "متعدد المواهب": { id: "badge-multi-talented", icon: "star", source: "earned", hint: "جرّب 3 ألعاب مختلفة" },
+    "مثابر اليومي": { id: "daily-streak-3", icon: "calendar", source: "earned", hint: "سلسلة 3 أيام بالتحدي اليومي" },
+    "بطل السلسلة": { id: "daily-streak-7", icon: "medal", source: "earned", hint: "سلسلة 7 أيام بالتحدي اليومي" }
+  });
+
+  function sanitizePlayerTitle(raw) {
+    if (typeof raw !== "string") return "";
+    return raw
+      .replace(/[\u0000-\u001F\u007F]/g, "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 26);
+  }
+
+  function getTitleMeta(titleLabel) {
+    const clean = sanitizePlayerTitle(titleLabel);
+    if (!clean) {
+      return { label: "", icon: "award", isEarned: false, source: "none" };
+    }
+    const key = normalizeArabicKey(clean);
+    const earnedKeys = Object.keys(EARNED_TITLE_META_MAP);
+    for (let i = 0; i < earnedKeys.length; i++) {
+      const k = earnedKeys[i];
+      if (normalizeArabicKey(k) === key) {
+        const meta = EARNED_TITLE_META_MAP[k];
+        return {
+          id: meta.id,
+          label: clean,
+          icon: meta.icon || "medal",
+          isEarned: true,
+          source: meta.source || "earned"
+        };
+      }
+    }
+    const preset = TITLE_PRESETS_META.find((t) => normalizeArabicKey(t.label) === key);
+    if (preset) {
+      return {
+        id: preset.id,
+        label: clean,
+        icon: preset.icon || "award",
+        isEarned: false,
+        source: "preset"
+      };
+    }
+    return {
+      id: "custom",
+      label: clean,
+      icon: "award",
+      isEarned: false,
+      source: "custom"
+    };
+  }
+
+  function readDailyChallengeStreak() {
+    try {
+      const raw = localStorage.getItem("taaleelah_daily_challenge_v1");
+      if (!raw) return { currentStreak: 0, bestStreak: 0 };
+      const parsed = JSON.parse(raw);
+      return {
+        currentStreak: Math.max(0, Number(parsed && parsed.currentStreak) || 0),
+        bestStreak: Math.max(0, Number(parsed && parsed.bestStreak) || 0)
+      };
+    } catch (_err) {
+      return { currentStreak: 0, bestStreak: 0 };
+    }
+  }
 
   const RANK_TIERS = Object.freeze([
     { level: 1, minXp: 0, nextXp: 100, title: "لاعب جديد", icon: "🌱" },
@@ -339,7 +416,151 @@
         avatar: p.avatarEmoji || "🎯",
         photoUrl: p.avatarType === "google" ? p.avatarPhotoUrl : "",
         color: p.accentColor || "#22d3ee",
-        title: p.title || ""
+        title: sanitizePlayerTitle(p.title || "")
+      };
+    }
+
+    getSelectedTitle() {
+      return sanitizePlayerTitle(this._profile.title || "");
+    }
+
+    setSelectedTitle(title, opts = {}) {
+      const clean = sanitizePlayerTitle(title);
+      return this.updateProfile({ title: clean }, opts);
+    }
+
+    /**
+     * قائمة الألقاب المتاحة للاعب: الألقاب المكتسبة (حسب المستوى والأوسمة وسلسلة التحدي اليومي) + الألقاب الافتراضية
+     */
+    getAvailableTitles() {
+      let stats = null;
+      try {
+        stats = this.computePlayerStats();
+      } catch (_err) {
+        stats = { level: 1, badges: [] };
+      }
+      const level = Number(stats && stats.level) || 1;
+      const badges = Array.isArray(stats && stats.badges) ? stats.badges : [];
+      const badgeUnlockedById = new Map(badges.map((b) => [b.id, Boolean(b.unlocked)]));
+      const daily = readDailyChallengeStreak();
+      const maxStreak = Math.max(daily.currentStreak, daily.bestStreak);
+
+      const earnedCandidates = [
+        {
+          id: "rank-4",
+          label: "أسطورة التحدي",
+          icon: "crown",
+          source: "rank",
+          isEarned: true,
+          unlocked: level >= 4,
+          hint: "بلوغ المستوى 4"
+        },
+        {
+          id: "rank-3",
+          label: "محترف تعليلة",
+          icon: "flame",
+          source: "rank",
+          isEarned: true,
+          unlocked: level >= 3,
+          hint: "بلوغ المستوى 3"
+        },
+        {
+          id: "rank-2",
+          label: "متسابق نشيط",
+          icon: "zap",
+          source: "rank",
+          isEarned: true,
+          unlocked: level >= 2,
+          hint: "بلوغ المستوى 2"
+        },
+        {
+          id: "daily-streak-7",
+          label: "بطل السلسلة",
+          icon: "medal",
+          source: "earned",
+          isEarned: true,
+          unlocked: maxStreak >= 7,
+          hint: "سلسلة 7 أيام في التحدي اليومي"
+        },
+        {
+          id: "daily-streak-3",
+          label: "مثابر اليومي",
+          icon: "calendar",
+          source: "earned",
+          isEarned: true,
+          unlocked: maxStreak >= 3,
+          hint: "سلسلة 3 أيام في التحدي اليومي"
+        },
+        {
+          id: "badge-round-champion",
+          label: "بطل الجولة",
+          icon: "trophy",
+          source: "earned",
+          isEarned: true,
+          unlocked: Boolean(badgeUnlockedById.get("round-champion")),
+          hint: "تحقيق أول فوز"
+        },
+        {
+          id: "badge-challenge-addict",
+          label: "مدمن تحديات",
+          icon: "flame",
+          source: "earned",
+          isEarned: true,
+          unlocked: Boolean(badgeUnlockedById.get("challenge-addict")),
+          hint: "إكمال 10 جولات"
+        },
+        {
+          id: "badge-content-creator",
+          label: "صانع محتوى",
+          icon: "sparkles",
+          source: "earned",
+          isEarned: true,
+          unlocked: Boolean(badgeUnlockedById.get("content-creator")),
+          hint: "قبول ونشر أول فئة مقترحة"
+        },
+        {
+          id: "badge-feud-expert",
+          label: "خبير تحدي الجمهور",
+          icon: "mic",
+          source: "earned",
+          isEarned: true,
+          unlocked: Boolean(badgeUnlockedById.get("feud-expert")),
+          hint: "لعب 5 جولات في تحدي الجمهور"
+        },
+        {
+          id: "badge-multi-talented",
+          label: "متعدد المواهب",
+          icon: "star",
+          source: "earned",
+          isEarned: true,
+          unlocked: Boolean(badgeUnlockedById.get("multi-talented")),
+          hint: "تجربة 3 ألعاب مختلفة"
+        }
+      ];
+
+      const unlockedEarned = earnedCandidates.filter((t) => t.unlocked);
+      const lockedEarned = earnedCandidates.filter((t) => !t.unlocked);
+      const presets = TITLE_PRESETS_META.map((t) => ({
+        ...t,
+        isEarned: false,
+        unlocked: true,
+        hint: ""
+      }));
+
+      const seen = new Set();
+      const unlocked = [];
+      [...unlockedEarned, ...presets].forEach((item) => {
+        const key = normalizeArabicKey(item.label);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        unlocked.push(item);
+      });
+
+      return {
+        unlocked,
+        earnedUnlocked: unlockedEarned,
+        locked: lockedEarned,
+        presets
       };
     }
 
@@ -754,7 +975,11 @@
     AVATAR_PRESETS,
     COLOR_PRESETS,
     TITLE_PRESETS,
+    TITLE_PRESETS_META,
+    EARNED_TITLE_META_MAP,
     RANK_TIERS,
+    sanitizePlayerTitle,
+    getTitleMeta,
     createDefaultProfile,
     sanitizeProfile,
     computeRankFromXp
