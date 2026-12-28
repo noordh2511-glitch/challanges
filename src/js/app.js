@@ -22602,23 +22602,50 @@
           },
           { reasonText: "سجّل دخولك بحساب Google لبدء «جولة سريعة» وحفظ تقدمك." }
         ),
-      openCategoryQuick: (categoryId) =>
-        requireAuthForAction(
-          async () => {
-            showSeenJeemSetup();
-            if (categoryId && (!Array.isArray(state.allCategories) || !state.allCategories.some((c) => c.id === categoryId))) {
-              await ensureCategoryMetaLoaded();
+      openCategoryQuick: (categoryId, opts = null) => {
+        const cleanId = String(categoryId || "").trim();
+        const allowGuest = Boolean(opts && opts.allowGuest);
+        const runOpen = async () => {
+          showSeenJeemSetup({ skipDraftRestore: Boolean(cleanId) });
+          if (cleanId && (!Array.isArray(state.allCategories) || !state.allCategories.some((c) => c.id === cleanId))) {
+            await ensureCategoryMetaLoaded().catch(() => {});
+          }
+          const matchedCat =
+            cleanId && Array.isArray(state.allCategories)
+              ? state.allCategories.find((c) => c && c.id === cleanId)
+              : null;
+          if (matchedCat) {
+            if (!state.selectedCategoryIds.includes(cleanId)) {
+              state.selectedCategoryIds = [cleanId, ...state.selectedCategoryIds].slice(0, 6);
             }
-            if (categoryId && Array.isArray(state.allCategories) && state.allCategories.some((c) => c.id === categoryId)) {
-              if (!state.selectedCategoryIds.includes(categoryId)) {
-                state.selectedCategoryIds = [categoryId, ...state.selectedCategoryIds].slice(0, 6);
-              }
-              renderSetupScreen();
-              showToast("✨ تم تحديد الفئة الرائجة — اختر باقي الفئات واضغط «ابدأ اللعبة»!", "success");
+            if (typeof setSetupWizardStep === "function") {
+              setSetupWizardStep(1);
             }
-          },
-          { reasonText: "سجّل دخولك بحساب Google للعب الفئات الرائجة وحفظ إحصائياتك." }
-        ),
+            renderSetupScreen();
+            const customToast = opts && opts.toastMessage;
+            const catLabel = String(matchedCat.name || "").trim();
+            showToast(
+              customToast ||
+                (catLabel
+                  ? `تم تجهيز فئة «${catLabel}» — اختر باقي الفئات واضغط «ابدأ اللعبة»!`
+                  : "تم تحديد الفئة الرائجة — اختر باقي الفئات واضغط «ابدأ اللعبة»!"),
+              "success"
+            );
+            return true;
+          }
+          if (cleanId) {
+            renderSetupScreen();
+            showToast("لم نجد الفئة المطلوبة في القائمة الحالية — اختر أي فئة من «التحدي الثقافي» للبدء!", "info");
+          }
+          return false;
+        };
+        if (allowGuest) {
+          return runOpen();
+        }
+        return requireAuthForAction(runOpen, {
+          reasonText: "سجّل دخولك بحساب Google للعب الفئات الرائجة وحفظ إحصائياتك."
+        });
+      },
       openBaraResultCard: (sessionData) => openResultCardModal({ cardType: "bara-salfa", sessionData }),
       openMafiaResultCard: (sessionData) => openResultCardModal({ cardType: "mafia", sessionData }),
       openQuizRaceResultCard: (sessionData) => openResultCardModal({ cardType: "quiz-race", sessionData }),
@@ -23104,8 +23131,104 @@
       }
     }
 
+    // روابط الدخول المباشر من الريلز والبايو (?daily=1 | ?spotlight=<catId> | ?cat=<catId> | ?challenge=daily|weekly)
+    handleStartupDeepLinks();
+
     // تحميل وحدة التتبع المباشر بشكل كسول بعد اكتمال فتح الواجهة لضمان عدم التأثير على سرعة الـ Boot
     scheduleLiveAnalyticsBoot();
+  }
+
+  let _startupDeepLinksHandled = false;
+  function handleStartupDeepLinks() {
+    if (_startupDeepLinksHandled) return;
+    _startupDeepLinksHandled = true;
+    try {
+      if (resolveInitialUrlMode() !== "host" || isCompanionOrTvMode()) return;
+      const searchStr = String((window.location && window.location.search) || "");
+      if (!searchStr || searchStr === "?") return;
+      const params = new URLSearchParams(searchStr);
+
+      const rawMode = String(params.get("mode") || "").trim().toLowerCase();
+      if (
+        (rawMode && rawMode !== "host") ||
+        params.has("join") ||
+        params.has("pairTV") ||
+        params.has("pairtv")
+      ) {
+        return;
+      }
+
+      const cleanDeepLinkParams = (keys) => {
+        try {
+          if (!window.history || typeof window.history.replaceState !== "function") return;
+          const url = new URL(window.location.href);
+          let changed = false;
+          keys.forEach((key) => {
+            if (url.searchParams.has(key)) {
+              url.searchParams.delete(key);
+              changed = true;
+            }
+          });
+          if (!changed) return;
+          const nextSearch = url.searchParams.toString();
+          const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${url.hash || ""}`;
+          window.history.replaceState(window.history.state, "", nextUrl);
+        } catch (_cleanErr) {}
+      };
+
+      const dailyParam = String(params.get("daily") || "").trim().toLowerCase();
+      const challengeParam = String(params.get("challenge") || "").trim().toLowerCase();
+      const rawSpotlight = params.get("spotlight") || params.get("cat") || "";
+      const cleanCatId = String(rawSpotlight)
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, "")
+        .slice(0, 64);
+
+      if (dailyParam === "1" || challengeParam === "daily") {
+        cleanDeepLinkParams(["daily", "challenge"]);
+        if (window.TaaleelahDailyChallenge && typeof window.TaaleelahDailyChallenge.open === "function") {
+          window.TaaleelahDailyChallenge.open();
+        }
+        return;
+      }
+
+      if (cleanCatId) {
+        cleanDeepLinkParams(["spotlight", "cat"]);
+        if (window.SeenJeemHostBridge && typeof window.SeenJeemHostBridge.openCategoryQuick === "function") {
+          window.SeenJeemHostBridge.openCategoryQuick(cleanCatId, {
+            allowGuest: true,
+            source: "deep_link"
+          });
+        } else {
+          showSeenJeemSetup();
+          showToast("تم فتح شاشة إعداد التحدي الثقافي — اختر فئاتك للبدء!", "info");
+        }
+        return;
+      }
+
+      if (challengeParam === "weekly") {
+        cleanDeepLinkParams(["challenge"]);
+        const weeklyCatId = String(
+          (window.AlMaidanHeroCarousel &&
+            typeof window.AlMaidanHeroCarousel.getActiveWeeklySpotlight === "function" &&
+            window.AlMaidanHeroCarousel.getActiveWeeklySpotlight()?.categoryId) ||
+            ""
+        ).trim();
+        if (
+          weeklyCatId &&
+          window.SeenJeemHostBridge &&
+          typeof window.SeenJeemHostBridge.openCategoryQuick === "function"
+        ) {
+          window.SeenJeemHostBridge.openCategoryQuick(weeklyCatId, {
+            allowGuest: true,
+            source: "weekly_deep_link"
+          });
+        } else {
+          showSeenJeemSetup();
+          showToast("اختر فئة تحدي الأسبوع من القائمة للبدء!", "info");
+        }
+      }
+    } catch (_deepLinkErr) {}
   }
 
   if (document.readyState === "loading") {

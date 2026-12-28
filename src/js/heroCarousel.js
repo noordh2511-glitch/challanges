@@ -14,6 +14,58 @@
 
   const AUTO_MS = 4800;
   const DEFAULT_BG = "src/assets/brand/main-cover-bg.webp?v=6.0.60";
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const WEEKLY_REELS_SPOTLIGHTS = Object.freeze([
+    {
+      categoryId: "sh17-ucl",
+      title: "تحدي دوري أبطال أوروبا",
+      subtitle: "نفس أسئلة ريلز الأسبوع — اختبر معلوماتك الكروية مع ربعك الآن!",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "trophy",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    },
+    {
+      categoryId: "sh2-jo",
+      title: "تحدي الأردن ومعالمه",
+      subtitle: "أسئلة سريعة عن الأردن والمدن والتراث — هل تجيب 5 من 5؟",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "flag",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    },
+    {
+      categoryId: "sh20-eg-classics",
+      title: "تحدي المسلسلات المصرية الخالدة",
+      subtitle: "مشاهد وشخصيات لا تُنسى من كلاسيكيات الدراما — تحدّى العائلة الآن!",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "sparkles",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    },
+    {
+      categoryId: "sh13-detective",
+      title: "تحدي الألغاز البوليسية والاستنتاج",
+      subtitle: "قضايا ذكاء واستنتاج خلال 60 ثانية — من أذكى واحد بالجمعة؟",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "flame",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    },
+    {
+      categoryId: "sh18-sahaba",
+      title: "تحدي سير الصحابة والتابعين",
+      subtitle: "أسئلة تاريخية وثقافية قيّمة مناسبة لكل أفراد العائلة",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "book-open",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    },
+    {
+      categoryId: "sh17-fb-rec",
+      title: "تحدي أرقام وانتقالات كرة القدم",
+      subtitle: "أرقام قياسية وصفقات تاريخية — أثبت إنك موسوعة كورة!",
+      badge: "تحدي الأسبوع • @taaleelahplay",
+      icon: "trophy",
+      bg: "images/games/seen-jeem.webp?v=6.0.60"
+    }
+  ]);
+
   const DEFAULT_TRENDING = [
     { id: "sh3-fb", name: "كرة القدم العالمية", icon: "trophy", gameMode: "jeopardy" },
     { id: "sh2-jo", name: "الأردن والنشامى", icon: "flag", gameMode: "jeopardy" },
@@ -30,8 +82,30 @@
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
     trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>',
     flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
-    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>'
+    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>',
+    "external-link": '<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>'
   });
+
+  function getActiveWeeklySpotlight() {
+    try {
+      const p = window.AlMaidanPlatform;
+      const live = p && typeof p.getWeeklySpotlight === "function" ? p.getWeeklySpotlight() : null;
+      if (live && live.isActive !== false && live.categoryId && live.title) {
+        return {
+          categoryId: String(live.categoryId).trim(),
+          title: String(live.title).trim(),
+          subtitle: String(
+            live.subtitle || "نفس أسئلة ريلز الأسبوع — اختبر معلوماتك الآن مع ربعك!"
+          ).trim(),
+          badge: String(live.badge || "تحدي الأسبوع • @taaleelahplay").trim(),
+          icon: String(live.icon || "flame").trim(),
+          bg: String(live.bg || "images/games/seen-jeem.webp?v=6.0.60").trim()
+        };
+      }
+    } catch (_err) {}
+    const weekIdx = Math.floor(Date.now() / WEEK_MS) % WEEKLY_REELS_SPOTLIGHTS.length;
+    return WEEKLY_REELS_SPOTLIGHTS[weekIdx] || WEEKLY_REELS_SPOTLIGHTS[0];
+  }
 
   function renderIcon(name, className) {
     const cls = className ? `ui-icon ${className}` : "ui-icon";
@@ -53,6 +127,10 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function formatHandleBdi(str) {
+    return escapeHtml(str).replace(/@([A-Za-z0-9._]+)/g, '<bdi dir="ltr">@$1</bdi>');
   }
 
   function safeExternalUrl(raw) {
@@ -106,7 +184,12 @@
       if (p && typeof p.on === "function") {
         p.on("heroPromo", () => this._rebuildSlides(true));
         p.on("trending", () => this._rebuildSlides(true));
+        p.on("weeklySpotlight", () => this._rebuildSlides(true));
       }
+    }
+
+    getActiveWeeklySpotlight() {
+      return getActiveWeeklySpotlight();
     }
 
     _getTop3Trending() {
@@ -135,6 +218,7 @@
 
     _buildSlidesData() {
       const trending = this._getTop3Trending();
+      const spotlight = getActiveWeeklySpotlight();
       const slides = [
         {
           id: "brand-quick",
@@ -161,6 +245,28 @@
                 <button type="button" class="btn btn-gold-outline btn-sm hc-cta-btn hc-join-room-btn" data-hc-action="join_tv_room">
                   ${renderIcon("tv", "hc-btn-icon")}
                   <span>انضم برمز غرفة</span>
+                </button>
+              </div>
+            </div>
+          `
+        },
+        {
+          id: "weekly-reels-spotlight",
+          bg: spotlight.bg || "images/games/seen-jeem.webp?v=6.0.60",
+          accent: "is-spotlight",
+          html: `
+            <div class="hc-slide-inner hc-slide-spotlight">
+              <span class="hc-pill is-spotlight">${renderIcon("flame", "hc-pill-icon")}<span>${formatHandleBdi(spotlight.badge || "تحدي الأسبوع • @taaleelahplay")}</span></span>
+              <h2 class="hc-title">${escapeHtml(spotlight.title)}</h2>
+              <p class="hc-subtitle">${escapeHtml(spotlight.subtitle)}</p>
+              <div class="hc-cta-row">
+                <button type="button" class="btn btn-primary btn-sm hc-cta-btn hc-spotlight-primary-btn" data-hc-action="weekly_spotlight" data-hc-category-id="${escapeHtml(spotlight.categoryId)}">
+                  ${renderIcon("zap", "hc-btn-icon")}
+                  <span>العب تحدي الأسبوع الآن</span>
+                </button>
+                <button type="button" class="btn btn-gold-outline btn-sm hc-cta-btn hc-spotlight-follow-btn" data-hc-action="url" data-hc-url="https://www.instagram.com/taaleelahplay">
+                  ${renderIcon("external-link", "hc-btn-icon")}
+                  <span>تابع <bdi dir="ltr">@taaleelahplay</bdi></span>
                 </button>
               </div>
             </div>
@@ -294,7 +400,7 @@
       const slidesHtml = this.slides
         .map(
           (s, idx) => `
-          <div class="hc-slide ${escapeHtml(s.accent || "")}${idx === this.currentIndex ? " is-active" : ""}" data-hc-slide="${idx}" aria-hidden="${idx === this.currentIndex ? "false" : "true"}">
+          <div class="hc-slide ${escapeHtml(s.accent || "")}${idx === this.currentIndex ? " is-active" : ""}" data-hc-slide="${idx}" data-hc-slide-id="${escapeHtml(s.id || "")}" aria-hidden="${idx === this.currentIndex ? "false" : "true"}">
             ${
               preserveStaticSlide0 && idx === 0
                 ? ""
@@ -404,7 +510,9 @@
 
       this.root.querySelectorAll("[data-hc-action]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          this._handleAction(btn.dataset.hcAction, btn.dataset.hcUrl || "");
+          this._handleAction(btn.dataset.hcAction, btn.dataset.hcUrl || "", {
+            categoryId: btn.dataset.hcCategoryId || ""
+          });
         });
       });
 
@@ -425,9 +533,33 @@
       });
     }
 
-    _handleAction(action, externalUrl) {
+    _handleAction(action, externalUrl, extraData = null) {
       if (action === "url" && externalUrl) {
         window.open(externalUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      if (action === "weekly_spotlight") {
+        const catId =
+          (extraData && extraData.categoryId) ||
+          (getActiveWeeklySpotlight() && getActiveWeeklySpotlight().categoryId) ||
+          "";
+        if (
+          catId &&
+          window.SeenJeemHostBridge &&
+          typeof window.SeenJeemHostBridge.openCategoryQuick === "function"
+        ) {
+          window.SeenJeemHostBridge.openCategoryQuick(catId, {
+            allowGuest: true,
+            source: "weekly_spotlight"
+          });
+        } else if (
+          window.SeenJeemHostBridge &&
+          typeof window.SeenJeemHostBridge.openTriviaSetup === "function"
+        ) {
+          window.SeenJeemHostBridge.openTriviaSetup();
+        } else {
+          document.getElementById("btn-launch-seen-jeem")?.click();
+        }
         return;
       }
       if (action === "quick_round") {
