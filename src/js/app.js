@@ -23978,6 +23978,7 @@
           reasonText: "سجّل دخولك بحساب Google للعب الفئات الرائجة وحفظ إحصائياتك."
         });
       },
+      openResultCard: (payload) => openResultCardModal(payload || null),
       openBaraResultCard: (sessionData) => openResultCardModal({ cardType: "bara-salfa", sessionData }),
       openMafiaResultCard: (sessionData) => openResultCardModal({ cardType: "mafia", sessionData }),
       openQuizRaceResultCard: (sessionData) => openResultCardModal({ cardType: "quiz-race", sessionData }),
@@ -24257,6 +24258,48 @@
         btnOpenDaily.addEventListener("click", () => {
           if (window.TaaleelahDailyChallenge && typeof window.TaaleelahDailyChallenge.open === "function") {
             window.TaaleelahDailyChallenge.open();
+          }
+        });
+      }
+    }
+    if (window.TaaleelahOlympiad && typeof window.TaaleelahOlympiad.init === "function") {
+      window.TaaleelahOlympiad.init({
+        ensureCategoryMetaLoaded: (opts) => ensureCategoryMetaLoaded(opts),
+        ensureCategoriesQuestionsLoaded: (ids, opts) => ensureCategoriesQuestionsLoaded(ids, opts),
+        getAllCategories: () => (Array.isArray(state.allCategories) ? state.allCategories : []),
+        showToast: (msg, variant = "info") => showToast(msg, variant),
+        getTheme: () => state.theme,
+        openResultCard: (payload) => openResultCardModal(payload),
+        onAudio: (kind, payload) => {
+          const audio = window.SeenJeemAudio;
+          if (!audio) return;
+          if (kind === "correct" && typeof audio.playScore === "function") {
+            audio.playScore(true);
+          } else if (kind === "wrong" && typeof audio.playWrongAnswer === "function") {
+            audio.playWrongAnswer();
+          } else if (kind === "timeout" && typeof audio.playTimeUp === "function") {
+            audio.playTimeUp();
+          } else if (kind === "tick" && typeof audio.playTick === "function") {
+            audio.playTick(Boolean(payload && payload.urgent));
+          } else if (kind === "complete" && typeof audio.playVictory === "function") {
+            audio.playVictory();
+          } else if (kind === "open" && typeof audio.playTileOpen === "function") {
+            audio.playTileOpen();
+          }
+        },
+        onHaptics: (kind) => {
+          const h = window.TaaleelahHaptics;
+          if (h && typeof h[kind] === "function") {
+            h[kind]();
+          }
+        }
+      });
+      const btnOpenOlympiad = document.getElementById("btn-open-olympiad");
+      if (btnOpenOlympiad && !btnOpenOlympiad.dataset.olyBound) {
+        btnOpenOlympiad.dataset.olyBound = "1";
+        btnOpenOlympiad.addEventListener("click", () => {
+          if (window.TaaleelahOlympiad && typeof window.TaaleelahOlympiad.open === "function") {
+            window.TaaleelahOlympiad.open();
           }
         });
       }

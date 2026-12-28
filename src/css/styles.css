@@ -46714,3 +46714,1440 @@ html[data-theme="majlis"] .pf-dna-share-btn {
     transform: none !important;
   }
 }
+
+/* =========================================================
+   المرحلة H7: وضع «أولمبياد تعليلة» (سهرة 3 أشواط متتالية بسكور واحد — Editorial Dark Studio)
+   - بطاقة الإطلاق المدمجة (#hub-olympiad-card) ونافذة الأولمبياد (#olympiad-modal)
+   - توافق كامل مع الثيمات الثلاثة (original / retro / majlis) و prefers-reduced-motion
+   ========================================================= */
+
+.hub-olympiad-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-inline-start: 3px solid #F59E0B;
+  box-shadow: 0 8px 22px rgba(4, 7, 18, 0.34);
+  min-width: 0;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.hub-olympiad-card:hover {
+  border-color: rgba(245, 158, 11, 0.38);
+  border-inline-start-color: #FCD34D;
+}
+
+.hub-olympiad-lead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hub-olympiad-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.hub-olympiad-ico-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hub-olympiad-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: right;
+}
+
+.hub-olympiad-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.3;
+}
+
+.hub-olympiad-desc {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.35;
+}
+
+.hub-olympiad-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 100%);
+  color: #111827;
+  border: 1px solid rgba(252, 211, 77, 0.55);
+  box-shadow: none;
+}
+
+.hub-olympiad-cta:hover {
+  background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%);
+  color: #0B0F1A;
+}
+
+.hub-olympiad-cta-svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* نافذة أولمبياد تعليلة (#olympiad-modal) */
+#olympiad-modal[hidden] {
+  display: none !important;
+}
+
+#olympiad-modal.olympiad-modal {
+  z-index: 265;
+  padding: 14px;
+}
+
+.olympiad-modal-card {
+  max-width: 640px;
+  width: 100%;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-radius: 20px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 24px 64px rgba(4, 7, 18, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 28px);
+  overflow: hidden;
+}
+
+.oly-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.oly-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.oly-header-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  flex-shrink: 0;
+}
+
+.oly-header-ico .ui-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.oly-modal-title {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.25;
+  margin: 0;
+}
+
+.oly-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 11px;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.oly-close-btn:hover,
+.oly-close-btn:focus-visible {
+  color: #F8FAFC;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.oly-close-btn .ui-icon {
+  width: 19px;
+  height: 19px;
+}
+
+/* الشريط العلوي الموحّد (الأشواط الثلاثة + السكور التراكمي الحي) */
+.oly-top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  flex-shrink: 0;
+}
+
+.oly-top-bar[hidden] {
+  display: none !important;
+}
+
+.oly-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.oly-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  background: rgba(11, 15, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+  text-align: center;
+}
+
+.oly-step-pill.is-active {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.oly-step-pill.is-done {
+  color: #34D399;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.34);
+}
+
+.oly-step-ico {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.oly-step-svg,
+.oly-inline-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.oly-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oly-scoreboard-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 7px;
+}
+
+.oly-score-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(11, 15, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.oly-score-chip.is-leading {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.oly-score-chip.is-turn {
+  border-color: var(--oly-team-color, #F59E0B);
+}
+
+.oly-score-dot,
+.oly-team-color-dot,
+.oly-turn-dot,
+.oly-award-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--oly-team-color, #F59E0B);
+  flex-shrink: 0;
+}
+
+.oly-score-name {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.oly-score-val {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #FCD34D;
+  flex-shrink: 0;
+}
+
+/* جسم النافذة القابل للتمرير */
+.oly-modal-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding-inline-end: 2px;
+}
+
+/* مرحلة الإعداد */
+.oly-setup-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.oly-setup-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oly-setup-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #FCD34D;
+}
+
+.oly-setup-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.oly-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oly-roadmap-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  min-width: 0;
+}
+
+.oly-roadmap-item.is-gold {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.oly-roadmap-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #FCD34D;
+  flex-shrink: 0;
+}
+
+.oly-roadmap-svg {
+  width: 16px;
+  height: 16px;
+}
+
+.oly-roadmap-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.oly-roadmap-copy strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.oly-roadmap-copy span {
+  font-size: 0.72rem;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.oly-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.oly-count-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oly-count-pill {
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  background: var(--surface-elevated, #1B2338);
+  color: var(--text-secondary, #CBD5E1);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.oly-count-pill.is-active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #F59E0B;
+  color: #FCD34D;
+}
+
+.oly-team-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.oly-team-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.oly-team-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-team-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+  background: var(--surface-elevated, #1B2338);
+  color: var(--text-primary, #F8FAFC);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.oly-team-input:focus {
+  outline: none;
+  border-color: #F59E0B;
+}
+
+/* الأزرار الأساسية والثانوية */
+.oly-primary-btn,
+.oly-secondary-btn,
+.oly-ghost-btn,
+.oly-reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.oly-primary-btn {
+  background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 100%);
+  color: #111827;
+  border: 1px solid rgba(252, 211, 77, 0.6);
+}
+
+.oly-primary-btn:hover {
+  background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%);
+}
+
+.oly-secondary-btn,
+.oly-reveal-btn {
+  background: var(--surface-elevated, #1B2338);
+  color: #FCD34D;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+}
+
+.oly-secondary-btn:hover,
+.oly-reveal-btn:hover {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.oly-ghost-btn {
+  background: transparent;
+  color: var(--text-secondary, #CBD5E1);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+}
+
+.oly-ghost-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #F8FAFC;
+}
+
+.oly-btn-svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* شاشة التحميل */
+.oly-loading-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 16px;
+}
+
+.oly-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(245, 158, 11, 0.22);
+  border-top-color: #F59E0B;
+  animation: olySpin 0.8s linear infinite;
+}
+
+@keyframes olySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.oly-loading-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.oly-loading-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted, #94A3B8);
+}
+
+/* بطاقة الشوط المشتركة */
+.oly-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.oly-stage-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.oly-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+.oly-meta-pill.is-gold {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.oly-meta-pill.is-flame {
+  color: #FDA4AF;
+  background: rgba(244, 63, 94, 0.13);
+  border-color: rgba(244, 63, 94, 0.34);
+}
+
+.oly-meta-counter {
+  margin-inline-start: auto;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-turn-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-inline-start: 3px solid var(--oly-team-color, #F59E0B);
+  font-size: 0.86rem;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.oly-cat-tag {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-question-box {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--text-primary, #F8FAFC);
+  text-align: center;
+}
+
+.oly-answer-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(52, 211, 153, 0.11);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  text-align: center;
+}
+
+.oly-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #34D399;
+}
+
+.oly-answer-text {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #F8FAFC;
+}
+
+/* أزرار منح النقاط للفرق */
+.oly-award-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.oly-award-heading {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-award-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.oly-award-team-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.11));
+  color: var(--text-primary, #F8FAFC);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.oly-award-team-btn.is-suggested {
+  border-color: var(--oly-team-color, #F59E0B);
+}
+
+.oly-award-team-btn:hover:not(:disabled) {
+  border-color: #F59E0B;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.oly-award-team-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.oly-award-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  text-align: right;
+}
+
+.oly-award-pts {
+  color: #FCD34D;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* شاشة الاستراحة بين الأشواط */
+.oly-break-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.oly-break-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.oly-break-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  flex-shrink: 0;
+}
+
+.oly-break-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.oly-break-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.oly-break-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.oly-break-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+.oly-break-row.is-first {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.oly-break-rank {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #FCD34D;
+  min-width: 24px;
+}
+
+.oly-break-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  flex: 1 1 auto;
+}
+
+.oly-break-total {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #FCD34D;
+}
+
+.oly-next-preview {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-inline-start: 3px solid #F59E0B;
+}
+
+.oly-next-preview.is-decider {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.oly-next-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #FCD34D;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+
+.oly-next-preview-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+/* بطاقات تحدي الجمهور (الشوط 2) */
+.oly-crowd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oly-crowd-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  color: var(--text-primary, #F8FAFC);
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.oly-crowd-card.is-hidden:hover {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.oly-crowd-card.is-revealed {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(52, 211, 153, 0.1);
+  cursor: default;
+}
+
+.oly-crowd-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #FCD34D;
+  font-size: 0.78rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.oly-crowd-text {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #F8FAFC;
+  flex: 1 1 auto;
+  line-height: 1.3;
+}
+
+.oly-crowd-placeholder {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+  flex: 1 1 auto;
+}
+
+.oly-crowd-pts {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #34D399;
+  flex-shrink: 0;
+}
+
+.oly-crowd-pts-hidden {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  flex-shrink: 0;
+}
+
+.oly-crowd-tools {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* الشوط 3: جولة البرق المضاعفة ×2 */
+.oly-blitz-timer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+}
+
+.oly-blitz-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.oly-blitz-timer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.oly-blitz-timer-readout {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #FCD34D;
+  font-variant-numeric: tabular-nums;
+}
+
+.oly-blitz-timer-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.oly-blitz-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, #FCD34D);
+  transition: width 0.25s linear;
+}
+
+#olympiad-modal.is-timer-urgent > .olympiad-modal-card {
+  border-color: rgba(244, 63, 94, 0.65);
+}
+
+#olympiad-modal.is-timer-urgent .oly-blitz-timer-readout {
+  color: #FB7185;
+}
+
+#olympiad-modal.is-timer-urgent .oly-blitz-timer-fill {
+  background: #F43F5E;
+}
+
+.oly-blitz-team-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oly-blitz-picker-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.oly-blitz-team-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.oly-blitz-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  color: var(--text-secondary, #CBD5E1);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.oly-blitz-team-pill.is-active {
+  border-color: var(--oly-team-color, #F59E0B);
+  background: rgba(245, 158, 11, 0.16);
+  color: #F8FAFC;
+}
+
+.oly-host-answer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(11, 15, 26, 0.55);
+  border: 1px dashed rgba(252, 211, 77, 0.34);
+  font-size: 0.86rem;
+}
+
+.oly-host-answer-tag {
+  color: var(--text-muted, #94A3B8);
+  font-weight: 700;
+}
+
+.oly-host-answer-val {
+  color: #FCD34D;
+  font-weight: 900;
+}
+
+.oly-blitz-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+
+.oly-blitz-correct-btn,
+.oly-blitz-skip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.oly-blitz-correct-btn {
+  background: linear-gradient(180deg, #34D399 0%, #10B981 100%);
+  color: #062118;
+  border: 1px solid rgba(52, 211, 153, 0.6);
+}
+
+.oly-blitz-skip-btn {
+  background: var(--surface-elevated, #1B2338);
+  color: var(--text-secondary, #CBD5E1);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+}
+
+.oly-end-blitz-btn {
+  min-height: 44px;
+  font-size: 0.84rem;
+}
+
+/* شاشة التتويج النهائية */
+.oly-winner-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.oly-winner-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.oly-winner-crown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(252, 211, 77, 0.44);
+  color: #FCD34D;
+}
+
+.oly-winner-crown-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.oly-winner-eyebrow {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #FCD34D;
+}
+
+.oly-winner-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #F8FAFC;
+}
+
+.oly-winner-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #CBD5E1);
+}
+
+.oly-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 13px;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  background: var(--surface-elevated, #1B2338);
+}
+
+.oly-breakdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.oly-breakdown-table th,
+.oly-breakdown-table td {
+  padding: 10px 8px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.oly-breakdown-table th {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  background: rgba(11, 15, 26, 0.35);
+}
+
+.oly-breakdown-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.oly-breakdown-table tbody tr.is-winner-row {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.oly-td-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: right !important;
+  font-weight: 800;
+  color: #F8FAFC;
+}
+
+.oly-rank-badge {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #FCD34D;
+}
+
+.oly-td-team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
+}
+
+.oly-td-total strong {
+  color: #FCD34D;
+  font-size: 0.94rem;
+}
+
+.oly-winner-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.oly-winner-secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* استجابة الموبايل (375px / 412px) */
+@media (max-width: 680px) {
+  .hub-olympiad-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 11px 12px;
+  }
+
+  .hub-olympiad-ico {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hub-olympiad-title {
+    font-size: 0.89rem;
+  }
+
+  .hub-olympiad-desc {
+    font-size: 0.75rem;
+  }
+
+  .hub-olympiad-cta {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  #olympiad-modal.olympiad-modal {
+    padding: 10px;
+  }
+
+  .olympiad-modal-card {
+    padding: 14px 13px 15px;
+    border-radius: 17px;
+    gap: 11px;
+  }
+
+  .oly-roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .oly-team-inputs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .oly-crowd-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .oly-blitz-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .oly-winner-secondary-row {
+    grid-template-columns: 1fr;
+  }
+
+  .oly-step-pill {
+    padding: 6px 4px;
+    font-size: 0.71rem;
+  }
+
+  .oly-question-box {
+    font-size: 0.98rem;
+    padding: 13px;
+  }
+
+  .oly-breakdown-table th,
+  .oly-breakdown-table td {
+    padding: 8px 5px;
+    font-size: 0.78rem;
+  }
+
+  .oly-td-team-name {
+    max-width: 92px;
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .hub-olympiad-card,
+html[data-theme="retro"] .olympiad-modal-card {
+  border-radius: 0 !important;
+  background: var(--bg-surface, #1C1538);
+  border: 2px solid var(--border-subtle, #3B3069);
+  box-shadow: 4px 4px 0 #000000;
+}
+
+html[data-theme="retro"] .hub-olympiad-card {
+  border-inline-start: 4px solid #FFE600;
+}
+
+html[data-theme="retro"] .hub-olympiad-ico,
+html[data-theme="retro"] .hub-olympiad-cta,
+html[data-theme="retro"] .oly-header-ico,
+html[data-theme="retro"] .oly-close-btn,
+html[data-theme="retro"] .oly-top-bar,
+html[data-theme="retro"] .oly-step-pill,
+html[data-theme="retro"] .oly-score-chip,
+html[data-theme="retro"] .oly-roadmap-item,
+html[data-theme="retro"] .oly-count-pill,
+html[data-theme="retro"] .oly-team-input,
+html[data-theme="retro"] .oly-primary-btn,
+html[data-theme="retro"] .oly-secondary-btn,
+html[data-theme="retro"] .oly-ghost-btn,
+html[data-theme="retro"] .oly-reveal-btn,
+html[data-theme="retro"] .oly-question-box,
+html[data-theme="retro"] .oly-answer-box,
+html[data-theme="retro"] .oly-award-team-btn,
+html[data-theme="retro"] .oly-crowd-card,
+html[data-theme="retro"] .oly-blitz-timer-box,
+html[data-theme="retro"] .oly-blitz-team-pill,
+html[data-theme="retro"] .oly-blitz-correct-btn,
+html[data-theme="retro"] .oly-blitz-skip-btn,
+html[data-theme="retro"] .oly-winner-hero,
+html[data-theme="retro"] .oly-table-wrap,
+html[data-theme="retro"] .oly-break-row,
+html[data-theme="retro"] .oly-next-preview {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .oly-top-bar,
+html[data-theme="retro"] .oly-roadmap-item,
+html[data-theme="retro"] .oly-question-box,
+html[data-theme="retro"] .oly-award-team-btn,
+html[data-theme="retro"] .oly-crowd-card,
+html[data-theme="retro"] .oly-winner-hero,
+html[data-theme="retro"] .oly-table-wrap {
+  background: var(--bg-surface-elevated, #271E4D);
+  border-color: var(--border-subtle, #3B3069);
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .hub-olympiad-card,
+html[data-theme="majlis"] .olympiad-modal-card {
+  background: var(--bg-surface, #261814);
+  border-color: var(--border-subtle, rgba(212, 163, 89, 0.34));
+  box-shadow: 0 12px 30px rgba(10, 5, 3, 0.56);
+}
+
+html[data-theme="majlis"] .hub-olympiad-card {
+  border-inline-start-color: var(--gold, #D4A359);
+}
+
+html[data-theme="majlis"] .hub-olympiad-title,
+html[data-theme="majlis"] .oly-modal-title,
+html[data-theme="majlis"] .oly-winner-title {
+  font-family: var(--font-majlis-display, "Amiri", "Cairo", serif);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .oly-top-bar,
+html[data-theme="majlis"] .oly-roadmap-item,
+html[data-theme="majlis"] .oly-count-pill,
+html[data-theme="majlis"] .oly-team-input,
+html[data-theme="majlis"] .oly-question-box,
+html[data-theme="majlis"] .oly-award-team-btn,
+html[data-theme="majlis"] .oly-crowd-card,
+html[data-theme="majlis"] .oly-blitz-timer-box,
+html[data-theme="majlis"] .oly-blitz-team-pill,
+html[data-theme="majlis"] .oly-winner-hero,
+html[data-theme="majlis"] .oly-table-wrap,
+html[data-theme="majlis"] .oly-break-row,
+html[data-theme="majlis"] .oly-next-preview,
+html[data-theme="majlis"] .oly-close-btn {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .hub-olympiad-cta,
+html[data-theme="majlis"] .oly-primary-btn {
+  background: linear-gradient(180deg, #DFB167 0%, #B8863B 100%);
+  color: #180E09;
+  border-color: rgba(212, 163, 89, 0.65);
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .hub-olympiad-card,
+  .oly-close-btn,
+  .oly-count-pill,
+  .oly-primary-btn,
+  .oly-secondary-btn,
+  .oly-ghost-btn,
+  .oly-reveal-btn,
+  .oly-award-team-btn,
+  .oly-crowd-card,
+  .oly-blitz-timer-fill,
+  .oly-spinner {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

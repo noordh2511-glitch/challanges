@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.78" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.79" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.78</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.79</span>
                 </div>
               </div>
             </div>
@@ -663,6 +663,23 @@
               <svg class="ui-icon dc-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
             </span>
             <span id="hub-daily-cta-label">العب تحدي اليوم</span>
+          </button>
+        </div>
+
+        <!-- شريط أولمبياد تعليلة (Phase H7 — سهرة 3 ألعاب بسكور واحد) -->
+        <div id="hub-olympiad-card" class="hub-olympiad-card" role="region" aria-label="أولمبياد تعليلة">
+          <div class="hub-olympiad-lead">
+            <span class="hub-olympiad-ico" aria-hidden="true">
+              <svg class="ui-icon hub-olympiad-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+            </span>
+            <div class="hub-olympiad-copy">
+              <strong class="hub-olympiad-title">أولمبياد تعليلة • سهرة 3 ألعاب بسكور واحد</strong>
+              <span class="hub-olympiad-desc">التحدي الثقافي + تحدي الجمهور + جولة البرق ×2 بإعداد فرق واحد</span>
+            </div>
+          </div>
+          <button type="button" id="btn-open-olympiad" class="btn btn-primary btn-sm hub-olympiad-cta">
+            <svg class="ui-icon hub-olympiad-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+            <span>ابدأ الأولمبياد</span>
           </button>
         </div>
 
@@ -993,7 +1010,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.78</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.79</span>
           </div>
         </footer>
       </section>
@@ -4875,6 +4892,27 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       نافذة وضع «أولمبياد تعليلة» — سهرة 3 أشواط متتالية (Phase H7)
+       ========================================================= -->
+  <div id="olympiad-modal" class="modal-overlay olympiad-modal" role="dialog" aria-modal="true" aria-labelledby="olympiad-modal-title" aria-hidden="true" hidden>
+    <div class="modal-card olympiad-modal-card">
+      <div class="oly-modal-header">
+        <div class="oly-header-title-wrap">
+          <span class="oly-header-ico" aria-hidden="true">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          </span>
+          <h2 id="olympiad-modal-title" class="oly-modal-title">أولمبياد تعليلة</h2>
+        </div>
+        <button type="button" id="btn-close-olympiad" class="oly-close-btn" aria-label="إغلاق أولمبياد تعليلة">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+      <div id="oly-top-bar" class="oly-top-bar" hidden></div>
+      <div id="oly-modal-body" class="oly-modal-body"></div>
+    </div>
+  </div>
+
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
   <script defer src="src/utils/icons.js"></script>
@@ -4924,6 +4962,7 @@
   <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.78"></script>
-  <script defer src="src/js/app.js?v=6.0.78"></script>
+  <script defer src="src/js/olympiadMode.js?v=6.0.79"></script>
+  <script defer src="src/js/app.js?v=6.0.79"></script>
 </body>
 </html>
