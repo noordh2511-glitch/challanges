@@ -49741,3 +49741,889 @@ html[data-theme="majlis"] .hub-offline-clear-btn {
     transform: none !important;
   }
 }
+
+/* ============================================================================
+   المرحلة I5: مرشد السهرة السريع بضغطتين — «محتار شو تلعب؟» (2-Tap Mood Matcher)
+   - شريط إطلاق مدمج فوق شبكة الألعاب (#btn-open-mood-matcher)
+   - مودال خفيف (#mood-matcher-modal) بترويسة ثابتة (flex-shrink: 0) وأيقونات SVG فقط
+   - توافق كامل مع الثيمات الثلاثة (original / retro / majlis) و prefers-reduced-motion
+   - حد أدنى لمس >= 44px لجميع الأزرار والبطاقات + 0px horizontal overflow في RTL
+   ============================================================================ */
+
+.hub-mood-matcher-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-inline-start: 3px solid #A855F7;
+  box-shadow: 0 8px 22px rgba(4, 7, 18, 0.34);
+  color: var(--text-primary, #F8FAFC);
+  cursor: pointer;
+  text-align: right;
+  font-family: inherit;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.hub-mood-matcher-bar:hover,
+.hub-mood-matcher-bar:focus-visible {
+  background: var(--surface-elevated, #1B2338);
+  border-color: rgba(168, 85, 247, 0.48);
+  border-inline-start-color: #C084FC;
+  outline: none;
+}
+
+.hub-mood-bar-lead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hub-mood-bar-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  color: #D8B4FE;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+}
+
+.hub-mood-bar-ico-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hub-mood-bar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: right;
+}
+
+.hub-mood-bar-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.3;
+}
+
+.hub-mood-bar-sub {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.35;
+}
+
+.hub-mood-bar-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #E9D5FF;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.38);
+  white-space: nowrap;
+}
+
+.hub-mood-bar-arrow {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* نافذة مرشد السهرة (#mood-matcher-modal) */
+#mood-matcher-modal[hidden] {
+  display: none !important;
+}
+
+#mood-matcher-modal.mood-matcher-modal {
+  z-index: 266;
+  padding: 14px;
+}
+
+.mood-matcher-card {
+  max-width: 560px;
+  width: 100%;
+  background: var(--surface-card, #131929);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  border-radius: 20px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 24px 64px rgba(4, 7, 18, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 28px);
+  overflow: hidden;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.mm-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.mm-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mm-header-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: #D8B4FE;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+  flex-shrink: 0;
+}
+
+.mm-header-ico .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.mm-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: right;
+}
+
+.mm-modal-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.25;
+}
+
+.mm-modal-subtitle {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.3;
+}
+
+.mm-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 11px;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.mm-close-btn:hover,
+.mm-close-btn:focus-visible {
+  color: #F8FAFC;
+  border-color: rgba(168, 85, 247, 0.5);
+  background: rgba(168, 85, 247, 0.15);
+  outline: none;
+}
+
+.mm-close-btn .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* مؤشر الخطوات البسيط (1. العدد -> 2. الجو -> الترشيح) */
+.mm-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.07));
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.mm-step {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+  padding: 3px 9px;
+  border-radius: 999px;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.mm-step.is-active {
+  color: #F5F3FF;
+  background: rgba(168, 85, 247, 0.24);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+}
+
+.mm-step.is-done {
+  color: #6EE7B7;
+}
+
+.mm-step-sep {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted, #64748B);
+}
+
+.mm-step-sep-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mm-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  min-width: 0;
+}
+
+.mm-step-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mm-question-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: right;
+}
+
+.mm-question-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-question-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.mm-question-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+}
+
+.mm-context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #E9D5FF;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+  max-width: 100%;
+}
+
+.mm-pill-svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.mm-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.mm-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  color: var(--text-primary, #F8FAFC);
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.mm-option-card:hover,
+.mm-option-card:focus-visible {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(192, 132, 252, 0.58);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.mm-opt-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: #D8B4FE;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  flex-shrink: 0;
+}
+
+.mm-opt-icon-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mm-opt-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+
+.mm-opt-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.3;
+}
+
+.mm-opt-sub {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.3;
+}
+
+/* شاشة الترشيح (الخطوة 3) */
+.mm-summary-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mm-primary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 16px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(168, 85, 247, 0.16) 0%, rgba(19, 25, 41, 0.96) 65%);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  box-shadow: 0 10px 28px rgba(4, 7, 18, 0.42);
+  min-width: 0;
+}
+
+.mm-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mm-rec-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #F5F3FF;
+  background: linear-gradient(135deg, #9333EA 0%, #6366F1 100%);
+  border: 1px solid rgba(216, 180, 254, 0.45);
+  flex-shrink: 0;
+}
+
+.mm-rec-icon-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mm-rec-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mm-rec-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #FDE68A;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.mm-tag-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.mm-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #E9D5FF;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(192, 132, 252, 0.38);
+}
+
+.mm-rec-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: right;
+  min-width: 0;
+}
+
+.mm-rec-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  line-height: 1.28;
+}
+
+.mm-rec-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #D8B4FE;
+  line-height: 1.35;
+}
+
+.mm-rec-reason {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary, #CBD5E1);
+  line-height: 1.48;
+}
+
+.mm-primary-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-size: 0.94rem;
+  font-weight: 900;
+  background: linear-gradient(180deg, #C084FC 0%, #9333EA 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(233, 213, 255, 0.45);
+  cursor: pointer;
+}
+
+.mm-primary-cta:hover,
+.mm-primary-cta:focus-visible {
+  background: linear-gradient(180deg, #D8B4FE 0%, #A855F7 100%);
+  color: #160A2B;
+  outline: none;
+}
+
+.mm-secondary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  min-width: 0;
+}
+
+.mm-sec-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mm-sec-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: #93C5FD;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  flex-shrink: 0;
+}
+
+.mm-rec-sec-icon-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mm-sec-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: right;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mm-sec-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mm-sec-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.mm-sec-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #BFDBFE;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+}
+
+.mm-sec-sub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary, #CBD5E1);
+  line-height: 1.35;
+}
+
+.mm-sec-reason {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.4;
+}
+
+.mm-secondary-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary, #F8FAFC);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+
+.mm-secondary-cta:hover,
+.mm-secondary-cta:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(192, 132, 252, 0.45);
+  outline: none;
+}
+
+.mm-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.mm-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.mm-btn-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* استجابة الموبايل (375px / 412px) */
+@media (max-width: 560px) {
+  .hub-mood-matcher-bar {
+    padding: 11px 12px;
+    gap: 10px;
+  }
+
+  .hub-mood-bar-ico {
+    width: 34px;
+    height: 34px;
+  }
+
+  .hub-mood-bar-title {
+    font-size: 0.86rem;
+  }
+
+  .hub-mood-bar-sub {
+    font-size: 0.73rem;
+  }
+
+  .hub-mood-bar-cta {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+
+  #mood-matcher-modal.mood-matcher-modal {
+    padding: 10px;
+  }
+
+  .mood-matcher-card {
+    padding: 14px 14px 16px;
+    gap: 12px;
+    max-height: calc(100vh - 20px);
+  }
+
+  .mm-modal-title {
+    font-size: 0.96rem;
+  }
+
+  .mm-options-grid {
+    gap: 8px;
+  }
+
+  .mm-option-card {
+    padding: 11px 10px;
+    min-height: 86px;
+    gap: 6px;
+  }
+
+  .mm-opt-title {
+    font-size: 0.84rem;
+  }
+
+  .mm-opt-sub {
+    font-size: 0.71rem;
+  }
+
+  .mm-primary-card {
+    padding: 13px 13px;
+  }
+
+  .mm-rec-title {
+    font-size: 1.04rem;
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .hub-mood-matcher-bar {
+  border-radius: 0 !important;
+  background: var(--bg-surface, #1C1538);
+  border: 2px solid var(--border-subtle, #3B3069);
+  border-inline-start: 4px solid #C084FC;
+  box-shadow: 4px 4px 0 #000000;
+}
+
+html[data-theme="retro"] .mood-matcher-card {
+  border-radius: 0 !important;
+  background: var(--bg-surface, #1C1538);
+  border: 3px solid #C084FC;
+  box-shadow: 6px 6px 0 #000000;
+}
+
+html[data-theme="retro"] .hub-mood-bar-ico,
+html[data-theme="retro"] .hub-mood-bar-cta,
+html[data-theme="retro"] .mm-header-ico,
+html[data-theme="retro"] .mm-close-btn,
+html[data-theme="retro"] .mm-stepper,
+html[data-theme="retro"] .mm-step,
+html[data-theme="retro"] .mm-context-pill,
+html[data-theme="retro"] .mm-option-card,
+html[data-theme="retro"] .mm-opt-icon,
+html[data-theme="retro"] .mm-primary-card,
+html[data-theme="retro"] .mm-rec-icon,
+html[data-theme="retro"] .mm-rec-kicker,
+html[data-theme="retro"] .mm-rec-badge,
+html[data-theme="retro"] .mm-primary-cta,
+html[data-theme="retro"] .mm-secondary-card,
+html[data-theme="retro"] .mm-sec-icon,
+html[data-theme="retro"] .mm-sec-badge,
+html[data-theme="retro"] .mm-secondary-cta,
+html[data-theme="retro"] .mm-nav-btn {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .mm-option-card,
+html[data-theme="retro"] .mm-secondary-card {
+  background: var(--bg-surface-elevated, #271E4D);
+  border: 2px solid var(--border-subtle, #3B3069);
+}
+
+html[data-theme="retro"] .mm-primary-cta {
+  background: #C084FC;
+  color: #0B0816;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .hub-mood-matcher-bar {
+  background: var(--bg-surface, #261814);
+  border-color: var(--border-subtle, rgba(212, 163, 89, 0.34));
+  border-inline-start-color: #D4A359;
+  box-shadow: 0 12px 30px rgba(10, 5, 3, 0.56);
+}
+
+html[data-theme="majlis"] .hub-mood-bar-ico,
+html[data-theme="majlis"] .mm-header-ico,
+html[data-theme="majlis"] .mm-opt-icon {
+  color: #F3D19C;
+  background: rgba(212, 163, 89, 0.16);
+  border-color: rgba(212, 163, 89, 0.36);
+}
+
+html[data-theme="majlis"] .hub-mood-bar-cta {
+  color: #FFF4DF;
+  background: rgba(212, 163, 89, 0.18);
+  border-color: rgba(212, 163, 89, 0.42);
+}
+
+html[data-theme="majlis"] .hub-mood-bar-title,
+html[data-theme="majlis"] .mm-modal-title,
+html[data-theme="majlis"] .mm-question-title,
+html[data-theme="majlis"] .mm-rec-title {
+  font-family: var(--font-majlis-display, "Amiri", "Cairo", serif);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .mood-matcher-card {
+  background: var(--bg-surface, #261814);
+  border-color: rgba(212, 163, 89, 0.34);
+  box-shadow: 0 24px 64px rgba(10, 5, 3, 0.82);
+}
+
+html[data-theme="majlis"] .mm-option-card,
+html[data-theme="majlis"] .mm-secondary-card,
+html[data-theme="majlis"] .mm-close-btn {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.26);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .mm-primary-card {
+  background: linear-gradient(155deg, rgba(212, 163, 89, 0.18) 0%, #241612 68%);
+  border-color: rgba(212, 163, 89, 0.5);
+}
+
+html[data-theme="majlis"] .mm-rec-icon {
+  background: linear-gradient(135deg, #D4A359 0%, #9E6E2E 100%);
+  color: #1A0F0B;
+  border-color: rgba(245, 222, 179, 0.5);
+}
+
+html[data-theme="majlis"] .mm-rec-subtitle {
+  color: #F3D19C;
+}
+
+html[data-theme="majlis"] .mm-primary-cta {
+  background: linear-gradient(180deg, #E5BC77 0%, #C69043 100%);
+  color: #1C100B;
+  border-color: rgba(255, 240, 210, 0.55);
+}
+
+html[data-theme="majlis"] .mm-step.is-active,
+html[data-theme="majlis"] .mm-context-pill {
+  color: #FFF4DF;
+  background: rgba(212, 163, 89, 0.22);
+  border-color: rgba(212, 163, 89, 0.48);
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .hub-mood-matcher-bar,
+  .mm-close-btn,
+  .mm-step,
+  .mm-option-card,
+  .mm-primary-cta,
+  .mm-secondary-cta,
+  .mm-nav-btn {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

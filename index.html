@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.83" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.84" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.83</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.84</span>
                 </div>
               </div>
             </div>
@@ -747,6 +747,23 @@
             </div>
           </div>
         </div>
+
+        <!-- شريط مرشد السهرة السريع بضغطتين (Phase I5 — 2-Tap Mood Matcher) -->
+        <button type="button" id="btn-open-mood-matcher" class="hub-mood-matcher-bar" aria-haspopup="dialog" aria-controls="mood-matcher-modal">
+          <span class="hub-mood-bar-lead">
+            <span class="hub-mood-bar-ico" aria-hidden="true">
+              <svg class="ui-icon hub-mood-bar-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            </span>
+            <span class="hub-mood-bar-copy">
+              <strong class="hub-mood-bar-title">محتار شو تلعب؟ — مرشد السهرة بضغطتين</strong>
+              <span class="hub-mood-bar-sub">اختر عددكم وجوّ السهرة ونرشّح لك اللعبة الأنسب فوراً</span>
+            </span>
+          </span>
+          <span class="hub-mood-bar-cta" aria-hidden="true">
+            <span>رشّح لي</span>
+            <svg class="ui-icon hub-mood-bar-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+          </span>
+        </button>
 
         <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
@@ -1075,7 +1092,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.83</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.84</span>
           </div>
         </footer>
       </section>
@@ -5080,9 +5097,45 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       نافذة «مرشد السهرة بضغطتين» — محتار شو تلعب؟ (Phase I5 — 2-Tap Mood Matcher)
+       ========================================================= -->
+  <div id="mood-matcher-modal" class="modal-overlay mood-matcher-modal" role="dialog" aria-modal="true" aria-labelledby="mood-matcher-title" aria-hidden="true" hidden>
+    <div class="modal-card mood-matcher-card">
+      <div class="mm-modal-header">
+        <div class="mm-header-title-wrap">
+          <span class="mm-header-ico" aria-hidden="true">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+          </span>
+          <div class="mm-header-text">
+            <h2 id="mood-matcher-title" class="mm-modal-title">مرشد السهرة بضغطتين</h2>
+            <p class="mm-modal-subtitle">محتار شو تلعب؟ نرشّح لك الأنسب فوراً</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-mood-matcher" class="mm-close-btn" aria-label="إغلاق مرشد السهرة">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+
+      <div id="mm-stepper" class="mm-stepper" role="list" aria-label="خطوات مرشد السهرة">
+        <span class="mm-step is-active" data-mm-step="1" role="listitem">1. العدد</span>
+        <span class="mm-step-sep" aria-hidden="true">
+          <svg class="ui-icon mm-step-sep-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        </span>
+        <span class="mm-step" data-mm-step="2" role="listitem">2. الجو</span>
+        <span class="mm-step-sep" aria-hidden="true">
+          <svg class="ui-icon mm-step-sep-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        </span>
+        <span class="mm-step" data-mm-step="3" role="listitem">الترشيح</span>
+      </div>
+
+      <div id="mm-modal-body" class="mm-modal-body"></div>
+    </div>
+  </div>
+
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
-  <script defer src="src/utils/icons.js?v=6.0.83"></script>
+  <script defer src="src/utils/icons.js?v=6.0.84"></script>
   <script defer src="src/utils/lazyLoader.js"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
@@ -5132,6 +5185,7 @@
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.78"></script>
   <script defer src="src/js/olympiadMode.js?v=6.0.79"></script>
-  <script defer src="src/js/app.js?v=6.0.83"></script>
+  <script defer src="src/utils/moodMatcher.js?v=6.0.84"></script>
+  <script defer src="src/js/app.js?v=6.0.84"></script>
 </body>
 </html>

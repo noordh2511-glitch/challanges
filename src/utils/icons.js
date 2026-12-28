@@ -138,7 +138,8 @@
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>',
     snowflake: '<line x1="2" x2="22" y1="12" y2="12"></line><line x1="12" x2="12" y1="2" y2="22"></line><path d="m20 16-4-4 4-4"></path><path d="m4 8 4 4-4 4"></path><path d="m16 4-4 4-4-4"></path><path d="m8 20 4-4 4 4"></path>',
     "chevron-left": '<path d="m15 18-6-6 6-6"></path>',
-    "chevron-right": '<path d="m9 18 6-6-6-6"></path>'
+    "chevron-right": '<path d="m9 18 6-6-6-6"></path>',
+    compass: '<circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>'
   });
 
   function sanitizeClassName(cls) {

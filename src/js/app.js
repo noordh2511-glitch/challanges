@@ -16306,6 +16306,419 @@
     renderOfflinePackCardUI();
   }
 
+  /* ============================================================================
+     المرحلة I5: مرشد السهرة السريع بضغطتين — «محتار شو تلعب؟» (2-Tap Mood Matcher)
+     ============================================================================ */
+  let _moodMatcherBound = false;
+  const _moodMatcherState = {
+    isOpen: false,
+    step: 1,
+    groupSize: null,
+    mood: null,
+    result: null
+  };
+
+  function getMoodMatcherIconSvg(iconName, className = "ui-icon") {
+    if (window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+      return window.TaaleelahIcons.getIcon(iconName, className);
+    }
+    return "";
+  }
+
+  function updateMoodMatcherStepperUI(step) {
+    const stepper = document.getElementById("mm-stepper");
+    if (!stepper) return;
+    stepper.querySelectorAll("[data-mm-step]").forEach((el) => {
+      const s = Number(el.getAttribute("data-mm-step")) || 0;
+      el.classList.toggle("is-active", s === step);
+      el.classList.toggle("is-done", s < step);
+      if (s === step) {
+        el.setAttribute("aria-current", "step");
+      } else {
+        el.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  function renderMoodMatcherStep() {
+    const body = document.getElementById("mm-modal-body");
+    const matcher = window.TaaleelahMoodMatcher;
+    if (!body || !matcher) return;
+
+    updateMoodMatcherStepperUI(_moodMatcherState.step);
+
+    if (_moodMatcherState.step === 1) {
+      const cardsHtml = (matcher.GROUP_SIZES || [])
+        .map((item) => {
+          const iconSvg = getMoodMatcherIconSvg(item.icon, "ui-icon mm-opt-icon-svg");
+          const safeId = escapeHtml(item.id);
+          const safeLabel = escapeHtml(item.label);
+          const safeSub = escapeHtml(item.sublabel);
+          return `
+            <button type="button" class="mm-option-card" data-mm-group="${safeId}">
+              <span class="mm-opt-icon" aria-hidden="true">${iconSvg}</span>
+              <span class="mm-opt-copy">
+                <strong class="mm-opt-title">${safeLabel}</strong>
+                <span class="mm-opt-sub">${safeSub}</span>
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      body.innerHTML = `
+        <div class="mm-step-pane" data-step-pane="1">
+          <div class="mm-question-head">
+            <h3 class="mm-question-title">كم عددكم الآن؟</h3>
+            <p class="mm-question-hint">اضغط على الخيار المناسب للانتقال فوراً للخطوة التالية</p>
+          </div>
+          <div class="mm-options-grid" role="group" aria-label="اختر عدد اللاعبين">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+      body.scrollTop = 0;
+      return;
+    }
+
+    if (_moodMatcherState.step === 2) {
+      const groupMeta =
+        typeof matcher.getGroupSizeMeta === "function"
+          ? matcher.getGroupSizeMeta(_moodMatcherState.groupSize)
+          : null;
+      const groupBadgeHtml = groupMeta
+        ? `<span class="mm-context-pill">${getMoodMatcherIconSvg(groupMeta.icon, "ui-icon mm-pill-svg")}<span>${escapeHtml(groupMeta.label)} (${escapeHtml(groupMeta.sublabel)})</span></span>`
+        : "";
+
+      const cardsHtml = (matcher.MOODS || [])
+        .map((item) => {
+          const iconSvg = getMoodMatcherIconSvg(item.icon, "ui-icon mm-opt-icon-svg");
+          const safeId = escapeHtml(item.id);
+          const safeLabel = escapeHtml(item.label);
+          const safeSub = escapeHtml(item.sublabel);
+          return `
+            <button type="button" class="mm-option-card mm-option-card-mood" data-mm-mood="${safeId}">
+              <span class="mm-opt-icon" aria-hidden="true">${iconSvg}</span>
+              <span class="mm-opt-copy">
+                <strong class="mm-opt-title">${safeLabel}</strong>
+                <span class="mm-opt-sub">${safeSub}</span>
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      const backSvg = getMoodMatcherIconSvg("arrow-right", "ui-icon mm-btn-svg");
+
+      body.innerHTML = `
+        <div class="mm-step-pane" data-step-pane="2">
+          <div class="mm-question-head">
+            <div class="mm-question-top-row">
+              <h3 class="mm-question-title">شو جوّ السهرة؟</h3>
+              ${groupBadgeHtml}
+            </div>
+            <p class="mm-question-hint">اختر المزاج العام لنرشّح لك اللعبة المثالية</p>
+          </div>
+          <div class="mm-options-grid" role="group" aria-label="اختر جو السهرة">
+            ${cardsHtml}
+          </div>
+          <div class="mm-footer-actions">
+            <button type="button" id="btn-mm-back-step1" class="btn btn-secondary btn-sm mm-nav-btn">
+              ${backSvg}
+              <span>رجوع</span>
+            </button>
+          </div>
+        </div>
+      `;
+      body.scrollTop = 0;
+      return;
+    }
+
+    const res = _moodMatcherState.result;
+    if (!res || !res.primary || !res.secondary) {
+      _moodMatcherState.step = 1;
+      renderMoodMatcherStep();
+      return;
+    }
+
+    const groupMeta =
+      typeof matcher.getGroupSizeMeta === "function"
+        ? matcher.getGroupSizeMeta(res.groupSize)
+        : null;
+    const moodMeta =
+      typeof matcher.getMoodMeta === "function" ? matcher.getMoodMeta(res.mood) : null;
+
+    const p = res.primary;
+    const s = res.secondary;
+    const playSvg = getMoodMatcherIconSvg("play", "ui-icon mm-btn-svg");
+    const resetSvg = getMoodMatcherIconSvg("rotate-ccw", "ui-icon mm-btn-svg");
+    const pIconSvg = getMoodMatcherIconSvg(p.icon, "ui-icon mm-rec-icon-svg");
+    const sIconSvg = getMoodMatcherIconSvg(s.icon, "ui-icon mm-rec-sec-icon-svg");
+    const sparklesSvg = getMoodMatcherIconSvg("sparkles", "ui-icon mm-tag-svg");
+
+    const summaryPills = [
+      groupMeta
+        ? `<span class="mm-context-pill">${getMoodMatcherIconSvg(groupMeta.icon, "ui-icon mm-pill-svg")}<span>${escapeHtml(groupMeta.label)}</span></span>`
+        : "",
+      moodMeta
+        ? `<span class="mm-context-pill">${getMoodMatcherIconSvg(moodMeta.icon, "ui-icon mm-pill-svg")}<span>${escapeHtml(moodMeta.label)}</span></span>`
+        : ""
+    ]
+      .filter(Boolean)
+      .join("");
+
+    body.innerHTML = `
+      <div class="mm-step-pane mm-result-pane" data-step-pane="3">
+        <div class="mm-summary-row" aria-label="اختيارك الحالي">
+          ${summaryPills}
+        </div>
+
+        <article class="mm-primary-card" aria-label="الترشيح الأساسي">
+          <div class="mm-rec-top">
+            <span class="mm-rec-icon" aria-hidden="true">${pIconSvg}</span>
+            <div class="mm-rec-badges">
+              <span class="mm-rec-kicker">${sparklesSvg}<span>الترشيح الأنسب</span></span>
+              <span class="mm-rec-badge">${escapeHtml(p.badge)}</span>
+            </div>
+          </div>
+          <div class="mm-rec-copy">
+            <h3 class="mm-rec-title">${escapeHtml(p.title)}</h3>
+            <p class="mm-rec-subtitle">${escapeHtml(p.subtitle)}</p>
+            <p class="mm-rec-reason">${escapeHtml(p.reason)}</p>
+          </div>
+          <button type="button" id="btn-mood-launch-primary" class="btn btn-primary mm-primary-cta">
+            ${playSvg}
+            <span>ابدأ الآن</span>
+          </button>
+        </article>
+
+        <article class="mm-secondary-card" aria-label="البديل المقترح">
+          <div class="mm-sec-head">
+            <span class="mm-sec-icon" aria-hidden="true">${sIconSvg}</span>
+            <div class="mm-sec-copy">
+              <div class="mm-sec-title-row">
+                <strong class="mm-sec-title">${escapeHtml(s.title)}</strong>
+                <span class="mm-sec-badge">${escapeHtml(s.badge)}</span>
+              </div>
+              <span class="mm-sec-sub">${escapeHtml(s.subtitle)}</span>
+              <span class="mm-sec-reason">${escapeHtml(s.reason)}</span>
+            </div>
+          </div>
+          <button type="button" id="btn-mood-launch-secondary" class="btn btn-secondary mm-secondary-cta">
+            ${playSvg}
+            <span>جرّب هذا البديل</span>
+          </button>
+        </article>
+
+        <div class="mm-footer-actions">
+          <button type="button" id="btn-mm-reset" class="btn btn-secondary btn-sm mm-nav-btn">
+            ${resetSvg}
+            <span>تغيير الاختيار</span>
+          </button>
+        </div>
+      </div>
+    `;
+    body.scrollTop = 0;
+  }
+
+  function closeMoodMatcherModal({ restoreFocus = false } = {}) {
+    const modal = document.getElementById("mood-matcher-modal");
+    if (!modal) return;
+    _moodMatcherState.isOpen = false;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    modal.hidden = true;
+    if (restoreFocus) {
+      const trigger = document.getElementById("btn-open-mood-matcher");
+      if (trigger && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
+    }
+  }
+
+  function openMoodMatcherModal() {
+    const modal = document.getElementById("mood-matcher-modal");
+    if (!modal || !window.TaaleelahMoodMatcher) return;
+
+    _moodMatcherState.isOpen = true;
+    _moodMatcherState.step = 1;
+    _moodMatcherState.groupSize = null;
+    _moodMatcherState.mood = null;
+    _moodMatcherState.result = null;
+
+    renderMoodMatcherStep();
+    modal.hidden = false;
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+      window.SeenJeemAudio.playTileOpen();
+    }
+    if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+      window.TaaleelahHaptics.tap();
+    }
+
+    const firstOpt = modal.querySelector("[data-mm-group]") || document.getElementById("btn-close-mood-matcher");
+    if (firstOpt && typeof firstOpt.focus === "function") {
+      setTimeout(() => firstOpt.focus(), 40);
+    }
+  }
+
+  function launchMoodMatcherTarget(rec) {
+    if (!rec || typeof rec !== "object") return;
+    closeMoodMatcherModal({ restoreFocus: false });
+
+    if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+      window.SeenJeemAudio.playTileOpen();
+    }
+    if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+      window.TaaleelahHaptics.tap();
+    }
+
+    switch (rec.actionType) {
+      case "daily": {
+        if (window.TaaleelahDailyChallenge && typeof window.TaaleelahDailyChallenge.open === "function") {
+          window.TaaleelahDailyChallenge.open();
+        } else {
+          const btnDaily = document.getElementById("btn-open-daily-challenge");
+          if (btnDaily) btnDaily.click();
+        }
+        break;
+      }
+      case "olympiad": {
+        if (window.TaaleelahOlympiad && typeof window.TaaleelahOlympiad.open === "function") {
+          window.TaaleelahOlympiad.open();
+        } else {
+          const btnOly = document.getElementById("btn-open-olympiad");
+          if (btnOly) btnOly.click();
+        }
+        break;
+      }
+      case "seen-jeem-pack": {
+        applyCuratedPack(rec.actionPayload, { autoLaunch: true });
+        break;
+      }
+      case "mode-btn": {
+        const targetBtn = document.getElementById(rec.actionPayload);
+        if (targetBtn && typeof targetBtn.click === "function") {
+          targetBtn.click();
+        } else {
+          showToast("تعذّر العثور على زر تشغيل الطور المختار.", "warning");
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  function initMoodMatcherUI() {
+    const openBtn = document.getElementById("btn-open-mood-matcher");
+    const modal = document.getElementById("mood-matcher-modal");
+    const closeBtn = document.getElementById("btn-close-mood-matcher");
+    const body = document.getElementById("mm-modal-body");
+    if (!openBtn || !modal || !body || _moodMatcherBound) return;
+    _moodMatcherBound = true;
+
+    openBtn.addEventListener("click", () => {
+      openMoodMatcherModal();
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        closeMoodMatcherModal({ restoreFocus: true });
+      });
+    }
+
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal) {
+        closeMoodMatcherModal({ restoreFocus: true });
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && _moodMatcherState.isOpen) {
+        ev.preventDefault();
+        closeMoodMatcherModal({ restoreFocus: true });
+      }
+    });
+
+    body.addEventListener("click", (ev) => {
+      const target = ev.target && typeof ev.target.closest === "function" ? ev.target : null;
+      if (!target) return;
+
+      const groupBtn = target.closest("[data-mm-group]");
+      if (groupBtn && body.contains(groupBtn)) {
+        const chosenGroup = groupBtn.getAttribute("data-mm-group");
+        if (!chosenGroup) return;
+        _moodMatcherState.groupSize = chosenGroup;
+        _moodMatcherState.mood = null;
+        _moodMatcherState.result = null;
+        _moodMatcherState.step = 2;
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+          window.SeenJeemAudio.playTileOpen();
+        }
+        if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+          window.TaaleelahHaptics.tap();
+        }
+        renderMoodMatcherStep();
+        return;
+      }
+
+      const moodBtn = target.closest("[data-mm-mood]");
+      if (moodBtn && body.contains(moodBtn)) {
+        const chosenMood = moodBtn.getAttribute("data-mm-mood");
+        if (!chosenMood || !window.TaaleelahMoodMatcher) return;
+        const recResult = window.TaaleelahMoodMatcher.getRecommendation(
+          _moodMatcherState.groupSize,
+          chosenMood
+        );
+        if (!recResult) return;
+        _moodMatcherState.mood = chosenMood;
+        _moodMatcherState.result = recResult;
+        _moodMatcherState.step = 3;
+        if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+          window.SeenJeemAudio.playTileOpen();
+        }
+        if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+          window.TaaleelahHaptics.tap();
+        }
+        renderMoodMatcherStep();
+        return;
+      }
+
+      if (target.closest("#btn-mm-back-step1")) {
+        _moodMatcherState.step = 1;
+        _moodMatcherState.mood = null;
+        _moodMatcherState.result = null;
+        renderMoodMatcherStep();
+        return;
+      }
+
+      if (target.closest("#btn-mm-reset")) {
+        _moodMatcherState.step = 1;
+        _moodMatcherState.groupSize = null;
+        _moodMatcherState.mood = null;
+        _moodMatcherState.result = null;
+        renderMoodMatcherStep();
+        return;
+      }
+
+      if (target.closest("#btn-mood-launch-primary")) {
+        if (_moodMatcherState.result && _moodMatcherState.result.primary) {
+          launchMoodMatcherTarget(_moodMatcherState.result.primary);
+        }
+        return;
+      }
+
+      if (target.closest("#btn-mood-launch-secondary")) {
+        if (_moodMatcherState.result && _moodMatcherState.result.secondary) {
+          launchMoodMatcherTarget(_moodMatcherState.result.secondary);
+        }
+      }
+    });
+  }
+
   function isPwaStandaloneActive() {
     if (pwaManager && typeof pwaManager.isStandalone === "function") {
       return pwaManager.isStandalone();
@@ -24990,6 +25403,7 @@
     applyTvScale(state.tvScale, false);
     initPwaUI();
     initOfflinePackCardUI();
+    initMoodMatcherUI();
     syncSoundButtonsUI();
     syncWakeLockSetupUI();
     initFullscreenControls();
