@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.74" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.75" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.74</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.75</span>
                 </div>
               </div>
             </div>
@@ -993,7 +993,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.74</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.75</span>
           </div>
         </footer>
       </section>
@@ -1454,6 +1454,21 @@
                       </div>
                     </div>
                     <button type="button" id="toggle-progressive-blur" class="tactical-switch active" role="switch" aria-checked="true" aria-label="تفعيل الكشف التدريجي للصور">
+                      <span class="tactical-switch-thumb"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="tactical-card-hidden-twists" class="tactical-config-card">
+                  <div class="tactical-card-head">
+                    <div class="tactical-card-title-wrap">
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg></span>
+                      <div>
+                        <h3 class="tactical-card-title">الفخاخ الخفية على اللوحة</h3>
+                        <p class="tactical-card-sub">خانتان مخفيتان في اللوحة: البرق المضاعف (10ث ×2) وتحدّاني بالاسم (+100 بونص)</p>
+                      </div>
+                    </div>
+                    <button type="button" id="toggle-hidden-twists" class="tactical-switch active" role="switch" aria-checked="true" aria-label="تفعيل الفخاخ الخفية على اللوحة">
                       <span class="tactical-switch-thumb"></span>
                     </button>
                   </div>
@@ -2052,6 +2067,18 @@
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="M7 21h10"></path><path d="M12 3v18"></path><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></svg>
             الإجابة الصحيحة تضيف <strong>+الرهان</strong>، والإجابة الخاطئة تخصم <strong>-الرهان</strong> (لا توجد فرصة سرقة في المربع الذهبي).
           </p>
+        </section>
+
+        <!-- لوحة اختيار الفريق المنافس لفخ «تحدّاني بالاسم» (Hidden Board Twist — Phase H3) -->
+        <section id="callout-picker-box" class="callout-picker-box" hidden aria-label="تحدّاني بالاسم — اختيار الفريق المنافس">
+          <div class="callout-picker-head">
+            <span class="callout-picker-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline><line x1="13" x2="19" y1="19" y2="13"></line><line x1="16" x2="20" y1="16" y2="20"></line><line x1="19" x2="21" y1="21" y2="19"></line><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline><line x1="5" x2="14" y1="14" y2="5"></line><line x1="7" x2="4" y1="17" y2="20"></line><line x1="3" x2="5" y1="19" y2="21"></line></svg></span>
+            <div class="callout-picker-copy">
+              <h3 class="callout-picker-title">تحدّاني بالاسم — اختر الفريق المنافس للإجابة</h3>
+              <p class="callout-picker-desc">إن أجاب المنافس يكسب النقاط، وإن أخطأ تكسب أنت النقاط + 100 بونص</p>
+            </div>
+          </div>
+          <div id="callout-teams-list" class="callout-teams-list" role="group" aria-label="الفرق المنافسة المتاحة للتحدي"></div>
         </section>
 
         <!-- لوحة تحكم المقدّم السرية (Host Cockpit — مرئية للمقدّم فقط عند اتصال شاشة العرض TV) -->
@@ -4730,7 +4757,7 @@
   <script defer src="src/utils/historyStore.js"></script>
   <script defer src="src/utils/sheetSanitizer.js"></script>
   <script defer src="src/utils/localBankStore.js"></script>
-  <script defer src="src/utils/matchStore.js?v=6.0.74"></script>
+  <script defer src="src/utils/matchStore.js?v=6.0.75"></script>
   <script defer src="src/utils/sessionPersistence.js"></script>
   <script defer src="src/utils/finalRound.js"></script>
   <script defer src="src/data/verifiedAssetsManifest.js"></script>
@@ -4760,10 +4787,10 @@
   <script defer src="src/js/confetti.js"></script>
   <script defer src="src/js/heroCarousel.js?v=6.0.72"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
-  <script defer src="src/utils/gameFeel.js?v=6.0.73"></script>
+  <script defer src="src/utils/gameFeel.js?v=6.0.75"></script>
   <script defer src="src/js/dailyChallengeMode.js?v=6.0.68"></script>
   <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
-  <script defer src="src/js/app.js?v=6.0.74"></script>
+  <script defer src="src/js/app.js?v=6.0.75"></script>
 </body>
 </html>

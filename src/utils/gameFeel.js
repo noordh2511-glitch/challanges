@@ -58,6 +58,18 @@
       title: "ريمونتادا تاريخية!",
       subtitle: "قلب التأخر وانتزع الصدارة منفرداً",
       iconName: "crown"
+    }),
+    "blitz-trap": Object.freeze({
+      type: "blitz-trap",
+      title: "فخ البرق المضاعف!",
+      subtitle: "10 ثوانٍ فقط مقابل ضعف النقاط 2x",
+      iconName: "zap"
+    }),
+    "call-out": Object.freeze({
+      type: "call-out",
+      title: "فخ تحدّاني بالاسم!",
+      subtitle: "اختر فريقاً منافساً ليجيب هذا السؤال",
+      iconName: "swords"
     })
   });
 

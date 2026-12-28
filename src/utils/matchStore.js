@@ -40,7 +40,8 @@
     stealEnabled: true,
     stealMultiplier: 0.5, // 0.5 | 1
     stealTimerSeconds: 15, // 10 | 15 | 20
-    progressiveBlurEnabled: true
+    progressiveBlurEnabled: true,
+    hiddenTwistsEnabled: true
   });
 
   const VALID_TEAM_COUNTS = new Set([2, 3, 4, 5, 6]);
@@ -155,6 +156,11 @@
         ? Boolean(raw.progressiveBlurEnabled)
         : DEFAULT_MATCH_SETTINGS.progressiveBlurEnabled;
 
+    const hiddenTwistsEnabled =
+      raw && raw.hiddenTwistsEnabled !== undefined
+        ? Boolean(raw.hiddenTwistsEnabled)
+        : DEFAULT_MATCH_SETTINGS.hiddenTwistsEnabled;
+
     return {
       teamCount,
       finalRoundMode,
@@ -169,7 +175,8 @@
       stealEnabled,
       stealMultiplier,
       stealTimerSeconds,
-      progressiveBlurEnabled
+      progressiveBlurEnabled,
+      hiddenTwistsEnabled
     };
   }
 
@@ -305,6 +312,22 @@
       const w = Number(raw.dailyDoubleWager);
       if (Number.isFinite(w) && w >= 0) {
         clean.dailyDoubleWager = Math.round(w);
+      }
+    }
+    if (raw.hiddenTwist === "blitz-trap" || raw.hiddenTwist === "call-out") {
+      clean.hiddenTwist = raw.hiddenTwist;
+    }
+    if (raw.wasBlitzTrap) {
+      clean.wasBlitzTrap = true;
+    }
+    if (raw.wasCallOut) {
+      clean.wasCallOut = true;
+      const coBonus = Number(raw.callOutBonus);
+      if (Number.isFinite(coBonus) && coBonus > 0) {
+        clean.callOutBonus = Math.round(coBonus);
+      }
+      if (typeof raw.callOutTargetTeamId === "string" && raw.callOutTargetTeamId.trim()) {
+        clean.callOutTargetTeamId = raw.callOutTargetTeamId.trim();
       }
     }
 
@@ -566,6 +589,10 @@
             Number.isInteger(rawWinner) && rawWinner >= 0 && rawWinner < cleanTeams.length
               ? rawWinner
               : null;
+          const hiddenTwist =
+            slot && (slot.hiddenTwist === "blitz-trap" || slot.hiddenTwist === "call-out")
+              ? slot.hiddenTwist
+              : null;
           return {
             points: Number(slot.points) || 200,
             question: slot.question ? deepClone(slot.question) : null,
@@ -573,6 +600,7 @@
             previouslyPlayed: Boolean(slot.previouslyPlayed),
             recycled: Boolean(slot.recycled),
             isDailyDouble: Boolean(slot.isDailyDouble),
+            hiddenTwist,
             winnerTeam
           };
         };

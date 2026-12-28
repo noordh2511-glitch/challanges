@@ -32866,12 +32866,14 @@ body.is-taaleelah-tv-mode .floating-bug-btn {
   #question-modal.open.has-question-media #active-lifelines-banners,
   #question-modal.open.has-question-media #daily-double-banner,
   #question-modal.open.has-question-media #daily-double-wager-panel,
+  #question-modal.open.has-question-media #callout-picker-box,
   #question-modal.open.has-question-media #host-cockpit-card,
   #question-modal.open.has-question-media #memory-ready-panel,
   #question-modal.open.has-question-media #memory-countdown-panel,
   #question-modal.open.has-video-question #active-lifelines-banners,
   #question-modal.open.has-video-question #daily-double-banner,
   #question-modal.open.has-video-question #daily-double-wager-panel,
+  #question-modal.open.has-video-question #callout-picker-box,
   #question-modal.open.has-video-question #host-cockpit-card {
     grid-column: 1 / -1 !important;
   }
@@ -40405,6 +40407,7 @@ html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal.open:n
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .flag-question-drawer,
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .host-cockpit-card,
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .daily-double-wager-panel,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .callout-picker-box,
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .audio-challenge-panel,
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .charades-header-card,
 html:not([data-theme="retro"]):not([data-theme="majlis"]) #question-modal .charades-decoy-card,
@@ -44720,5 +44723,364 @@ html[data-theme="majlis"] #btn-instant-clear-blur {
   .progressive-blur-bonus-pill,
   #visual-image-stage .modal-media-img {
     transition: none !important;
+  }
+}
+
+/* ============================================================================
+   Phase H3: الفخاخ الخفية على اللوحة (Hidden Board Twists) — Editorial Dark Studio
+   ============================================================================ */
+#callout-picker-box,
+.callout-picker-box {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-inline-start: 3px solid #f59e0b;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+#callout-picker-box[hidden],
+.callout-picker-box[hidden] {
+  display: none !important;
+}
+
+.callout-picker-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.callout-picker-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #f5b942;
+}
+
+.callout-picker-icon .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.callout-picker-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: start;
+}
+
+.callout-picker-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.35;
+  color: var(--text-primary, #f8fafc);
+}
+
+.callout-picker-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-secondary, #cbd5e1);
+}
+
+.callout-teams-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.callout-team-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-card, #131929);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: start;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.callout-team-btn:hover {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 185, 66, 0.65);
+  transform: translateY(-1px);
+}
+
+.callout-team-btn:focus-visible {
+  outline: 2px solid #f5b942;
+  outline-offset: 2px;
+}
+
+.callout-team-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.callout-team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.callout-team-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.callout-team-score {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary, #cbd5e1);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.callout-team-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f5b942;
+  white-space: nowrap;
+}
+
+.callout-team-cta .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* شارات الفخاخ النشطة داخل شريط اللوافت */
+.active-lifeline-banner.banner-blitz-trap {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.55);
+  color: #fde68a;
+}
+
+.active-lifeline-banner.banner-call-out {
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(251, 113, 133, 0.52);
+  color: #ffe4e6;
+}
+
+.active-lifeline-banner.banner-blitz-trap .ui-icon {
+  color: #fbbf24;
+}
+
+.active-lifeline-banner.banner-call-out .ui-icon {
+  color: #fda4af;
+}
+
+/* شاشات الذروة للفخاخ الخفية — Editorial Dark Studio بدون توهج نيون */
+.gf-stinger-card.is-blitz-trap,
+.gf-stinger-card.gf-stinger--blitz-trap {
+  --gf-accent: #f5b942;
+  --gf-accent-soft: rgba(245, 185, 66, 0.16);
+  --gf-glow: transparent;
+  border-color: rgba(245, 185, 66, 0.68);
+  background: linear-gradient(150deg, #1b2338 0%, #131929 100%);
+  box-shadow: 0 20px 48px rgba(4, 7, 18, 0.72);
+}
+
+.gf-stinger-card.is-blitz-trap .gf-stinger-icon,
+.gf-stinger-card.gf-stinger--blitz-trap .gf-stinger-icon {
+  color: #fcd34d;
+  background: rgba(245, 185, 66, 0.14);
+  border-color: rgba(245, 185, 66, 0.52);
+}
+
+.gf-stinger-card.is-call-out,
+.gf-stinger-card.gf-stinger--call-out {
+  --gf-accent: #fb7185;
+  --gf-accent-soft: rgba(244, 63, 94, 0.16);
+  --gf-glow: transparent;
+  border-color: rgba(251, 113, 133, 0.64);
+  background: linear-gradient(150deg, #1f1b2c 0%, #131929 100%);
+  box-shadow: 0 20px 48px rgba(4, 7, 18, 0.72);
+}
+
+.gf-stinger-card.is-call-out .gf-stinger-icon,
+.gf-stinger-card.gf-stinger--call-out .gf-stinger-icon {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.52);
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] #callout-picker-box,
+html[data-theme="retro"] .callout-picker-box {
+  border-radius: 8px;
+  background: #14102c;
+  border: 2px solid #ffb703;
+  border-inline-start: 4px solid #ffb703;
+  box-shadow: 4px 4px 0 #000000;
+}
+
+html[data-theme="retro"] .callout-picker-icon {
+  border-radius: 4px;
+  background: rgba(255, 183, 3, 0.18);
+  border: 1.5px solid #ffb703;
+  color: #ffe600;
+}
+
+html[data-theme="retro"] .callout-team-btn {
+  border-radius: 6px;
+  background: #1b153b;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+html[data-theme="retro"] .callout-team-btn:hover {
+  border-color: #ffb703;
+  background: #251d52;
+}
+
+html[data-theme="retro"] .active-lifeline-banner.banner-blitz-trap {
+  border-radius: 4px;
+  border: 1.5px solid #ffb703;
+  background: rgba(255, 183, 3, 0.18);
+  color: #ffe600;
+}
+
+html[data-theme="retro"] .active-lifeline-banner.banner-call-out {
+  border-radius: 4px;
+  border: 1.5px solid #fb7185;
+  background: rgba(244, 63, 94, 0.2);
+  color: #ffe4e6;
+}
+
+html[data-theme="retro"] .gf-stinger-card.is-blitz-trap,
+html[data-theme="retro"] .gf-stinger-card.is-call-out {
+  border-radius: 8px;
+  background: #14102c;
+  box-shadow: 4px 4px 0 #000000, 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] #callout-picker-box,
+html[data-theme="majlis"] .callout-picker-box {
+  background: #221611;
+  border: 1px solid rgba(212, 163, 89, 0.34);
+  border-inline-start: 3px solid #d4a359;
+  box-shadow: 0 10px 24px rgba(10, 5, 3, 0.45);
+}
+
+html[data-theme="majlis"] .callout-picker-icon {
+  background: rgba(212, 163, 89, 0.16);
+  border-color: rgba(212, 163, 89, 0.48);
+  color: #f0d29c;
+}
+
+html[data-theme="majlis"] .callout-team-btn {
+  background: #1a100c;
+  border-color: rgba(212, 163, 89, 0.28);
+  color: #f8efe6;
+}
+
+html[data-theme="majlis"] .callout-team-btn:hover {
+  background: rgba(212, 163, 89, 0.14);
+  border-color: rgba(212, 163, 89, 0.68);
+}
+
+html[data-theme="majlis"] .callout-team-cta {
+  color: #e2b15b;
+}
+
+html[data-theme="majlis"] .active-lifeline-banner.banner-blitz-trap {
+  background: rgba(212, 163, 89, 0.16);
+  border-color: rgba(212, 163, 89, 0.52);
+  color: #f5deb3;
+}
+
+html[data-theme="majlis"] .active-lifeline-banner.banner-call-out {
+  background: rgba(185, 72, 72, 0.2);
+  border-color: rgba(224, 116, 116, 0.52);
+  color: #fde2e2;
+}
+
+html[data-theme="majlis"] .gf-stinger-card.is-blitz-trap,
+html[data-theme="majlis"] .gf-stinger-card.is-call-out {
+  background: #1f130f;
+  border-color: rgba(212, 163, 89, 0.55);
+}
+
+/* استجابة الموبايل الضيق (375px - 480px) لمنع أي تمرير أفقي */
+@media (max-width: 480px) {
+  #callout-picker-box,
+  .callout-picker-box {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+
+  .callout-picker-head {
+    gap: 10px;
+  }
+
+  .callout-picker-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .callout-picker-title {
+    font-size: 0.96rem;
+  }
+
+  .callout-picker-desc {
+    font-size: 0.8rem;
+  }
+
+  .callout-teams-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .callout-team-btn {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 0.86rem;
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callout-team-btn,
+  .active-lifeline-banner.banner-blitz-trap,
+  .active-lifeline-banner.banner-call-out,
+  .gf-stinger-card.is-blitz-trap,
+  .gf-stinger-card.is-call-out {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }

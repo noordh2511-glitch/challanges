@@ -91,6 +91,8 @@
   const PROGRESSIVE_BLUR_MAX_PX = 18;
   const PROGRESSIVE_BLUR_BONUS_CUTOFF_PCT = 85;
   const PROGRESSIVE_BLUR_BONUS_POINTS = 100;
+  const BLITZ_TRAP_TIMER_SECONDS = 10;
+  const CALLOUT_CHALLENGE_BONUS = 100;
   const SPECIALIZED_VISUAL_TYPES_NO_PROGRESSIVE_BLUR = new Set([
     "blur",
     "zoom",
@@ -652,12 +654,14 @@
     tacticalCardSteal: document.getElementById("tactical-card-steal"),
     tacticalCardMainTimer: document.getElementById("tactical-card-main-timer"),
     tacticalCardProgressiveBlur: document.getElementById("tactical-card-progressive-blur"),
+    tacticalCardHiddenTwists: document.getElementById("tactical-card-hidden-twists"),
     tacticalCardWakelock: document.getElementById("tactical-card-wakelock"),
     toggleHintEnabled: document.getElementById("toggle-hint-enabled"),
     toggleDoubleEnabled: document.getElementById("toggle-double-enabled"),
     toggleSwapEnabled: document.getElementById("toggle-swap-enabled"),
     toggleStealEnabled: document.getElementById("toggle-steal-enabled"),
     toggleProgressiveBlur: document.getElementById("toggle-progressive-blur"),
+    toggleHiddenTwists: document.getElementById("toggle-hidden-twists"),
     toggleWakelockEnabled: document.getElementById("toggle-wakelock-enabled"),
     wakelockStatusNote: document.getElementById("wakelock-status-note"),
     btnResetTacticalDefaults: document.getElementById("btn-reset-tactical-defaults"),
@@ -1069,6 +1073,8 @@
     dailyDoubleBanner: document.getElementById("daily-double-banner"),
     dailyDoubleBannerSub: document.getElementById("daily-double-banner-sub"),
     dailyDoubleWagerPanel: document.getElementById("daily-double-wager-panel"),
+    calloutPickerBox: document.getElementById("callout-picker-box"),
+    calloutTeamsList: document.getElementById("callout-teams-list"),
     ddWagerTeamLabel: document.getElementById("dd-wager-team-label"),
     ddWagerBoundsLabel: document.getElementById("dd-wager-bounds-label"),
     ddWagerInput: document.getElementById("dd-wager-input"),
@@ -1878,6 +1884,7 @@
     syncSwitch(dom.toggleSwapEnabled, dom.tacticalCardSwap, cfg.swapEnabled && cfg.swapCount > 0);
     syncSwitch(dom.toggleStealEnabled, dom.tacticalCardSteal, cfg.stealEnabled);
     syncSwitch(dom.toggleProgressiveBlur, dom.tacticalCardProgressiveBlur, cfg.progressiveBlurEnabled !== false);
+    syncSwitch(dom.toggleHiddenTwists, dom.tacticalCardHiddenTwists, cfg.hiddenTwistsEnabled !== false);
     syncWakeLockSetupUI();
 
     dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
@@ -6861,6 +6868,10 @@
       dailyDoublePhase: cq.dailyDoublePhase || "question",
       dailyDoubleWager: Number(cq.dailyDoubleWager) || 0,
       dailyDoubleMaxWager: Number(cq.dailyDoubleMaxWager) || 0,
+      hiddenTwist: cq.hiddenTwist || null,
+      blitzTrapActive: Boolean(cq.blitzTrapActive),
+      callOutPhase: cq.callOutPhase || null,
+      callOutTargetIdx: Number.isInteger(cq.callOutTargetIdx) ? cq.callOutTargetIdx : null,
       doubleActive: Boolean(cq.doubleActive),
       hintUsed: Boolean(cq.hintUsed),
       hintShown: Boolean(cq.hintUsed),
@@ -7580,7 +7591,8 @@
             previouslyPlayed: isRecycled,
             recycled: isRecycled,
             winnerTeam: null,
-            isDailyDouble: false
+            isDailyDouble: false,
+            hiddenTwist: null
           };
           if (i % 2 === 0) {
             rightColumn.push(slot);
@@ -7605,7 +7617,8 @@
               previouslyPlayed: isRecycled,
               recycled: isRecycled,
               winnerTeam: null,
-              isDailyDouble: false
+              isDailyDouble: false,
+              hiddenTwist: null
             };
             if (col === 0) {
               rightColumn.push(slot);
@@ -7652,6 +7665,67 @@
           const chosen = slots[Math.floor(Math.random() * slots.length)];
           chosen.isDailyDouble = true;
           placed++;
+        }
+      }
+    }
+
+    // توزيع الفخاخ الخفية على اللوحة (Hidden Board Twists — Phase H3):
+    // خانتان سريتان غير ملعوبتين وغير isDailyDouble (يفضّل من فئتين مختلفتين وغير charades)
+    if (state.matchSettings.hiddenTwistsEnabled === true && state.boardCategories.length > 0) {
+      const twistNonCharadesCats = [];
+      const twistCharadesCats = [];
+      state.boardCategories.forEach((bc, idx) => {
+        const eligibleSlots = [...bc.rightColumn, ...bc.leftColumn].filter(
+          (s) => !s.played && s.question && !s.isDailyDouble && !s.hiddenTwist
+        );
+        if (eligibleSlots.length === 0) return;
+        const isMgk =
+          String(bc.category.id || "").startsWith("mgk-") ||
+          resolveCategoryGroup(bc.category) === "charades";
+        if (isMgk) twistCharadesCats.push(idx);
+        else twistNonCharadesCats.push(idx);
+      });
+
+      const twistCatOrder = [
+        ...shuffleArray(twistNonCharadesCats),
+        ...shuffleArray(twistCharadesCats)
+      ];
+      const twistsToPlace =
+        state.teams.length >= 2 ? ["blitz-trap", "call-out"] : ["blitz-trap"];
+      const usedTwistCatIdxs = new Set();
+
+      const pickEligibleSlotInCat = (catIdx) => {
+        const bc = state.boardCategories[catIdx];
+        if (!bc) return null;
+        const slots = [...bc.rightColumn, ...bc.leftColumn].filter(
+          (s) => !s.played && s.question && !s.isDailyDouble && !s.hiddenTwist
+        );
+        if (slots.length === 0) return null;
+        return slots[Math.floor(Math.random() * slots.length)];
+      };
+
+      for (const twistType of twistsToPlace) {
+        let placedSlot = null;
+        for (const catIdx of twistCatOrder) {
+          if (usedTwistCatIdxs.has(catIdx)) continue;
+          const candidate = pickEligibleSlotInCat(catIdx);
+          if (candidate) {
+            placedSlot = candidate;
+            usedTwistCatIdxs.add(catIdx);
+            break;
+          }
+        }
+        if (!placedSlot) {
+          for (const catIdx of twistCatOrder) {
+            const candidate = pickEligibleSlotInCat(catIdx);
+            if (candidate) {
+              placedSlot = candidate;
+              break;
+            }
+          }
+        }
+        if (placedSlot) {
+          placedSlot.hiddenTwist = twistType;
         }
       }
     }
@@ -9374,7 +9448,7 @@
   function computeEffectiveQuestionPoints(cq = state.currentQ) {
     if (!cq || !cq.question) return 0;
     const discountedBase = computeDiscountedBasePoints(cq);
-    const doubleActive = Boolean(cq.doubleActive);
+    const doubleActive = Boolean(cq.doubleActive || cq.blitzTrapActive);
     return Math.round(discountedBase * (doubleActive ? 2 : 1));
   }
 
@@ -9956,6 +10030,7 @@
     if (!state.matchSettings || state.matchSettings.progressiveBlurEnabled !== true) return false;
     if (cq.isCharades || cq.revealed) return false;
     if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") return false;
+    if (cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick") return false;
     const vType = String(cq.visualType || "normal").trim().toLowerCase() || "normal";
     if (SPECIALIZED_VISUAL_TYPES_NO_PROGRESSIVE_BLUR.has(vType)) return false;
     return Boolean(normalizeAssetPath(cq.question.questionImage));
@@ -10353,7 +10428,10 @@
       } else if (visualType === "video" || (q.videoId && String(q.videoId).trim()) || (q.videoUrl && String(q.videoUrl).trim())) {
         loadQuestionStageImage("");
         setupVideoSceneForQuestion(q, {
-          autoPlay: !(cq.isDailyDouble && cq.dailyDoublePhase === "wager") && !(restoredState && restoredState.revealed)
+          autoPlay:
+            !(cq.isDailyDouble && cq.dailyDoublePhase === "wager") &&
+            !(cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick") &&
+            !(restoredState && restoredState.revealed)
         });
       } else if (visualType === "spot-diff") {
         loadQuestionStageImage("");
@@ -10453,7 +10531,16 @@
         : "إظهار الإجابة";
     }
     if (dom.btnWrongAnswerLabel) {
-      dom.btnWrongAnswerLabel.textContent = `إجابة خاطئة (${ownerTeam.name})`;
+      if (
+        cq.hiddenTwist === "call-out" &&
+        cq.callOutPhase === "active" &&
+        Number.isInteger(cq.callOutTargetIdx) &&
+        state.teams[cq.callOutTargetIdx]
+      ) {
+        dom.btnWrongAnswerLabel.textContent = `أخطأ المنافس (${state.teams[cq.callOutTargetIdx].name}) — النقاط لصاحب التحدي`;
+      } else {
+        dom.btnWrongAnswerLabel.textContent = `إجابة خاطئة (${ownerTeam.name})`;
+      }
     }
 
     if (restoredState && restoredState.revealed) {
@@ -10461,8 +10548,10 @@
       return;
     }
 
+    const isCallOutPick = Boolean(cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick");
+
     // ضبط المؤقت والمرحلة الحالية
-    if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") {
+    if ((cq.isDailyDouble && cq.dailyDoublePhase === "wager") || isCallOutPick) {
       stopTimerInterval();
       stopMemoryInterval();
       state.timerRunning = false;
@@ -10491,6 +10580,24 @@
       if (cq.stealPeekedAnswer) {
         populateAnswerCardContent(q, visualType);
         dom.answerSection.hidden = false;
+      }
+    } else if (cq.blitzTrapActive && cq.phase === "answering") {
+      const blitzRem =
+        restoredState && Number.isFinite(Number(restoredState.timerRemaining))
+          ? Math.max(0, Math.min(BLITZ_TRAP_TIMER_SECONDS, Math.floor(Number(restoredState.timerRemaining))))
+          : BLITZ_TRAP_TIMER_SECONDS;
+      const shouldRunBlitz =
+        restoredState && restoredState.timerRunning !== undefined
+          ? Boolean(restoredState.timerRunning) && blitzRem > 0
+          : blitzRem > 0;
+      if (shouldRunBlitz) {
+        startTimer(blitzRem, "blitz-trap");
+      } else {
+        state.timerMax = BLITZ_TRAP_TIMER_SECONDS;
+        state.timerRemaining = blitzRem;
+        state.timerMode = blitzRem === 0 ? "ended" : "blitz-trap";
+        state.timerRunning = false;
+        renderTimerUI();
       }
     } else if (cq.isCharades) {
       const dur = cq.charadesDuration || getDefaultCharadesSeconds(slot.points);
@@ -10639,15 +10746,33 @@
     const isDailyDouble = Boolean(
       (restoredOpenState && restoredOpenState.isDailyDouble) || slot.isDailyDouble
     );
+    const rawSlotTwist =
+      !isDailyDouble &&
+      (slot.hiddenTwist === "blitz-trap" || slot.hiddenTwist === "call-out")
+        ? slot.hiddenTwist
+        : null;
+    const rawTwist =
+      !isDailyDouble &&
+      restoredOpenState &&
+      (restoredOpenState.hiddenTwist === "blitz-trap" ||
+        restoredOpenState.hiddenTwist === "call-out")
+        ? restoredOpenState.hiddenTwist
+        : rawSlotTwist;
+    const hiddenTwist = rawTwist === "call-out" && state.teams.length < 2 ? null : rawTwist;
+    const blitzTrapActive = hiddenTwist === "blitz-trap";
+    const isCallOut = hiddenTwist === "call-out";
     const basePoints = Number(slot.question.points) || Number(slot.points) || 400;
     const ddMaxWager = Math.max(ownerTeam ? Number(ownerTeam.score) || 0 : 0, basePoints * 2, 100);
     const ddDefaultWager = Math.min(ddMaxWager, Math.max(100, basePoints));
     let doubleActive = false;
     let refundedDoubleForDailyDouble = false;
+    let refundedDoubleForTwist = false;
 
     if (restoredOpenState) {
       doubleActive = Boolean(
         !isDailyDouble &&
+          !blitzTrapActive &&
+          !isCallOut &&
           (restoredOpenState.doubleActive ||
             (Array.isArray(restoredOpenState.usedLifelinesHere) &&
               restoredOpenState.usedLifelinesHere.includes("double")))
@@ -10657,6 +10782,13 @@
       state.doubleArmed = false;
       doubleActive = false;
       refundedDoubleForDailyDouble = true;
+      renderScoreboard();
+      updateUndoButtonUI();
+    } else if (state.doubleArmed && (blitzTrapActive || isCallOut)) {
+      // حماية بطاقة 2x: لا تُستهلك عند فتح فخ البرق المضاعف أو فخ تحدّاني بالاسم
+      state.doubleArmed = false;
+      doubleActive = false;
+      refundedDoubleForTwist = true;
       renderScoreboard();
       updateUndoButtonUI();
     } else if (state.doubleArmed && ownerTeam && ownerTeam.powerups && ownerTeam.powerups.doubleLeft > 0) {
@@ -10672,6 +10804,16 @@
     const isCharades = isCharadesQuestion(boardCat.category, slot.question);
     const defaultCharadesDur = getDefaultCharadesSeconds(slot.question.points);
 
+    const restoredCallOutTarget =
+      isCallOut &&
+      restoredOpenState &&
+      Number.isInteger(restoredOpenState.callOutTargetIdx) &&
+      restoredOpenState.callOutTargetIdx >= 0 &&
+      restoredOpenState.callOutTargetIdx < state.teams.length &&
+      restoredOpenState.callOutTargetIdx !== activeTeamAtOpen
+        ? restoredOpenState.callOutTargetIdx
+        : null;
+
     state.currentQ = {
       catIdx,
       colKey,
@@ -10681,6 +10823,17 @@
       question: slot.question,
       visualType: "normal",
       isDailyDouble,
+      hiddenTwist,
+      blitzTrapActive,
+      callOutPhase:
+        isCallOut
+          ? restoredOpenState &&
+            restoredOpenState.callOutPhase === "active" &&
+            restoredCallOutTarget !== null
+            ? "active"
+            : "pick"
+          : null,
+      callOutTargetIdx: restoredCallOutTarget,
       dailyDoublePhase:
         isDailyDouble
           ? restoredOpenState && restoredOpenState.dailyDoublePhase === "question"
@@ -10751,19 +10904,31 @@
     persistActiveMatch();
 
     if (!restoredOpenState) {
-      if (isDailyDouble) {
+      if (isDailyDouble || blitzTrapActive || isCallOut) {
         triggerHaptic("special");
       } else {
         triggerHaptic("tap");
       }
       if (window.SeenJeemAudio) {
-        if (isDailyDouble && typeof window.SeenJeemAudio.playFanfare === "function") {
+        if ((isDailyDouble || blitzTrapActive || isCallOut) && typeof window.SeenJeemAudio.playFanfare === "function") {
           window.SeenJeemAudio.playFanfare();
         } else {
           window.SeenJeemAudio.playTileOpen();
         }
       }
       if (
+        blitzTrapActive &&
+        window.TaaleelahGameFeel &&
+        typeof window.TaaleelahGameFeel.showStinger === "function"
+      ) {
+        window.TaaleelahGameFeel.showStinger({ type: "blitz-trap" });
+      } else if (
+        isCallOut &&
+        window.TaaleelahGameFeel &&
+        typeof window.TaaleelahGameFeel.showStinger === "function"
+      ) {
+        window.TaaleelahGameFeel.showStinger({ type: "call-out" });
+      } else if (
         basePoints >= 600 &&
         window.TaaleelahGameFeel &&
         typeof window.TaaleelahGameFeel.showStinger === "function"
@@ -10777,7 +10942,9 @@
       }
     }
     if (refundedDoubleForDailyDouble) {
-      showToast("⚡ تم استرجاع بطاقة 2x لأن السؤال مربع ذهبي!", "info");
+      showToast("تم استرجاع بطاقة 2x لأن السؤال مربع ذهبي!", "info");
+    } else if (refundedDoubleForTwist) {
+      showToast("تم حفظ رصيد بطاقة 2x لأن الخانة فخ خفي!", "info");
     }
   }
 
@@ -10812,19 +10979,24 @@
       dom.modalPointsPill.classList.add("pts-200");
     }
 
+    const isDoubled = Boolean(cq.doubleActive || cq.blitzTrapActive);
+
     if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") {
       dom.modalPointsPill.classList.add("doubled");
       dom.modalPointsPill.innerHTML = `${uiIcon("star")}<span>مربع ذهبي (${basePoints})</span>`;
     } else if (cq.isDailyDouble) {
       dom.modalPointsPill.classList.add("doubled");
       dom.modalPointsPill.innerHTML = `${uiIcon("star")}<span>رهان: ${cq.dailyDoubleWager} نقطة</span>`;
+    } else if (cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick") {
+      dom.modalPointsPill.classList.add("doubled");
+      dom.modalPointsPill.innerHTML = `${uiIcon("swords")}<span>تحدّاني بالاسم (${basePoints})</span>`;
     } else if (cq.phase === "steal-active") {
       dom.modalPointsPill.classList.add("steal-pill");
       dom.modalPointsPill.innerHTML = `${uiIcon("flame")}<span>سرقة: +${stealPoints} نقطة</span>`;
-    } else if (cq.doubleActive && hasHintDiscount) {
+    } else if (isDoubled && hasHintDiscount) {
       dom.modalPointsPill.classList.add("doubled", "discounted");
       dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><span class="pts-strike">${discountedBase}</span><span>→</span><strong>${effectivePoints} نقطة ${uiIcon("zap")}2x</strong>`;
-    } else if (cq.doubleActive) {
+    } else if (isDoubled) {
       dom.modalPointsPill.classList.add("doubled");
       dom.modalPointsPill.innerHTML = `<span class="pts-strike">${basePoints}</span><span>→</span><strong>${effectivePoints} نقطة ${uiIcon("zap")}2x</strong>`;
     } else if (hasHintDiscount) {
@@ -10835,7 +11007,26 @@
     }
 
     const banners = [];
-    if (cq.doubleActive) {
+    if (cq.blitzTrapActive) {
+      banners.push(
+        `<div class="active-lifeline-banner banner-blitz-trap">${uiIcon("zap")}<span>فخ البرق المضاعف: 10 ثوانٍ مقابل ضعف النقاط 2x</span></div>`
+      );
+    } else if (
+      cq.hiddenTwist === "call-out" &&
+      cq.callOutPhase === "active" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      const challengerTeam = state.teams[cq.activeTeamAtOpen] || state.teams[0];
+      const targetTeam = state.teams[cq.callOutTargetIdx];
+      banners.push(
+        `<div class="active-lifeline-banner banner-call-out">${uiIcon("swords")}<span>تحدّاني بالاسم: «${escapeHtml(
+          targetTeam.name
+        )}» يجيب الآن (عند الخطأ: +${CALLOUT_CHALLENGE_BONUS} بونص لـ «${escapeHtml(
+          challengerTeam.name
+        )}»)</span></div>`
+      );
+    } else if (cq.doubleActive) {
       if (cq.phase === "steal-active") {
         banners.push(
           `<div class="active-lifeline-banner banner-double">${uiIcon("zap")}<span>مضاعفة 2x كانت لصاحب الدور فقط (لا تنتقل في السرقة)</span></div>`
@@ -11083,6 +11274,20 @@
           dom.stealTeamSelector.innerHTML = "";
         }
       }
+    } else if (
+      cq.hiddenTwist === "call-out" &&
+      cq.callOutPhase === "active" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      const targetTeam = state.teams[cq.callOutTargetIdx];
+      dom.modalTurnBadge.classList.add(`team-${cq.callOutTargetIdx + 1}-turn`);
+      dom.modalTurnBadge.innerHTML = `${uiIcon("swords")}<span>تحدّي:</span> <strong id="modal-active-team-name">${escapeHtml(
+        targetTeam.name
+      )}</strong>`;
+      if (dom.stealStatusBanner) {
+        dom.stealStatusBanner.hidden = true;
+      }
     } else {
       dom.modalTurnBadge.classList.add(`team-${(cq.activeTeamAtOpen || 0) + 1}-turn`);
       dom.modalTurnBadge.innerHTML = `دور: <strong id="modal-active-team-name">${escapeHtml(
@@ -11093,7 +11298,10 @@
       }
     }
 
+    const isCallOutPick = Boolean(cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick");
+
     if (cq.isDailyDouble) {
+      if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = true;
       const inWager = cq.dailyDoublePhase === "wager";
       const basePts = Number(cq.question.points) || 400;
       const maxW = Math.max(100, Number(cq.dailyDoubleMaxWager) || basePts * 2);
@@ -11128,9 +11336,40 @@
       if (dom.questionTacticalBar && inWager) dom.questionTacticalBar.hidden = true;
       if (dom.timerSection) dom.timerSection.hidden = inWager || cq.isCharades;
       if (dom.btnWrongAnswer) dom.btnWrongAnswer.hidden = true;
+    } else if (isCallOutPick) {
+      if (dom.dailyDoubleBanner) dom.dailyDoubleBanner.hidden = true;
+      if (dom.dailyDoubleWagerPanel) dom.dailyDoubleWagerPanel.hidden = true;
+      if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = false;
+      if (dom.calloutTeamsList) {
+        dom.calloutTeamsList.innerHTML = "";
+        state.teams.forEach((team, idx) => {
+          if (idx === cq.activeTeamAtOpen) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `callout-team-btn team-${idx + 1}-callout`;
+          btn.dataset.calloutTeamIdx = String(idx);
+          btn.innerHTML = `
+            <span class="callout-team-main">
+              <span class="team-badge-dot team-${idx + 1}-dot" aria-hidden="true"></span>
+              <span class="callout-team-name">${escapeHtml(team.name)}</span>
+            </span>
+            <span class="callout-team-meta">
+              <span class="callout-team-score">${Number(team.score) || 0} نقطة</span>
+              <span class="callout-team-cta">${uiIcon("swords")}<span>تحدّاه الآن</span></span>
+            </span>
+          `;
+          btn.addEventListener("click", () => selectCallOutTarget(idx));
+          dom.calloutTeamsList.appendChild(btn);
+        });
+      }
+      if (dom.questionBodyBox) dom.questionBodyBox.hidden = true;
+      if (dom.questionTacticalBar) dom.questionTacticalBar.hidden = true;
+      if (dom.timerSection) dom.timerSection.hidden = true;
+      if (dom.btnWrongAnswer) dom.btnWrongAnswer.hidden = true;
     } else {
       if (dom.dailyDoubleBanner) dom.dailyDoubleBanner.hidden = true;
       if (dom.dailyDoubleWagerPanel) dom.dailyDoubleWagerPanel.hidden = true;
+      if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = true;
       if (dom.questionBodyBox) dom.questionBodyBox.hidden = false;
       if (dom.btnWrongAnswer) dom.btnWrongAnswer.hidden = false;
       if (cq.isCharades) {
@@ -11164,8 +11403,8 @@
     if (dom.postRevealActions) dom.postRevealActions.hidden = true;
     if (dom.ddResolveActions) dom.ddResolveActions.hidden = true;
 
-    if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") {
-      // تذييل فارغ أثناء الرهان لأن زر التثبيت داخل لوحة الرهان
+    if ((cq.isDailyDouble && cq.dailyDoublePhase === "wager") || isCallOutPick) {
+      // تذييل فارغ أثناء الرهان أو اختيار المنافس في فخ تحدّاني بالاسم
     } else if (cq.revealed && cq.isDailyDouble) {
       if (dom.ddResolvePrompt) {
         dom.ddResolvePrompt.innerHTML = `${uiIcon("star")}<span>حسم المربع الذهبي لفريق «${escapeHtml(ownerTeam.name)}» (الرهان: ${cq.dailyDoubleWager} نقطة):</span>`;
@@ -11271,9 +11510,69 @@
     }
   }
 
+  function selectCallOutTarget(targetIdx) {
+    if (!state.currentQ || state.currentQ.hiddenTwist !== "call-out" || state.currentQ.callOutPhase !== "pick") {
+      return;
+    }
+    const cq = state.currentQ;
+    if (
+      !Number.isInteger(targetIdx) ||
+      targetIdx < 0 ||
+      targetIdx >= state.teams.length ||
+      targetIdx === cq.activeTeamAtOpen
+    ) {
+      return;
+    }
+    cq.callOutTargetIdx = targetIdx;
+    cq.callOutPhase = "active";
+    if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = true;
+    if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playDoubleArm === "function") {
+      window.SeenJeemAudio.playDoubleArm();
+    }
+    triggerHaptic("tap");
+    applyCurrentQuestionStage(null);
+    persistActiveMatch();
+  }
+
   function handleWrongAnswerClick() {
     if (!state.currentQ || state.currentQ.revealed || isMemoryLockedPhase()) return;
     if (state.currentQ.phase !== "answering") return;
+
+    const cq = state.currentQ;
+    if (
+      cq.hiddenTwist === "call-out" &&
+      cq.callOutPhase === "active" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      hideCharadesSecret();
+      pauseTimer();
+      hideVisibilityResumeBanner(true);
+
+      const ownerIdx = cq.activeTeamAtOpen;
+      const ownerTeam = state.teams[ownerIdx] || state.teams[0];
+      const basePts = computeDiscountedBasePoints(cq);
+      const totalPts = basePts + CALLOUT_CHALLENGE_BONUS;
+
+      if (window.SeenJeemAudio) {
+        window.SeenJeemAudio.playScore(true);
+      }
+      if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+        window.TaaleelahTvSync.triggerSfx("correct");
+      }
+      triggerHaptic("correct");
+      showToast(`كسب «${ownerTeam.name}» التحدي! +${totalPts} نقطة`, "success");
+
+      commitQuestionResolution({
+        winnerTeamIndex: ownerIdx,
+        awardedPoints: totalPts,
+        actionType: "callout-challenger-win",
+        undoLabel: `فوز ${ownerTeam.name} في تحدّاني بالاسم (+${totalPts} نقطة)`,
+        showBriefAnswerPreview: true,
+        callOutBonusAwarded: CALLOUT_CHALLENGE_BONUS
+      });
+      return;
+    }
 
     hideCharadesSecret();
     pauseTimer();
@@ -11827,7 +12126,8 @@
     deductPoints = 0,
     actionType = "award",
     undoLabel = "تعديل النقاط",
-    showBriefAnswerPreview = false
+    showBriefAnswerPreview = false,
+    callOutBonusAwarded = 0
   }) {
     if (!state.currentQ) return;
 
@@ -12014,9 +12314,19 @@
       askingTeamId: askingTeam ? askingTeam.id : `team-${cq.activeTeamAtOpen}`,
       awardedTeamId: awardedTeam ? awardedTeam.id : null,
       wasSteal: Boolean(isStealWin),
-      wasDouble: Boolean(cq.doubleActive),
+      wasDouble: Boolean(cq.doubleActive || cq.blitzTrapActive),
       wasDailyDouble: Boolean(cq.isDailyDouble),
       dailyDoubleWager: cq.isDailyDouble ? Number(cq.dailyDoubleWager) || 0 : 0,
+      hiddenTwist: cq.hiddenTwist || undefined,
+      wasBlitzTrap: Boolean(cq.blitzTrapActive),
+      wasCallOut: Boolean(cq.hiddenTwist === "call-out"),
+      callOutBonus: Number(callOutBonusAwarded) > 0 ? Math.round(Number(callOutBonusAwarded)) : 0,
+      callOutTargetTeamId:
+        cq.hiddenTwist === "call-out" &&
+        Number.isInteger(cq.callOutTargetIdx) &&
+        state.teams[cq.callOutTargetIdx]
+          ? state.teams[cq.callOutTargetIdx].id
+          : undefined,
       hintUsed: Boolean(cq.hintUsed),
       wasSwapped: Boolean(Array.isArray(cq.swappedOutIds) && cq.swappedOutIds.length > 0),
       timestamp: Date.now()
@@ -12277,6 +12587,8 @@
     state.timerRemaining = cleanSecs;
     if (mode === "charades" && state.currentQ) {
       state.timerMax = Math.max(cleanSecs, state.currentQ.charadesDuration || 60);
+    } else if (mode === "blitz-trap") {
+      state.timerMax = Math.max(cleanSecs, BLITZ_TRAP_TIMER_SECONDS);
     } else if (mode === "steal") {
       state.timerMax = Math.max(cleanSecs, state.matchSettings.stealTimerSeconds || 15);
     } else {
@@ -12539,6 +12851,10 @@
         ? `${uiIcon("flame")}<span>مؤقت السرقة (${escapeHtml(stealTeam)})</span>`
         : `${uiIcon("flame")}<span>مؤقت السرقة متوقف (${escapeHtml(stealTeam)})</span>`;
       dom.timerModeLabel.classList.add("steal-mode");
+    } else if (state.timerMode === "blitz-trap") {
+      dom.timerModeLabel.innerHTML = state.timerRunning
+        ? `${uiIcon("zap")}<span>فخ البرق المضاعف (10ث ×2)</span>`
+        : `${uiIcon("zap")}<span>فخ البرق المضاعف متوقف</span>`;
     } else {
       dom.timerModeLabel.textContent = state.timerRunning
         ? "الوقت الأساسي جارٍ"
@@ -12701,41 +13017,82 @@
     const ownerIdx = cq.activeTeamAtOpen;
     const ownerPts = computeEffectiveQuestionPoints(cq);
     const rivalPts = computeDiscountedBasePoints(cq); // لا تنتقل 2x للمنافس أبداً
+    const isCallOutActive =
+      cq.hiddenTwist === "call-out" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      Boolean(state.teams[cq.callOutTargetIdx]);
 
     if (dom.awardButtonsGrid) {
-      dom.awardButtonsGrid.dataset.teamCount = String(state.teams.length);
       dom.awardButtonsGrid.innerHTML = "";
-      state.teams.forEach((team, idx) => {
-        const pts = idx === ownerIdx ? ownerPts : rivalPts;
-        const ptsText = cq.doubleActive && idx === ownerIdx ? `(+${pts} • ⚡2x)` : `(+${pts})`;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.id = `btn-award-team${idx + 1}`;
-        btn.className = `btn btn-award-team${idx + 1}`;
-        btn.innerHTML = `
-          <span class="award-team-label">فاز ${escapeHtml(team.name)}</span>
+      if (isCallOutActive) {
+        const targetIdx = cq.callOutTargetIdx;
+        const targetTeam = state.teams[targetIdx];
+        const ownerTeam = state.teams[ownerIdx] || state.teams[0];
+        const challengerTotalPts = rivalPts + CALLOUT_CHALLENGE_BONUS;
+        dom.awardButtonsGrid.dataset.teamCount = "2";
+
+        const rivalWonBtn = document.createElement("button");
+        rivalWonBtn.type = "button";
+        rivalWonBtn.id = "btn-callout-rival-won";
+        rivalWonBtn.className = `btn btn-award-team${targetIdx + 1}`;
+        rivalWonBtn.innerHTML = `
+          <span class="award-team-label">أجاب المنافس (${escapeHtml(targetTeam.name)})</span>
           <span class="award-points-row">
-            <span class="award-points-tag">${ptsText}</span>
-            <kbd class="kbd-hint kbd-hint-light">${idx + 1}</kbd>
+            <span class="award-points-tag">(+${rivalPts})</span>
+            <kbd class="kbd-hint kbd-hint-light">${targetIdx + 1}</kbd>
           </span>
         `;
-        btn.addEventListener("click", () => awardQuestion(idx));
-        dom.awardButtonsGrid.appendChild(btn);
-      });
+        rivalWonBtn.addEventListener("click", () => awardQuestion(targetIdx));
+        dom.awardButtonsGrid.appendChild(rivalWonBtn);
 
-      const noneBtn = document.createElement("button");
-      noneBtn.type = "button";
-      noneBtn.id = "btn-award-none";
-      noneBtn.className = "btn btn-award-none";
-      noneBtn.innerHTML = `
-        <span class="award-team-label">لا أحد</span>
-        <span class="award-points-row">
-          <span class="award-points-tag">(0)</span>
-          <kbd class="kbd-hint">0</kbd>
-        </span>
-      `;
-      noneBtn.addEventListener("click", () => awardQuestion(null));
-      dom.awardButtonsGrid.appendChild(noneBtn);
+        const rivalWrongBtn = document.createElement("button");
+        rivalWrongBtn.type = "button";
+        rivalWrongBtn.id = "btn-callout-rival-wrong";
+        rivalWrongBtn.className = `btn btn-award-team${ownerIdx + 1} btn-callout-challenger-win`;
+        rivalWrongBtn.innerHTML = `
+          <span class="award-team-label">أخطأ المنافس — النقاط لصاحب التحدي (${escapeHtml(ownerTeam.name)})</span>
+          <span class="award-points-row">
+            <span class="award-points-tag">(+${challengerTotalPts} • +${CALLOUT_CHALLENGE_BONUS} بونص)</span>
+            <kbd class="kbd-hint kbd-hint-light">0</kbd>
+          </span>
+        `;
+        rivalWrongBtn.addEventListener("click", () => awardQuestion(null));
+        dom.awardButtonsGrid.appendChild(rivalWrongBtn);
+      } else {
+        dom.awardButtonsGrid.dataset.teamCount = String(state.teams.length);
+        state.teams.forEach((team, idx) => {
+          const pts = idx === ownerIdx ? ownerPts : rivalPts;
+          const isDoubledForOwner = Boolean((cq.doubleActive || cq.blitzTrapActive) && idx === ownerIdx);
+          const ptsText = isDoubledForOwner ? `(+${pts} • 2x)` : `(+${pts})`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = `btn-award-team${idx + 1}`;
+          btn.className = `btn btn-award-team${idx + 1}`;
+          btn.innerHTML = `
+            <span class="award-team-label">فاز ${escapeHtml(team.name)}</span>
+            <span class="award-points-row">
+              <span class="award-points-tag">${ptsText}</span>
+              <kbd class="kbd-hint kbd-hint-light">${idx + 1}</kbd>
+            </span>
+          `;
+          btn.addEventListener("click", () => awardQuestion(idx));
+          dom.awardButtonsGrid.appendChild(btn);
+        });
+
+        const noneBtn = document.createElement("button");
+        noneBtn.type = "button";
+        noneBtn.id = "btn-award-none";
+        noneBtn.className = "btn btn-award-none";
+        noneBtn.innerHTML = `
+          <span class="award-team-label">لا أحد</span>
+          <span class="award-points-row">
+            <span class="award-points-tag">(0)</span>
+            <kbd class="kbd-hint">0</kbd>
+          </span>
+        `;
+        noneBtn.addEventListener("click", () => awardQuestion(null));
+        dom.awardButtonsGrid.appendChild(noneBtn);
+      }
     }
 
     dom.btnCancelQuestion.hidden = true;
@@ -12760,6 +13117,51 @@
 
     const cq = state.currentQ;
     const ownerIdx = cq.activeTeamAtOpen;
+
+    if (
+      cq.hiddenTwist === "call-out" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      const targetIdx = cq.callOutTargetIdx;
+      const targetTeam = state.teams[targetIdx];
+      const ownerTeam = state.teams[ownerIdx] || state.teams[0];
+      const basePts = computeDiscountedBasePoints(cq);
+
+      if (winnerTeamIndex === targetIdx) {
+        if (window.SeenJeemAudio) window.SeenJeemAudio.playScore(true);
+        if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+          window.TaaleelahTvSync.triggerSfx("correct");
+        }
+        triggerHaptic("correct");
+        showToast(`+${basePts} نقطة لـ ${targetTeam.name} بعد كسب التحدي!`, "success");
+        commitQuestionResolution({
+          winnerTeamIndex: targetIdx,
+          awardedPoints: basePts,
+          actionType: "callout-rival-win",
+          undoLabel: `نجاح ${targetTeam.name} في تحدّاني بالاسم (+${basePts} نقطة)`,
+          showBriefAnswerPreview: false
+        });
+      } else {
+        const totalPts = basePts + CALLOUT_CHALLENGE_BONUS;
+        if (window.SeenJeemAudio) window.SeenJeemAudio.playScore(true);
+        if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+          window.TaaleelahTvSync.triggerSfx("correct");
+        }
+        triggerHaptic("correct");
+        showToast(`كسب «${ownerTeam.name}» التحدي! +${totalPts} نقطة`, "success");
+        commitQuestionResolution({
+          winnerTeamIndex: ownerIdx,
+          awardedPoints: totalPts,
+          actionType: "callout-challenger-win",
+          undoLabel: `فوز ${ownerTeam.name} في تحدّاني بالاسم (+${totalPts} نقطة)`,
+          showBriefAnswerPreview: false,
+          callOutBonusAwarded: CALLOUT_CHALLENGE_BONUS
+        });
+      }
+      return;
+    }
+
     const hasWinner =
       Number.isInteger(winnerTeamIndex) &&
       winnerTeamIndex >= 0 &&
@@ -14706,6 +15108,9 @@
         }
         return;
       }
+      if (state.currentQ.hiddenTwist === "call-out" && state.currentQ.callOutPhase === "pick") {
+        return;
+      }
       const isHintKey = code === "KeyH" || lowerKey === "h" || key === "أ";
       const isStealKey = code === "KeyS" || lowerKey === "s" || key === "س";
       const isResetKey = code === "KeyR" || lowerKey === "r" || key === "ق";
@@ -14743,6 +15148,9 @@
           e.preventDefault();
           if (state.currentQ.phase === "steal-active") {
             startTimer(state.matchSettings.stealTimerSeconds || 15, "steal");
+            persistActiveMatch();
+          } else if (state.currentQ.blitzTrapActive) {
+            startTimer(BLITZ_TRAP_TIMER_SECONDS, "blitz-trap");
             persistActiveMatch();
           } else if (state.currentQ.isCharades) {
             resetCharadesTimer();
@@ -15018,6 +15426,8 @@
     if (!modalEl) return;
     if (modalEl === dom.questionModal) {
       stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
+      if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = true;
+      if (dom.calloutTeamsList) dom.calloutTeamsList.innerHTML = "";
     }
     if (
       modalEl === dom.questionModal &&
@@ -20761,6 +21171,13 @@
         });
       });
     }
+    if (dom.toggleHiddenTwists) {
+      dom.toggleHiddenTwists.addEventListener("click", () => {
+        updateSetupSetting({
+          hiddenTwistsEnabled: !(state.setupSettings.hiddenTwistsEnabled !== false)
+        });
+      });
+    }
     if (dom.tacticalSetupPanel) {
       dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -21166,6 +21583,8 @@
       if (!state.currentQ || state.currentQ.revealed || isMemoryLockedPhase()) return;
       if (state.currentQ.phase === "steal-active") {
         startTimer(state.matchSettings.stealTimerSeconds || 15, "steal");
+      } else if (state.currentQ.blitzTrapActive) {
+        startTimer(BLITZ_TRAP_TIMER_SECONDS, "blitz-trap");
       } else {
         startMainQuestionTimer();
       }
