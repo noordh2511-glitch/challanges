@@ -41,7 +41,8 @@
     stealMultiplier: 0.5, // 0.5 | 1
     stealTimerSeconds: 15, // 10 | 15 | 20
     progressiveBlurEnabled: true,
-    hiddenTwistsEnabled: true
+    hiddenTwistsEnabled: true,
+    varEnabled: true
   });
 
   const VALID_TEAM_COUNTS = new Set([2, 3, 4, 5, 6]);
@@ -161,6 +162,11 @@
         ? Boolean(raw.hiddenTwistsEnabled)
         : DEFAULT_MATCH_SETTINGS.hiddenTwistsEnabled;
 
+    const varEnabled =
+      raw && raw.varEnabled !== undefined
+        ? Boolean(raw.varEnabled)
+        : DEFAULT_MATCH_SETTINGS.varEnabled;
+
     return {
       teamCount,
       finalRoundMode,
@@ -176,7 +182,8 @@
       stealMultiplier,
       stealTimerSeconds,
       progressiveBlurEnabled,
-      hiddenTwistsEnabled
+      hiddenTwistsEnabled,
+      varEnabled
     };
   }
 
@@ -184,6 +191,7 @@
     const safeSettings = sanitizeMatchSettings(settings);
     const defaultDouble = safeSettings.doubleEnabled ? safeSettings.doubleCount : 0;
     const defaultSwap = safeSettings.swapEnabled ? safeSettings.swapCount : 0;
+    const defaultVar = safeSettings.varEnabled ? 1 : 0;
     const defaultId = `team-${idx}`;
 
     if (!rawTeam || typeof rawTeam !== "object") {
@@ -191,6 +199,7 @@
         id: defaultId,
         name: fallbackName,
         score: 0,
+        varLeft: defaultVar,
         powerups: {
           doubleLeft: defaultDouble,
           swapLeft: defaultSwap
@@ -221,6 +230,14 @@
       swapLeft = defaultSwap;
     }
 
+    const rawVarLeft =
+      rawTeam.varLeft !== undefined
+        ? rawTeam.varLeft
+        : rawPower && rawPower.varLeft !== undefined
+          ? rawPower.varLeft
+          : defaultVar;
+    const varLeft = clampInt(rawVarLeft, 0, 1, defaultVar);
+
     const color =
       typeof rawTeam.color === "string" && /^#[0-9a-f]{3,8}$/i.test(rawTeam.color.trim())
         ? rawTeam.color.trim()
@@ -231,6 +248,7 @@
       name,
       color,
       score,
+      varLeft,
       powerups: {
         doubleLeft,
         swapLeft

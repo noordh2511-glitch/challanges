@@ -457,6 +457,7 @@
         id: "team-0",
         name: "الفريق الأول",
         score: 0,
+        varLeft: 1,
         powerups: { doubleLeft: 1, swapLeft: 1 },
         lifelines: { double: false, twoAnswers: false, callFriend: false }
       },
@@ -464,12 +465,23 @@
         id: "team-1",
         name: "الفريق الثاني",
         score: 0,
+        varLeft: 1,
         powerups: { doubleLeft: 1, swapLeft: 1 },
         lifelines: { double: false, twoAnswers: false, callFriend: false }
       }
     ],
     activeTurn: 0,
     doubleArmed: false,
+    varReview: {
+      active: false,
+      stage: "idle",
+      teamIdx: 0,
+      yesVotes: 0,
+      noVotes: 0,
+      secondsLeft: 5,
+      scanTimeout: null,
+      voteInterval: null
+    },
     lastRenderedScores: [0, 0],
     momentum: { streaks: [0, 0], maxDeficits: [0, 0] },
     momentumUndoById: new Map(),
@@ -655,6 +667,7 @@
     tacticalCardMainTimer: document.getElementById("tactical-card-main-timer"),
     tacticalCardProgressiveBlur: document.getElementById("tactical-card-progressive-blur"),
     tacticalCardHiddenTwists: document.getElementById("tactical-card-hidden-twists"),
+    tacticalCardVar: document.getElementById("tactical-card-var"),
     tacticalCardWakelock: document.getElementById("tactical-card-wakelock"),
     toggleHintEnabled: document.getElementById("toggle-hint-enabled"),
     toggleDoubleEnabled: document.getElementById("toggle-double-enabled"),
@@ -662,6 +675,7 @@
     toggleStealEnabled: document.getElementById("toggle-steal-enabled"),
     toggleProgressiveBlur: document.getElementById("toggle-progressive-blur"),
     toggleHiddenTwists: document.getElementById("toggle-hidden-twists"),
+    toggleVarEnabled: document.getElementById("toggle-var-enabled"),
     toggleWakelockEnabled: document.getElementById("toggle-wakelock-enabled"),
     wakelockStatusNote: document.getElementById("wakelock-status-note"),
     btnResetTacticalDefaults: document.getElementById("btn-reset-tactical-defaults"),
@@ -869,6 +883,35 @@
     btnRevealAnswerLabel: document.getElementById("btn-reveal-answer-label"),
     btnWrongAnswer: document.getElementById("btn-wrong-answer"),
     btnWrongAnswerLabel: document.getElementById("btn-wrong-answer-label"),
+
+    // تقنية الـ VAR العائلي (Phase H4)
+    varTriggerBar: document.getElementById("var-trigger-bar"),
+    btnRequestVar: document.getElementById("btn-request-var"),
+    varRemainingPill: document.getElementById("var-remaining-pill"),
+    varReviewModal: document.getElementById("var-review-modal"),
+    varReviewTitle: document.getElementById("var-review-title"),
+    varReviewTeamPill: document.getElementById("var-review-team-pill"),
+    btnVarCloseTop: document.getElementById("btn-var-close-top"),
+    varReviewQuestionText: document.getElementById("var-review-question-text"),
+    varReviewAnswerText: document.getElementById("var-review-answer-text"),
+    varStageScanning: document.getElementById("var-stage-scanning"),
+    varStageVoting: document.getElementById("var-stage-voting"),
+    varStageVerdict: document.getElementById("var-stage-verdict"),
+    varVoteTimer: document.getElementById("var-vote-timer"),
+    btnVarVoteYes: document.getElementById("btn-var-vote-yes"),
+    btnVarVoteNo: document.getElementById("btn-var-vote-no"),
+    varYesCount: document.getElementById("var-yes-count"),
+    varNoCount: document.getElementById("var-no-count"),
+    varVoteBarYes: document.getElementById("var-vote-bar-yes"),
+    varVoteCounts: document.getElementById("var-vote-counts"),
+    btnVarFinishNow: document.getElementById("btn-var-finish-now"),
+    varVerdictBanner: document.getElementById("var-verdict-banner"),
+    varVerdictTitle: document.getElementById("var-verdict-title"),
+    varVerdictSubtitle: document.getElementById("var-verdict-subtitle"),
+    btnVarApplyAward: document.getElementById("btn-var-apply-award"),
+    btnVarApplyAwardLabel: document.getElementById("btn-var-apply-award-label"),
+    btnVarCloseVerdict: document.getElementById("btn-var-close-verdict"),
+    btnVarCloseVerdictLabel: document.getElementById("btn-var-close-verdict-label"),
 
     // نافذة الفائز
     winnerModal: document.getElementById("winner-modal"),
@@ -1885,6 +1928,7 @@
     syncSwitch(dom.toggleStealEnabled, dom.tacticalCardSteal, cfg.stealEnabled);
     syncSwitch(dom.toggleProgressiveBlur, dom.tacticalCardProgressiveBlur, cfg.progressiveBlurEnabled !== false);
     syncSwitch(dom.toggleHiddenTwists, dom.tacticalCardHiddenTwists, cfg.hiddenTwistsEnabled !== false);
+    syncSwitch(dom.toggleVarEnabled, dom.tacticalCardVar, cfg.varEnabled !== false);
     syncWakeLockSetupUI();
 
     dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
@@ -6803,6 +6847,7 @@
   function cloneTeamsState(teamsArr = state.teams) {
     const defaultDouble = state.matchSettings.doubleEnabled ? state.matchSettings.doubleCount : 0;
     const defaultSwap = state.matchSettings.swapEnabled ? state.matchSettings.swapCount : 0;
+    const defaultVar = state.matchSettings.varEnabled !== false ? 1 : 0;
 
     return teamsArr.map((t, idx) => {
       const doubleLeft =
@@ -6815,12 +6860,17 @@
         t.powerups && typeof t.powerups.swapLeft === "number"
           ? t.powerups.swapLeft
           : defaultSwap;
+      const varLeft =
+        typeof t.varLeft === "number" && Number.isFinite(t.varLeft)
+          ? Math.max(0, Math.min(1, Math.round(t.varLeft)))
+          : defaultVar;
 
       return {
         id: typeof t.id === "string" && t.id.trim() ? t.id.trim() : `team-${idx}`,
         name: t.name,
         color: typeof t.color === "string" ? t.color : (state.teamColors && state.teamColors[idx]) || "",
         score: t.score,
+        varLeft,
         powerups: {
           doubleLeft: Math.max(0, Math.min(3, Math.round(doubleLeft))),
           swapLeft: Math.max(0, Math.min(3, Math.round(swapLeft)))
@@ -6875,6 +6925,7 @@
       doubleActive: Boolean(cq.doubleActive),
       hintUsed: Boolean(cq.hintUsed),
       hintShown: Boolean(cq.hintUsed),
+      varUsed: Boolean(cq.varUsed),
       whoAmICluesRevealed: Math.max(0, Math.floor(Number(cq.whoAmICluesRevealed) || 0)),
       swappedOutIds: Array.isArray(cq.swappedOutIds) ? cq.swappedOutIds.slice() : [],
       stealConsumed: Boolean(cq.stealConsumed),
@@ -7748,6 +7799,7 @@
 
     clearClosingRevealTimer();
     stopFinalRoundTimer();
+    closeVarReview();
     closeRefereePopover();
     hideVisibilityResumeBanner(true);
     state._pendingTurnHighlightTeamIdx = null;
@@ -7785,12 +7837,14 @@
     }
     const initialDouble = state.matchSettings.doubleEnabled ? state.matchSettings.doubleCount : 0;
     const initialSwap = state.matchSettings.swapEnabled ? state.matchSettings.swapCount : 0;
+    const initialVar = state.matchSettings.varEnabled ? 1 : 0;
 
     state.teams = teamNames.map((name, idx) => ({
       id: `team-${idx}`,
       name,
       color: teamColors[idx] || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length],
       score: 0,
+      varLeft: initialVar,
       powerups: { doubleLeft: initialDouble, swapLeft: initialSwap },
       lifelines: { double: initialDouble === 0, twoAnswers: false, callFriend: false }
     }));
@@ -10894,9 +10948,12 @@
         restoredOpenState && Array.isArray(restoredOpenState.inModalSnapshots)
           ? restoredOpenState.inModalSnapshots.slice()
           : [],
+      varUsed: Boolean(restoredOpenState && restoredOpenState.varUsed),
       revealed: false
     };
 
+    closeVarReview();
+    if (dom.varTriggerBar) dom.varTriggerBar.hidden = true;
     openModal(dom.questionModal);
     resetAllPlayState(false);
     applyCurrentQuestionStage(restoredOpenState);
@@ -12135,6 +12192,7 @@
     const answerWasHiddenAtCommit = Boolean(dom.answerSection && dom.answerSection.hidden);
     const progressiveBlurSnap = cq.progressiveBlur ? { ...cq.progressiveBlur } : null;
 
+    closeVarReview();
     stopProgressiveBlurReveal({ clearImage: true, hideBar: !showBriefAnswerPreview });
     stopTimerInterval();
     stopMemoryInterval();
@@ -12403,6 +12461,7 @@
       state.dualScreen.closingPreviewQuestion = buildDisplayQuestionPayload(cq, true);
       populateAnswerCardContent(cq.question, cq.visualType);
       dom.answerSection.hidden = false;
+      if (dom.varTriggerBar) dom.varTriggerBar.hidden = true;
       if (dom.charadesActorStage) dom.charadesActorStage.hidden = true;
       if (dom.charadesTimerBox) dom.charadesTimerBox.hidden = true;
       if (dom.questionTacticalBar) dom.questionTacticalBar.hidden = true;
@@ -13105,6 +13164,7 @@
     updateQuestionPointsAndBanners();
     updateTacticalControlsUI();
     updateModalPhaseUI();
+    updateVarTriggerUI();
 
     persistActiveMatch();
     if (!isSilentRestore) {
@@ -13204,6 +13264,318 @@
       undoLabel,
       showBriefAnswerPreview: false
     });
+  }
+
+  /* =========================================================
+     تقنية «الـ VAR العائلي» (Phase H4: VAR Broadcast Review + 5s Live Voting)
+     ========================================================= */
+  function getVarRequestingTeamIndex(cq = state.currentQ) {
+    if (!cq) return 0;
+    if (
+      cq.hiddenTwist === "call-out" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      return cq.callOutTargetIdx;
+    }
+    return normalizeTurnIndex(cq.activeTeamAtOpen, state.teams.length);
+  }
+
+  function updateVarTriggerUI() {
+    if (!dom.varTriggerBar || !dom.btnRequestVar || !dom.varRemainingPill) return;
+    const cq = state.currentQ;
+    const varEnabled = Boolean(state.matchSettings && state.matchSettings.varEnabled !== false);
+    if (!cq || !cq.revealed || !varEnabled) {
+      dom.varTriggerBar.hidden = true;
+      return;
+    }
+
+    const reqIdx = getVarRequestingTeamIndex(cq);
+    const reqTeam = state.teams[reqIdx];
+    const varLeft =
+      reqTeam && typeof reqTeam.varLeft === "number" && Number.isFinite(reqTeam.varLeft)
+        ? Math.max(0, Math.min(1, Math.round(reqTeam.varLeft)))
+        : 0;
+
+    dom.varTriggerBar.hidden = false;
+    const canRequest = varLeft > 0 && !cq.varUsed;
+    dom.btnRequestVar.disabled = !canRequest;
+
+    if (cq.varUsed) {
+      dom.varRemainingPill.textContent = varLeft > 0 ? `كرت VAR متبقي: ${varLeft}` : "تم استهلاك كرت الـ VAR";
+      dom.varRemainingPill.classList.toggle("is-depleted", varLeft <= 0);
+    } else if (varLeft <= 0) {
+      dom.varRemainingPill.textContent = "تم استهلاك كرت الـ VAR";
+      dom.varRemainingPill.classList.add("is-depleted");
+    } else {
+      dom.varRemainingPill.textContent = `كرت VAR متبقي: ${varLeft}`;
+      dom.varRemainingPill.classList.remove("is-depleted");
+    }
+  }
+
+  function clearVarTimers() {
+    if (!state.varReview) return;
+    if (state.varReview.scanTimeout) {
+      clearTimeout(state.varReview.scanTimeout);
+      state.varReview.scanTimeout = null;
+    }
+    if (state.varReview.voteInterval) {
+      clearInterval(state.varReview.voteInterval);
+      state.varReview.voteInterval = null;
+    }
+  }
+
+  function renderVarVoteStats() {
+    const vr = state.varReview;
+    if (!vr) return;
+    const yes = Math.max(0, Number(vr.yesVotes) || 0);
+    const no = Math.max(0, Number(vr.noVotes) || 0);
+    const total = yes + no;
+    const yesPct = total > 0 ? Math.round((yes / total) * 100) : 50;
+    const noPct = 100 - yesPct;
+
+    if (dom.varVoteTimer) {
+      dom.varVoteTimer.textContent = String(Math.max(0, vr.secondsLeft));
+    }
+    if (dom.varYesCount) dom.varYesCount.textContent = String(yes);
+    if (dom.varNoCount) dom.varNoCount.textContent = String(no);
+    if (dom.varVoteBarYes) {
+      dom.varVoteBarYes.style.width = `${yesPct}%`;
+    }
+    if (dom.varVoteCounts) {
+      dom.varVoteCounts.textContent =
+        total > 0
+          ? `تُحتسب ${yes} (${yesPct}%) — لا تُحتسب ${no} (${noPct}%)`
+          : "بانتظار أصوات الحضور (0 صوت)";
+    }
+  }
+
+  function openVarReview() {
+    const cq = state.currentQ;
+    if (!cq || !cq.revealed) return;
+    if (!state.matchSettings || state.matchSettings.varEnabled === false) return;
+    if (state.varReview && state.varReview.active) return;
+
+    const reqIdx = getVarRequestingTeamIndex(cq);
+    const team = state.teams[reqIdx];
+    if (!team) return;
+
+    const currentVarLeft =
+      typeof team.varLeft === "number" && Number.isFinite(team.varLeft)
+        ? Math.max(0, Math.min(1, Math.round(team.varLeft)))
+        : 0;
+    if (currentVarLeft <= 0 || cq.varUsed) {
+      updateVarTriggerUI();
+      return;
+    }
+
+    // استهلاك كرت الـ VAR فوراً وتسجيل استخدامه على هذا السؤال لمنع التكرار
+    team.varLeft = Math.max(0, currentVarLeft - 1);
+    cq.varUsed = true;
+    updateVarTriggerUI();
+    persistActiveMatch();
+
+    clearVarTimers();
+    state.varReview.active = true;
+    state.varReview.stage = "scanning";
+    state.varReview.teamIdx = reqIdx;
+    state.varReview.yesVotes = 0;
+    state.varReview.noVotes = 0;
+    state.varReview.secondsLeft = 5;
+
+    if (dom.varReviewTitle) dom.varReviewTitle.textContent = "VAR • جاري مراجعة القرار";
+    if (dom.varReviewTeamPill) dom.varReviewTeamPill.textContent = `اعتراض فريق: ${team.name}`;
+    if (dom.varReviewQuestionText) dom.varReviewQuestionText.textContent = (cq.question && cq.question.question) || "";
+    if (dom.varReviewAnswerText) dom.varReviewAnswerText.textContent = (cq.question && cq.question.answer) || "";
+
+    if (dom.varStageScanning) dom.varStageScanning.hidden = false;
+    if (dom.varStageVoting) dom.varStageVoting.hidden = true;
+    if (dom.varStageVerdict) dom.varStageVerdict.hidden = true;
+    renderVarVoteStats();
+
+    if (dom.varReviewModal) {
+      dom.varReviewModal.hidden = false;
+      openModal(dom.varReviewModal);
+    }
+
+    if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playAttentionChime === "function") {
+      window.SeenJeemAudio.playAttentionChime();
+    }
+    if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.special === "function") {
+      window.TaaleelahHaptics.special();
+    } else {
+      triggerHaptic("special");
+    }
+
+    const scanDelayMs = isReducedMotionPreferred() ? 400 : 2200;
+    state.varReview.scanTimeout = setTimeout(() => {
+      startVarVotingStage();
+    }, scanDelayMs);
+  }
+
+  function startVarVotingStage() {
+    clearVarTimers();
+    if (!state.varReview || !state.varReview.active) return;
+
+    state.varReview.stage = "voting";
+    state.varReview.secondsLeft = 5;
+
+    if (dom.varReviewTitle) dom.varReviewTitle.textContent = "VAR • تصويت الحضور الحي";
+    if (dom.varStageScanning) dom.varStageScanning.hidden = true;
+    if (dom.varStageVoting) dom.varStageVoting.hidden = false;
+    if (dom.varStageVerdict) dom.varStageVerdict.hidden = true;
+    renderVarVoteStats();
+
+    state.varReview.voteInterval = setInterval(() => {
+      if (!state.varReview || !state.varReview.active || state.varReview.stage !== "voting") {
+        clearVarTimers();
+        return;
+      }
+      state.varReview.secondsLeft = Math.max(0, state.varReview.secondsLeft - 1);
+      renderVarVoteStats();
+      if (state.varReview.secondsLeft <= 0) {
+        finishVarVerdict();
+      } else if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTick === "function") {
+        window.SeenJeemAudio.playTick(state.varReview.secondsLeft <= 2);
+      }
+    }, 1000);
+  }
+
+  function recordVarVote(isYes) {
+    if (!state.varReview || !state.varReview.active || state.varReview.stage !== "voting") return;
+    if (isYes) {
+      state.varReview.yesVotes += 1;
+    } else {
+      state.varReview.noVotes += 1;
+    }
+    triggerHaptic("tap");
+    renderVarVoteStats();
+  }
+
+  function finishVarVerdict() {
+    clearVarTimers();
+    if (!state.varReview || !state.varReview.active || state.varReview.stage === "verdict") return;
+
+    state.varReview.stage = "verdict";
+    const yes = Math.max(0, Number(state.varReview.yesVotes) || 0);
+    const no = Math.max(0, Number(state.varReview.noVotes) || 0);
+    const total = yes + no;
+
+    if (dom.varReviewTitle) dom.varReviewTitle.textContent = "VAR • القرار النهائي";
+    if (dom.varStageScanning) dom.varStageScanning.hidden = true;
+    if (dom.varStageVoting) dom.varStageVoting.hidden = true;
+    if (dom.varStageVerdict) dom.varStageVerdict.hidden = false;
+
+    if (dom.varVerdictBanner) {
+      dom.varVerdictBanner.classList.remove("is-goal", "is-no-goal", "is-tie");
+    }
+
+    if (yes > no) {
+      if (dom.varVerdictBanner) dom.varVerdictBanner.classList.add("is-goal");
+      if (dom.varVerdictTitle) dom.varVerdictTitle.textContent = "قرار الفار: هدف صحيح — تُحتسب الإجابة!";
+      if (dom.varVerdictSubtitle) {
+        dom.varVerdictSubtitle.textContent = `الأغلبية صوّتت لاحتساب الإجابة (${yes} مقابل ${no})`;
+      }
+      if (dom.btnVarApplyAward) dom.btnVarApplyAward.hidden = false;
+      if (dom.btnVarApplyAwardLabel) dom.btnVarApplyAwardLabel.textContent = "اعتماد ومنح النقاط";
+      if (dom.btnVarCloseVerdict) dom.btnVarCloseVerdict.hidden = false;
+      if (dom.btnVarCloseVerdictLabel) dom.btnVarCloseVerdictLabel.textContent = "العودة للتحكيم";
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playScore === "function") {
+        window.SeenJeemAudio.playScore(true);
+      }
+      triggerHaptic("correct");
+    } else if (no > yes) {
+      if (dom.varVerdictBanner) dom.varVerdictBanner.classList.add("is-no-goal");
+      if (dom.varVerdictTitle) dom.varVerdictTitle.textContent = "قرار الفار: لا تُحتسب الإجابة!";
+      if (dom.varVerdictSubtitle) {
+        dom.varVerdictSubtitle.textContent = `الأغلبية رفضت احتساب الإجابة (${no} مقابل ${yes})`;
+      }
+      if (dom.btnVarApplyAward) dom.btnVarApplyAward.hidden = true;
+      if (dom.btnVarCloseVerdict) dom.btnVarCloseVerdict.hidden = false;
+      if (dom.btnVarCloseVerdictLabel) dom.btnVarCloseVerdictLabel.textContent = "العودة للتحكيم";
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playWrongAnswer === "function") {
+        window.SeenJeemAudio.playWrongAnswer();
+      }
+      triggerHaptic("wrong");
+    } else {
+      if (dom.varVerdictBanner) dom.varVerdictBanner.classList.add("is-tie");
+      if (dom.varVerdictTitle) dom.varVerdictTitle.textContent = "تعادل — القرار للحكم";
+      if (dom.varVerdictSubtitle) {
+        dom.varVerdictSubtitle.textContent =
+          total === 0
+            ? "لم تُسجّل أصوات — القرار النهائي للحكم"
+            : `تساوت الأصوات (${yes} مقابل ${no}) — القرار النهائي للحكم`;
+      }
+      if (dom.btnVarApplyAward) dom.btnVarApplyAward.hidden = false;
+      if (dom.btnVarApplyAwardLabel) dom.btnVarApplyAwardLabel.textContent = "احتساب الإجابة";
+      if (dom.btnVarCloseVerdict) dom.btnVarCloseVerdict.hidden = false;
+      if (dom.btnVarCloseVerdictLabel) dom.btnVarCloseVerdictLabel.textContent = "رفض الإجابة";
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playAttentionChime === "function") {
+        window.SeenJeemAudio.playAttentionChime();
+      }
+      triggerHaptic("tap");
+    }
+  }
+
+  function applyVarAward() {
+    const cq = state.currentQ;
+    const reqIdx =
+      state.varReview && Number.isInteger(state.varReview.teamIdx)
+        ? normalizeTurnIndex(state.varReview.teamIdx, state.teams.length)
+        : getVarRequestingTeamIndex(cq);
+
+    closeVarReview();
+    if (!cq || !cq.revealed) return;
+
+    const team = state.teams[reqIdx];
+    const teamName = (team && team.name) || "الفريق";
+    let awardedPoints = 0;
+
+    if (cq.isDailyDouble) {
+      awardedPoints = Math.max(100, Number(cq.dailyDoubleWager) || 400);
+    } else if (
+      cq.hiddenTwist === "call-out" &&
+      Number.isInteger(cq.callOutTargetIdx) &&
+      state.teams[cq.callOutTargetIdx]
+    ) {
+      awardedPoints = computeDiscountedBasePoints(cq);
+    } else {
+      awardedPoints =
+        reqIdx === cq.activeTeamAtOpen
+          ? computeEffectiveQuestionPoints(cq)
+          : computeDiscountedBasePoints(cq);
+    }
+
+    if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playScore === "function") {
+      window.SeenJeemAudio.playScore(true);
+    }
+    if (window.TaaleelahTvSync && window.TaaleelahTvSync.isPaired()) {
+      window.TaaleelahTvSync.triggerSfx("correct");
+    }
+    triggerHaptic("correct");
+    showToast("قرار الفار: تم احتساب الإجابة!", "success");
+
+    commitQuestionResolution({
+      winnerTeamIndex: reqIdx,
+      awardedPoints,
+      actionType: "var-award",
+      undoLabel: `قرار الفار: منح ${awardedPoints} نقطة لـ ${teamName}`,
+      showBriefAnswerPreview: false
+    });
+  }
+
+  function closeVarReview() {
+    clearVarTimers();
+    if (state.varReview) {
+      state.varReview.active = false;
+      state.varReview.stage = "idle";
+    }
+    if (dom.varReviewModal) {
+      if (dom.varReviewModal.classList.contains("open")) {
+        closeModal(dom.varReviewModal);
+      }
+      dom.varReviewModal.hidden = true;
+    }
   }
 
   /* =========================================================
@@ -15060,6 +15432,15 @@
       return;
     }
 
+    // إغلاق نافذة الـ VAR عند الضغط على Escape وحجب اختصارات نافذة السؤال خلفها
+    if (dom.varReviewModal && dom.varReviewModal.classList.contains("open")) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeVarReview();
+      }
+      return;
+    }
+
     // في حال عرض الإجابة الختامي المؤقت بعد السرقة، يسمح Enter / Escape / Space بالعودة الفورية
     if (dom.questionModal.classList.contains("open") && !state.currentQ && state.closingRevealTimeout) {
       if (e.key === "Escape" || e.key === "Enter" || e.code === "Space") {
@@ -15425,6 +15806,8 @@
   function closeModal(modalEl) {
     if (!modalEl) return;
     if (modalEl === dom.questionModal) {
+      closeVarReview();
+      if (dom.varTriggerBar) dom.varTriggerBar.hidden = true;
       stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
       if (dom.calloutPickerBox) dom.calloutPickerBox.hidden = true;
       if (dom.calloutTeamsList) dom.calloutTeamsList.innerHTML = "";
@@ -21178,6 +21561,13 @@
         });
       });
     }
+    if (dom.toggleVarEnabled) {
+      dom.toggleVarEnabled.addEventListener("click", () => {
+        updateSetupSetting({
+          varEnabled: !(state.setupSettings.varEnabled !== false)
+        });
+      });
+    }
     if (dom.tacticalSetupPanel) {
       dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -21791,6 +22181,36 @@
     dom.btnAwardTeam1.addEventListener("click", () => awardQuestion(0));
     dom.btnAwardTeam2.addEventListener("click", () => awardQuestion(1));
     dom.btnAwardNone.addEventListener("click", () => awardQuestion(null));
+
+    // تقنية الـ VAR العائلي (Phase H4)
+    if (dom.btnRequestVar) {
+      dom.btnRequestVar.addEventListener("click", openVarReview);
+    }
+    if (dom.btnVarCloseTop) {
+      dom.btnVarCloseTop.addEventListener("click", closeVarReview);
+    }
+    if (dom.btnVarVoteYes) {
+      dom.btnVarVoteYes.addEventListener("click", () => recordVarVote(true));
+    }
+    if (dom.btnVarVoteNo) {
+      dom.btnVarVoteNo.addEventListener("click", () => recordVarVote(false));
+    }
+    if (dom.btnVarFinishNow) {
+      dom.btnVarFinishNow.addEventListener("click", finishVarVerdict);
+    }
+    if (dom.btnVarApplyAward) {
+      dom.btnVarApplyAward.addEventListener("click", applyVarAward);
+    }
+    if (dom.btnVarCloseVerdict) {
+      dom.btnVarCloseVerdict.addEventListener("click", closeVarReview);
+    }
+    if (dom.varReviewModal) {
+      dom.varReviewModal.addEventListener("click", (e) => {
+        if (e.target === dom.varReviewModal) {
+          closeVarReview();
+        }
+      });
+    }
 
     // شاشة الفائز وإحصائيات المباراة
     if (dom.btnTabAnalyticsOverview) {

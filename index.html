@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.75" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.76" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.75</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.76</span>
                 </div>
               </div>
             </div>
@@ -993,7 +993,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.75</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.76</span>
           </div>
         </footer>
       </section>
@@ -1469,6 +1469,21 @@
                       </div>
                     </div>
                     <button type="button" id="toggle-hidden-twists" class="tactical-switch active" role="switch" aria-checked="true" aria-label="تفعيل الفخاخ الخفية على اللوحة">
+                      <span class="tactical-switch-thumb"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="tactical-card-var" class="tactical-config-card">
+                  <div class="tactical-card-head">
+                    <div class="tactical-card-title-wrap">
+                      <span class="tactical-card-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg></span>
+                      <div>
+                        <h3 class="tactical-card-title">تقنية الـ VAR العائلي</h3>
+                        <p class="tactical-card-sub">كرت اعتراض واحد لكل فريق في المباراة مع مراجعة بث رياضي وتصويت 5 ثوانٍ</p>
+                      </div>
+                    </div>
+                    <button type="button" id="toggle-var-enabled" class="tactical-switch active" role="switch" aria-checked="true" aria-label="تفعيل تقنية الـ VAR العائلي">
                       <span class="tactical-switch-thumb"></span>
                     </button>
                   </div>
@@ -2428,6 +2443,13 @@
               </div>
             </div>
           </div>
+          <div id="var-trigger-bar" class="var-trigger-bar" hidden>
+            <button type="button" id="btn-request-var" class="btn btn-gold-outline btn-sm var-request-btn">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+              <span>طلب مراجعة VAR</span>
+            </button>
+            <span id="var-remaining-pill" class="var-remaining-pill">كرت VAR متبقي: 1</span>
+          </div>
         </div>
       </div>
 
@@ -2543,6 +2565,116 @@
               <span id="btn-dd-wrong-label">إجابة خاطئة (-400)</span>
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       نافذة مراجعة الـ VAR العائلي (Phase H4: VAR Broadcast Review)
+       ========================================================= -->
+  <div id="var-review-modal" class="modal-overlay var-review-modal" data-landscape-guard="false" role="dialog" aria-modal="true" aria-labelledby="var-review-title" aria-hidden="true" hidden>
+    <div class="modal-card var-review-card">
+      <div class="var-broadcast-header">
+        <div class="var-broadcast-brand">
+          <span class="var-live-badge" dir="ltr">
+            <span class="var-live-dot" aria-hidden="true"></span>
+            <span>VAR</span>
+          </span>
+          <h2 id="var-review-title" class="var-review-title">VAR • جاري مراجعة القرار</h2>
+        </div>
+        <button type="button" id="btn-var-close-top" class="var-close-btn" aria-label="إغلاق مراجعة الـ VAR">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+
+      <div class="var-review-context">
+        <div class="var-context-meta">
+          <span id="var-review-team-pill" class="var-team-pill">اعتراض الفريق</span>
+        </div>
+        <div class="var-qa-summary">
+          <div class="var-qa-row">
+            <span class="var-qa-label">السؤال</span>
+            <div id="var-review-question-text" class="var-qa-value"></div>
+          </div>
+          <div class="var-qa-row is-answer">
+            <span class="var-qa-label">الإجابة الرسمية</span>
+            <div id="var-review-answer-text" class="var-qa-value"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="var-stage-scanning" class="var-stage var-stage-scanning">
+        <div class="var-scan-screen" aria-live="polite">
+          <div class="var-scan-grid" aria-hidden="true"></div>
+          <div class="var-scan-line" aria-hidden="true"></div>
+          <div class="var-scan-badge">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+            <span dir="ltr">VAR CHECK</span>
+          </div>
+          <div class="var-scan-status">جاري مراجعة الفار...</div>
+          <div class="var-scan-sub">مراجعة مطابقة الإجابة قبل فتح تصويت الجمعة</div>
+        </div>
+      </div>
+
+      <div id="var-stage-voting" class="var-stage var-stage-voting" hidden>
+        <div class="var-vote-timer-wrap">
+          <span class="var-vote-timer-label">تصويت الحضور بالجمعة</span>
+          <div class="var-vote-timer-pill" aria-live="polite">
+            <span id="var-vote-timer" class="var-vote-timer-num">5</span>
+            <span class="var-vote-timer-unit">ثوانٍ</span>
+          </div>
+        </div>
+
+        <div class="var-vote-actions">
+          <button type="button" id="btn-var-vote-yes" class="btn var-vote-btn is-yes">
+            <span class="var-vote-btn-main">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+              <span>تُحتسب هدف</span>
+            </span>
+            <span id="var-yes-count" class="var-vote-count-pill">0</span>
+          </button>
+
+          <button type="button" id="btn-var-vote-no" class="btn var-vote-btn is-no">
+            <span class="var-vote-btn-main">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
+              <span>لا تُحتسب</span>
+            </span>
+            <span id="var-no-count" class="var-vote-count-pill">0</span>
+          </button>
+        </div>
+
+        <div class="var-vote-meter-wrap">
+          <div class="var-vote-bar-track" aria-hidden="true">
+            <div id="var-vote-bar-yes" class="var-vote-bar-yes" style="width: 50%"></div>
+          </div>
+          <div id="var-vote-counts" class="var-vote-counts" aria-live="polite">بانتظار أصوات الحضور (0 صوت)</div>
+        </div>
+
+        <div class="var-vote-host-bar">
+          <button type="button" id="btn-var-finish-now" class="btn btn-gold-outline btn-sm var-finish-now-btn">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8"></path><path d="m16 16 6-6"></path><path d="m8 8 6-6"></path><path d="m9 7 8 8"></path><path d="m21 11-8-8"></path></svg>
+            <span>إعلان القرار فوراً</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="var-stage-verdict" class="var-stage var-stage-verdict" hidden>
+        <div id="var-verdict-banner" class="var-verdict-banner" role="status" aria-live="assertive">
+          <div class="var-verdict-eyebrow" dir="ltr">VAR OFFICIAL VERDICT</div>
+          <div id="var-verdict-title" class="var-verdict-title">قرار الفار: هدف صحيح — تُحتسب الإجابة!</div>
+          <div id="var-verdict-subtitle" class="var-verdict-subtitle"></div>
+        </div>
+
+        <div class="var-verdict-actions">
+          <button type="button" id="btn-var-apply-award" class="btn var-apply-award-btn">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+            <span id="btn-var-apply-award-label">اعتماد ومنح النقاط</span>
+          </button>
+          <button type="button" id="btn-var-close-verdict" class="btn btn-secondary var-close-verdict-btn">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+            <span id="btn-var-close-verdict-label">العودة للتحكيم</span>
+          </button>
         </div>
       </div>
     </div>
@@ -4757,7 +4889,7 @@
   <script defer src="src/utils/historyStore.js"></script>
   <script defer src="src/utils/sheetSanitizer.js"></script>
   <script defer src="src/utils/localBankStore.js"></script>
-  <script defer src="src/utils/matchStore.js?v=6.0.75"></script>
+  <script defer src="src/utils/matchStore.js?v=6.0.76"></script>
   <script defer src="src/utils/sessionPersistence.js"></script>
   <script defer src="src/utils/finalRound.js"></script>
   <script defer src="src/data/verifiedAssetsManifest.js"></script>
@@ -4791,6 +4923,6 @@
   <script defer src="src/js/dailyChallengeMode.js?v=6.0.68"></script>
   <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
-  <script defer src="src/js/app.js?v=6.0.75"></script>
+  <script defer src="src/js/app.js?v=6.0.76"></script>
 </body>
 </html>
