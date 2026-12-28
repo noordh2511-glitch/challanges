@@ -156,6 +156,32 @@
     }
   }
 
+  function buildTvJoinUrl(roomCode) {
+    const clean = normalizeRoomCode(roomCode);
+    try {
+      const origin =
+        typeof window !== "undefined" && window.location && /^https?:$/i.test(window.location.protocol)
+          ? window.location.origin
+          : "https://meedanplay.app";
+      return `${origin}/?mode=tv-join&room=${encodeURIComponent(clean)}`;
+    } catch (_err) {
+      return `https://meedanplay.app/?mode=tv-join&room=${encodeURIComponent(clean)}`;
+    }
+  }
+
+  function buildTvDisplayUrl(roomCode) {
+    const clean = normalizeRoomCode(roomCode);
+    try {
+      const origin =
+        typeof window !== "undefined" && window.location && /^https?:$/i.test(window.location.protocol)
+          ? window.location.origin
+          : "https://meedanplay.app";
+      return `${origin}/?mode=tv&room=${encodeURIComponent(clean)}`;
+    } catch (_err) {
+      return `https://meedanplay.app/?mode=tv&room=${encodeURIComponent(clean)}`;
+    }
+  }
+
   function deepClone(obj) {
     if (obj === null || obj === undefined) return obj;
     try {
@@ -1911,6 +1937,7 @@
       this._hostSubRoundId = "";
       this._onSecretUpdateCb = null;
       this._simHostActive = false;
+      this._hubPartyHostActive = false;
       this._simRoomListeners = new Set();
       this._unsubs = [];
       this._heartbeatTimer = null;
@@ -2132,6 +2159,7 @@
       this._hostPartyPrivate = null;
       this._hostPartyActions = {};
       this._simHostActive = false;
+      this._hubPartyHostActive = false;
       this._clearHostPartySubs();
     }
 
@@ -2225,6 +2253,10 @@
         this._recordHostCommand("FINISH_MEMORY_PREVIEW", { fromTimer: Boolean(fromTimer) }).catch(() => {});
       }
       return true;
+    }
+
+    _isHubPartyHostAllowed() {
+      return Boolean(this._hubPartyHostActive && this._role === "tv" && this._roomCode);
     }
 
     _isAdminSimulatorHostAllowed() {
@@ -2372,7 +2404,8 @@
           // على Firebase الحي: عند تغيّر partyGame/public نُبلّغ متحكّم المُقدّم حتى لا تفوته أي خطوة ليلية أو فحص failsafe
           const isHostNow =
             (this._role === "player" && this._playerRole !== "audience" && snapshot.meta.hostId === this._playerId) ||
-            this._isAdminSimulatorHostAllowed();
+            this._isAdminSimulatorHostAllowed() ||
+            this._isHubPartyHostAllowed();
           if (isHostNow && this._hostPartyPrivate && window.TaaleelahTvPartyGames && typeof window.TaaleelahTvPartyGames.handleHostActionsUpdate === "function") {
             window.TaaleelahTvPartyGames.handleHostActionsUpdate(snapshot, this._hostPartyPrivate, this._hostPartyActions || {});
           }
@@ -2457,9 +2490,9 @@
     }
 
     _syncHostPartyListeners({ code, snapshot, sdk, db, driver, transport = "firebase", onRoomUpdate = null, playerId = "" }) {
-      const simAllowed = this._isAdminSimulatorHostAllowed();
-      if (!simAllowed && (this._role !== "player" || this._playerRole === "audience")) return;
-      const isHostNow = simAllowed || Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
+      const hostOverrideAllowed = this._isAdminSimulatorHostAllowed() || this._isHubPartyHostAllowed();
+      if (!hostOverrideAllowed && (this._role !== "player" || this._playerRole === "audience")) return;
+      const isHostNow = hostOverrideAllowed || Boolean(snapshot && snapshot.meta && snapshot.meta.hostId === this._playerId);
       const roundId = (snapshot && snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId) || "";
 
       if (!isHostNow || !roundId) {
@@ -2728,6 +2761,305 @@
       return result;
     }
 
+    /* =========================================================
+       1ب) إنشاء غرفة ألعاب حفلات مباشرة من الشاشة الرئيسية (مثل المافيا الموحّدة)
+       - تضبط meta.hostId = "hub_host" و meta.hostUid = uid و meta.hubHostMode = true
+       - تفعّل مستمعي المضيف (hostPrivate / actions) ليعمل محرك TaaleelahTvPartyGames كاملاً
+       ========================================================= */
+    async createHubPartyRoom({ defaultGame = "mafia", onRoomUpdate = null, onConnectionState = null } = {}) {
+      this.disconnect();
+      const now = this.getServerNow();
+      const cleanGame = String(defaultGame || "mafia").trim() || "mafia";
+      const gameDisplayName = cleanGame === "mafia" ? "لعبة المافيا" : "";
+
+      const buildInitRoom = (uidVal) => {
+        const initialTheme =
+          window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
+            ? window.TaaleelahTheme.getCurrent()
+            : "original";
+        const initState = createInitialState(now);
+        initState.activeGame = cleanGame;
+        initState.activeGameName = gameDisplayName;
+        return {
+          meta: {
+            createdAt: now,
+            expiresAt: now + ROOM_TTL_MS,
+            hostId: "hub_host",
+            hostUid: uidVal,
+            hubHostMode: true,
+            selectedGameId: cleanGame,
+            tvUid: uidVal,
+            status: "lobby",
+            theme: initialTheme,
+            tvMuted: false,
+            narratorMuted: false,
+            tvOnline: true,
+            updatedAt: now
+          },
+          players: {},
+          state: initState,
+          buzzer: createEmptyBuzzer(null),
+          reactions: {},
+          commands: {}
+        };
+      };
+
+      const result = await this._withFallback(
+        async ({ sdk, db, uid }) => {
+          const { ref, get, set, onValue, onDisconnect, serverTimestamp } = sdk.dbMod;
+          let chosenCode = "";
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const candidate = generateRoomCode();
+            const snap = await get(ref(db, `tvRooms/${candidate}/meta`));
+            if (!snap.exists()) {
+              chosenCode = candidate;
+              break;
+            }
+            const meta = snap.val() || {};
+            const isExpired = Number(meta.expiresAt) > 0 && now > Number(meta.expiresAt);
+            if (meta.status === "ended" || isExpired) {
+              chosenCode = candidate;
+              break;
+            }
+          }
+          if (!chosenCode) chosenCode = generateRoomCode();
+
+          const ownerUid = uid || generateId("hub");
+          const initialRoom = buildInitRoom(ownerUid);
+          await set(ref(db, `tvRooms/${chosenCode}`), initialRoom);
+
+          try {
+            const tvOnlineRef = ref(db, `tvRooms/${chosenCode}/meta/tvOnline`);
+            const tvDisc = onDisconnect(tvOnlineRef);
+            await tvDisc.set(false);
+            this._disconnectCancels.push(() => {
+              try {
+                tvDisc.cancel();
+              } catch (_e) {}
+            });
+          } catch (_e) {}
+
+          this._roomCode = chosenCode;
+          this._role = "tv";
+          this._hubPartyHostActive = true;
+          this._lastOnRoomUpdateCb = onRoomUpdate;
+
+          this._attachPublicSubtreeListeners({
+            code: chosenCode,
+            initialRoom,
+            onRoomUpdate,
+            sdk,
+            db,
+            transport: "firebase"
+          });
+          const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
+            const isConn = Boolean(snap.val());
+            if (isConn) {
+              try {
+                sdk.dbMod.update(ref(db, `tvRooms/${chosenCode}/meta`), {
+                  tvOnline: true,
+                  updatedAt: serverTimestamp()
+                });
+              } catch (_e) {}
+            }
+            if (typeof onConnectionState === "function") onConnectionState(isConn);
+          });
+
+          this._unsubs.push(unsubConn);
+          return {
+            roomCode: chosenCode,
+            joinUrl: buildTvJoinUrl(chosenCode),
+            shortJoinUrl: buildJoinUrl(chosenCode),
+            tvUrl: buildTvDisplayUrl(chosenCode),
+            room: initialRoom,
+            transport: "firebase"
+          };
+        },
+        async (driver) => {
+          let chosenCode = "";
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const candidate = generateRoomCode();
+            const meta = await driver.get(`tvRooms/${candidate}/meta`);
+            if (!meta || meta.status === "ended" || (Number(meta.expiresAt) > 0 && now > Number(meta.expiresAt))) {
+              chosenCode = candidate;
+              break;
+            }
+          }
+          if (!chosenCode) chosenCode = generateRoomCode();
+
+          const initialRoom = buildInitRoom("local_hub_host");
+          await driver.set(`tvRooms/${chosenCode}`, initialRoom);
+          this._disconnectCancels.push(
+            driver.registerOnDisconnect(`tvRooms/${chosenCode}/meta`, { tvOnline: false })
+          );
+
+          this._roomCode = chosenCode;
+          this._role = "tv";
+          this._hubPartyHostActive = true;
+          this._lastOnRoomUpdateCb = onRoomUpdate;
+
+          this._attachPublicSubtreeListeners({
+            code: chosenCode,
+            initialRoom,
+            onRoomUpdate,
+            driver,
+            transport: "local"
+          });
+          if (typeof onConnectionState === "function") {
+            setTimeout(() => onConnectionState(true), 10);
+          }
+
+          return {
+            roomCode: chosenCode,
+            joinUrl: buildTvJoinUrl(chosenCode),
+            shortJoinUrl: buildJoinUrl(chosenCode),
+            tvUrl: buildTvDisplayUrl(chosenCode),
+            room: initialRoom,
+            transport: "local"
+          };
+        }
+      );
+
+      return result;
+    }
+
+    /* =========================================================
+       1ج) ربط شاشة التلفزيون (?mode=tv&room=CODE) بغرفة قائمة بالفعل (Zero-Leak)
+       ========================================================= */
+    async attachTvRoom(rawRoomCode, { onRoomUpdate = null, onConnectionState = null } = {}) {
+      const code = normalizeRoomCode(rawRoomCode);
+      if (!isValidRoomCode(code)) {
+        return { ok: false, reason: "invalid_code" };
+      }
+
+      const check = await this.checkRoomExists(code);
+      if (!check.exists) {
+        return { ok: false, reason: check.reason || "not_found" };
+      }
+
+      this.disconnect();
+      const result = await this._withFallback(
+        async ({ sdk, db }) => {
+          const { ref, get, onValue } = sdk.dbMod;
+          const [metaSnap, playersSnap, stateSnap, buzzerSnap, partyPubSnap] = await Promise.all([
+            get(ref(db, `tvRooms/${code}/meta`)),
+            get(ref(db, `tvRooms/${code}/players`)),
+            get(ref(db, `tvRooms/${code}/state`)),
+            get(ref(db, `tvRooms/${code}/buzzer`)),
+            get(ref(db, `tvRooms/${code}/partyGame/public`))
+          ]);
+          const initialRoom = {
+            meta: metaSnap.exists() ? metaSnap.val() : check.meta,
+            players: playersSnap.exists() ? playersSnap.val() || {} : {},
+            state: stateSnap.exists() ? stateSnap.val() : createInitialState(this.getServerNow()),
+            buzzer: buzzerSnap.exists() ? buzzerSnap.val() : createEmptyBuzzer(null),
+            reactions: {},
+            partyGame: partyPubSnap.exists() && partyPubSnap.val() ? { public: partyPubSnap.val() } : null
+          };
+
+          this._roomCode = code;
+          this._role = "tv";
+          this._hubPartyHostActive = false;
+
+          this._attachPublicSubtreeListeners({
+            code,
+            initialRoom,
+            onRoomUpdate,
+            sdk,
+            db,
+            transport: "firebase"
+          });
+          const unsubConn = onValue(ref(db, ".info/connected"), (snap) => {
+            if (typeof onConnectionState === "function") onConnectionState(Boolean(snap.val()));
+          });
+          this._unsubs.push(unsubConn);
+
+          return {
+            ok: true,
+            roomCode: code,
+            joinUrl: buildTvJoinUrl(code),
+            room: initialRoom,
+            transport: "firebase"
+          };
+        },
+        async (driver) => {
+          const full = (await driver.get(`tvRooms/${code}`)) || {};
+          const initialRoom = {
+            meta: full.meta || check.meta,
+            players: full.players || {},
+            state: full.state || createInitialState(this.getServerNow()),
+            buzzer: full.buzzer || createEmptyBuzzer(null),
+            reactions: full.reactions || {},
+            partyGame: full.partyGame && full.partyGame.public ? { public: full.partyGame.public } : null
+          };
+
+          this._roomCode = code;
+          this._role = "tv";
+          this._hubPartyHostActive = false;
+
+          this._attachPublicSubtreeListeners({
+            code,
+            initialRoom,
+            onRoomUpdate,
+            driver,
+            transport: "local"
+          });
+          if (typeof onConnectionState === "function") {
+            setTimeout(() => onConnectionState(true), 10);
+          }
+
+          return {
+            ok: true,
+            roomCode: code,
+            joinUrl: buildTvJoinUrl(code),
+            room: initialRoom,
+            transport: "local"
+          };
+        }
+      );
+
+      return result;
+    }
+
+    async kickRoomPlayer(playerId) {
+      if (!this._roomCode || !this._isCurrentHost() || !playerId) return false;
+      const pid = String(playerId).trim();
+      if (!pid) return false;
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.remove(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/players/${pid}`));
+        },
+        async (driver) => {
+          await driver.remove(`tvRooms/${this._roomCode}/players/${pid}`);
+        }
+      );
+      return true;
+    }
+
+    async endPartyGameToLobby() {
+      if (!this._roomCode || !this._isCurrentHost()) return false;
+      const now = this.getServerNow();
+      this._clearHostPartySubs();
+      this._hostPartyPrivate = null;
+      this._hostPartyActions = {};
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          updates[`tvRooms/${this._roomCode}/meta/status`] = "lobby";
+          updates[`tvRooms/${this._roomCode}/meta/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/partyGame`] = null;
+          updates[`tvRooms/${this._roomCode}/buzzer`] = createEmptyBuzzer(null);
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/meta`, { status: "lobby", updatedAt: now });
+          await driver.set(`tvRooms/${this._roomCode}/partyGame`, null);
+          await driver.set(`tvRooms/${this._roomCode}/buzzer`, createEmptyBuzzer(null));
+        }
+      );
+      return true;
+    }
+
     async setTvMutedFromTv(muted) {
       if (!this._roomCode) return;
       const flag = Boolean(muted);
@@ -2934,6 +3266,9 @@
             const txRes = await runTransaction(metaRef, (meta) => {
               if (!meta) return meta;
               const curHostId = meta.hostId || null;
+              if (meta.hubHostMode && curHostId && meta.tvOnline !== false) {
+                return; // abort: room hosted directly from main hub screen
+              }
               const curHostObj = curHostId ? playersMap[curHostId] : null;
               const hostMissingOrOffline =
                 !curHostId || !curHostObj || curHostObj.online === false || curHostObj.role === "audience";
@@ -3040,6 +3375,9 @@
             const txRes = await driver.transaction(`tvRooms/${code}/meta`, (meta) => {
               if (!meta) return meta;
               const curHostId = meta.hostId || null;
+              if (meta.hubHostMode && curHostId && meta.tvOnline !== false) {
+                return; // abort: room hosted directly from main hub screen
+              }
               const curHostObj = curHostId ? playersMap[curHostId] : null;
               const hostMissingOrOffline =
                 !curHostId || !curHostObj || curHostObj.online === false || curHostObj.role === "audience";
@@ -3109,6 +3447,7 @@
      */
     _checkAutoHostPromotion(room) {
       if (!room || !room.meta || room.meta.status === "ended") return;
+      if (room.meta.hubHostMode && room.meta.hostId && room.meta.tvOnline !== false) return;
       const playersObj = room.players && typeof room.players === "object" ? room.players : {};
       const onlinePlayers = Object.keys(playersObj)
         .map((id) => ({ id, ...playersObj[id] }))

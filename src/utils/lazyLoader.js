@@ -108,7 +108,15 @@
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaPlayerView.js"]
     },
     "companion:mafia-player": {
-      scripts: ["src/utils/mafiaSync.js", "src/js/mafiaPlayerView.js"]
+      styles: ["src/css/tvRoom.css"],
+      scripts: [
+        "src/utils/tvSessionSync.js",
+        "src/utils/baraSalfaBank.js",
+        "src/utils/tvRecapCardGenerator.js",
+        "src/utils/tvRoomSync.js",
+        "src/utils/tvPartyGames.js",
+        "src/js/tvRoomJoinView.js"
+      ]
     },
     "companion:quick-player": {
       scripts: ["src/utils/quickGamesSync.js", "src/js/quickGamePlayerView.js"]
@@ -126,7 +134,15 @@
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaMode.js"]
     },
     "mode:mafia": {
-      scripts: ["src/utils/mafiaSync.js", "src/js/mafiaMode.js"]
+      styles: ["src/css/tvRoom.css"],
+      scripts: [
+        "src/utils/tvSessionSync.js",
+        "src/utils/tvAudioEngine.js",
+        "src/utils/tvRecapCardGenerator.js",
+        "src/utils/tvRoomSync.js",
+        "src/utils/tvPartyGames.js",
+        "src/js/mafiaHubMode.js"
+      ]
     },
     "mode:quiz-race": {
       scripts: ["src/utils/quizRaceSync.js", "src/js/quizRaceMode.js"]

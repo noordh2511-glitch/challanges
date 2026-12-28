@@ -22398,6 +22398,7 @@
     } catch (_err) {}
     if (rawMode === "tv") return "tv";
     if (rawMode === "tv-join" || hasJoinParam) return "tv-join";
+    if (rawMode === "mafia-player") return "mafia-player";
     if (rawMode === "ff-buzzer" || rawMode === "feud-player") return "feud-player";
     if (rawMode === "ff-host" || rawMode === "feud-host") return "feud-host";
     if (realtimeUtils && typeof realtimeUtils.getUrlMode === "function") {
@@ -22497,7 +22498,28 @@
       return;
     }
     if (urlMode === "mafia-player") {
-      runCompanionBundle("companion:mafia-player", () => window.SeenJeemMafiaPlayerView);
+      // توجيه روابط ?mode=mafia-player بسلاسة إلى شاشة لاعب «تعليلة TV» الموحّدة (?mode=tv-join)
+      try {
+        const sp = new URLSearchParams(window.location.search || "");
+        const code = String(sp.get("room") || sp.get("join") || "")
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 4);
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("mode", "tv-join");
+        if (code) nextUrl.searchParams.set("room", code);
+        else nextUrl.searchParams.delete("room");
+        window.history.replaceState({}, "", nextUrl.toString());
+      } catch (_e) {}
+      if (window.SeenJeemPWA && typeof window.SeenJeemPWA.init === "function") {
+        window.SeenJeemPWA.init();
+      }
+      if (window.AlMaidanPlatform && typeof window.AlMaidanPlatform.startRealtimeSync === "function") {
+        window.AlMaidanPlatform.startRealtimeSync();
+      }
+      scheduleLiveAnalyticsBoot();
+      runCompanionBundle("companion:tv-join", () => window.TaaleelahTvJoinView, { standalone: true });
       return;
     }
     if (urlMode === "blitz-player" || urlMode === "mgk-player" || urlMode === "audio-player") {

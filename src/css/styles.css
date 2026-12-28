@@ -43536,7 +43536,470 @@ html[data-theme="majlis"] .winner-award-title {
   }
 }
 
-/* المرحلة G6: ألقاب اللاعبين في الملف الشخصي */
+/* =========================================================
+   أنماط واجهة «المافيا» الموحّدة بمحرك تعليلة TV (mafiaHubMode.js)
+   ========================================================= */
+.mh-center-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 36px 20px;
+}
+
+.mh-big-ico {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.mh-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.mh-sub {
+  margin: 0;
+  color: var(--text-secondary);
+  max-width: 540px;
+}
+
+.mh-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mh-conn-pill.is-on {
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #d1fae5;
+}
+
+.mh-conn-pill.is-off {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+.mh-dist-summary {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.mh-dist-summary.is-ok {
+  background: rgba(6, 78, 59, 0.34);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #d1fae5;
+}
+
+.mh-dist-summary.is-warn {
+  background: rgba(120, 53, 15, 0.34);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+}
+
+.mh-roles-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+}
+
+.mh-role-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(9, 14, 30, 0.76);
+  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 45%, transparent);
+}
+
+.mh-role-preview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mh-role-preview-copy strong {
+  font-size: 0.94rem;
+}
+
+.mh-role-preview-copy p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.mh-team-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.mh-art-card {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, var(--card-glow, rgba(56, 189, 248, 0.3)), rgba(15, 23, 42, 0.96));
+  border: 1.5px solid var(--card-accent, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  aspect-ratio: 2 / 3;
+}
+
+.mh-art-card.is-thumb {
+  width: 100%;
+  max-height: 170px;
+  aspect-ratio: 4 / 3;
+}
+
+.mh-art-card.is-spotlight {
+  width: min(210px, 56vw);
+  flex-shrink: 0;
+}
+
+.mh-art-card.is-reveal {
+  width: min(175px, 48vw);
+  flex-shrink: 0;
+}
+
+.mh-art-card.is-mini {
+  width: 68px;
+  min-width: 68px;
+  aspect-ratio: 2 / 3;
+}
+
+.mh-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mh-art-img.is-broken {
+  display: none;
+}
+
+.mh-art-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.6rem;
+}
+
+.mh-art-card.is-img-fallback .mh-art-fallback {
+  display: flex;
+}
+
+.mh-art-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 8px 10px;
+  background: linear-gradient(to top, rgba(2, 6, 23, 0.94), rgba(2, 6, 23, 0.4) 75%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.mh-art-caption strong {
+  font-size: 0.92rem;
+  color: #f8fafc;
+}
+
+.mh-art-caption span {
+  font-size: 0.78rem;
+  color: #fde68a;
+  font-weight: 800;
+}
+
+.mh-active-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mh-room-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.86rem;
+}
+
+.mh-room-strip strong {
+  color: #fde68a;
+  letter-spacing: 0.12em;
+}
+
+.mh-room-strip-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mh-progress-wrap {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mh-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.mh-progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.mh-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+  transition: width 0.25s ease;
+}
+
+.mh-progress-fill.is-amber {
+  background: linear-gradient(90deg, #f59e0b, #f43f5e);
+}
+
+.mh-night-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mh-night-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+}
+
+.mh-night-pill.is-done {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #d1fae5;
+}
+
+.mh-night-pill.is-current {
+  background: rgba(99, 102, 241, 0.35);
+  border-color: #818cf8;
+  color: #ffffff;
+}
+
+.mh-night-stage-grid,
+.mh-morning-grid.has-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  width: 100%;
+}
+
+.mh-night-copy,
+.mh-morning-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mh-narrator-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mh-narrator-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.mh-narrator-wave span {
+  width: 4px;
+  height: 6px;
+  border-radius: 999px;
+  background: #fde68a;
+  opacity: 0.45;
+  transition: height 0.2s ease, opacity 0.2s ease;
+}
+
+.mh-narrator-wave.is-speaking span {
+  opacity: 1;
+  animation: mhWaveBar 0.7s ease-in-out infinite alternate;
+}
+
+.mh-narrator-wave.is-speaking span:nth-child(2) { animation-delay: 0.12s; }
+.mh-narrator-wave.is-speaking span:nth-child(3) { animation-delay: 0.24s; }
+.mh-narrator-wave.is-speaking span:nth-child(4) { animation-delay: 0.36s; }
+.mh-narrator-wave.is-speaking span:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes mhWaveBar {
+  from { height: 5px; }
+  to { height: 18px; }
+}
+
+.mh-accused-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.mh-accused-card {
+  min-width: min(210px, 100%);
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(159, 18, 57, 0.26);
+  border: 1.5px solid rgba(251, 113, 133, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mh-accused-card strong {
+  font-size: 1.25rem;
+}
+
+.mh-votes-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.mh-summary-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.mh-summary-role-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 45%, transparent);
+  text-align: start;
+}
+
+.mh-summary-role-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mh-summary-role-info strong {
+  font-size: 0.96rem;
+}
+
+.mh-summary-role-info span {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.mh-host-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.mh-player-idx {
+  color: var(--text-secondary);
+  font-weight: 700;
+  margin-inline-start: 4px;
+}
+
+#mafia-body .mafia-stage,
+#mafia-body .mafia-stage > *,
+#mafia-body .bank-section,
+#mafia-body .mafia-lobby-grid,
+#mafia-body .mafia-lobby-grid > *,
+#mafia-body .mafia-config-grid,
+#mafia-body .mafia-config-grid > *,
+#mafia-body .mafia-qr-panel,
+#mafia-body .mafia-players-panel,
+#mafia-body .mafia-cfg-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#mafia-body code {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+#mafia-body .mafia-qr-svg svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+#mafia-body .mafia-start-btn {
+  min-width: 0;
+  width: 100%;
+  max-width: 440px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+/* المرحلة G6: ألقاب اللاعبين في الملف الشخصي ولوبي المافيا */
 .pf-title-badge {
   display: inline-flex;
   align-items: center;
@@ -43600,4 +44063,18 @@ html[data-theme="majlis"] .winner-award-title {
   border-color: #f5b942;
   background: rgba(245, 185, 66, 0.18);
   color: #fef3c7;
+}
+
+.mh-player-title-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  margin-inline-start: 6px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  vertical-align: middle;
 }

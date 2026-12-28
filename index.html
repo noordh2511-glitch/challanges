@@ -336,7 +336,7 @@
           }
         } catch (_ep) {}
         var isTvRoute = initialPath === "/tv" || initialPath === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(initialSearch);
-        var isTvJoinRoute = /[?&](?:join=[^&]*|mode=tv-join)(?:&|$)/i.test(initialSearch);
+        var isTvJoinRoute = /[?&](?:join=[^&]*|mode=(?:tv-join|mafia-player))(?:&|$)/i.test(initialSearch);
         if (isTvRoute) {
           document.documentElement.classList.add("is-tv-route");
         }
@@ -4413,7 +4413,7 @@
             لعبة «المافيا» — الراوي الآلي
           </h2>
           <p class="bank-sources-summary">
-            4 إلى 16 لاعباً بالهواتف والتلفزيون — توزيع سري، تمويه ليلي ذكي، طبيب ومحقق ومهرج دون كشف أي دور!
+            4 لاعبين فأكثر بالهواتف والتلفزيون — مافيا، مُسكّت، طبيب، محقق ومواطن بليل متسلسل وراوٍ صوتي آلي وعزل تام للأسرار!
           </p>
         </div>
         <div class="bara-header-actions">

@@ -1080,17 +1080,19 @@
         } catch (_e) {}
       }
 
-      // فحص رابط ?sim=1 و ?simEmbed=1 للأدمن فقط (لا يُحمَّل المحاكي أبداً لغير الأدمن)
+      // فحص رابط ?sim=1 و ?simEmbed=1 للأدمن فقط + ?room=XXXX لربط التلفزيون بغرفة قائمة (مثل المافيا من الرئيسية)
       try {
         const sp = new URLSearchParams(window.location.search || window.__TAALEELAH_INITIAL_SEARCH__ || "");
         this._wantAutoOpenSim = sp.get("sim") === "1" || sp.get("sim") === "true";
         this._simEmbedMode = sp.get("simEmbed") === "1" && this._isCurrentUserAdmin();
+        this._requestedRoomCode = String(sp.get("room") || sp.get("join") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
         if (this._simEmbedMode) {
           document.body.classList.add("is-tv-sim-embed");
         }
       } catch (_e) {
         this._wantAutoOpenSim = false;
         this._simEmbedMode = false;
+        this._requestedRoomCode = "";
       }
 
       // تهيئة صامتة لجلسة المصادقة للتحقق من صلاحية الأدمن دون أي نافذة منبثقة
@@ -1190,13 +1192,28 @@
         this._render();
 
         try {
-          const res = await roomSync.createTvRoom({
-            onRoomUpdate: (roomData, info) => this._handleTvRoomUpdate(roomData, info),
-            onConnectionState: (isConn) => {
-              this.connected = Boolean(isConn);
-              this._updateConnectionPillOnly();
+          let res = null;
+          if (this._requestedRoomCode && typeof roomSync.attachTvRoom === "function") {
+            const attached = await roomSync.attachTvRoom(this._requestedRoomCode, {
+              onRoomUpdate: (roomData, info) => this._handleTvRoomUpdate(roomData, info),
+              onConnectionState: (isConn) => {
+                this.connected = Boolean(isConn);
+                this._updateConnectionPillOnly();
+              }
+            });
+            if (attached && attached.ok) {
+              res = attached;
             }
-          });
+          }
+          if (!res) {
+            res = await roomSync.createTvRoom({
+              onRoomUpdate: (roomData, info) => this._handleTvRoomUpdate(roomData, info),
+              onConnectionState: (isConn) => {
+                this.connected = Boolean(isConn);
+                this._updateConnectionPillOnly();
+              }
+            });
+          }
           this.code = res.roomCode;
           this.joinUrl = res.joinUrl;
           this.pairUrl = res.joinUrl;
