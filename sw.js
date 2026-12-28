@@ -5,12 +5,13 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.82";
+const CACHE_VERSION = "seen-jeem-v6.0.83";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
 const IMAGES_CACHE = `${CACHE_VERSION}-images`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
+const OFFLINE_PACK_CACHE = "taaleelah-offline-pack-v1";
 
 const MAX_CACHED_IMAGES = 250;
 const IMAGES_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 يوماً
@@ -57,6 +58,7 @@ const APP_SHELL_URLS = [
   "./src/utils/playerProfileManager.js",
   "./src/utils/sheetReportSync.js",
   "./src/utils/pwaManager.js",
+  "./src/utils/offlinePackManager.js",
   "./src/utils/platformService.js",
   "./src/js/adInterstitialModal.js",
   "./src/js/adBlockDetector.js",
@@ -96,7 +98,14 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const activeCaches = new Set([APP_SHELL_CACHE, SHEETS_CACHE, FONTS_CACHE, IMAGES_CACHE, RUNTIME_CACHE]);
+  const activeCaches = new Set([
+    APP_SHELL_CACHE,
+    SHEETS_CACHE,
+    FONTS_CACHE,
+    IMAGES_CACHE,
+    RUNTIME_CACHE,
+    OFFLINE_PACK_CACHE
+  ]);
   event.waitUntil(
     caches
       .keys()
@@ -182,6 +191,52 @@ function isBankCategoryFileRequest(url) {
 
 function isBankChunkRequest(url) {
   return /\/data\/seen-jeem\/chunks\/[^/]+\.json$/i.test(url.pathname);
+}
+
+function isOfflinePackCompanionAssetRequest(url) {
+  return (
+    /\/src\/js\/olympiadMode\.js$/i.test(url.pathname) ||
+    /\/src\/js\/dailyChallengeMode\.js$/i.test(url.pathname) ||
+    /\/src\/data\/familyFeudQuestions\.js$/i.test(url.pathname)
+  );
+}
+
+async function matchFromCacheNames(request, cacheNames) {
+  for (const name of cacheNames) {
+    try {
+      const cache = await caches.open(name);
+      const exact = await cache.match(request);
+      if (exact) return exact;
+      const loose = await cache.match(request, { ignoreSearch: true });
+      if (loose) return loose;
+    } catch (_err) {}
+  }
+  return null;
+}
+
+async function networkFirstWithFallbacks(request, primaryCacheName, fallbackCacheNames, timeoutMs = 6000) {
+  const primaryCache = await caches.open(primaryCacheName);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+  try {
+    const fetchOpts = {};
+    if (controller) fetchOpts.signal = controller.signal;
+    if (new URL(request.url).origin === self.location.origin) {
+      fetchOpts.cache = "no-cache";
+    }
+    const response = await fetch(request, Object.keys(fetchOpts).length ? fetchOpts : undefined);
+    if (timerId) clearTimeout(timerId);
+    if (response && (response.ok || response.type === "opaque")) {
+      primaryCache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (_err) {
+    if (timerId) clearTimeout(timerId);
+    const cached = await matchFromCacheNames(request, fallbackCacheNames);
+    if (cached) return cached;
+    throw _err;
+  }
 }
 
 function isGoogleFontsRequest(url) {
@@ -400,18 +455,42 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2) طلبات بنك الأسئلة المجمّع:
-  //    - manifest.json و categories-meta.json: Network-Only (لا يُخزَّنان في الكاش لضمان أحدث قائمة فئات دائماً)
-  //    - categories/*.json: Network-First بمهلة 15 ثانية داخل SHEETS_CACHE
+  // 2) طلبات بنك الأسئلة المجمّع وحزمة الأوفلاين:
+  //    - manifest.json و categories-meta.json: Network-First (أونلاين دائماً تجلب أحدث نسخة من السيرفر دون كاش،
+  //      وعند فشل الشبكة فقط تسقط تلقائياً على OFFLINE_PACK_CACHE حتى يعمل التطبيق فعلياً بدون إنترنت)
+  //    - categories/*.json: Network-First بمهلة 15 ثانية مع fallback بالترتيب SHEETS_CACHE -> OFFLINE_PACK_CACHE -> APP_SHELL_CACHE
   //    - chunks/*: Network-First بمهلة 60 ثانية حتى لا تفشل على Wi-Fi التلفزيون
   if (isBankManifestRequest(url) || isBankCategoriesMetaRequest(url)) {
     event.respondWith(
-      fetch(new Request(request.url, { method: "GET", cache: "no-store", credentials: request.credentials }))
+      (async () => {
+        try {
+          const networkResp = await fetch(
+            new Request(request.url, { method: "GET", cache: "no-store", credentials: request.credentials })
+          );
+          if (networkResp && networkResp.ok) {
+            return networkResp;
+          }
+          const offlineFallback = await matchFromCacheNames(request, [OFFLINE_PACK_CACHE]);
+          if (offlineFallback) return offlineFallback;
+          return networkResp;
+        } catch (_netErr) {
+          const offlineFallback = await matchFromCacheNames(request, [OFFLINE_PACK_CACHE]);
+          if (offlineFallback) return offlineFallback;
+          throw _netErr;
+        }
+      })()
     );
     return;
   }
   if (isBankCategoryFileRequest(url)) {
-    event.respondWith(networkFirst(request, SHEETS_CACHE, 15000));
+    event.respondWith(
+      networkFirstWithFallbacks(
+        request,
+        SHEETS_CACHE,
+        [SHEETS_CACHE, OFFLINE_PACK_CACHE, APP_SHELL_CACHE],
+        15000
+      )
+    );
     return;
   }
   if (isBankChunkRequest(url)) {
@@ -437,6 +516,17 @@ self.addEventListener("fetch", (event) => {
 
   // 5) ملفات JS و CSS من نفس الأصل: NetworkFirst لضمان تطابق السكربتات مع index.html دائماً (مع fallback فوري للكاش عند انقطاع الإنترنت)
   if (url.origin === self.location.origin) {
+    if (isOfflinePackCompanionAssetRequest(url)) {
+      event.respondWith(
+        networkFirstWithFallbacks(
+          request,
+          APP_SHELL_CACHE,
+          [SHEETS_CACHE, OFFLINE_PACK_CACHE, APP_SHELL_CACHE],
+          5000
+        )
+      );
+      return;
+    }
     if (/\.(js|css)$/i.test(url.pathname)) {
       event.respondWith(networkFirst(request, APP_SHELL_CACHE, 5000));
       return;

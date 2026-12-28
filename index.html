@@ -191,7 +191,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.82" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.83" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.82</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.83</span>
                 </div>
               </div>
             </div>
@@ -685,6 +685,67 @@
             <svg class="ui-icon hub-olympiad-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
             <span>ابدأ الأولمبياد</span>
           </button>
+        </div>
+
+        <!-- بطاقة حزمة الرحلات والأوفلاين (Phase I4 — Offline Road-Trip Pack) -->
+        <div id="hub-offline-pack-card" class="hub-offline-pack-card" role="region" aria-label="حزمة الرحلات والأوفلاين" data-state="idle">
+          <div class="hub-offline-top-row">
+            <div class="hub-offline-lead">
+              <span id="hub-offline-ico" class="hub-offline-ico" aria-hidden="true">
+                <svg class="ui-icon hub-offline-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              </span>
+              <div class="hub-offline-copy">
+                <div class="hub-offline-title-row">
+                  <strong class="hub-offline-title">حزمة الرحلات والأوفلاين</strong>
+                  <span id="hub-offline-ready-badge" class="hub-offline-ready-badge" hidden>
+                    <svg class="ui-icon hub-offline-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+                    <span>جاهز بدون إنترنت</span>
+                  </span>
+                </div>
+                <span id="hub-offline-desc" class="hub-offline-desc">احفظ 20 فئة متنوعة + أولمبياد تعليلة + تحدي الجمهور للعب بدون إنترنت في السفر والطريق</span>
+                <span id="hub-offline-meta-line" class="hub-offline-meta-line" hidden></span>
+              </div>
+            </div>
+            <div class="hub-offline-actions">
+              <button type="button" id="btn-download-offline-pack" class="btn btn-primary btn-sm hub-offline-download-btn">
+                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>تحميل حزمة الأوفلاين</span>
+              </button>
+              <button type="button" id="btn-play-offline-pack" class="btn btn-primary btn-sm hub-offline-play-btn" hidden>
+                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                <span>لعب سريع أوفلاين</span>
+              </button>
+              <div id="hub-offline-secondary-actions" class="hub-offline-secondary-actions" hidden>
+                <button type="button" id="btn-refresh-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn" title="تحديث حزمة الأوفلاين">
+                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                  <span>تحديث</span>
+                </button>
+                <button type="button" id="btn-clear-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn hub-offline-clear-btn" title="حذف حزمة الأوفلاين">
+                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                  <span>حذف الحزمة</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="hub-offline-net-banner" class="hub-offline-net-banner" hidden role="status" aria-live="polite">
+            <span id="hub-offline-net-icon" class="hub-offline-net-icon" aria-hidden="true">
+              <svg class="ui-icon hub-offline-net-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"></line><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path><path d="M5 13a10 10 0 0 1 5.24-2.76"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+            </span>
+            <span id="hub-offline-net-text">وضع عدم الاتصال — الحزمة جاهزة للعب</span>
+          </div>
+          <div id="hub-offline-progress-wrap" class="hub-offline-progress-wrap" hidden aria-live="polite">
+            <div class="hub-offline-progress-head">
+              <span id="hub-offline-progress-label" class="hub-offline-progress-label">جاري تحميل الحزمة...</span>
+              <span class="hub-offline-progress-stats" dir="ltr">
+                <span id="hub-offline-progress-files">0 / 25</span>
+                <span aria-hidden="true">•</span>
+                <strong id="hub-offline-progress-pct">0%</strong>
+              </span>
+            </div>
+            <div id="hub-offline-progressbar" class="hub-offline-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="تقدم تحميل حزمة الأوفلاين">
+              <div id="hub-offline-progress-fill" class="hub-offline-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
         </div>
 
         <!-- شبكة البطاقات المنفصلة -->
@@ -1014,7 +1075,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.82</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.83</span>
           </div>
         </footer>
       </section>
@@ -5021,7 +5082,7 @@
 
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
-  <script defer src="src/utils/icons.js?v=6.0.82"></script>
+  <script defer src="src/utils/icons.js?v=6.0.83"></script>
   <script defer src="src/utils/lazyLoader.js"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
@@ -5056,6 +5117,7 @@
   <script defer src="src/utils/playerProfileManager.js?v=6.0.71"></script>
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
+  <script defer src="src/utils/offlinePackManager.js?v=6.0.83"></script>
   <script defer src="src/utils/platformService.js"></script>
   <script defer src="src/js/adInterstitialModal.js"></script>
   <script defer src="src/js/adBlockDetector.js"></script>
@@ -5070,6 +5132,6 @@
   <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.78"></script>
   <script defer src="src/js/olympiadMode.js?v=6.0.79"></script>
-  <script defer src="src/js/app.js?v=6.0.81"></script>
+  <script defer src="src/js/app.js?v=6.0.83"></script>
 </body>
 </html>

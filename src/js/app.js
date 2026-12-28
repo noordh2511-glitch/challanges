@@ -5095,12 +5095,29 @@
           if (!metaCats && lastErr) throw lastErr;
         }
       } catch (_netErr) {
-        // Offline Fallback: استعادة آخر categories-meta محفوظ في IndexedDB
+        // Offline Fallback: استعادة آخر categories-meta محفوظ في IndexedDB ثم من كاش حزمة الأوفلاين
         const fallbackMeta = await idbReadMetaStore("meta", "latest");
         if (fallbackMeta && Array.isArray(fallbackMeta.categories) && fallbackMeta.categories.length > 0) {
           metaCats = fallbackMeta.categories;
           manifestVersion = String(fallbackMeta.version || lastLoadedManifestVersion || "").trim();
           metaSource = "categories-meta-offline";
+        } else if (
+          window.TaaleelahOfflinePack &&
+          typeof window.TaaleelahOfflinePack.readCachedJson === "function"
+        ) {
+          const packMeta = await window.TaaleelahOfflinePack.readCachedJson("data/seen-jeem/categories-meta.json");
+          const rawPackList = Array.isArray(packMeta)
+            ? packMeta
+            : packMeta && Array.isArray(packMeta.categories)
+              ? packMeta.categories
+              : [];
+          if (rawPackList.length > 0) {
+            metaCats = rawPackList;
+            manifestVersion = String(
+              (packMeta && (packMeta.version || packMeta.contentHash)) || lastLoadedManifestVersion || ""
+            ).trim();
+            metaSource = "categories-meta-offline-pack";
+          }
         }
       }
 
@@ -5314,11 +5331,30 @@
           }
         }
 
-        // Offline fallback: آخر نسخة محفوظة في IndexedDB لهذه الفئة حتى لو تغيّر الإصدار
+        // Offline fallback: آخر نسخة محفوظة في IndexedDB لهذه الفئة، ثم كاش حزمة الأوفلاين (taaleelah-offline-pack-v1)
         const offlineRec = await idbReadMetaStore("categories", cid);
         if (offlineRec && Array.isArray(offlineRec.questions) && offlineRec.questions.length > 0) {
           _categoryQuestionsMemCache.set(cacheKey, offlineRec.questions);
           return { cid, questions: offlineRec.questions, fromCache: "idb-offline" };
+        }
+        if (
+          window.TaaleelahOfflinePack &&
+          typeof window.TaaleelahOfflinePack.readCachedJson === "function"
+        ) {
+          const packRaw = await window.TaaleelahOfflinePack.readCachedJson(relPath);
+          const packCatObj =
+            packRaw &&
+            !Array.isArray(packRaw) &&
+            Array.isArray(packRaw.categories) &&
+            packRaw.categories.length === 1 &&
+            !Array.isArray(packRaw.questions)
+              ? packRaw.categories[0]
+              : packRaw;
+          const packQs = normalizeCategoryQuestionsList(cid, packCatObj && packCatObj.questions);
+          if (packQs.length > 0) {
+            _categoryQuestionsMemCache.set(cacheKey, packQs);
+            return { cid, questions: packQs, fromCache: "offline-pack-cache" };
+          }
         }
         throw lastErr || new Error(`Failed to fetch category: ${cid}`);
       })();
@@ -15911,14 +15947,363 @@
     const isOnline = pwaManager ? pwaManager.isOnline() : navigator.onLine !== false;
     if (dom.offlineStatusBadge) dom.offlineStatusBadge.hidden = isOnline;
     if (dom.offlineStatusBadgeGame) dom.offlineStatusBadgeGame.hidden = isOnline;
+    if (typeof renderOfflinePackCardUI === "function") {
+      renderOfflinePackCardUI();
+    }
 
     if (isTransition) {
       if (!isOnline) {
-        showToast("📡 انقطع الاتصال بالإنترنت — تعمل اللعبة الآن دون اتصال من بيانات جهازك", "warning");
+        const packReady =
+          window.TaaleelahOfflinePack &&
+          typeof window.TaaleelahOfflinePack.getStatus === "function" &&
+          window.TaaleelahOfflinePack.getStatus().ready;
+        showToast(
+          packReady
+            ? "وضع عدم الاتصال — حزمة الرحلات والأوفلاين جاهزة للعب فوراً"
+            : "انقطع الاتصال بالإنترنت — تعمل اللعبة الآن دون اتصال من بيانات جهازك",
+          packReady ? "success" : "warning"
+        );
       } else {
-        showToast("🌐 عاد الاتصال بالإنترنت بنجاح!", "success");
+        showToast("عاد الاتصال بالإنترنت بنجاح!", "success");
       }
     }
+  }
+
+  let _offlinePackUiBound = false;
+  let _offlinePackBusy = false;
+
+  function renderOfflinePackCardUI(progressState = null) {
+    const card = document.getElementById("hub-offline-pack-card");
+    if (!card) return;
+    const packApi = window.TaaleelahOfflinePack;
+    if (!packApi || typeof packApi.getStatus !== "function") {
+      card.hidden = true;
+      return;
+    }
+
+    const icons = window.TaaleelahIcons;
+    const getSvg = (name, cls) =>
+      icons && typeof icons.getIcon === "function" ? icons.getIcon(name, cls) : "";
+
+    const status = packApi.getStatus();
+    const isOnline = pwaManager ? pwaManager.isOnline() : navigator.onLine !== false;
+    const isDownloading = Boolean(progressState && progressState.active) || Boolean(status.downloading);
+
+    const icoEl = document.getElementById("hub-offline-ico");
+    const readyBadge = document.getElementById("hub-offline-ready-badge");
+    const descEl = document.getElementById("hub-offline-desc");
+    const metaLine = document.getElementById("hub-offline-meta-line");
+    const btnDownload = document.getElementById("btn-download-offline-pack");
+    const btnPlay = document.getElementById("btn-play-offline-pack");
+    const secActions = document.getElementById("hub-offline-secondary-actions");
+    const btnRefresh = document.getElementById("btn-refresh-offline-pack");
+    const btnClear = document.getElementById("btn-clear-offline-pack");
+    const netBanner = document.getElementById("hub-offline-net-banner");
+    const netIcon = document.getElementById("hub-offline-net-icon");
+    const netText = document.getElementById("hub-offline-net-text");
+    const progWrap = document.getElementById("hub-offline-progress-wrap");
+    const progLabel = document.getElementById("hub-offline-progress-label");
+    const progFiles = document.getElementById("hub-offline-progress-files");
+    const progPct = document.getElementById("hub-offline-progress-pct");
+    const progBar = document.getElementById("hub-offline-progressbar");
+    const progFill = document.getElementById("hub-offline-progress-fill");
+
+    if (!status.supported) {
+      card.dataset.state = "unsupported";
+      if (descEl) {
+        descEl.textContent = "المتصفح الحالي لا يدعم تخزين حزمة الأوفلاين (Cache Storage).";
+      }
+      if (btnDownload) {
+        btnDownload.hidden = false;
+        btnDownload.disabled = true;
+      }
+      if (btnPlay) btnPlay.hidden = true;
+      if (secActions) secActions.hidden = true;
+      if (readyBadge) readyBadge.hidden = true;
+      if (progWrap) progWrap.hidden = true;
+      if (netBanner) netBanner.hidden = true;
+      return;
+    }
+
+    card.classList.toggle("is-device-offline", !isOnline);
+
+    if (isDownloading) {
+      card.dataset.state = "downloading";
+      card.classList.remove("is-ready");
+      if (icoEl) icoEl.innerHTML = getSvg("download", "hub-offline-ico-svg");
+      if (readyBadge) readyBadge.hidden = true;
+      if (metaLine) metaLine.hidden = true;
+      if (btnDownload) {
+        btnDownload.hidden = false;
+        btnDownload.disabled = true;
+        btnDownload.innerHTML = `${getSvg("download", "hub-offline-btn-svg")}<span>جاري التحميل...</span>`;
+      }
+      if (btnPlay) btnPlay.hidden = true;
+      if (secActions) secActions.hidden = true;
+      if (netBanner) netBanner.hidden = true;
+      if (progWrap) progWrap.hidden = false;
+
+      const loaded = Number(progressState && progressState.loaded) || 0;
+      const total = Math.max(1, Number(progressState && progressState.total) || 25);
+      const pct = Math.min(100, Math.max(0, Number(progressState && progressState.percent) || 0));
+      const label = (progressState && progressState.currentLabel) || "جاري حفظ الفئات...";
+      if (progLabel) progLabel.textContent = label;
+      if (progFiles) progFiles.textContent = `${loaded} / ${total}`;
+      if (progPct) progPct.textContent = `${pct}%`;
+      if (progBar) progBar.setAttribute("aria-valuenow", String(pct));
+      if (progFill) progFill.style.width = `${pct}%`;
+      return;
+    }
+
+    if (progWrap) progWrap.hidden = true;
+
+    if (status.ready) {
+      card.dataset.state = "ready";
+      card.classList.add("is-ready");
+      if (icoEl) {
+        icoEl.innerHTML = getSvg(isOnline ? "check-circle" : "wifi-off", "hub-offline-ico-svg");
+      }
+      if (readyBadge) {
+        readyBadge.hidden = false;
+        readyBadge.innerHTML = `${getSvg("check-circle", "hub-offline-badge-svg")}<span>جاهز بدون إنترنت</span>`;
+      }
+      if (descEl) {
+        descEl.textContent = "حزمة السفر محفوظة على جهازك وتشمل سين جيم وأولمبياد تعليلة وتحدي الجمهور";
+      }
+      if (metaLine) {
+        metaLine.hidden = false;
+        const sizeTxt = status.approxSizeLabel || packApi.formatBytesArabic(status.approxBytes);
+        const qTxt =
+          status.totalQuestions > 0
+            ? ` • ${Number(status.totalQuestions).toLocaleString("en-US")} سؤال`
+            : "";
+        metaLine.textContent = `${status.categoryCount} فئة • ~${sizeTxt}${qTxt}`;
+      }
+      if (btnDownload) btnDownload.hidden = true;
+      if (btnPlay) {
+        btnPlay.hidden = false;
+        btnPlay.disabled = _offlinePackBusy;
+        btnPlay.innerHTML = `${getSvg("play", "hub-offline-btn-svg")}<span>لعب سريع أوفلاين</span>`;
+      }
+      if (secActions) secActions.hidden = false;
+      if (btnRefresh) {
+        btnRefresh.disabled = _offlinePackBusy || !isOnline;
+        btnRefresh.innerHTML = `${getSvg("refresh-cw", "hub-offline-btn-svg")}<span>تحديث</span>`;
+      }
+      if (btnClear) {
+        btnClear.disabled = _offlinePackBusy;
+        btnClear.innerHTML = `${getSvg("trash", "hub-offline-btn-svg")}<span>حذف الحزمة</span>`;
+      }
+      if (netBanner) {
+        netBanner.hidden = isOnline;
+        netBanner.classList.toggle("is-ready-offline", !isOnline);
+        if (netIcon) netIcon.innerHTML = getSvg("wifi-off", "hub-offline-net-svg");
+        if (netText) netText.textContent = "وضع عدم الاتصال — الحزمة جاهزة للعب";
+      }
+      return;
+    }
+
+    // الحالة المبدئية قبل التحميل
+    card.dataset.state = "idle";
+    card.classList.remove("is-ready");
+    if (icoEl) icoEl.innerHTML = getSvg(isOnline ? "download" : "wifi-off", "hub-offline-ico-svg");
+    if (readyBadge) readyBadge.hidden = true;
+    if (descEl) {
+      descEl.textContent =
+        "احفظ 20 فئة متنوعة + أولمبياد تعليلة + تحدي الجمهور للعب بدون إنترنت في السفر والطريق";
+    }
+    if (metaLine) metaLine.hidden = true;
+    if (btnDownload) {
+      btnDownload.hidden = false;
+      btnDownload.disabled = _offlinePackBusy || !isOnline;
+      btnDownload.innerHTML = `${getSvg("download", "hub-offline-btn-svg")}<span>تحميل حزمة الأوفلاين</span>`;
+    }
+    if (btnPlay) btnPlay.hidden = true;
+    if (secActions) secActions.hidden = true;
+    if (netBanner) {
+      netBanner.hidden = isOnline;
+      netBanner.classList.remove("is-ready-offline");
+      if (netIcon) netIcon.innerHTML = getSvg("wifi-off", "hub-offline-net-svg");
+      if (netText) netText.textContent = "أنت غير متصل حالياً — اتصل بالإنترنت لتحميل حزمة الرحلات";
+    }
+  }
+
+  async function startOfflinePackDownload(isRefresh = false) {
+    const packApi = window.TaaleelahOfflinePack;
+    if (!packApi || _offlinePackBusy) return;
+    const isOnline = pwaManager ? pwaManager.isOnline() : navigator.onLine !== false;
+    if (!isOnline) {
+      showToast("يلزم الاتصال بالإنترنت لتحميل حزمة الأوفلاين.", "warning");
+      renderOfflinePackCardUI();
+      return;
+    }
+
+    _offlinePackBusy = true;
+    triggerHaptic("tap");
+    renderOfflinePackCardUI({
+      active: true,
+      loaded: 0,
+      total: 25,
+      percent: 0,
+      currentLabel: isRefresh ? "جاري تحديث حزمة الأوفلاين..." : "جاري تجهيز حزمة الأوفلاين..."
+    });
+
+    try {
+      const res = await packApi.downloadPack((prog) => {
+        renderOfflinePackCardUI({
+          active: true,
+          loaded: prog.loaded,
+          total: prog.total,
+          percent: prog.percent,
+          currentLabel: prog.currentLabel
+        });
+      });
+
+      if (res && res.ok) {
+        triggerHaptic("success");
+        const count = (res.summary && res.summary.categoryCount) || 20;
+        const sizeLabel =
+          (res.status && res.status.approxSizeLabel) ||
+          packApi.formatBytesArabic((res.summary && res.summary.approxBytes) || 0);
+        showToast(
+          isRefresh
+            ? `تم تحديث حزمة الأوفلاين بنجاح (${count} فئة • ~${sizeLabel})`
+            : `تم تحميل حزمة الأوفلاين بنجاح (${count} فئة • ~${sizeLabel})`,
+          "success"
+        );
+      } else {
+        showToast(
+          (res && res.message) || "تعذّر تحميل حزمة الأوفلاين — حاول مرة أخرى.",
+          "warning"
+        );
+      }
+    } finally {
+      _offlinePackBusy = false;
+      renderOfflinePackCardUI();
+    }
+  }
+
+  async function launchOfflinePackQuickMatch() {
+    const packApi = window.TaaleelahOfflinePack;
+    if (!packApi || _offlinePackBusy) return;
+    const status = packApi.getStatus();
+    if (!status.ready || !Array.isArray(status.categoryIds) || status.categoryIds.length === 0) {
+      showToast("حمّل حزمة الأوفلاين أولاً لبدء جولة سريعة بدون إنترنت.", "warning");
+      renderOfflinePackCardUI();
+      return;
+    }
+
+    const btnPlay = document.getElementById("btn-play-offline-pack");
+    const icons = window.TaaleelahIcons;
+    const prevHtml = btnPlay ? btnPlay.innerHTML : "";
+    _offlinePackBusy = true;
+    triggerHaptic("tap");
+    if (btnPlay) {
+      btnPlay.disabled = true;
+      btnPlay.textContent = "جاري تجهيز الجولة...";
+    }
+
+    try {
+      if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+        await ensureCategoryMetaLoaded().catch(() => {});
+      }
+
+      const targetCount = Math.min(6, status.categoryIds.length);
+      let pickedIds = packApi.pickOfflineMatchCategories(targetCount);
+
+      // التحقق من توفر الفئات المختارة في الكتالوج، مع استكمال من بقية فئات الحزمة إذا لزم الأمر
+      const byId = new Map((state.allCategories || []).map((c) => [c && c.id, c]));
+      const validIds = pickedIds.filter((id) => byId.has(id));
+      if (validIds.length < targetCount) {
+        const extraPool = packApi.pickOfflineMatchCategories(status.categoryIds.length, {
+          excludeIds: validIds
+        });
+        for (const extraId of extraPool) {
+          if (validIds.length >= targetCount) break;
+          if (byId.has(extraId) && !validIds.includes(extraId)) {
+            validIds.push(extraId);
+          }
+        }
+      }
+
+      if (validIds.length === 0) {
+        showToast("تعذّر تجهيز فئات حزمة الأوفلاين — جرّب تحديث الحزمة.", "warning");
+        return;
+      }
+
+      await ensureCategoriesQuestionsLoaded(validIds).catch(() => {});
+      flushScheduledRebuild();
+
+      const playableIds = validIds.filter((id) => {
+        const cat = (state.allCategories || []).find((c) => c && c.id === id);
+        return cat && getPlayableCategoryQuestionsCount(cat) >= 6;
+      });
+
+      const finalIds = playableIds.length >= 4 ? playableIds.slice(0, 6) : validIds.slice(0, 6);
+      state.requiredCategories = finalIds.length;
+      state.selectedCategoryIds = finalIds;
+
+      startNewGame({
+        requiredCategories: finalIds.length,
+        suppressRecycleToast: true
+      });
+
+      showToast(`بدأت جولة أوفلاين سريعة بـ ${finalIds.length} فئات من حزمة الرحلات`, "success");
+    } finally {
+      _offlinePackBusy = false;
+      if (btnPlay) {
+        btnPlay.disabled = false;
+        if (prevHtml) {
+          btnPlay.innerHTML = prevHtml;
+        } else if (icons && typeof icons.getIcon === "function") {
+          btnPlay.innerHTML = `${icons.getIcon("play", "hub-offline-btn-svg")}<span>لعب سريع أوفلاين</span>`;
+        }
+      }
+      renderOfflinePackCardUI();
+    }
+  }
+
+  async function clearOfflinePackFromUI() {
+    const packApi = window.TaaleelahOfflinePack;
+    if (!packApi || _offlinePackBusy) return;
+    _offlinePackBusy = true;
+    triggerHaptic("tap");
+    try {
+      await packApi.clearPack();
+      showToast("تم حذف حزمة الأوفلاين وتحرير المساحة بنجاح", "info");
+    } finally {
+      _offlinePackBusy = false;
+      renderOfflinePackCardUI();
+    }
+  }
+
+  function initOfflinePackCardUI() {
+    const card = document.getElementById("hub-offline-pack-card");
+    if (!card) return;
+    if (!_offlinePackUiBound) {
+      _offlinePackUiBound = true;
+      const btnDownload = document.getElementById("btn-download-offline-pack");
+      const btnPlay = document.getElementById("btn-play-offline-pack");
+      const btnRefresh = document.getElementById("btn-refresh-offline-pack");
+      const btnClear = document.getElementById("btn-clear-offline-pack");
+
+      if (btnDownload) {
+        btnDownload.addEventListener("click", () => startOfflinePackDownload(false));
+      }
+      if (btnRefresh) {
+        btnRefresh.addEventListener("click", () => startOfflinePackDownload(true));
+      }
+      if (btnPlay) {
+        btnPlay.addEventListener("click", () => launchOfflinePackQuickMatch());
+      }
+      if (btnClear) {
+        btnClear.addEventListener("click", () => clearOfflinePackFromUI());
+      }
+
+      window.addEventListener("online", () => renderOfflinePackCardUI());
+      window.addEventListener("offline", () => renderOfflinePackCardUI());
+    }
+    renderOfflinePackCardUI();
   }
 
   function isPwaStandaloneActive() {
@@ -24604,6 +24989,7 @@
     applyTheme(state.theme, false);
     applyTvScale(state.tvScale, false);
     initPwaUI();
+    initOfflinePackCardUI();
     syncSoundButtonsUI();
     syncWakeLockSetupUI();
     initFullscreenControls();
