@@ -39,7 +39,8 @@
     swapCount: 1, // 0..3
     stealEnabled: true,
     stealMultiplier: 0.5, // 0.5 | 1
-    stealTimerSeconds: 15 // 10 | 15 | 20
+    stealTimerSeconds: 15, // 10 | 15 | 20
+    progressiveBlurEnabled: true
   });
 
   const VALID_TEAM_COUNTS = new Set([2, 3, 4, 5, 6]);
@@ -149,6 +150,11 @@
       ? rawStealSecs
       : DEFAULT_MATCH_SETTINGS.stealTimerSeconds;
 
+    const progressiveBlurEnabled =
+      raw && raw.progressiveBlurEnabled !== undefined
+        ? Boolean(raw.progressiveBlurEnabled)
+        : DEFAULT_MATCH_SETTINGS.progressiveBlurEnabled;
+
     return {
       teamCount,
       finalRoundMode,
@@ -162,7 +168,8 @@
       swapCount: swapEnabled ? swapCount : 0,
       stealEnabled,
       stealMultiplier,
-      stealTimerSeconds
+      stealTimerSeconds,
+      progressiveBlurEnabled
     };
   }
 

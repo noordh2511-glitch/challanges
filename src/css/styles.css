@@ -44478,3 +44478,247 @@ html[data-theme="majlis"] .gf-stinger-card.is-comeback {
     animation: none !important;
   }
 }
+
+/* ============================================================================
+   Phase H2: الكشف التدريجي للصور (Progressive Blur Reveal) — Editorial Dark Studio
+   ============================================================================ */
+#visual-image-stage {
+  overflow: hidden;
+}
+
+#modal-question-image-wrap:has(#progressive-blur-bar:not([hidden])) {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#modal-question-image-wrap:has(#progressive-blur-bar:not([hidden])) #visual-image-stage.visual-image-stage {
+  max-height: min(26vh, 200px);
+}
+
+#modal-question-image-wrap:has(#progressive-blur-bar:not([hidden])) #modal-question-image.modal-media-img {
+  max-height: min(26vh, 200px) !important;
+}
+
+#visual-image-stage.is-progressive-blur-active .modal-media-img {
+  transition: none !important;
+  will-change: filter, transform;
+}
+
+.progressive-blur-bar {
+  width: min(560px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 6px 18px rgba(4, 8, 20, 0.34);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.progressive-blur-bar[hidden] {
+  display: none !important;
+}
+
+.progressive-blur-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.progressive-blur-clarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progressive-blur-clarity .ui-icon {
+  width: 14px;
+  height: 14px;
+  color: #f59e0b;
+  flex-shrink: 0;
+}
+
+#progressive-blur-pct {
+  min-width: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressive-blur-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 6px;
+  min-width: 64px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.progressive-blur-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 65%, #fbbf24 100%);
+  transition: width 80ms linear;
+}
+
+.progressive-blur-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.progressive-blur-bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fcd34d;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.progressive-blur-bonus-pill.is-completed {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: var(--text-muted, #94a3b8);
+}
+
+#btn-instant-clear-blur {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+#btn-instant-clear-blur:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .progressive-blur-bar {
+  border-radius: 6px;
+  background: #14102c;
+  border: 2px solid rgba(255, 183, 3, 0.55);
+  box-shadow: 3px 3px 0 #000000;
+}
+
+html[data-theme="retro"] .progressive-blur-track,
+html[data-theme="retro"] .progressive-blur-fill {
+  border-radius: 2px;
+}
+
+html[data-theme="retro"] .progressive-blur-fill {
+  background: #ffb703;
+}
+
+html[data-theme="retro"] .progressive-blur-bonus-pill {
+  border-radius: 3px;
+  border-width: 1.5px;
+  border-color: #ffb703;
+  background: rgba(255, 183, 3, 0.18);
+  color: #ffe600;
+}
+
+html[data-theme="retro"] .progressive-blur-bonus-pill.is-completed {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+}
+
+html[data-theme="retro"] #btn-instant-clear-blur {
+  border-radius: 4px;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .progressive-blur-bar {
+  background: #221611;
+  border-color: rgba(212, 163, 89, 0.32);
+  box-shadow: 0 8px 20px rgba(10, 5, 3, 0.46);
+}
+
+html[data-theme="majlis"] .progressive-blur-clarity .ui-icon {
+  color: #e2b15b;
+}
+
+html[data-theme="majlis"] .progressive-blur-fill {
+  background: linear-gradient(90deg, #b88438 0%, #d4a359 60%, #f0d29c 100%);
+}
+
+html[data-theme="majlis"] .progressive-blur-bonus-pill {
+  background: rgba(212, 163, 89, 0.16);
+  border-color: rgba(212, 163, 89, 0.48);
+  color: #f5deb3;
+}
+
+html[data-theme="majlis"] .progressive-blur-bonus-pill.is-completed {
+  background: rgba(212, 163, 89, 0.08);
+  border-color: rgba(212, 163, 89, 0.2);
+  color: #bfa994;
+}
+
+html[data-theme="majlis"] #btn-instant-clear-blur {
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+/* استجابة الموبايل الضيق (375px - 480px) */
+@media (max-width: 480px) {
+  .progressive-blur-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .progressive-blur-meta {
+    flex: 1 1 100%;
+  }
+
+  .progressive-blur-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .progressive-blur-bonus-pill {
+    font-size: 0.7rem;
+    padding: 4px 8px;
+  }
+
+  #btn-instant-clear-blur {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressive-blur-fill,
+  .progressive-blur-bonus-pill,
+  #visual-image-stage .modal-media-img {
+    transition: none !important;
+  }
+}

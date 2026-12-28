@@ -87,6 +87,22 @@
   };
 
   const MASKED_VISUAL_TYPES = new Set(["blur", "zoom", "invert", "silhouette"]);
+  const PROGRESSIVE_BLUR_DURATION_MS = 12000;
+  const PROGRESSIVE_BLUR_MAX_PX = 18;
+  const PROGRESSIVE_BLUR_BONUS_CUTOFF_PCT = 85;
+  const PROGRESSIVE_BLUR_BONUS_POINTS = 100;
+  const SPECIALIZED_VISUAL_TYPES_NO_PROGRESSIVE_BLUR = new Set([
+    "blur",
+    "zoom",
+    "invert",
+    "silhouette",
+    "memory",
+    "spot-diff",
+    "differences",
+    "multi-image",
+    "audio",
+    "video"
+  ]);
 
   /** @type {Array<{ id: string, label: string, icon: string }>} */
   const CATEGORY_GROUPS = [
@@ -635,11 +651,13 @@
     tacticalCardSwap: document.getElementById("tactical-card-swap"),
     tacticalCardSteal: document.getElementById("tactical-card-steal"),
     tacticalCardMainTimer: document.getElementById("tactical-card-main-timer"),
+    tacticalCardProgressiveBlur: document.getElementById("tactical-card-progressive-blur"),
     tacticalCardWakelock: document.getElementById("tactical-card-wakelock"),
     toggleHintEnabled: document.getElementById("toggle-hint-enabled"),
     toggleDoubleEnabled: document.getElementById("toggle-double-enabled"),
     toggleSwapEnabled: document.getElementById("toggle-swap-enabled"),
     toggleStealEnabled: document.getElementById("toggle-steal-enabled"),
+    toggleProgressiveBlur: document.getElementById("toggle-progressive-blur"),
     toggleWakelockEnabled: document.getElementById("toggle-wakelock-enabled"),
     wakelockStatusNote: document.getElementById("wakelock-status-note"),
     btnResetTacticalDefaults: document.getElementById("btn-reset-tactical-defaults"),
@@ -770,6 +788,11 @@
     btnSkipBrokenMemory: document.getElementById("btn-skip-broken-memory"),
     modalQuestionImage: document.getElementById("modal-question-image"),
     singleImageZoomHint: document.getElementById("single-image-zoom-hint"),
+    progressiveBlurBar: document.getElementById("progressive-blur-bar"),
+    progressiveBlurPct: document.getElementById("progressive-blur-pct"),
+    progressiveBlurFill: document.getElementById("progressive-blur-fill"),
+    progressiveBlurBonusPill: document.getElementById("progressive-blur-bonus-pill"),
+    btnInstantClearBlur: document.getElementById("btn-instant-clear-blur"),
     blurControlsWrap: document.getElementById("blur-controls-wrap"),
     btnReduceBlur: document.getElementById("btn-reduce-blur"),
     zoomControlsWrap: document.getElementById("zoom-controls-wrap"),
@@ -1854,6 +1877,7 @@
     syncSwitch(dom.toggleDoubleEnabled, dom.tacticalCardDouble, cfg.doubleEnabled && cfg.doubleCount > 0);
     syncSwitch(dom.toggleSwapEnabled, dom.tacticalCardSwap, cfg.swapEnabled && cfg.swapCount > 0);
     syncSwitch(dom.toggleStealEnabled, dom.tacticalCardSteal, cfg.stealEnabled);
+    syncSwitch(dom.toggleProgressiveBlur, dom.tacticalCardProgressiveBlur, cfg.progressiveBlurEnabled !== false);
     syncWakeLockSetupUI();
 
     dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
@@ -8890,6 +8914,7 @@
     if (dom.visualImageError) dom.visualImageError.hidden = true;
     if (dom.btnSkipBrokenMemory) dom.btnSkipBrokenMemory.hidden = true;
 
+    stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
     dom.modalQuestionImage.removeAttribute("src");
     dom.modalQuestionImage.style.removeProperty("filter");
     dom.modalQuestionImage.style.removeProperty("transform");
@@ -8956,9 +8981,15 @@
   function updateSingleImageZoomability() {
     if (!state.currentQ) return;
     const vType = state.currentQ.visualType;
+    const isProgressiveBlurredNow = Boolean(
+      state.currentQ.progressiveBlur &&
+      state.currentQ.progressiveBlur.active &&
+      state.currentQ.progressiveBlur.clarityPct < 100
+    );
     const isMaskedNow =
       (MASKED_VISUAL_TYPES.has(vType) && !state.currentQ.revealed) ||
-      (vType === "memory" && isMemoryLockedPhase());
+      (vType === "memory" && isMemoryLockedPhase()) ||
+      isProgressiveBlurredNow;
     const hasSrc = Boolean(dom.modalQuestionImage.getAttribute("src"));
     const isLoadedClean =
       hasSrc &&
@@ -9896,6 +9927,252 @@
     persistActiveMatch();
   }
 
+  let activeProgressiveBlurRafId = null;
+  let activeProgressiveBlurIntervalId = null;
+  let activeProgressiveBlurLoadHandler = null;
+  let activeProgressiveBlurErrorHandler = null;
+
+  function cancelProgressiveBlurHandles() {
+    if (activeProgressiveBlurRafId !== null) {
+      cancelAnimationFrame(activeProgressiveBlurRafId);
+      activeProgressiveBlurRafId = null;
+    }
+    if (activeProgressiveBlurIntervalId !== null) {
+      clearInterval(activeProgressiveBlurIntervalId);
+      activeProgressiveBlurIntervalId = null;
+    }
+    if (dom.modalQuestionImage && activeProgressiveBlurLoadHandler) {
+      dom.modalQuestionImage.removeEventListener("load", activeProgressiveBlurLoadHandler);
+      activeProgressiveBlurLoadHandler = null;
+    }
+    if (dom.modalQuestionImage && activeProgressiveBlurErrorHandler) {
+      dom.modalQuestionImage.removeEventListener("error", activeProgressiveBlurErrorHandler);
+      activeProgressiveBlurErrorHandler = null;
+    }
+  }
+
+  function isEligibleForProgressiveBlur(cq) {
+    if (!cq || !cq.question) return false;
+    if (!state.matchSettings || state.matchSettings.progressiveBlurEnabled !== true) return false;
+    if (cq.isCharades || cq.revealed) return false;
+    if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") return false;
+    const vType = String(cq.visualType || "normal").trim().toLowerCase() || "normal";
+    if (SPECIALIZED_VISUAL_TYPES_NO_PROGRESSIVE_BLUR.has(vType)) return false;
+    return Boolean(normalizeAssetPath(cq.question.questionImage));
+  }
+
+  function applyProgressiveBlurVisualState(clarityPct, blurPx, scaleVal, isComplete) {
+    if (dom.modalQuestionImage) {
+      if (isComplete) {
+        dom.modalQuestionImage.style.filter = "none";
+        dom.modalQuestionImage.style.removeProperty("transform");
+      } else {
+        dom.modalQuestionImage.style.filter = `blur(${blurPx.toFixed(1)}px)`;
+        dom.modalQuestionImage.style.transform = `scale(${scaleVal.toFixed(4)})`;
+      }
+    }
+    if (dom.visualImageStage) {
+      dom.visualImageStage.classList.toggle("is-progressive-blur-active", !isComplete);
+    }
+    if (dom.progressiveBlurPct) {
+      dom.progressiveBlurPct.textContent = `${clarityPct}%`;
+    }
+    if (dom.progressiveBlurFill) {
+      dom.progressiveBlurFill.style.width = `${clarityPct}%`;
+    }
+    if (dom.progressiveBlurBonusPill) {
+      const bonusOpen = clarityPct < PROGRESSIVE_BLUR_BONUS_CUTOFF_PCT;
+      dom.progressiveBlurBonusPill.textContent = bonusOpen ? "+100 بونص مبكر" : "اكتمل الوضوح";
+      dom.progressiveBlurBonusPill.classList.toggle("is-active", bonusOpen);
+      dom.progressiveBlurBonusPill.classList.toggle("is-completed", !bonusOpen);
+    }
+    if (dom.btnInstantClearBlur) {
+      dom.btnInstantClearBlur.hidden = isComplete;
+      dom.btnInstantClearBlur.disabled = isComplete;
+    }
+  }
+
+  function stopProgressiveBlurReveal({ clearImage = true, manual = false, hideBar = false, fromReveal = false } = {}) {
+    cancelProgressiveBlurHandles();
+
+    const cq = state.currentQ;
+    const pb = cq && cq.progressiveBlur ? cq.progressiveBlur : null;
+    const hadStageActive = Boolean(
+      dom.visualImageStage && dom.visualImageStage.classList.contains("is-progressive-blur-active")
+    );
+    if (pb) {
+      if (pb.rafId !== null && pb.rafId !== undefined) {
+        cancelAnimationFrame(pb.rafId);
+        pb.rafId = null;
+      }
+      if (pb.intervalId !== null && pb.intervalId !== undefined) {
+        clearInterval(pb.intervalId);
+        pb.intervalId = null;
+      }
+      if (manual) {
+        pb.clearedManually = true;
+        pb.earlyBonusLocked = false;
+        pb.clarityPct = 100;
+        pb.active = false;
+      } else if (fromReveal) {
+        if (pb.active && !pb.clearedManually && pb.clarityPct < PROGRESSIVE_BLUR_BONUS_CUTOFF_PCT) {
+          pb.earlyBonusLocked = true;
+        }
+        pb.active = false;
+      } else {
+        pb.active = false;
+      }
+    }
+
+    if (clearImage && (pb || hadStageActive) && dom.modalQuestionImage) {
+      if (dom.visualImageStage) {
+        dom.visualImageStage.classList.add("no-visual-transition");
+      }
+      dom.modalQuestionImage.style.filter = "none";
+      dom.modalQuestionImage.style.removeProperty("transform");
+      // تفريغ فوري للحساب البصري لمنع أي انتقال 700ms عند التصفية الفورية أو كشف الإجابة
+      void dom.modalQuestionImage.offsetWidth;
+      if (dom.visualImageStage) {
+        dom.visualImageStage.classList.remove("is-progressive-blur-active", "no-visual-transition");
+      }
+    } else if (dom.visualImageStage) {
+      dom.visualImageStage.classList.remove("is-progressive-blur-active");
+    }
+
+    if (dom.progressiveBlurBar) {
+      if (hideBar) {
+        dom.progressiveBlurBar.hidden = true;
+      } else if (!dom.progressiveBlurBar.hidden && clearImage) {
+        if (dom.progressiveBlurPct) dom.progressiveBlurPct.textContent = "100%";
+        if (dom.progressiveBlurFill) dom.progressiveBlurFill.style.width = "100%";
+        if (dom.btnInstantClearBlur) {
+          dom.btnInstantClearBlur.hidden = true;
+          dom.btnInstantClearBlur.disabled = true;
+        }
+        if (dom.progressiveBlurBonusPill) {
+          const keepEarlyBadge = Boolean(pb && pb.earlyBonusLocked && !manual);
+          dom.progressiveBlurBonusPill.textContent = keepEarlyBadge ? "+100 بونص مبكر" : "اكتمل الوضوح";
+          dom.progressiveBlurBonusPill.classList.toggle("is-active", keepEarlyBadge);
+          dom.progressiveBlurBonusPill.classList.toggle("is-completed", !keepEarlyBadge);
+        }
+      }
+    }
+
+    if (cq) {
+      updateSingleImageZoomability();
+    }
+  }
+
+  function startProgressiveBlurReveal(cq) {
+    cancelProgressiveBlurHandles();
+    if (!isEligibleForProgressiveBlur(cq)) {
+      if (cq) cq.progressiveBlur = null;
+      if (dom.progressiveBlurBar) dom.progressiveBlurBar.hidden = true;
+      return;
+    }
+
+    const pb = {
+      active: true,
+      clarityPct: 0,
+      clearedManually: false,
+      earlyBonusLocked: false,
+      startTs: 0,
+      rafId: null,
+      intervalId: null
+    };
+    cq.progressiveBlur = pb;
+
+    if (dom.progressiveBlurBar) {
+      dom.progressiveBlurBar.hidden = false;
+    }
+    applyProgressiveBlurVisualState(0, PROGRESSIVE_BLUR_MAX_PX, 1.03, false);
+    updateSingleImageZoomability();
+
+    const stepFrame = (elapsedMs) => {
+      if (!state.currentQ || state.currentQ !== cq || cq.progressiveBlur !== pb || !pb.active) {
+        cancelProgressiveBlurHandles();
+        return;
+      }
+      const progress = Math.min(1, Math.max(0, elapsedMs / PROGRESSIVE_BLUR_DURATION_MS));
+      const clarityPct = Math.round(progress * 100);
+      pb.clarityPct = clarityPct;
+      const blurPx = PROGRESSIVE_BLUR_MAX_PX * (1 - progress);
+      const scaleVal = 1 + 0.03 * (1 - progress);
+      const isComplete = progress >= 1;
+
+      applyProgressiveBlurVisualState(clarityPct, blurPx, scaleVal, isComplete);
+
+      if (isComplete) {
+        cancelProgressiveBlurHandles();
+        pb.active = false;
+        pb.rafId = null;
+        pb.intervalId = null;
+        updateSingleImageZoomability();
+      }
+    };
+
+    const beginCountdown = () => {
+      if (!state.currentQ || state.currentQ !== cq || cq.progressiveBlur !== pb || !pb.active) {
+        return;
+      }
+      pb.startTs = performance.now();
+      stepFrame(0);
+
+      if (isReducedMotionPreferred()) {
+        const id = setInterval(() => {
+          if (!state.currentQ || state.currentQ !== cq || cq.progressiveBlur !== pb || !pb.active) {
+            clearInterval(id);
+            if (activeProgressiveBlurIntervalId === id) activeProgressiveBlurIntervalId = null;
+            return;
+          }
+          stepFrame(performance.now() - pb.startTs);
+        }, 1000);
+        pb.intervalId = id;
+        activeProgressiveBlurIntervalId = id;
+      } else {
+        const tick = (now) => {
+          if (!state.currentQ || state.currentQ !== cq || cq.progressiveBlur !== pb || !pb.active) {
+            pb.rafId = null;
+            return;
+          }
+          stepFrame(now - pb.startTs);
+          if (pb.active) {
+            const nextId = requestAnimationFrame(tick);
+            pb.rafId = nextId;
+            activeProgressiveBlurRafId = nextId;
+          }
+        };
+        const firstId = requestAnimationFrame(tick);
+        pb.rafId = firstId;
+        activeProgressiveBlurRafId = firstId;
+      }
+    };
+
+    const imgEl = dom.modalQuestionImage;
+    if (imgEl && imgEl.getAttribute("src") && imgEl.complete && imgEl.naturalWidth > 0) {
+      beginCountdown();
+    } else if (imgEl) {
+      const onImgLoad = () => {
+        if (activeProgressiveBlurLoadHandler === onImgLoad) {
+          imgEl.removeEventListener("load", onImgLoad);
+          activeProgressiveBlurLoadHandler = null;
+        }
+        if (activeProgressiveBlurErrorHandler) {
+          imgEl.removeEventListener("error", activeProgressiveBlurErrorHandler);
+          activeProgressiveBlurErrorHandler = null;
+        }
+        beginCountdown();
+      };
+      const onImgError = () => {
+        stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
+      };
+      activeProgressiveBlurLoadHandler = onImgLoad;
+      activeProgressiveBlurErrorHandler = onImgError;
+      imgEl.addEventListener("load", onImgLoad, { once: true });
+      imgEl.addEventListener("error", onImgError, { once: true });
+    }
+  }
+
   function reduceBlurLevel() {
     if (
       !state.currentQ ||
@@ -9948,7 +10225,14 @@
       loadingLabel: "جاري إعادة تحميل الصورة...",
       isMemory: false,
       onLoaded: () => {
-        updateSingleImageZoomability();
+        if (isEligibleForProgressiveBlur(state.currentQ)) {
+          startProgressiveBlurReveal(state.currentQ);
+        } else {
+          updateSingleImageZoomability();
+        }
+      },
+      onError: () => {
+        stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
       }
     });
   }
@@ -10129,12 +10413,28 @@
         });
 
         if (q.questionImage) {
+          const willUseProgressiveBlur =
+            !(restoredState && restoredState.revealed) && isEligibleForProgressiveBlur(cq);
+          if (willUseProgressiveBlur) {
+            dom.visualImageStage.classList.add("is-progressive-blur-active");
+            dom.modalQuestionImage.style.filter = `blur(${PROGRESSIVE_BLUR_MAX_PX.toFixed(1)}px)`;
+            dom.modalQuestionImage.style.transform = "scale(1.03)";
+          }
           loadQuestionStageImage(q.questionImage, {
             retryAttempt: 0,
             loadingLabel: "جاري تحميل صورة السؤال...",
             isMemory: false,
             onLoaded: () => {
-              updateSingleImageZoomability();
+              if (willUseProgressiveBlur && state.currentQ === cq) {
+                startProgressiveBlurReveal(cq);
+              } else {
+                updateSingleImageZoomability();
+              }
+            },
+            onError: () => {
+              if (willUseProgressiveBlur) {
+                stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
+              }
             }
           });
         } else {
@@ -11052,6 +11352,7 @@
   function peekAnswerDuringSteal() {
     if (!state.currentQ || state.currentQ.phase !== "steal-active") return;
     pauseTimer();
+    stopProgressiveBlurReveal({ clearImage: true, fromReveal: true });
     state.currentQ.stealPeekedAnswer = true;
     populateAnswerCardContent(state.currentQ.question, state.currentQ.visualType);
     dom.answerSection.hidden = false;
@@ -11530,6 +11831,11 @@
   }) {
     if (!state.currentQ) return;
 
+    const cq = state.currentQ;
+    const answerWasHiddenAtCommit = Boolean(dom.answerSection && dom.answerSection.hidden);
+    const progressiveBlurSnap = cq.progressiveBlur ? { ...cq.progressiveBlur } : null;
+
+    stopProgressiveBlurReveal({ clearImage: true, hideBar: !showBriefAnswerPreview });
     stopTimerInterval();
     stopMemoryInterval();
     stopActiveAudioChallenge();
@@ -11539,7 +11845,6 @@
     state.timerRunning = false;
     state.memoryPhase = null;
 
-    const cq = state.currentQ;
     const baseSnap = state.preQuestionSnapshot || {
       teams: cloneTeamsState(),
       activeTurn: state.activeTurn,
@@ -11608,12 +11913,32 @@
       winnerTeamIndex >= 0 &&
       winnerTeamIndex < state.teams.length;
 
+    let earlyBlurBonusPoints = 0;
+    if (
+      hasValidWinner &&
+      progressiveBlurSnap &&
+      !progressiveBlurSnap.clearedManually &&
+      (
+        (progressiveBlurSnap.active &&
+          progressiveBlurSnap.clarityPct < PROGRESSIVE_BLUR_BONUS_CUTOFF_PCT &&
+          answerWasHiddenAtCommit) ||
+        progressiveBlurSnap.earlyBonusLocked
+      )
+    ) {
+      earlyBlurBonusPoints = PROGRESSIVE_BLUR_BONUS_POINTS;
+    }
+
     if (cleanMultiAwards.length > 0) {
       cleanMultiAwards.forEach((a) => {
         state.teams[a.teamIdx].score += Number(a.points);
       });
     } else if (hasValidWinner && awardedPoints > 0) {
       state.teams[winnerTeamIndex].score += awardedPoints;
+    }
+
+    if (hasValidWinner && earlyBlurBonusPoints > 0) {
+      state.teams[winnerTeamIndex].score += earlyBlurBonusPoints;
+      showToast("+100 بونص كشف بصري مبكر!", "success");
     }
 
     const cleanDeductPoints = Number(deductPoints) || 0;
@@ -11684,7 +12009,7 @@
         cleanMultiAwards.length > 0
           ? totalMultiAwarded
           : hasValidWinner
-            ? awardedPoints + momentumBonusPoints
+            ? awardedPoints + earlyBlurBonusPoints + momentumBonusPoints
             : 0,
       askingTeamId: askingTeam ? askingTeam.id : `team-${cq.activeTeamAtOpen}`,
       awardedTeamId: awardedTeam ? awardedTeam.id : null,
@@ -12301,6 +12626,7 @@
   function cancelCurrentQuestion() {
     if (!state.currentQ || state.currentQ.revealed) return;
 
+    stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
     stopTimerInterval();
     stopMemoryInterval();
     stopActiveAudioChallenge();
@@ -12346,6 +12672,7 @@
   function revealAnswer(isSilentRestore = false) {
     if (!state.currentQ || state.currentQ.revealed || isMemoryLockedPhase()) return;
 
+    stopProgressiveBlurReveal({ clearImage: true, fromReveal: !isSilentRestore });
     stopTimerInterval();
     stopMemoryInterval();
     hideVisibilityResumeBanner(true);
@@ -14689,6 +15016,9 @@
 
   function closeModal(modalEl) {
     if (!modalEl) return;
+    if (modalEl === dom.questionModal) {
+      stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
+    }
     if (
       modalEl === dom.questionModal &&
       window.TaaleelahGameFeel &&
@@ -20424,6 +20754,13 @@
         updateSetupSetting({ stealEnabled: !state.setupSettings.stealEnabled });
       });
     }
+    if (dom.toggleProgressiveBlur) {
+      dom.toggleProgressiveBlur.addEventListener("click", () => {
+        updateSetupSetting({
+          progressiveBlurEnabled: !(state.setupSettings.progressiveBlurEnabled !== false)
+        });
+      });
+    }
     if (dom.tacticalSetupPanel) {
       dom.tacticalSetupPanel.querySelectorAll(".tactical-opt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -20889,6 +21226,11 @@
 
     // عناصر الأسئلة الصورية والتفاعلية والتلميح وتبديل السؤال
     dom.btnReduceBlur.addEventListener("click", reduceBlurLevel);
+    if (dom.btnInstantClearBlur) {
+      dom.btnInstantClearBlur.addEventListener("click", () => {
+        stopProgressiveBlurReveal({ clearImage: true, manual: true });
+      });
+    }
     dom.btnReduceZoom.addEventListener("click", reduceZoomLevel);
     dom.btnShowHint.addEventListener("click", useQuestionHint);
     if (dom.btnWhoAmIClue) {
@@ -20948,7 +21290,12 @@
         state.currentQ &&
         !state.currentQ.revealed &&
         (MASKED_VISUAL_TYPES.has(state.currentQ.visualType) ||
-          (state.currentQ.visualType === "memory" && isMemoryLockedPhase()))
+          (state.currentQ.visualType === "memory" && isMemoryLockedPhase()) ||
+          Boolean(
+            state.currentQ.progressiveBlur &&
+            state.currentQ.progressiveBlur.active &&
+            state.currentQ.progressiveBlur.clarityPct < 100
+          ))
       ) {
         e.preventDefault();
       }
