@@ -75,6 +75,8 @@
       this._editingIdentity = false;
       this._platformBound = false;
       this._hooks = {};
+      this._dnaPreviewUrl = null;
+      this._dnaEscHandler = null;
     }
 
     configure(hooks = {}) {
@@ -110,8 +112,207 @@
     }
 
     _close() {
+      this._closeDnaPreviewSheet();
       if (typeof this._hooks.closeModal === "function") {
         this._hooks.closeModal();
+      }
+    }
+
+    _icon(name, cls = "") {
+      if (window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+        return window.TaaleelahIcons.getIcon(name, cls);
+      }
+      return "";
+    }
+
+    _closeDnaPreviewSheet() {
+      const existing = document.getElementById("pf-dna-preview-sheet");
+      if (existing && existing.parentNode) {
+        existing.parentNode.removeChild(existing);
+      }
+      if (this._dnaPreviewUrl) {
+        try {
+          URL.revokeObjectURL(this._dnaPreviewUrl);
+        } catch (_err) {}
+        this._dnaPreviewUrl = null;
+      }
+      if (this._dnaEscHandler) {
+        document.removeEventListener("keydown", this._dnaEscHandler, true);
+        this._dnaEscHandler = null;
+      }
+    }
+
+    async _openDnaPreviewSheet(profile, stats) {
+      const dnaApi = window.TaaleelahDnaCard;
+      if (!dnaApi || typeof dnaApi.computeDnaProfile !== "function" || typeof dnaApi.generateDnaStoryCanvas !== "function") {
+        this._toast("تعذّر تحميل مولّد بطاقة الـ DNA المعرفي حالياً", "warning");
+        return;
+      }
+
+      const hostModal =
+        document.getElementById("profile-modal") ||
+        document.getElementById("player-profile-modal") ||
+        document.body;
+      if (!hostModal) return;
+
+      this._closeDnaPreviewSheet();
+
+      const archiveRecords =
+        window.SeenJeemArchiveStore && typeof window.SeenJeemArchiveStore.getAll === "function"
+          ? window.SeenJeemArchiveStore.getAll()
+          : [];
+      const dailyStats =
+        window.TaaleelahDailyChallenge && typeof window.TaaleelahDailyChallenge.getStats === "function"
+          ? window.TaaleelahDailyChallenge.getStats()
+          : null;
+
+      const dnaData = dnaApi.computeDnaProfile({
+        archiveRecords,
+        dailyStats,
+        profile: profile || {},
+        playerStats: stats || {}
+      });
+
+      const sheet = document.createElement("div");
+      sheet.id = "pf-dna-preview-sheet";
+      sheet.className = "pf-dna-preview-sheet";
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-modal", "true");
+      sheet.setAttribute("aria-labelledby", "pf-dna-sheet-title");
+      sheet.innerHTML = `
+        <div class="pf-dna-sheet-backdrop" data-pf-dna-close="1"></div>
+        <div class="pf-dna-sheet-panel">
+          <div class="pf-dna-sheet-header">
+            <div class="pf-dna-sheet-heading-group">
+              <span class="pf-dna-sheet-badge">
+                ${this._icon("sparkles", "pf-dna-svg-sm")}
+                <span>تعليلة Wrapped</span>
+              </span>
+              <h3 id="pf-dna-sheet-title" class="pf-dna-sheet-title">بطاقة الـ DNA المعرفي</h3>
+            </div>
+            <button type="button" id="pf-dna-btn-close-x" class="pf-dna-sheet-close-x" aria-label="إغلاق المعاينة" data-pf-dna-close="1">
+              ${this._icon("x", "pf-dna-svg-md")}
+            </button>
+          </div>
+
+          <div class="pf-dna-preview-stage" id="pf-dna-preview-stage">
+            <div class="pf-dna-loading" role="status" aria-live="polite">
+              <span>جاري رسم بطاقة الـ DNA المعرفي...</span>
+            </div>
+          </div>
+
+          <div class="pf-dna-persona-strip">
+            <span class="pf-dna-persona-label">لقبك المعرفي</span>
+            <strong class="pf-dna-persona-text">${escapeHtml(dnaData.personaTitle)}</strong>
+          </div>
+
+          <div class="pf-dna-sheet-actions">
+            <button type="button" id="pf-dna-btn-share" class="btn btn-primary pf-dna-action-btn pf-dna-share-btn" disabled>
+              ${this._icon("share", "pf-dna-svg-md")}
+              <span>مشاركة للستوري</span>
+            </button>
+            <button type="button" id="pf-dna-btn-download" class="btn btn-secondary pf-dna-action-btn pf-dna-download-btn" disabled>
+              ${this._icon("download", "pf-dna-svg-md")}
+              <span>تنزيل PNG</span>
+            </button>
+            <button type="button" id="pf-dna-btn-close" class="btn btn-ghost pf-dna-action-btn pf-dna-close-btn" data-pf-dna-close="1">
+              ${this._icon("x", "pf-dna-svg-md")}
+              <span>إغلاق</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      hostModal.appendChild(sheet);
+
+      const closeSheet = () => this._closeDnaPreviewSheet();
+      sheet.querySelectorAll("[data-pf-dna-close]").forEach((el) => {
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          closeSheet();
+        });
+      });
+
+      this._dnaEscHandler = (ev) => {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeSheet();
+        }
+      };
+      document.addEventListener("keydown", this._dnaEscHandler, true);
+
+      let generatedCanvas = null;
+      let generatedBlob = null;
+
+      try {
+        generatedCanvas = await dnaApi.generateDnaStoryCanvas(dnaData);
+        if (!document.getElementById("pf-dna-preview-sheet")) return;
+
+        generatedBlob = await dnaApi.canvasToBlob(generatedCanvas);
+        const stage = sheet.querySelector("#pf-dna-preview-stage");
+        if (stage) {
+          const img = document.createElement("img");
+          img.id = "pf-dna-preview-img";
+          img.className = "pf-dna-preview-img";
+          img.alt = `بطاقة الـ DNA المعرفي للاعب ${dnaData.playerName}`;
+          img.width = dnaApi.WIDTH || 1080;
+          img.height = dnaApi.HEIGHT || 1920;
+
+          if (generatedBlob) {
+            this._dnaPreviewUrl = URL.createObjectURL(generatedBlob);
+            img.src = this._dnaPreviewUrl;
+          } else if (generatedCanvas && typeof generatedCanvas.toDataURL === "function") {
+            img.src = generatedCanvas.toDataURL("image/png");
+          }
+
+          stage.innerHTML = "";
+          stage.appendChild(img);
+        }
+
+        const btnShare = sheet.querySelector("#pf-dna-btn-share");
+        const btnDownload = sheet.querySelector("#pf-dna-btn-download");
+
+        if (btnShare) {
+          btnShare.disabled = false;
+          btnShare.addEventListener("click", async () => {
+            btnShare.disabled = true;
+            try {
+              const res = await dnaApi.shareOrDownloadDnaCard(generatedBlob || generatedCanvas, {
+                title: "تعليلة Wrapped — بطاقة الـ DNA المعرفي",
+                text: `${dnaData.personaTitle} • اصنع بطاقتك على meedanplay.app @taaleelahplay`
+              });
+              if (res && res.ok) {
+                this._toast(
+                  res.method === "share" ? "تم فتح مشاركة بطاقة الستوري" : "تم تنزيل بطاقة الـ DNA المعرفي بصيغة PNG",
+                  "success"
+                );
+              }
+            } finally {
+              if (document.getElementById("pf-dna-preview-sheet")) btnShare.disabled = false;
+            }
+          });
+        }
+
+        if (btnDownload) {
+          btnDownload.disabled = false;
+          btnDownload.addEventListener("click", async () => {
+            btnDownload.disabled = true;
+            try {
+              const res = await dnaApi.downloadDnaCard(generatedBlob || generatedCanvas);
+              if (res && res.ok) {
+                this._toast("تم تنزيل بطاقة الـ DNA المعرفي (1080×1920 PNG)", "success");
+              }
+            } finally {
+              if (document.getElementById("pf-dna-preview-sheet")) btnDownload.disabled = false;
+            }
+          });
+        }
+      } catch (_err) {
+        const stage = sheet.querySelector("#pf-dna-preview-stage");
+        if (stage) {
+          stage.innerHTML = `<div class="pf-dna-loading"><span>تعذّر توليد البطاقة، حاول مرة أخرى.</span></div>`;
+        }
       }
     }
 
@@ -425,7 +626,7 @@
         </div>
       `;
 
-      this._bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent);
+      this._bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent, stats);
     }
 
     _renderStatsTab(stats) {
@@ -437,6 +638,26 @@
       const recent = Array.isArray(stats.recentRounds) ? stats.recentRounds : [];
 
       return `
+        <section class="pf-dna-cta-card" aria-label="تعليلة Wrapped — بطاقة الـ DNA المعرفي">
+          <div class="pf-dna-cta-lead">
+            <span class="pf-dna-cta-ico" aria-hidden="true">
+              ${this._icon("bar-chart-3", "pf-dna-cta-svg")}
+            </span>
+            <div class="pf-dna-cta-copy">
+              <span class="pf-dna-cta-kicker">
+                ${this._icon("sparkles", "pf-dna-kicker-svg")}
+                <span>بطاقة 9:16 للستوري</span>
+              </span>
+              <h4 class="pf-dna-cta-title">تعليلة Wrapped — بطاقة الـ DNA المعرفي</h4>
+              <p class="pf-dna-cta-desc">حلّل أسلوب لعبك في رادار 9:16 جاهز لستوري إنستغرام</p>
+            </div>
+          </div>
+          <button type="button" id="pf-btn-open-dna-card" class="btn btn-primary pf-dna-cta-btn">
+            ${this._icon("share", "pf-dna-btn-svg")}
+            <span>إنشاء بطاقتي للستوري</span>
+          </button>
+        </section>
+
         <div class="pf-section-card">
           <h4 class="pf-section-heading">🎯 أداؤك في ألعاب تعليلة</h4>
           <div class="pf-games-grid">
@@ -773,7 +994,7 @@
       `;
     }
 
-    _bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent) {
+    _bindEvents(body, profile, cloudSt, googlePhoto, showPhoto, currentEmoji, accent, stats) {
       const pm = window.SeenJeemProfile;
       const cs = window.SeenJeemCloudSync;
 
@@ -874,6 +1095,13 @@
       }
 
       // 3) أحداث تبويب الإحصائيات
+      const btnOpenDnaCard = body.querySelector("#pf-btn-open-dna-card");
+      if (btnOpenDnaCard) {
+        btnOpenDnaCard.addEventListener("click", () => {
+          this._openDnaPreviewSheet(profile, stats);
+        });
+      }
+
       const btnStartFirst = body.querySelector("#pf-btn-start-first-round");
       if (btnStartFirst) {
         btnStartFirst.addEventListener("click", () => {
