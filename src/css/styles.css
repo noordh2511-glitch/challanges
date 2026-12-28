@@ -44238,3 +44238,243 @@ html[data-theme="majlis"] .hub-hero-carousel .hc-slide.is-spotlight .hc-spotligh
   font-weight: 800;
   vertical-align: middle;
 }
+
+/* =========================================================
+   المرحلة H1: نظام وضع النار والمكافأة والريمونتادا (On Fire, Bounty & Comeback)
+   بأسلوب Editorial Dark Studio مع توافق كامل للثيمات الثلاثة
+   ========================================================= */
+.score-team-identity-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.score-team-identity-text .score-team-name {
+  max-width: 100%;
+}
+
+/* بطاقة الفريق المشتعل — حد ذهبي-كهرماني هادئ ولمعة خط علوي دقيقة */
+.score-team-card.is-on-fire,
+html:not([data-theme="retro"]):not([data-theme="majlis"]) #scoreboard-teams-grid .score-team-card.is-on-fire {
+  position: relative;
+  overflow: hidden;
+  opacity: 1;
+  border-color: rgba(245, 158, 11, 0.65) !important;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 18, 0.48),
+    0 0 0 1px rgba(245, 158, 11, 0.24),
+    inset 0 1px 0 rgba(252, 211, 77, 0.34);
+}
+
+.score-team-card.is-on-fire::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 158, 11, 0.45) 22%,
+    rgba(252, 211, 77, 0.92) 50%,
+    rgba(245, 158, 11, 0.45) 78%,
+    transparent 100%
+  );
+  pointer-events: none;
+  opacity: 0.92;
+  animation: h1FireTopShimmer 2.8s ease-in-out infinite;
+}
+
+@keyframes h1FireTopShimmer {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* شارة وضع النار المدمجة داخل بطاقة الفريق (0 إيموجي) */
+.team-fire-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.44);
+  color: #fcd34d;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+}
+
+.team-fire-pill .ui-icon {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: #f59e0b;
+  stroke-width: 2.1;
+}
+
+.team-fire-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* شاشات الذروة الدرامية الجديدة: وضع النار + إطفاء النار + الريمونتادا */
+.gf-stinger-card.is-on-fire,
+.gf-stinger-card.gf-stinger--on-fire {
+  --gf-accent: #f59e0b;
+  --gf-accent-soft: rgba(245, 158, 11, 0.24);
+  --gf-glow: rgba(245, 158, 11, 0.34);
+  border-color: rgba(245, 158, 11, 0.78);
+  background:
+    radial-gradient(circle at 86% 18%, rgba(245, 158, 11, 0.24), transparent 62%),
+    linear-gradient(150deg, #1b1713 0%, #131929 100%);
+}
+
+.gf-stinger-card.is-on-fire .gf-stinger-icon,
+.gf-stinger-card.gf-stinger--on-fire .gf-stinger-icon {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.gf-stinger-card.is-bounty,
+.gf-stinger-card.gf-stinger--bounty {
+  --gf-accent: #f43f5e;
+  --gf-accent-soft: rgba(244, 63, 94, 0.24);
+  --gf-glow: rgba(244, 63, 94, 0.36);
+  border-color: rgba(251, 113, 133, 0.78);
+  background:
+    radial-gradient(circle at 86% 18%, rgba(244, 63, 94, 0.24), transparent 60%),
+    radial-gradient(circle at 14% 84%, rgba(245, 158, 11, 0.16), transparent 58%),
+    #131929;
+}
+
+.gf-stinger-card.is-bounty .gf-stinger-icon,
+.gf-stinger-card.gf-stinger--bounty .gf-stinger-icon {
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.7);
+}
+
+.gf-stinger-card.is-comeback,
+.gf-stinger-card.gf-stinger--comeback {
+  --gf-accent: #f5b942;
+  --gf-accent-soft: rgba(245, 185, 66, 0.26);
+  --gf-glow: rgba(245, 185, 66, 0.38);
+  border-color: rgba(245, 185, 66, 0.88);
+  background:
+    radial-gradient(circle at 86% 18%, rgba(245, 185, 66, 0.28), transparent 60%),
+    radial-gradient(circle at 14% 85%, rgba(16, 185, 129, 0.2), transparent 56%),
+    #121a28;
+  box-shadow:
+    0 24px 64px rgba(4, 7, 18, 0.82),
+    0 0 0 1px rgba(253, 230, 138, 0.28) inset,
+    0 0 36px rgba(245, 185, 66, 0.34);
+}
+
+.gf-stinger-card.is-comeback .gf-stinger-icon,
+.gf-stinger-card.gf-stinger--comeback .gf-stinger-icon {
+  color: #fde68a;
+  border-color: rgba(245, 185, 66, 0.8);
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .score-team-card.is-on-fire {
+  border-color: #ffb703 !important;
+  box-shadow:
+    3px 3px 0 #000000,
+    inset 0 2px 0 rgba(255, 230, 0, 0.65);
+}
+
+html[data-theme="retro"] .score-team-card.is-on-fire::before {
+  inset-inline: 0;
+  border-radius: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ff7b00 0%, #ffe600 50%, #ff7b00 100%);
+}
+
+html[data-theme="retro"] .team-fire-pill {
+  border-radius: 3px;
+  background: rgba(255, 183, 3, 0.2);
+  border: 1.5px solid #ffb703;
+  color: #ffe600;
+}
+
+html[data-theme="retro"] .team-fire-pill .ui-icon {
+  color: #ffe600;
+}
+
+html[data-theme="retro"] .gf-stinger-card.is-on-fire,
+html[data-theme="retro"] .gf-stinger-card.is-bounty,
+html[data-theme="retro"] .gf-stinger-card.is-comeback {
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 #000000, 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .score-team-card.is-on-fire {
+  border-color: rgba(212, 163, 89, 0.82) !important;
+  box-shadow:
+    inset 0 0 0 3px #261814,
+    inset 0 0 0 4px rgba(245, 158, 11, 0.3),
+    0 10px 24px rgba(10, 5, 3, 0.55);
+}
+
+html[data-theme="majlis"] .score-team-card.is-on-fire::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(212, 163, 89, 0.45) 20%,
+    rgba(240, 210, 156, 0.92) 50%,
+    rgba(212, 163, 89, 0.45) 80%,
+    transparent 100%
+  );
+}
+
+html[data-theme="majlis"] .team-fire-pill {
+  background: rgba(212, 163, 89, 0.18);
+  border-color: rgba(212, 163, 89, 0.52);
+  color: #f5deb3;
+}
+
+html[data-theme="majlis"] .team-fire-pill .ui-icon {
+  color: #e2b15b;
+}
+
+html[data-theme="majlis"] .gf-stinger-card.is-on-fire,
+html[data-theme="majlis"] .gf-stinger-card.is-bounty,
+html[data-theme="majlis"] .gf-stinger-card.is-comeback {
+  background:
+    radial-gradient(circle at 85% 20%, var(--gf-accent-soft), transparent 62%),
+    #1f130f;
+}
+
+/* استجابة الموبايل الضيق (375px - 480px) لمنع أي تزاحم أو تمرير أفقي */
+@media (max-width: 480px) {
+  .team-fire-pill {
+    font-size: 0.65rem;
+    padding: 1.5px 7px;
+    gap: 4px;
+  }
+  .team-fire-pill .ui-icon {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-team-card.is-on-fire::before {
+    animation: none !important;
+  }
+}

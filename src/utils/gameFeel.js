@@ -17,6 +17,11 @@
   const STINGER_HOLD_MS = STINGER_TOTAL_MS - STINGER_EXIT_MS; // 630ms
   const STINGER_LAYER_ID = "gf-stinger-layer";
 
+  const ON_FIRE_THRESHOLD = 3;
+  const ON_FIRE_BONUS = 50;
+  const BOUNTY_BONUS = 150;
+  const COMEBACK_DEFICIT_MIN = 800;
+
   const STINGER_PRESETS = Object.freeze({
     steal: Object.freeze({
       type: "steal",
@@ -35,6 +40,24 @@
       title: "تحدي الـ 600 نقطة",
       subtitle: "إجابة حاسمة!",
       iconName: "flame"
+    }),
+    "on-fire": Object.freeze({
+      type: "on-fire",
+      title: "وضع النار!",
+      subtitle: "3 إجابات متتالية (+50 بونص ومكافأة صيد للمنافسين)",
+      iconName: "flame"
+    }),
+    bounty: Object.freeze({
+      type: "bounty",
+      title: "إطفاء النار! +150 مكافأة",
+      subtitle: "سرقة حاسمة أوقفت السلسلة المشتعلة",
+      iconName: "swords"
+    }),
+    comeback: Object.freeze({
+      type: "comeback",
+      title: "ريمونتادا تاريخية!",
+      subtitle: "قلب التأخر وانتزع الصدارة منفرداً",
+      iconName: "crown"
     })
   });
 
@@ -239,7 +262,7 @@
 
   /**
    * يعرض بطاقة ذروة درامية خاطفة بمنتصف الشاشة لمدة ~850ms دون تعطيل النقر إطلاقاً.
-   * الأنواع المدعومة: "steal" | "double" | "high-stakes"
+   * الأنواع المدعومة: "steal" | "double" | "high-stakes" | "on-fire" | "bounty" | "comeback"
    */
   function showStinger(options) {
     const cfg = options && typeof options === "object" ? options : {};
@@ -262,7 +285,7 @@
 
     const reduced = prefersReducedMotion();
     const card = document.createElement("div");
-    card.className = `gf-stinger-card gf-stinger--${type}${reduced ? " is-reduced-motion" : ""}`;
+    card.className = `gf-stinger-card gf-stinger--${type} is-${type}${reduced ? " is-reduced-motion" : ""}`;
     card.dataset.stingerType = type;
     card.style.pointerEvents = "none";
 
@@ -344,11 +367,153 @@
     return isUrgent;
   }
 
+  /**
+   * دالة نقية لتقييم الزخم الدرامي للجولة الكلاسيكية (Phase H1):
+   * - وضع النار (On Fire): 3 إجابات صحيحة متتالية تمنح +50 بونص بدءاً من الثالثة
+   * - مكافأة الصيد (Bounty +150): سرقة سؤال من فريق مشتعل تُصفّر سلسلته وتمنح +150
+   * - الريمونتادا التاريخية (Comeback): قلب تأخر >= 800 نقطة إلى صدارة منفردة
+   */
+  function evaluateMomentum(prevMomentum, payload) {
+    const cfg = payload && typeof payload === "object" ? payload : {};
+    const prev = prevMomentum && typeof prevMomentum === "object" ? prevMomentum : {};
+
+    const inferredCount = Math.max(
+      Number.isInteger(cfg.teamCount) ? cfg.teamCount : 0,
+      Array.isArray(cfg.scoresBefore) ? cfg.scoresBefore.length : 0,
+      Array.isArray(cfg.scoresAfterBase) ? cfg.scoresAfterBase.length : 0,
+      Array.isArray(prev.streaks) ? prev.streaks.length : 0,
+      Array.isArray(prev.maxDeficits) ? prev.maxDeficits.length : 0,
+      2
+    );
+    const teamCount = Math.max(2, inferredCount);
+
+    const prevStreaks = Array.from({ length: teamCount }, (_, i) => {
+      const raw = Array.isArray(prev.streaks) ? Number(prev.streaks[i]) : 0;
+      return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+    });
+    const prevMaxDeficits = Array.from({ length: teamCount }, (_, i) => {
+      const raw = Array.isArray(prev.maxDeficits) ? Number(prev.maxDeficits[i]) : 0;
+      return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+    });
+
+    const scoresBefore = Array.from({ length: teamCount }, (_, i) => {
+      const raw = Array.isArray(cfg.scoresBefore) ? Number(cfg.scoresBefore[i]) : 0;
+      return Number.isFinite(raw) ? raw : 0;
+    });
+    const scoresAfterBase = Array.from({ length: teamCount }, (_, i) => {
+      const raw = Array.isArray(cfg.scoresAfterBase) ? Number(cfg.scoresAfterBase[i]) : scoresBefore[i];
+      return Number.isFinite(raw) ? raw : scoresBefore[i];
+    });
+
+    const streaks = prevStreaks.slice();
+    const maxDeficits = prevMaxDeficits.slice();
+
+    const askingIdx =
+      Number.isInteger(cfg.askingTeamIndex) &&
+      cfg.askingTeamIndex >= 0 &&
+      cfg.askingTeamIndex < teamCount
+        ? cfg.askingTeamIndex
+        : 0;
+    const winnerIdx =
+      Number.isInteger(cfg.winnerTeamIndex) &&
+      cfg.winnerTeamIndex >= 0 &&
+      cfg.winnerTeamIndex < teamCount
+        ? cfg.winnerTeamIndex
+        : null;
+    const isStealWin = Boolean(cfg.isStealWin);
+
+    // 1) تحديث أقصى تأخر لكل فريق مقارنة بالمتصدر قبل السؤال
+    const leaderBefore = Math.max.apply(null, scoresBefore);
+    for (let i = 0; i < teamCount; i++) {
+      const deficitBefore = Math.max(0, leaderBefore - scoresBefore[i]);
+      maxDeficits[i] = Math.max(maxDeficits[i], deficitBefore);
+    }
+
+    let fireBonus = 0;
+    let bountyBonus = 0;
+    let justEnteredFire = false;
+    let isWinnerOnFire = false;
+    let extinguishedTeamIdx = null;
+    let isComeback = false;
+    let comebackDeficit = 0;
+
+    // 2) احتساب السلسلة الجديدة ومكافآت وضع النار وإطفاء النار
+    if (winnerIdx === null) {
+      streaks[askingIdx] = 0;
+    } else {
+      const prevAskingOnFire = (prevStreaks[askingIdx] || 0) >= ON_FIRE_THRESHOLD;
+      if (isStealWin && winnerIdx !== askingIdx) {
+        streaks[askingIdx] = 0;
+        if (prevAskingOnFire) {
+          bountyBonus = BOUNTY_BONUS;
+          extinguishedTeamIdx = askingIdx;
+        }
+      }
+
+      const prevWinnerStreak = prevStreaks[winnerIdx] || 0;
+      streaks[winnerIdx] = prevWinnerStreak + 1;
+
+      if (streaks[winnerIdx] >= ON_FIRE_THRESHOLD) {
+        fireBonus = ON_FIRE_BONUS;
+        isWinnerOnFire = true;
+        if (prevWinnerStreak < ON_FIRE_THRESHOLD) {
+          justEnteredFire = true;
+        }
+      }
+    }
+
+    const totalBonus = fireBonus + bountyBonus;
+
+    // 3) التحقق من الريمونتادا التاريخية بعد إضافة البونص والمكافأة
+    if (winnerIdx !== null) {
+      const finalScores = scoresAfterBase.slice();
+      finalScores[winnerIdx] = scoresAfterBase[winnerIdx] + totalBonus;
+
+      let wasSoleLeaderBefore = true;
+      let isSoleLeaderAfter = true;
+      for (let i = 0; i < teamCount; i++) {
+        if (i === winnerIdx) continue;
+        if (scoresBefore[winnerIdx] <= scoresBefore[i]) {
+          wasSoleLeaderBefore = false;
+        }
+        if (finalScores[winnerIdx] <= finalScores[i]) {
+          isSoleLeaderAfter = false;
+        }
+      }
+
+      if (isSoleLeaderAfter && !wasSoleLeaderBefore && maxDeficits[winnerIdx] >= COMEBACK_DEFICIT_MIN) {
+        isComeback = true;
+        comebackDeficit = maxDeficits[winnerIdx];
+        maxDeficits[winnerIdx] = 0;
+      }
+    }
+
+    return {
+      nextMomentum: {
+        streaks,
+        maxDeficits
+      },
+      fireBonus,
+      bountyBonus,
+      totalBonus,
+      justEnteredFire,
+      isWinnerOnFire,
+      extinguishedTeamIdx,
+      isComeback,
+      comebackDeficit
+    };
+  }
+
   const api = Object.freeze({
+    ON_FIRE_THRESHOLD,
+    ON_FIRE_BONUS,
+    BOUNTY_BONUS,
+    COMEBACK_DEFICIT_MIN,
     animateScore,
     showStinger,
     clearStinger,
     setTimerUrgency,
+    evaluateMomentum,
     prefersReducedMotion
   });
 

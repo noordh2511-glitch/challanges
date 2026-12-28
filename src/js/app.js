@@ -453,6 +453,8 @@
     activeTurn: 0,
     doubleArmed: false,
     lastRenderedScores: [0, 0],
+    momentum: { streaks: [0, 0], maxDeficits: [0, 0] },
+    momentumUndoById: new Map(),
     boardCategories: [],
     answeredThisRound: 0,
     matchEvents: [],
@@ -6805,6 +6807,22 @@
     return matchStore.sanitizeMatchEvents(eventsArr).map((ev) => ({ ...ev }));
   }
 
+  function cloneMomentumState(momentum = state.momentum, teamCount = state.teams.length) {
+    const safeCount = Math.max(2, Number(teamCount) || 2);
+    const srcStreaks = momentum && Array.isArray(momentum.streaks) ? momentum.streaks : [];
+    const srcDeficits = momentum && Array.isArray(momentum.maxDeficits) ? momentum.maxDeficits : [];
+    return {
+      streaks: Array.from({ length: safeCount }, (_, i) => {
+        const val = Number(srcStreaks[i]);
+        return Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+      }),
+      maxDeficits: Array.from({ length: safeCount }, (_, i) => {
+        const val = Number(srcDeficits[i]);
+        return Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+      })
+    };
+  }
+
   function buildOpenQuestionPersistPayload() {
     if (!state.currentQ) return null;
     const cq = state.currentQ;
@@ -6996,11 +7014,19 @@
     const snapshot = matchStore.popUndoSnapshot();
     if (!snapshot) return;
 
-    // 1) استعادة النقاط ورصيد وسائل المساعدة والدور وعداد الأسئلة وسجل matchEvents
+    // 1) استعادة النقاط ورصيد وسائل المساعدة والدور وعداد الأسئلة وسجل matchEvents وحالة الزخم
     state.teams = cloneTeamsState(snapshot.teams);
     state.activeTurn = normalizeTurnIndex(snapshot.activeTurn, state.teams.length);
     state.doubleArmed = Boolean(snapshot.doubleArmed);
     state.answeredThisRound = snapshot.answeredThisRound;
+    if (snapshot.id && state.momentumUndoById && state.momentumUndoById.has(snapshot.id)) {
+      state.momentum = cloneMomentumState(state.momentumUndoById.get(snapshot.id), state.teams.length);
+      state.momentumUndoById.delete(snapshot.id);
+    } else if (snapshot.momentum) {
+      state.momentum = cloneMomentumState(snapshot.momentum, state.teams.length);
+    } else {
+      state.momentum = cloneMomentumState(state.momentum, state.teams.length);
+    }
     if (Array.isArray(snapshot.matchEvents)) {
       state.matchEvents = cloneMatchEvents(snapshot.matchEvents);
     } else if (snapshot.cellState && state.matchEvents.length > 0) {
@@ -7393,6 +7419,11 @@
     state.activeTurn = normalizeTurnIndex(saved.activeTurn, state.teams.length);
     state.doubleArmed = Boolean(saved.doubleArmed);
     state.lastRenderedScores = state.teams.map((t) => t.score);
+    state.momentum = {
+      streaks: state.teams.map(() => 0),
+      maxDeficits: state.teams.map(() => 0)
+    };
+    if (state.momentumUndoById) state.momentumUndoById.clear();
     state.answeredThisRound = saved.answeredThisRound;
     state.matchEvents = cloneMatchEvents(saved.matchEvents);
     state.refereeAdjustments = cloneRefereeAdjustments(saved.refereeAdjustments);
@@ -7668,6 +7699,11 @@
     state.activeTurn = 0;
     state.doubleArmed = false;
     state.lastRenderedScores = state.teams.map(() => 0);
+    state.momentum = {
+      streaks: state.teams.map(() => 0),
+      maxDeficits: state.teams.map(() => 0)
+    };
+    if (state.momentumUndoById) state.momentumUndoById.clear();
     state.answeredThisRound = 0;
     state.matchEvents = [];
     if (typeof window.trackEvent === "function") {
@@ -7951,6 +7987,7 @@
 
       state.teams.forEach((team, idx) => {
         const isActive = state.activeTurn === idx;
+        const isOnFire = Boolean(state.momentum && state.momentum.streaks && state.momentum.streaks[idx] >= 3);
         const prevScore = state.lastRenderedScores[idx];
         const delta = prevScore !== undefined ? team.score - prevScore : 0;
         const didChange = prevScore !== undefined && delta !== 0;
@@ -7960,14 +7997,17 @@
 
         const card = document.createElement("div");
         card.id = `scoreboard-team-${idx + 1}`;
-        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}${didGain ? " score-flash-gain" : ""}${didLose ? " score-flash-loss" : ""}`;
+        card.className = `score-team-card team-${idx + 1}-card${isActive ? " active-turn" : ""}${isOnFire ? " is-on-fire" : ""}${didGain ? " score-flash-gain" : ""}${didLose ? " score-flash-loss" : ""}`;
         const teamColor = team.color || TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length];
         if (teamColor) card.style.setProperty("--team-accent", teamColor);
         card.innerHTML = `
           <div class="score-team-top">
             <div class="score-team-identity">
               <span class="team-badge-dot team-${idx + 1}-dot" style="background:${escapeHtml(teamColor)};box-shadow:0 0 10px ${escapeHtml(teamColor)};"></span>
-              <h2 class="score-team-name" title="${escapeHtml(team.name)}">${escapeHtml(team.name)}</h2>
+              <div class="score-team-identity-text">
+                <h2 class="score-team-name" title="${escapeHtml(team.name)}">${escapeHtml(team.name)}</h2>
+                ${isOnFire ? `<span class="team-fire-pill" title="وضع النار: +50 بونص ومكافأة +150 لمن يسرق منه">${uiIcon("flame")}<span>مشتعل • مكافأة 150</span></span>` : ""}
+              </div>
             </div>
             <div class="score-team-top-actions">
               ${isActive ? `<span class="turn-pill">${uiIcon("target")}<span>الدور الآن</span></span>` : ""}
@@ -10284,6 +10324,7 @@
             activeTurn: state.activeTurn,
             doubleArmed: false,
             answeredThisRound: state.answeredThisRound,
+            momentum: cloneMomentumState(),
             originalQuestion: cloneQuestion(slot.question),
             originalRecycled: Boolean(slot.recycled),
             originalPreviouslyPlayed: Boolean(slot.previouslyPlayed)
@@ -11504,14 +11545,27 @@
       activeTurn: state.activeTurn,
       doubleArmed: false,
       answeredThisRound: state.answeredThisRound,
+      momentum: cloneMomentumState(),
       originalQuestion: cloneQuestion(cq.question),
       originalRecycled: Boolean(cq.slot.recycled),
       originalPreviouslyPlayed: Boolean(cq.slot.previouslyPlayed)
     };
     const questionHistorySnapshot = historyStore.captureQuestionSnapshot(cq.question.id);
+    const undoId = `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    if (state.momentumUndoById) {
+      state.momentumUndoById.set(
+        undoId,
+        cloneMomentumState(baseSnap.momentum || state.momentum, state.teams.length)
+      );
+      if (state.momentumUndoById.size > 20) {
+        const oldestKey = state.momentumUndoById.keys().next().value;
+        if (oldestKey !== undefined) state.momentumUndoById.delete(oldestKey);
+      }
+    }
 
     matchStore.pushUndoSnapshot(
       {
+        id: undoId,
         actionType,
         label: undoLabel,
         teams: baseSnap.teams,
@@ -11534,6 +11588,8 @@
       },
       state.matchSettings
     );
+
+    const scoresBefore = state.teams.map((t) => Number(t.score) || 0);
 
     const cleanMultiAwards = Array.isArray(multiAwards)
       ? multiAwards.filter(
@@ -11570,7 +11626,7 @@
       state.teams[deductTeamIndex].score = Math.max(0, state.teams[deductTeamIndex].score - cleanDeductPoints);
     }
 
-    // تسجيل الحدث في سجل إحصائيات المباراة (MatchEvent[])
+    // تسجيل الحدث في سجل إحصائيات المباراة (MatchEvent[]) وتقييم محرك الدراما (On Fire / Bounty / Comeback)
     const askingTeam = state.teams[cq.activeTeamAtOpen] || state.teams[0];
     const primaryMultiWinner = cleanMultiAwards.length === 1 ? cleanMultiAwards[0] : null;
     const effectiveWinnerIdx = hasValidWinner
@@ -11581,6 +11637,41 @@
     const awardedTeam = effectiveWinnerIdx !== null ? state.teams[effectiveWinnerIdx] : null;
     const isStealWin = actionType === "steal-win" || (hasValidWinner && winnerTeamIndex !== cq.activeTeamAtOpen && cq.stealConsumed);
     const totalMultiAwarded = cleanMultiAwards.reduce((sum, a) => sum + Number(a.points || 0), 0);
+
+    let momentumBonusPoints = 0;
+    let momentumResult = null;
+    if (
+      window.TaaleelahGameFeel &&
+      typeof window.TaaleelahGameFeel.evaluateMomentum === "function"
+    ) {
+      const scoresAfterBase = state.teams.map((t) => Number(t.score) || 0);
+      if (hasValidWinner) {
+        momentumResult = window.TaaleelahGameFeel.evaluateMomentum(state.momentum, {
+          teamCount: state.teams.length,
+          scoresBefore,
+          scoresAfterBase,
+          winnerTeamIndex,
+          askingTeamIndex: cq.activeTeamAtOpen,
+          isStealWin: Boolean(isStealWin)
+        });
+        state.momentum = momentumResult.nextMomentum;
+        if (momentumResult.totalBonus > 0) {
+          momentumBonusPoints = momentumResult.totalBonus;
+          state.teams[winnerTeamIndex].score += momentumResult.totalBonus;
+        }
+      } else if (effectiveWinnerIdx === null) {
+        momentumResult = window.TaaleelahGameFeel.evaluateMomentum(state.momentum, {
+          teamCount: state.teams.length,
+          scoresBefore,
+          scoresAfterBase,
+          winnerTeamIndex: null,
+          askingTeamIndex: cq.activeTeamAtOpen,
+          isStealWin: false
+        });
+        state.momentum = momentumResult.nextMomentum;
+      }
+    }
+
     const eventRecord = matchStore.sanitizeMatchEvent({
       questionId: cq.question.id,
       categoryId: cq.category.id,
@@ -11589,7 +11680,12 @@
       answerText: cq.question.answer,
       explanation: cq.question.explanation || undefined,
       basePoints: Number(cq.question.points) || 200,
-      effectivePoints: cleanMultiAwards.length > 0 ? totalMultiAwarded : hasValidWinner ? awardedPoints : 0,
+      effectivePoints:
+        cleanMultiAwards.length > 0
+          ? totalMultiAwarded
+          : hasValidWinner
+            ? awardedPoints + momentumBonusPoints
+            : 0,
       askingTeamId: askingTeam ? askingTeam.id : `team-${cq.activeTeamAtOpen}`,
       awardedTeamId: awardedTeam ? awardedTeam.id : null,
       wasSteal: Boolean(isStealWin),
@@ -11602,6 +11698,56 @@
     });
     if (eventRecord) {
       state.matchEvents.push(eventRecord);
+    }
+
+    if (hasValidWinner && momentumResult) {
+      const winnerName = (state.teams[winnerTeamIndex] && state.teams[winnerTeamIndex].name) || "الفريق";
+      const hasStinger =
+        window.TaaleelahGameFeel && typeof window.TaaleelahGameFeel.showStinger === "function";
+
+      if (momentumResult.isComeback) {
+        if (hasStinger) {
+          window.TaaleelahGameFeel.showStinger({
+            type: "comeback",
+            title: "ريمونتادا تاريخية!",
+            subtitle: `${winnerName} قلب تأخراً بـ ${momentumResult.comebackDeficit} نقطة وانتزع الصدارة منفرداً`
+          });
+        }
+        if (!isReducedMotionPreferred() && window.SeenJeemConfetti && dom.stealConfettiCanvas) {
+          const comebackTheme =
+            winnerTeamIndex === 0 ? "team1" : winnerTeamIndex === 1 ? "team2" : "default";
+          window.SeenJeemConfetti.startLightBurst(dom.stealConfettiCanvas, comebackTheme);
+        }
+      } else if (momentumResult.bountyBonus > 0) {
+        const extinguishedTeam =
+          momentumResult.extinguishedTeamIdx !== null
+            ? state.teams[momentumResult.extinguishedTeamIdx]
+            : null;
+        const extinguishedName = (extinguishedTeam && extinguishedTeam.name) || "المنافس";
+        if (hasStinger) {
+          window.TaaleelahGameFeel.showStinger({
+            type: "bounty",
+            title: "إطفاء النار! +150 مكافأة",
+            subtitle: `${winnerName} أوقف سلسلة ${extinguishedName} المشتعلة`
+          });
+        }
+      } else if (momentumResult.justEnteredFire) {
+        if (hasStinger) {
+          window.TaaleelahGameFeel.showStinger({
+            type: "on-fire",
+            title: `${winnerName} في وضع النار!`,
+            subtitle: "3 إجابات متتالية (+50 بونص ومكافأة +150 للمنافسين)"
+          });
+        }
+      }
+
+      if (momentumResult.bountyBonus > 0 && momentumResult.fireBonus > 0) {
+        showToast(`مكافأة إطفاء النار +150 وبونص وضع النار +50 لـ ${winnerName}`, "success");
+      } else if (momentumResult.bountyBonus > 0) {
+        showToast(`مكافأة إطفاء النار +150 نقطة لـ ${winnerName}`, "success");
+      } else if (momentumResult.fireBonus > 0) {
+        showToast(`بونص وضع النار +50 نقطة لـ ${winnerName}`, "success");
+      }
     }
 
     // تسجيل السؤال النهائي في الخلية كـ «ملعوب» (الأسئلة المستبدلة عبر Swap لم تُسجَّل مطلقاً)
