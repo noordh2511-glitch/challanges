@@ -15,6 +15,33 @@
   const POINTS_PROGRESSION = Object.freeze([200, 200, 400, 400, 600]);
   const OPTION_LETTERS = Object.freeze(["أ", "ب", "ج", "د"]);
   const MAX_ANSWER_LENGTH = 65;
+  const MAX_FREEZE_SHIELDS = 3;
+  const STREAK_FREEZE_INTERVAL = 5;
+  const HISTORY_RETENTION_DAYS = 120;
+  const MAX_CALENDAR_MONTHS_BACK = 4;
+  const ARABIC_MONTH_NAMES = Object.freeze([
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر"
+  ]);
+  const ARABIC_WEEKDAY_LABELS = Object.freeze([
+    "سبت",
+    "أحد",
+    "إثنين",
+    "ثلاثاء",
+    "أربعاء",
+    "خميس",
+    "جمعة"
+  ]);
 
   const EXCLUDED_GROUPS = new Set([
     "charades",
@@ -74,7 +101,13 @@
     startedAtMs: 0,
     lastUrgentSecond: -1,
     activeDuel: null,
-    duelElapsedSec: 0
+    duelElapsedSec: 0,
+    justEarnedFreeze: false,
+    usedFreezeYesterdayNotice: false,
+    calendarDrawerOpen: false,
+    calendarYear: 0,
+    calendarMonth: 0,
+    calendarSelectedDate: ""
   };
 
   /* =========================================================
@@ -98,10 +131,20 @@
     return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
   }
 
-  function getYesterdayDateKey(dateKey) {
+  function shiftDateKey(dateKey, deltaDays) {
     const { y, m, d } = parseDateKey(dateKey || getTodayDateKey());
-    const prev = new Date(y, m - 1, d - 1);
-    return getTodayDateKey(prev);
+    const shifted = new Date(y, m - 1, d + (Number(deltaDays) || 0));
+    return getTodayDateKey(shifted);
+  }
+
+  function getYesterdayDateKey(dateKey) {
+    return shiftDateKey(dateKey || getTodayDateKey(), -1);
+  }
+
+  function formatArabicDateLabel(dateKey) {
+    const { y, m, d } = parseDateKey(dateKey);
+    const monthName = ARABIC_MONTH_NAMES[Math.max(0, Math.min(11, m - 1))] || "";
+    return `${d} ${monthName} ${y}`;
   }
 
   function getEditionNumber(dateKey) {
@@ -149,7 +192,7 @@
   }
 
   /* =========================================================
-     2) التخزين المحلي ومنطق السلسلة (LocalStorage + Streak)
+     2) التخزين المحلي ومنطق السلسلة ودرع التجميد (LocalStorage + Streak + Freeze)
      ========================================================= */
   function createEmptyStore() {
     return {
@@ -157,8 +200,42 @@
       currentStreak: 0,
       bestStreak: 0,
       totalPlayed: 0,
-      history: {}
+      history: {},
+      freezeShields: 0,
+      frozenDates: [],
+      lastFreezeNoticeDate: ""
     };
+  }
+
+  function sanitizeFrozenDates(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seen = new Set();
+    const cleaned = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const item = typeof rawList[i] === "string" ? rawList[i].trim() : "";
+      if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item) || seen.has(item)) continue;
+      seen.add(item);
+      cleaned.push(item);
+    }
+    cleaned.sort();
+    if (cleaned.length > HISTORY_RETENTION_DAYS) {
+      return cleaned.slice(-HISTORY_RETENTION_DAYS);
+    }
+    return cleaned;
+  }
+
+  function clampFreezeShields(val) {
+    const n = Math.floor(Number(val) || 0);
+    return Math.max(0, Math.min(MAX_FREEZE_SHIELDS, n));
+  }
+
+  function hasFrozenDate(store, dateKey) {
+    return Boolean(
+      store &&
+      Array.isArray(store.frozenDates) &&
+      dateKey &&
+      store.frozenDates.includes(dateKey)
+    );
   }
 
   function loadStore() {
@@ -173,7 +250,10 @@
         currentStreak: Math.max(0, Number(parsed.currentStreak) || 0),
         bestStreak: Math.max(0, Number(parsed.bestStreak) || 0),
         totalPlayed: Math.max(0, Number(parsed.totalPlayed) || 0),
-        history: parsed.history && typeof parsed.history === "object" ? parsed.history : {}
+        history: parsed.history && typeof parsed.history === "object" ? parsed.history : {},
+        freezeShields: clampFreezeShields(parsed.freezeShields),
+        frozenDates: sanitizeFrozenDates(parsed.frozenDates),
+        lastFreezeNoticeDate: typeof parsed.lastFreezeNoticeDate === "string" ? parsed.lastFreezeNoticeDate.trim() : ""
       };
     } catch (_err) {
       return createEmptyStore();
@@ -183,31 +263,109 @@
   function saveStore(store) {
     try {
       if (!global.localStorage) return;
-      // الاحتفاظ بآخر 120 يوماً في السجل لمنع تضخم التخزين
+      // الاحتفاظ بآخر 120 يوماً في السجل والتواريخ المجمّدة لمنع تضخم التخزين
       const historyKeys = Object.keys(store.history || {}).sort();
-      if (historyKeys.length > 120) {
+      if (historyKeys.length > HISTORY_RETENTION_DAYS) {
         const trimmed = {};
-        historyKeys.slice(-120).forEach((k) => {
+        historyKeys.slice(-HISTORY_RETENTION_DAYS).forEach((k) => {
           trimmed[k] = store.history[k];
         });
         store.history = trimmed;
       }
+      store.freezeShields = clampFreezeShields(store.freezeShields);
+      store.frozenDates = sanitizeFrozenDates(store.frozenDates);
+      store.lastFreezeNoticeDate =
+        typeof store.lastFreezeNoticeDate === "string" ? store.lastFreezeNoticeDate.trim() : "";
       global.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (_err) {}
   }
 
-  function getActiveStreakFromStore(store, todayKey) {
-    if (!store || !store.lastPlayedDate || !store.currentStreak) return 0;
+  function reconcileStreakFreeze(store, todayKeyOverride) {
+    const targetStore = store && typeof store === "object" ? store : createEmptyStore();
+    const todayKey = todayKeyOverride || getTodayDateKey();
     const yesterdayKey = getYesterdayDateKey(todayKey);
-    if (store.lastPlayedDate === todayKey || store.lastPlayedDate === yesterdayKey) {
+    const twoDaysAgoKey = shiftDateKey(todayKey, -2);
+
+    if (!Array.isArray(targetStore.frozenDates)) {
+      targetStore.frozenDates = [];
+    }
+    targetStore.freezeShields = clampFreezeShields(targetStore.freezeShields);
+
+    const playedToday = Boolean(targetStore.history && targetStore.history[todayKey]);
+    const playedYesterday = Boolean(targetStore.history && targetStore.history[yesterdayKey]);
+    const alreadyFrozenYesterday = hasFrozenDate(targetStore, yesterdayKey);
+
+    // إذا فات اللاعب يوماً واحداً فقط (آخر لعب كان قبل يومين) ولديه سلسلة نشطة ودرع متاح -> استهلاك درع تلقائياً
+    if (
+      !playedToday &&
+      !playedYesterday &&
+      !alreadyFrozenYesterday &&
+      targetStore.lastPlayedDate === twoDaysAgoKey &&
+      Number(targetStore.currentStreak) > 0 &&
+      targetStore.freezeShields > 0
+    ) {
+      targetStore.freezeShields = clampFreezeShields(targetStore.freezeShields - 1);
+      targetStore.frozenDates = sanitizeFrozenDates([...targetStore.frozenDates, yesterdayKey]);
+      saveStore(targetStore);
+      return {
+        store: targetStore,
+        usedFreezeYesterday: true,
+        consumedNow: true,
+        showNotice: targetStore.lastFreezeNoticeDate !== yesterdayKey,
+        frozenDate: yesterdayKey
+      };
+    }
+
+    if (!playedToday && alreadyFrozenYesterday && Number(targetStore.currentStreak) > 0) {
+      return {
+        store: targetStore,
+        usedFreezeYesterday: true,
+        consumedNow: false,
+        showNotice: targetStore.lastFreezeNoticeDate !== yesterdayKey,
+        frozenDate: yesterdayKey
+      };
+    }
+
+    return {
+      store: targetStore,
+      usedFreezeYesterday: false,
+      consumedNow: false,
+      showNotice: false,
+      frozenDate: ""
+    };
+  }
+
+  function markFreezeNoticeSeen(frozenDateKey) {
+    if (!frozenDateKey) return;
+    const store = loadStore();
+    if (store.lastFreezeNoticeDate === frozenDateKey) return;
+    store.lastFreezeNoticeDate = frozenDateKey;
+    saveStore(store);
+  }
+
+  function getActiveStreakFromStore(store, todayKey) {
+    if (!store || !store.currentStreak) return 0;
+    const yesterdayKey = getYesterdayDateKey(todayKey);
+    if (
+      store.lastPlayedDate === todayKey ||
+      store.lastPlayedDate === yesterdayKey ||
+      hasFrozenDate(store, yesterdayKey)
+    ) {
       return Math.max(0, Number(store.currentStreak) || 0);
     }
     return 0;
   }
 
+  function computeDaysToNextFreeze(activeStreak) {
+    const s = Math.max(0, Math.floor(Number(activeStreak) || 0));
+    const rem = s % STREAK_FREEZE_INTERVAL;
+    return rem === 0 ? STREAK_FREEZE_INTERVAL : STREAK_FREEZE_INTERVAL - rem;
+  }
+
   function recordDailyCompletion(dateKey, results, elapsedSec) {
     const store = loadStore();
     const todayKey = dateKey || getTodayDateKey();
+    const freezeCheck = reconcileStreakFreeze(store, todayKey);
     const yesterdayKey = getYesterdayDateKey(todayKey);
     const cleanResults = Array.isArray(results)
       ? results.slice(0, TOTAL_QUESTIONS).map(Boolean)
@@ -217,9 +375,11 @@
     }
     const score = cleanResults.filter(Boolean).length;
     const alreadyPlayedToday = Boolean(store.history && store.history[todayKey]);
+    let justEarnedFreeze = false;
 
     if (!alreadyPlayedToday) {
-      if (store.lastPlayedDate === yesterdayKey) {
+      const yesterdayProtected = hasFrozenDate(store, yesterdayKey);
+      if (store.lastPlayedDate === yesterdayKey || yesterdayProtected) {
         store.currentStreak = (Number(store.currentStreak) || 0) + 1;
       } else if (store.lastPlayedDate === todayKey) {
         store.currentStreak = Math.max(1, Number(store.currentStreak) || 1);
@@ -229,6 +389,16 @@
       store.bestStreak = Math.max(Number(store.bestStreak) || 0, store.currentStreak);
       store.totalPlayed = (Number(store.totalPlayed) || 0) + 1;
       store.lastPlayedDate = todayKey;
+
+      if (
+        store.currentStreak > 0 &&
+        store.currentStreak % STREAK_FREEZE_INTERVAL === 0 &&
+        store.freezeShields < MAX_FREEZE_SHIELDS
+      ) {
+        store.freezeShields = clampFreezeShields(store.freezeShields + 1);
+        justEarnedFreeze = true;
+      }
+
       store.history[todayKey] = {
         score,
         total: TOTAL_QUESTIONS,
@@ -241,15 +411,19 @@
 
     return {
       store,
-      record: store.history[todayKey]
+      record: store.history[todayKey],
+      justEarnedFreeze,
+      usedFreezeYesterday: Boolean(freezeCheck.usedFreezeYesterday)
     };
   }
 
-  function getStats() {
-    const todayKey = getTodayDateKey();
+  function getStats(todayKeyOverride) {
+    const todayKey = todayKeyOverride || getTodayDateKey();
     const store = loadStore();
+    const freezeCheck = reconcileStreakFreeze(store, todayKey);
     const todayRecord = store.history && store.history[todayKey] ? store.history[todayKey] : null;
     const activeStreak = getActiveStreakFromStore(store, todayKey);
+    const daysToNextFreeze = computeDaysToNextFreeze(activeStreak);
     return {
       dateKey: todayKey,
       edition: getEditionNumber(todayKey),
@@ -267,7 +441,16 @@
       currentStreak: activeStreak,
       storedStreak: store.currentStreak,
       bestStreak: store.bestStreak,
-      totalPlayed: store.totalPlayed
+      totalPlayed: store.totalPlayed,
+      freezeShields: clampFreezeShields(store.freezeShields),
+      maxFreezeShields: MAX_FREEZE_SHIELDS,
+      frozenDates: sanitizeFrozenDates(store.frozenDates),
+      lastFreezeNoticeDate: store.lastFreezeNoticeDate || "",
+      usedFreezeYesterday: Boolean(freezeCheck.usedFreezeYesterday),
+      showFreezeNotice: Boolean(freezeCheck.showNotice),
+      frozenYesterdayDate: freezeCheck.frozenDate || "",
+      daysToNextFreeze,
+      history: store.history || {}
     };
   }
 
@@ -1216,6 +1399,8 @@
     const statusEl = document.getElementById("hub-daily-status-text");
     const streakBadge = document.getElementById("hub-daily-streak-badge");
     const streakText = document.getElementById("hub-daily-streak-text");
+    const freezeBadge = document.getElementById("hub-daily-freeze-badge");
+    const freezeText = document.getElementById("hub-daily-freeze-text");
     const scorePill = document.getElementById("hub-daily-score-pill");
     const ctaBtn = document.getElementById("btn-open-daily-challenge");
     const ctaIcon = document.getElementById("hub-daily-cta-icon");
@@ -1242,7 +1427,9 @@
       }
     } else {
       if (statusEl) {
-        statusEl.textContent = `إصدار #${stats.edition} • نفس الأسئلة لجميع اللاعبين اليوم`;
+        statusEl.textContent = stats.usedFreezeYesterday
+          ? "درع التجميد أنقذ سلسلتك أمس! العب تحدي اليوم لتواصل السلسلة."
+          : `إصدار #${stats.edition} • نفس الأسئلة لجميع اللاعبين اليوم`;
       }
       if (scorePill) {
         scorePill.hidden = true;
@@ -1266,6 +1453,359 @@
       } else {
         streakBadge.hidden = true;
         streakText.textContent = "";
+      }
+    }
+
+    if (freezeBadge && freezeText) {
+      if (stats.usedFreezeYesterday && !stats.playedToday) {
+        freezeBadge.hidden = false;
+        freezeBadge.classList.add("is-freeze-saved");
+        freezeText.textContent =
+          stats.freezeShields > 0
+            ? `أنقذ سلسلتك • ${stats.freezeShields} درع`
+            : "أنقذ سلسلتك أمس";
+      } else if (stats.freezeShields > 0) {
+        freezeBadge.hidden = false;
+        freezeBadge.classList.remove("is-freeze-saved");
+        freezeText.textContent =
+          stats.freezeShields === 1 ? "درع تجميد 1" : `دروع تجميد ${stats.freezeShields}`;
+      } else {
+        freezeBadge.hidden = true;
+        freezeBadge.classList.remove("is-freeze-saved");
+        freezeText.textContent = "";
+      }
+    }
+  }
+
+  /* =========================================================
+     7.5) تقويم الستريك الشهري التفاعلي + شريط درع التجميد (Phase I3)
+     ========================================================= */
+  function ensureCalendarViewMonth(todayKey) {
+    const { y, m } = parseDateKey(todayKey || getTodayDateKey());
+    if (!session.calendarYear || session.calendarMonth < 0 || session.calendarMonth > 11) {
+      session.calendarYear = y;
+      session.calendarMonth = m - 1;
+    }
+  }
+
+  function getMonthOffsetFromCurrent(year, monthIndex, todayKey) {
+    const { y, m } = parseDateKey(todayKey || getTodayDateKey());
+    return (y - year) * 12 + (m - 1 - monthIndex);
+  }
+
+  function shiftViewedCalendarMonth(delta) {
+    const todayKey = getTodayDateKey();
+    ensureCalendarViewMonth(todayKey);
+    const candidate = new Date(session.calendarYear, session.calendarMonth + delta, 1);
+    const nextY = candidate.getFullYear();
+    const nextM = candidate.getMonth();
+    const offset = getMonthOffsetFromCurrent(nextY, nextM, todayKey);
+    if (offset < 0 || offset > MAX_CALENDAR_MONTHS_BACK) return false;
+    session.calendarYear = nextY;
+    session.calendarMonth = nextM;
+    return true;
+  }
+
+  function formatDaysToFreezeText(days, shields) {
+    if (shields >= MAX_FREEZE_SHIELDS) {
+      return `مخزون الدروع ممتلئ (${MAX_FREEZE_SHIELDS}/${MAX_FREEZE_SHIELDS})`;
+    }
+    if (days <= 1) {
+      return "متبقي يوم واحد متتالي للدرع المجاني القادم";
+    }
+    if (days === 2) {
+      return "متبقي يومان متتاليان للدرع المجاني القادم";
+    }
+    return `متبقي ${days} أيام متتالية للدرع المجاني القادم`;
+  }
+
+  function renderCalendarDetailHtml(dateKey, stats) {
+    if (!dateKey) {
+      return `<div class="dc-cal-detail-empty">${getIcon("info", "dc-meta-svg")}<span>اضغط على أي يوم مكتمل أو محمي بدرع لعرض التفاصيل</span></div>`;
+    }
+    const rec = stats.history && stats.history[dateKey] ? stats.history[dateKey] : null;
+    const isFrozen = Array.isArray(stats.frozenDates) && stats.frozenDates.includes(dateKey);
+    const label = formatArabicDateLabel(dateKey);
+
+    if (rec) {
+      const sc = Number(rec.score) || 0;
+      const tot = Number(rec.total) || TOTAL_QUESTIONS;
+      const isPerf = sc >= tot;
+      const elapsed = Number(rec.elapsedSec) || 0;
+      const elapsedHtml = elapsed > 0
+        ? `<span class="dc-cal-detail-pill">${getIcon("clock", "dc-meta-svg")}<span>${elapsed} ث</span></span>`
+        : "";
+      return `
+        <div class="dc-cal-detail-card ${isPerf ? "is-perfect" : "is-completed"}">
+          <div class="dc-cal-detail-lead">
+            <span class="dc-cal-detail-ico" aria-hidden="true">${getIcon(isPerf ? "trophy" : "check-circle", "dc-meta-svg")}</span>
+            <strong class="dc-cal-detail-date">${escapeHtml(label)}</strong>
+          </div>
+          <div class="dc-cal-detail-meta">
+            <span class="dc-cal-detail-pill is-score" dir="ltr">${sc}/${tot}</span>
+            ${elapsedHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    if (isFrozen) {
+      return `
+        <div class="dc-cal-detail-card is-frozen">
+          <div class="dc-cal-detail-lead">
+            <span class="dc-cal-detail-ico" aria-hidden="true">${getIcon("shield", "dc-meta-svg")}</span>
+            <strong class="dc-cal-detail-date">${escapeHtml(label)}</strong>
+          </div>
+          <div class="dc-cal-detail-meta">
+            <span class="dc-cal-detail-pill is-frozen-pill">${getIcon("snowflake", "dc-meta-svg")}<span>محمي بدرع التجميد</span></span>
+          </div>
+        </div>
+      `;
+    }
+
+    return `<div class="dc-cal-detail-empty">${getIcon("info", "dc-meta-svg")}<span>اضغط على أي يوم مكتمل أو محمي بدرع لعرض التفاصيل</span></div>`;
+  }
+
+  function renderStreakCalendarSectionHtml(statsOverride) {
+    const stats = statsOverride || getStats();
+    const todayKey = stats.dateKey || getTodayDateKey();
+    ensureCalendarViewMonth(todayKey);
+
+    const viewY = session.calendarYear;
+    const viewM = session.calendarMonth; // 0..11
+    const monthOffset = getMonthOffsetFromCurrent(viewY, viewM, todayKey);
+    const canGoPrev = monthOffset < MAX_CALENDAR_MONTHS_BACK;
+    const canGoNext = monthOffset > 0;
+    const monthTitle = `${ARABIC_MONTH_NAMES[viewM] || ""} ${viewY}`;
+
+    const shields = clampFreezeShields(stats.freezeShields);
+    const daysToNext = Number(stats.daysToNextFreeze) || STREAK_FREEZE_INTERVAL;
+    const progressPct =
+      shields >= MAX_FREEZE_SHIELDS
+        ? 100
+        : Math.max(0, Math.min(100, Math.round(((STREAK_FREEZE_INTERVAL - daysToNext) / STREAK_FREEZE_INTERVAL) * 100)));
+
+    const shieldPipsHtml = [];
+    for (let i = 0; i < MAX_FREEZE_SHIELDS; i++) {
+      const isFilled = i < shields;
+      shieldPipsHtml.push(
+        `<span class="dc-freeze-pip ${isFilled ? "is-filled" : "is-empty"}" aria-hidden="true">${getIcon("shield", "dc-freeze-pip-svg")}</span>`
+      );
+    }
+
+    // بناء شبكة التقويم الشهرية (السبت = العمود الأول في RTL)
+    const firstDayOfMonth = new Date(viewY, viewM, 1);
+    const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+    const startOffset = (firstDayOfMonth.getDay() + 1) % 7; // 0=سبت .. 6=جمعة
+    const frozenSet = new Set(Array.isArray(stats.frozenDates) ? stats.frozenDates : []);
+    const historyMap = stats.history || {};
+
+    // تحديد افتراضي لليوم المختار إذا لم يُختر يوم بعد
+    let selectedKey = session.calendarSelectedDate;
+    if (selectedKey && !historyMap[selectedKey] && !frozenSet.has(selectedKey)) {
+      selectedKey = "";
+    }
+    if (!selectedKey) {
+      if (historyMap[todayKey] || frozenSet.has(todayKey)) {
+        selectedKey = todayKey;
+      } else if (stats.frozenYesterdayDate && frozenSet.has(stats.frozenYesterdayDate)) {
+        selectedKey = stats.frozenYesterdayDate;
+      }
+    }
+
+    const cellsHtml = [];
+    for (let lead = 0; lead < startOffset; lead++) {
+      cellsHtml.push(`<span class="dc-cal-day is-outside" aria-hidden="true"></span>`);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const cellKey = `${viewY}-${pad2(viewM + 1)}-${pad2(day)}`;
+      const rec = historyMap[cellKey] || null;
+      const isFrozen = !rec && frozenSet.has(cellKey);
+      const isToday = cellKey === todayKey;
+      const isFuture = cellKey > todayKey;
+      const isSelected = Boolean(selectedKey && selectedKey === cellKey);
+
+      const classes = ["dc-cal-day"];
+      let stateLabel = "";
+      let badgeHtml = "";
+
+      if (rec) {
+        const sc = Number(rec.score) || 0;
+        const tot = Number(rec.total) || TOTAL_QUESTIONS;
+        if (sc >= tot) {
+          classes.push("is-perfect");
+          stateLabel = `مكتمل مثالي ${sc}/${tot}`;
+        } else {
+          classes.push("is-completed");
+          stateLabel = `مكتمل ${sc}/${tot}`;
+        }
+        badgeHtml = `<span class="dc-cal-day-dot" aria-hidden="true"></span>`;
+      } else if (isFrozen) {
+        classes.push("is-frozen");
+        stateLabel = "محمي بدرع التجميد";
+        badgeHtml = `<span class="dc-cal-day-shield" aria-hidden="true">${getIcon("shield", "dc-cal-mini-shield-svg")}</span>`;
+      } else if (isFuture) {
+        classes.push("is-future");
+        stateLabel = "قادم";
+      } else if (!isToday) {
+        classes.push("is-missed");
+        stateLabel = "فائت";
+      }
+
+      if (isToday) classes.push("is-today");
+      if (isSelected) classes.push("is-selected");
+
+      const isInteractive = Boolean(rec || isFrozen);
+      if (isInteractive) {
+        cellsHtml.push(`
+          <button
+            type="button"
+            class="${classes.join(" ")}"
+            data-dc-cal-day="${cellKey}"
+            aria-pressed="${String(isSelected)}"
+            aria-label="${escapeHtml(formatArabicDateLabel(cellKey))} — ${escapeHtml(stateLabel)}"
+          >
+            <span class="dc-cal-day-num" dir="ltr">${day}</span>
+            ${badgeHtml}
+          </button>
+        `);
+      } else {
+        cellsHtml.push(`
+          <span class="${classes.join(" ")}" aria-label="${escapeHtml(formatArabicDateLabel(cellKey))}${stateLabel ? ` — ${escapeHtml(stateLabel)}` : ""}">
+            <span class="dc-cal-day-num" dir="ltr">${day}</span>
+          </span>
+        `);
+      }
+    }
+
+    const trailing = (7 - ((startOffset + daysInMonth) % 7)) % 7;
+    for (let t = 0; t < trailing; t++) {
+      cellsHtml.push(`<span class="dc-cal-day is-outside" aria-hidden="true"></span>`);
+    }
+
+    const weekdaysHtml = ARABIC_WEEKDAY_LABELS.map(
+      (w) => `<span class="dc-cal-weekday">${w}</span>`
+    ).join("");
+
+    return `
+      <section class="dc-streak-calendar-section" aria-label="تقويم السلسلة ودرع التجميد">
+        <div class="dc-freeze-strip">
+          <div class="dc-freeze-strip-top">
+            <div class="dc-freeze-strip-title">
+              <span class="dc-freeze-strip-ico" aria-hidden="true">${getIcon("shield", "dc-freeze-ico-svg")}</span>
+              <span>درع التجميد</span>
+              <strong class="dc-freeze-count-pill" dir="ltr">${shields} / ${MAX_FREEZE_SHIELDS}</strong>
+            </div>
+            <div class="dc-freeze-pips" aria-label="${shields} من ${MAX_FREEZE_SHIELDS} دروع متاحة">
+              ${shieldPipsHtml.join("")}
+            </div>
+          </div>
+          <div class="dc-freeze-progress-wrap">
+            <span class="dc-freeze-progress-text">${escapeHtml(formatDaysToFreezeText(daysToNext, shields))}</span>
+            <div class="dc-freeze-progress-track" aria-hidden="true">
+              <div class="dc-freeze-progress-fill" style="width:${progressPct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dc-calendar-box">
+          <div class="dc-cal-nav-header">
+            <button
+              type="button"
+              class="dc-cal-nav-btn"
+              data-dc-cal-nav="prev"
+              aria-label="الشهر السابق"
+              ${canGoPrev ? "" : "disabled"}
+            >
+              ${getIcon("chevron-right", "dc-cal-nav-svg")}
+            </button>
+            <strong class="dc-cal-month-title">${escapeHtml(monthTitle)}</strong>
+            <button
+              type="button"
+              class="dc-cal-nav-btn"
+              data-dc-cal-nav="next"
+              aria-label="الشهر التالي"
+              ${canGoNext ? "" : "disabled"}
+            >
+              ${getIcon("chevron-left", "dc-cal-nav-svg")}
+            </button>
+          </div>
+
+          <div class="dc-cal-weekdays" aria-hidden="true">
+            ${weekdaysHtml}
+          </div>
+
+          <div class="dc-cal-grid" role="grid" aria-label="تقويم ${escapeHtml(monthTitle)}">
+            ${cellsHtml.join("")}
+          </div>
+
+          <div class="dc-cal-legend" aria-hidden="true">
+            <span class="dc-cal-legend-item"><i class="dc-cal-swatch is-perfect"></i><span>مثالي 5/5</span></span>
+            <span class="dc-cal-legend-item"><i class="dc-cal-swatch is-completed"></i><span>مكتمل</span></span>
+            <span class="dc-cal-legend-item"><i class="dc-cal-swatch is-frozen"></i><span>درع تجميد</span></span>
+            <span class="dc-cal-legend-item"><i class="dc-cal-swatch is-today"></i><span>اليوم</span></span>
+          </div>
+
+          <div class="dc-cal-detail" aria-live="polite">
+            ${renderCalendarDetailHtml(selectedKey, stats)}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function syncCalendarDrawerUI() {
+    const modalEl = getModalEl();
+    if (!modalEl) return;
+    const drawerEl = modalEl.querySelector("#dc-calendar-drawer");
+    const toggleBtn = modalEl.querySelector("#btn-dc-calendar-toggle");
+    if (!drawerEl || !toggleBtn) return;
+
+    if (session.calendarDrawerOpen) {
+      drawerEl.hidden = false;
+      drawerEl.innerHTML = renderStreakCalendarSectionHtml(getStats());
+      toggleBtn.classList.add("is-active");
+      toggleBtn.setAttribute("aria-expanded", "true");
+    } else {
+      drawerEl.hidden = true;
+      drawerEl.innerHTML = "";
+      toggleBtn.classList.remove("is-active");
+      toggleBtn.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function setCalendarHeaderToggleVisible(visible) {
+    const modalEl = getModalEl();
+    if (!modalEl) return;
+    const toggleBtn = modalEl.querySelector("#btn-dc-calendar-toggle");
+    const drawerEl = modalEl.querySelector("#dc-calendar-drawer");
+    if (toggleBtn) {
+      toggleBtn.hidden = !visible;
+      if (!visible) {
+        session.calendarDrawerOpen = false;
+        toggleBtn.classList.remove("is-active");
+        toggleBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+    if (!visible && drawerEl) {
+      drawerEl.hidden = true;
+      drawerEl.innerHTML = "";
+    }
+  }
+
+  function rerenderActiveCalendarView() {
+    const modalEl = getModalEl();
+    if (!modalEl) return;
+    const stats = getStats();
+    const inlineHost = modalEl.querySelector("#dc-result-calendar-host");
+    if (inlineHost) {
+      inlineHost.innerHTML = renderStreakCalendarSectionHtml(stats);
+    }
+    if (session.calendarDrawerOpen) {
+      const drawerEl = modalEl.querySelector("#dc-calendar-drawer");
+      if (drawerEl) {
+        drawerEl.innerHTML = renderStreakCalendarSectionHtml(stats);
       }
     }
   }
@@ -1373,6 +1913,7 @@
     }
     if (progressEl) progressEl.hidden = true;
     if (timerRowEl) timerRowEl.hidden = true;
+    setCalendarHeaderToggleVisible(false);
     if (bodyEl) {
       const loadingTitle = isDuel
         ? `جاري تجهيز مواجهة «${escapeHtml(session.activeDuel.n)}»...`
@@ -1444,6 +1985,12 @@
     if (progressEl) progressEl.hidden = false;
     if (stepsEl) stepsEl.innerHTML = renderProgressDotsHtml();
     if (timerWrapEl) timerWrapEl.hidden = false;
+    setCalendarHeaderToggleVisible(true);
+
+    const freezeSavedBannerHtml =
+      !session.activeDuel && session.usedFreezeYesterdayNotice && session.currentIndex === 0
+        ? `<div class="dc-freeze-saved-banner" role="status" aria-live="polite">${getIcon("shield", "dc-freeze-banner-svg")}<span>درع التجميد أنقذ سلسلتك أمس! العب تحدي اليوم لتواصل السلسلة.</span></div>`
+        : "";
 
     const pointsTierClass =
       q.points >= 600 ? "tier-600" : q.points >= 400 ? "tier-400" : "tier-200";
@@ -1472,6 +2019,7 @@
     if (bodyEl) {
       bodyEl.innerHTML = `
         <div class="dc-question-stage">
+          ${freezeSavedBannerHtml}
           ${ghostBarHtml}
           <div class="dc-question-meta">
             <span class="dc-cat-pill">
@@ -1611,7 +2159,9 @@
       return;
     }
 
-    recordDailyCompletion(session.dateKey || getTodayDateKey(), session.results, elapsedSec);
+    const completionRes = recordDailyCompletion(session.dateKey || getTodayDateKey(), session.results, elapsedSec);
+    session.justEarnedFreeze = Boolean(completionRes && completionRes.justEarnedFreeze);
+    session.usedFreezeYesterdayNotice = false;
     triggerAudio("complete");
     triggerHaptics("special");
     refreshHubBanner();
@@ -1670,6 +2220,7 @@
     if (editionEl) editionEl.textContent = `حسم المواجهة • تحدي #${getEditionNumber(duel.d)}`;
     if (progressEl) progressEl.hidden = true;
     if (timerWrapEl) timerWrapEl.hidden = true;
+    setCalendarHeaderToggleVisible(false);
 
     const myRawName = getCurrentPlayerDuelName();
     const myLabel = myRawName !== DUEL_DEFAULT_NAME ? `أنت (${myRawName})` : "أنت";
@@ -1774,6 +2325,12 @@
     if (editionEl) editionEl.textContent = `التحدي اليومي #${stats.edition}`;
     if (progressEl) progressEl.hidden = true;
     if (timerWrapEl) timerWrapEl.hidden = true;
+    setCalendarHeaderToggleVisible(false);
+    ensureCalendarViewMonth(stats.dateKey);
+
+    const freezeEarnedBannerHtml = session.justEarnedFreeze
+      ? `<div class="dc-freeze-earned-banner" role="status" aria-live="polite">${getIcon("shield-check", "dc-freeze-banner-svg")}<span>مبروك! ربحت درع تجميد مجاني لوصولك إلى سلسلة ${formatStreakLabel(streak)}.</span></div>`
+      : "";
 
     const tilesHtml = (Array.isArray(record.results) ? record.results : [])
       .slice(0, total)
@@ -1796,6 +2353,7 @@
     if (bodyEl) {
       bodyEl.innerHTML = `
         <div class="dc-result-stage">
+          ${freezeEarnedBannerHtml}
           <div class="dc-result-hero">
             <div class="dc-result-trophy" aria-hidden="true">${getIcon("trophy", "dc-trophy-svg")}</div>
             <div class="dc-result-score-line" dir="ltr">
@@ -1824,6 +2382,10 @@
                 <span>أفضل سلسلة</span>
               </div>
             </div>
+          </div>
+
+          <div id="dc-result-calendar-host" class="dc-result-calendar-host">
+            ${renderStreakCalendarSectionHtml(stats)}
           </div>
 
           <div class="dc-next-countdown-box" aria-live="off">
@@ -1872,6 +2434,34 @@
       const closeBtn = ev.target.closest("#btn-close-daily-challenge, #btn-dc-close-err, #btn-daily-duel-close");
       if (closeBtn) {
         close();
+        return;
+      }
+
+      if (ev.target.closest("#btn-dc-calendar-toggle")) {
+        triggerHaptics("tap");
+        session.calendarDrawerOpen = !session.calendarDrawerOpen;
+        syncCalendarDrawerUI();
+        return;
+      }
+
+      const calNavBtn = ev.target.closest(".dc-cal-nav-btn[data-dc-cal-nav]");
+      if (calNavBtn && !calNavBtn.disabled) {
+        const dir = calNavBtn.getAttribute("data-dc-cal-nav");
+        if (shiftViewedCalendarMonth(dir === "prev" ? -1 : 1)) {
+          triggerHaptics("tap");
+          rerenderActiveCalendarView();
+        }
+        return;
+      }
+
+      const calDayBtn = ev.target.closest(".dc-cal-day[data-dc-cal-day]");
+      if (calDayBtn) {
+        const pickedKey = calDayBtn.getAttribute("data-dc-cal-day") || "";
+        if (pickedKey) {
+          triggerHaptics("tap");
+          session.calendarSelectedDate = pickedKey;
+          rerenderActiveCalendarView();
+        }
         return;
       }
 
@@ -1965,11 +2555,17 @@
     clearNextDayCountdown();
 
     const todayKey = getTodayDateKey();
+    const { y: initY, m: initM } = parseDateKey(todayKey);
     session.activeDuel = null;
     session.duelElapsedSec = 0;
     session.dateKey = todayKey;
     session.edition = getEditionNumber(todayKey);
     session.isOpen = true;
+    session.justEarnedFreeze = false;
+    session.calendarDrawerOpen = false;
+    session.calendarYear = initY;
+    session.calendarMonth = initM - 1;
+    session.calendarSelectedDate = "";
 
     modalEl.hidden = false;
     modalEl.classList.add("open");
@@ -1982,7 +2578,11 @@
     triggerAudio("open");
     triggerHaptics("tap");
 
-    const stats = getStats();
+    const stats = getStats(todayKey);
+    session.usedFreezeYesterdayNotice = Boolean(stats.usedFreezeYesterday && !stats.playedToday);
+    if (stats.showFreezeNotice && stats.frozenYesterdayDate) {
+      markFreezeNoticeSeen(stats.frozenYesterdayDate);
+    }
     if (stats.playedToday && stats.todayRecord) {
       renderResultScreen();
       return;
@@ -2030,8 +2630,11 @@
     session.isLoading = false;
     session.activeDuel = null;
     session.duelElapsedSec = 0;
+    session.calendarDrawerOpen = false;
+    session.justEarnedFreeze = false;
     clearQuestionTimer();
     clearNextDayCountdown();
+    setCalendarHeaderToggleVisible(false);
 
     if (modalEl) {
       modalEl.classList.remove("open", "is-duel-mode");
@@ -2084,12 +2687,19 @@
   }
 
   const api = Object.freeze({
+    STORAGE_KEY,
+    MAX_FREEZE_SHIELDS,
+    STREAK_FREEZE_INTERVAL,
     init,
     open,
     openDuel,
     close,
     refreshHubBanner,
     getStats,
+    loadStore,
+    saveStore,
+    reconcileStreakFreeze,
+    recordDailyCompletion,
     getTodayDateKey,
     getEditionNumber,
     buildShareText,
@@ -2100,4 +2710,7 @@
   });
 
   global.TaaleelahDailyChallenge = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
 })(typeof window !== "undefined" ? window : globalThis);

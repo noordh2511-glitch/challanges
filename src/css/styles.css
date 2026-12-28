@@ -48594,3 +48594,701 @@ html[data-theme="majlis"] .voice-host-switch.active::before {
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   المرحلة I3: تقويم الستريك الشهري + درع التجميد (Monthly Streak Calendar + Freeze Shield)
+   - تصميم Editorial Dark Studio نظيف بدون إيموجيز + توافق الثيمات الثلاثة وRTL و0px overflow
+   ============================================================================ */
+.hub-daily-freeze-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+}
+
+.hub-daily-freeze-badge[hidden] {
+  display: none !important;
+}
+
+.hub-daily-freeze-badge.is-freeze-saved {
+  color: #e0f2fe;
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.62);
+}
+
+#daily-challenge-modal .dc-modal-header {
+  flex-shrink: 0;
+}
+
+.dc-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dc-calendar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--text-secondary, #CBD5E1);
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.1));
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.dc-calendar-toggle-btn[hidden] {
+  display: none !important;
+}
+
+.dc-calendar-toggle-btn .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.dc-calendar-toggle-btn:hover,
+.dc-calendar-toggle-btn.is-active {
+  color: var(--gold-light, #FDE68A);
+  background: rgba(245, 185, 66, 0.14);
+  border-color: rgba(245, 185, 66, 0.5);
+}
+
+.dc-calendar-drawer {
+  flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.dc-calendar-drawer[hidden] {
+  display: none !important;
+}
+
+.dc-freeze-saved-banner,
+.dc-freeze-earned-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.dc-freeze-saved-banner {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+
+.dc-freeze-earned-banner {
+  color: #fef3c7;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.52);
+}
+
+.dc-freeze-banner-svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.dc-result-calendar-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.dc-streak-calendar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* شريط درع التجميد */
+.dc-freeze-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+.dc-freeze-strip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dc-freeze-strip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.dc-freeze-strip-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.dc-freeze-ico-svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dc-freeze-count-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+}
+
+.dc-freeze-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dc-freeze-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(148, 163, 184, 0.45);
+}
+
+.dc-freeze-pip.is-filled {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.dc-freeze-pip-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dc-freeze-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dc-freeze-progress-text {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+  text-align: right;
+}
+
+.dc-freeze-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.dc-freeze-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+  transition: width 0.25s ease;
+}
+
+/* صندوق التقويم الشهري RTL */
+.dc-calendar-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-elevated, #1B2338);
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.dc-cal-nav-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dc-cal-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(11, 15, 26, 0.55);
+  color: var(--text-primary, #F8FAFC);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.dc-cal-nav-btn:hover:not(:disabled) {
+  border-color: rgba(245, 185, 66, 0.52);
+  background: rgba(245, 185, 66, 0.14);
+  color: var(--gold-light, #FDE68A);
+}
+
+.dc-cal-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.dc-cal-nav-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dc-cal-month-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--text-primary, #F8FAFC);
+  text-align: center;
+}
+
+.dc-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dc-cal-weekday {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--text-muted, #94A3B8);
+  padding-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.dc-cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #CBD5E1);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+button.dc-cal-day {
+  cursor: pointer;
+}
+
+.dc-cal-day.is-outside {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.dc-cal-day.is-missed,
+.dc-cal-day.is-future {
+  color: rgba(148, 163, 184, 0.48);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* 1) مكتمل مثالي 5/5 — تمييز ذهبي دافئ */
+.dc-cal-day.is-perfect {
+  color: #fef3c7;
+  background: rgba(245, 185, 66, 0.2);
+  border-color: rgba(245, 185, 66, 0.56);
+}
+
+.dc-cal-day.is-perfect .dc-cal-day-dot {
+  background: #f5b942;
+}
+
+/* 2) مكتمل 1-4/5 — تمييز أخضر زمردي هادئ */
+.dc-cal-day.is-completed {
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.46);
+}
+
+.dc-cal-day.is-completed .dc-cal-day-dot {
+  background: #10b981;
+}
+
+/* 3) محمي بدرع التجميد — أزرق جليدي هادئ مع أيقونة درع */
+.dc-cal-day.is-frozen {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.52);
+}
+
+/* 4) اليوم الحالي — إطار ذهبي واضح */
+.dc-cal-day.is-today {
+  border: 2px solid var(--gold, #F5B942);
+  color: #ffffff;
+}
+
+.dc-cal-day.is-selected {
+  box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.72);
+}
+
+.dc-cal-day-num {
+  line-height: 1.1;
+}
+
+.dc-cal-day-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.dc-cal-day-shield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #7dd3fc;
+}
+
+.dc-cal-mini-shield-svg {
+  width: 11px;
+  height: 11px;
+}
+
+.dc-cal-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 2px;
+}
+
+.dc-cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--text-muted, #94A3B8);
+}
+
+.dc-cal-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.dc-cal-swatch.is-perfect {
+  background: rgba(245, 185, 66, 0.85);
+}
+
+.dc-cal-swatch.is-completed {
+  background: rgba(16, 185, 129, 0.82);
+}
+
+.dc-cal-swatch.is-frozen {
+  background: rgba(56, 189, 248, 0.85);
+}
+
+.dc-cal-swatch.is-today {
+  background: transparent;
+  border: 2px solid var(--gold, #F5B942);
+}
+
+/* شريط تفاصيل اليوم المحدّد */
+.dc-cal-detail {
+  min-height: 44px;
+}
+
+.dc-cal-detail-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(11, 15, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--text-muted, #94A3B8);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dc-cal-detail-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(11, 15, 26, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dc-cal-detail-card.is-perfect {
+  border-color: rgba(245, 185, 66, 0.45);
+}
+
+.dc-cal-detail-card.is-completed {
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.dc-cal-detail-card.is-frozen {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.dc-cal-detail-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dc-cal-detail-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold, #F5B942);
+}
+
+.dc-cal-detail-card.is-completed .dc-cal-detail-ico {
+  color: #34d399;
+}
+
+.dc-cal-detail-card.is-frozen .dc-cal-detail-ico {
+  color: #7dd3fc;
+}
+
+.dc-cal-detail-date {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+}
+
+.dc-cal-detail-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dc-cal-detail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-secondary, #CBD5E1);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dc-cal-detail-pill.is-score {
+  color: #fef3c7;
+  background: rgba(245, 185, 66, 0.16);
+  border-color: rgba(245, 185, 66, 0.36);
+}
+
+.dc-cal-detail-card.is-completed .dc-cal-detail-pill.is-score {
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.dc-cal-detail-pill.is-frozen-pill {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.dc-calendar-toggle-btn:focus-visible,
+.dc-cal-nav-btn:focus-visible,
+button.dc-cal-day:focus-visible {
+  outline: 2px solid var(--gold, #F5B942);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .dc-cal-toggle-label {
+    display: none;
+  }
+  .dc-calendar-box {
+    padding: 10px 8px;
+  }
+  .dc-cal-weekday {
+    font-size: 0.65rem;
+  }
+  .dc-cal-day {
+    font-size: 0.76rem;
+    min-height: 44px;
+  }
+}
+
+/* توافق ثيم «بيكسل أركيد» (retro) */
+html[data-theme="retro"] .hub-daily-freeze-badge,
+html[data-theme="retro"] .dc-calendar-toggle-btn,
+html[data-theme="retro"] .dc-freeze-saved-banner,
+html[data-theme="retro"] .dc-freeze-earned-banner,
+html[data-theme="retro"] .dc-freeze-strip,
+html[data-theme="retro"] .dc-freeze-strip-ico,
+html[data-theme="retro"] .dc-freeze-count-pill,
+html[data-theme="retro"] .dc-freeze-pip,
+html[data-theme="retro"] .dc-freeze-progress-track,
+html[data-theme="retro"] .dc-freeze-progress-fill,
+html[data-theme="retro"] .dc-calendar-box,
+html[data-theme="retro"] .dc-cal-nav-btn,
+html[data-theme="retro"] .dc-cal-day,
+html[data-theme="retro"] .dc-cal-swatch,
+html[data-theme="retro"] .dc-cal-detail-empty,
+html[data-theme="retro"] .dc-cal-detail-card,
+html[data-theme="retro"] .dc-cal-detail-pill {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .dc-freeze-strip,
+html[data-theme="retro"] .dc-calendar-box,
+html[data-theme="retro"] .dc-calendar-toggle-btn,
+html[data-theme="retro"] .dc-cal-nav-btn {
+  background: var(--bg-surface-elevated, #271E4D);
+  border: 2px solid var(--border-subtle, #3B3069);
+}
+
+html[data-theme="retro"] .dc-cal-day.is-today {
+  border: 2px solid #FFE600;
+}
+
+html[data-theme="retro"] .dc-cal-day.is-perfect {
+  background: rgba(255, 230, 0, 0.22);
+  border-color: #FFE600;
+  color: #FFE600;
+}
+
+html[data-theme="retro"] .dc-cal-day.is-completed {
+  background: rgba(0, 229, 163, 0.2);
+  border-color: #00E5A3;
+  color: #00E5A3;
+}
+
+html[data-theme="retro"] .dc-cal-day.is-frozen {
+  background: rgba(0, 245, 212, 0.16);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .dc-freeze-strip,
+html[data-theme="majlis"] .dc-calendar-box,
+html[data-theme="majlis"] .dc-calendar-toggle-btn,
+html[data-theme="majlis"] .dc-cal-nav-btn {
+  background: var(--bg-surface-elevated, #311F1A);
+  border-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .dc-cal-month-title {
+  font-family: var(--font-majlis-display, "Amiri", "Cairo", serif);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .dc-cal-day.is-today {
+  border-color: #D4A359;
+}
+
+html[data-theme="majlis"] .dc-cal-day.is-perfect {
+  background: rgba(212, 163, 89, 0.26);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .dc-cal-detail-empty,
+html[data-theme="majlis"] .dc-cal-detail-card {
+  background: #241612;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-calendar-toggle-btn,
+  .dc-cal-nav-btn,
+  .dc-cal-day,
+  .dc-freeze-progress-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
