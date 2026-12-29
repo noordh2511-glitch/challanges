@@ -18,6 +18,58 @@
   const LOCAL_BC_NAME = "taaleelah_local_tvrooms_bc_v1";
   const REACTION_COOLDOWN_MS = 1600; // حد زمني لمنع الإغراق (تفاعل كل 1.6 ثانية)
   const REACTION_MAX_AGE_MS = 14000;
+  const FINAL_WAGER_MIN_CAP = 600;
+  const FINAL_WAGER_DEFAULT_DURATION_SEC = 45;
+
+  function computeFinalWagerMax(score) {
+    const n = Number(score);
+    const safe = Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+    return Math.max(safe, FINAL_WAGER_MIN_CAP);
+  }
+
+  function computeFinalWagerRevealOrder(teamScoresBefore) {
+    const scoreA = Number(teamScoresBefore && teamScoresBefore.A) || 0;
+    const scoreB = Number(teamScoresBefore && teamScoresBefore.B) || 0;
+    return scoreA < scoreB ? ["A", "B"] : ["B", "A"];
+  }
+
+  function computeFinalWagerScoreAfter(scoreBefore, wagerAmount, verdict) {
+    const base = Math.max(0, Math.round(Number(scoreBefore) || 0));
+    const wager = Math.max(0, Math.round(Number(wagerAmount) || 0));
+    if (verdict === "correct") return base + wager;
+    if (verdict === "wrong") return Math.max(0, base - wager);
+    return base;
+  }
+
+  function sanitizeFinalWagerPublicPatch(currentPublic, patch) {
+    const safePatch = deepClone(patch || {});
+    const curStage = (currentPublic && currentPublic.stage) || "wager";
+    const nextStage = safePatch.stage || curStage;
+    // ضمان عدم تسريب الإجابة الصحيحة في partyGame/public قبل stage="reveal" أو "done"
+    if (nextStage !== "reveal" && nextStage !== "done") {
+      delete safePatch.answerText;
+    }
+    // في مرحلة الرهان لا نكشف نص السؤال على المسار العام
+    if (nextStage === "wager" && "questionText" in safePatch) {
+      safePatch.questionText = "";
+    }
+    return safePatch;
+  }
+
+  function resolveTeamFinalWagerActions(actionsMap) {
+    const out = { A: null, B: null };
+    if (!actionsMap || typeof actionsMap !== "object") return out;
+    const list = Object.keys(actionsMap)
+      .map((k) => actionsMap[k])
+      .filter((item) => item && typeof item === "object" && (item.team === "A" || item.team === "B"))
+      .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    list.forEach((item) => {
+      if (!out[item.team]) {
+        out[item.team] = item;
+      }
+    });
+    return out;
+  }
 
   const LIVE_REACTIONS = [
     { id: "fire", type: "emoji", content: "🔥", label: "حماس" },
@@ -1771,7 +1823,13 @@
       try {
         if (this._bc) this._bc.postMessage({ type: "DB_UPDATE", ts: Date.now() });
       } catch (_err) {}
-      this._notifyAll();
+      if (!this._notifyScheduled) {
+        this._notifyScheduled = true;
+        setTimeout(() => {
+          this._notifyScheduled = false;
+          this._notifyAll();
+        }, 0);
+      }
     }
 
     _getAtPath(root, path) {
@@ -1818,9 +1876,6 @@
     }
 
     _withWriteLock(fn) {
-      if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
-        return navigator.locks.request("taaleelah_local_tvrooms_db_lock", async () => fn());
-      }
       return Promise.resolve().then(fn);
     }
 
@@ -1870,8 +1925,10 @@
     onValue(path, cb) {
       if (!this._listeners.has(path)) this._listeners.set(path, new Set());
       this._listeners.get(path).add(cb);
-      const current = this._getAtPath(this._readRoot(), path);
       setTimeout(() => {
+        const set = this._listeners.get(path);
+        if (!set || !set.has(cb)) return;
+        const current = this._getAtPath(this._readRoot(), path);
         try {
           cb(current);
         } catch (_e) {}
@@ -2418,12 +2475,14 @@
           });
         }
         // إذا بدأت جولة partyGame جديدة ولم يصل سر اللاعب بعد (أو كان لجولة قديمة)، نجلبه فوراً بآلية أمان
-        const pubRound = snapshot.partyGame && snapshot.partyGame.public && snapshot.partyGame.public.roundId;
+        const pubObj = snapshot.partyGame && snapshot.partyGame.public;
+        const pubRound = pubObj && pubObj.roundId;
         if (
           this._role === "player" &&
           this._playerRole !== "audience" &&
           playerId &&
           pubRound &&
+          pubObj.gameType !== "final_wager" &&
           (!this._myPartySecret || this._myPartySecret.roundId !== pubRound)
         ) {
           this.refreshMyPartySecret(pubRound).catch(() => {});
@@ -4653,12 +4712,16 @@
       const key = teamKey === "B" ? "B" : "A";
       const curScores = (this._lastRoomData.state && this._lastRoomData.state.teamScores) || { A: 0, B: 0 };
       const nextVal = Math.max(0, (Number(curScores[key]) || 0) + (Number(delta) || 0));
+      const nextScores = {
+        A: key === "A" ? nextVal : Number(curScores.A) || 0,
+        B: key === "B" ? nextVal : Number(curScores.B) || 0
+      };
       const now = this.getServerNow();
+      if (this._lastRoomData.state) {
+        this._lastRoomData.state.teamScores = { ...nextScores };
+      }
       await this._updateStatePatch({
-        teamScores: {
-          A: key === "A" ? nextVal : Number(curScores.A) || 0,
-          B: key === "B" ? nextVal : Number(curScores.B) || 0
-        },
+        teamScores: nextScores,
         updatedAt: now
       });
       return true;
@@ -5280,6 +5343,498 @@
       return true;
     }
 
+    /* =========================================================
+       7) السؤال الحاسم السري المتزامن (TV Final Wager — Stage I6)
+       ========================================================= */
+    async pickFinalWagerQuestion({ categoryId = "random", excludeQuestionIds = [] } = {}) {
+      const cleanTarget = String(categoryId || "random").trim();
+      const existingRaw = _collectAllRawCategories();
+      const needBankFetch =
+        existingRaw.length === 0 ||
+        (cleanTarget &&
+          cleanTarget !== "random" &&
+          cleanTarget !== "all" &&
+          !existingRaw.some((c) => c && c.id === cleanTarget && Array.isArray(c.questions) && c.questions.length > 0));
+      if (needBankFetch) {
+        try {
+          await Promise.race([
+            ensureFullCategoryBankLoaded(),
+            new Promise((resolve) => setTimeout(resolve, 1800))
+          ]);
+        } catch (_e) {}
+      }
+
+      const excluded = new Set(Array.isArray(excludeQuestionIds) ? excludeQuestionIds : []);
+      if (this._lastRoomData && this._lastRoomData.state && this._lastRoomData.state.board && Array.isArray(this._lastRoomData.state.board.columns)) {
+        this._lastRoomData.state.board.columns.forEach((col) => {
+          (col.tiles || []).forEach((tile) => {
+            if (tile && tile.questionId) excluded.add(String(tile.questionId));
+          });
+        });
+      }
+
+      const rawCats = _collectAllRawCategories().filter((c) => {
+        if (!c || !c.id) return false;
+        const cid = String(c.id).toLowerCase();
+        if (cid.startsWith("mgk-") || c.group === "charades") return false;
+        return true;
+      });
+
+      let candidateCats = [];
+      if (cleanTarget && cleanTarget !== "random" && cleanTarget !== "all") {
+        const foundImmediate = rawCats.find((c) => c.id === cleanTarget && Array.isArray(c.questions) && c.questions.length > 0);
+        if (foundImmediate) {
+          candidateCats = [foundImmediate];
+        } else {
+          const loaded = await Promise.race([
+            loadFullCategoryQuestions(cleanTarget).catch(() => null),
+            new Promise((resolve) => setTimeout(() => resolve(null), 1800))
+          ]);
+          if (loaded) candidateCats = [loaded];
+          else {
+            const found = rawCats.find((c) => c.id === cleanTarget);
+            if (found) candidateCats = [found];
+          }
+        }
+      }
+      if (candidateCats.length === 0) {
+        candidateCats = rawCats.slice();
+      }
+
+      const isTextFinalCandidate = (q) => {
+        if (!q || typeof q !== "object") return false;
+        if (!isPlayableVisualQuestion(q)) return false;
+        const qTxt = String(q.question || "").trim();
+        const aTxt = String(q.answer || "").trim();
+        if (!qTxt || !aTxt) return false;
+        const vt = String(q.visualType || "normal").trim().toLowerCase();
+        if (vt && vt !== "normal") return false;
+        if (q.questionImage || q.image || q.imageUrl || q.audioUrl || q.videoUrl || q.videoId) return false;
+        if (Array.isArray(q.images) && q.images.length > 0) return false;
+        return true;
+      };
+
+      const tiers = [600, 400, 200];
+      const pickFromList = (list) => {
+        if (!list.length) return null;
+        return list[Math.floor(Math.random() * list.length)];
+      };
+
+      const trySearch = (strictTextOnly, honorExcluded) => {
+        for (let t = 0; t < tiers.length; t++) {
+          const pts = tiers[t];
+          const pool = [];
+          candidateCats.forEach((cat) => {
+            (cat.questions || []).forEach((q) => {
+              if (!q || !q.question || !q.answer) return;
+              if (Number(q.points) !== pts) return;
+              if (honorExcluded && q.id && excluded.has(String(q.id))) return;
+              if (strictTextOnly && !isTextFinalCandidate(q)) return;
+              if (!strictTextOnly && !isPlayableVisualQuestion(q)) return;
+              pool.push({ cat, q });
+            });
+          });
+          if (pool.length > 0) return pickFromList(pool);
+        }
+        const anyPool = [];
+        candidateCats.forEach((cat) => {
+          (cat.questions || []).forEach((q) => {
+            if (!q || !q.question || !q.answer) return;
+            if (honorExcluded && q.id && excluded.has(String(q.id))) return;
+            if (strictTextOnly && !isTextFinalCandidate(q)) return;
+            if (!strictTextOnly && !isPlayableVisualQuestion(q)) return;
+            anyPool.push({ cat, q });
+          });
+        });
+        return pickFromList(anyPool);
+      };
+
+      const chosen =
+        trySearch(true, true) ||
+        trySearch(true, false) ||
+        trySearch(false, true) ||
+        trySearch(false, false);
+
+      if (!chosen) {
+        return {
+          categoryId: "general-final",
+          categoryName: "السؤال الحاسم",
+          questionId: generateId("fwq"),
+          questionText: "ما هي أكبر دولة عربية من حيث المساحة؟",
+          answerText: "الجزائر",
+          hintText: "تقع في شمال أفريقيا",
+          explanationText: ""
+        };
+      }
+
+      return {
+        categoryId: String(chosen.cat.id || ""),
+        categoryName: String(chosen.cat.name || "السؤال الحاسم"),
+        questionId: String(chosen.q.id || generateId("fwq")),
+        questionText: String(chosen.q.question || "").trim(),
+        answerText: String(chosen.q.answer || "").trim(),
+        hintText: String(chosen.q.hint || "").trim(),
+        explanationText: String(chosen.q.explanation || "").trim()
+      };
+    }
+
+    async startFinalWagerRound(payload = {}) {
+      if (!this._roomCode || !this._isCurrentHost()) {
+        return { ok: false, reason: "not_host" };
+      }
+      const now = this.getServerNow();
+      const roundId = String(payload.roundId || generateId("fw"));
+      const curState = (this._lastRoomData && this._lastRoomData.state) || createInitialState(now);
+      const rawScores = payload.teamScoresBefore || curState.teamScores || { A: 0, B: 0 };
+      const teamScoresBefore = {
+        A: Math.max(0, Math.round(Number(rawScores.A) || 0)),
+        B: Math.max(0, Math.round(Number(rawScores.B) || 0))
+      };
+      const revealOrder = computeFinalWagerRevealOrder(teamScoresBefore);
+      const durationSec = Math.max(
+        10,
+        Math.min(180, Math.round(Number(payload.durationSec) || FINAL_WAGER_DEFAULT_DURATION_SEC))
+      );
+
+      // لا نكتب answerText ولا questionText في partyGame/public خلال stage="wager"
+      const publicState = {
+        gameType: "final_wager",
+        roundId,
+        stage: "wager",
+        categoryId: String(payload.categoryId || ""),
+        categoryName: String(payload.categoryName || "السؤال الحاسم").trim(),
+        questionId: String(payload.questionId || ""),
+        questionText: "",
+        durationSec,
+        endsAtServer: null,
+        teamScoresBefore,
+        lockedTeams: { A: false, B: false },
+        answeredTeams: { A: false, B: false },
+        revealStep: 0,
+        revealOrder,
+        revealedResults: {},
+        sfx: { type: "reveal", ts: now },
+        updatedAt: now
+      };
+
+      const hostPrivate = {
+        gameType: "final_wager",
+        roundId,
+        categoryId: publicState.categoryId,
+        categoryName: publicState.categoryName,
+        questionId: publicState.questionId,
+        questionText: String(payload.questionText || "").trim(),
+        answerText: String(payload.answerText || "").trim(),
+        hintText: String(payload.hintText || "").trim(),
+        explanationText: String(payload.explanationText || "").trim()
+      };
+
+      this._hostPartyPrivate = deepClone(hostPrivate);
+      this._hostPartyActions = {};
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          updates[`tvRooms/${this._roomCode}/meta/status`] = "playing";
+          updates[`tvRooms/${this._roomCode}/meta/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/state/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/buzzer`] = createEmptyBuzzer(null);
+          updates[`tvRooms/${this._roomCode}/partyGame/hostPrivate`] = hostPrivate;
+          updates[`tvRooms/${this._roomCode}/partyGame/secrets`] = null;
+          updates[`tvRooms/${this._roomCode}/partyGame/actions/${roundId}`] = null;
+          updates[`tvRooms/${this._roomCode}/partyGame/public`] = publicState;
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          await driver.transaction(`tvRooms/${this._roomCode}`, (room) => {
+            const next = room && typeof room === "object" ? room : {};
+            next.meta = { ...(next.meta || {}), status: "playing", updatedAt: now };
+            next.state = { ...(next.state || {}), updatedAt: now };
+            next.buzzer = createEmptyBuzzer(null);
+            next.partyGame = {
+              hostPrivate: deepClone(hostPrivate),
+              public: deepClone(publicState),
+              actions: {}
+            };
+            return next;
+          });
+        }
+      );
+
+      if (this._lastRoomData) {
+        this._lastRoomData.partyGame = { public: deepClone(publicState) };
+      }
+
+      return { ok: true, roundId, publicState, hostPrivate };
+    }
+
+    async updateFinalWagerPublic(patch = {}, { syncStateScores = null } = {}) {
+      if (!this._roomCode || !this._isCurrentHost() || !patch) return false;
+      const curPub =
+        (this._lastRoomData && this._lastRoomData.partyGame && this._lastRoomData.partyGame.public) || {};
+      const now = this.getServerNow();
+      const safePatch = sanitizeFinalWagerPublicPatch(curPub, patch);
+      safePatch.updatedAt = now;
+
+      if (this._lastRoomData && this._lastRoomData.partyGame && this._lastRoomData.partyGame.public) {
+        const nextPub = { ...this._lastRoomData.partyGame.public };
+        Object.keys(safePatch).forEach((k) => {
+          if (safePatch[k] === null || safePatch[k] === undefined) delete nextPub[k];
+          else nextPub[k] = deepClone(safePatch[k]);
+        });
+        this._lastRoomData.partyGame.public = nextPub;
+      }
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public`), safePatch);
+          if (syncStateScores && typeof syncStateScores === "object") {
+            await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/state`), {
+              teamScores: {
+                A: Math.max(0, Math.round(Number(syncStateScores.A) || 0)),
+                B: Math.max(0, Math.round(Number(syncStateScores.B) || 0))
+              },
+              updatedAt: now
+            });
+          }
+        },
+        async (driver) => {
+          await driver.transaction(`tvRooms/${this._roomCode}`, (room) => {
+            const next = room && typeof room === "object" ? room : {};
+            if (!next.partyGame || typeof next.partyGame !== "object") next.partyGame = {};
+            const basePub =
+              next.partyGame.public && typeof next.partyGame.public === "object" ? { ...next.partyGame.public } : {};
+            Object.keys(safePatch).forEach((k) => {
+              if (safePatch[k] === null || safePatch[k] === undefined) delete basePub[k];
+              else basePub[k] = deepClone(safePatch[k]);
+            });
+            next.partyGame.public = basePub;
+            if (syncStateScores && typeof syncStateScores === "object") {
+              next.state = {
+                ...(next.state || {}),
+                teamScores: {
+                  A: Math.max(0, Math.round(Number(syncStateScores.A) || 0)),
+                  B: Math.max(0, Math.round(Number(syncStateScores.B) || 0))
+                },
+                updatedAt: now
+              };
+            }
+            return next;
+          });
+        }
+      );
+      return true;
+    }
+
+    async clearFinalWagerRound({ endSession = false } = {}) {
+      if (!this._roomCode || !this._isCurrentHost()) return false;
+      const now = this.getServerNow();
+      const curState = (this._lastRoomData && this._lastRoomData.state) || {};
+      const hasUnderlyingGame = Boolean(curState && curState.activeGame);
+      const nextStatus = endSession ? "ended" : hasUnderlyingGame ? "playing" : "lobby";
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          const updates = {};
+          updates[`tvRooms/${this._roomCode}/meta/status`] = nextStatus;
+          updates[`tvRooms/${this._roomCode}/meta/updatedAt`] = now;
+          updates[`tvRooms/${this._roomCode}/partyGame`] = null;
+          updates[`tvRooms/${this._roomCode}/state/updatedAt`] = now;
+          if (endSession) {
+            updates[`tvRooms/${this._roomCode}/state/sfx`] = { type: "win", ts: now };
+          }
+          await sdk.dbMod.update(sdk.dbMod.ref(db), updates);
+        },
+        async (driver) => {
+          await driver.transaction(`tvRooms/${this._roomCode}`, (room) => {
+            const next = room && typeof room === "object" ? room : {};
+            next.meta = { ...(next.meta || {}), status: nextStatus, updatedAt: now };
+            delete next.partyGame;
+            next.state = { ...(next.state || {}), updatedAt: now };
+            if (endSession) next.state.sfx = { type: "win", ts: now };
+            return next;
+          });
+        }
+      );
+
+      this._hostPartyPrivate = null;
+      this._hostPartyActions = {};
+      if (this._lastRoomData) {
+        this._lastRoomData.partyGame = null;
+      }
+      return true;
+    }
+
+    async submitFinalWager({ roundId, team, amount } = {}) {
+      if (!this._roomCode || !this._playerId || this._playerRole === "audience" || !roundId) {
+        return { ok: false, reason: "forbidden" };
+      }
+      const players = (this._lastRoomData && this._lastRoomData.players) || {};
+      const myPlayer = players[this._playerId] || {};
+      const cleanTeam = team === "B" || (team !== "A" && myPlayer.team === "B") ? "B" : "A";
+      const pub =
+        (this._lastRoomData && this._lastRoomData.partyGame && this._lastRoomData.partyGame.public) || {};
+      const scoresBefore =
+        pub.teamScoresBefore ||
+        (this._lastRoomData && this._lastRoomData.state && this._lastRoomData.state.teamScores) || { A: 0, B: 0 };
+      const maxWager = computeFinalWagerMax(scoresBefore[cleanTeam]);
+      const rawAmount = Number(amount);
+      const cleanAmount = Math.max(0, Math.min(maxWager, Math.round(Number.isFinite(rawAmount) ? rawAmount : 0)));
+      const now = this.getServerNow();
+
+      const rec = {
+        playerId: this._playerId,
+        uid: this._uid || this._playerId,
+        ts: now,
+        team: cleanTeam,
+        amount: cleanAmount,
+        locked: true,
+        playerName: String(myPlayer.name || "").trim().slice(0, 28)
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/final_wager/${this._playerId}`),
+            rec
+          );
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public/actedPlayerIds/${this._playerId}`),
+            true
+          );
+        },
+        async (driver) => {
+          await driver.transaction(`tvRooms/${this._roomCode}/partyGame`, (pg) => {
+            const next = pg && typeof pg === "object" ? pg : {};
+            if (!next.actions || typeof next.actions !== "object") next.actions = {};
+            if (!next.actions[roundId] || typeof next.actions[roundId] !== "object") next.actions[roundId] = {};
+            if (!next.actions[roundId].final_wager || typeof next.actions[roundId].final_wager !== "object") {
+              next.actions[roundId].final_wager = {};
+            }
+            next.actions[roundId].final_wager[this._playerId] = deepClone(rec);
+            if (!next.public || typeof next.public !== "object") next.public = {};
+            if (!next.public.actedPlayerIds || typeof next.public.actedPlayerIds !== "object") {
+              next.public.actedPlayerIds = {};
+            }
+            next.public.actedPlayerIds[this._playerId] = true;
+            return next;
+          });
+        }
+      );
+
+      return { ok: true, wager: rec, maxWager };
+    }
+
+    async submitFinalAnswer({ roundId, team, text } = {}) {
+      if (!this._roomCode || !this._playerId || this._playerRole === "audience" || !roundId) {
+        return { ok: false, reason: "forbidden" };
+      }
+      const players = (this._lastRoomData && this._lastRoomData.players) || {};
+      const myPlayer = players[this._playerId] || {};
+      const cleanTeam = team === "B" || (team !== "A" && myPlayer.team === "B") ? "B" : "A";
+      const cleanText = String(text || "")
+        .replace(/[\u0000-\u001F\u007F]/g, " ")
+        .trim()
+        .slice(0, 160);
+      const now = this.getServerNow();
+
+      const rec = {
+        playerId: this._playerId,
+        uid: this._uid || this._playerId,
+        ts: now,
+        team: cleanTeam,
+        text: cleanText,
+        locked: true,
+        playerName: String(myPlayer.name || "").trim().slice(0, 28)
+      };
+
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/final_answer/${this._playerId}`),
+            rec
+          );
+          await sdk.dbMod.set(
+            sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/partyGame/public/votedPlayerIds/${this._playerId}`),
+            true
+          );
+        },
+        async (driver) => {
+          await driver.transaction(`tvRooms/${this._roomCode}/partyGame`, (pg) => {
+            const next = pg && typeof pg === "object" ? pg : {};
+            if (!next.actions || typeof next.actions !== "object") next.actions = {};
+            if (!next.actions[roundId] || typeof next.actions[roundId] !== "object") next.actions[roundId] = {};
+            if (!next.actions[roundId].final_answer || typeof next.actions[roundId].final_answer !== "object") {
+              next.actions[roundId].final_answer = {};
+            }
+            next.actions[roundId].final_answer[this._playerId] = deepClone(rec);
+            if (!next.public || typeof next.public !== "object") next.public = {};
+            if (!next.public.votedPlayerIds || typeof next.public.votedPlayerIds !== "object") {
+              next.public.votedPlayerIds = {};
+            }
+            next.public.votedPlayerIds[this._playerId] = true;
+            return next;
+          });
+        }
+      );
+
+      return { ok: true, answer: rec };
+    }
+
+    subscribeFinalWagerActions(roundId, phase, callback) {
+      if (!this._roomCode || !this._isCurrentHost() || !roundId || !phase || typeof callback !== "function") {
+        return () => {};
+      }
+      const path = `tvRooms/${this._roomCode}/partyGame/actions/${roundId}/${phase}`;
+      let active = true;
+      let innerUnsub = null;
+
+      const safeEmit = (val) => {
+        if (!active) return;
+        try {
+          callback(val && typeof val === "object" ? val : {});
+        } catch (_e) {}
+      };
+
+      if (this._transport === "local" || isForcedLocal()) {
+        innerUnsub = this._getLocalDriver().onValue(path, safeEmit);
+      } else if (this._sdk && this._db) {
+        innerUnsub = this._sdk.dbMod.onValue(
+          this._sdk.dbMod.ref(this._db, path),
+          (snap) => safeEmit(snap.val()),
+          (err) => {
+            try {
+              console.warn(`[TaaleelahTvRoomSync] finalWager actions (${phase}) listener failed:`, (err && err.message) || err);
+            } catch (_e) {}
+          }
+        );
+      } else {
+        this._ensureFirebase()
+          .then((conn) => {
+            if (!active) return;
+            if (conn.local) {
+              innerUnsub = conn.driver.onValue(path, safeEmit);
+            } else {
+              innerUnsub = conn.sdk.dbMod.onValue(
+                conn.sdk.dbMod.ref(conn.db, path),
+                (snap) => safeEmit(snap.val()),
+                () => {}
+              );
+            }
+          })
+          .catch(() => {});
+      }
+
+      return () => {
+        active = false;
+        if (typeof innerUnsub === "function") {
+          try {
+            innerUnsub();
+          } catch (_e) {}
+        }
+      };
+    }
+
     async _updateStatePatch(patch) {
       if (!this._roomCode) return;
       await this._withFallback(
@@ -5356,6 +5911,13 @@
   };
   engine.normalizeArabicText = normalizeArabicText;
   engine.buildQuestionDeck = buildQuestionDeck;
+  engine.FINAL_WAGER_MIN_CAP = FINAL_WAGER_MIN_CAP;
+  engine.FINAL_WAGER_DEFAULT_DURATION_SEC = FINAL_WAGER_DEFAULT_DURATION_SEC;
+  engine.computeFinalWagerMax = computeFinalWagerMax;
+  engine.computeFinalWagerRevealOrder = computeFinalWagerRevealOrder;
+  engine.computeFinalWagerScoreAfter = computeFinalWagerScoreAfter;
+  engine.sanitizeFinalWagerPublicPatch = sanitizeFinalWagerPublicPatch;
+  engine.resolveTeamFinalWagerActions = resolveTeamFinalWagerActions;
 
   window.TaaleelahTvRoomSync = engine;
 })();

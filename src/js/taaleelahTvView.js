@@ -711,6 +711,7 @@
       this._focusSyncHandler = null;
       this._lastSyncedBankVersion = 0;
       this._initialBankBootDone = false;
+      this._fwPrevState = null;
     }
 
     isMatchInProgress() {
@@ -1436,6 +1437,7 @@
         this._syncTimerLoop();
         this._syncTriviaVideoPlayer();
         this._syncTvVoiceHostForTrivia();
+        this._syncTvFinalWagerEffects(roomData, pgPub, Boolean(meta.tvMuted), playedPartySfxNow);
       }
 
       if (meta.status === "ended") {
@@ -1837,6 +1839,25 @@
         const room = this.tvRoom || {};
         const meta = room.meta || {};
         const pgPub = room.partyGame && room.partyGame.public;
+        if (meta.status === "playing" && pgPub && pgPub.gameType === "final_wager") {
+          if (pgPub.stage === "question" && pgPub.questionText) {
+            const cleanFwQ = String(pgPub.questionText || "").trim();
+            const fwKey = `tvRoom:fw:${pgPub.roundId || ""}:${cleanFwQ}`;
+            if (cleanFwQ && fwKey !== this._lastTvVoiceHostKey) {
+              this._lastTvVoiceHostKey = fwKey;
+              vh.stop();
+              vh.speakQuestion(cleanFwQ, {
+                category: pgPub.categoryName || "السؤال الحاسم",
+                points: 0,
+                hasMediaAudio: false,
+                force: false
+              });
+            }
+          } else {
+            this._stopTvVoiceHost(false);
+          }
+          return;
+        }
         if (meta.status !== "playing" || (pgPub && pgPub.gameType)) {
           this._stopTvVoiceHost(true);
           return;
@@ -2806,14 +2827,15 @@
       if (this.tvMode === "tvRoom" && this.tvRoom) {
         const pgPub = this.tvRoom.partyGame && this.tvRoom.partyGame.public;
         const roomSync = window.TaaleelahTvRoomSync;
+        const partyEndsAt = pgPub ? Number(pgPub.phaseEndsAtServer) || Number(pgPub.endsAtServer) || 0 : 0;
         if (
           this.tvRoom.meta &&
           this.tvRoom.meta.status === "playing" &&
           pgPub &&
           pgPub.gameType &&
-          Number(pgPub.phaseEndsAtServer) > 0
+          partyEndsAt > 0
         ) {
-          const totalDur = Math.max(1, Number(pgPub.phaseDurationSec) || 60);
+          const totalDur = Math.max(1, Number(pgPub.phaseDurationSec) || Number(pgPub.durationSec) || 60);
           const allowTick = pgPub.phase !== "night";
           this._tvRoomLastTickSec = null;
           const tickParty = () => {
@@ -2825,7 +2847,7 @@
               return;
             }
             const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
-            const remMs = Math.max(0, Number(pgPub.phaseEndsAtServer) - nowServer);
+            const remMs = Math.max(0, partyEndsAt - nowServer);
             const remSec = Math.ceil(remMs / 1000);
             const formatted = formatTimerClock(remSec);
             if (valEl) {
@@ -4687,6 +4709,9 @@
         if (pgPub && pgPub.gameType === "audience_challenge") {
           return "is-tv-party-feud";
         }
+        if (pgPub && pgPub.gameType === "final_wager") {
+          return "is-tv-party-final-wager";
+        }
       }
       if (!session || !session.displayState) return "";
       const sc = session.displayState.screen || "";
@@ -5204,7 +5229,316 @@
       `;
     }
 
+    _syncTvFinalWagerEffects(roomData, pgPub, isMuted, alreadyPlayedSfx = false) {
+      if (!pgPub || pgPub.gameType !== "final_wager") {
+        this._fwPrevState = null;
+        return;
+      }
+      const prev = this._fwPrevState;
+      const revealed = pgPub.revealedResults || {};
+      const next = {
+        roundId: pgPub.roundId || "",
+        stage: pgPub.stage || "wager",
+        revealStep: Number(pgPub.revealStep) || 0,
+        judgedA: revealed.A ? revealed.A.judged || null : null,
+        judgedB: revealed.B ? revealed.B.judged || null : null
+      };
+
+      if (prev && prev.roundId === next.roundId) {
+        if (next.stage === "done" && prev.stage !== "done") {
+          if (!isMuted && !alreadyPlayedSfx) {
+            if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playWinner === "function") {
+              window.TaaleelahTvAudio.playWinner();
+            } else {
+              this._playTvSfx("win");
+            }
+          }
+        } else if (next.revealStep > prev.revealStep) {
+          if (!isMuted && !alreadyPlayedSfx) {
+            if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.playVoteReveal === "function") {
+              window.TaaleelahTvAudio.playVoteReveal();
+            } else {
+              this._playTvSfx("reveal");
+            }
+          }
+        }
+
+        ["A", "B"].forEach((teamKey) => {
+          const prevJ = teamKey === "A" ? prev.judgedA : prev.judgedB;
+          const nextJ = teamKey === "A" ? next.judgedA : next.judgedB;
+          const rec = revealed[teamKey];
+          if (rec && nextJ && nextJ !== prevJ) {
+            const scoreEl = document.getElementById(`ttv-fw-score-${teamKey}`);
+            const cardEl = document.getElementById(`ttv-fw-card-${teamKey}`);
+            const fromVal = Number(rec.scoreBefore) || 0;
+            const toVal = Number(rec.scoreAfter ?? fromVal);
+            if (
+              scoreEl &&
+              !document.hidden &&
+              window.TaaleelahGameFeel &&
+              typeof window.TaaleelahGameFeel.animateScore === "function"
+            ) {
+              window.TaaleelahGameFeel.animateScore(scoreEl, fromVal, toVal, {
+                cardEl,
+                duration: 720,
+                showDelta: toVal > fromVal
+              });
+              setTimeout(() => {
+                if (scoreEl && scoreEl.isConnected && scoreEl.textContent !== String(toVal)) {
+                  scoreEl.textContent = String(toVal);
+                }
+              }, 850);
+            }
+            if (!isMuted && !alreadyPlayedSfx && next.stage !== "done") {
+              this._playTvSfx(nextJ === "correct" ? "correct" : "wrong");
+            }
+          }
+        });
+      }
+
+      this._fwPrevState = next;
+    }
+
+    _getTvFinalWagerTeamStatus(room, pub) {
+      const players = (room && room.players) || {};
+      const acted = (pub && pub.actedPlayerIds) || {};
+      const voted = (pub && pub.votedPlayerIds) || {};
+      const locked = {
+        A: Boolean(pub && pub.lockedTeams && pub.lockedTeams.A),
+        B: Boolean(pub && pub.lockedTeams && pub.lockedTeams.B)
+      };
+      const answered = {
+        A: Boolean(pub && pub.answeredTeams && pub.answeredTeams.A),
+        B: Boolean(pub && pub.answeredTeams && pub.answeredTeams.B)
+      };
+      Object.keys(acted).forEach((pid) => {
+        if (acted[pid] && players[pid] && (players[pid].team === "A" || players[pid].team === "B")) {
+          locked[players[pid].team] = true;
+        }
+      });
+      Object.keys(voted).forEach((pid) => {
+        if (voted[pid] && players[pid] && (players[pid].team === "A" || players[pid].team === "B")) {
+          answered[players[pid].team] = true;
+        }
+      });
+      return { locked, answered };
+    }
+
+    _renderTvRoomFinalWagerStageHtml(room, pub) {
+      const st = (room && room.state) || {};
+      const teamNames = st.teamNames || { A: "الفريق الأول", B: "الفريق الثاني" };
+      const scoresBefore = pub.teamScoresBefore || st.teamScores || { A: 0, B: 0 };
+      const stage = pub.stage || "wager";
+      const status = this._getTvFinalWagerTeamStatus(room, pub);
+      const roomSync = window.TaaleelahTvRoomSync;
+      const nowServer = roomSync ? roomSync.getServerNow() : Date.now();
+      const durationSec = Math.max(1, Number(pub.durationSec) || 45);
+      const endsAt = Number(pub.endsAtServer) || 0;
+      const remSec =
+        stage === "question" && endsAt > 0
+          ? Math.max(0, Math.ceil((endsAt - nowServer) / 1000))
+          : durationSec;
+      const timerPct =
+        stage === "question" && endsAt > 0
+          ? Math.max(0, Math.min(100, ((endsAt - nowServer) / (durationSec * 1000)) * 100))
+          : 100;
+      const revealOrder = Array.isArray(pub.revealOrder) && pub.revealOrder.length === 2 ? pub.revealOrder : ["B", "A"];
+      const revealStep = Math.max(0, Math.min(2, Number(pub.revealStep) || 0));
+      const revealed = pub.revealedResults || {};
+
+      const stageBadgeMap = {
+        wager: { icon: "lock", label: "المرحلة 1 • الرهان السري" },
+        question: { icon: "timer", label: "المرحلة 2 • الإجابة المتزامنة" },
+        reveal: { icon: "sparkles", label: "المرحلة 3 • الكشف الدرامي" },
+        done: { icon: "trophy", label: "التتويج النهائي" }
+      };
+      const curStageMeta = stageBadgeMap[stage] || stageBadgeMap.wager;
+
+      const headerBar = `
+        <header class="ttv-fw-header">
+          <div class="ttv-fw-header-badges">
+            <span class="ttv-room-q-badge is-gold">${tvIcon("flame")}<span>السؤال الحاسم السري</span></span>
+            <span class="ttv-room-q-badge">${tvIcon("target")}<span>${escapeHtml(pub.categoryName || "السؤال الحاسم")}</span></span>
+            <span class="ttv-room-q-badge is-fw-stage">${tvIcon(curStageMeta.icon)}<span>${escapeHtml(curStageMeta.label)}</span></span>
+          </div>
+          ${
+            stage === "question"
+              ? `
+                <div class="ttv-fw-header-timer">
+                  ${tvIcon("timer")}
+                  <strong id="ttv-party-timer-val" class="ttv-fw-timer-num${remSec > 0 && remSec <= 5 ? " is-urgent" : ""}">${formatTimerClock(remSec)}</strong>
+                </div>
+              `
+              : ""
+          }
+        </header>
+      `;
+
+      let bodyHtml = "";
+
+      if (stage === "wager") {
+        bodyHtml = `
+          <section class="ttv-fw-category-hero">
+            <span class="ttv-fw-hero-eyebrow">${tvIcon("lock")}<span>فئة السؤال الحاسم</span></span>
+            <h1 class="ttv-fw-hero-title">${escapeHtml(pub.categoryName || "السؤال الحاسم")}</h1>
+            <p class="ttv-fw-hero-sub">يحدّد كل فريق رهانه سرياً على هاتفه الآن — لا تُكشف أي أرقام حتى لحظة الحسم</p>
+          </section>
+
+          <section class="ttv-fw-teams-grid" aria-label="حالة قفل الرهان للفرق">
+            ${["A", "B"]
+              .map((teamKey) => {
+                const isLocked = status.locked[teamKey];
+                const tName = teamNames[teamKey] || (teamKey === "B" ? "الفريق الثاني" : "الفريق الأول");
+                const tScore = Number(scoresBefore[teamKey]) || 0;
+                return `
+                  <article class="ttv-fw-team-card is-team-${teamKey === "B" ? "b" : "a"}${isLocked ? " is-locked" : ""}" data-fw-tv-team="${teamKey}">
+                    <div class="ttv-fw-team-top">
+                      <span class="ttv-fw-team-name">${escapeHtml(tName)}</span>
+                      <span class="ttv-fw-team-score-pill">${tScore} نقطة</span>
+                    </div>
+                    <div class="ttv-fw-lock-state${isLocked ? " is-locked" : " is-pending"}">
+                      <span class="ttv-fw-lock-ico" aria-hidden="true">${tvIcon(isLocked ? "lock" : "clock")}</span>
+                      <strong>${isLocked ? "تم قفل الرهان السري" : "يفكّر في رهانه..."}</strong>
+                    </div>
+                  </article>
+                `;
+              })
+              .join("")}
+          </section>
+        `;
+      } else if (stage === "question") {
+        bodyHtml = `
+          <section class="ttv-fw-question-card">
+            <div class="ttv-fw-timer-track" aria-hidden="true">
+              <div id="ttv-party-timer-fill" class="ttv-fw-timer-fill${remSec > 0 && remSec <= 5 ? " is-urgent" : ""}" style="width:${timerPct.toFixed(1)}%"></div>
+            </div>
+            <p class="ttv-fw-question-text">${escapeHtml(pub.questionText || "")}</p>
+            <div class="ttv-fw-question-foot">
+              <span class="ttv-fw-secret-note">${tvIcon("lock")}<span>الإجابات تُكتب وتُقفل سرياً على هواتف الفرق</span></span>
+            </div>
+          </section>
+
+          <section class="ttv-fw-teams-grid is-compact" aria-label="حالة تسليم الإجابات">
+            ${["A", "B"]
+              .map((teamKey) => {
+                const isAnswered = status.answered[teamKey];
+                const tName = teamNames[teamKey] || (teamKey === "B" ? "الفريق الثاني" : "الفريق الأول");
+                return `
+                  <article class="ttv-fw-team-card is-team-${teamKey === "B" ? "b" : "a"}${isAnswered ? " is-locked" : ""}" data-fw-tv-team="${teamKey}">
+                    <div class="ttv-fw-team-top">
+                      <span class="ttv-fw-team-name">${escapeHtml(tName)}</span>
+                    </div>
+                    <div class="ttv-fw-lock-state${isAnswered ? " is-locked" : " is-pending"}">
+                      <span class="ttv-fw-lock-ico" aria-hidden="true">${tvIcon(isAnswered ? "check-circle" : "pencil")}</span>
+                      <strong>${isAnswered ? "تم تسليم الإجابة" : "جارٍ الكتابة..."}</strong>
+                    </div>
+                  </article>
+                `;
+              })
+              .join("")}
+          </section>
+        `;
+      } else {
+        const finalA = revealed.A && revealed.A.judged ? Number(revealed.A.scoreAfter) : Number(scoresBefore.A) || 0;
+        const finalB = revealed.B && revealed.B.judged ? Number(revealed.B.scoreAfter) : Number(scoresBefore.B) || 0;
+        const winnerKey = finalA > finalB ? "A" : finalB > finalA ? "B" : "tie";
+        const winnerLabel =
+          winnerKey === "A"
+            ? `${teamNames.A || "الفريق الأول"} بطل السهرة!`
+            : winnerKey === "B"
+              ? `${teamNames.B || "الفريق الثاني"} بطل السهرة!`
+              : "تعادل تاريخي بين الفريقين!";
+
+        bodyHtml = `
+          <section class="ttv-fw-answer-banner">
+            <span class="ttv-fw-answer-eyebrow">${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span>
+            <strong class="ttv-fw-answer-value">${escapeHtml(pub.answerText || "—")}</strong>
+          </section>
+
+          <section class="ttv-fw-reveal-grid" aria-label="الكشف الدرامي للفرق">
+            ${revealOrder
+              .map((teamKey, idx) => {
+                const tName = teamNames[teamKey] || (teamKey === "B" ? "الفريق الثاني" : "الفريق الأول");
+                const isRevealed = idx < revealStep && revealed[teamKey];
+                const orderTag = idx === 0 ? "الكشف الأول • الأقل نقاطاً" : "الكشف الحاسم • المتصدر";
+                if (!isRevealed) {
+                  return `
+                    <article id="ttv-fw-card-${teamKey}" class="ttv-fw-reveal-card is-veiled is-team-${teamKey === "B" ? "b" : "a"}" data-fw-reveal-order="${idx}">
+                      <div class="ttv-fw-reveal-head">
+                        <span class="ttv-fw-team-name">${escapeHtml(tName)}</span>
+                        <span class="ttv-fw-order-pill">${escapeHtml(orderTag)}</span>
+                      </div>
+                      <div class="ttv-fw-veiled-body">
+                        <span class="ttv-fw-veiled-ico" aria-hidden="true">${tvIcon("lock")}</span>
+                        <strong>بانتظار الكشف الدرامي...</strong>
+                        <span>النقاط قبل الحسم: ${Number(scoresBefore[teamKey]) || 0}</span>
+                      </div>
+                    </article>
+                  `;
+                }
+                const rec = revealed[teamKey];
+                const wagerVal = Number(rec.wager) || 0;
+                const sBefore = Number(rec.scoreBefore) || 0;
+                const sAfter = Number(rec.scoreAfter ?? sBefore);
+                const judged = rec.judged || null;
+                return `
+                  <article id="ttv-fw-card-${teamKey}" class="ttv-fw-reveal-card is-revealed is-team-${teamKey === "B" ? "b" : "a"}${judged === "correct" ? " is-correct" : judged === "wrong" ? " is-wrong" : ""}" data-fw-reveal-order="${idx}">
+                    <div class="ttv-fw-reveal-head">
+                      <span class="ttv-fw-team-name">${escapeHtml(tName)}</span>
+                      <span class="ttv-fw-order-pill">${escapeHtml(orderTag)}</span>
+                    </div>
+                    <div class="ttv-fw-reveal-answer-box">
+                      <span class="ttv-fw-reveal-lbl">الإجابة المكتوبة</span>
+                      <strong class="ttv-fw-reveal-ans">${escapeHtml(rec.answer || "لم يُرسل إجابة")}</strong>
+                    </div>
+                    <div class="ttv-fw-reveal-wager-row">
+                      <span class="ttv-fw-wager-badge">${tvIcon("lock")}<span>الرهان السري: <strong>${wagerVal}</strong></span></span>
+                      ${
+                        judged === "correct"
+                          ? `<span class="ttv-fw-verdict-badge is-correct">${tvIcon("check-circle")}<span>صحيحة (+${wagerVal})</span></span>`
+                          : judged === "wrong"
+                            ? `<span class="ttv-fw-verdict-badge is-wrong">${tvIcon("x-circle")}<span>خاطئة (-${wagerVal})</span></span>`
+                            : `<span class="ttv-fw-verdict-badge is-pending">${tvIcon("scale")}<span>بانتظار حكم المُقدّم</span></span>`
+                      }
+                    </div>
+                    <div class="ttv-fw-score-footer">
+                      <span class="ttv-fw-score-before">قبل الحسم: ${sBefore}</span>
+                      <strong id="ttv-fw-score-${teamKey}" class="ttv-fw-score-final" data-fw-score-before="${sBefore}" data-fw-score-after="${sAfter}">${sAfter}</strong>
+                    </div>
+                  </article>
+                `;
+              })
+              .join("")}
+          </section>
+
+          ${
+            stage === "done"
+              ? `
+                <section class="ttv-fw-champion-banner is-winner-${winnerKey}">
+                  <span class="ttv-fw-champ-ico" aria-hidden="true">${tvIcon(winnerKey === "tie" ? "scale" : "crown")}</span>
+                  <div class="ttv-fw-champ-copy">
+                    <strong>${escapeHtml(winnerLabel)}</strong>
+                    <span>${escapeHtml(teamNames.A || "الفريق الأول")}: ${finalA} • ${escapeHtml(teamNames.B || "الفريق الثاني")}: ${finalB}</span>
+                  </div>
+                </section>
+              `
+              : ""
+          }
+        `;
+      }
+
+      return `
+        <main id="ttv-fw-stage" class="ttv-fw-stage is-stage-${escapeHtml(stage)}" data-fw-stage="${escapeHtml(stage)}">
+          ${headerBar}
+          ${bodyHtml}
+        </main>
+      `;
+    }
+
     _renderTvRoomPartyStageHtml(room, pub) {
+      if (pub && pub.gameType === "final_wager") {
+        return this._renderTvRoomFinalWagerStageHtml(room, pub);
+      }
       if (pub && pub.gameType === "audience_challenge") {
         return this._renderTvRoomFeudStageHtml(room, pub);
       }

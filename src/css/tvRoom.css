@@ -9467,3 +9467,1012 @@ html[data-theme="majlis"] .ttv-voice-host-btn.is-speaking {
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   المرحلة I6: السؤال الحاسم السري للجميع في غرفة التلفزيون (TV Final Wager)
+   Editorial Dark Studio + Themes (original / retro / majlis) + Reduced Motion
+   ============================================================================ */
+.ttv-viewport-shell.is-tv-party-final-wager {
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(245, 185, 66, 0.16), transparent 54%),
+    radial-gradient(ellipse at 85% 92%, rgba(16, 185, 129, 0.12), transparent 50%),
+    linear-gradient(160deg, #070b16 0%, #0e1629 52%, #070a14 100%) !important;
+}
+
+.ttv-fw-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.5vh, 18px);
+  padding: clamp(12px, 1.8vh, 22px) clamp(14px, 2vw, 28px);
+  border-radius: 22px;
+  border: 1.5px solid rgba(245, 185, 66, 0.34);
+  background: linear-gradient(165deg, rgba(13, 19, 36, 0.92), rgba(9, 13, 24, 0.95));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ttv-fw-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.ttv-fw-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ttv-fw-header-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(245, 185, 66, 0.55);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.ttv-fw-timer-num {
+  font-size: clamp(1.35rem, 2.2vw, 2.1rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.ttv-fw-timer-num.is-urgent {
+  color: #fb7185;
+}
+
+.ttv-fw-category-hero {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: clamp(16px, 2.4vh, 30px) clamp(16px, 3vw, 40px);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(245, 185, 66, 0.14), transparent 65%),
+    rgba(17, 25, 45, 0.86);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+}
+
+.ttv-fw-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  font-size: clamp(0.85rem, 1.1vw, 1.05rem);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ttv-fw-hero-title {
+  margin: 0;
+  font-size: clamp(1.85rem, 4vw, 3.6rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ttv-fw-hero-sub {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.3vw, 1.3rem);
+  color: #cbd5e1;
+  max-width: 760px;
+}
+
+.ttv-fw-teams-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.8vw, 22px);
+  flex-shrink: 0;
+}
+
+.ttv-fw-team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 1.8vh, 22px) clamp(16px, 2vw, 26px);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  min-width: 0;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+}
+
+.ttv-fw-team-card.is-team-a {
+  border-top: 3px solid #38bdf8;
+}
+
+.ttv-fw-team-card.is-team-b {
+  border-top: 3px solid #fb923c;
+}
+
+.ttv-fw-team-card.is-locked {
+  border-color: rgba(16, 185, 129, 0.72);
+  background: linear-gradient(160deg, rgba(6, 78, 59, 0.32), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.18);
+}
+
+.ttv-fw-team-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ttv-fw-team-name {
+  font-size: clamp(1.1rem, 1.65vw, 1.6rem);
+  font-weight: 900;
+  color: #f8fafc;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttv-fw-team-score-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: clamp(0.85rem, 1.1vw, 1.05rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ttv-fw-lock-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: clamp(0.95rem, 1.3vw, 1.25rem);
+  font-weight: 800;
+}
+
+.ttv-fw-lock-state.is-pending {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px dashed rgba(148, 163, 184, 0.36);
+  color: #cbd5e1;
+}
+
+.ttv-fw-lock-state.is-locked {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1.5px solid rgba(52, 211, 153, 0.72);
+  color: #d1fae5;
+}
+
+.ttv-fw-lock-ico {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.ttv-fw-question-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: clamp(16px, 2.2vh, 28px) clamp(18px, 2.6vw, 34px);
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(245, 185, 66, 0.36);
+}
+
+.ttv-fw-timer-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ttv-fw-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5b942, #fde68a);
+  transition: width 0.18s linear;
+}
+
+.ttv-fw-timer-fill.is-urgent {
+  background: linear-gradient(90deg, #f43f5e, #fb7185);
+}
+
+.ttv-fw-question-text {
+  margin: auto 0;
+  text-align: center;
+  font-size: clamp(1.35rem, 2.6vw, 2.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ttv-fw-question-foot {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ttv-fw-secret-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: clamp(0.82rem, 1.05vw, 1rem);
+  font-weight: 700;
+}
+
+.ttv-fw-answer-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: clamp(10px, 1.4vh, 16px) clamp(16px, 2vw, 24px);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.92));
+  border: 1.5px solid rgba(52, 211, 153, 0.6);
+  flex-shrink: 0;
+}
+
+.ttv-fw-answer-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #6ee7b7;
+  font-weight: 800;
+  font-size: clamp(0.9rem, 1.15vw, 1.1rem);
+  flex-shrink: 0;
+}
+
+.ttv-fw-answer-value {
+  font-size: clamp(1.15rem, 1.85vw, 1.85rem);
+  font-weight: 900;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.ttv-fw-reveal-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.8vw, 22px);
+}
+
+.ttv-fw-reveal-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(14px, 1.8vh, 22px) clamp(16px, 2vw, 24px);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  min-width: 0;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ttv-fw-reveal-card.is-veiled {
+  border-style: dashed;
+  background: rgba(15, 23, 42, 0.68);
+}
+
+.ttv-fw-reveal-card.is-correct {
+  border-color: rgba(52, 211, 153, 0.85);
+  box-shadow: 0 0 30px rgba(16, 185, 129, 0.24);
+}
+
+.ttv-fw-reveal-card.is-wrong {
+  border-color: rgba(251, 113, 133, 0.82);
+  box-shadow: 0 0 26px rgba(244, 63, 94, 0.2);
+}
+
+.ttv-fw-reveal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ttv-fw-order-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  color: #fde68a;
+  font-size: clamp(0.75rem, 0.95vw, 0.92rem);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ttv-fw-veiled-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+.ttv-fw-veiled-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5b942;
+}
+
+.ttv-fw-reveal-answer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ttv-fw-reveal-lbl {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.ttv-fw-reveal-ans {
+  font-size: clamp(1.1rem, 1.75vw, 1.65rem);
+  font-weight: 900;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.ttv-fw-reveal-wager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ttv-fw-wager-badge,
+.ttv-fw-verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: clamp(0.84rem, 1.05vw, 1rem);
+  font-weight: 800;
+}
+
+.ttv-fw-wager-badge {
+  background: rgba(245, 185, 66, 0.18);
+  border: 1px solid rgba(245, 185, 66, 0.48);
+  color: #fef3c7;
+}
+
+.ttv-fw-verdict-badge.is-correct {
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid rgba(52, 211, 153, 0.72);
+  color: #d1fae5;
+}
+
+.ttv-fw-verdict-badge.is-wrong {
+  background: rgba(244, 63, 94, 0.24);
+  border: 1px solid rgba(251, 113, 133, 0.72);
+  color: #ffe4e6;
+}
+
+.ttv-fw-verdict-badge.is-pending {
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.ttv-fw-score-footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ttv-fw-score-before {
+  color: #94a3b8;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.ttv-fw-score-final {
+  font-size: clamp(1.8rem, 3vw, 3rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.ttv-fw-champion-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(12px, 1.5vh, 18px) 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.26), rgba(16, 185, 129, 0.22));
+  border: 2px solid #f5b942;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.ttv-fw-champ-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 185, 66, 0.25);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.ttv-fw-champ-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ttv-fw-champ-copy strong {
+  font-size: clamp(1.15rem, 1.8vw, 1.7rem);
+  font-weight: 900;
+}
+
+.ttv-fw-champ-copy span {
+  font-size: clamp(0.88rem, 1.1vw, 1.05rem);
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   واجهة هواتف المُقدّم والفرق والجمهور للسؤال الحاسم السري (.tvj-fw-*)
+   ============================================================================ */
+.tvj-fw-launch-btn {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.22), rgba(217, 119, 6, 0.28));
+  border: 1.5px solid rgba(245, 185, 66, 0.68);
+  color: #fef3c7;
+  font-weight: 900;
+}
+
+.tvj-fw-launch-btn:hover {
+  border-color: #fde68a;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.3), rgba(217, 119, 6, 0.36));
+}
+
+.tvj-fw-setup-card,
+.tvj-fw-host-stage-card,
+.tvj-fw-player-card,
+.tvj-fw-stage-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.tvj-fw-setup-card {
+  border: 1.5px solid rgba(245, 185, 66, 0.52);
+  background: linear-gradient(165deg, rgba(245, 185, 66, 0.1), rgba(15, 23, 42, 0.94));
+}
+
+.tvj-fw-setup-desc,
+.tvj-fw-hint-line,
+.tvj-fw-veiled-copy {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.tvj-fw-cat-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(245, 185, 66, 0.14), rgba(15, 23, 42, 0.9));
+  border: 1px solid rgba(245, 185, 66, 0.4);
+}
+
+.tvj-fw-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.tvj-fw-cat-name {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.tvj-fw-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+.tvj-fw-meta-strip strong {
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.tvj-fw-wager-form,
+.tvj-fw-answer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvj-fw-num-input {
+  text-align: center;
+  font-size: 1.4rem !important;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  min-height: 48px;
+}
+
+.tvj-fw-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tvj-fw-quick-btn {
+  min-height: 44px;
+  padding: 8px 6px !important;
+  font-size: 0.84rem !important;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tvj-fw-locked-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.92));
+  border: 1.5px solid rgba(52, 211, 153, 0.68);
+}
+
+.tvj-fw-locked-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+}
+
+.tvj-fw-locked-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #ecfdf5;
+}
+
+.tvj-fw-locked-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.tvj-fw-own-secret-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.tvj-fw-answer-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tvj-fw-char-count {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.tvj-fw-textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.tvj-fw-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tvj-fw-status-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  min-width: 0;
+}
+
+.tvj-fw-status-tile.is-locked {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(6, 78, 59, 0.24);
+}
+
+.tvj-fw-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tvj-fw-score-tag {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tvj-fw-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.tvj-fw-status-pill.is-wait {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+}
+
+.tvj-fw-status-pill.is-done {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+
+.tvj-fw-rival-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tvj-fw-official-answer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1.5px solid rgba(52, 211, 153, 0.58);
+  color: #d1fae5;
+}
+
+.tvj-fw-official-answer-box strong {
+  font-size: 1.15rem;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.tvj-fw-reveal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tvj-fw-host-team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  min-width: 0;
+}
+
+.tvj-fw-host-team-card.is-veiled {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.tvj-fw-host-team-card.is-correct {
+  border-color: rgba(52, 211, 153, 0.78);
+}
+
+.tvj-fw-host-team-card.is-wrong {
+  border-color: rgba(251, 113, 133, 0.78);
+}
+
+.tvj-fw-host-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tvj-fw-answer-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.55);
+}
+
+.tvj-fw-answer-lbl {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.tvj-fw-answer-readout strong {
+  font-size: 1.02rem;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.tvj-fw-score-transition {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tvj-fw-score-transition strong {
+  font-size: 1.12rem;
+  color: #ffffff;
+}
+
+.tvj-fw-judge-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tvj-fw-judge-row .tvj-btn {
+  min-height: 44px;
+  font-size: 0.84rem;
+}
+
+.tvj-fw-judge-row .tvj-btn.is-chosen {
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.tvj-fw-verdict-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.tvj-fw-verdict-chip.is-correct {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+
+.tvj-fw-verdict-chip.is-wrong {
+  background: rgba(244, 63, 94, 0.24);
+  color: #fda4af;
+}
+
+.tvj-fw-verdict-chip.is-pending {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.tvj-fw-champion-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.24), rgba(16, 185, 129, 0.18));
+  border: 1.5px solid #f5b942;
+  color: #fef3c7;
+  font-size: 1.02rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .tvj-fw-status-grid,
+  .tvj-fw-judge-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ttv-fw-teams-grid,
+  .ttv-fw-reveal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ثيم «أركيد» (retro) للسؤال الحاسم السري */
+html[data-theme="retro"] .ttv-viewport-shell.is-tv-party-final-wager {
+  background: linear-gradient(180deg, #0B0816 0%, #140D2B 100%) !important;
+}
+
+html[data-theme="retro"] .ttv-fw-stage,
+html[data-theme="retro"] .ttv-fw-category-hero,
+html[data-theme="retro"] .ttv-fw-team-card,
+html[data-theme="retro"] .ttv-fw-question-card,
+html[data-theme="retro"] .ttv-fw-answer-banner,
+html[data-theme="retro"] .ttv-fw-reveal-card,
+html[data-theme="retro"] .ttv-fw-champion-banner,
+html[data-theme="retro"] .ttv-fw-lock-state,
+html[data-theme="retro"] .ttv-fw-header-timer,
+html[data-theme="retro"] .tvj-fw-launch-btn,
+html[data-theme="retro"] .tvj-fw-setup-card,
+html[data-theme="retro"] .tvj-fw-cat-banner,
+html[data-theme="retro"] .tvj-fw-locked-card,
+html[data-theme="retro"] .tvj-fw-status-tile,
+html[data-theme="retro"] .tvj-fw-host-team-card,
+html[data-theme="retro"] .tvj-fw-official-answer-box,
+html[data-theme="retro"] .tvj-fw-champion-box {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .ttv-fw-stage,
+html[data-theme="retro"] .tvj-fw-setup-card {
+  background: #120D24;
+  border: 2px solid #FFE600;
+}
+
+html[data-theme="retro"] .ttv-fw-team-card,
+html[data-theme="retro"] .ttv-fw-question-card,
+html[data-theme="retro"] .ttv-fw-reveal-card,
+html[data-theme="retro"] .tvj-fw-status-tile,
+html[data-theme="retro"] .tvj-fw-host-team-card {
+  background: #0B0816;
+  border: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .ttv-fw-team-card.is-locked,
+html[data-theme="retro"] .tvj-fw-locked-card {
+  border-color: #00F5D4;
+  background: #0D1F28;
+}
+
+html[data-theme="retro"] .tvj-fw-launch-btn {
+  background: #FFE600;
+  border: 2px solid #FFE600;
+  border-bottom: 4px solid #000000;
+  color: #0B0816;
+}
+
+/* ثيم «مجلس» (majlis) للسؤال الحاسم السري */
+html[data-theme="majlis"] .ttv-viewport-shell.is-tv-party-final-wager {
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(212, 163, 89, 0.18), transparent 55%),
+    linear-gradient(160deg, #120B09 0%, #1F130E 55%, #100907 100%) !important;
+}
+
+html[data-theme="majlis"] .ttv-fw-stage,
+html[data-theme="majlis"] .tvj-fw-setup-card {
+  background: linear-gradient(165deg, #1E130F, #130B08);
+  border-color: rgba(212, 163, 89, 0.48);
+}
+
+html[data-theme="majlis"] .ttv-fw-category-hero,
+html[data-theme="majlis"] .ttv-fw-team-card,
+html[data-theme="majlis"] .ttv-fw-question-card,
+html[data-theme="majlis"] .ttv-fw-reveal-card,
+html[data-theme="majlis"] .tvj-fw-cat-banner,
+html[data-theme="majlis"] .tvj-fw-status-tile,
+html[data-theme="majlis"] .tvj-fw-host-team-card {
+  background: #1A110E;
+  border-color: rgba(212, 163, 89, 0.3);
+}
+
+html[data-theme="majlis"] .tvj-fw-launch-btn {
+  background: linear-gradient(135deg, rgba(212, 163, 89, 0.24), rgba(146, 102, 42, 0.34));
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttv-fw-team-card,
+  .ttv-fw-timer-fill,
+  .ttv-fw-reveal-card,
+  .tvj-fw-launch-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
