@@ -541,6 +541,7 @@
     flagDrawerOpen: false,
     voiceHostDrawerOpen: false,
     voiceHostAutoTimer: null,
+    ttsAutoTimer: null,
     selectedFlagReason: "wrong-answer",
     pendingBackupData: null,
     backupRestoreMode: "merge",
@@ -998,6 +999,12 @@
     voiceHostRateGroup: document.getElementById("voice-host-rate-group"),
     voiceHostVoiceRow: document.getElementById("voice-host-voice-row"),
     selectVoiceHostVoice: document.getElementById("select-voice-host-voice"),
+    qTtsAnnouncerBar: document.getElementById("q-tts-announcer-bar"),
+    btnQTtsListen: document.getElementById("btn-q-tts-listen"),
+    qTtsListenIcon: document.getElementById("q-tts-listen-icon"),
+    qTtsListenLabel: document.getElementById("q-tts-listen-label"),
+    btnQTtsAutoToggle: document.getElementById("btn-q-tts-auto-toggle"),
+    qTtsAutoIcon: document.getElementById("q-tts-auto-icon"),
     btnOpenResultCard: document.getElementById("btn-open-result-card"),
     resultCardModal: document.getElementById("result-card-modal"),
     resultCardTitle: document.getElementById("result-card-title"),
@@ -10297,6 +10304,7 @@
     }
 
     startMainQuestionTimer();
+    syncQuestionTtsUI();
     scheduleAutoVoiceHostForQuestion(state.currentQ);
     if (isAnyTvConnected() || state.wireless.active) {
       broadcastLiveDisplayState();
@@ -12448,6 +12456,7 @@
     const progressiveBlurSnap = cq.progressiveBlur ? { ...cq.progressiveBlur } : null;
 
     closeVarReview();
+    stopVoiceHostReading();
     stopProgressiveBlurReveal({ clearImage: true, hideBar: !showBriefAnswerPreview });
     stopTimerInterval();
     stopMemoryInterval();
@@ -17221,15 +17230,34 @@
   }
 
   /* =========================================================
-     المُقدّم الناطق لأسئلة سين جيم (Hands-Free Voice Host TTS — Phase I2)
+     المذيع الصوتي العربي السحابي (Studio TTS — وضع اللعب العادي)
+     + المُقدّم الناطق لأسئلة سين جيم (Hands-Free Voice Host TTS)
      ========================================================= */
+  function getTtsPlayerApi() {
+    return typeof window !== "undefined" && window.TaaleelahTtsPlayer
+      ? window.TaaleelahTtsPlayer
+      : null;
+  }
+
   function getVoiceHostApi() {
     return typeof window !== "undefined" && window.TaaleelahVoiceHost
       ? window.TaaleelahVoiceHost
       : null;
   }
 
+  function stopQuestionTtsReading() {
+    if (state.ttsAutoTimer) {
+      clearTimeout(state.ttsAutoTimer);
+      state.ttsAutoTimer = null;
+    }
+    const tts = getTtsPlayerApi();
+    if (tts && typeof tts.stop === "function") {
+      tts.stop();
+    }
+  }
+
   function stopVoiceHostReading() {
+    stopQuestionTtsReading();
     if (state.voiceHostAutoTimer) {
       clearTimeout(state.voiceHostAutoTimer);
       state.voiceHostAutoTimer = null;
@@ -17261,7 +17289,142 @@
     return "";
   }
 
+  function canShowQuestionTtsBar(cq) {
+    if (!cq || cq.isCharades) return false;
+    if (cq.isDailyDouble && cq.dailyDoublePhase === "wager") return false;
+    if (cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick") return false;
+    if (isMemoryLockedPhase()) return false;
+    return Boolean(getCurrentReadableQuestionText(cq));
+  }
+
+  function syncQuestionTtsUI() {
+    const tts = getTtsPlayerApi();
+    const ttsState =
+      tts && typeof tts.getState === "function"
+        ? tts.getState()
+        : { loading: false, speaking: false, autoRead: false };
+
+    const canShow = Boolean(tts) && canShowQuestionTtsBar(state.currentQ);
+    if (dom.qTtsAnnouncerBar) {
+      dom.qTtsAnnouncerBar.hidden = !canShow;
+    }
+
+    const loading = Boolean(ttsState.loading);
+    const speaking = Boolean(ttsState.speaking);
+    const autoRead = Boolean(ttsState.autoRead);
+
+    if (dom.btnQTtsListen) {
+      dom.btnQTtsListen.classList.toggle("is-loading", loading);
+      dom.btnQTtsListen.classList.toggle("is-speaking", speaking);
+      dom.btnQTtsListen.setAttribute("aria-pressed", String(speaking || loading));
+      dom.btnQTtsListen.setAttribute("aria-busy", String(loading));
+      const btnTitle = loading
+        ? "إلغاء تحضير الصوت"
+        : speaking
+          ? "إيقاف القراءة الصوتية"
+          : "استمع للسؤال بصوت المذيع العربي";
+      dom.btnQTtsListen.title = btnTitle;
+      dom.btnQTtsListen.setAttribute("aria-label", btnTitle);
+    }
+
+    if (dom.qTtsListenIcon) {
+      const iconName = loading ? "refresh-cw" : speaking ? "audio-lines" : "volume-2";
+      const iconCls = loading ? "q-tts-spin-icon" : "";
+      if (dom.qTtsListenIcon.dataset.iconName !== iconName) {
+        dom.qTtsListenIcon.innerHTML = uiIcon(iconName, iconCls);
+        dom.qTtsListenIcon.dataset.iconName = iconName;
+      }
+    }
+
+    if (dom.qTtsListenLabel) {
+      dom.qTtsListenLabel.textContent = loading
+        ? "جاري التحضير..."
+        : speaking
+          ? "إيقاف القراءة"
+          : "استمع للسؤال";
+    }
+
+    if (dom.btnQTtsAutoToggle) {
+      dom.btnQTtsAutoToggle.classList.toggle("is-active", autoRead);
+      dom.btnQTtsAutoToggle.setAttribute("aria-checked", String(autoRead));
+    }
+
+    if (dom.qTtsAutoIcon && !dom.qTtsAutoIcon.dataset.hydrated) {
+      dom.qTtsAutoIcon.innerHTML = uiIcon("radio");
+      dom.qTtsAutoIcon.dataset.hydrated = "1";
+    }
+  }
+
+  function handleQuestionTtsResult(res, { isManual = true } = {}) {
+    if (!res || res.ok || res.reason === "aborted") return;
+    if (res.reason === "auth_required" || res.status === 401) {
+      if (isManual) {
+        showToast("يرجى تسجيل الدخول للاستماع إلى المذيع الصوتي العربي.", "info");
+      }
+      return;
+    }
+    if (res.reason === "rate_limited" || res.status === 429) {
+      if (isManual) {
+        showToast("تم الوصول إلى الحد اليومي للمذيع الصوتي — يمكنك متابعة اللعب والمحاولة غداً.", "info");
+      }
+      return;
+    }
+    if (res.reason === "offline") {
+      if (isManual) {
+        showToast("المذيع الصوتي يحتاج اتصالاً بالإنترنت — يمكنك مواصلة اللعب كالمعتاد.", "info");
+      }
+      return;
+    }
+    if (res.reason === "autoplay_blocked") {
+      return;
+    }
+    if (isManual) {
+      showToast("تعذّر تشغيل صوت المذيع حالياً — حاول مرة أخرى بعد لحظة.", "info");
+    }
+  }
+
+  function handleQuestionTtsListenClick() {
+    const tts = getTtsPlayerApi();
+    if (!tts) {
+      showToast("المذيع الصوتي غير متاح حالياً.", "info");
+      return;
+    }
+    if (tts.isBusy()) {
+      stopQuestionTtsReading();
+      syncQuestionTtsUI();
+      return;
+    }
+    const vh = getVoiceHostApi();
+    if (vh && typeof vh.stop === "function") {
+      vh.stop();
+    }
+    const cq = state.currentQ;
+    const text = getCurrentReadableQuestionText(cq);
+    if (!text) {
+      showToast("لا يوجد نص متاح للقراءة حالياً.", "info");
+      return;
+    }
+    tts
+      .speak(text, { voiceStyle: "studio", force: true })
+      .then((res) => handleQuestionTtsResult(res, { isManual: true }))
+      .catch(() => {});
+  }
+
+  function handleQuestionTtsAutoToggle() {
+    const tts = getTtsPlayerApi();
+    if (!tts) return;
+    const nextVal = tts.toggleAutoRead();
+    syncQuestionTtsUI();
+    showToast(
+      nextVal
+        ? "تم تفعيل القراءة التلقائية بصوت المذيع عند فتح الأسئلة."
+        : "تم إيقاف القراءة التلقائية للأسئلة.",
+      "info"
+    );
+  }
+
   function syncVoiceHostUI() {
+    syncQuestionTtsUI();
     const vh = getVoiceHostApi();
     const supported = Boolean(vh && typeof vh.isSupported === "function" && vh.isSupported());
     const speaking = Boolean(vh && typeof vh.isSpeaking === "function" && vh.isSpeaking());
@@ -17369,6 +17532,7 @@
   }
 
   function handleVoiceHostReadClick() {
+    stopQuestionTtsReading();
     const vh = getVoiceHostApi();
     if (!vh || !vh.isSupported()) {
       showToast("متصفحك الحالي لا يدعم القراءة الصوتية العربية.", "info");
@@ -17399,6 +17563,24 @@
     if (cq.hiddenTwist === "call-out" && cq.callOutPhase === "pick") return;
     if (isMemoryLockedPhase()) return;
     if (hasCurrentQuestionMediaAudio(cq)) return;
+
+    const tts = getTtsPlayerApi();
+    if (tts && typeof tts.getAutoRead === "function" && tts.getAutoRead()) {
+      state.ttsAutoTimer = setTimeout(() => {
+        state.ttsAutoTimer = null;
+        if (!state.currentQ || state.currentQ !== cq || cq.revealed) return;
+        if (!dom.questionModal || !dom.questionModal.classList.contains("open")) return;
+        if (state.intermission && state.intermission.active) return;
+        if (isMemoryLockedPhase() || hasCurrentQuestionMediaAudio(cq)) return;
+        const text = getCurrentReadableQuestionText(cq);
+        if (!text) return;
+        tts
+          .speak(text, { voiceStyle: "studio", force: false })
+          .then((res) => handleQuestionTtsResult(res, { isManual: false }))
+          .catch(() => {});
+      }, 250);
+      return;
+    }
 
     const vh = getVoiceHostApi();
     if (!vh || !vh.isSupported()) return;
@@ -23668,6 +23850,19 @@
     if (dom.btnRemoveFlag) {
       dom.btnRemoveFlag.addEventListener("click", removeCurrentQuestionFlag);
     }
+
+    // المذيع الصوتي العربي السحابي داخل نافذة السؤال (Studio TTS)
+    if (dom.btnQTtsListen) {
+      dom.btnQTtsListen.addEventListener("click", handleQuestionTtsListenClick);
+    }
+    if (dom.btnQTtsAutoToggle) {
+      dom.btnQTtsAutoToggle.addEventListener("click", handleQuestionTtsAutoToggle);
+    }
+    const ttsInit = getTtsPlayerApi();
+    if (ttsInit && typeof ttsInit.onStateChange === "function") {
+      ttsInit.onStateChange(syncQuestionTtsUI);
+    }
+    syncQuestionTtsUI();
 
     // المُقدّم الناطق داخل نافذة السؤال (Phase I2)
     if (dom.btnVoiceHostRead) {

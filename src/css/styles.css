@@ -45514,3 +45514,324 @@ html[data-theme="majlis"] .hub-invite-bar .hub-open-tv-icon {
     border-inline-start-color: rgba(245, 185, 66, 0.16);
   }
 }
+
+/* ============================================================================
+   شريط المذيع الصوتي العربي السحابي داخل شاشة السؤال (Studio TTS — اللعب العادي)
+   - تصميم Editorial Dark Studio نظيف بأيقونات TaaleelahIcons فقط (0 إيموجي)
+   - توافق كامل مع الثيمات الثلاثة (original / retro / majlis) وRTL و0px overflow
+   ============================================================================ */
+.q-tts-announcer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0 10px;
+  margin: 0 0 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.q-tts-announcer-bar[hidden] {
+  display: none !important;
+}
+
+.q-tts-listen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  background: rgba(245, 185, 66, 0.11);
+  color: #fef3c7;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.q-tts-listen-btn:hover {
+  background: rgba(245, 185, 66, 0.19);
+  border-color: rgba(245, 185, 66, 0.62);
+  color: #ffffff;
+}
+
+.q-tts-listen-btn:active {
+  transform: scale(0.98);
+}
+
+.q-tts-listen-btn.is-loading {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #e0f2fe;
+}
+
+.q-tts-listen-btn.is-speaking {
+  border-color: rgba(245, 185, 66, 0.88);
+  background: rgba(245, 185, 66, 0.24);
+  color: #fffbeb;
+  animation: qTtsSpeakingPulse 1.45s ease-in-out infinite;
+}
+
+.q-tts-listen-icon,
+.q-tts-auto-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.q-tts-listen-icon .ui-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.q-tts-auto-icon .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.q-tts-spin-icon {
+  animation: qTtsIconSpin 0.9s linear infinite;
+}
+
+@keyframes qTtsIconSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes qTtsSpeakingPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 185, 66, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 185, 66, 0.12);
+  }
+}
+
+.q-tts-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(19, 25, 41, 0.86);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.q-tts-auto-toggle:hover {
+  border-color: rgba(245, 185, 66, 0.42);
+  color: #f8fafc;
+}
+
+.q-tts-auto-toggle.is-active {
+  border-color: rgba(245, 185, 66, 0.58);
+  background: rgba(245, 185, 66, 0.13);
+  color: #fde68a;
+}
+
+.q-tts-auto-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(71, 85, 105, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  box-sizing: border-box;
+  direction: ltr;
+  justify-content: flex-start;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.q-tts-auto-toggle.is-active .q-tts-auto-switch-track {
+  background: #f5b942;
+  border-color: rgba(254, 240, 138, 0.8);
+  justify-content: flex-end;
+}
+
+.q-tts-auto-switch-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.q-tts-listen-btn:focus-visible,
+.q-tts-auto-toggle:focus-visible {
+  outline: 2px solid #f5b942;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .q-tts-announcer-bar {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+
+  .q-tts-listen-btn {
+    padding: 7px 10px;
+    gap: 6px;
+    font-size: 0.8rem;
+    min-height: 40px;
+  }
+
+  .q-tts-auto-toggle {
+    padding: 6px 8px;
+    gap: 5px;
+    font-size: 0.75rem;
+    min-height: 40px;
+  }
+
+  .q-tts-auto-switch-track {
+    width: 30px;
+    height: 18px;
+  }
+
+  .q-tts-auto-switch-thumb {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* توافق ثيم «أركيد / بيكسل» (retro) */
+html[data-theme="retro"] .q-tts-announcer-bar {
+  border-bottom: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .q-tts-listen-btn,
+html[data-theme="retro"] .q-tts-auto-toggle,
+html[data-theme="retro"] .q-tts-auto-switch-track,
+html[data-theme="retro"] .q-tts-auto-switch-thumb {
+  border-radius: 0px !important;
+}
+
+html[data-theme="retro"] .q-tts-listen-btn {
+  background: #271E4D;
+  border: 2px solid #FFE600;
+  color: #FFE600;
+  box-shadow: 2px 2px 0px #000000;
+}
+
+html[data-theme="retro"] .q-tts-listen-btn:hover {
+  background: #332763;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .q-tts-listen-btn.is-loading {
+  background: #1B1336;
+  border-color: #00F5D4;
+  color: #00F5D4;
+}
+
+html[data-theme="retro"] .q-tts-listen-btn.is-speaking {
+  background: #FFE600;
+  border-color: #FFE600;
+  color: #0B0816;
+  animation: none;
+}
+
+html[data-theme="retro"] .q-tts-auto-toggle {
+  background: #140E29;
+  border: 2px solid #3B3069;
+  color: #FFFFFF;
+}
+
+html[data-theme="retro"] .q-tts-auto-toggle.is-active {
+  border-color: #00F5D4;
+  background: #1E1740;
+  color: #00F5D4;
+}
+
+html[data-theme="retro"] .q-tts-auto-switch-track {
+  background: #0B0816;
+  border: 2px solid #3B3069;
+}
+
+html[data-theme="retro"] .q-tts-auto-toggle.is-active .q-tts-auto-switch-track {
+  background: #00F5D4;
+  border-color: #00F5D4;
+}
+
+/* توافق ثيم «مجلس / سهرة شتوية» (majlis) */
+html[data-theme="majlis"] .q-tts-announcer-bar {
+  border-bottom-color: rgba(212, 163, 89, 0.28);
+}
+
+html[data-theme="majlis"] .q-tts-listen-btn {
+  background: rgba(212, 163, 89, 0.14);
+  border-color: rgba(212, 163, 89, 0.45);
+  color: #F5EBDC;
+}
+
+html[data-theme="majlis"] .q-tts-listen-btn:hover {
+  background: rgba(212, 163, 89, 0.24);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .q-tts-listen-btn.is-loading {
+  background: rgba(231, 192, 122, 0.16);
+  border-color: rgba(231, 192, 122, 0.58);
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .q-tts-listen-btn.is-speaking {
+  background: rgba(212, 163, 89, 0.3);
+  border-color: #E7C07A;
+  color: #FFF8EB;
+}
+
+html[data-theme="majlis"] .q-tts-auto-toggle {
+  background: #261814;
+  border-color: rgba(212, 163, 89, 0.3);
+  color: #EAD8C0;
+}
+
+html[data-theme="majlis"] .q-tts-auto-toggle.is-active {
+  background: rgba(212, 163, 89, 0.2);
+  border-color: #D4A359;
+  color: #FFF4DF;
+}
+
+html[data-theme="majlis"] .q-tts-auto-toggle.is-active .q-tts-auto-switch-track {
+  background: #D4A359;
+  border-color: #F3D49B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-tts-listen-btn,
+  .q-tts-listen-btn.is-speaking,
+  .q-tts-spin-icon,
+  .q-tts-auto-toggle,
+  .q-tts-auto-switch-track {
+    animation: none !important;
+    transition: none !important;
+  }
+}

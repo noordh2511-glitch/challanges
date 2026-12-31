@@ -213,7 +213,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.93" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.94" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -555,7 +555,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.93</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.94</span>
                 </div>
               </div>
             </div>
@@ -1155,7 +1155,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.90</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.94</span>
           </div>
         </footer>
       </section>
@@ -2496,6 +2496,36 @@
               <strong>انتهى وقت المعاينة — أجب من ذاكرتك</strong>
               <span>أُخفيت الصورة الآن؛ ستعود للظهور بجانب الإجابة عند كشفها للتحقق من التفاصيل.</span>
             </div>
+          </div>
+
+          <!-- شريط المذيع الصوتي العربي السحابي (Studio TTS — وضع اللعب العادي) -->
+          <div id="q-tts-announcer-bar" class="q-tts-announcer-bar" role="region" aria-label="المذيع الصوتي العربي" hidden>
+            <button
+              type="button"
+              id="btn-q-tts-listen"
+              class="q-tts-listen-btn"
+              aria-pressed="false"
+              aria-busy="false"
+              title="استمع للسؤال بصوت المذيع العربي"
+            >
+              <span id="q-tts-listen-icon" class="q-tts-listen-icon" aria-hidden="true"></span>
+              <span id="q-tts-listen-label" class="q-tts-listen-label">استمع للسؤال</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-q-tts-auto-toggle"
+              class="q-tts-auto-toggle"
+              role="switch"
+              aria-checked="false"
+              title="تشغيل القراءة التلقائية عند فتح كل سؤال"
+            >
+              <span id="q-tts-auto-icon" class="q-tts-auto-icon" aria-hidden="true"></span>
+              <span class="q-tts-auto-label">قراءة تلقائية</span>
+              <span class="q-tts-auto-switch-track" aria-hidden="true">
+                <span class="q-tts-auto-switch-thumb"></span>
+              </span>
+            </button>
           </div>
 
           <p id="modal-question-text" class="question-text"></p>
@@ -5249,6 +5279,7 @@
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.90"></script>
   <script defer src="src/js/olympiadMode.js?v=6.0.90"></script>
   <script defer src="src/utils/moodMatcher.js?v=6.0.90"></script>
-  <script defer src="src/js/app.js?v=6.0.93"></script>
+  <script defer src="src/utils/ttsPlayer.js?v=6.0.94"></script>
+  <script defer src="src/js/app.js?v=6.0.94"></script>
 </body>
 </html>
