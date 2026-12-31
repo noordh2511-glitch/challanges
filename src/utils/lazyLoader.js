@@ -106,14 +106,14 @@
 
   var BUNDLES = {
     "companion:tv": {
-      styles: ["src/css/tvRoom.css?v=6.0.92"],
+      styles: ["src/css/tvRoom.css?v=6.0.95"],
       scripts: [
         "src/utils/tvSessionSync.js?v=6.0.90",
         "src/utils/tvAudioEngine.js?v=6.0.92",
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/taaleelahTvView.js?v=6.0.93"
+        "src/js/taaleelahTvView.js?v=6.0.95"
       ]
     },
     "companion:tv-join": {

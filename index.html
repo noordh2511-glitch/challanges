@@ -213,7 +213,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.94" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.95" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -2720,6 +2720,82 @@
               </div>
             </div>
           </div>
+          <div id="ai-var-section" class="ai-var-section" hidden>
+            <div class="ai-var-trigger-row">
+              <button
+                type="button"
+                id="btn-open-ai-var"
+                class="btn ai-var-trigger-btn"
+                aria-expanded="false"
+                aria-controls="ai-var-panel"
+              >
+                <span id="ai-var-trigger-icon" class="ai-var-btn-icon" aria-hidden="true"></span>
+                <span>حكم الـ VAR الذكي</span>
+              </button>
+            </div>
+
+            <div id="ai-var-panel" class="ai-var-panel" hidden>
+              <div class="ai-var-panel-head">
+                <div class="ai-var-panel-title-wrap">
+                  <span id="ai-var-panel-icon" class="ai-var-panel-icon" aria-hidden="true"></span>
+                  <span class="ai-var-panel-title">حكم الـ VAR الذكي</span>
+                </div>
+                <button
+                  type="button"
+                  id="btn-close-ai-var"
+                  class="ai-var-close-btn"
+                  aria-label="إغلاق حكم الـ VAR الذكي"
+                  title="إغلاق"
+                >
+                  <span id="ai-var-close-icon" class="ai-var-btn-icon" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <div class="ai-var-input-row">
+                <input
+                  type="text"
+                  id="ai-var-player-input"
+                  class="ai-var-input"
+                  maxlength="250"
+                  autocomplete="off"
+                  placeholder="اكتب إجابة اللاعب كما قالها..."
+                  aria-label="إجابة اللاعب للتحكيم بالـ VAR"
+                />
+                <button type="button" id="btn-submit-ai-var" class="btn ai-var-submit-btn">
+                  <span id="ai-var-submit-icon" class="ai-var-btn-icon" aria-hidden="true"></span>
+                  <span id="ai-var-submit-label">فحص بالـ VAR</span>
+                </button>
+              </div>
+
+              <div id="ai-var-error" class="ai-var-error" role="alert" hidden>
+                <span id="ai-var-error-icon" class="ai-var-error-icon" aria-hidden="true"></span>
+                <span id="ai-var-error-text" class="ai-var-error-text"></span>
+              </div>
+
+              <div id="ai-var-result-card" class="ai-var-result-card" aria-live="polite" hidden>
+                <div class="ai-var-result-top">
+                  <span id="ai-var-verdict-badge" class="ai-var-verdict-badge">
+                    <span id="ai-var-verdict-icon" class="ai-var-btn-icon" aria-hidden="true"></span>
+                    <span id="ai-var-verdict-label"></span>
+                  </span>
+                  <div class="ai-var-result-meta">
+                    <span id="ai-var-confidence-pill" class="ai-var-confidence-pill" dir="rtl"></span>
+                    <span id="ai-var-remaining-pill" class="ai-var-remaining-pill" hidden></span>
+                  </div>
+                </div>
+                <div id="ai-var-headline" class="ai-var-headline"></div>
+                <p id="ai-var-reason" class="ai-var-reason"></p>
+                <div id="ai-var-hostline-box" class="ai-var-hostline-box">
+                  <p id="ai-var-hostline" class="ai-var-hostline"></p>
+                  <button type="button" id="btn-ai-var-speak" class="ai-var-speak-btn">
+                    <span id="ai-var-speak-icon" class="ai-var-btn-icon" aria-hidden="true"></span>
+                    <span id="ai-var-speak-label">اسمع قرار الحكم</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div id="var-trigger-bar" class="var-trigger-bar" hidden>
             <button type="button" id="btn-request-var" class="btn btn-gold-outline btn-sm var-request-btn">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
@@ -5280,6 +5356,7 @@
   <script defer src="src/js/olympiadMode.js?v=6.0.90"></script>
   <script defer src="src/utils/moodMatcher.js?v=6.0.90"></script>
   <script defer src="src/utils/ttsPlayer.js?v=6.0.94"></script>
-  <script defer src="src/js/app.js?v=6.0.94"></script>
+  <script defer src="src/utils/varJudgeClient.js?v=6.0.95"></script>
+  <script defer src="src/js/app.js?v=6.0.95"></script>
 </body>
 </html>

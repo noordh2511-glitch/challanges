@@ -489,6 +489,13 @@
       scanTimeout: null,
       voteInterval: null
     },
+    aiVar: {
+      open: false,
+      loading: false,
+      seq: 0,
+      lastResult: null,
+      speakingHostLine: false
+    },
     lastRenderedScores: [0, 0],
     momentum: { streaks: [0, 0], maxDeficits: [0, 0] },
     momentumUndoById: new Map(),
@@ -898,6 +905,35 @@
     varTriggerBar: document.getElementById("var-trigger-bar"),
     btnRequestVar: document.getElementById("btn-request-var"),
     varRemainingPill: document.getElementById("var-remaining-pill"),
+
+    // حكم الـ VAR الذكي (Vertex AI)
+    aiVarSection: document.getElementById("ai-var-section"),
+    btnOpenAiVar: document.getElementById("btn-open-ai-var"),
+    aiVarTriggerIcon: document.getElementById("ai-var-trigger-icon"),
+    aiVarPanel: document.getElementById("ai-var-panel"),
+    aiVarPanelIcon: document.getElementById("ai-var-panel-icon"),
+    btnCloseAiVar: document.getElementById("btn-close-ai-var"),
+    aiVarCloseIcon: document.getElementById("ai-var-close-icon"),
+    aiVarPlayerInput: document.getElementById("ai-var-player-input"),
+    btnSubmitAiVar: document.getElementById("btn-submit-ai-var"),
+    aiVarSubmitIcon: document.getElementById("ai-var-submit-icon"),
+    aiVarSubmitLabel: document.getElementById("ai-var-submit-label"),
+    aiVarError: document.getElementById("ai-var-error"),
+    aiVarErrorIcon: document.getElementById("ai-var-error-icon"),
+    aiVarErrorText: document.getElementById("ai-var-error-text"),
+    aiVarResultCard: document.getElementById("ai-var-result-card"),
+    aiVarVerdictBadge: document.getElementById("ai-var-verdict-badge"),
+    aiVarVerdictIcon: document.getElementById("ai-var-verdict-icon"),
+    aiVarVerdictLabel: document.getElementById("ai-var-verdict-label"),
+    aiVarConfidencePill: document.getElementById("ai-var-confidence-pill"),
+    aiVarRemainingPill: document.getElementById("ai-var-remaining-pill"),
+    aiVarHeadline: document.getElementById("ai-var-headline"),
+    aiVarReason: document.getElementById("ai-var-reason"),
+    aiVarHostlineBox: document.getElementById("ai-var-hostline-box"),
+    aiVarHostline: document.getElementById("ai-var-hostline"),
+    btnAiVarSpeak: document.getElementById("btn-ai-var-speak"),
+    aiVarSpeakIcon: document.getElementById("ai-var-speak-icon"),
+    aiVarSpeakLabel: document.getElementById("ai-var-speak-label"),
     varReviewModal: document.getElementById("var-review-modal"),
     varReviewTitle: document.getElementById("var-review-title"),
     varReviewTeamPill: document.getElementById("var-review-team-pill"),
@@ -10634,6 +10670,7 @@
 
     stopTimerInterval();
     resetVisualModalState();
+    resetAiVarPanel({ cancelRequest: true, stopAudio: false });
 
     const rawVisualType =
       typeof q.visualType === "string" ? q.visualType.trim().toLowerCase() : "normal";
@@ -11216,6 +11253,7 @@
     };
 
     closeVarReview();
+    resetAiVarPanel({ cancelRequest: true, stopAudio: false });
     if (dom.varTriggerBar) dom.varTriggerBar.hidden = true;
     openModal(dom.questionModal);
     resetAllPlayState(false);
@@ -12456,6 +12494,7 @@
     const progressiveBlurSnap = cq.progressiveBlur ? { ...cq.progressiveBlur } : null;
 
     closeVarReview();
+    resetAiVarPanel({ cancelRequest: true, stopAudio: true });
     stopVoiceHostReading();
     stopProgressiveBlurReveal({ clearImage: true, hideBar: !showBriefAnswerPreview });
     stopTimerInterval();
@@ -13266,6 +13305,7 @@
     if (!state.currentQ || state.currentQ.revealed) return;
 
     stopVoiceHostReading();
+    resetAiVarPanel({ cancelRequest: true, stopAudio: false });
     closeVoiceHostDrawer();
     stopProgressiveBlurReveal({ clearImage: true, hideBar: true });
     stopTimerInterval();
@@ -13432,6 +13472,7 @@
     updateTacticalControlsUI();
     updateModalPhaseUI();
     updateVarTriggerUI();
+    updateAiVarTriggerUI();
 
     persistActiveMatch();
     if (!isSilentRestore) {
@@ -13852,6 +13893,365 @@
       }
       dom.varReviewModal.hidden = true;
     }
+  }
+
+  /* =========================================================
+     حكم الـ VAR الذكي (Vertex AI — judgeVarAnswer)
+     ========================================================= */
+  function hydrateAiVarStaticIcons() {
+    if (dom.aiVarTriggerIcon && !dom.aiVarTriggerIcon.dataset.hydrated) {
+      dom.aiVarTriggerIcon.innerHTML = uiIcon("scale");
+      dom.aiVarTriggerIcon.dataset.hydrated = "1";
+    }
+    if (dom.aiVarPanelIcon && !dom.aiVarPanelIcon.dataset.hydrated) {
+      dom.aiVarPanelIcon.innerHTML = uiIcon("scale");
+      dom.aiVarPanelIcon.dataset.hydrated = "1";
+    }
+    if (dom.aiVarCloseIcon && !dom.aiVarCloseIcon.dataset.hydrated) {
+      dom.aiVarCloseIcon.innerHTML = uiIcon("x");
+      dom.aiVarCloseIcon.dataset.hydrated = "1";
+    }
+    if (dom.aiVarErrorIcon && !dom.aiVarErrorIcon.dataset.hydrated) {
+      dom.aiVarErrorIcon.innerHTML = uiIcon("alert-triangle");
+      dom.aiVarErrorIcon.dataset.hydrated = "1";
+    }
+    syncAiVarSubmitButtonUI();
+    syncAiVarSpeakButtonUI();
+  }
+
+  function syncAiVarSubmitButtonUI() {
+    const loading = Boolean(state.aiVar && state.aiVar.loading);
+    if (dom.btnSubmitAiVar) {
+      dom.btnSubmitAiVar.disabled = loading;
+      dom.btnSubmitAiVar.classList.toggle("is-loading", loading);
+      dom.btnSubmitAiVar.setAttribute("aria-busy", String(loading));
+    }
+    if (dom.aiVarSubmitIcon) {
+      const iconName = loading ? "refresh-cw" : "sparkles";
+      const iconCls = loading ? "ai-var-spin-icon" : "";
+      if (dom.aiVarSubmitIcon.dataset.iconName !== iconName) {
+        dom.aiVarSubmitIcon.innerHTML = uiIcon(iconName, iconCls);
+        dom.aiVarSubmitIcon.dataset.iconName = iconName;
+      }
+    }
+    if (dom.aiVarSubmitLabel) {
+      dom.aiVarSubmitLabel.textContent = loading ? "جاري التحكيم..." : "فحص بالـ VAR";
+    }
+  }
+
+  function syncAiVarSpeakButtonUI() {
+    const tts = getTtsPlayerApi();
+    const ttsState =
+      tts && typeof tts.getState === "function"
+        ? tts.getState()
+        : { loading: false, speaking: false };
+    const isReadingThis = Boolean(state.aiVar && state.aiVar.speakingHostLine && (ttsState.loading || ttsState.speaking));
+    if (!ttsState.loading && !ttsState.speaking && state.aiVar && state.aiVar.speakingHostLine) {
+      state.aiVar.speakingHostLine = false;
+    }
+
+    const loading = Boolean(isReadingThis && ttsState.loading);
+    const speaking = Boolean(isReadingThis && ttsState.speaking);
+
+    if (dom.btnAiVarSpeak) {
+      dom.btnAiVarSpeak.classList.toggle("is-loading", loading);
+      dom.btnAiVarSpeak.classList.toggle("is-speaking", speaking);
+      dom.btnAiVarSpeak.setAttribute("aria-pressed", String(speaking || loading));
+    }
+    if (dom.aiVarSpeakIcon) {
+      const iconName = loading ? "refresh-cw" : speaking ? "audio-lines" : "volume-2";
+      const iconCls = loading ? "ai-var-spin-icon" : "";
+      if (dom.aiVarSpeakIcon.dataset.iconName !== iconName) {
+        dom.aiVarSpeakIcon.innerHTML = uiIcon(iconName, iconCls);
+        dom.aiVarSpeakIcon.dataset.iconName = iconName;
+      }
+    }
+    if (dom.aiVarSpeakLabel) {
+      dom.aiVarSpeakLabel.textContent = loading
+        ? "جاري التحضير..."
+        : speaking
+          ? "إيقاف القراءة"
+          : "اسمع قرار الحكم";
+    }
+  }
+
+  function getAiVarQuestionContext() {
+    const cq = state.currentQ;
+    if (!cq || !cq.question) return null;
+    const question =
+      String(cq.question.question || "").trim() ||
+      (dom.modalQuestionText ? String(dom.modalQuestionText.textContent || "").trim() : "");
+    const officialAnswer =
+      String(cq.question.answer || "").trim() ||
+      (dom.modalAnswerText ? String(dom.modalAnswerText.textContent || "").trim() : "");
+    const reqIdx = getVarRequestingTeamIndex(cq);
+    const team = state.teams[reqIdx];
+    const teamName = team && typeof team.name === "string" ? team.name.trim() : "";
+    const categoryName =
+      cq.category && typeof cq.category.name === "string" ? cq.category.name.trim() : "";
+
+    return {
+      question,
+      officialAnswer,
+      teamName,
+      categoryName
+    };
+  }
+
+  function updateAiVarTriggerUI() {
+    if (!dom.aiVarSection) return;
+    const cq = state.currentQ;
+    const ctx = cq && cq.revealed ? getAiVarQuestionContext() : null;
+    const canShow = Boolean(ctx && ctx.question && ctx.officialAnswer);
+    dom.aiVarSection.hidden = !canShow;
+    if (canShow) {
+      hydrateAiVarStaticIcons();
+    } else {
+      resetAiVarPanel({ cancelRequest: true, stopAudio: false });
+    }
+  }
+
+  function resetAiVarPanel({ cancelRequest = true, stopAudio = false } = {}) {
+    if (state.aiVar) {
+      state.aiVar.seq += 1;
+      state.aiVar.open = false;
+      state.aiVar.loading = false;
+      state.aiVar.lastResult = null;
+      if (stopAudio && state.aiVar.speakingHostLine) {
+        stopQuestionTtsReading();
+      }
+      state.aiVar.speakingHostLine = false;
+    }
+    if (cancelRequest && window.TaaleelahVarJudge && typeof window.TaaleelahVarJudge.cancelPending === "function") {
+      window.TaaleelahVarJudge.cancelPending();
+    }
+    if (dom.questionModal) {
+      dom.questionModal.classList.remove("is-ai-var-open");
+    }
+    if (dom.aiVarPanel) dom.aiVarPanel.hidden = true;
+    if (dom.btnOpenAiVar) {
+      dom.btnOpenAiVar.setAttribute("aria-expanded", "false");
+      dom.btnOpenAiVar.classList.remove("is-active");
+    }
+    if (dom.aiVarPlayerInput) {
+      dom.aiVarPlayerInput.value = "";
+      dom.aiVarPlayerInput.disabled = false;
+    }
+    if (dom.aiVarError) dom.aiVarError.hidden = true;
+    if (dom.aiVarErrorText) dom.aiVarErrorText.textContent = "";
+    if (dom.aiVarResultCard) {
+      dom.aiVarResultCard.hidden = true;
+      dom.aiVarResultCard.classList.remove("is-accepted", "is-rejected", "is-partial");
+    }
+    syncAiVarSubmitButtonUI();
+    syncAiVarSpeakButtonUI();
+  }
+
+  function toggleAiVarPanel(forceState) {
+    if (!dom.aiVarPanel || !state.currentQ || !state.currentQ.revealed) return;
+    const nextOpen = typeof forceState === "boolean" ? forceState : !state.aiVar.open;
+    state.aiVar.open = nextOpen;
+    dom.aiVarPanel.hidden = !nextOpen;
+    if (dom.questionModal) {
+      dom.questionModal.classList.toggle("is-ai-var-open", nextOpen);
+    }
+    if (dom.btnOpenAiVar) {
+      dom.btnOpenAiVar.setAttribute("aria-expanded", String(nextOpen));
+      dom.btnOpenAiVar.classList.toggle("is-active", nextOpen);
+    }
+    if (nextOpen) {
+      hydrateAiVarStaticIcons();
+      if (dom.aiVarPlayerInput) {
+        try {
+          dom.aiVarPlayerInput.focus();
+        } catch (_e) {}
+      }
+      try {
+        dom.aiVarPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (_e) {}
+    } else if (state.aiVar.loading && window.TaaleelahVarJudge && typeof window.TaaleelahVarJudge.cancelPending === "function") {
+      state.aiVar.seq += 1;
+      state.aiVar.loading = false;
+      window.TaaleelahVarJudge.cancelPending();
+      syncAiVarSubmitButtonUI();
+    }
+  }
+
+  function showAiVarError(message) {
+    if (!dom.aiVarError || !dom.aiVarErrorText) return;
+    dom.aiVarErrorText.textContent = String(message || "تعذّر تشغيل حكم الـ VAR حالياً.");
+    dom.aiVarError.hidden = false;
+  }
+
+  function renderAiVarResult(result) {
+    if (!dom.aiVarResultCard || !result) return;
+    const verdict = String(result.verdict || "").toUpperCase();
+    const verdictMetaMap = {
+      ACCEPTED: { cls: "is-accepted", icon: "check-circle", label: "مقبولة" },
+      REJECTED: { cls: "is-rejected", icon: "x-circle", label: "مرفوضة" },
+      PARTIAL: { cls: "is-partial", icon: "alert-triangle", label: "جزئية" }
+    };
+    const meta = verdictMetaMap[verdict] || verdictMetaMap.PARTIAL;
+
+    dom.aiVarResultCard.classList.remove("is-accepted", "is-rejected", "is-partial");
+    dom.aiVarResultCard.classList.add(meta.cls);
+
+    if (dom.aiVarVerdictIcon) {
+      dom.aiVarVerdictIcon.innerHTML = uiIcon(meta.icon);
+    }
+    if (dom.aiVarVerdictLabel) {
+      dom.aiVarVerdictLabel.textContent = meta.label;
+    }
+    if (dom.aiVarConfidencePill) {
+      const conf = Number.isFinite(Number(result.confidence)) ? Math.round(Number(result.confidence)) : 75;
+      dom.aiVarConfidencePill.textContent = `ثقة ${conf}%`;
+    }
+    if (dom.aiVarRemainingPill) {
+      if (typeof result.remaining === "number" && Number.isFinite(result.remaining)) {
+        dom.aiVarRemainingPill.textContent = `متبقي اليوم: ${result.remaining}`;
+        dom.aiVarRemainingPill.hidden = false;
+      } else {
+        dom.aiVarRemainingPill.hidden = true;
+      }
+    }
+    if (dom.aiVarHeadline) {
+      dom.aiVarHeadline.textContent = String(result.headline || "");
+    }
+    if (dom.aiVarReason) {
+      dom.aiVarReason.textContent = String(result.reason || "");
+    }
+    if (dom.aiVarHostline) {
+      dom.aiVarHostline.textContent = String(result.hostLine || "");
+    }
+    if (dom.aiVarHostlineBox) {
+      dom.aiVarHostlineBox.hidden = !result.hostLine;
+    }
+
+    if (dom.aiVarError) dom.aiVarError.hidden = true;
+    dom.aiVarResultCard.hidden = false;
+    syncAiVarSpeakButtonUI();
+
+    try {
+      dom.aiVarResultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (_e) {}
+  }
+
+  async function submitAiVarJudgment() {
+    if (!state.aiVar || state.aiVar.loading) return;
+    const ctx = getAiVarQuestionContext();
+    if (!ctx || !ctx.question || !ctx.officialAnswer) {
+      showAiVarError("بيانات السؤال أو الإجابة الرسمية غير مكتملة حالياً.");
+      return;
+    }
+
+    const playerAnswer = dom.aiVarPlayerInput ? String(dom.aiVarPlayerInput.value || "").trim() : "";
+    if (!playerAnswer) {
+      showAiVarError("اكتب إجابة اللاعب أولاً ثم اضغط فحص بالـ VAR.");
+      if (dom.aiVarPlayerInput) dom.aiVarPlayerInput.focus();
+      return;
+    }
+
+    const judgeApi = window.TaaleelahVarJudge;
+    if (!judgeApi || typeof judgeApi.requestAiVarJudgment !== "function") {
+      showAiVarError("خدمة حكم الـ VAR الذكي غير متوفرة حالياً.");
+      return;
+    }
+
+    state.aiVar.loading = true;
+    const mySeq = ++state.aiVar.seq;
+    if (dom.aiVarError) dom.aiVarError.hidden = true;
+    if (dom.aiVarPlayerInput) dom.aiVarPlayerInput.disabled = true;
+    syncAiVarSubmitButtonUI();
+
+    try {
+      const res = await judgeApi.requestAiVarJudgment({
+        question: ctx.question,
+        officialAnswer: ctx.officialAnswer,
+        playerAnswer,
+        teamName: ctx.teamName,
+        categoryName: ctx.categoryName
+      });
+
+      if (!state.aiVar || mySeq !== state.aiVar.seq) return;
+
+      if (res && res.aborted) return;
+
+      if (!res || !res.ok) {
+        if (dom.aiVarResultCard) dom.aiVarResultCard.hidden = true;
+        showAiVarError((res && res.error) || "تعذّر الحصول على قرار حكم الـ VAR حالياً.");
+        return;
+      }
+
+      state.aiVar.lastResult = res;
+      renderAiVarResult(res);
+
+      if (window.SeenJeemAudio) {
+        if (res.verdict === "ACCEPTED" && typeof window.SeenJeemAudio.playScore === "function") {
+          window.SeenJeemAudio.playScore(true);
+        } else if (res.verdict === "REJECTED" && typeof window.SeenJeemAudio.playWrongAnswer === "function") {
+          window.SeenJeemAudio.playWrongAnswer();
+        } else if (typeof window.SeenJeemAudio.playAttentionChime === "function") {
+          window.SeenJeemAudio.playAttentionChime();
+        }
+      }
+      triggerHaptic(res.verdict === "ACCEPTED" ? "correct" : res.verdict === "REJECTED" ? "wrong" : "tap");
+    } finally {
+      if (state.aiVar && mySeq === state.aiVar.seq) {
+        state.aiVar.loading = false;
+        if (dom.aiVarPlayerInput) dom.aiVarPlayerInput.disabled = false;
+        syncAiVarSubmitButtonUI();
+      }
+    }
+  }
+
+  function handleAiVarSpeakClick() {
+    const tts = getTtsPlayerApi();
+    if (!tts || typeof tts.speak !== "function") {
+      showToast("المذيع الصوتي غير متاح حالياً.", "info");
+      return;
+    }
+
+    if (state.aiVar && state.aiVar.speakingHostLine && tts.isBusy()) {
+      state.aiVar.speakingHostLine = false;
+      stopQuestionTtsReading();
+      syncAiVarSpeakButtonUI();
+      return;
+    }
+
+    const hostLine =
+      state.aiVar && state.aiVar.lastResult && typeof state.aiVar.lastResult.hostLine === "string"
+        ? state.aiVar.lastResult.hostLine.trim()
+        : "";
+    if (!hostLine) return;
+
+    const vh = getVoiceHostApi();
+    if (vh && typeof vh.stop === "function") {
+      vh.stop();
+    }
+
+    state.aiVar.speakingHostLine = true;
+    syncAiVarSpeakButtonUI();
+
+    tts
+      .speak(hostLine, {
+        voiceStyle: "studio",
+        force: true,
+        onEnd: () => {
+          if (state.aiVar) state.aiVar.speakingHostLine = false;
+          syncAiVarSpeakButtonUI();
+        }
+      })
+      .then((res) => {
+        if (!res || !res.ok) {
+          if (state.aiVar) state.aiVar.speakingHostLine = false;
+          syncAiVarSpeakButtonUI();
+          handleQuestionTtsResult(res, { isManual: true });
+        }
+      })
+      .catch(() => {
+        if (state.aiVar) state.aiVar.speakingHostLine = false;
+        syncAiVarSpeakButtonUI();
+      });
   }
 
   /* =========================================================
@@ -15745,6 +16145,10 @@
 
     if (key === "Escape") {
       e.preventDefault();
+      if (state.aiVar && state.aiVar.open) {
+        toggleAiVarPanel(false);
+        return;
+      }
       if (state.voiceHostDrawerOpen) {
         closeVoiceHostDrawer();
         return;
@@ -17353,6 +17757,8 @@
       dom.qTtsAutoIcon.innerHTML = uiIcon("radio");
       dom.qTtsAutoIcon.dataset.hydrated = "1";
     }
+
+    syncAiVarSpeakButtonUI();
   }
 
   function handleQuestionTtsResult(res, { isManual = true } = {}) {
@@ -18978,6 +19384,7 @@
 
     // إيقاف مؤقت أي عدّاد جارٍ (عام، من غير كلام، سرقة، أو الجولة النهائية) وأي مقطع صوتي دون إغلاق السؤال
     stopVoiceHostReading();
+    resetAiVarPanel({ cancelRequest: true, stopAudio: false });
     closeVoiceHostDrawer();
     stopActiveAudioChallenge();
     if (state.videoScene && state.videoScene.controller) {
@@ -23614,6 +24021,33 @@
     if (dom.btnRequestVar) {
       dom.btnRequestVar.addEventListener("click", openVarReview);
     }
+
+    // حكم الـ VAR الذكي (Vertex AI)
+    if (dom.btnOpenAiVar) {
+      dom.btnOpenAiVar.addEventListener("click", () => toggleAiVarPanel());
+    }
+    if (dom.btnCloseAiVar) {
+      dom.btnCloseAiVar.addEventListener("click", () => toggleAiVarPanel(false));
+    }
+    if (dom.btnSubmitAiVar) {
+      dom.btnSubmitAiVar.addEventListener("click", submitAiVarJudgment);
+    }
+    if (dom.aiVarPlayerInput) {
+      dom.aiVarPlayerInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitAiVarJudgment();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleAiVarPanel(false);
+        }
+      });
+    }
+    if (dom.btnAiVarSpeak) {
+      dom.btnAiVarSpeak.addEventListener("click", handleAiVarSpeakClick);
+    }
+    hydrateAiVarStaticIcons();
     if (dom.btnVarCloseTop) {
       dom.btnVarCloseTop.addEventListener("click", closeVarReview);
     }

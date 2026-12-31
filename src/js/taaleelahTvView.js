@@ -656,6 +656,16 @@
       this.tvVoiceHostEnabled = this._loadTvVoiceHostPref();
       this._lastTvVoiceHostKey = "";
       this._tvVoiceHostUnsub = null;
+      this._aiVarState = {
+        questionKey: "",
+        open: false,
+        loading: false,
+        playerAnswer: "",
+        result: null,
+        error: "",
+        seq: 0,
+        context: null
+      };
       this._audioCtx = null;
       this._lastSfxTs = 0;
       this._lastSpokenKey = "";
@@ -2068,6 +2078,332 @@
       this._speakTvQuestionWithStudioVoice(ctx.questionText, { force: true });
     }
 
+    _resetTvAiVarState({ cancelRequest = true, questionKey = "" } = {}) {
+      if (!this._aiVarState) {
+        this._aiVarState = {
+          questionKey: "",
+          open: false,
+          loading: false,
+          playerAnswer: "",
+          result: null,
+          error: "",
+          seq: 0,
+          context: null
+        };
+      }
+      this._aiVarState.seq += 1;
+      this._aiVarState.questionKey = String(questionKey || "");
+      this._aiVarState.open = false;
+      this._aiVarState.loading = false;
+      this._aiVarState.playerAnswer = "";
+      this._aiVarState.result = null;
+      this._aiVarState.error = "";
+      if (!questionKey) {
+        this._aiVarState.context = null;
+      }
+      if (cancelRequest && window.TaaleelahVarJudge && typeof window.TaaleelahVarJudge.cancelPending === "function") {
+        window.TaaleelahVarJudge.cancelPending();
+      }
+    }
+
+    _syncTvAiVarContext(ctx) {
+      if (!ctx || !ctx.revealed || !ctx.question || !ctx.officialAnswer) {
+        if (this._aiVarState && (this._aiVarState.questionKey || this._aiVarState.open || this._aiVarState.result)) {
+          this._resetTvAiVarState({ cancelRequest: true, questionKey: "" });
+        }
+        return false;
+      }
+      const key = String(ctx.questionKey || `${ctx.question}::${ctx.officialAnswer}`);
+      if (!this._aiVarState || this._aiVarState.questionKey !== key) {
+        this._resetTvAiVarState({ cancelRequest: true, questionKey: key });
+      }
+      this._aiVarState.context = {
+        questionKey: key,
+        question: String(ctx.question || "").trim(),
+        officialAnswer: String(ctx.officialAnswer || "").trim(),
+        teamName: String(ctx.teamName || "").trim(),
+        categoryName: String(ctx.categoryName || "").trim()
+      };
+      return true;
+    }
+
+    _renderTvAiVarInnerHtml(ctx) {
+      if (!this._syncTvAiVarContext(ctx)) return "";
+      const st = this._aiVarState;
+      const res = st.result;
+
+      let resultHtml = "";
+      if (res) {
+        const verdict = String(res.verdict || "").toUpperCase();
+        const metaMap = {
+          ACCEPTED: { cls: "is-accepted", icon: "check-circle", label: "مقبولة" },
+          REJECTED: { cls: "is-rejected", icon: "x-circle", label: "مرفوضة" },
+          PARTIAL: { cls: "is-partial", icon: "alert-triangle", label: "جزئية" }
+        };
+        const meta = metaMap[verdict] || metaMap.PARTIAL;
+        const conf = Number.isFinite(Number(res.confidence)) ? Math.round(Number(res.confidence)) : 75;
+        const remHtml =
+          typeof res.remaining === "number" && Number.isFinite(res.remaining)
+            ? `<span class="ttv-ai-var-conf-pill">متبقي اليوم: ${res.remaining}</span>`
+            : "";
+
+        resultHtml = `
+          <div class="ttv-ai-var-card ${meta.cls}" aria-live="polite">
+            <div class="ttv-ai-var-card-top">
+              <span class="ttv-ai-var-badge">${tvIcon(meta.icon)}<span>${meta.label}</span></span>
+              <div class="ttv-ai-var-meta">
+                <span class="ttv-ai-var-conf-pill">ثقة ${conf}%</span>
+                ${remHtml}
+              </div>
+            </div>
+            <div class="ttv-ai-var-headline">${escapeHtml(res.headline || "")}</div>
+            ${res.reason ? `<p class="ttv-ai-var-reason">${escapeHtml(res.reason)}</p>` : ""}
+            ${
+              res.hostLine
+                ? `
+                  <div class="ttv-ai-var-hostline-row">
+                    <p class="ttv-ai-var-hostline">${escapeHtml(res.hostLine)}</p>
+                    <button
+                      type="button"
+                      class="ttv-ai-var-speak-btn"
+                      data-ttv-ai-var-speak="1"
+                      data-tv-focusable="true"
+                      data-tv-focus-id="ai-var-speak"
+                    >
+                      ${tvIcon("volume-2")}
+                      <span>اسمع قرار الحكم</span>
+                    </button>
+                  </div>
+                `
+                : ""
+            }
+          </div>
+        `;
+      }
+
+      const panelHtml = st.open
+        ? `
+          <div class="ttv-ai-var-panel">
+            <div class="ttv-ai-var-head">
+              <span class="ttv-ai-var-title">${tvIcon("scale")}<span>حكم الـ VAR الذكي</span></span>
+              <button
+                type="button"
+                class="ttv-ai-var-close-btn"
+                data-ttv-ai-var-close="1"
+                data-tv-focusable="true"
+                data-tv-focus-id="ai-var-close"
+                aria-label="إغلاق حكم الـ VAR الذكي"
+              >
+                ${tvIcon("x")}
+              </button>
+            </div>
+            <div class="ttv-ai-var-input-row">
+              <input
+                type="text"
+                id="ttv-ai-var-input"
+                class="ttv-ai-var-input"
+                maxlength="250"
+                autocomplete="off"
+                placeholder="اكتب إجابة اللاعب كما قالها..."
+                aria-label="إجابة اللاعب للتحكيم بالـ VAR"
+                value="${escapeHtml(st.playerAnswer || "")}"
+                ${st.loading ? "disabled" : ""}
+              />
+              <button
+                type="button"
+                id="ttv-btn-ai-var-submit"
+                class="ttv-ai-var-submit-btn"
+                data-ttv-ai-var-submit="1"
+                data-tv-focusable="true"
+                data-tv-focus-id="ai-var-submit"
+                ${st.loading ? "disabled" : ""}
+              >
+                ${tvIcon(st.loading ? "refresh-cw" : "sparkles", st.loading ? "ttv-ai-var-spin" : "")}
+                <span>${st.loading ? "جاري التحكيم..." : "فحص بالـ VAR"}</span>
+              </button>
+            </div>
+            ${
+              st.error
+                ? `<div class="ttv-ai-var-error" role="alert">${tvIcon("alert-triangle")}<span>${escapeHtml(st.error)}</span></div>`
+                : ""
+            }
+            ${resultHtml}
+          </div>
+        `
+        : "";
+
+      return `
+        <button
+          type="button"
+          id="ttv-btn-ai-var-toggle"
+          class="ttv-ai-var-trigger-btn${st.open ? " is-active" : ""}"
+          data-ttv-ai-var-toggle="1"
+          data-tv-focusable="true"
+          data-tv-focus-id="ai-var-toggle"
+          aria-expanded="${st.open ? "true" : "false"}"
+        >
+          ${tvIcon("scale")}
+          <span>حكم الـ VAR الذكي</span>
+        </button>
+        ${panelHtml}
+      `;
+    }
+
+    _rerenderTvAiVarMount({ focusInput = false } = {}) {
+      if (!this.root) return;
+      const mount = this.root.querySelector("#ttv-ai-var-mount");
+      if (!mount || !this._aiVarState || !this._aiVarState.context) return;
+      mount.innerHTML = this._renderTvAiVarInnerHtml({
+        ...this._aiVarState.context,
+        revealed: true
+      });
+      this._bindTvAiVarEvents();
+      if (focusInput) {
+        const inp = mount.querySelector("#ttv-ai-var-input");
+        if (inp && typeof inp.focus === "function") {
+          try {
+            inp.focus();
+          } catch (_e) {}
+        }
+      }
+    }
+
+    _toggleTvAiVarPanel(forceState) {
+      if (!this._aiVarState || !this._aiVarState.context) return;
+      const nextOpen = typeof forceState === "boolean" ? forceState : !this._aiVarState.open;
+      this._aiVarState.open = nextOpen;
+      if (!nextOpen && this._aiVarState.loading) {
+        this._aiVarState.seq += 1;
+        this._aiVarState.loading = false;
+        if (window.TaaleelahVarJudge && typeof window.TaaleelahVarJudge.cancelPending === "function") {
+          window.TaaleelahVarJudge.cancelPending();
+        }
+      }
+      this._rerenderTvAiVarMount({ focusInput: nextOpen });
+    }
+
+    _speakTvAiVarHostLine(hostLine, { isAuto = false } = {}) {
+      const clean = String(hostLine || "").trim();
+      if (!clean) return;
+      const { isTvMuted } = this._getTvAnnouncerUiState();
+      if (isTvMuted) {
+        if (!isAuto) {
+          this._showTvToast("الصوت مكتوم حالياً — فعّل الصوت لسماع قرار الحكم.", "info");
+        }
+        return;
+      }
+      if (isAuto && !this.tvVoiceHostEnabled) return;
+      this._ensureAudioUnlocked();
+      const tvAudio = typeof window !== "undefined" ? window.TaaleelahTvAudio : null;
+      if (tvAudio && typeof tvAudio.speakTvQuestion === "function") {
+        this._speakTvQuestionWithStudioVoice(clean, { force: !isAuto });
+      }
+    }
+
+    async _submitTvAiVarJudgment() {
+      if (!this._aiVarState || this._aiVarState.loading || !this._aiVarState.context) return;
+      const inputEl = this.root ? this.root.querySelector("#ttv-ai-var-input") : null;
+      if (inputEl) {
+        this._aiVarState.playerAnswer = String(inputEl.value || "");
+      }
+      const playerAnswer = String(this._aiVarState.playerAnswer || "").trim();
+      if (!playerAnswer) {
+        this._aiVarState.error = "اكتب إجابة اللاعب أولاً ثم اضغط فحص بالـ VAR.";
+        this._rerenderTvAiVarMount({ focusInput: true });
+        return;
+      }
+
+      const judgeApi = window.TaaleelahVarJudge;
+      if (!judgeApi || typeof judgeApi.requestAiVarJudgment !== "function") {
+        this._aiVarState.error = "خدمة حكم الـ VAR الذكي غير متوفرة حالياً.";
+        this._rerenderTvAiVarMount();
+        return;
+      }
+
+      const ctx = this._aiVarState.context;
+      const mySeq = ++this._aiVarState.seq;
+      this._aiVarState.loading = true;
+      this._aiVarState.error = "";
+      this._rerenderTvAiVarMount();
+
+      try {
+        const res = await judgeApi.requestAiVarJudgment({
+          question: ctx.question,
+          officialAnswer: ctx.officialAnswer,
+          playerAnswer,
+          teamName: ctx.teamName,
+          categoryName: ctx.categoryName
+        });
+
+        if (!this._aiVarState || mySeq !== this._aiVarState.seq) return;
+        if (res && res.aborted) return;
+
+        if (!res || !res.ok) {
+          this._aiVarState.result = null;
+          this._aiVarState.error = (res && res.error) || "تعذّر تشغيل حكم الـ VAR الذكي حالياً.";
+          return;
+        }
+
+        this._aiVarState.result = res;
+        this._aiVarState.error = "";
+
+        if (res.hostLine && this.tvVoiceHostEnabled) {
+          this._speakTvAiVarHostLine(res.hostLine, { isAuto: true });
+        }
+      } finally {
+        if (this._aiVarState && mySeq === this._aiVarState.seq) {
+          this._aiVarState.loading = false;
+          this._rerenderTvAiVarMount();
+        }
+      }
+    }
+
+    _bindTvAiVarEvents() {
+      if (!this.root) return;
+      const mount = this.root.querySelector("#ttv-ai-var-mount");
+      if (!mount) return;
+
+      const toggleBtn = mount.querySelector("[data-ttv-ai-var-toggle]");
+      if (toggleBtn && !toggleBtn.dataset.varBound) {
+        toggleBtn.dataset.varBound = "1";
+        toggleBtn.addEventListener("click", () => this._toggleTvAiVarPanel());
+      }
+
+      const closeBtn = mount.querySelector("[data-ttv-ai-var-close]");
+      if (closeBtn && !closeBtn.dataset.varBound) {
+        closeBtn.dataset.varBound = "1";
+        closeBtn.addEventListener("click", () => this._toggleTvAiVarPanel(false));
+      }
+
+      const inputEl = mount.querySelector("#ttv-ai-var-input");
+      if (inputEl && !inputEl.dataset.varBound) {
+        inputEl.dataset.varBound = "1";
+        inputEl.addEventListener("input", () => {
+          if (this._aiVarState) {
+            this._aiVarState.playerAnswer = String(inputEl.value || "");
+          }
+        });
+      }
+
+      const submitBtn = mount.querySelector("[data-ttv-ai-var-submit]");
+      if (submitBtn && !submitBtn.dataset.varBound) {
+        submitBtn.dataset.varBound = "1";
+        submitBtn.addEventListener("click", () => this._submitTvAiVarJudgment());
+      }
+
+      const speakBtn = mount.querySelector("[data-ttv-ai-var-speak]");
+      if (speakBtn && !speakBtn.dataset.varBound) {
+        speakBtn.dataset.varBound = "1";
+        speakBtn.addEventListener("click", () => {
+          const line =
+            this._aiVarState && this._aiVarState.result && this._aiVarState.result.hostLine
+              ? this._aiVarState.result.hostLine
+              : "";
+          this._speakTvAiVarHostLine(line, { isAuto: false });
+        });
+      }
+    }
+
     toggleTvVoiceHost() {
       this.tvVoiceHostEnabled = !this.tvVoiceHostEnabled;
       this._saveTvVoiceHostPref(this.tvVoiceHostEnabled);
@@ -2851,6 +3187,26 @@
       this._keyListener = (e) => {
         if (!this.root || this.root.hidden) return;
         const key = e.key;
+        const activeEl = document.activeElement;
+        const isTypingInInput = Boolean(
+          activeEl &&
+          this.root.contains(activeEl) &&
+          (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")
+        );
+        if (isTypingInInput) {
+          if (key === "Escape") {
+            e.preventDefault();
+            if (this._aiVarState && this._aiVarState.open) {
+              this._toggleTvAiVarPanel(false);
+            } else if (typeof activeEl.blur === "function") {
+              activeEl.blur();
+            }
+          } else if (key === "Enter" && activeEl.id === "ttv-ai-var-input") {
+            e.preventDefault();
+            this._submitTvAiVarJudgment();
+          }
+          return;
+        }
 
         if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
           e.preventDefault();
@@ -4262,6 +4618,19 @@
               </div>`
             : "";
 
+        const activeLegacyTeam = teams[activeTurn] || teams[0];
+        const legacyVarHtml =
+          isRevealed && qv.answerText
+            ? this._renderTvAiVarInnerHtml({
+                revealed: true,
+                questionKey: `legacy::${qv.questionId || ""}::${displayQuestionText || qv.questionText || ""}::${qv.answerText}`,
+                question: displayQuestionText || qv.questionText || "",
+                officialAnswer: qv.answerText || "",
+                teamName: (activeLegacyTeam && activeLegacyTeam.name) || "",
+                categoryName: qv.categoryName || ""
+              })
+            : (this._syncTvAiVarContext({ revealed: false }), "");
+
         const revealBoxHtml =
           isRevealed && (qv.answerText || ansImgInBox)
             ? `
@@ -4270,6 +4639,7 @@
                 ${qv.answerText ? `<strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>` : ""}
                 ${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}
                 ${ansImgInBox}
+                ${legacyVarHtml ? `<div id="ttv-ai-var-mount" class="ttv-ai-var-mount">${legacyVarHtml}</div>` : ""}
               </div>
             `
             : "";
@@ -6688,14 +7058,30 @@
 
             <div id="ttv-room-answer-slot">${
               !isMemViewing && st.showAnswer && st.answerText
-                ? `
-                  <div class="ttv-room-answer-banner">
+                ? (() => {
+                    const roomVarTeam = hasWinner
+                      ? buzzerTeamName || ""
+                      : activeTeam === 2
+                        ? teamNames.B || ""
+                        : teamNames.A || "";
+                    const roomVarHtml = this._renderTvAiVarInnerHtml({
+                      revealed: true,
+                      questionKey: `tvRoom::${st.questionId || st.questionIndex || ""}::${cleanTvQText || ""}::${st.answerText}`,
+                      question: cleanTvQText || st.questionText || "",
+                      officialAnswer: st.answerText || "",
+                      teamName: roomVarTeam,
+                      categoryName: st.categoryName || ""
+                    });
+                    return `
+                  <div class="ttv-room-answer-banner" data-answer-sig="${escapeHtml(st.answerText)}">
                     <span>${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span>
                     <strong>${escapeHtml(st.answerText)}</strong>
                     ${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}
+                    ${roomVarHtml ? `<div id="ttv-ai-var-mount" class="ttv-ai-var-mount">${roomVarHtml}</div>` : ""}
                   </div>
-                `
-                : ""
+                `;
+                  })()
+                : (this._syncTvAiVarContext({ revealed: false }), "")
             }</div>
           </section>
         </main>
@@ -7028,10 +7414,34 @@
 
       const answerSlot = document.getElementById("ttv-room-answer-slot");
       if (answerSlot) {
-        const nextAnsHtml = st.showAnswer && st.answerText
-          ? `<div class="ttv-room-answer-banner"><span>${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong>${escapeHtml(st.answerText)}</strong>${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}</div>`
-          : "";
-        if (answerSlot.innerHTML !== nextAnsHtml) answerSlot.innerHTML = nextAnsHtml;
+        if (!isMemViewing && st.showAnswer && st.answerText) {
+          const patchCleanQ =
+            (document.getElementById("ttv-room-q-headline") &&
+              String(document.getElementById("ttv-room-q-headline").textContent || "").trim()) ||
+            String(st.questionText || "").trim();
+          const roomVarTeam = hasWinner
+            ? buzzerTeamName || ""
+            : activeTeam === 2
+              ? teamNames.B || ""
+              : teamNames.A || "";
+          const existingBanner = answerSlot.querySelector(".ttv-room-answer-banner");
+          const sameBanner = existingBanner && existingBanner.getAttribute("data-answer-sig") === String(st.answerText);
+          if (!sameBanner) {
+            const roomVarHtml = this._renderTvAiVarInnerHtml({
+              revealed: true,
+              questionKey: `tvRoom::${st.questionId || st.questionIndex || ""}::${patchCleanQ}::${st.answerText}`,
+              question: patchCleanQ,
+              officialAnswer: st.answerText || "",
+              teamName: roomVarTeam,
+              categoryName: st.categoryName || ""
+            });
+            answerSlot.innerHTML = `<div class="ttv-room-answer-banner" data-answer-sig="${escapeHtml(st.answerText)}"><span>${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong>${escapeHtml(st.answerText)}</strong>${st.explanationText ? `<small class="ttv-room-answer-expl">${escapeHtml(st.explanationText)}</small>` : ""}${roomVarHtml ? `<div id="ttv-ai-var-mount" class="ttv-ai-var-mount">${roomVarHtml}</div>` : ""}</div>`;
+            this._bindTvAiVarEvents();
+          }
+        } else if (answerSlot.innerHTML !== "") {
+          this._syncTvAiVarContext({ revealed: false });
+          answerSlot.innerHTML = "";
+        }
       }
 
       // 5) تحديث مؤثر الصورة (blur/zoom/invert/silhouette) عند إظهار الإجابة بدون إعادة إنشاء الوسائط
@@ -7107,10 +7517,22 @@
         }
         const existingRev = textCol.querySelector(".ttv-answer-reveal-box");
         if (isRevealed && qv.answerText && !existingRev) {
+          const teams = toOrderedList(p.teams || []);
+          const activeTurn = Number(p.activeTurn) || 0;
+          const activeTeamObj = teams[activeTurn] || teams[0];
+          const sideVarHtml = this._renderTvAiVarInnerHtml({
+            revealed: true,
+            questionKey: `legacy::${qv.questionId || ""}::${qv.questionText || ""}::${qv.answerText}`,
+            question: String(qv.questionText || qv.question || "").trim(),
+            officialAnswer: String(qv.answerText || "").trim(),
+            teamName: (activeTeamObj && activeTeamObj.name) || "",
+            categoryName: String(qv.categoryName || "").trim()
+          });
           textCol.insertAdjacentHTML(
             "beforeend",
-            `<div class="ttv-answer-reveal-box is-side-reveal"><span class="ttv-answer-reveal-tag">${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}</div>`
+            `<div class="ttv-answer-reveal-box is-side-reveal"><span class="ttv-answer-reveal-tag">${tvIcon("check-circle")}<span>الإجابة الصحيحة</span></span><strong class="ttv-answer-reveal-text">${escapeHtml(qv.answerText)}</strong>${qv.explanationText ? `<p class="ttv-answer-reveal-exp">${escapeHtml(qv.explanationText)}</p>` : ""}${sideVarHtml ? `<div id="ttv-ai-var-mount" class="ttv-ai-var-mount">${sideVarHtml}</div>` : ""}</div>`
           );
+          this._bindTvAiVarEvents();
         }
       }
       return true;
@@ -7251,6 +7673,8 @@
       this.root.querySelectorAll("[data-ttv-replay-question]").forEach((btn) => {
         btn.addEventListener("click", () => this.replayCurrentTvQuestion());
       });
+
+      this._bindTvAiVarEvents();
 
       const feudBgmBtn = document.getElementById("ttv-btn-feud-bgm-toggle");
       if (feudBgmBtn) {
