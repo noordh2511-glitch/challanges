@@ -26,11 +26,12 @@
       el.async = false;
       el.onload = function () {
         el.dataset.lazyLoaded = "1";
-        if (src === "src/utils/aiCategoryStudio.js") {
+        var cleanSrc = String(src || "").split("?")[0];
+        if (cleanSrc === "src/utils/aiCategoryStudio.js") {
           hydrateDeferredAiStudio();
-        } else if (src === "src/utils/tvSessionSync.js") {
+        } else if (cleanSrc === "src/utils/tvSessionSync.js") {
           hydrateDeferredTvSync();
-        } else if (src === "src/js/platformModals.js") {
+        } else if (cleanSrc === "src/js/platformModals.js") {
           hydrateDeferredPlatformModals();
         }
         resolve();
@@ -80,25 +81,25 @@
 
   var BUNDLES = {
     "companion:tv": {
-      styles: ["src/css/tvRoom.css"],
+      styles: ["src/css/tvRoom.css?v=6.0.89"],
       scripts: [
-        "src/utils/tvSessionSync.js",
-        "src/utils/tvAudioEngine.js",
+        "src/utils/tvSessionSync.js?v=6.0.89",
+        "src/utils/tvAudioEngine.js?v=6.0.89",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js",
+        "src/utils/tvRoomSync.js?v=6.0.89",
         "src/utils/tvPartyGames.js",
-        "src/js/taaleelahTvView.js"
+        "src/js/taaleelahTvView.js?v=6.0.89"
       ]
     },
     "companion:tv-join": {
-      styles: ["src/css/tvRoom.css"],
+      styles: ["src/css/tvRoom.css?v=6.0.89"],
       scripts: [
-        "src/utils/tvSessionSync.js",
+        "src/utils/tvSessionSync.js?v=6.0.89",
         "src/utils/baraSalfaBank.js",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js",
+        "src/utils/tvRoomSync.js?v=6.0.89",
         "src/utils/tvPartyGames.js",
-        "src/js/tvRoomJoinView.js"
+        "src/js/tvRoomJoinView.js?v=6.0.89"
       ]
     },
     "companion:display": { scripts: ["src/js/displayView.js"] },
@@ -108,14 +109,14 @@
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaPlayerView.js"]
     },
     "companion:mafia-player": {
-      styles: ["src/css/tvRoom.css"],
+      styles: ["src/css/tvRoom.css?v=6.0.89"],
       scripts: [
-        "src/utils/tvSessionSync.js",
+        "src/utils/tvSessionSync.js?v=6.0.89",
         "src/utils/baraSalfaBank.js",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js",
+        "src/utils/tvRoomSync.js?v=6.0.89",
         "src/utils/tvPartyGames.js",
-        "src/js/tvRoomJoinView.js"
+        "src/js/tvRoomJoinView.js?v=6.0.89"
       ]
     },
     "companion:quick-player": {
@@ -134,12 +135,12 @@
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaMode.js"]
     },
     "mode:mafia": {
-      styles: ["src/css/tvRoom.css"],
+      styles: ["src/css/tvRoom.css?v=6.0.89"],
       scripts: [
-        "src/utils/tvSessionSync.js",
-        "src/utils/tvAudioEngine.js",
+        "src/utils/tvSessionSync.js?v=6.0.89",
+        "src/utils/tvAudioEngine.js?v=6.0.89",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js",
+        "src/utils/tvRoomSync.js?v=6.0.89",
         "src/utils/tvPartyGames.js",
         "src/js/mafiaHubMode.js"
       ]
@@ -172,7 +173,7 @@
       scripts: ["src/utils/videoScenePlayer.js"]
     },
     "feature:tv-sync": {
-      scripts: ["src/utils/tvSessionSync.js"]
+      scripts: ["src/utils/tvSessionSync.js?v=6.0.89"]
     },
     "sync:family-feud": {
       scripts: ["src/utils/familyFeudSync.js"]

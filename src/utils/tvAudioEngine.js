@@ -1895,6 +1895,19 @@
       osc.stop(now + duration + 0.03);
     }
 
+    _createNoiseBuffer(durationSec = 0.5) {
+      const ctx = this._ctx;
+      if (!ctx) return null;
+      const sampleRate = ctx.sampleRate || 44100;
+      const length = Math.max(1, Math.floor(sampleRate * Math.max(0.02, Number(durationSec) || 0.2)));
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
     _applauseBurst(duration = 0.75, delay = 0.14) {
       const ctx = this._ctx;
       if (!ctx || !this._masterGain) return;
@@ -2238,6 +2251,338 @@
       this._tone({ freq: 329.63, freqEnd: 293.66, duration: 0.35, type: "sine", vol: 0.16, delay: 0.42 });
     }
 
+    /* ==================== لوحة مؤثرات المذيع التلفزيونية (Host Soundboard — Phase 3B) ==================== */
+
+    /** 1) تصفيق جمهور أستوديو دافئ (~1.6 ثانية — Bandpass Noise Bursts بتصاعد وهبوط ناعم) */
+    playApplause() {
+      if (!this._canPlay()) return false;
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+      try {
+        this.duckFeudBgm(1650);
+        const now = ctx.currentTime;
+        const totalDur = 1.62;
+
+        // طبقة تصفيق خلفية دافئة متصاعدة وهابطة بنعومة
+        const bedBuf = this._createNoiseBuffer(totalDur);
+        if (bedBuf) {
+          const bed = ctx.createBufferSource();
+          bed.buffer = bedBuf;
+
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(1320, now);
+          bp.Q.setValueAtTime(0.85, now);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(3400, now);
+
+          const bedGain = ctx.createGain();
+          bedGain.gain.setValueAtTime(0.0001, now);
+          bedGain.gain.linearRampToValueAtTime(0.18, now + 0.24);
+          bedGain.gain.setValueAtTime(0.16, now + 1.02);
+          bedGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+          bed.connect(bp);
+          bp.connect(lp);
+          lp.connect(bedGain);
+          bedGain.connect(this._masterGain);
+          bed.start(now);
+          bed.stop(now + totalDur + 0.03);
+        }
+
+        // نبضات تصفيق فردية متداخلة (Bandpass Noise Bursts) تعطي واقعية ودفء جمهور الأستوديو
+        const clapBuf = this._createNoiseBuffer(0.11);
+        if (clapBuf) {
+          const clapCount = 22;
+          for (let i = 0; i < clapCount; i++) {
+            const progress = i / (clapCount - 1);
+            const onset = now + 0.03 + progress * 1.32 + Math.random() * 0.035;
+            const envScale =
+              progress < 0.2
+                ? 0.45 + (progress / 0.2) * 0.55
+                : progress > 0.72
+                  ? Math.max(0.22, 1 - ((progress - 0.72) / 0.28) * 0.75)
+                  : 1.0;
+
+            const src = ctx.createBufferSource();
+            src.buffer = clapBuf;
+
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.frequency.setValueAtTime(1050 + Math.random() * 1450, onset);
+            bp.Q.setValueAtTime(1.8 + Math.random() * 0.8, onset);
+
+            const cg = ctx.createGain();
+            cg.gain.setValueAtTime(0.0001, onset);
+            cg.gain.linearRampToValueAtTime(0.125 * envScale, onset + 0.007);
+            cg.gain.exponentialRampToValueAtTime(0.0001, onset + 0.088);
+
+            src.connect(bp);
+            bp.connect(cg);
+            cg.connect(this._masterGain);
+            src.start(onset);
+            src.stop(onset + 0.095);
+          }
+        }
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    /** 2) قرع طبول تشويق متصاعد قبل كشف الإجابة (~1.5 ثانية) */
+    playDrumroll() {
+      if (!this._canPlay()) return false;
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+      try {
+        this.duckFeudBgm(1550);
+        const now = ctx.currentTime;
+        const snareBuf = this._createNoiseBuffer(0.09);
+
+        let t = 0;
+        let step = 0.115;
+        const rollEnd = 1.32;
+        while (t < rollEnd) {
+          const hitTime = now + t;
+          const progress = Math.min(1, t / rollEnd);
+          const amp = 0.095 + progress * 0.175;
+
+          // جسم الطبل الدافئ
+          const osc = ctx.createOscillator();
+          const oscGain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(132 + progress * 38, hitTime);
+          osc.frequency.exponentialRampToValueAtTime(74, hitTime + 0.06);
+          oscGain.gain.setValueAtTime(0.0001, hitTime);
+          oscGain.gain.linearRampToValueAtTime(amp, hitTime + 0.006);
+          oscGain.gain.exponentialRampToValueAtTime(0.0001, hitTime + 0.068);
+          osc.connect(oscGain);
+          oscGain.connect(this._masterGain);
+          osc.start(hitTime);
+          osc.stop(hitTime + 0.075);
+
+          // نقرة Snare مرشّحة Bandpass تتسارع مع التصاعد
+          if (snareBuf) {
+            const src = ctx.createBufferSource();
+            src.buffer = snareBuf;
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.frequency.setValueAtTime(1750 + progress * 950, hitTime);
+            bp.Q.setValueAtTime(1.5, hitTime);
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.0001, hitTime);
+            nGain.gain.linearRampToValueAtTime(amp * 0.78, hitTime + 0.005);
+            nGain.gain.exponentialRampToValueAtTime(0.0001, hitTime + 0.052);
+            src.connect(bp);
+            bp.connect(nGain);
+            nGain.connect(this._masterGain);
+            src.start(hitTime);
+            src.stop(hitTime + 0.06);
+          }
+
+          t += step;
+          step = Math.max(0.042, step * 0.905);
+        }
+
+        // ضربة ختامية ناعمة وحاسمة عند ~1.34s تنتهي عند ~1.55s
+        const endT = now + 1.34;
+        const punch = ctx.createOscillator();
+        const punchGain = ctx.createGain();
+        punch.type = "triangle";
+        punch.frequency.setValueAtTime(165, endT);
+        punch.frequency.exponentialRampToValueAtTime(58, endT + 0.16);
+        punchGain.gain.setValueAtTime(0.0001, endT);
+        punchGain.gain.linearRampToValueAtTime(0.28, endT + 0.008);
+        punchGain.gain.exponentialRampToValueAtTime(0.0001, endT + 0.18);
+        punch.connect(punchGain);
+        punchGain.connect(this._masterGain);
+        punch.start(endT);
+        punch.stop(endT + 0.2);
+
+        const crashBuf = this._createNoiseBuffer(0.24);
+        if (crashBuf) {
+          const crash = ctx.createBufferSource();
+          crash.buffer = crashBuf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.setValueAtTime(2400, endT);
+          const cGain = ctx.createGain();
+          cGain.gain.setValueAtTime(0.0001, endT);
+          cGain.gain.linearRampToValueAtTime(0.18, endT + 0.01);
+          cGain.gain.exponentialRampToValueAtTime(0.0001, endT + 0.21);
+          crash.connect(hp);
+          hp.connect(cGain);
+          cGain.connect(this._masterGain);
+          crash.start(endT);
+          crash.stop(endT + 0.23);
+        }
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    /** 3) نغمة هبوط ساخرة لطيفة 4 نوتات متدرجة للأسفل (Sad Trombone ~1.2 ثانية) */
+    playSadTrombone() {
+      if (!this._canPlay()) return false;
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+      try {
+        this.duckFeudBgm(1300);
+        const now = ctx.currentTime;
+        const notes = [
+          { freq: 293.66, endFreq: 288.0, start: 0.0, dur: 0.23 },
+          { freq: 277.18, endFreq: 271.0, start: 0.24, dur: 0.23 },
+          { freq: 261.63, endFreq: 255.0, start: 0.48, dur: 0.23 },
+          { freq: 246.94, endFreq: 210.0, start: 0.72, dur: 0.48 }
+        ];
+
+        notes.forEach((n, idx) => {
+          const st = now + n.start;
+          const osc = ctx.createOscillator();
+          const body = ctx.createOscillator();
+          const lp = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(n.freq, st);
+          osc.frequency.exponentialRampToValueAtTime(n.endFreq, st + n.dur);
+
+          body.type = "triangle";
+          body.frequency.setValueAtTime(n.freq * 0.5, st);
+          body.frequency.exponentialRampToValueAtTime(n.endFreq * 0.5, st + n.dur);
+
+          // اهتزاز نحاسي لطيف على النوتة الأخيرة
+          if (idx === 3) {
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.type = "sine";
+            lfo.frequency.setValueAtTime(5.5, st);
+            lfoGain.gain.setValueAtTime(4.5, st);
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+            lfo.start(st);
+            lfo.stop(st + n.dur + 0.02);
+          }
+
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(1020, st);
+          lp.frequency.exponentialRampToValueAtTime(idx === 3 ? 390 : 620, st + n.dur);
+
+          const bodyGain = ctx.createGain();
+          bodyGain.gain.setValueAtTime(0.35, st);
+
+          gain.gain.setValueAtTime(0.0001, st);
+          gain.gain.linearRampToValueAtTime(idx === 3 ? 0.22 : 0.19, st + 0.024);
+          gain.gain.exponentialRampToValueAtTime(0.0001, st + n.dur);
+
+          osc.connect(lp);
+          body.connect(bodyGain);
+          bodyGain.connect(lp);
+          lp.connect(gain);
+          gain.connect(this._masterGain);
+
+          osc.start(st);
+          body.start(st);
+          osc.stop(st + n.dur + 0.03);
+          body.stop(st + n.dur + 0.03);
+        });
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    /** 4) افتتاحية/انتصار أستوديو نحاسية ذهبية حماسية (Fanfare ~1.3 ثانية) */
+    playFanfare() {
+      if (!this._canPlay()) return false;
+      const ctx = this._ctx;
+      if (!ctx || !this._masterGain) return false;
+      try {
+        this.duckFeudBgm(1400);
+        const now = ctx.currentTime;
+
+        // الجملة النحاسية الصاعدة السريعة (C5 -> E5 -> G5)
+        const leadNotes = [
+          { freq: 523.25, start: 0.0, dur: 0.15, vol: 0.18 },
+          { freq: 659.25, start: 0.14, dur: 0.15, vol: 0.19 },
+          { freq: 783.99, start: 0.28, dur: 0.17, vol: 0.21 }
+        ];
+
+        leadNotes.forEach((n) => {
+          const st = now + n.start;
+          const brass = ctx.createOscillator();
+          const sub = ctx.createOscillator();
+          const lp = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          brass.type = "sawtooth";
+          brass.frequency.setValueAtTime(n.freq, st);
+
+          sub.type = "triangle";
+          sub.frequency.setValueAtTime(n.freq * 0.5, st);
+
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(1600, st);
+          lp.frequency.linearRampToValueAtTime(2600, st + 0.05);
+          lp.frequency.exponentialRampToValueAtTime(1500, st + n.dur);
+
+          gain.gain.setValueAtTime(0.0001, st);
+          gain.gain.linearRampToValueAtTime(n.vol, st + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, st + n.dur);
+
+          brass.connect(lp);
+          sub.connect(lp);
+          lp.connect(gain);
+          gain.connect(this._masterGain);
+
+          brass.start(st);
+          sub.start(st);
+          brass.stop(st + n.dur + 0.03);
+          sub.stop(st + n.dur + 0.03);
+        });
+
+        // كورد الانتصار النحاسي الذهبي الختامي (C5 + E5 + G5 + C6) عند 0.46s حتى ~1.30s
+        const chordStart = now + 0.46;
+        const chordDur = 0.84;
+        const chordFreqs = [
+          { freq: 523.25, vol: 0.11, type: "sawtooth" },
+          { freq: 659.25, vol: 0.1, type: "sawtooth" },
+          { freq: 783.99, vol: 0.11, type: "triangle" },
+          { freq: 1046.5, vol: 0.14, type: "triangle" }
+        ];
+
+        const chordFilter = ctx.createBiquadFilter();
+        chordFilter.type = "lowpass";
+        chordFilter.frequency.setValueAtTime(1900, chordStart);
+        chordFilter.frequency.linearRampToValueAtTime(3200, chordStart + 0.12);
+        chordFilter.frequency.exponentialRampToValueAtTime(1600, chordStart + chordDur);
+        chordFilter.connect(this._masterGain);
+
+        chordFreqs.forEach((c) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = c.type;
+          osc.frequency.setValueAtTime(c.freq, chordStart);
+          g.gain.setValueAtTime(0.0001, chordStart);
+          g.gain.linearRampToValueAtTime(c.vol, chordStart + 0.028);
+          g.gain.setValueAtTime(c.vol * 0.85, chordStart + 0.42);
+          g.gain.exponentialRampToValueAtTime(0.0001, chordStart + chordDur);
+          osc.connect(g);
+          g.connect(chordFilter);
+          osc.start(chordStart);
+          osc.stop(chordStart + chordDur + 0.03);
+        });
+
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
     playSfx(type, meta = {}) {
       return this.playByType(type, meta);
     }
@@ -2255,6 +2600,22 @@
       if (type === "defense") return this.playDefenseGavel();
       if (type === "narrator-cue") return this.playNarratorChime();
       if (type === "heartbeat") return this.playHeartbeatBeat(meta);
+      if (type === "applause") {
+        this.playApplause();
+        return true;
+      }
+      if (type === "drumroll") {
+        this.playDrumroll();
+        return true;
+      }
+      if (type === "sad_trombone") {
+        this.playSadTrombone();
+        return true;
+      }
+      if (type === "fanfare") {
+        this.playFanfare();
+        return true;
+      }
       return false;
     }
   }

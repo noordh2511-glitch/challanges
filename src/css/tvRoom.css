@@ -10471,8 +10471,360 @@ html[data-theme="majlis"] .tvj-fw-launch-btn {
   .ttv-fw-team-card,
   .ttv-fw-timer-fill,
   .ttv-fw-reveal-card,
-  .tvj-fw-launch-btn {
+  .tvj-fw-launch-btn,
+  .ttv-sfx-studio-toast,
+  .ttv-sfx-toast-wave span,
+  .tvj-sb-btn {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ============================================================================
+   المرحلة 3B — لوحة مؤثرات المذيع (Host Soundboard) + Toast الأستوديو الذهبي
+   - Editorial Dark Studio، 0 إيموجي، أزرار >= 44px، صفر overflow أفقي على RTL
+   ============================================================================ */
+.tvj-soundboard-card {
+  padding: 8px 10px 10px;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(245, 185, 66, 0.08), transparent 72%),
+    linear-gradient(165deg, rgba(19, 25, 42, 0.96), rgba(12, 16, 29, 0.98));
+  border: 1px solid rgba(245, 185, 66, 0.24);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.tvj-soundboard-card.is-collapsed {
+  padding-bottom: 8px;
+  gap: 0;
+}
+
+.tvj-sb-head-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #f8fafc;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tvj-sb-head-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+  letter-spacing: 0.01em;
+  min-width: 0;
+}
+
+.tvj-sb-head-ico {
+  color: #f5b942;
+  width: 16px;
+  height: 16px;
+}
+
+.tvj-sb-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tvj-sb-status-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  color: #fcd34d;
+  white-space: nowrap;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tvj-sb-status-pill.is-live {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.tvj-sb-status-pill.is-muted {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+
+.tvj-sb-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+}
+
+.tvj-soundboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.tvj-soundboard-grid[hidden] {
+  display: none !important;
+}
+
+.tvj-sb-btn {
+  position: relative;
+  min-height: 54px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(16, 23, 41, 0.96), rgba(11, 16, 29, 0.98));
+  color: #f1f5f9;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tvj-sb-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.tvj-sb-btn:disabled:not(.is-active) {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.tvj-sb-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.tvj-sb-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.tvj-sb-btn.is-sfx-applause {
+  border-color: rgba(245, 185, 66, 0.3);
+}
+.tvj-sb-btn.is-sfx-applause .tvj-sb-ico {
+  color: #f5b942;
+}
+
+.tvj-sb-btn.is-sfx-drumroll {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+.tvj-sb-btn.is-sfx-drumroll .tvj-sb-ico {
+  color: #38bdf8;
+}
+
+.tvj-sb-btn.is-sfx-sad_trombone {
+  border-color: rgba(251, 113, 133, 0.28);
+}
+.tvj-sb-btn.is-sfx-sad_trombone .tvj-sb-ico {
+  color: #fb7185;
+}
+
+.tvj-sb-btn.is-sfx-fanfare {
+  border-color: rgba(250, 204, 21, 0.34);
+}
+.tvj-sb-btn.is-sfx-fanfare .tvj-sb-ico {
+  color: #fcd34d;
+}
+
+.tvj-sb-btn.is-active {
+  border-color: #f5b942;
+  background: linear-gradient(160deg, rgba(245, 185, 66, 0.22), rgba(20, 26, 42, 0.96));
+  color: #fef9c3;
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35), 0 6px 18px rgba(245, 185, 66, 0.2);
+}
+
+/* Toast الأستوديو الذهبي على شاشة التلفزيون (أسفل زاوية الشاشة — لا يغطي السؤال) */
+.ttv-sfx-studio-toast {
+  position: fixed;
+  bottom: clamp(18px, 3vh, 36px);
+  inset-inline-start: clamp(18px, 2.5vw, 40px);
+  z-index: 24500;
+  direction: rtl;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(84vw, 340px);
+  padding: 10px 16px 10px 18px;
+  border-radius: 16px;
+  font-family: "Cairo", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse 100% 120% at 100% 0%, rgba(245, 185, 66, 0.16), transparent 64%),
+    linear-gradient(135deg, rgba(16, 21, 36, 0.96), rgba(10, 13, 24, 0.97));
+  border: 1.5px solid rgba(245, 185, 66, 0.65);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56), 0 0 26px rgba(245, 185, 66, 0.18);
+  color: #fef9c3;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.95);
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ttv-sfx-studio-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.ttv-sfx-toast-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, rgba(245, 185, 66, 0.24), rgba(180, 118, 22, 0.22));
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.ttv-sfx-toast-ico {
+  width: 19px;
+  height: 19px;
+}
+
+.ttv-sfx-toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ttv-sfx-toast-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgba(253, 224, 71, 0.78);
+  line-height: 1.15;
+}
+
+.ttv-sfx-toast-label {
+  font-size: clamp(0.92rem, 1.15vw, 1.12rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ttv-sfx-toast-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+  padding-inline-start: 4px;
+  flex-shrink: 0;
+}
+
+.ttv-sfx-toast-wave span {
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fef08a, #f59e0b);
+  animation: ttvSfxWaveBar 0.65s ease-in-out infinite alternate;
+}
+
+.ttv-sfx-toast-wave span:nth-child(1) {
+  height: 8px;
+  animation-delay: 0s;
+}
+
+.ttv-sfx-toast-wave span:nth-child(2) {
+  height: 16px;
+  animation-delay: 0.16s;
+}
+
+.ttv-sfx-toast-wave span:nth-child(3) {
+  height: 11px;
+  animation-delay: 0.32s;
+}
+
+@keyframes ttvSfxWaveBar {
+  from {
+    transform: scaleY(0.42);
+    opacity: 0.7;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* توافق الثيمات (Retro & Majlis) للوحة مؤثرات المذيع */
+html[data-theme="retro"] .tvj-soundboard-card,
+html[data-theme="retro"] .tvj-sb-btn,
+html[data-theme="retro"] .ttv-sfx-studio-toast {
+  border-radius: 0 !important;
+}
+
+html[data-theme="retro"] .tvj-soundboard-card {
+  background: #120d24;
+  border: 2px solid #ffe600;
+}
+
+html[data-theme="retro"] .tvj-sb-btn {
+  background: #0b0816;
+  border: 2px solid #3b3069;
+}
+
+html[data-theme="retro"] .tvj-sb-btn.is-active {
+  background: #ffe600;
+  color: #0b0816;
+  border-color: #ffe600;
+}
+
+html[data-theme="retro"] .tvj-sb-btn.is-active .tvj-sb-ico {
+  color: #0b0816;
+}
+
+html[data-theme="majlis"] .tvj-soundboard-card {
+  background: linear-gradient(165deg, #1e130f, #130b08);
+  border-color: rgba(212, 163, 89, 0.42);
+}
+
+html[data-theme="majlis"] .tvj-sb-btn {
+  background: #1a110e;
+  border-color: rgba(212, 163, 89, 0.26);
+}
+
+html[data-theme="majlis"] .ttv-sfx-studio-toast {
+  background: linear-gradient(135deg, rgba(30, 19, 15, 0.96), rgba(18, 11, 9, 0.98));
+  border-color: rgba(212, 163, 89, 0.72);
 }

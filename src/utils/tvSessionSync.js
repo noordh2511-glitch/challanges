@@ -21,8 +21,13 @@
     "mafia-night",
     "mafia-morning",
     "mafia-elim",
-    "mafia-vote"
+    "mafia-vote",
+    "applause",
+    "drumroll",
+    "sad_trombone",
+    "fanfare"
   ]);
+  const SFX_TYPES = ALLOWED_SFX_TYPES;
   const ALLOWED_GAME_IDS = new Set(["audience-challenge", "trivia", "mafia"]);
   const ALLOWED_SCREENS = new Set([
     "lobby",
@@ -1489,6 +1494,7 @@
     });
   }
 
+  engine.SFX_TYPES = SFX_TYPES;
   window.openTvPairingModal = openTvPairingModal;
   window.toggleGameToolsPopover = toggleGameToolsPopover;
   window.closeGameToolsPopover = closeGameToolsPopover;

@@ -121,6 +121,13 @@
       .replace(/'/g, "&#39;");
   }
 
+  const HOST_SOUNDBOARD_TOAST_META = Object.freeze({
+    applause: { icon: "sparkles", label: "تصفيق الجمهور" },
+    drumroll: { icon: "audio-lines", label: "لحظة تشويق" },
+    sad_trombone: { icon: "music", label: "أوبس!" },
+    fanfare: { icon: "trophy", label: "انتصار الأستوديو" }
+  });
+
   function tvIcon(name, cls = "") {
     if (
       typeof window !== "undefined" &&
@@ -703,6 +710,8 @@
       this._bankSyncBusy = false;
       this._bankToastEl = null;
       this._bankToastTimer = null;
+      this._sfxToastEl = null;
+      this._sfxToastTimer = null;
       this._manifestPollTimer = null;
       this._lastManifestCheckTs = 0;
       this._platformBankUnsub = null;
@@ -859,6 +868,13 @@
       if (this._bankToastTimer) {
         clearTimeout(this._bankToastTimer);
         this._bankToastTimer = null;
+      }
+      if (this._sfxToastTimer) {
+        clearTimeout(this._sfxToastTimer);
+        this._sfxToastTimer = null;
+      }
+      if (this._sfxToastEl) {
+        this._sfxToastEl.classList.remove("is-visible");
       }
     }
 
@@ -2473,6 +2489,39 @@
       }
     }
 
+    _showSoundboardStudioToast(type) {
+      const info = HOST_SOUNDBOARD_TOAST_META[String(type || "")];
+      if (!info || typeof document === "undefined" || !document.body) return;
+      if (!this._sfxToastEl || !document.body.contains(this._sfxToastEl)) {
+        const el = document.createElement("div");
+        el.id = "ttv-sfx-studio-toast";
+        el.className = "ttv-sfx-studio-toast";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+        document.body.appendChild(el);
+        this._sfxToastEl = el;
+      }
+      const toast = this._sfxToastEl;
+      toast.innerHTML =
+        `<span class="ttv-sfx-toast-badge" aria-hidden="true">${tvIcon(info.icon, "ttv-sfx-toast-ico")}</span>` +
+        `<span class="ttv-sfx-toast-copy">` +
+        `<span class="ttv-sfx-toast-eyebrow">مؤثر الأستوديو</span>` +
+        `<strong class="ttv-sfx-toast-label">${escapeHtml(info.label)}</strong>` +
+        `</span>` +
+        `<span class="ttv-sfx-toast-wave" aria-hidden="true"><span></span><span></span><span></span></span>`;
+      toast.dataset.sfxType = String(type || "");
+      toast.classList.remove("is-visible");
+      void toast.offsetWidth;
+      toast.classList.add("is-visible");
+      if (this._sfxToastTimer) clearTimeout(this._sfxToastTimer);
+      this._sfxToastTimer = setTimeout(() => {
+        if (this._sfxToastEl) {
+          this._sfxToastEl.classList.remove("is-visible");
+        }
+        this._sfxToastTimer = null;
+      }, 1400);
+    }
+
     _playTvSfx(type, meta = {}) {
       if (!this.soundEnabled) return;
       const mappedTvType =
@@ -2483,6 +2532,9 @@
             : type === "feud-steal"
               ? "buzzer"
               : type;
+      if (HOST_SOUNDBOARD_TOAST_META[mappedTvType]) {
+        this._showSoundboardStudioToast(mappedTvType);
+      }
       const eng = window.SeenJeemAudio;
       if (eng) {
         this._ensureAudioUnlocked();

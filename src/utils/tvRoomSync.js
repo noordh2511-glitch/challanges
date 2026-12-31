@@ -4707,6 +4707,50 @@
       return nextMuted;
     }
 
+    /**
+     * بث مؤثر صوتي فوري من لوحة مؤثرات المذيع (Host Soundboard — للمضيف فقط)
+     * يكتب إلى tvRooms/{code}/state/sfx ليُشغَّل مباشرة على شاشة التلفزيون مع Toast أستوديو ذهبي
+     */
+    async triggerHostSfx(rawType) {
+      if (!this._roomCode || !this._isCurrentHost()) {
+        return { ok: false, reason: "forbidden" };
+      }
+      const cleanType = String(rawType || "").trim().toLowerCase();
+      if (!ALLOWED_ROOM_SFX_TYPES.has(cleanType)) {
+        return { ok: false, reason: "invalid_sfx" };
+      }
+      const now = this.getServerNow();
+      const sfxObj = {
+        type: cleanType,
+        ts: now,
+        source: "host-soundboard"
+      };
+      if (this._lastRoomData && this._lastRoomData.state) {
+        this._lastRoomData.state.sfx = sfxObj;
+        this._lastRoomData.state.updatedAt = now;
+      }
+      await this._withFallback(
+        async ({ sdk, db }) => {
+          await sdk.dbMod.update(sdk.dbMod.ref(db, `tvRooms/${this._roomCode}/state`), {
+            sfx: sfxObj,
+            updatedAt: now
+          });
+        },
+        async (driver) => {
+          await driver.update(`tvRooms/${this._roomCode}/state`, {
+            sfx: sfxObj,
+            updatedAt: now
+          });
+        }
+      );
+      this._recordHostCommand("HOST_SFX", { sfxType: cleanType }).catch(() => {});
+      return { ok: true, type: cleanType, ts: now };
+    }
+
+    async triggerSfx(rawType) {
+      return this.triggerHostSfx(rawType);
+    }
+
     async adjustTeamScore(teamKey, delta) {
       if (!this._roomCode || !this._isCurrentHost() || !this._lastRoomData) return false;
       const key = teamKey === "B" ? "B" : "A";
@@ -5848,7 +5892,33 @@
     }
   }
 
+  const ALLOWED_ROOM_SFX_TYPES = new Set([
+    "buzzer",
+    "correct",
+    "wrong",
+    "tick",
+    "win",
+    "reveal",
+    "night",
+    "morning",
+    "vote-reveal",
+    "defense",
+    "narrator-cue",
+    "heartbeat",
+    "mafia-night",
+    "mafia-morning",
+    "mafia-elim",
+    "mafia-vote",
+    "applause",
+    "drumroll",
+    "sad_trombone",
+    "fanfare"
+  ]);
+  const HOST_SOUNDBOARD_SFX_TYPES = Object.freeze(["applause", "drumroll", "sad_trombone", "fanfare"]);
+
   const engine = new TaaleelahTvRoomSyncEngine();
+  engine.SFX_TYPES = ALLOWED_ROOM_SFX_TYPES;
+  engine.HOST_SOUNDBOARD_SFX_TYPES = HOST_SOUNDBOARD_SFX_TYPES;
   engine.TV_ROOM_GAMES = TV_ROOM_GAMES;
   engine.LIVE_REACTIONS = LIVE_REACTIONS;
   engine.REACTION_COOLDOWN_MS = REACTION_COOLDOWN_MS;

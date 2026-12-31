@@ -53,6 +53,14 @@
     return tvjIcon(key, cls);
   }
 
+  const HOST_SFX_COOLDOWN_MS = 1200;
+  const HOST_SOUNDBOARD_ITEMS = Object.freeze([
+    { type: "applause", label: "تصفيق", icon: "sparkles" },
+    { type: "drumroll", label: "تشويق", icon: "audio-lines" },
+    { type: "sad_trombone", label: "أوبس!", icon: "music" },
+    { type: "fanfare", label: "انتصار", icon: "trophy" }
+  ]);
+
   const PARTY_CARDS_MANIFEST = Object.freeze({
     mafia: {
       file: "/assets/images/party-cards/mafia.webp",
@@ -240,6 +248,11 @@
       this.reactionCooldownUntil = 0;
       this._reactionCooldownTimer = null;
       this.reactionToast = "";
+      this.soundboardOpen = true;
+      this.hostSfxCooldownUntil = 0;
+      this._hostSfxCooldownTimer = null;
+      this.hostSfxActiveType = "";
+      this.hostSfxToast = "";
       this._recapDataUrl = "";
       this._recapSig = "";
       this.recapBusy = false;
@@ -512,6 +525,13 @@
         clearTimeout(this._reactionCooldownTimer);
         this._reactionCooldownTimer = null;
       }
+      if (this._hostSfxCooldownTimer) {
+        clearTimeout(this._hostSfxCooldownTimer);
+        this._hostSfxCooldownTimer = null;
+      }
+      this.hostSfxCooldownUntil = 0;
+      this.hostSfxActiveType = "";
+      this.hostSfxToast = "";
       this._unbindPeekReleaseListeners();
       this.secretPeeking = false;
       this._clearFinalWagerHostSubs();
@@ -977,6 +997,119 @@
           img.hidden = false;
         }
       } catch (_e) {}
+    }
+
+    _syncSoundboardUiState() {
+      const box = document.getElementById("tvj-host-soundboard");
+      if (!box) return;
+      const inCooldown = Date.now() < this.hostSfxCooldownUntil;
+      const activeToast = inCooldown ? this.hostSfxToast : "";
+      const isMuted = Boolean(this.room && this.room.meta && this.room.meta.tvMuted);
+      box.classList.toggle("is-cooldown", inCooldown);
+      const statusEl = document.getElementById("tvj-sb-status");
+      if (statusEl) {
+        statusEl.classList.toggle("is-live", Boolean(activeToast));
+        statusEl.classList.toggle("is-muted", !activeToast && isMuted);
+        statusEl.textContent = activeToast || (isMuted ? "التلفزيون مكتوم" : "بث فوري");
+      }
+      box.querySelectorAll("[data-host-sfx]").forEach((btn) => {
+        const sfx = btn.dataset.hostSfx || "";
+        btn.disabled = inCooldown;
+        btn.classList.toggle("is-active", inCooldown && sfx === this.hostSfxActiveType);
+      });
+    }
+
+    async _handleTriggerHostSfx(sfxType) {
+      const hostId = this.room && this.room.meta ? this.room.meta.hostId : "";
+      const isHost = Boolean(this.joined && this.playerRole !== "audience" && hostId && hostId === this.playerId);
+      if (!isHost) return;
+      const item = HOST_SOUNDBOARD_ITEMS.find((x) => x.type === sfxType);
+      if (!item) return;
+      if (Date.now() < this.hostSfxCooldownUntil) return;
+
+      // لمسة Haptic خفيفة عند الضغط
+      try {
+        if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+          window.TaaleelahHaptics.tap();
+        } else if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate(18);
+        }
+      } catch (_hErr) {}
+
+      this.hostSfxCooldownUntil = Date.now() + HOST_SFX_COOLDOWN_MS;
+      this.hostSfxActiveType = item.type;
+      this.hostSfxToast = `بث «${item.label}»`;
+      this._syncSoundboardUiState();
+
+      if (this._hostSfxCooldownTimer) clearTimeout(this._hostSfxCooldownTimer);
+      this._hostSfxCooldownTimer = setTimeout(() => {
+        this.hostSfxCooldownUntil = 0;
+        this.hostSfxActiveType = "";
+        this.hostSfxToast = "";
+        this._hostSfxCooldownTimer = null;
+        this._syncSoundboardUiState();
+      }, HOST_SFX_COOLDOWN_MS);
+
+      const sync = window.TaaleelahTvRoomSync;
+      if (sync && typeof sync.triggerHostSfx === "function") {
+        sync.triggerHostSfx(item.type).catch(() => {});
+      }
+      const legacyTvSync = window.TaaleelahTvSync;
+      if (
+        legacyTvSync &&
+        typeof legacyTvSync.isPaired === "function" &&
+        legacyTvSync.isPaired() &&
+        typeof legacyTvSync.triggerSfx === "function"
+      ) {
+        legacyTvSync.triggerSfx(item.type).catch(() => {});
+      }
+    }
+
+    _renderHostSoundboardHtml({ isMuted = false } = {}) {
+      const inCooldown = Date.now() < this.hostSfxCooldownUntil;
+      const activeToast = inCooldown ? this.hostSfxToast : "";
+      const statusText = activeToast || (isMuted ? "التلفزيون مكتوم" : "بث فوري");
+      return `
+        <section
+          id="tvj-host-soundboard"
+          class="tvj-card tvj-soundboard-card${this.soundboardOpen ? " is-open" : " is-collapsed"}${inCooldown ? " is-cooldown" : ""}"
+          aria-label="لوحة مؤثرات المذيع"
+        >
+          <button
+            type="button"
+            id="tvj-btn-toggle-soundboard"
+            class="tvj-sb-head-btn"
+            aria-expanded="${this.soundboardOpen ? "true" : "false"}"
+            aria-controls="tvj-soundboard-body"
+          >
+            <span class="tvj-sb-head-title tvj-inline-label">
+              ${tvjIcon("radio", "tvj-sb-head-ico")}
+              <span>لوحة مؤثرات المذيع</span>
+            </span>
+            <span class="tvj-sb-head-meta">
+              <span id="tvj-sb-status" class="tvj-sb-status-pill${activeToast ? " is-live" : isMuted ? " is-muted" : ""}">${escapeHtml(statusText)}</span>
+              <span class="tvj-sb-chevron" aria-hidden="true">${tvjIcon(this.soundboardOpen ? "chevron-up" : "chevron-down")}</span>
+            </span>
+          </button>
+          <div id="tvj-soundboard-body" class="tvj-soundboard-grid"${this.soundboardOpen ? "" : " hidden"}>
+            ${HOST_SOUNDBOARD_ITEMS.map((item) => {
+              const isActive = inCooldown && this.hostSfxActiveType === item.type;
+              return `
+                <button
+                  type="button"
+                  class="tvj-sb-btn is-sfx-${escapeHtml(item.type)}${isActive ? " is-active" : ""}"
+                  data-host-sfx="${escapeHtml(item.type)}"
+                  ${inCooldown ? "disabled" : ""}
+                  aria-label="تشغيل مؤثر ${escapeHtml(item.label)}"
+                >
+                  ${tvjIcon(item.icon, "tvj-sb-ico")}
+                  <span class="tvj-sb-label">${escapeHtml(item.label)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </section>
+      `;
     }
 
     async _handleSendReaction(content) {
@@ -4811,6 +4944,9 @@
                     `
                 }
 
+                <!-- لوحة مؤثرات المذيع (للمضيف فقط — Editorial Dark Studio) -->
+                ${this._renderHostSoundboardHtml({ isMuted })}
+
                 ${
                   !isPlaying
                     ? `
@@ -6790,7 +6926,33 @@
         });
       });
 
-      // 7) أزرار التفاعلات الحية وزر تحميل/مشاركة بطاقة التتويج 9:16
+      // 7) لوحة مؤثرات المذيع (للمضيف فقط) + أزرار التفاعلات الحية وزر تحميل/مشاركة بطاقة التتويج 9:16
+      const sbToggleBtn = document.getElementById("tvj-btn-toggle-soundboard");
+      if (sbToggleBtn) {
+        sbToggleBtn.addEventListener("click", () => {
+          this.soundboardOpen = !this.soundboardOpen;
+          const card = document.getElementById("tvj-host-soundboard");
+          const body = document.getElementById("tvj-soundboard-body");
+          if (card && body) {
+            card.classList.toggle("is-open", this.soundboardOpen);
+            card.classList.toggle("is-collapsed", !this.soundboardOpen);
+            body.hidden = !this.soundboardOpen;
+            sbToggleBtn.setAttribute("aria-expanded", this.soundboardOpen ? "true" : "false");
+            const chev = sbToggleBtn.querySelector(".tvj-sb-chevron");
+            if (chev) chev.innerHTML = tvjIcon(this.soundboardOpen ? "chevron-up" : "chevron-down");
+          } else {
+            this._render(true);
+          }
+        });
+      }
+
+      this.root.querySelectorAll("[data-host-sfx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sfxType = btn.dataset.hostSfx;
+          if (sfxType) this._handleTriggerHostSfx(sfxType);
+        });
+      });
+
       this.root.querySelectorAll("[data-send-reaction]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const content = btn.dataset.sendReaction;
