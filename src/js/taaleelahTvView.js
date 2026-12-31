@@ -1148,8 +1148,10 @@
           }
           const unlockBanner = document.getElementById("ttv-studio-audio-banner");
           if (unlockBanner && audioState && audioState.unlocked) {
-            this._render();
+            unlockBanner.remove();
+            this._lastRenderedHtml = "";
           }
+          this._updateTvVoiceHostButtonState();
         });
       }
       window.addEventListener("pagehide", () => {
@@ -1788,22 +1790,86 @@
       }
     }
 
-    _updateTvVoiceHostButtonState() {
-      const btn = document.getElementById("ttv-btn-voice-host-toggle");
-      if (!btn) return;
-      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
-      const speaking = Boolean(vh && typeof vh.isSpeaking === "function" && vh.isSpeaking());
+    _getTvAnnouncerUiState() {
+      const tvAudio = typeof window !== "undefined" ? window.TaaleelahTvAudio : null;
+      const speaking = Boolean(
+        tvAudio && typeof tvAudio.isTvAnnouncerSpeaking === "function" && tvAudio.isTvAnnouncerSpeaking()
+      );
+      const loading = Boolean(
+        tvAudio && typeof tvAudio.isTvAnnouncerLoading === "function" && tvAudio.isTvAnnouncerLoading()
+      );
       const isTvMuted = Boolean(
         !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
       );
-      btn.classList.toggle("is-voice-on", Boolean(this.tvVoiceHostEnabled && !isTvMuted));
-      btn.classList.toggle("is-speaking", Boolean(speaking && this.tvVoiceHostEnabled && !isTvMuted));
-      btn.setAttribute("aria-pressed", String(Boolean(this.tvVoiceHostEnabled)));
+      return { speaking, loading, isTvMuted };
+    }
+
+    _updateTvVoiceHostButtonState() {
+      const { speaking, loading, isTvMuted } = this._getTvAnnouncerUiState();
+      const isVoiceOn = Boolean(this.tvVoiceHostEnabled && !isTvMuted);
+
+      const btn = document.getElementById("ttv-btn-voice-host-toggle");
+      if (btn) {
+        btn.classList.toggle("is-voice-on", isVoiceOn);
+        btn.classList.toggle("is-speaking", Boolean(speaking && !isTvMuted));
+        btn.classList.toggle("is-loading", Boolean(loading && !isTvMuted));
+        btn.setAttribute("aria-pressed", String(Boolean(this.tvVoiceHostEnabled)));
+        const iconName =
+          speaking && !isTvMuted
+            ? "audio-lines"
+            : loading && !isTvMuted
+              ? "radio"
+              : this.tvVoiceHostEnabled
+                ? "mic"
+                : "mic-off";
+        const nextHtml = `${tvIcon(iconName)}<span>المذيع الصوتي</span>`;
+        if (btn.innerHTML !== nextHtml) {
+          btn.innerHTML = nextHtml;
+        }
+      }
+
+      if (this.root) {
+        const replayBtns = this.root.querySelectorAll("[data-ttv-replay-question]");
+        replayBtns.forEach((rBtn) => {
+          rBtn.classList.toggle("is-speaking", Boolean(speaking && !isTvMuted));
+          rBtn.classList.toggle("is-loading", Boolean(loading && !isTvMuted));
+          rBtn.setAttribute("aria-busy", String(Boolean(loading)));
+          const rIcon = speaking && !isTvMuted ? "audio-lines" : loading && !isTvMuted ? "radio" : "repeat";
+          const nextReplayHtml = `${tvIcon(rIcon)}<span>إعادة القراءة</span>`;
+          if (rBtn.innerHTML !== nextReplayHtml) {
+            rBtn.innerHTML = nextReplayHtml;
+          }
+        });
+      }
+    }
+
+    _renderQuestionReplayButtonHtml(questionText, extraCls = "") {
+      const clean = String(questionText || "").trim();
+      if (!clean) return "";
+      const { speaking, loading, isTvMuted } = this._getTvAnnouncerUiState();
+      const isActiveSpeak = Boolean(speaking && !isTvMuted);
+      const isActiveLoad = Boolean(loading && !isTvMuted);
+      const iconName = isActiveSpeak ? "audio-lines" : isActiveLoad ? "radio" : "repeat";
+      return `<button
+        type="button"
+        id="ttv-btn-replay-question"
+        class="ttv-dpad-btn ttv-q-replay-btn${isActiveSpeak ? " is-speaking" : ""}${isActiveLoad ? " is-loading" : ""}${extraCls ? ` ${extraCls}` : ""}"
+        data-tv-focusable="true"
+        data-tv-focus-id="replay-question"
+        data-ttv-replay-question="1"
+        aria-busy="${String(isActiveLoad)}"
+        aria-label="إعادة قراءة السؤال بصوت المذيع"
+        title="إعادة قراءة السؤال بصوت المذيع"
+      >${tvIcon(iconName)}<span>إعادة القراءة</span></button>`;
     }
 
     _stopTvVoiceHost(clearKey = false) {
       if (clearKey) {
         this._lastTvVoiceHostKey = "";
+      }
+      const tvAudio = typeof window !== "undefined" ? window.TaaleelahTvAudio : null;
+      if (tvAudio && typeof tvAudio.stopTvAnnouncement === "function") {
+        tvAudio.stopTvAnnouncement();
       }
       const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
       if (vh && typeof vh.stop === "function") {
@@ -1811,90 +1877,67 @@
       }
     }
 
-    toggleTvVoiceHost() {
-      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
-      if (!vh || typeof vh.isSupported !== "function" || !vh.isSupported()) {
-        this._showTvToast("متصفح الشاشة لا يدعم القراءة الصوتية العربية.", "info");
-        return;
-      }
-      this.tvVoiceHostEnabled = !this.tvVoiceHostEnabled;
-      this._saveTvVoiceHostPref(this.tvVoiceHostEnabled);
-      if (!this.tvVoiceHostEnabled) {
-        this._stopTvVoiceHost(true);
-      } else {
-        const isTvMuted = Boolean(
-          !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
-        );
-        if (isTvMuted) {
-          this._showTvToast("تم تفعيل قراءة الأسئلة — ألغِ كتم الصوت لسماعها.", "info");
-        } else {
-          this._lastTvVoiceHostKey = "";
-          this._syncTvVoiceHostForTrivia();
-        }
-      }
-      this._render();
-    }
-
-    _syncTvVoiceHostForTrivia() {
-      this._ensureTvVoiceHostStateSubscription();
-      const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
-      if (!vh || typeof vh.isSupported !== "function" || !vh.isSupported()) return;
-
-      const isTvMuted = Boolean(
-        !this.soundEnabled || (this.tvMode === "tvRoom" && this.tvRoom && this.tvRoom.meta && this.tvRoom.meta.tvMuted)
-      );
-      if (!this.tvVoiceHostEnabled || isTvMuted) {
-        if (typeof vh.isSpeaking === "function" && vh.isSpeaking()) {
-          vh.stop();
-        }
-        this._updateTvVoiceHostButtonState();
-        return;
-      }
+    _getCurrentTvQuestionSpeechContext() {
+      const empty = {
+        active: false,
+        questionText: "",
+        key: "",
+        hasMediaAudio: false
+      };
 
       if (this.tvMode === "tvRoom") {
         const room = this.tvRoom || {};
         const meta = room.meta || {};
+        if (meta.status !== "playing") return empty;
         const pgPub = room.partyGame && room.partyGame.public;
-        if (meta.status === "playing" && pgPub && pgPub.gameType === "final_wager") {
-          if (pgPub.stage === "question" && pgPub.questionText) {
-            const cleanFwQ = String(pgPub.questionText || "").trim();
-            const fwKey = `tvRoom:fw:${pgPub.roundId || ""}:${cleanFwQ}`;
-            if (cleanFwQ && fwKey !== this._lastTvVoiceHostKey) {
-              this._lastTvVoiceHostKey = fwKey;
-              vh.stop();
-              vh.speakQuestion(cleanFwQ, {
-                category: pgPub.categoryName || "السؤال الحاسم",
-                points: 0,
-                hasMediaAudio: false,
-                force: false
-              });
-            }
-          } else {
-            this._stopTvVoiceHost(false);
+
+        if (pgPub && pgPub.gameType === "final_wager") {
+          const cleanFwQ = String(pgPub.questionText || "").trim();
+          if (pgPub.stage === "question" && cleanFwQ) {
+            return {
+              active: true,
+              questionText: cleanFwQ,
+              key: `tvRoom:fw:${pgPub.roundId || ""}:${cleanFwQ}`,
+              hasMediaAudio: false
+            };
           }
-          return;
+          return { active: false, questionText: cleanFwQ, key: "", hasMediaAudio: false };
         }
-        if (meta.status !== "playing" || (pgPub && pgPub.gameType)) {
-          this._stopTvVoiceHost(true);
-          return;
+
+        if (pgPub && pgPub.gameType === "audience_challenge") {
+          const cleanFeudQ = String(pgPub.question || "").trim();
+          const isReadablePhase =
+            !this._feudIntroActive &&
+            pgPub.phase !== "fast_money" &&
+            pgPub.phase !== "round_end" &&
+            pgPub.phase !== "ended";
+          if (isReadablePhase && cleanFeudQ) {
+            return {
+              active: true,
+              questionText: cleanFeudQ,
+              key: `tvRoom:feud:${pgPub.roundId || pgPub.roundNumber || ""}:${cleanFeudQ}`,
+              hasMediaAudio: false
+            };
+          }
+          return { active: false, questionText: cleanFeudQ, key: "", hasMediaAudio: false };
         }
+
+        if (pgPub && pgPub.gameType) return empty;
+
         const st = room.state || {};
         if (st.activeGame === "trivia" && st.board && st.board.view === "board") {
-          this._stopTvVoiceHost(true);
-          return;
+          return empty;
         }
-        if (st.showAnswer) {
-          this._stopTvVoiceHost(false);
-          return;
-        }
-        const memInfo = this._resolveTvMemoryPhase(st, false);
+        const memInfo = this._resolveTvMemoryPhase(st, Boolean(st.showAnswer));
         if (memInfo.isMemory && memInfo.phase === "viewing") {
-          this._stopTvVoiceHost(false);
-          return;
+          return empty;
         }
         const tvRoomSplit =
           window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st, { categoryId: st.categoryId, categoryName: st.categoryName })
+            ? window.AlMaidanSmartImage.splitVisualQuestionCaption(st, {
+                categoryId: st.categoryId,
+                categoryName: st.categoryName
+              })
             : { cleanQuestion: String(st.questionText || "").trim() };
         const cleanText = String(tvRoomSplit.cleanQuestion || st.questionText || "").trim();
         const vt = String(st.visualType || st.type || "normal").trim().toLowerCase();
@@ -1906,21 +1949,16 @@
             (st.videoUrl && String(st.videoUrl).trim()) ||
             (st.videoScene && (st.videoScene.videoId || st.videoScene.videoUrl))
         );
-        const qKey = `tvRoom:${st.questionId || st.questionIndex || ""}:${cleanText}`;
-        if (!cleanText) return;
-        if (qKey !== this._lastTvVoiceHostKey) {
-          this._lastTvVoiceHostKey = qKey;
-          vh.stop();
-          if (!hasMediaAudio) {
-            vh.speakQuestion(cleanText, {
-              category: st.categoryName || "",
-              points: Number(st.questionPoints) || 0,
-              hasMediaAudio: false,
-              force: false
-            });
-          }
+        if (st.showAnswer) {
+          return { active: false, questionText: cleanText, key: "", hasMediaAudio };
         }
-        return;
+        if (!cleanText) return empty;
+        return {
+          active: true,
+          questionText: cleanText,
+          key: `tvRoom:${st.questionId || st.questionIndex || ""}:${cleanText}`,
+          hasMediaAudio
+        };
       }
 
       // وضع الجلسة المزدوجة التقليدي (legacySession)
@@ -1928,31 +1966,43 @@
       const ds = s.displayState || {};
       const screen = ds.screen || "";
       const p = ds.payload || {};
-      if (s.status !== "playing" || s.gameId !== "trivia") {
-        this._stopTvVoiceHost(true);
-        return;
+      if (s.status !== "playing") return empty;
+
+      if (s.gameId === "audience-challenge") {
+        const cleanLegacyFeud = String(p.question || "").trim();
+        const isReadable =
+          screen !== "winner" &&
+          screen !== "fast-money" &&
+          (p.awardedToTeam === null || p.awardedToTeam === undefined);
+        if (isReadable && cleanLegacyFeud) {
+          return {
+            active: true,
+            questionText: cleanLegacyFeud,
+            key: `legacy:feud:${p.roundKey || p.roundNumber || ""}:${cleanLegacyFeud}`,
+            hasMediaAudio: false
+          };
+        }
+        return { active: false, questionText: cleanLegacyFeud, key: "", hasMediaAudio: false };
       }
-      if (screen !== "question" && screen !== "reveal") {
-        this._stopTvVoiceHost(true);
-        return;
+
+      if (s.gameId !== "trivia" || (screen !== "question" && screen !== "reveal")) {
+        return empty;
       }
       const qv = p.questionView || p.currentQuestion || p;
       const isRevealed = Boolean(screen === "reveal" || qv.answerRevealed || p.answerRevealed);
-      if (isRevealed) {
-        this._stopTvVoiceHost(false);
-        return;
-      }
       const legacyMemInfo = this._resolveTvMemoryPhase(qv, false);
       if (
         legacyMemInfo.isMemory &&
         (legacyMemInfo.phase === "viewing" || legacyMemInfo.phase === "loading" || legacyMemInfo.phase === "ready")
       ) {
-        this._stopTvVoiceHost(false);
-        return;
+        return empty;
       }
       const smartVis =
         window.AlMaidanSmartImage && typeof window.AlMaidanSmartImage.splitVisualQuestionCaption === "function"
-          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv, { categoryId: qv.categoryId, categoryName: qv.categoryName })
+          ? window.AlMaidanSmartImage.splitVisualQuestionCaption(qv, {
+              categoryId: qv.categoryId,
+              categoryName: qv.categoryName
+            })
           : { cleanQuestion: String((qv && qv.questionText) || "").trim() };
       const cleanText = String(smartVis.cleanQuestion || (qv && qv.questionText) || "").trim();
       const vt = String((qv && (qv.visualType || qv.type)) || "normal").trim().toLowerCase();
@@ -1964,18 +2014,97 @@
           (vs && (vs.videoId || vs.videoUrl)) ||
           (qv && (qv.videoId || qv.videoUrl))
       );
-      const qKey = `legacy:${(qv && qv.questionId) || ""}:${cleanText}`;
-      if (!cleanText) return;
-      if (qKey !== this._lastTvVoiceHostKey) {
-        this._lastTvVoiceHostKey = qKey;
-        vh.stop();
-        if (!hasMediaAudio) {
-          vh.speakQuestion(cleanText, {
-            category: (qv && qv.categoryName) || "",
-            points: Number((qv && qv.points) || 0),
-            hasMediaAudio: false,
-            force: false
-          });
+      if (isRevealed) {
+        return { active: false, questionText: cleanText, key: "", hasMediaAudio };
+      }
+      if (!cleanText) return empty;
+      return {
+        active: true,
+        questionText: cleanText,
+        key: `legacy:${(qv && qv.questionId) || ""}:${cleanText}`,
+        hasMediaAudio
+      };
+    }
+
+    _speakTvQuestionWithStudioVoice(text, { force = false } = {}) {
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const tvAudio = typeof window !== "undefined" ? window.TaaleelahTvAudio : null;
+      if (!tvAudio || typeof tvAudio.speakTvQuestion !== "function") return;
+
+      Promise.resolve(
+        tvAudio.speakTvQuestion(clean, {
+          voiceStyle: "studio",
+          force: Boolean(force)
+        })
+      )
+        .then((res) => {
+          if (!res || res.ok) return;
+          if (force) {
+            if (res.reason === "rate_limited") {
+              this._showTvToast("تم الوصول للحد اليومي للمذيع الصوتي — يرجى المحاولة غداً.", "info");
+            } else if (res.reason === "offline") {
+              this._showTvToast("المذيع الصوتي يحتاج اتصالاً بالإنترنت.", "info");
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    replayCurrentTvQuestion() {
+      const ctx = this._getCurrentTvQuestionSpeechContext();
+      if (!ctx.questionText) return;
+      const { isTvMuted } = this._getTvAnnouncerUiState();
+      if (isTvMuted) {
+        this._showTvToast("الصوت مكتوم حالياً — فعّل الصوت لسماع المذيع.", "info");
+        return;
+      }
+      this._ensureAudioUnlocked();
+      this._speakTvQuestionWithStudioVoice(ctx.questionText, { force: true });
+    }
+
+    toggleTvVoiceHost() {
+      this.tvVoiceHostEnabled = !this.tvVoiceHostEnabled;
+      this._saveTvVoiceHostPref(this.tvVoiceHostEnabled);
+      if (!this.tvVoiceHostEnabled) {
+        this._stopTvVoiceHost(true);
+      } else {
+        this._ensureAudioUnlocked();
+        const { isTvMuted } = this._getTvAnnouncerUiState();
+        if (isTvMuted) {
+          this._showTvToast("تم تفعيل المذيع الصوتي — ألغِ كتم الصوت لسماعه.", "info");
+        } else {
+          this._lastTvVoiceHostKey = "";
+          this._syncTvVoiceHostForTrivia();
+        }
+      }
+      this._updateTvVoiceHostButtonState();
+      this._render();
+    }
+
+    _syncTvVoiceHostForTrivia() {
+      this._ensureTvVoiceHostStateSubscription();
+      const { isTvMuted, speaking, loading } = this._getTvAnnouncerUiState();
+      if (!this.tvVoiceHostEnabled || isTvMuted) {
+        if (speaking || loading) {
+          this._stopTvVoiceHost(false);
+        }
+        this._updateTvVoiceHostButtonState();
+        return;
+      }
+
+      const ctx = this._getCurrentTvQuestionSpeechContext();
+      if (!ctx.active) {
+        this._stopTvVoiceHost(!ctx.questionText);
+        this._updateTvVoiceHostButtonState();
+        return;
+      }
+
+      if (ctx.key && ctx.key !== this._lastTvVoiceHostKey) {
+        this._lastTvVoiceHostKey = ctx.key;
+        this._stopTvVoiceHost(false);
+        if (!ctx.hasMediaAudio) {
+          this._speakTvQuestionWithStudioVoice(ctx.questionText, { force: false });
         }
       }
     }
@@ -2274,6 +2403,9 @@
         if (pgPub && pgPub.gameType === "audience_challenge" && pgPub.phase === "faceoff" && (Number(pgPub.multiplier) || 1) === 1) {
           this._playTvFeudAnnouncer("faceoff", muted);
         }
+        setTimeout(() => this._syncTvVoiceHostForTrivia(), 950);
+      } else if (!immediate) {
+        this._syncTvVoiceHostForTrivia();
       }
     }
 
@@ -3414,21 +3546,27 @@
               ${tvIcon(this.soundEnabled ? "volume-2" : "volume-x")}<span>${this.soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم"}</span>
             </button>
             ${(() => {
-              const vh = typeof window !== "undefined" ? window.TaaleelahVoiceHost : null;
-              const vhSupported = Boolean(vh && typeof vh.isSupported === "function" && vh.isSupported());
-              const vhSpeaking = Boolean(vh && typeof vh.isSpeaking === "function" && vh.isSpeaking());
-              const isVoiceOn = Boolean(this.tvVoiceHostEnabled && this.soundEnabled);
-              if (!vhSupported) return "";
+              const { speaking, loading, isTvMuted } = this._getTvAnnouncerUiState();
+              const isVoiceOn = Boolean(this.tvVoiceHostEnabled && !isTvMuted);
+              const isActiveSpeak = Boolean(speaking && !isTvMuted);
+              const isActiveLoad = Boolean(loading && !isTvMuted);
+              const iconName = isActiveSpeak
+                ? "audio-lines"
+                : isActiveLoad
+                  ? "radio"
+                  : this.tvVoiceHostEnabled
+                    ? "mic"
+                    : "mic-off";
               return `<button
                 type="button"
                 id="ttv-btn-voice-host-toggle"
-                class="ttv-dpad-btn ttv-voice-host-btn${isVoiceOn ? " is-voice-on" : ""}${vhSpeaking && isVoiceOn ? " is-speaking" : ""}"
+                class="ttv-dpad-btn ttv-voice-host-btn${isVoiceOn ? " is-voice-on" : ""}${isActiveSpeak ? " is-speaking" : ""}${isActiveLoad ? " is-loading" : ""}"
                 data-tv-focusable="true"
                 data-tv-focus-id="voice-host-toggle"
                 aria-pressed="${String(Boolean(this.tvVoiceHostEnabled))}"
-                title="تفعيل أو إيقاف قراءة أسئلة سين جيم صوتياً على التلفزيون"
+                title="${this.tvVoiceHostEnabled ? "المذيع الصوتي مفعّل — اضغط للإيقاف" : "تفعيل المذيع الصوتي العربي لقراءة الأسئلة تلقائياً"}"
               >
-                ${tvIcon(vhSpeaking && isVoiceOn ? "audio-lines" : this.tvVoiceHostEnabled ? "mic" : "mic-off")}<span>${this.tvVoiceHostEnabled ? "قراءة الأسئلة: مفعّل" : "قراءة الأسئلة صوتياً"}</span>
+                ${tvIcon(iconName)}<span>المذيع الصوتي</span>
               </button>`;
             })()}
             ${
@@ -3786,8 +3924,11 @@
 
           <section class="ttv-ff-question-bar">
             <h1 class="ttv-ff-question-text">${escapeHtml(p.question || "")}</h1>
-            <div class="ttv-strikes-row" aria-label="الأخطاء ${strikes} من 3">
-              ${[0, 1, 2].map((i) => `<span class="ttv-strike-box${i < strikes ? " is-hit" : ""}">✕</span>`).join("")}
+            <div class="ttv-ff-question-actions">
+              ${this._renderQuestionReplayButtonHtml(p.question || "", "is-compact")}
+              <div class="ttv-strikes-row" aria-label="الأخطاء ${strikes} من 3">
+                ${[0, 1, 2].map((i) => `<span class="ttv-strike-box${i < strikes ? " is-hit" : ""}">✕</span>`).join("")}
+              </div>
             </div>
           </section>
 
@@ -4136,10 +4277,13 @@
               <div class="ttv-trivia-q-meta">
                 <span class="ttv-cat-badge">${tvResolveIcon(qv.categoryIcon, "target")}<span>${escapeHtml(qv.categoryName || "التحدي الثقافي")}</span></span>
                 <span class="ttv-pts-badge">${Number(qv.effectivePoints || qv.points || qv.basePoints) || 200} نقطة${qv.doubleActive ? ` • ${tvIcon("zap")} 2×` : ""}</span>
-                <div class="ttv-trivia-timer-pill${isPaused ? " is-paused" : ""}">
-                  <span>${tvIcon(isPaused ? "pause" : "timer")}</span>
-                  <strong id="ttv-trivia-timer-num" class="${!isUnlimited && remSec <= 10 && remSec > 0 ? "is-urgent" : ""}">${isUnlimited ? "∞" : remSec}</strong>
-                  ${isUnlimited ? "" : `<span>${isPaused ? "متوقف" : "ث"}</span>`}
+                <div class="ttv-trivia-meta-end">
+                  ${!isLegacyMemPreview && displayQuestionText ? this._renderQuestionReplayButtonHtml(displayQuestionText) : ""}
+                  <div class="ttv-trivia-timer-pill${isPaused ? " is-paused" : ""}">
+                    <span>${tvIcon(isPaused ? "pause" : "timer")}</span>
+                    <strong id="ttv-trivia-timer-num" class="${!isUnlimited && remSec <= 10 && remSec > 0 ? "is-urgent" : ""}">${isUnlimited ? "∞" : remSec}</strong>
+                    ${isUnlimited ? "" : `<span>${isPaused ? "متوقف" : "ث"}</span>`}
+                  </div>
                 </div>
               </div>
 
@@ -5269,7 +5413,10 @@
 
           <section class="ttv-feud-question-bar">
             <h1 class="ttv-feud-question-text">${escapeHtml(pub.question || "")}</h1>
-            <div class="ttv-feud-strikes" aria-label="الأخطاء ${strikes} من 3">${strikesHtml}</div>
+            <div class="ttv-feud-question-actions">
+              ${this._renderQuestionReplayButtonHtml(pub.question || "", "is-compact")}
+              <div class="ttv-feud-strikes" aria-label="الأخطاء ${strikes} من 3">${strikesHtml}</div>
+            </div>
           </section>
 
           ${phaseBannerHtml}
@@ -5467,6 +5614,7 @@
             <p class="ttv-fw-question-text">${escapeHtml(pub.questionText || "")}</p>
             <div class="ttv-fw-question-foot">
               <span class="ttv-fw-secret-note">${tvIcon("lock")}<span>الإجابات تُكتب وتُقفل سرياً على هواتف الفرق</span></span>
+              ${this._renderQuestionReplayButtonHtml(pub.questionText || "", "is-compact")}
             </div>
           </section>
 
@@ -6477,6 +6625,7 @@
               <span id="ttv-room-buzzer-badge" class="ttv-room-q-badge${!isMemViewing && buzzer.open && !buzzer.locked ? " is-buzzer-open" : ""}">
                 ${isMemViewing ? `${tvIcon("eye")}<span>وقت المعاينة — الجرس مقفل</span>` : hasWinner ? `${tvIcon("bell")}<span>الفائز بالجرس: ${escapeHtml(buzzer.winnerName || "")}</span>` : buzzer.open ? `${tvIcon("bell")}<span>الجرس مفتوح الآن!</span>` : `${tvIcon("lock")}<span>الجرس مغلق</span>`}
               </span>
+              ${!isMemViewing && cleanTvQText ? this._renderQuestionReplayButtonHtml(cleanTvQText) : ""}
             </div>
 
             <div id="ttv-room-award-slot">${
@@ -6763,6 +6912,7 @@
         soundBtn.classList.toggle("is-sound-on", Boolean(this.soundEnabled));
         soundBtn.innerHTML = `${tvIcon(this.soundEnabled ? "volume-2" : "volume-x")}<span>${this.soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم"}</span>`;
       }
+      this._updateTvVoiceHostButtonState();
 
       // 2) Scores & active turn
       const scoreA = document.getElementById("ttv-room-score-a");
@@ -7092,6 +7242,10 @@
       const voiceHostBtn = document.getElementById("ttv-btn-voice-host-toggle");
       if (voiceHostBtn) voiceHostBtn.addEventListener("click", () => this.toggleTvVoiceHost());
       this._ensureTvVoiceHostStateSubscription();
+
+      this.root.querySelectorAll("[data-ttv-replay-question]").forEach((btn) => {
+        btn.addEventListener("click", () => this.replayCurrentTvQuestion());
+      });
 
       const feudBgmBtn = document.getElementById("ttv-btn-feud-bgm-toggle");
       if (feudBgmBtn) {

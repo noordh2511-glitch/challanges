@@ -11,8 +11,58 @@
 
   const NARRATOR_AUDIO_BASE = "/assets/audio/mafia-narrator";
   const NARRATOR_PREFS_KEY = "taaleelah_mafia_narrator_prefs_v1";
+  const TV_SPEAK_ENDPOINT = "https://europe-west1-seen-jeem-ad984.cloudfunctions.net/speakTvQuestion";
+  const TV_SPEAK_MIN_TEXT_LENGTH = 2;
+  const TV_SPEAK_MAX_TEXT_LENGTH = 350;
+  const TV_SPEAK_CACHE_MAX_ENTRIES = 60;
+  const TV_SPEAK_TIMEOUT_MS = 16000;
   const VALID_PERSONAS = new Set(["dramatic", "witty", "turbo"]);
   const VALID_RATES = [0.85, 1.0, 1.2];
+
+  function sanitizeTvAnnouncementText(rawText) {
+    let text = String(rawText || "")
+      .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/gi, " ")
+      .replace(/\b(?:https?:\/\/|www\.)[^\s<>"')\]}]+/gi, " ")
+      .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFE0F\uFEFF]/g, " ");
+    try {
+      text = text.replace(/\p{Extended_Pictographic}/gu, " ");
+    } catch (_reErr) {
+      text = text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/g, " ");
+    }
+    return text
+      .replace(/[*_`~#|\\^{}\[\]<>@$=]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, TV_SPEAK_MAX_TEXT_LENGTH)
+      .trim();
+  }
+
+  function base64ToMp3PlaybackUrl(base64Str, mimeType = "audio/mpeg") {
+    const cleanB64 = String(base64Str || "").trim();
+    if (!cleanB64) return { url: "", isBlob: false };
+    const safeMime = String(mimeType || "audio/mpeg").trim() || "audio/mpeg";
+    try {
+      if (
+        typeof atob === "function" &&
+        typeof Uint8Array === "function" &&
+        typeof Blob === "function" &&
+        typeof URL !== "undefined" &&
+        typeof URL.createObjectURL === "function"
+      ) {
+        const bin = atob(cleanB64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: safeMime });
+        return { url: URL.createObjectURL(blob), isBlob: true };
+      }
+    } catch (_err) {}
+    return { url: `data:${safeMime};base64,${cleanB64}`, isBlob: false };
+  }
 
   const ARABIZI_DIGIT_MAP = Object.freeze({
     "3": "ع",
@@ -290,6 +340,21 @@
       this._ambienceBaseGain = 0;
       this._ambienceDucked = false;
       this._ambiencePagehideBound = false;
+
+      // محرك المذيع الصوتي العربي السحابي (speakTvQuestion) — كاش في الذاكرة + خفض موسيقى الخلفية
+      this._tvAnnouncerCache = new Map();
+      this._tvAnnouncerAudio = null;
+      this._tvAnnouncerAbortCtrl = null;
+      this._tvAnnouncerTimeoutId = null;
+      this._tvAnnouncerWatchdogId = null;
+      this._tvAnnouncerSeq = 0;
+      this._tvAnnouncerSpeaking = false;
+      this._tvAnnouncerLoading = false;
+      this._tvAnnouncerDucking = false;
+      this._tvAnnouncerRateLimitedDate = "";
+      this._tvAnnouncerRemaining = null;
+      this._tvAnnouncerLastError = "";
+      this._tvAnnouncerPagehideBound = false;
 
       this._bindAutoUnlockGesture();
       this._bindSpeechVoices();
@@ -615,7 +680,11 @@
         voiceURI: this._narratorPrefs.voiceURI,
         hasLastAnnouncement: Boolean(this._lastAnnouncement),
         effectiveOn: this._unlocked && !this._muted,
-        narratorEffectiveOn: !this._muted && !this._narratorMuted
+        narratorEffectiveOn: !this._muted && !this._narratorMuted,
+        tvAnnouncerSpeaking: this._tvAnnouncerSpeaking,
+        tvAnnouncerLoading: this._tvAnnouncerLoading,
+        tvAnnouncerRateLimited: this._isTvAnnouncerRateLimitedToday(),
+        tvAnnouncerRemaining: this._tvAnnouncerRemaining
       };
     }
 
@@ -715,6 +784,7 @@
       if (this._muted) {
         this.stopNarrator();
         this.stopFeudAnnouncer();
+        this.stopTvAnnouncement();
         this._stopAmbienceNodes(true);
         if (this._feudBgmAudio && !this._feudBgmAudio.paused) {
           try { this._feudBgmAudio.pause(); } catch (_e) {}
@@ -2013,7 +2083,7 @@
       const audio = this._ensureFeudBgmAudio();
       if (!audio) return false;
       try {
-        audio.volume = this._feudBgmDuckTimer ? this._feudBgmDuckVol : this._feudBgmDefaultVol;
+        audio.volume = this._feudBgmDuckTimer || this._tvAnnouncerDucking ? this._feudBgmDuckVol : this._feudBgmDefaultVol;
         if (audio.paused) {
           const p = audio.play();
           if (p && typeof p.catch === "function") p.catch(() => {});
@@ -2051,10 +2121,496 @@
       }
       this._feudBgmDuckTimer = setTimeout(() => {
         this._feudBgmDuckTimer = null;
-        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted && !this._muted) {
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted && !this._muted && !this._tvAnnouncerDucking) {
           this._rampFeudBgmVolume(this._feudBgmDefaultVol, 320);
         }
       }, Math.max(250, Number(durationMs) || 1100));
+    }
+
+    /* ==================== المذيع الصوتي العربي السحابي لشاشة TV (speakTvQuestion) ==================== */
+    _isTvAnnouncerRateLimitedToday() {
+      if (!this._tvAnnouncerRateLimitedDate) return false;
+      try {
+        return this._tvAnnouncerRateLimitedDate === new Date().toISOString().slice(0, 10);
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    isTvAnnouncerSpeaking() {
+      return Boolean(this._tvAnnouncerSpeaking);
+    }
+
+    isTvAnnouncerLoading() {
+      return Boolean(this._tvAnnouncerLoading);
+    }
+
+    getTvAnnouncerState() {
+      return {
+        speaking: Boolean(this._tvAnnouncerSpeaking),
+        loading: Boolean(this._tvAnnouncerLoading),
+        rateLimited: this._isTvAnnouncerRateLimitedToday(),
+        remaining: this._tvAnnouncerRemaining,
+        lastError: this._tvAnnouncerLastError,
+        cacheSize: this._tvAnnouncerCache ? this._tvAnnouncerCache.size : 0
+      };
+    }
+
+    _setTvAnnouncerDucking(active) {
+      const next = Boolean(active);
+      this._tvAnnouncerDucking = next;
+      if (next) {
+        if (this._feudBgmDuckTimer) {
+          clearTimeout(this._feudBgmDuckTimer);
+          this._feudBgmDuckTimer = null;
+        }
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted && !this._muted) {
+          this._rampFeudBgmVolume(this._feudBgmDuckVol, 150);
+        }
+        this._applyAmbienceDucking(true);
+      } else {
+        if (this._feudBgmAudio && !this._feudBgmAudio.paused && !this._feudBgmMuted && !this._muted && !this._feudBgmDuckTimer) {
+          this._rampFeudBgmVolume(this._feudBgmDefaultVol, 380);
+        }
+        if (!this._speaking) {
+          this._applyAmbienceDucking(false);
+        }
+      }
+    }
+
+    _cacheTvAnnouncerEntry(cacheKey, entry) {
+      if (!this._tvAnnouncerCache || !cacheKey || !entry || !entry.url) return;
+      if (this._tvAnnouncerCache.has(cacheKey)) {
+        this._tvAnnouncerCache.delete(cacheKey);
+      }
+      while (this._tvAnnouncerCache.size >= TV_SPEAK_CACHE_MAX_ENTRIES) {
+        const oldestKey = this._tvAnnouncerCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        const evicted = this._tvAnnouncerCache.get(oldestKey);
+        this._tvAnnouncerCache.delete(oldestKey);
+        if (
+          evicted &&
+          evicted.isBlob &&
+          evicted.url &&
+          (!this._tvAnnouncerAudio || this._tvAnnouncerAudio.src !== evicted.url) &&
+          typeof URL !== "undefined" &&
+          typeof URL.revokeObjectURL === "function"
+        ) {
+          try {
+            URL.revokeObjectURL(evicted.url);
+          } catch (_e) {}
+        }
+      }
+      this._tvAnnouncerCache.set(cacheKey, entry);
+    }
+
+    async _getTvAnnouncerIdToken() {
+      const pickUser = (u) => (u && u.uid && typeof u.getIdToken === "function" ? u : null);
+      const collectUsers = () => {
+        if (typeof window === "undefined") return [];
+        const cloud = window.SeenJeemCloudSync;
+        const platform = window.AlMaidanPlatform;
+        const roomSync = window.TaaleelahTvRoomSync;
+        const tvSync = window.TaaleelahTvSync;
+        const rtSync = window.SeenJeemRealtime;
+        return [
+          cloud && cloud._user,
+          cloud && cloud._auth && cloud._auth.currentUser,
+          platform && platform._auth && platform._auth.currentUser,
+          roomSync && roomSync._auth && roomSync._auth.currentUser,
+          tvSync && tvSync._auth && tvSync._auth.currentUser,
+          rtSync && rtSync._auth && rtSync._auth.currentUser
+        ]
+          .map(pickUser)
+          .filter(Boolean);
+      };
+
+      const users = collectUsers();
+      let chosen = users.find((u) => !u.isAnonymous) || users[0] || null;
+
+      if (!chosen && typeof window !== "undefined") {
+        const tryEnsureAuth = async (svc, fnName) => {
+          if (!svc || typeof svc[fnName] !== "function") return null;
+          try {
+            const res = await svc[fnName]({ requireAuth: false });
+            if (res && res.auth && typeof res.auth.authStateReady === "function") {
+              try {
+                await res.auth.authStateReady();
+              } catch (_e0) {}
+            }
+            return (
+              pickUser(res && res.auth && res.auth.currentUser) ||
+              pickUser(svc._auth && svc._auth.currentUser) ||
+              pickUser(svc._user)
+            );
+          } catch (_e) {
+            return null;
+          }
+        };
+
+        chosen =
+          (await tryEnsureAuth(window.TaaleelahTvRoomSync, "_ensureFirebase")) ||
+          (await tryEnsureAuth(window.TaaleelahTvSync, "_ensureFirebase")) ||
+          (await tryEnsureAuth(window.AlMaidanPlatform, "ensureReady")) ||
+          (await tryEnsureAuth(window.SeenJeemCloudSync, "_ensureFirebase"));
+      }
+
+      if (!chosen) return "";
+      try {
+        const token = await chosen.getIdToken();
+        return typeof token === "string" ? token.trim() : "";
+      } catch (_err) {
+        return "";
+      }
+    }
+
+    /**
+     * إيقاف أي قراءة جارية للمذيع الصوتي وإلغاء أي طلب شبكة معلّق فوراً مع إعادة مستوى موسيقى الخلفية بسلاسة.
+     */
+    stopTvAnnouncement() {
+      this._tvAnnouncerSeq += 1;
+
+      if (this._tvAnnouncerTimeoutId) {
+        clearTimeout(this._tvAnnouncerTimeoutId);
+        this._tvAnnouncerTimeoutId = null;
+      }
+      if (this._tvAnnouncerWatchdogId) {
+        clearTimeout(this._tvAnnouncerWatchdogId);
+        this._tvAnnouncerWatchdogId = null;
+      }
+      if (this._tvAnnouncerAbortCtrl) {
+        try {
+          this._tvAnnouncerAbortCtrl.abort();
+        } catch (_e) {}
+        this._tvAnnouncerAbortCtrl = null;
+      }
+      if (this._tvAnnouncerAudio) {
+        const audio = this._tvAnnouncerAudio;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.onplay = null;
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (_e) {}
+      }
+
+      const changed = Boolean(this._tvAnnouncerSpeaking || this._tvAnnouncerLoading);
+      this._tvAnnouncerSpeaking = false;
+      this._tvAnnouncerLoading = false;
+      this._setTvAnnouncerDucking(false);
+      if (changed) {
+        this._notify();
+      }
+    }
+
+    _playTvAnnouncerPlaybackUrl(playbackUrl, mySeq, meta = {}) {
+      return new Promise((resolve) => {
+        if (
+          mySeq !== this._tvAnnouncerSeq ||
+          !playbackUrl ||
+          typeof Audio === "undefined" ||
+          (this._muted && !meta.ignoreMute)
+        ) {
+          if (mySeq === this._tvAnnouncerSeq) {
+            this._tvAnnouncerLoading = false;
+            this._tvAnnouncerSpeaking = false;
+            this._setTvAnnouncerDucking(false);
+            this._notify();
+          }
+          resolve({ ok: false, reason: "aborted" });
+          return;
+        }
+
+        if (!this._tvAnnouncerAudio) {
+          this._tvAnnouncerAudio = new Audio();
+          this._tvAnnouncerAudio.preload = "auto";
+        }
+        const audio = this._tvAnnouncerAudio;
+        let finished = false;
+
+        const finishPlayback = (reason = "ended") => {
+          if (finished) return;
+          finished = true;
+          if (this._tvAnnouncerWatchdogId) {
+            clearTimeout(this._tvAnnouncerWatchdogId);
+            this._tvAnnouncerWatchdogId = null;
+          }
+          audio.onended = null;
+          audio.onerror = null;
+          audio.onplay = null;
+          if (mySeq === this._tvAnnouncerSeq) {
+            this._tvAnnouncerLoading = false;
+            this._tvAnnouncerSpeaking = false;
+            this._setTvAnnouncerDucking(false);
+            this._notify();
+          }
+          if (typeof meta.onEnd === "function") {
+            try {
+              meta.onEnd({ reason });
+            } catch (_e) {}
+          }
+        };
+
+        try {
+          audio.onended = null;
+          audio.onerror = null;
+          audio.onplay = null;
+          audio.pause();
+          if (audio.src !== playbackUrl) {
+            audio.src = playbackUrl;
+          }
+          audio.currentTime = 0;
+          audio.muted = false;
+          audio.volume = 1;
+        } catch (_e) {}
+
+        this._tvAnnouncerLoading = false;
+        this._tvAnnouncerSpeaking = true;
+        this._setTvAnnouncerDucking(true);
+        this._notify();
+
+        audio.onended = () => finishPlayback("ended");
+        audio.onerror = () => finishPlayback("audio_error");
+
+        this._tvAnnouncerWatchdogId = setTimeout(() => {
+          finishPlayback("watchdog");
+        }, 45000);
+
+        try {
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.then === "function") {
+            playPromise
+              .then(() => {
+                if (mySeq !== this._tvAnnouncerSeq) {
+                  try {
+                    audio.pause();
+                    audio.currentTime = 0;
+                  } catch (_e) {}
+                  resolve({ ok: false, reason: "aborted" });
+                  return;
+                }
+                this._htmlAudioUnlocked = true;
+                if (typeof meta.onStart === "function") {
+                  try {
+                    meta.onStart();
+                  } catch (_e) {}
+                }
+                resolve({
+                  ok: true,
+                  cached: Boolean(meta.cached),
+                  remaining: this._tvAnnouncerRemaining
+                });
+              })
+              .catch((err) => {
+                const name = String((err && err.name) || "");
+                finishPlayback(name === "NotAllowedError" ? "autoplay_blocked" : "play_error");
+                resolve({
+                  ok: false,
+                  reason: name === "NotAllowedError" ? "autoplay_blocked" : "play_error"
+                });
+              });
+          } else {
+            if (typeof meta.onStart === "function") {
+              try {
+                meta.onStart();
+              } catch (_e) {}
+            }
+            resolve({
+              ok: true,
+              cached: Boolean(meta.cached),
+              remaining: this._tvAnnouncerRemaining
+            });
+          }
+        } catch (_err) {
+          finishPlayback("play_error");
+          resolve({ ok: false, reason: "play_error" });
+        }
+      });
+    }
+
+    /**
+     * قراءة سؤال شاشة التلفزيون بصوت المذيع العربي السحابي (Google Cloud TTS — speakTvQuestion):
+     * - يحتفظ بكاش في الذاكرة (Map) طوال الجلسة لتجنب إعادة استدعاء السيرفر لنفس السؤال.
+     * - يوقف أي قراءة جارية أو طلب شبكة سابق فوراً عبر AbortController + إيقاف Audio.
+     * - يخفض موسيقى الخلفية تلقائياً (BGM ducking) طوال القراءة ويعيدها بسلاسة عند الانتهاء أو الإيقاف.
+     * - يعالج الأخطاء بصمت لطيف بدون كسر اللعب (أوفلاين / 429 / عدم توفر auth / autoplay).
+     */
+    async speakTvQuestion(text, opts = {}) {
+      const options = opts && typeof opts === "object" ? opts : {};
+      const cleanText = sanitizeTvAnnouncementText(text);
+      if (cleanText.length < TV_SPEAK_MIN_TEXT_LENGTH) {
+        return { ok: false, reason: "invalid_text" };
+      }
+
+      if (this._muted && !options.ignoreMute) {
+        return { ok: false, reason: "muted" };
+      }
+
+      if (!this._tvAnnouncerPagehideBound && typeof window !== "undefined") {
+        this._tvAnnouncerPagehideBound = true;
+        window.addEventListener("pagehide", () => this.stopTvAnnouncement());
+      }
+
+      // إيقاف أي قراءة أو طلب سابق فوراً قبل البدء
+      this.stopTvAnnouncement();
+      const mySeq = this._tvAnnouncerSeq;
+      const voiceStyle = options.voiceStyle === "classic" ? "classic" : "studio";
+      const cacheKey = `${voiceStyle}::${cleanText}`;
+
+      // 1) التحقق من الكاش في الذاكرة أولاً (صفر استدعاء للسيرفر عند إعادة القراءة)
+      const cached = this._tvAnnouncerCache.get(cacheKey);
+      if (cached && cached.url) {
+        return this._playTvAnnouncerPlaybackUrl(cached.url, mySeq, {
+          cached: true,
+          ignoreMute: Boolean(options.ignoreMute),
+          onStart: options.onStart,
+          onEnd: options.onEnd
+        });
+      }
+
+      // 2) التحقق الصامت من حالة الشبكة والحد اليومي ودعم المتصفح
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        this._tvAnnouncerLastError = "offline";
+        return { ok: false, reason: "offline" };
+      }
+      if (this._isTvAnnouncerRateLimitedToday() && !options.force) {
+        this._tvAnnouncerLastError = "rate_limited";
+        return { ok: false, reason: "rate_limited", status: 429, remaining: 0 };
+      }
+      if (typeof fetch !== "function" || typeof Audio === "undefined") {
+        return { ok: false, reason: "unsupported" };
+      }
+
+      this._tvAnnouncerLoading = true;
+      this._tvAnnouncerLastError = "";
+      this._notify();
+
+      try {
+        const idToken = await this._getTvAnnouncerIdToken();
+        if (mySeq !== this._tvAnnouncerSeq) {
+          return { ok: false, reason: "aborted" };
+        }
+        if (!idToken) {
+          this._tvAnnouncerLoading = false;
+          this._tvAnnouncerLastError = "no_auth";
+          this._notify();
+          return { ok: false, reason: "no_auth" };
+        }
+
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        this._tvAnnouncerAbortCtrl = controller;
+        if (controller) {
+          this._tvAnnouncerTimeoutId = setTimeout(() => {
+            try {
+              controller.abort();
+            } catch (_e) {}
+          }, TV_SPEAK_TIMEOUT_MS);
+        }
+
+        const response = await fetch(TV_SPEAK_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify({
+            text: cleanText,
+            voiceStyle
+          }),
+          signal: controller ? controller.signal : undefined
+        });
+
+        if (this._tvAnnouncerTimeoutId) {
+          clearTimeout(this._tvAnnouncerTimeoutId);
+          this._tvAnnouncerTimeoutId = null;
+        }
+        if (this._tvAnnouncerAbortCtrl === controller) {
+          this._tvAnnouncerAbortCtrl = null;
+        }
+
+        if (mySeq !== this._tvAnnouncerSeq) {
+          return { ok: false, reason: "aborted" };
+        }
+
+        if (response.status === 429) {
+          try {
+            this._tvAnnouncerRateLimitedDate = new Date().toISOString().slice(0, 10);
+          } catch (_e) {}
+          this._tvAnnouncerRemaining = 0;
+          this._tvAnnouncerLoading = false;
+          this._tvAnnouncerLastError = "rate_limited";
+          this._notify();
+          return { ok: false, reason: "rate_limited", status: 429, remaining: 0 };
+        }
+
+        if (!response.ok) {
+          this._tvAnnouncerLoading = false;
+          this._tvAnnouncerLastError = `http_${response.status}`;
+          this._notify();
+          return { ok: false, reason: "http_error", status: response.status };
+        }
+
+        let data = null;
+        try {
+          data = await response.json();
+        } catch (_parseErr) {
+          data = null;
+        }
+
+        if (mySeq !== this._tvAnnouncerSeq) {
+          return { ok: false, reason: "aborted" };
+        }
+
+        if (!data || !data.ok || typeof data.audioBase64 !== "string" || !data.audioBase64.trim()) {
+          this._tvAnnouncerLoading = false;
+          this._tvAnnouncerLastError = "invalid_payload";
+          this._notify();
+          return { ok: false, reason: "invalid_payload" };
+        }
+
+        if (typeof data.remaining === "number" && Number.isFinite(data.remaining)) {
+          this._tvAnnouncerRemaining = data.remaining;
+        }
+
+        const playback = base64ToMp3PlaybackUrl(data.audioBase64, data.mimeType || "audio/mpeg");
+        if (!playback.url) {
+          this._tvAnnouncerLoading = false;
+          this._tvAnnouncerLastError = "decode_failed";
+          this._notify();
+          return { ok: false, reason: "decode_failed" };
+        }
+
+        this._cacheTvAnnouncerEntry(cacheKey, {
+          url: playback.url,
+          isBlob: playback.isBlob,
+          voiceUsed: data.voiceUsed || "",
+          createdAt: Date.now()
+        });
+
+        return this._playTvAnnouncerPlaybackUrl(playback.url, mySeq, {
+          cached: false,
+          ignoreMute: Boolean(options.ignoreMute),
+          onStart: options.onStart,
+          onEnd: options.onEnd
+        });
+      } catch (err) {
+        if (this._tvAnnouncerTimeoutId) {
+          clearTimeout(this._tvAnnouncerTimeoutId);
+          this._tvAnnouncerTimeoutId = null;
+        }
+        if (mySeq !== this._tvAnnouncerSeq || (err && err.name === "AbortError")) {
+          if (mySeq === this._tvAnnouncerSeq) {
+            this._tvAnnouncerLoading = false;
+            this._notify();
+          }
+          return { ok: false, reason: "aborted" };
+        }
+        this._tvAnnouncerLoading = false;
+        this._tvAnnouncerLastError = "network_error";
+        this._notify();
+        return { ok: false, reason: "network_error" };
+      }
     }
 
     /* ==================== مذيع تحدي الجمهور العربي (TV Only) ==================== */

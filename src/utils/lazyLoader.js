@@ -87,14 +87,14 @@
 
   var BUNDLES = {
     "companion:tv": {
-      styles: ["src/css/tvRoom.css?v=6.0.90"],
+      styles: ["src/css/tvRoom.css?v=6.0.92"],
       scripts: [
         "src/utils/tvSessionSync.js?v=6.0.90",
-        "src/utils/tvAudioEngine.js?v=6.0.90",
+        "src/utils/tvAudioEngine.js?v=6.0.92",
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/taaleelahTvView.js?v=6.0.90"
+        "src/js/taaleelahTvView.js?v=6.0.92"
       ]
     },
     "companion:tv-join": {
@@ -149,10 +149,10 @@
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaMode.js"]
     },
     "mode:mafia": {
-      styles: [PARTY_MODES_CSS, "src/css/tvRoom.css?v=6.0.90"],
+      styles: [PARTY_MODES_CSS, "src/css/tvRoom.css?v=6.0.92"],
       scripts: [
         "src/utils/tvSessionSync.js?v=6.0.90",
-        "src/utils/tvAudioEngine.js?v=6.0.90",
+        "src/utils/tvAudioEngine.js?v=6.0.92",
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",

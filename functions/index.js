@@ -4,12 +4,21 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { logger } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const { GoogleGenAI, Type } = require("@google/genai");
+const textToSpeech = require("@google-cloud/text-to-speech");
 
 const PROJECT_ID = "seen-jeem-ad984";
 const VERTEX_LOCATION = "us-central1";
 const MODEL_NAME = "gemini-2.5-flash";
 const DATABASE_URL = "https://seen-jeem-ad984-default-rtdb.europe-west1.firebasedatabase.app";
 const DAILY_LIMIT = 5;
+
+const TTS_DAILY_LIMIT = 120;
+const TTS_MIN_TEXT_LENGTH = 2;
+const TTS_MAX_TEXT_LENGTH = 350;
+const TTS_MAX_RAW_TEXT_LENGTH = 2000;
+const TTS_STUDIO_VOICE = "ar-XA-Chirp3-HD-Charon";
+const TTS_CLASSIC_VOICE = "ar-XA-Wavenet-B";
+const TTS_CLASSIC_SPEAKING_RATE = 0.98;
 
 const ALLOWED_ORIGINS = [
   "https://meedanplay.app",
@@ -35,6 +44,84 @@ const ai = new GoogleGenAI({
   project: PROJECT_ID,
   location: VERTEX_LOCATION
 });
+
+let ttsClient = null;
+function getTtsClient() {
+  if (!ttsClient) {
+    ttsClient = new textToSpeech.TextToSpeechClient({
+      projectId: PROJECT_ID
+    });
+  }
+  return ttsClient;
+}
+
+function sanitizeTtsText(rawText) {
+  return String(rawText || "")
+    .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/gi, " ")
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFE0F\uFEFF]/g, " ")
+    .replace(/\p{Extended_Pictographic}/gu, " ")
+    .replace(/[*_`~#|\\^{}\[\]<>@$=]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function synthesizeArabicSpeech(text, voiceStyle) {
+  const client = getTtsClient();
+
+  const synthesizeWithClassic = async () => {
+    const [response] = await client.synthesizeSpeech({
+      input: { text },
+      voice: {
+        languageCode: "ar-XA",
+        name: TTS_CLASSIC_VOICE
+      },
+      audioConfig: {
+        audioEncoding: "MP3",
+        speakingRate: TTS_CLASSIC_SPEAKING_RATE
+      }
+    });
+    if (!response || !response.audioContent || response.audioContent.length === 0) {
+      throw new Error("Empty audioContent returned from classic TTS voice.");
+    }
+    return {
+      audioContent: response.audioContent,
+      voiceUsed: TTS_CLASSIC_VOICE
+    };
+  };
+
+  if (voiceStyle === "classic") {
+    return synthesizeWithClassic();
+  }
+
+  try {
+    const [response] = await client.synthesizeSpeech({
+      input: { text },
+      voice: {
+        languageCode: "ar-XA",
+        name: TTS_STUDIO_VOICE
+      },
+      audioConfig: {
+        audioEncoding: "MP3"
+      }
+    });
+    if (!response || !response.audioContent || response.audioContent.length === 0) {
+      throw new Error("Empty audioContent returned from studio TTS voice.");
+    }
+    return {
+      audioContent: response.audioContent,
+      voiceUsed: TTS_STUDIO_VOICE
+    };
+  } catch (studioErr) {
+    logger.warn("Studio TTS voice failed; falling back to classic voice", {
+      studioVoice: TTS_STUDIO_VOICE,
+      fallbackVoice: TTS_CLASSIC_VOICE,
+      error: studioErr.message
+    });
+    return synthesizeWithClassic();
+  }
+}
 
 function getTodayUtcKey() {
   return new Date().toISOString().slice(0, 10);
@@ -606,6 +693,171 @@ exports.generateAiCategory = onRequest(
       return res.status(502).json({
         ok: false,
         error: "تعذّر توليد الفئة عبر الذكاء الاصطناعي حالياً. يرجى المحاولة مرة أخرى."
+      });
+    }
+  }
+);
+
+exports.speakTvQuestion = onRequest(
+  {
+    region: "europe-west1",
+    maxInstances: 5,
+    timeoutSeconds: 30,
+    memory: "256MiB",
+    cors: ALLOWED_ORIGINS
+  },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      return res.status(405).json({
+        ok: false,
+        error: "Method not allowed. Use POST."
+      });
+    }
+
+    // 1) Verify Firebase Auth ID Token (supports all authenticated users including TV sessions)
+    const authHeader = String(req.headers.authorization || "");
+    if (!authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        ok: false,
+        error: "مطلوب تسجيل الدخول (Authorization Bearer token مفقود)."
+      });
+    }
+
+    const idToken = authHeader.slice(7).trim();
+    if (!idToken) {
+      return res.status(401).json({
+        ok: false,
+        error: "رمز التحقق غير صالح."
+      });
+    }
+
+    let decodedToken;
+    try {
+      decodedToken = await admin.auth().verifyIdToken(idToken);
+    } catch (authErr) {
+      logger.warn("Invalid Firebase ID token for speakTvQuestion", { error: authErr.message });
+      return res.status(401).json({
+        ok: false,
+        error: "رمز الدخول منتهي الصلاحية أو غير صالح."
+      });
+    }
+
+    const uid = decodedToken.uid;
+
+    // 2) Validate and sanitize inputs
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+
+    if (typeof body.text !== "string") {
+      return res.status(400).json({
+        ok: false,
+        error: "حقل النص (text) مطلوب ويجب أن يكون نصاً صالحاً."
+      });
+    }
+
+    if (body.text.length > TTS_MAX_RAW_TEXT_LENGTH) {
+      return res.status(400).json({
+        ok: false,
+        error: `النص طويل جداً. الحد الأقصى المسموح به بعد التنظيف هو ${TTS_MAX_TEXT_LENGTH} حرفاً.`
+      });
+    }
+
+    const cleanText = sanitizeTtsText(body.text);
+    if (cleanText.length < TTS_MIN_TEXT_LENGTH || cleanText.length > TTS_MAX_TEXT_LENGTH) {
+      return res.status(400).json({
+        ok: false,
+        error: `يجب أن يكون النص بعد التنظيف بين ${TTS_MIN_TEXT_LENGTH} و${TTS_MAX_TEXT_LENGTH} حرفاً.`
+      });
+    }
+
+    const rawVoiceStyle =
+      body.voiceStyle === undefined || body.voiceStyle === null || body.voiceStyle === ""
+        ? "studio"
+        : String(body.voiceStyle).trim().toLowerCase();
+
+    if (rawVoiceStyle !== "studio" && rawVoiceStyle !== "classic") {
+      return res.status(400).json({
+        ok: false,
+        error: "قيمة voiceStyle غير صالحة. القيم المسموحة: studio, classic."
+      });
+    }
+    const voiceStyle = rawVoiceStyle;
+
+    // 3) Daily rate limit check in RTDB: ttsUsage/{uid}/{YYYY-MM-DD} <= 120
+    const todayKey = getTodayUtcKey();
+    const usageRef = admin.database().ref(`ttsUsage/${uid}/${todayKey}`);
+
+    let usedCount;
+    try {
+      const tx = await usageRef.transaction((current) => {
+        const currentVal = typeof current === "number" && Number.isFinite(current) ? current : 0;
+        if (currentVal >= TTS_DAILY_LIMIT) {
+          return; // Abort transaction when daily limit is reached
+        }
+        return currentVal + 1;
+      });
+
+      if (!tx.committed) {
+        return res.status(429).json({
+          ok: false,
+          error: `تم الوصول إلى الحد اليومي للقراءة الصوتية (${TTS_DAILY_LIMIT} قراءة يومياً). يرجى المحاولة مجدداً غداً.`,
+          code: "TTS_DAILY_LIMIT_EXCEEDED",
+          remaining: 0,
+          usage: {
+            used: TTS_DAILY_LIMIT,
+            limit: TTS_DAILY_LIMIT,
+            remaining: 0,
+            date: todayKey
+          }
+        });
+      }
+
+      usedCount = tx.snapshot.val();
+    } catch (dbErr) {
+      logger.error("Failed to check/update ttsUsage in RTDB", { uid, error: dbErr.message });
+      return res.status(500).json({
+        ok: false,
+        error: "تعذّر التحقق من رصيد القراءة الصوتية اليومي. حاول مجدداً لاحقاً."
+      });
+    }
+
+    // 4) Synthesize Arabic MP3 speech via Google Cloud Text-to-Speech
+    try {
+      const { audioContent, voiceUsed } = await synthesizeArabicSpeech(cleanText, voiceStyle);
+
+      const audioBase64 = Buffer.isBuffer(audioContent)
+        ? audioContent.toString("base64")
+        : typeof audioContent === "string"
+          ? audioContent
+          : Buffer.from(audioContent).toString("base64");
+
+      const remaining = Math.max(0, TTS_DAILY_LIMIT - usedCount);
+
+      return res.status(200).json({
+        ok: true,
+        audioBase64,
+        mimeType: "audio/mpeg",
+        voiceUsed,
+        remaining,
+        usage: {
+          used: usedCount,
+          limit: TTS_DAILY_LIMIT,
+          remaining,
+          date: todayKey
+        }
+      });
+    } catch (ttsErr) {
+      logger.error("Google Cloud TTS synthesis failed", {
+        uid,
+        voiceStyle,
+        textLength: cleanText.length,
+        error: ttsErr.message
+      });
+
+      await decrementUsageSafely(usageRef);
+
+      return res.status(502).json({
+        ok: false,
+        error: "تعذّر تحويل النص إلى صوت حالياً. يرجى المحاولة مرة أخرى."
       });
     }
   }
