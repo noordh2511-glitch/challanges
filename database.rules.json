@@ -719,6 +719,14 @@
           ".validate": "!newData.exists() || (newData.hasChildren(['submittedBy', 'gameMode', 'actionType', 'categoryName', 'questions', 'status', 'createdAt']) && newData.child('categoryName').isString() && newData.child('categoryName').val().length >= 1 && newData.child('categoryName').val().length <= 100 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected'))"
         }
       }
+    },
+    "aiUsage": {
+      ".read": false,
+      ".write": false
+    },
+    "ttsUsage": {
+      ".read": false,
+      ".write": false
     }
   }
 }
