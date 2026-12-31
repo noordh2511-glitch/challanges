@@ -28,8 +28,8 @@
       var META_COLORS = { original: "#111322", retro: "#0B0816", majlis: "#120B09" };
       var LABELS = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
       var THEME_CSS = {
-        retro: "src/css/theme-retro.css?v=6.0.87",
-        majlis: "src/css/theme-majlis.css?v=6.0.87"
+        retro: "src/css/theme-retro.css?v=6.0.88",
+        majlis: "src/css/theme-majlis.css?v=6.0.88"
       };
       var THEME_FONTS = {
         retro: "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap",
@@ -185,13 +185,13 @@
   }
   </script>
   <!-- تسريع رسم صورة الـ Hero الرئيسية (LCP) وأولوية الأنماط والخطوط قبل السكربتات الخارجية -->
-  <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp?v=6.0.87" fetchpriority="high" />
+  <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp?v=6.0.88" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.87" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.88" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.87</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.88</span>
                 </div>
               </div>
             </div>
@@ -589,7 +589,7 @@
       <section id="game-hub-view" class="game-hub-view" aria-label="بوابة الألعاب الرئيسية">
         <div id="hub-hero-carousel" class="hub-hero-welcome has-hero-cover hub-hero-carousel" role="region" aria-roledescription="carousel" aria-label="البنر التفاعلي لمنصة تعليلة">
           <img
-            src="src/assets/brand/main-cover-bg.webp?v=6.0.87"
+            src="src/assets/brand/main-cover-bg.webp?v=6.0.88"
             alt=""
             class="hub-hero-cover-img"
             width="1280"
@@ -626,9 +626,18 @@
           </div>
         </div>
 
-        <!-- شريط الإجراءات السريع: الانضمام لشاشة التلفزيون ودعوة الشلة -->
+        <!-- شريط الإجراءات السريع: سهرة فورية والانضمام لشاشة التلفزيون ودعوة الشلة -->
         <div class="hub-invite-bar" role="region" aria-label="إجراءات الغرفة والمشاركة">
           <div class="hub-invite-bar-actions">
+            <button
+              type="button"
+              id="btn-hub-quick-play"
+              class="btn btn-sm hub-quick-play-btn"
+              title="ابدأ مباراة 4 فئات جاهزة فوراً"
+            >
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              <span class="hub-quick-play-label">سهرة فورية</span>
+            </button>
             <button type="button" id="btn-join-tv-room" class="btn btn-gold-outline btn-sm hub-tv-join-btn">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
               <span>انضم لشاشة التلفزيون</span>
@@ -1112,7 +1121,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.87</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.88</span>
           </div>
         </footer>
       </section>
@@ -5155,7 +5164,7 @@
 
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
-  <script defer src="src/utils/icons.js?v=6.0.87"></script>
+  <script defer src="src/utils/icons.js?v=6.0.88"></script>
   <script defer src="src/utils/lazyLoader.js"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
@@ -5167,7 +5176,7 @@
   <script defer src="src/utils/historyStore.js"></script>
   <script defer src="src/utils/sheetSanitizer.js"></script>
   <script defer src="src/utils/localBankStore.js"></script>
-  <script defer src="src/utils/matchStore.js?v=6.0.87"></script>
+  <script defer src="src/utils/matchStore.js?v=6.0.88"></script>
   <script defer src="src/utils/sessionPersistence.js"></script>
   <script defer src="src/utils/finalRound.js"></script>
   <script defer src="src/data/verifiedAssetsManifest.js"></script>
@@ -5177,7 +5186,7 @@
   <script defer src="src/utils/wakeLock.js"></script>
   <script defer src="src/utils/haptics.js"></script>
   <script defer src="src/utils/flaggedQuestionsStore.js"></script>
-  <script defer src="src/utils/matchArchiveStore.js?v=6.0.87"></script>
+  <script defer src="src/utils/matchArchiveStore.js?v=6.0.88"></script>
   <script defer src="src/utils/blitzMode.js"></script>
   <script defer src="src/utils/charadesMode.js"></script>
   <script defer src="src/utils/qrGenerator.js"></script>
@@ -5187,25 +5196,25 @@
   <script defer src="src/utils/audioChallengePlayer.js"></script>
   <script defer src="src/utils/customPacksStore.js"></script>
   <script defer src="src/utils/cloudSyncManager.js"></script>
-  <script defer src="src/utils/playerProfileManager.js?v=6.0.87"></script>
+  <script defer src="src/utils/playerProfileManager.js?v=6.0.88"></script>
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
-  <script defer src="src/utils/offlinePackManager.js?v=6.0.87"></script>
+  <script defer src="src/utils/offlinePackManager.js?v=6.0.88"></script>
   <script defer src="src/utils/platformService.js"></script>
-  <script defer src="src/js/adInterstitialModal.js?v=6.0.87"></script>
-  <script defer src="src/js/adBlockDetector.js?v=6.0.87"></script>
+  <script defer src="src/js/adInterstitialModal.js?v=6.0.88"></script>
+  <script defer src="src/js/adBlockDetector.js?v=6.0.88"></script>
   <script defer src="src/js/audio.js"></script>
   <script defer src="src/js/confetti.js"></script>
-  <script defer src="src/js/heroCarousel.js?v=6.0.87"></script>
+  <script defer src="src/js/heroCarousel.js?v=6.0.88"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
-  <script defer src="src/utils/gameFeel.js?v=6.0.87"></script>
-  <script defer src="src/utils/voiceHost.js?v=6.0.87"></script>
-  <script defer src="src/js/dailyChallengeMode.js?v=6.0.87"></script>
-  <script defer src="src/utils/resultCardGenerator.js?v=6.0.87"></script>
-  <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.87"></script>
-  <script defer src="src/utils/dnaCardGenerator.js?v=6.0.87"></script>
-  <script defer src="src/js/olympiadMode.js?v=6.0.87"></script>
-  <script defer src="src/utils/moodMatcher.js?v=6.0.87"></script>
-  <script defer src="src/js/app.js?v=6.0.87"></script>
+  <script defer src="src/utils/gameFeel.js?v=6.0.88"></script>
+  <script defer src="src/utils/voiceHost.js?v=6.0.88"></script>
+  <script defer src="src/js/dailyChallengeMode.js?v=6.0.88"></script>
+  <script defer src="src/utils/resultCardGenerator.js?v=6.0.88"></script>
+  <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.88"></script>
+  <script defer src="src/utils/dnaCardGenerator.js?v=6.0.88"></script>
+  <script defer src="src/js/olympiadMode.js?v=6.0.88"></script>
+  <script defer src="src/utils/moodMatcher.js?v=6.0.88"></script>
+  <script defer src="src/js/app.js?v=6.0.88"></script>
 </body>
 </html>

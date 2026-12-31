@@ -2353,6 +2353,191 @@
     }
   }
 
+  let _instantQuickPlayLaunching = false;
+
+  async function launchInstantQuickPlay() {
+    if (_instantQuickPlayLaunching || _curatedPackLaunching) return;
+
+    const btn = document.getElementById("btn-hub-quick-play");
+    const labelEl = btn ? btn.querySelector(".hub-quick-play-label") : null;
+    const originalLabel = labelEl ? labelEl.textContent : "سهرة فورية";
+
+    _instantQuickPlayLaunching = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add("is-loading");
+      btn.setAttribute("aria-busy", "true");
+    }
+    if (labelEl) {
+      labelEl.textContent = "جاري تجهيز السهرة...";
+    }
+
+    try {
+      // 1) التأكد من تحميل فهرس الفئات
+      if (!state.categoryMetaLoaded && !isFullBankLoaded()) {
+        await ensureCategoryMetaLoaded().catch(() => {});
+      }
+      flushScheduledRebuild();
+
+      if (!Array.isArray(state.allCategories) || state.allCategories.length < 4) {
+        await ensureCategoryMetaLoaded({ force: true }).catch(() => {});
+        flushScheduledRebuild();
+      }
+
+      if (!Array.isArray(state.allCategories) || state.allCategories.length === 0) {
+        showToast("جاري تحميل بنك الفئات — حاول مجدداً بعد لحظة.", "warning");
+        return;
+      }
+
+      // 2) اختيار 4 فئات متوازنة ومتنوعة تلقائياً من حزمة جاهزة عشوائية مع احتياط مضمون
+      const browser = window.SeenJeemCategoryBrowser;
+      const packs = browser && Array.isArray(browser.CURATED_PACKS) ? browser.CURATED_PACKS : [];
+      const selectOpts = {
+        resolveGroupFn: resolveCategoryGroup,
+        customIdsSet: getCustomCategoryIdsSet(),
+        getNewCountFn: getCategoryNewCount,
+        hasMinQuestionsFn: hasMinimumBoardQuestions
+      };
+
+      let selectedIds = [];
+      let chosenPackTitle = "";
+
+      if (packs.length > 0 && typeof browser.selectCuratedPackCategories === "function") {
+        const shuffledPacks = packs.slice().sort(() => Math.random() - 0.5);
+        for (let i = 0; i < shuffledPacks.length; i++) {
+          const candidatePack = shuffledPacks[i];
+          const res = browser.selectCuratedPackCategories(
+            candidatePack.id,
+            state.allCategories,
+            4,
+            selectOpts
+          );
+          if (res && Array.isArray(res.selectedIds) && res.selectedIds.length >= 4) {
+            selectedIds = res.selectedIds.slice(0, 4);
+            chosenPackTitle = candidatePack.title || "";
+            break;
+          }
+        }
+      }
+
+      // احتياط 1: completeRandomSelection إذا لم تُرجع الحزم 4 فئات
+      if (selectedIds.length < 4 && browser && typeof browser.completeRandomSelection === "function") {
+        const fallbackRes = browser.completeRandomSelection(
+          state.allCategories,
+          selectedIds,
+          4,
+          selectOpts
+        );
+        if (fallbackRes && Array.isArray(fallbackRes.selectedIds)) {
+          selectedIds = fallbackRes.selectedIds.slice(0, 4);
+        }
+      }
+
+      // احتياط 2: اختيار 4 فئات عامة متوفرة مباشرة من state.allCategories
+      if (selectedIds.length < 4) {
+        const pickedSet = new Set(selectedIds);
+        const playable = state.allCategories.filter((c) => {
+          if (!c || !c.id || pickedSet.has(c.id)) return false;
+          if (browser) {
+            if (typeof browser.isCategoryHiddenFromPlayers === "function" && browser.isCategoryHiddenFromPlayers(c)) {
+              return false;
+            }
+            if (typeof browser.isComingSoonCategory === "function" && browser.isComingSoonCategory(c)) {
+              return false;
+            }
+            if (typeof browser.hasValidQuestions === "function" && !browser.hasValidQuestions(c)) {
+              return false;
+            }
+          }
+          return true;
+        });
+        const preferredPool = playable.filter((c) => hasMinimumBoardQuestions(c));
+        const pool = (preferredPool.length >= 4 - selectedIds.length ? preferredPool : playable)
+          .slice()
+          .sort(() => Math.random() - 0.5);
+        for (let i = 0; i < pool.length && selectedIds.length < 4; i++) {
+          selectedIds.push(pool[i].id);
+        }
+      }
+
+      if (selectedIds.length < 4) {
+        showToast("عذراً، لا تتوفر 4 فئات جاهزة حالياً — جرّب اختيار الفئات من شاشة الإعداد.", "warning");
+        return;
+      }
+
+      // 3) ضبط الفريقين الافتراضيين (أو الأسماء المحفوظة إن وُجدت) ووضع 4 فئات
+      const savedDraft = loadSeenJeemSetupDraft();
+      const draftNames = savedDraft && Array.isArray(savedDraft.teamNames) ? savedDraft.teamNames : [];
+      const team1Val =
+        (dom.team1Input && typeof dom.team1Input.value === "string" && dom.team1Input.value.trim()) ||
+        (typeof draftNames[0] === "string" && draftNames[0].trim()) ||
+        "الفريق الأول";
+      const team2Val =
+        (dom.team2Input && typeof dom.team2Input.value === "string" && dom.team2Input.value.trim()) ||
+        (typeof draftNames[1] === "string" && draftNames[1].trim()) ||
+        "الفريق الثاني";
+
+      if (dom.team1Input) dom.team1Input.value = team1Val;
+      if (dom.team2Input) dom.team2Input.value = team2Val;
+
+      state.setupSettings = matchStore.sanitizeSettings({
+        ...(state.setupSettings || {}),
+        teamCount: 2
+      });
+
+      state.setupPresetMode = "quick-4";
+      state.requiredCategories = 4;
+      document.querySelectorAll("#sj-presets-bar .sj-preset-btn").forEach((presetBtn) => {
+        presetBtn.classList.toggle("active", presetBtn.dataset.presetMode === "quick-4");
+      });
+
+      state.selectedCategoryIds = selectedIds.slice(0, 4);
+      state._sjDraftPendingCategoryIds = null;
+
+      if (window.SeenJeemAudio && typeof window.SeenJeemAudio.playTileOpen === "function") {
+        window.SeenJeemAudio.playTileOpen();
+      }
+      if (window.TaaleelahHaptics && typeof window.TaaleelahHaptics.tap === "function") {
+        window.TaaleelahHaptics.tap();
+      }
+
+      // 4) التحميل الكسول (Lazy Load) لأسئلة الفئات الـ 4 المختارة فقط ثم إطلاق لوحة اللعب مباشرة
+      const loadRes = await ensureCategoriesQuestionsLoaded(state.selectedCategoryIds);
+      if (
+        loadRes &&
+        Array.isArray(loadRes.failedIds) &&
+        loadRes.failedIds.length > 0 &&
+        Array.isArray(loadRes.loadedIds) &&
+        loadRes.loadedIds.length === 0
+      ) {
+        showToast("تعذّر تحميل أسئلة الفئات المختارة — تحقق من اتصال الإنترنت وحاول مجدداً.", "warning");
+        return;
+      }
+
+      flushScheduledRebuild();
+      showToast(
+        chosenPackTitle
+          ? `انطلقت سهرتك الفورية بتشكيلة «${chosenPackTitle}» (4 فئات جاهزة)!`
+          : "انطلقت سهرتك الفورية بـ 4 فئات جاهزة!",
+        "success"
+      );
+      startNewGame({ requiredCategories: 4 });
+    } catch (err) {
+      console.warn("[QuickPlay] Failed to launch instant quick play:", err);
+      showToast("عذراً، تعذّر تجهيز السهرة الفورية الآن — حاول مجدداً بعد لحظة.", "warning");
+    } finally {
+      _instantQuickPlayLaunching = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove("is-loading");
+        btn.removeAttribute("aria-busy");
+      }
+      if (labelEl) {
+        labelEl.textContent = originalLabel;
+      }
+    }
+  }
+
   function completeRemainingCategoriesRandomly() {
     const browser = window.SeenJeemCategoryBrowser;
     const reqCount = getTargetCategoriesCount();
@@ -24258,6 +24443,13 @@
       ["btn-audio-mixer-setup", "btn-open-admin-studio", "btn-open-admin-panel"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("click", () => closeSettingsMenu());
+      });
+    }
+
+    const btnHubQuickPlay = document.getElementById("btn-hub-quick-play");
+    if (btnHubQuickPlay) {
+      btnHubQuickPlay.addEventListener("click", () => {
+        launchInstantQuickPlay();
       });
     }
 
