@@ -534,7 +534,7 @@
       return this._sdk;
     }
 
-    async _ensureDb({ requireAuth = false } = {}) {
+    async _ensureDb({ requireAuth = true } = {}) {
       const cfg = this._getConfig();
       if (!cfg) {
         throw new Error("إعدادات Firebase غير متوفرة حالياً.");
@@ -596,7 +596,7 @@
 
     async createTvSession({ onSessionUpdate = null, onConnectionState = null } = {}) {
       this.disconnectTv();
-      const { sdk, db } = await this._ensureDb({ requireAuth: false });
+      const { sdk, db } = await this._ensureDb({ requireAuth: true });
       const { ref, get, set, onValue, onDisconnect } = sdk.dbMod;
 
       let chosenCode = "";
@@ -673,7 +673,7 @@
       }
 
       this.disconnectTv();
-      const { sdk, db } = await this._ensureDb({ requireAuth: false });
+      const { sdk, db } = await this._ensureDb({ requireAuth: true });
       const { ref, get, set, onValue } = sdk.dbMod;
 
       // 1) تحقق أولاً من وجود جلسة في /tvSessions/{code}
@@ -906,7 +906,7 @@
       if (code.length < 4) {
         throw new Error("يرجى إدخال كود التلفزيون (4 أرقام أو أحرف).");
       }
-      const { sdk, db } = await this._ensureDb({ requireAuth: false });
+      const { sdk, db } = await this._ensureDb({ requireAuth: true });
       const { ref, get, set, update } = sdk.dbMod;
       const sessionRef = ref(db, `tvSessions/${code}`);
       const snap = await get(sessionRef);
@@ -979,7 +979,7 @@
       this._pairedGameId = safeGameId;
 
       try {
-        const { sdk, db } = await this._ensureDb({ requireAuth: false });
+        const { sdk, db } = await this._ensureDb({ requireAuth: true });
         const { ref, update } = sdk.dbMod;
         const activeTheme =
           window.TaaleelahTheme && typeof window.TaaleelahTheme.getCurrent === "function"
@@ -1013,7 +1013,7 @@
             ? rawTheme
             : "original";
       try {
-        const { sdk, db } = await this._ensureDb({ requireAuth: false });
+        const { sdk, db } = await this._ensureDb({ requireAuth: true });
         const { ref, update } = sdk.dbMod;
         await update(ref(db, `tvSessions/${targetCode}`), {
           theme: clean,
@@ -1028,7 +1028,7 @@
     async triggerSfx(type) {
       if (!this._pairedCode || !ALLOWED_SFX_TYPES.has(type)) return false;
       try {
-        const { sdk, db } = await this._ensureDb({ requireAuth: false });
+        const { sdk, db } = await this._ensureDb({ requireAuth: true });
         const { ref, set } = sdk.dbMod;
         await set(ref(db, `tvSessions/${this._pairedCode}/sfx`), {
           type,
@@ -1048,7 +1048,7 @@
       this._notifyPairingChange();
       if (!prevCode) return;
       try {
-        const { sdk, db } = await this._ensureDb({ requireAuth: false });
+        const { sdk, db } = await this._ensureDb({ requireAuth: true });
         const { ref, update } = sdk.dbMod;
         await update(ref(db, `tvSessions/${prevCode}`), {
           code: prevCode,
