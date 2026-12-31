@@ -28,8 +28,8 @@
       var META_COLORS = { original: "#111322", retro: "#0B0816", majlis: "#120B09" };
       var LABELS = { original: "الأصلي", retro: "أركيد", majlis: "مجلس" };
       var THEME_CSS = {
-        retro: "src/css/theme-retro.css?v=6.0.51",
-        majlis: "src/css/theme-majlis.css?v=6.0.51"
+        retro: "src/css/theme-retro.css?v=6.0.87",
+        majlis: "src/css/theme-majlis.css?v=6.0.87"
       };
       var THEME_FONTS = {
         retro: "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap",
@@ -185,13 +185,13 @@
   }
   </script>
   <!-- تسريع رسم صورة الـ Hero الرئيسية (LCP) وأولوية الأنماط والخطوط قبل السكربتات الخارجية -->
-  <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp?v=6.0.60" fetchpriority="high" />
+  <link rel="preload" as="image" href="src/assets/brand/main-cover-bg.webp?v=6.0.87" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.86" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.87" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +533,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.86</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.87</span>
                 </div>
               </div>
             </div>
@@ -589,7 +589,7 @@
       <section id="game-hub-view" class="game-hub-view" aria-label="بوابة الألعاب الرئيسية">
         <div id="hub-hero-carousel" class="hub-hero-welcome has-hero-cover hub-hero-carousel" role="region" aria-roledescription="carousel" aria-label="البنر التفاعلي لمنصة تعليلة">
           <img
-            src="src/assets/brand/main-cover-bg.webp?v=6.0.60"
+            src="src/assets/brand/main-cover-bg.webp?v=6.0.87"
             alt=""
             class="hub-hero-cover-img"
             width="1280"
@@ -640,130 +640,22 @@
           </div>
         </div>
 
-        <!-- شريط التحدي اليومي السريع (Phase G3 — Editorial Dark Studio) -->
-        <div id="hub-daily-challenge-card" class="hub-daily-challenge-card" role="region" aria-label="التحدي اليومي السريع">
-          <div class="hub-daily-lead">
-            <span class="hub-daily-ico" aria-hidden="true">
-              <svg class="ui-icon hub-daily-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
-            </span>
-            <div class="hub-daily-copy">
-              <div class="hub-daily-title-row">
-                <strong class="hub-daily-title">التحدي اليومي • 5 أسئلة في دقيقة</strong>
-                <span id="hub-daily-score-pill" class="hub-daily-score-pill" hidden></span>
-                <span id="hub-daily-streak-badge" class="hub-daily-streak-badge" hidden>
-                  <svg class="ui-icon dc-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
-                  <span id="hub-daily-streak-text"></span>
-                </span>
-                <span id="hub-daily-freeze-badge" class="hub-daily-freeze-badge" hidden>
-                  <svg class="ui-icon dc-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
-                  <span id="hub-daily-freeze-text"></span>
-                </span>
-              </div>
-              <span id="hub-daily-status-text" class="hub-daily-status">نفس الأسئلة الخمسة لجميع اللاعبين اليوم</span>
-            </div>
-          </div>
-          <button type="button" id="btn-open-daily-challenge" class="btn btn-primary btn-sm hub-daily-cta">
-            <span id="hub-daily-cta-icon" class="hub-daily-cta-icon" aria-hidden="true">
-              <svg class="ui-icon dc-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
-            </span>
-            <span id="hub-daily-cta-label">العب تحدي اليوم</span>
+        <!-- شريط عنوان الألعاب + كبسولة مرشد السهرة المدمجة (Above the Fold) -->
+        <div class="hub-games-section-head">
+          <h2 class="hub-games-section-title">اختر لعبتك</h2>
+          <button
+            type="button"
+            id="btn-open-mood-matcher"
+            class="hub-mood-matcher-pill"
+            aria-haspopup="dialog"
+            aria-controls="mood-matcher-modal"
+            title="مرشد السهرة بضغطتين — نرشّح لك اللعبة الأنسب فوراً"
+          >
+            <svg class="ui-icon hub-mood-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            <span>محتار شو تلعب؟</span>
+            <svg class="ui-icon hub-mood-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
           </button>
         </div>
-
-        <!-- شريط أولمبياد تعليلة (Phase H7 — سهرة 3 ألعاب بسكور واحد) -->
-        <div id="hub-olympiad-card" class="hub-olympiad-card" role="region" aria-label="أولمبياد تعليلة">
-          <div class="hub-olympiad-lead">
-            <span class="hub-olympiad-ico" aria-hidden="true">
-              <svg class="ui-icon hub-olympiad-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
-            </span>
-            <div class="hub-olympiad-copy">
-              <strong class="hub-olympiad-title">أولمبياد تعليلة • سهرة 3 ألعاب بسكور واحد</strong>
-              <span class="hub-olympiad-desc">التحدي الثقافي + تحدي الجمهور + جولة البرق ×2 بإعداد فرق واحد</span>
-            </div>
-          </div>
-          <button type="button" id="btn-open-olympiad" class="btn btn-primary btn-sm hub-olympiad-cta">
-            <svg class="ui-icon hub-olympiad-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
-            <span>ابدأ الأولمبياد</span>
-          </button>
-        </div>
-
-        <!-- بطاقة حزمة الرحلات والأوفلاين (Phase I4 — Offline Road-Trip Pack) -->
-        <div id="hub-offline-pack-card" class="hub-offline-pack-card" role="region" aria-label="حزمة الرحلات والأوفلاين" data-state="idle">
-          <div class="hub-offline-top-row">
-            <div class="hub-offline-lead">
-              <span id="hub-offline-ico" class="hub-offline-ico" aria-hidden="true">
-                <svg class="ui-icon hub-offline-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              </span>
-              <div class="hub-offline-copy">
-                <div class="hub-offline-title-row">
-                  <strong class="hub-offline-title">حزمة الرحلات والأوفلاين</strong>
-                  <span id="hub-offline-ready-badge" class="hub-offline-ready-badge" hidden>
-                    <svg class="ui-icon hub-offline-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
-                    <span>جاهز بدون إنترنت</span>
-                  </span>
-                </div>
-                <span id="hub-offline-desc" class="hub-offline-desc">احفظ 20 فئة متنوعة + أولمبياد تعليلة + تحدي الجمهور للعب بدون إنترنت في السفر والطريق</span>
-                <span id="hub-offline-meta-line" class="hub-offline-meta-line" hidden></span>
-              </div>
-            </div>
-            <div class="hub-offline-actions">
-              <button type="button" id="btn-download-offline-pack" class="btn btn-primary btn-sm hub-offline-download-btn">
-                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                <span>تحميل حزمة الأوفلاين</span>
-              </button>
-              <button type="button" id="btn-play-offline-pack" class="btn btn-primary btn-sm hub-offline-play-btn" hidden>
-                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
-                <span>لعب سريع أوفلاين</span>
-              </button>
-              <div id="hub-offline-secondary-actions" class="hub-offline-secondary-actions" hidden>
-                <button type="button" id="btn-refresh-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn" title="تحديث حزمة الأوفلاين">
-                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
-                  <span>تحديث</span>
-                </button>
-                <button type="button" id="btn-clear-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn hub-offline-clear-btn" title="حذف حزمة الأوفلاين">
-                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-                  <span>حذف الحزمة</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          <div id="hub-offline-net-banner" class="hub-offline-net-banner" hidden role="status" aria-live="polite">
-            <span id="hub-offline-net-icon" class="hub-offline-net-icon" aria-hidden="true">
-              <svg class="ui-icon hub-offline-net-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"></line><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path><path d="M5 13a10 10 0 0 1 5.24-2.76"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
-            </span>
-            <span id="hub-offline-net-text">وضع عدم الاتصال — الحزمة جاهزة للعب</span>
-          </div>
-          <div id="hub-offline-progress-wrap" class="hub-offline-progress-wrap" hidden aria-live="polite">
-            <div class="hub-offline-progress-head">
-              <span id="hub-offline-progress-label" class="hub-offline-progress-label">جاري تحميل الحزمة...</span>
-              <span class="hub-offline-progress-stats" dir="ltr">
-                <span id="hub-offline-progress-files">0 / 25</span>
-                <span aria-hidden="true">•</span>
-                <strong id="hub-offline-progress-pct">0%</strong>
-              </span>
-            </div>
-            <div id="hub-offline-progressbar" class="hub-offline-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="تقدم تحميل حزمة الأوفلاين">
-              <div id="hub-offline-progress-fill" class="hub-offline-progress-fill" style="width: 0%;"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- شريط مرشد السهرة السريع بضغطتين (Phase I5 — 2-Tap Mood Matcher) -->
-        <button type="button" id="btn-open-mood-matcher" class="hub-mood-matcher-bar" aria-haspopup="dialog" aria-controls="mood-matcher-modal">
-          <span class="hub-mood-bar-lead">
-            <span class="hub-mood-bar-ico" aria-hidden="true">
-              <svg class="ui-icon hub-mood-bar-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
-            </span>
-            <span class="hub-mood-bar-copy">
-              <strong class="hub-mood-bar-title">محتار شو تلعب؟ — مرشد السهرة بضغطتين</strong>
-              <span class="hub-mood-bar-sub">اختر عددكم وجوّ السهرة ونرشّح لك اللعبة الأنسب فوراً</span>
-            </span>
-          </span>
-          <span class="hub-mood-bar-cta" aria-hidden="true">
-            <span>رشّح لي</span>
-            <svg class="ui-icon hub-mood-bar-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
-          </span>
-        </button>
 
         <!-- شبكة البطاقات المنفصلة -->
         <div id="mode-launcher-bar" class="game-hub-grid" aria-label="قائمة الألعاب والأطوار">
@@ -858,9 +750,120 @@
           </button>
         </div>
 
-        <!-- شريط الوصول السريع أسفل البطاقات -->
+        <!-- صف Bento مدمج يجمع التحدي اليومي وأولمبياد تعليلة جنباً إلى جنب -->
+        <div class="hub-featured-bento" role="region" aria-label="التحديات والسهرات المميزة">
+          <!-- شريط التحدي اليومي السريع (Phase G3 — Editorial Dark Studio) -->
+          <div id="hub-daily-challenge-card" class="hub-daily-challenge-card" role="region" aria-label="التحدي اليومي السريع">
+            <div class="hub-daily-lead">
+              <span class="hub-daily-ico" aria-hidden="true">
+                <svg class="ui-icon hub-daily-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
+              </span>
+              <div class="hub-daily-copy">
+                <div class="hub-daily-title-row">
+                  <strong class="hub-daily-title">التحدي اليومي • 5 أسئلة في دقيقة</strong>
+                  <span id="hub-daily-score-pill" class="hub-daily-score-pill" hidden></span>
+                  <span id="hub-daily-streak-badge" class="hub-daily-streak-badge" hidden>
+                    <svg class="ui-icon dc-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                    <span id="hub-daily-streak-text"></span>
+                  </span>
+                  <span id="hub-daily-freeze-badge" class="hub-daily-freeze-badge" hidden>
+                    <svg class="ui-icon dc-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
+                    <span id="hub-daily-freeze-text"></span>
+                  </span>
+                </div>
+                <span id="hub-daily-status-text" class="hub-daily-status">نفس الأسئلة الخمسة لجميع اللاعبين اليوم</span>
+              </div>
+            </div>
+            <button type="button" id="btn-open-daily-challenge" class="btn btn-primary btn-sm hub-daily-cta">
+              <span id="hub-daily-cta-icon" class="hub-daily-cta-icon" aria-hidden="true">
+                <svg class="ui-icon dc-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+              </span>
+              <span id="hub-daily-cta-label">العب تحدي اليوم</span>
+            </button>
+          </div>
+
+          <!-- شريط أولمبياد تعليلة (Phase H7 — سهرة 3 ألعاب بسكور واحد) -->
+          <div id="hub-olympiad-card" class="hub-olympiad-card" role="region" aria-label="أولمبياد تعليلة">
+            <div class="hub-olympiad-lead">
+              <span class="hub-olympiad-ico" aria-hidden="true">
+                <svg class="ui-icon hub-olympiad-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+              </span>
+              <div class="hub-olympiad-copy">
+                <strong class="hub-olympiad-title">أولمبياد تعليلة • سهرة 3 ألعاب بسكور واحد</strong>
+                <span class="hub-olympiad-desc">التحدي الثقافي + تحدي الجمهور + جولة البرق ×2 بإعداد فرق واحد</span>
+              </div>
+            </div>
+            <button type="button" id="btn-open-olympiad" class="btn btn-primary btn-sm hub-olympiad-cta">
+              <svg class="ui-icon hub-olympiad-cta-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+              <span>ابدأ الأولمبياد</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- بطاقة حزمة الرحلات والأوفلاين (Phase I4 — شريط خدمات مدمج وهادئ أسفل الـ Bento) -->
+        <div id="hub-offline-pack-card" class="hub-offline-pack-card" role="region" aria-label="حزمة الرحلات والأوفلاين" data-state="idle">
+          <div class="hub-offline-top-row">
+            <div class="hub-offline-lead">
+              <span id="hub-offline-ico" class="hub-offline-ico" aria-hidden="true">
+                <svg class="ui-icon hub-offline-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              </span>
+              <div class="hub-offline-copy">
+                <div class="hub-offline-title-row">
+                  <strong class="hub-offline-title">حزمة الرحلات والأوفلاين</strong>
+                  <span id="hub-offline-ready-badge" class="hub-offline-ready-badge" hidden>
+                    <svg class="ui-icon hub-offline-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+                    <span>جاهز بدون إنترنت</span>
+                  </span>
+                </div>
+                <span id="hub-offline-desc" class="hub-offline-desc">احفظ 20 فئة متنوعة + أولمبياد تعليلة + تحدي الجمهور للعب بدون إنترنت في السفر والطريق</span>
+                <span id="hub-offline-meta-line" class="hub-offline-meta-line" hidden></span>
+              </div>
+            </div>
+            <div class="hub-offline-actions">
+              <button type="button" id="btn-download-offline-pack" class="btn btn-primary btn-sm hub-offline-download-btn">
+                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>تحميل حزمة الأوفلاين</span>
+              </button>
+              <button type="button" id="btn-play-offline-pack" class="btn btn-primary btn-sm hub-offline-play-btn" hidden>
+                <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                <span>لعب سريع أوفلاين</span>
+              </button>
+              <div id="hub-offline-secondary-actions" class="hub-offline-secondary-actions" hidden>
+                <button type="button" id="btn-refresh-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn" title="تحديث حزمة الأوفلاين">
+                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                  <span>تحديث</span>
+                </button>
+                <button type="button" id="btn-clear-offline-pack" class="btn btn-secondary btn-sm hub-offline-sec-btn hub-offline-clear-btn" title="حذف حزمة الأوفلاين">
+                  <svg class="ui-icon hub-offline-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                  <span>حذف الحزمة</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="hub-offline-net-banner" class="hub-offline-net-banner" hidden role="status" aria-live="polite">
+            <span id="hub-offline-net-icon" class="hub-offline-net-icon" aria-hidden="true">
+              <svg class="ui-icon hub-offline-net-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"></line><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path><path d="M5 13a10 10 0 0 1 5.24-2.76"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+            </span>
+            <span id="hub-offline-net-text">وضع عدم الاتصال — الحزمة جاهزة للعب</span>
+          </div>
+          <div id="hub-offline-progress-wrap" class="hub-offline-progress-wrap" hidden aria-live="polite">
+            <div class="hub-offline-progress-head">
+              <span id="hub-offline-progress-label" class="hub-offline-progress-label">جاري تحميل الحزمة...</span>
+              <span class="hub-offline-progress-stats" dir="ltr">
+                <span id="hub-offline-progress-files">0 / 25</span>
+                <span aria-hidden="true">•</span>
+                <strong id="hub-offline-progress-pct">0%</strong>
+              </span>
+            </div>
+            <div id="hub-offline-progressbar" class="hub-offline-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="تقدم تحميل حزمة الأوفلاين">
+              <div id="hub-offline-progress-fill" class="hub-offline-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- شريط الوصول السريع كشريط كبسولات أفقي أنيق -->
         <div id="hub-quick-access" class="hub-quick-access" aria-label="روابط سريعة">
-          <button type="button" id="btn-open-hall-of-fame" class="hub-quick-card">
+          <button type="button" id="btn-open-hall-of-fame" class="hub-quick-card" title="الأرقام القياسية والمتصدرون">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path></svg></span>
             <div class="hub-quick-text">
               <strong>قاعة المشاهير</strong>
@@ -868,7 +871,7 @@
             </div>
           </button>
 
-          <button type="button" id="btn-open-player-profile" class="hub-quick-card">
+          <button type="button" id="btn-open-player-profile" class="hub-quick-card" title="الأفاتار، الأوسمة، وإحصائياتك">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
             <div class="hub-quick-text">
               <strong>ملفي الشخصي</strong>
@@ -876,7 +879,7 @@
             </div>
           </button>
 
-          <button type="button" id="btn-open-custom-pack-builder" class="hub-quick-card">
+          <button type="button" id="btn-open-custom-pack-builder" class="hub-quick-card" title="اصنع أسئلتك وصورك وأصواتك على جهازك">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg></span>
             <div class="hub-quick-text">
               <strong>فئاتي الخاصة</strong>
@@ -884,7 +887,7 @@
             </div>
           </button>
 
-          <button type="button" id="btn-open-suggest-category" class="hub-quick-card">
+          <button type="button" id="btn-open-suggest-category" class="hub-quick-card" title="اقترح فئة ونُشعرك فور إضافتها">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg></span>
             <div class="hub-quick-text">
               <strong>اقتراح فئة جديدة</strong>
@@ -892,15 +895,15 @@
             </div>
           </button>
 
-          <button type="button" id="btn-open-feud-survey" class="hub-quick-card">
+          <button type="button" id="btn-open-feud-survey" class="hub-quick-card" title="أجب على أسئلة الأسبوع لطور تحدي الجمهور">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4"></path><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"></path><path d="M22 19H2"></path></svg></span>
             <div class="hub-quick-text">
-              <strong>شارك في استطلاع تعليلة</strong>
+              <strong>استطلاع تعليلة</strong>
               <span>أجب على أسئلة الأسبوع لطور تحدي الجمهور</span>
             </div>
           </button>
 
-          <button type="button" id="btn-open-how-to-play" class="hub-quick-card">
+          <button type="button" id="btn-open-how-to-play" class="hub-quick-card" title="شرح وقوانين جميع ألعاب المنصة">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span>
             <div class="hub-quick-text">
               <strong>طريقة اللعب</strong>
@@ -908,7 +911,7 @@
             </div>
           </button>
 
-          <button type="button" id="btn-open-bug-report" class="hub-quick-card">
+          <button type="button" id="btn-open-bug-report" class="hub-quick-card" title="أرسل لنا ملاحظتك مع صورة اختيارية">
             <span class="hub-quick-icon" aria-hidden="true"><svg class="ui-icon hub-quick-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"></path><path d="M14.12 3.88 16 2"></path><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path><path d="M12 20v-9"></path><path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path><path d="M6 13H2"></path><path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path><path d="M22 13h-4"></path><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path></svg></span>
             <div class="hub-quick-text">
               <strong>تبليغ عن مشكلة</strong>
@@ -917,9 +920,9 @@
           </button>
         </div>
 
-        <!-- قسم تعريفي ودليل إرشادي متكامل على الصفحة الرئيسية -->
+        <!-- قسم تعريفي ودليل إرشادي متكامل على الصفحة الرئيسية (SEO 100% ومطوي بهدوء بصرياً) -->
         <section class="hub-editorial-showcase" aria-label="تعرف على منصة تعليلة ودليل اللعب">
-          <div class="hub-ed-block">
+          <div class="hub-ed-block hub-ed-intro-strip">
             <div class="hub-ed-head">
               <h2>ما هي منصة «تعليلة» ولماذا يحبها الجميع في السهرات؟</h2>
               <p>
@@ -928,127 +931,144 @@
             </div>
           </div>
 
-          <div class="hub-ed-block">
-            <div class="hub-ed-title-row">
-              <h2>تعرّف على أبرز ألعاب تعليلة وقوانينها</h2>
-              <a href="/guides/" class="hub-ed-all-link">📖 تصفّح مكتبة الأدلة كاملة ←</a>
-            </div>
-            <div class="hub-ed-games-grid">
-              <article class="hub-ed-game-item">
-                <h3>🎯 التحدي الثقافي (سين جيم)</h3>
-                <p>لوحة منافسة من 6 فئات ثقافية وبصرية وصوتية ومرئية بمستويات 200 و400 و600 نقطة، مع أدوات مضاعفة 2x، تبديل السؤال، وفرص السرقة المثيرة.</p>
-                <a href="/guides/trivia">اقرأ قوانين التحدي الثقافي ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🕶️ لعبة المافيا (بالهواتف والتلفزيون)</h3>
-                <p>توزيع سري للأدوار على هواتف اللاعبين (مافيا، طبيب، محقق، ومواطنون) مع شاشة راوٍ تلقائي بالصوت على التلفزيون، وعدّاد تصويت حيّ دون خروج أحد كحكم.</p>
-                <a href="/guides/mafia">اقرأ دليل المافيا ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🕵️ برا السالفة</h3>
-                <p>يكتشف الجميع كلمة سرية واحدة باستثناء شخص واحد «برا السالفة» يحاول الاندماج في النقاش، عبر تمرير جهاز واحد أو الانضمام بالـ QR والتصويت السري.</p>
-                <a href="/guides/out-of-the-loop">اقرأ دليل برا السالفة ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🎤 تحدي الجمهور</h3>
-                <p>خمن الإجابات الأكثر شيوعاً لدى الناس بنظام مواجهة الجرس السريع والأخطاء الثلاثة وفرصة خطف النقاط وجولات المضاعفة x2 وx3.</p>
-                <a href="/guides/audience-challenge">اقرأ دليل تحدي الجمهور ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🎭 من غير كلام ⚡ وجولة البرق</h3>
-                <p>التمثيل الصامت بدون كلمات في «من غير كلام»، وسباق الإجابات المتتالية السريع خلال 60 ثانية في «جولة البرق» لرفع حماس المجموعة.</p>
-                <a href="/guides/charades-and-blitz">اقرأ الدليل ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🏁 تحدي الكل 🎵 وتحدي الصوت 🏆 والبطولة</h3>
-                <p>سباقات اختيار من متعدد حتى 30 لاعباً عبر هواتفهم، تخمين مقاطع صوتية ممتعة، وتنظيم بطولات ودوري إقصائي متكامل للفرق.</p>
-                <a href="/guides/quiz-race-and-audio">اقرأ الدليل ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>📺 تعليلة TV (اللعب على التلفزيون)</h3>
-                <p>حوّل تلفزيون الصالة إلى استوديو مسابقات حيّ عبر رمز الغرفة أو QR، مع شاشة عرض كبيرة للجميع وجرس سرعة وأدوار سرية محمية على هواتف اللاعبين.</p>
-                <a href="/guides/tv">اقرأ دليل اللعب على التلفزيون ←</a>
-              </article>
-            </div>
+          <details class="hub-editorial-drawer">
+            <summary class="hub-editorial-drawer-summary">
+              <span class="hub-ed-drawer-title">
+                <svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                <span>دليل الألعاب، مقالات السهرات والأسئلة الشائعة</span>
+              </span>
+              <svg class="ui-icon hub-ed-drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </summary>
 
-            <div class="hub-ed-title-row" style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);">
-              <h2>✍️ مقالات وأفكار للسهرات والجمعات</h2>
-              <a href="/articles/" class="hub-ed-all-link">✍️ تصفّح مقالات وأفكار السهرات ←</a>
-            </div>
-            <div class="hub-ed-games-grid">
-              <article class="hub-ed-game-item">
-                <h3>🏠 ألعاب جماعية للسهرات بدون أدوات</h3>
-                <p>دليل عملي لأفضل الألعاب العربية للسهرات العائلية وجمعات الأصدقاء بدون أوراق أو تحضير مسبق.</p>
-                <a href="/articles/family-gathering-games">اقرأ المقال ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>📺 حوّل تلفزيون الصالة لاستوديو مسابقات</h3>
-                <p>أفكار عملية لتجهيز الصالة وربط شاشة التلفزيون بالهواتف لتجربة مسابقات عائلية مباشرة.</p>
-                <a href="/articles/tv-living-room-game-show">اقرأ المقال ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🏆 كيف تنظم بطولة مسابقات ثقافية ناجحة</h3>
-                <p>خطوات عملية لتقسيم الفرق واختيار الفئات وضبط الوقت وقوانين الحسم في البيت أو الديوانية.</p>
-                <a href="/articles/organize-trivia-tournament">اقرأ المقال ←</a>
-              </article>
-              <article class="hub-ed-game-item">
-                <h3>🕶️ دليل لعبة المافيا للمبتدئين والمحترفين</h3>
-                <p>شرح مبسّط لأهم الأدوار السرية وأقوى استراتيجيات الإقناع وكشف الكذب في سهرات المافيا.</p>
-                <a href="/articles/mafia-game-beginners-guide">اقرأ المقال ←</a>
-              </article>
-            </div>
-          </div>
+            <div class="hub-editorial-drawer-body">
+              <div class="hub-ed-block">
+                <div class="hub-ed-title-row">
+                  <h2>تعرّف على أبرز ألعاب تعليلة وقوانينها</h2>
+                  <a href="/guides/" class="hub-ed-all-link">
+                    <svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                    <span>تصفّح مكتبة الأدلة كاملة ←</span>
+                  </a>
+                </div>
+                <div class="hub-ed-games-grid">
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg><span>التحدي الثقافي (سين جيم)</span></h3>
+                    <p>لوحة منافسة من 6 فئات ثقافية وبصرية وصوتية ومرئية بمستويات 200 و400 و600 نقطة، مع أدوات مضاعفة 2x، تبديل السؤال، وفرص السرقة المثيرة.</p>
+                    <a href="/guides/trivia">اقرأ قوانين التحدي الثقافي ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"></path></svg><span>لعبة المافيا (بالهواتف والتلفزيون)</span></h3>
+                    <p>توزيع سري للأدوار على هواتف اللاعبين (مافيا، طبيب، محقق، ومواطنون) مع شاشة راوٍ تلقائي بالصوت على التلفزيون، وعدّاد تصويت حيّ دون خروج أحد كحكم.</p>
+                    <a href="/guides/mafia">اقرأ دليل المافيا ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="4"></circle><path d="M10.3 15H7a4 4 0 0 0-4 4v2"></path><circle cx="17" cy="17" r="3"></circle><path d="m21 21-1.9-1.9"></path></svg><span>برا السالفة</span></h3>
+                    <p>يكتشف الجميع كلمة سرية واحدة باستثناء شخص واحد «برا السالفة» يحاول الاندماج في النقاش، عبر تمرير جهاز واحد أو الانضمام بالـ QR والتصويت السري.</p>
+                    <a href="/guides/out-of-the-loop">اقرأ دليل برا السالفة ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg><span>تحدي الجمهور</span></h3>
+                    <p>خمن الإجابات الأكثر شيوعاً لدى الناس بنظام مواجهة الجرس السريع والأخطاء الثلاثة وفرصة خطف النقاط وجولات المضاعفة x2 وx3.</p>
+                    <a href="/guides/audience-challenge">اقرأ دليل تحدي الجمهور ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>من غير كلام وجولة البرق</span></h3>
+                    <p>التمثيل الصامت بدون كلمات في «من غير كلام»، وسباق الإجابات المتتالية السريع خلال 60 ثانية في «جولة البرق» لرفع حماس المجموعة.</p>
+                    <a href="/guides/charades-and-blitz">اقرأ الدليل ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg><span>تحدي الكل وتحدي الصوت والبطولة</span></h3>
+                    <p>سباقات اختيار من متعدد حتى 30 لاعباً عبر هواتفهم، تخمين مقاطع صوتية ممتعة، وتنظيم بطولات ودوري إقصائي متكامل للفرق.</p>
+                    <a href="/guides/quiz-race-and-audio">اقرأ الدليل ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg><span>تعليلة TV (اللعب على التلفزيون)</span></h3>
+                    <p>حوّل تلفزيون الصالة إلى استوديو مسابقات حيّ عبر رمز الغرفة أو QR، مع شاشة عرض كبيرة للجميع وجرس سرعة وأدوار سرية محمية على هواتف اللاعبين.</p>
+                    <a href="/guides/tv">اقرأ دليل اللعب على التلفزيون ←</a>
+                  </article>
+                </div>
 
-          <div class="hub-ed-block">
-            <h2>كيف تبدأون اللعب في 3 خطوات بسيطة؟</h2>
-            <div class="hub-ed-steps-grid">
-              <div class="hub-ed-step-card">
-                <span class="hub-ed-step-num">1</span>
-                <h3>اختر اللعبة وأنشئ الغرفة</h3>
-                <p>اضغط على أي بطاقة لعبة من الأعلى، اختر الفئات أو الأدوار وعدد الفرق، ثم ابدأ الجلسة مباشرة من متصفحك.</p>
+                <div class="hub-ed-title-row hub-ed-subdivider">
+                  <h2><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><span>مقالات وأفكار للسهرات والجمعات</span></h2>
+                  <a href="/articles/" class="hub-ed-all-link">
+                    <span>تصفّح مقالات وأفكار السهرات ←</span>
+                  </a>
+                </div>
+                <div class="hub-ed-games-grid">
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>ألعاب جماعية للسهرات بدون أدوات</span></h3>
+                    <p>دليل عملي لأفضل الألعاب العربية للسهرات العائلية وجمعات الأصدقاء بدون أوراق أو تحضير مسبق.</p>
+                    <a href="/articles/family-gathering-games">اقرأ المقال ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg><span>حوّل تلفزيون الصالة لاستوديو مسابقات</span></h3>
+                    <p>أفكار عملية لتجهيز الصالة وربط شاشة التلفزيون بالهواتف لتجربة مسابقات عائلية مباشرة.</p>
+                    <a href="/articles/tv-living-room-game-show">اقرأ المقال ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span>كيف تنظم بطولة مسابقات ثقافية ناجحة</span></h3>
+                    <p>خطوات عملية لتقسيم الفرق واختيار الفئات وضبط الوقت وقوانين الحسم في البيت أو الديوانية.</p>
+                    <a href="/articles/organize-trivia-tournament">اقرأ المقال ←</a>
+                  </article>
+                  <article class="hub-ed-game-item">
+                    <h3><svg class="ui-icon hub-ed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V7h-5a8 8 0 0 0-5 2 8 8 0 0 0-5-2H2Z"></path></svg><span>دليل لعبة المافيا للمبتدئين والمحترفين</span></h3>
+                    <p>شرح مبسّط لأهم الأدوار السرية وأقوى استراتيجيات الإقناع وكشف الكذب في سهرات المافيا.</p>
+                    <a href="/articles/mafia-game-beginners-guide">اقرأ المقال ←</a>
+                  </article>
+                </div>
               </div>
-              <div class="hub-ed-step-card">
-                <span class="hub-ed-step-num">2</span>
-                <h3>امسح رمز QR أو اعرض على التلفزيون</h3>
-                <p>للألعاب الجماعية أو جرس السرعة، يمسح اللاعبون كود QR بهواتفهم للانضمام الفوري، ويمكنك ربط التلفزيون عبر رمز 4 أرقام.</p>
-              </div>
-              <div class="hub-ed-step-card">
-                <span class="hub-ed-step-num">3</span>
-                <h3>تحدَّ، احتسب النقاط، وتوِّج الفائز</h3>
-                <p>تتزامن النتائج والأدوار والمؤقت لحظياً، وفي نهاية الجولة تحفظ المجموعة تقدمها وتظهر بطاقة التتويج والمشاركة.</p>
-              </div>
-            </div>
-          </div>
 
-          <div class="hub-ed-block">
-            <h2>الأسئلة الشائعة (FAQ)</h2>
-            <div class="hub-ed-faq-list">
-              <details class="hub-ed-faq-item">
-                <summary>هل أحتاج إلى تنزيل تطبيق من App Store أو Google Play؟</summary>
-                <p>لا، تعليلة تعمل مباشرة عبر أي متصفح (Safari، Chrome، Edge) على الآيفون والأندرويد والكمبيوتر والتلفزيون الذكي دون الحاجة لأي تحميل، مع إمكانية تثبيتها كاختصار PWA خفيف إذا رغبت.</p>
-              </details>
-              <details class="hub-ed-faq-item">
-                <summary>هل اللعب على منصة تعليلة مجاني؟</summary>
-                <p>نعم، جميع الألعاب الأساسية والفئات الثقافية متاحة للعب مجاناً، مع إمكانية تخصيص الجولات وحفظ تقدم المجموعات بلا قيود.</p>
-              </details>
-              <details class="hub-ed-faq-item">
-                <summary>هل يمكننا اللعب بجهاز واحد فقط دون ربط عدة هواتف؟</summary>
-                <p>بالتأكيد! تدعم «التحدي الثقافي» و«برا السالفة» و«من غير كلام» و«جولة البرق» و«تحدي الصوت» اللعب الكامل على جهاز واحد مشترك أو باستخدام الهواتف عبر QR حسب اختياركم.</p>
-              </details>
-              <details class="hub-ed-faq-item">
-                <summary>كيف أحصل على أفضل تجربة على شاشة التلفزيون؟</summary>
-                <p>افتح الموقع على متصفح التلفزيون في وضع التلفزيون (?mode=tv) أو اختر «عرض على التلفزيون» من جهازك وأدخل رمز الربط المكون من 4 أرقام لتعرض اللوحة للجميع مع بقاء الإجابات سرية لديك.</p>
-              </details>
-              <details class="hub-ed-faq-item">
-                <summary>كم عدد اللاعبين المناسب لألعاب المنصة؟</summary>
-                <p>تناسب تعليلة من لاعبين اثنين في المواجهات الثنائية وحتى 16 لاعباً في المافيا و30 لاعباً في سباق «تحدي الكل»، ما يجعلها مثالية للجلسات الصغيرة والجمعات الكبيرة.</p>
-              </details>
-              <details class="hub-ed-faq-item">
-                <summary>هل يمكنني إنشاء أسئلتي وفئاتي الخاصة للعائلة؟</summary>
-                <p>نعم، من قسم «فئاتي الخاصة» تستطيع كتابة أسئلة عائلية ومواقف طريفة خاصة بمجموعتكم ولعبها داخل لوحة التحدي الثقافي بسهولة.</p>
-              </details>
+              <div class="hub-ed-block">
+                <h2>كيف تبدأون اللعب في 3 خطوات بسيطة؟</h2>
+                <div class="hub-ed-steps-grid">
+                  <div class="hub-ed-step-card">
+                    <span class="hub-ed-step-num">1</span>
+                    <h3>اختر اللعبة وأنشئ الغرفة</h3>
+                    <p>اضغط على أي بطاقة لعبة من الأعلى، اختر الفئات أو الأدوار وعدد الفرق، ثم ابدأ الجلسة مباشرة من متصفحك.</p>
+                  </div>
+                  <div class="hub-ed-step-card">
+                    <span class="hub-ed-step-num">2</span>
+                    <h3>امسح رمز QR أو اعرض على التلفزيون</h3>
+                    <p>للألعاب الجماعية أو جرس السرعة، يمسح اللاعبون كود QR بهواتفهم للانضمام الفوري، ويمكنك ربط التلفزيون عبر رمز 4 أرقام.</p>
+                  </div>
+                  <div class="hub-ed-step-card">
+                    <span class="hub-ed-step-num">3</span>
+                    <h3>تحدَّ، احتسب النقاط، وتوِّج الفائز</h3>
+                    <p>تتزامن النتائج والأدوار والمؤقت لحظياً، وفي نهاية الجولة تحفظ المجموعة تقدمها وتظهر بطاقة التتويج والمشاركة.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hub-ed-block">
+                <h2>الأسئلة الشائعة (FAQ)</h2>
+                <div class="hub-ed-faq-list">
+                  <details class="hub-ed-faq-item">
+                    <summary>هل أحتاج إلى تنزيل تطبيق من App Store أو Google Play؟</summary>
+                    <p>لا، تعليلة تعمل مباشرة عبر أي متصفح (Safari، Chrome، Edge) على الآيفون والأندرويد والكمبيوتر والتلفزيون الذكي دون الحاجة لأي تحميل، مع إمكانية تثبيتها كاختصار PWA خفيف إذا رغبت.</p>
+                  </details>
+                  <details class="hub-ed-faq-item">
+                    <summary>هل اللعب على منصة تعليلة مجاني؟</summary>
+                    <p>نعم، جميع الألعاب الأساسية والفئات الثقافية متاحة للعب مجاناً، مع إمكانية تخصيص الجولات وحفظ تقدم المجموعات بلا قيود.</p>
+                  </details>
+                  <details class="hub-ed-faq-item">
+                    <summary>هل يمكننا اللعب بجهاز واحد فقط دون ربط عدة هواتف؟</summary>
+                    <p>بالتأكيد! تدعم «التحدي الثقافي» و«برا السالفة» و«من غير كلام» و«جولة البرق» و«تحدي الصوت» اللعب الكامل على جهاز واحد مشترك أو باستخدام الهواتف عبر QR حسب اختياركم.</p>
+                  </details>
+                  <details class="hub-ed-faq-item">
+                    <summary>كيف أحصل على أفضل تجربة على شاشة التلفزيون؟</summary>
+                    <p>افتح الموقع على متصفح التلفزيون في وضع التلفزيون (?mode=tv) أو اختر «عرض على التلفزيون» من جهازك وأدخل رمز الربط المكون من 4 أرقام لتعرض اللوحة للجميع مع بقاء الإجابات سرية لديك.</p>
+                  </details>
+                  <details class="hub-ed-faq-item">
+                    <summary>كم عدد اللاعبين المناسب لألعاب المنصة؟</summary>
+                    <p>تناسب تعليلة من لاعبين اثنين في المواجهات الثنائية وحتى 16 لاعباً في المافيا و30 لاعباً في سباق «تحدي الكل»، ما يجعلها مثالية للجلسات الصغيرة والجمعات الكبيرة.</p>
+                  </details>
+                  <details class="hub-ed-faq-item">
+                    <summary>هل يمكنني إنشاء أسئلتي وفئاتي الخاصة للعائلة؟</summary>
+                    <p>نعم، من قسم «فئاتي الخاصة» تستطيع كتابة أسئلة عائلية ومواقف طريفة خاصة بمجموعتكم ولعبها داخل لوحة التحدي الثقافي بسهولة.</p>
+                  </details>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
         </section>
 
         <footer class="hub-site-footer" aria-label="معلومات المنصة">
@@ -1092,7 +1112,7 @@
           </div>
           <div class="hub-footer-copy">
             <span>© 2026 تعليلة (meedanplay.app) — منصة ألعاب الجمعات والتحدي</span>
-            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.86</span>
+            <span class="hub-version-badge" id="app-version-badge" dir="ltr" title="إصدار منصة تعليلة">v6.0.87</span>
           </div>
         </footer>
       </section>
@@ -5135,7 +5155,7 @@
 
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
-  <script defer src="src/utils/icons.js?v=6.0.86"></script>
+  <script defer src="src/utils/icons.js?v=6.0.87"></script>
   <script defer src="src/utils/lazyLoader.js"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
@@ -5147,7 +5167,7 @@
   <script defer src="src/utils/historyStore.js"></script>
   <script defer src="src/utils/sheetSanitizer.js"></script>
   <script defer src="src/utils/localBankStore.js"></script>
-  <script defer src="src/utils/matchStore.js?v=6.0.76"></script>
+  <script defer src="src/utils/matchStore.js?v=6.0.87"></script>
   <script defer src="src/utils/sessionPersistence.js"></script>
   <script defer src="src/utils/finalRound.js"></script>
   <script defer src="src/data/verifiedAssetsManifest.js"></script>
@@ -5157,7 +5177,7 @@
   <script defer src="src/utils/wakeLock.js"></script>
   <script defer src="src/utils/haptics.js"></script>
   <script defer src="src/utils/flaggedQuestionsStore.js"></script>
-  <script defer src="src/utils/matchArchiveStore.js?v=6.0.70"></script>
+  <script defer src="src/utils/matchArchiveStore.js?v=6.0.87"></script>
   <script defer src="src/utils/blitzMode.js"></script>
   <script defer src="src/utils/charadesMode.js"></script>
   <script defer src="src/utils/qrGenerator.js"></script>
@@ -5167,25 +5187,25 @@
   <script defer src="src/utils/audioChallengePlayer.js"></script>
   <script defer src="src/utils/customPacksStore.js"></script>
   <script defer src="src/utils/cloudSyncManager.js"></script>
-  <script defer src="src/utils/playerProfileManager.js?v=6.0.71"></script>
+  <script defer src="src/utils/playerProfileManager.js?v=6.0.87"></script>
   <script defer src="src/utils/sheetReportSync.js"></script>
   <script defer src="src/utils/pwaManager.js"></script>
-  <script defer src="src/utils/offlinePackManager.js?v=6.0.83"></script>
+  <script defer src="src/utils/offlinePackManager.js?v=6.0.87"></script>
   <script defer src="src/utils/platformService.js"></script>
-  <script defer src="src/js/adInterstitialModal.js"></script>
-  <script defer src="src/js/adBlockDetector.js"></script>
+  <script defer src="src/js/adInterstitialModal.js?v=6.0.87"></script>
+  <script defer src="src/js/adBlockDetector.js?v=6.0.87"></script>
   <script defer src="src/js/audio.js"></script>
   <script defer src="src/js/confetti.js"></script>
-  <script defer src="src/js/heroCarousel.js?v=6.0.72"></script>
+  <script defer src="src/js/heroCarousel.js?v=6.0.87"></script>
   <script defer src="src/utils/gameStageGuard.js"></script>
-  <script defer src="src/utils/gameFeel.js?v=6.0.75"></script>
-  <script defer src="src/utils/voiceHost.js?v=6.0.81"></script>
-  <script defer src="src/js/dailyChallengeMode.js?v=6.0.82"></script>
-  <script defer src="src/utils/resultCardGenerator.js?v=6.0.69"></script>
-  <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.69"></script>
-  <script defer src="src/utils/dnaCardGenerator.js?v=6.0.78"></script>
-  <script defer src="src/js/olympiadMode.js?v=6.0.79"></script>
-  <script defer src="src/utils/moodMatcher.js?v=6.0.86"></script>
-  <script defer src="src/js/app.js?v=6.0.86"></script>
+  <script defer src="src/utils/gameFeel.js?v=6.0.87"></script>
+  <script defer src="src/utils/voiceHost.js?v=6.0.87"></script>
+  <script defer src="src/js/dailyChallengeMode.js?v=6.0.87"></script>
+  <script defer src="src/utils/resultCardGenerator.js?v=6.0.87"></script>
+  <script defer src="src/utils/tvRecapCardGenerator.js?v=6.0.87"></script>
+  <script defer src="src/utils/dnaCardGenerator.js?v=6.0.87"></script>
+  <script defer src="src/js/olympiadMode.js?v=6.0.87"></script>
+  <script defer src="src/utils/moodMatcher.js?v=6.0.87"></script>
+  <script defer src="src/js/app.js?v=6.0.87"></script>
 </body>
 </html>

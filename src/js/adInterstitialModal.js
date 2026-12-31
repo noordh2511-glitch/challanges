@@ -11,6 +11,7 @@
 
   const COUNTDOWN_SECONDS = 5;
   const ADBREAK_TIMEOUT_MS = 1600;
+  const FIRST_GAME_SESSION_KEY = "taaleelah_first_game_played";
   const TECH_ERROR_RE =
     /(permission_denied|permission denied|firebase|google\s*sheets|auth\/|database\/|rtdb|firestore|failed to fetch|networkerror|typeerror|syntaxerror|referenceerror|\bpwa\b|\bapi\b|\bjson\b|\btsv\b|\bcsv\b|localstorage|cache|cors|quota|err_|unexpected token)/i;
   const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
@@ -44,6 +45,7 @@
       this._isOpen = false;
       this._timerId = null;
       this._hasShownOnce = false;
+      this._firstGamePlayed = false;
       this._overlayEl = null;
     }
 
@@ -303,7 +305,8 @@
     }
 
     /**
-     * يعرض الإعلان الفاصل قبل بدء أي لعبة أو طور جديد، أو يخصم رصيداً مدفوعاً تلقائياً
+     * يعرض الإعلان الفاصل قبل بدء أي لعبة أو طور جديد فقط عند توفر window.adBreak فعلياً
+     * مع إعفاء أول مباراة في الجلسة (Zero-Friction Luxury Entry)
      */
     async showBeforeGame({ gameName = "تعليلة", onContinue = null } = {}) {
       if (this._isOpen) {
@@ -321,7 +324,36 @@
         return true;
       }
 
-      // 1) التحقق أولاً من وجود رصيد ألعاب مدفوعة (unlockedGames > 0)
+      // 1) إذا لم تكن window.adBreak متاحة وفعّالة: دخول فوري بدون أي نافذة منبثقة أو عدّاد مزيف
+      if (typeof window.adBreak !== "function") {
+        this._firstGamePlayed = true;
+        try {
+          if (window.sessionStorage) {
+            window.sessionStorage.setItem(FIRST_GAME_SESSION_KEY, "1");
+          }
+        } catch (_e) {}
+        if (typeof onContinue === "function") onContinue();
+        return true;
+      }
+
+      // 2) إعفاء أول مباراة في الجلسة من الإعلان الفاصل عبر sessionStorage حتى يدخل اللاعب للّعب فوراً
+      let isFirstGameInSession = !this._firstGamePlayed;
+      try {
+        if (window.sessionStorage) {
+          isFirstGameInSession = window.sessionStorage.getItem(FIRST_GAME_SESSION_KEY) !== "1";
+          if (isFirstGameInSession) {
+            window.sessionStorage.setItem(FIRST_GAME_SESSION_KEY, "1");
+          }
+        }
+      } catch (_e) {}
+      this._firstGamePlayed = true;
+
+      if (isFirstGameInSession) {
+        if (typeof onContinue === "function") onContinue();
+        return true;
+      }
+
+      // 3) التحقق من وجود رصيد ألعاب مدفوعة (unlockedGames > 0)
       if (window.AlMaidanPlatform && window.AlMaidanPlatform.getUnlockedGames() > 0) {
         const res = await window.AlMaidanPlatform.consumeOneUnlockedGame();
         if (res && res.ok) {
@@ -336,21 +368,23 @@
         }
       }
 
-      // 2) فتح شاشة الاختيار والإعلان الفاصل
+      // 4) استدعاء الإعلان الأصلي (window.adBreak) مباشرة في المباريات اللاحقة دون عدّاد مزيف
       this._isOpen = true;
-      let shouldProceed = true;
       try {
-        const result = await this._showChoiceAndAdModal(gameName);
-        shouldProceed = Boolean(result && result.proceed);
+        const nativeRes = await this._tryNativeAdBreak(gameName);
+        if (nativeRes && nativeRes.handled) {
+          this._hasShownOnce = true;
+        }
       } catch (_err) {
+        // استمرار سلس إلى اللعبة في حال تعذّر الإعلان
+      } finally {
         this._closeOverlay();
-        shouldProceed = true;
       }
 
-      if (shouldProceed && typeof onContinue === "function") {
+      if (typeof onContinue === "function") {
         onContinue();
       }
-      return shouldProceed;
+      return true;
     }
   }
 

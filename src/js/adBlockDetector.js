@@ -152,20 +152,10 @@
     }
 
     init() {
-      if (this._checkedOnce) return;
+      // تم تعطيل الإشعار العائم التلقائي عند تحميل الصفحة (#adblock-gentle-notice)
+      // للحفاظ على تجربة دخول فخمة وهادئة دون إزعاج الزائر فور دخوله
       this._checkedOnce = true;
-
-      // إذا كان لدى اللاعب رصيد ألعاب مدفوعة بدون إعلانات أو كان أوفلاين لا نُعيق تجربته
-      const runCheck = () => {
-        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-        this.detect().catch(() => {});
-      };
-
-      if (document.readyState === "complete") {
-        setTimeout(runCheck, 900);
-      } else {
-        window.addEventListener("load", () => setTimeout(runCheck, 900), { once: true });
-      }
+      return;
     }
   }
 
