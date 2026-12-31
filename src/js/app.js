@@ -422,6 +422,13 @@
   /* =========================================================
      حالة التطبيق (Application State)
      ========================================================= */
+  const initialSavedSettings = (matchStore && typeof matchStore.loadSavedSettings === "function"
+    ? matchStore.loadSavedSettings()
+    : null) || { doubleCount: 1, swapCount: 1 };
+  const initialDefaultSettings = (matchStore && typeof matchStore.getDefaultSettings === "function"
+    ? matchStore.getDefaultSettings()
+    : null) || {};
+
   const state = {
     baseCategories: [],
     extraCategories: [],
@@ -444,14 +451,14 @@
     activeBankAdminTab: "overview",
     newProfileFormOpen: false,
     tacticalPanelOpen: false,
-    setupSettings: matchStore.loadSavedSettings(),
-    preferredDoubleCount: Math.max(1, matchStore.loadSavedSettings().doubleCount || 1),
-    preferredSwapCount: Math.max(1, matchStore.loadSavedSettings().swapCount || 1),
+    setupSettings: initialSavedSettings,
+    preferredDoubleCount: Math.max(1, initialSavedSettings.doubleCount || 1),
+    preferredSwapCount: Math.max(1, initialSavedSettings.swapCount || 1),
     pendingConfirmAction: null,
     pendingSavedMatch: null,
 
     // حالة الجولة الحالية وإعدادات وسائل المساعدة المعتمدة فيها
-    matchSettings: matchStore.getDefaultSettings(),
+    matchSettings: initialDefaultSettings,
     teams: [
       {
         id: "team-0",
