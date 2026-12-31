@@ -471,6 +471,10 @@ self.addEventListener("fetch", (event) => {
         const shellCache = await caches.open(APP_SHELL_CACHE);
 
         if (isSameOriginTv) {
+          // توحيد /tv/ إلى /tv فورياً قبل تحليل HTML حتى لا يطلب Preload Scanner الأصول النسبية تحت /tv/src/...
+          if (url.pathname.toLowerCase() === "/tv/") {
+            return Response.redirect(new URL(`/tv${url.search || ""}`, self.location.origin).href, 301);
+          }
           try {
             const networkResp = await fetch(request, { cache: "no-cache" });
             if (networkResp && networkResp.ok && !networkResp.redirected && networkResp.type !== "opaqueredirect") {
@@ -478,7 +482,7 @@ self.addEventListener("fetch", (event) => {
               shellCache.put(request, networkResp.clone()).catch(() => {});
               return networkResp;
             }
-            // حماية قاطعة: إذا أعاد الخادم أو كاش المتصفح تحويلاً (مثل 308 قديم) أو 404 لمسار /tv أو /tv/
+            // حماية قاطعة: إذا أعاد الخادم أو كاش المتصفح تحويلاً (مثل 308 قديم) أو 404 لمسار /tv
             // نجلب الجذر "/" داخلياً ونعيده بـ 200 OK مع إبقاء المتصفح على مسار /tv دون الارتداد للرئيسية
             const rootResp = await fetch(new Request("/", { cache: "no-cache" }));
             if (rootResp && rootResp.ok) {
