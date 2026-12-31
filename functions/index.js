@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { logger } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
@@ -10,6 +11,7 @@ const PROJECT_ID = "seen-jeem-ad984";
 const VERTEX_LOCATION = "us-central1";
 const MODEL_NAME = "gemini-2.5-flash";
 const DATABASE_URL = "https://seen-jeem-ad984-default-rtdb.europe-west1.firebasedatabase.app";
+const STORAGE_BUCKET = "seen-jeem-ad984.firebasestorage.app";
 const DAILY_LIMIT = 5;
 
 const TTS_DAILY_LIMIT = 120;
@@ -19,6 +21,7 @@ const TTS_MAX_RAW_TEXT_LENGTH = 2000;
 const TTS_STUDIO_VOICE = "ar-XA-Chirp3-HD-Charon";
 const TTS_CLASSIC_VOICE = "ar-XA-Wavenet-B";
 const TTS_CLASSIC_SPEAKING_RATE = 0.98;
+const TTS_CACHE_PREFIX = "tts-cache";
 
 const ALLOWED_ORIGINS = [
   "https://meedanplay.app",
@@ -35,7 +38,8 @@ const GAME_MODE_CONFIG = Object.freeze({
 
 if (!admin.apps.length) {
   admin.initializeApp({
-    databaseURL: process.env.FIREBASE_DATABASE_URL || DATABASE_URL
+    databaseURL: process.env.FIREBASE_DATABASE_URL || DATABASE_URL,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || STORAGE_BUCKET
   });
 }
 
@@ -782,10 +786,77 @@ exports.speakTvQuestion = onRequest(
     }
     const voiceStyle = rawVoiceStyle;
 
-    // 3) Daily rate limit check in RTDB: ttsUsage/{uid}/{YYYY-MM-DD} <= 120
+    // 3) Check permanent Cloud Storage TTS cache BEFORE rate-limit deduction or synthesis
     const todayKey = getTodayUtcKey();
     const usageRef = admin.database().ref(`ttsUsage/${uid}/${todayKey}`);
 
+    const cacheHash = crypto
+      .createHash("sha256")
+      .update(`${voiceStyle}:${cleanText}`, "utf8")
+      .digest("hex");
+    const cachePath = `${TTS_CACHE_PREFIX}/${voiceStyle}/${cacheHash}.mp3`;
+    const bucketName = process.env.FIREBASE_STORAGE_BUCKET || STORAGE_BUCKET;
+
+    let cacheFile = null;
+    try {
+      cacheFile = admin.storage().bucket(bucketName).file(cachePath);
+    } catch (bucketInitErr) {
+      logger.warn("Failed to initialize Cloud Storage handle for TTS cache", {
+        bucket: bucketName,
+        cachePath,
+        error: bucketInitErr.message
+      });
+    }
+
+    if (cacheFile) {
+      try {
+        const [exists] = await cacheFile.exists();
+        if (exists) {
+          const [[audioBuffer], metaResult, usageSnap] = await Promise.all([
+            cacheFile.download(),
+            cacheFile.getMetadata().catch(() => null),
+            usageRef.once("value").catch(() => null)
+          ]);
+
+          if (audioBuffer && audioBuffer.length > 0) {
+            const fileMeta = Array.isArray(metaResult) ? metaResult[0] : null;
+            const customMeta = fileMeta && fileMeta.metadata ? fileMeta.metadata : null;
+            const voiceUsed =
+              (customMeta && typeof customMeta.voiceUsed === "string" && customMeta.voiceUsed) ||
+              (voiceStyle === "classic" ? TTS_CLASSIC_VOICE : TTS_STUDIO_VOICE);
+
+            const rawUsed = usageSnap && typeof usageSnap.val === "function" ? usageSnap.val() : 0;
+            const usedCount =
+              typeof rawUsed === "number" && Number.isFinite(rawUsed) && rawUsed >= 0 ? rawUsed : 0;
+            const remaining = Math.max(0, TTS_DAILY_LIMIT - usedCount);
+
+            return res.status(200).json({
+              ok: true,
+              audioBase64: audioBuffer.toString("base64"),
+              mimeType: "audio/mpeg",
+              voiceUsed,
+              cached: true,
+              remaining,
+              usage: {
+                used: usedCount,
+                limit: TTS_DAILY_LIMIT,
+                remaining,
+                date: todayKey
+              }
+            });
+          }
+        }
+      } catch (cacheReadErr) {
+        logger.warn("TTS Cloud Storage cache lookup failed; falling back to TTS synthesis", {
+          bucket: bucketName,
+          cachePath,
+          code: cacheReadErr && cacheReadErr.code,
+          error: cacheReadErr && cacheReadErr.message
+        });
+      }
+    }
+
+    // 4) Cache Miss: Daily rate limit check in RTDB: ttsUsage/{uid}/{YYYY-MM-DD} <= 120
     let usedCount;
     try {
       const tx = await usageRef.transaction((current) => {
@@ -820,15 +891,42 @@ exports.speakTvQuestion = onRequest(
       });
     }
 
-    // 4) Synthesize Arabic MP3 speech via Google Cloud Text-to-Speech
+    // 5) Synthesize Arabic MP3 speech via Google Cloud Text-to-Speech and cache to Cloud Storage
     try {
       const { audioContent, voiceUsed } = await synthesizeArabicSpeech(cleanText, voiceStyle);
 
-      const audioBase64 = Buffer.isBuffer(audioContent)
-        ? audioContent.toString("base64")
+      const audioBuffer = Buffer.isBuffer(audioContent)
+        ? audioContent
         : typeof audioContent === "string"
-          ? audioContent
-          : Buffer.from(audioContent).toString("base64");
+          ? Buffer.from(audioContent, "base64")
+          : Buffer.from(audioContent);
+
+      const audioBase64 =
+        typeof audioContent === "string" ? audioContent : audioBuffer.toString("base64");
+
+      if (cacheFile && audioBuffer.length > 0) {
+        try {
+          await cacheFile.save(audioBuffer, {
+            resumable: false,
+            contentType: "audio/mpeg",
+            metadata: {
+              contentType: "audio/mpeg",
+              cacheControl: "public, max-age=31536000",
+              metadata: {
+                voiceStyle,
+                voiceUsed
+              }
+            }
+          });
+        } catch (cacheWriteErr) {
+          logger.warn("Failed to write TTS audio to Cloud Storage cache; continuing with synthesized response", {
+            bucket: bucketName,
+            cachePath,
+            code: cacheWriteErr && cacheWriteErr.code,
+            error: cacheWriteErr && cacheWriteErr.message
+          });
+        }
+      }
 
       const remaining = Math.max(0, TTS_DAILY_LIMIT - usedCount);
 
@@ -837,6 +935,7 @@ exports.speakTvQuestion = onRequest(
         audioBase64,
         mimeType: "audio/mpeg",
         voiceUsed,
+        cached: false,
         remaining,
         usage: {
           used: usedCount,
