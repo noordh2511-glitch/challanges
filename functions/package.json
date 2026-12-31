@@ -1,0 +1,14 @@
+{
+  "name": "seen-jeem-functions",
+  "description": "Firebase Cloud Functions (v2) for Seen-Jeem / Al-Maidan AI Category Studio",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  },
+  "private": true
+}

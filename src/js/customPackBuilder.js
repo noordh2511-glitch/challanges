@@ -9,6 +9,9 @@
 (function () {
   "use strict";
 
+  const GENERATE_AI_CATEGORY_ENDPOINT =
+    "https://europe-west1-seen-jeem-ad984.cloudfunctions.net/generateAiCategory";
+
   function escapeHtml(str) {
     if (typeof str !== "string") return "";
     return str
@@ -17,6 +20,13 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function renderIcon(name, className = "cpb-ui-icon") {
+    if (window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+      return window.TaaleelahIcons.getIcon(name, className);
+    }
+    return "";
   }
 
   function makeQuestionDraft() {
@@ -75,7 +85,10 @@
         rawJson: "",
         validation: null,
         submitForPublic: true,
-        saving: false
+        saving: false,
+        generating: false,
+        usage: null,
+        manualOpen: false
       };
     }
 
@@ -850,8 +863,266 @@
     }
 
     /* =========================================================
-       واجهة الذكاء الاصطناعي (الخطوة 1: مولّد البرومبت + الخطوة 2: الفحص والحفظ)
+       واجهة استوديو الذكاء الاصطناعي (التوليد الفوري + النسخ اليدوي الاحتياطي)
        ========================================================= */
+    async _getAuthenticatedFirebaseUser() {
+      const pickUser = (u) =>
+        u && !u.isAnonymous && u.uid && typeof u.getIdToken === "function" ? u : null;
+
+      const cloud = window.SeenJeemCloudSync;
+      const platform = window.AlMaidanPlatform;
+
+      let fbUser =
+        pickUser(cloud && cloud._user) ||
+        pickUser(cloud && cloud._auth && cloud._auth.currentUser) ||
+        pickUser(platform && platform._auth && platform._auth.currentUser);
+      if (fbUser) return fbUser;
+
+      if (platform && typeof platform.ensureReady === "function") {
+        try {
+          const ready = await platform.ensureReady({ requireAuth: false });
+          fbUser = pickUser(ready && ready.auth && ready.auth.currentUser);
+          if (fbUser) return fbUser;
+        } catch (_err) {}
+      }
+
+      if (cloud && typeof cloud._ensureFirebase === "function") {
+        try {
+          const ready = await cloud._ensureFirebase();
+          if (ready && ready.auth && typeof ready.auth.authStateReady === "function") {
+            await ready.auth.authStateReady();
+          }
+          fbUser = pickUser(ready && ready.auth && ready.auth.currentUser) || pickUser(cloud._user);
+          if (fbUser) return fbUser;
+        } catch (_err) {}
+      }
+
+      return null;
+    }
+
+    async _handleInstantAiGenerate() {
+      const studio = window.AlMaidanAICategoryStudio;
+      if (!studio) return;
+      const st = this.aiState;
+      if (st.generating) return;
+
+      const catInput = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-catname");
+      const targetSelect = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-target");
+      const countSelect = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-count");
+      if (catInput) st.categoryName = catInput.value;
+      if (targetSelect) st.targetCategoryId = targetSelect.value;
+      if (countSelect) st.count = Number(countSelect.value) || st.count;
+
+      const existingCats = studio.getExistingCategoriesForGame(st.gameMode);
+      const selectedTarget = existingCats.find((c) => c.id === st.targetCategoryId) || null;
+      const modeMeta = studio.getGameModeMeta(st.gameMode);
+
+      const topic =
+        st.actionType === "expand"
+          ? String((selectedTarget && selectedTarget.name) || st.categoryName || "").trim()
+          : String(st.categoryName || "").trim();
+
+      if (st.actionType === "expand" && !st.targetCategoryId) {
+        this._setFeedback("warning", "يرجى اختيار الفئة المراد توسيعها قبل بدء التوليد الفوري.");
+        return;
+      }
+
+      if (topic.length < 2 || topic.length > 80) {
+        this._setFeedback("warning", "يرجى كتابة موضوع أو اسم الفئة (بين حرفين و80 حرفاً) قبل التوليد.");
+        if (catInput) catInput.focus();
+        return;
+      }
+
+      const rawCount = Math.floor(Number(st.count) || modeMeta.defaultCount || 15);
+      const minCount = st.gameMode === "bara_salfa" && st.actionType === "new" ? 8 : 5;
+      const count = Math.max(minCount, Math.min(30, rawCount));
+
+      // التحقق من وجود مستخدم مسجّل دخول في Firebase Auth وجلب idToken
+      const fbUser = await this._getAuthenticatedFirebaseUser();
+      if (!fbUser) {
+        this.feedback = {
+          type: "warning",
+          text: "يرجى تسجيل الدخول بحساب Google أولاً لاستخدام التوليد الفوري بالذكاء الاصطناعي."
+        };
+        this._render();
+        this._toast("يرجى تسجيل الدخول أولاً لاستخدام التوليد الفوري", "warning");
+        return;
+      }
+
+      let idToken = "";
+      try {
+        idToken = await fbUser.getIdToken();
+      } catch (_tokenErr) {
+        this.feedback = {
+          type: "error",
+          text: "تعذّر التحقق من جلسة تسجيل الدخول. يرجى تسجيل الدخول مجدداً ثم المحاولة."
+        };
+        this._render();
+        return;
+      }
+
+      if (!idToken) {
+        this.feedback = {
+          type: "warning",
+          text: "يرجى تسجيل الدخول بحساب Google أولاً لاستخدام التوليد الفوري بالذكاء الاصطناعي."
+        };
+        this._render();
+        return;
+      }
+
+      st.generating = true;
+      this.feedback = {
+        type: "info",
+        text: "جاري توليد الأسئلة بالذكاء الاصطناعي... يرجى الانتظار بضع ثوانٍ."
+      };
+      this._render();
+
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 65000) : null;
+
+      try {
+        const requestBody = {
+          gameMode: st.gameMode,
+          actionType: st.actionType,
+          topic,
+          count
+        };
+        if (st.actionType === "expand") {
+          requestBody.targetCategoryId = st.targetCategoryId;
+        }
+
+        const resp = await fetch(GENERATE_AI_CATEGORY_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify(requestBody),
+          ...(controller ? { signal: controller.signal } : {})
+        });
+
+        if (timeoutId) clearTimeout(timeoutId);
+
+        let payload = null;
+        try {
+          payload = await resp.json();
+        } catch (_jsonErr) {
+          payload = null;
+        }
+
+        if (payload && payload.usage && typeof payload.usage === "object") {
+          st.usage = {
+            used: Number(payload.usage.used) || 0,
+            limit: Number(payload.usage.limit) || 5,
+            remaining: Math.max(0, Number(payload.usage.remaining) || 0),
+            date: String(payload.usage.date || "")
+          };
+        }
+
+        if (!resp.ok) {
+          if (resp.status === 401) {
+            this.feedback = {
+              type: "warning",
+              text: "انتهت صلاحية جلسة الدخول أو لم يتم تسجيل الدخول. يرجى تسجيل الدخول بحساب Google ثم إعادة المحاولة."
+            };
+          } else if (resp.status === 429) {
+            const limitVal = (st.usage && st.usage.limit) || 5;
+            if (!st.usage) {
+              st.usage = { used: limitVal, limit: limitVal, remaining: 0, date: "" };
+            }
+            this.feedback = {
+              type: "warning",
+              text: `لقد استنفدت الحد اليومي للتوليد الفوري (${limitVal} محاولات يومياً). يمكنك المحاولة مجدداً غداً أو استخدام طريقة النسخ اليدوي أدناه.`
+            };
+          } else if (resp.status === 400) {
+            this.feedback = {
+              type: "error",
+              text: (payload && payload.error) || "تحقّق من بيانات الفئة وعدد الأسئلة ثم أعد المحاولة."
+            };
+          } else {
+            this.feedback = {
+              type: "error",
+              text:
+                (payload && payload.error) ||
+                "حدث خطأ مؤقت في خدمة التوليد الفوري. يرجى المحاولة مرة أخرى بعد لحظات."
+            };
+          }
+          st.generating = false;
+          this._render();
+          return;
+        }
+
+        if (!payload || !Array.isArray(payload.questions)) {
+          this.feedback = {
+            type: "error",
+            text: "استجابة غير مكتملة من خدمة التوليد. يرجى إعادة المحاولة."
+          };
+          st.generating = false;
+          this._render();
+          return;
+        }
+
+        const normalizedPayload = {
+          meta: payload.meta || {
+            gameMode: st.gameMode,
+            actionType: st.actionType,
+            categoryName: topic,
+            targetCategoryId: st.actionType === "expand" ? st.targetCategoryId : ""
+          },
+          questions: payload.questions
+        };
+
+        st.rawJson = JSON.stringify(normalizedPayload, null, 2);
+        const valRes = this._runAiValidation();
+        st.generating = false;
+
+        if (valRes && valRes.ok) {
+          const d = valRes.data;
+          const gm = studio.getGameModeMeta(d.gameMode);
+          const remText =
+            st.usage && Number.isFinite(st.usage.remaining)
+              ? ` • المتبقي اليوم: ${st.usage.remaining} من ${st.usage.limit}`
+              : "";
+          this.feedback = {
+            type: "success",
+            text: `تم توليد «${d.categoryName}» (${d.questions.length} ${gm.unitLabel}) وفحصها بنجاح — راجع المعاينة واضغط حفظ للّعب فوراً${remText}.`
+          };
+          this._toast(`تم توليد فئة «${d.categoryName}» بنجاح`, "success");
+        } else {
+          this.feedback = {
+            type: "warning",
+            text: "تم استلام النتيجة مع بعض الملاحظات في الفحص. راجع التفاصيل أدناه."
+          };
+        }
+
+        this._render();
+        const resultEl = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-result-card");
+        if (resultEl && typeof resultEl.scrollIntoView === "function") {
+          resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      } catch (err) {
+        if (timeoutId) clearTimeout(timeoutId);
+        st.generating = false;
+        if (err && err.name === "AbortError") {
+          this.feedback = {
+            type: "error",
+            text: "استغرق التوليد وقتاً أطول من المعتاد. يرجى المحاولة مرة أخرى أو تقليل عدد الأسئلة."
+          };
+        } else if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          this.feedback = {
+            type: "error",
+            text: "لا يوجد اتصال بالإنترنت حالياً. تحقّق من الشبكة ثم أعد المحاولة."
+          };
+        } else {
+          this.feedback = {
+            type: "error",
+            text: "تعذّر الاتصال بخدمة التوليد الفوري. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة."
+          };
+        }
+        this._render();
+      }
+    }
+
     _renderAiStudioView() {
       const studio = window.AlMaidanAICategoryStudio;
       if (!studio) {
@@ -880,13 +1151,23 @@
       const curUser = platform && typeof platform.getCurrentUser === "function" ? platform.getCurrentUser() : null;
       const isSignedInGoogle = Boolean(curUser && !curUser.isAnonymous && curUser.uid);
 
+      const usage = st.usage;
+      const usagePillHtml = usage
+        ? `
+          <span class="cpb-ai-usage-pill${usage.remaining <= 0 ? " is-exhausted" : ""}">
+            ${renderIcon("clock", "cpb-ui-icon")}
+            <span>المتبقي اليوم: <strong>${usage.remaining}</strong> من ${usage.limit} محاولات</span>
+          </span>
+        `
+        : "";
+
       const val = st.validation;
       let validationHtml = "";
       if (val) {
         if (!val.ok) {
           validationHtml = `
             <div class="cpb-ai-val-box is-error">
-              <strong>❌ توجد أخطاء في الـ JSON (${val.errors.length}):</strong>
+              <strong class="cpb-ai-inline-heading">${renderIcon("alert-triangle", "cpb-ui-icon")}<span>توجد أخطاء في البيانات (${val.errors.length}):</span></strong>
               <ul class="cpb-ai-err-list">
                 ${val.errors.slice(0, 12).map((e) => `<li>${escapeHtml(e)}</li>`).join("")}
                 ${val.errors.length > 12 ? `<li>...و ${val.errors.length - 12} أخطاء أخرى.</li>` : ""}
@@ -910,52 +1191,63 @@
           validationHtml = `
             <div class="cpb-ai-val-box is-success">
               <div class="cpb-ai-preview-head">
-                <strong>✅ جاهز للحفظ! تم التحقق من ${d.questions.length} ${escapeHtml(gm.unitLabel)} بدون أخطاء</strong>
-                <span class="cpb-ai-pill">${escapeHtml(gm.icon)} ${escapeHtml(gm.shortLabel)} • ${d.actionType === "expand" ? "توسيع فئة موجودة" : "فئة جديدة"}</span>
+                <strong class="cpb-ai-inline-heading">${renderIcon("check-circle", "cpb-ui-icon")}<span>جاهز للحفظ! تم التحقق من ${d.questions.length} ${escapeHtml(gm.unitLabel)} بدون أخطاء</span></strong>
+                <span class="cpb-ai-pill">${escapeHtml(gm.shortLabel)} • ${d.actionType === "expand" ? "توسيع فئة موجودة" : "فئة جديدة"}</span>
               </div>
-              <div class="platform-muted-note" style="margin:6px 0;">
-                الاسم: <strong>${escapeHtml(d.icon)} ${escapeHtml(d.categoryName)}</strong>
+              <div class="platform-muted-note cpb-ai-preview-meta">
+                الاسم: <strong>${escapeHtml(d.categoryName)}</strong>
                 ${d.targetCategoryId ? ` • الفئة المستهدفة: <code>${escapeHtml(d.targetCategoryId)}</code>` : ""}
               </div>
               <ul class="cpb-ai-sample-list">${previewSamples.join("")}</ul>
-              ${d.questions.length > 3 ? `<div class="platform-muted-note">...و ${d.questions.length - 3} عناصر إضافية جاهزة للعب فوراً.</div>` : ""}
+              ${d.questions.length > 3 ? `<div class="platform-muted-note cpb-ai-more-note">...و ${d.questions.length - 3} عناصر إضافية جاهزة للعب فوراً.</div>` : ""}
             </div>
           `;
         }
       }
 
+      const showResultCard = Boolean(val || (st.rawJson && st.rawJson.trim()));
+
       this.bodyEl.innerHTML = `
-        <div class="cpb-editor-topbar">
-          <button type="button" id="cpb-ai-back" class="btn btn-secondary btn-xs">⬅️ العودة لقائمة فئاتي الخاصة</button>
-          <span class="cpb-editor-heading">🤖 توليد واستيراد أسئلة بالذكاء الاصطناعي</span>
+        <div class="cpb-editor-topbar cpb-ai-topbar">
+          <button type="button" id="cpb-ai-back" class="btn btn-secondary btn-xs cpb-ai-icon-btn">
+            ${renderIcon("arrow-right", "cpb-ui-icon")}
+            <span>العودة لقائمة فئاتي الخاصة</span>
+          </button>
+          <span class="cpb-editor-heading cpb-ai-inline-heading">
+            ${renderIcon("sparkles", "cpb-ui-icon")}
+            <span>استوديو الذكاء الاصطناعي</span>
+          </span>
         </div>
 
         <div id="cpb-feedback-box" class="bank-feedback-box ${this.feedback.type ? `is-${this.feedback.type}` : ""}" ${this.feedback.text ? "" : "hidden"}>${escapeHtml(this.feedback.text)}</div>
 
-        <div class="cpb-ai-step-card">
-          <div class="cpb-ai-step-title">
-            <span class="cpb-ai-step-num">1</span>
-            <div>
-              <strong>مولّد أمر الذكاء الاصطناعي الجاهز للنسخ</strong>
-              <p class="platform-muted-note" style="margin:2px 0 0;">اختر اللعبة ونوع الإضافة ثم انسخ الأمر الجاهز والصقه في Gemini أو ChatGPT أو Claude.</p>
+        <section class="cpb-ai-step-card cpb-ai-studio-primary">
+          <div class="cpb-ai-studio-head">
+            <div class="cpb-ai-step-title cpb-ai-step-title-compact">
+              <span class="cpb-ai-step-badge">${renderIcon("sparkles", "cpb-ui-icon")}</span>
+              <div class="cpb-ai-title-copy">
+                <strong>إنشاء وتوليد فئة كاملة بضغطة واحدة</strong>
+                <p class="platform-muted-note cpb-ai-subcopy">حدّد اللعبة وموضوع الفئة وعدد العناصر ثم اضغط «توليد فوري بالذكاء الاصطناعي» لتجهيزها ومعاينتها فوراً.</p>
+              </div>
             </div>
+            ${usagePillHtml}
           </div>
 
           <div class="cpb-ai-grid">
             <div class="platform-field">
-              <label class="input-label">🎮 اللعبة المستهدفة:</label>
-              <select id="cpb-ai-game" class="text-input">
+              <label for="cpb-ai-game" class="input-label cpb-ai-field-label">${renderIcon("gamepad-2", "cpb-ui-icon")} <span>اللعبة المستهدفة</span></label>
+              <select id="cpb-ai-game" class="text-input" ${st.generating ? "disabled" : ""}>
                 ${studio.GAME_MODES.map(
-                  (m) => `<option value="${escapeHtml(m.id)}"${st.gameMode === m.id ? " selected" : ""}>${escapeHtml(m.icon)} ${escapeHtml(m.label)}</option>`
+                  (m) => `<option value="${escapeHtml(m.id)}"${st.gameMode === m.id ? " selected" : ""}>${escapeHtml(m.label)}</option>`
                 ).join("")}
               </select>
             </div>
 
             <div class="platform-field">
-              <label class="input-label">📌 نوع الإضافة:</label>
-              <select id="cpb-ai-action" class="text-input">
-                <option value="new"${st.actionType === "new" ? " selected" : ""}>✨ إنشاء فئة جديدة بالكامل</option>
-                <option value="expand"${st.actionType === "expand" ? " selected" : ""}>➕ توسيع فئة موجودة أصلاً</option>
+              <label for="cpb-ai-action" class="input-label cpb-ai-field-label">${renderIcon("layers", "cpb-ui-icon")} <span>نوع الإضافة</span></label>
+              <select id="cpb-ai-action" class="text-input" ${st.generating ? "disabled" : ""}>
+                <option value="new"${st.actionType === "new" ? " selected" : ""}>إنشاء فئة جديدة بالكامل</option>
+                <option value="expand"${st.actionType === "expand" ? " selected" : ""}>توسيع فئة موجودة أصلاً</option>
               </select>
             </div>
 
@@ -963,15 +1255,15 @@
               st.actionType === "expand"
                 ? `
                   <div class="platform-field">
-                    <label class="input-label">📂 اختر الفئة المراد توسيعها (${existingCats.length}):</label>
-                    <select id="cpb-ai-target" class="text-input">
+                    <label for="cpb-ai-target" class="input-label cpb-ai-field-label">${renderIcon("folder", "cpb-ui-icon")} <span>الفئة المراد توسيعها (${existingCats.length})</span></label>
+                    <select id="cpb-ai-target" class="text-input" ${st.generating ? "disabled" : ""}>
                       ${
                         existingCats.length === 0
                           ? `<option value="">لا توجد فئات متاحة حالياً</option>`
                           : existingCats
                               .map(
                                 (c) =>
-                                  `<option value="${escapeHtml(c.id)}"${st.targetCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.icon || "📁")} ${escapeHtml(c.name)}</option>`
+                                  `<option value="${escapeHtml(c.id)}"${st.targetCategoryId === c.id ? " selected" : ""}>${escapeHtml(c.name)}</option>`
                               )
                               .join("")
                       }
@@ -980,15 +1272,15 @@
                 `
                 : `
                   <div class="platform-field">
-                    <label class="input-label">🏷️ اسم الفئة الجديدة:</label>
-                    <input type="text" id="cpb-ai-catname" class="text-input" maxlength="80" placeholder="مثال: مسلسلات التسعينات، أكلات أردنية، ألغاز تاريخية..." value="${escapeHtml(st.categoryName)}" />
+                    <label for="cpb-ai-catname" class="input-label cpb-ai-field-label">${renderIcon("type", "cpb-ui-icon")} <span>موضوع أو اسم الفئة الجديدة</span></label>
+                    <input type="text" id="cpb-ai-catname" class="text-input" maxlength="80" placeholder="مثال: مسلسلات التسعينات، أكلات أردنية، ألغاز تاريخية..." value="${escapeHtml(st.categoryName)}" ${st.generating ? "disabled" : ""} />
                   </div>
                 `
             }
 
             <div class="platform-field">
-              <label class="input-label">🔢 عدد الـ ${escapeHtml(modeMeta.unitLabel)} المطلوب:</label>
-              <select id="cpb-ai-count" class="text-input">
+              <label for="cpb-ai-count" class="input-label cpb-ai-field-label">${renderIcon("hash", "cpb-ui-icon")} <span>${st.gameMode === "bara_salfa" ? "عدد الكلمات المطلوبة" : "عدد الأسئلة المطلوبة"}</span></label>
+              <select id="cpb-ai-count" class="text-input" ${st.generating ? "disabled" : ""}>
                 ${[10, 15, 20, 30]
                   .map((n) => `<option value="${n}"${Number(st.count) === n ? " selected" : ""}>${n} ${escapeHtml(modeMeta.unitLabel)}</option>`)
                   .join("")}
@@ -996,67 +1288,148 @@
             </div>
           </div>
 
-          <div class="cpb-ai-prompt-wrap">
-            <div class="cpb-ai-prompt-bar">
-              <span>📋 الأمر الجاهز للنسخ (يُلزم الذكاء الاصطناعي ببنية مطابقة للعبة)</span>
-              <button type="button" id="cpb-ai-copy-prompt" class="btn btn-primary btn-xs">📋 نسخ الأمر</button>
-            </div>
-            <textarea id="cpb-ai-prompt-out" class="text-input cpb-ai-prompt-ta" rows="7" dir="ltr" style="text-align:left;" readonly>${escapeHtml(generatedPrompt)}</textarea>
-          </div>
-        </div>
-
-        <div class="cpb-ai-step-card">
-          <div class="cpb-ai-step-title">
-            <span class="cpb-ai-step-num">2</span>
-            <div>
-              <strong>لصق واستيراد الأسئلة مع فحص تلقائي</strong>
-              <p class="platform-muted-note" style="margin:2px 0 0;">الصق رد الذكاء الاصطناعي كما هو أو ارفع ملف <bdi dir="ltr">.json</bdi> من جهازك.</p>
-            </div>
-          </div>
-
-          <div class="cpb-ai-import-bar">
-            <label for="cpb-ai-json-file" class="btn btn-secondary btn-xs cpb-file-label">📂 رفع ملف <bdi dir="ltr">.json</bdi></label>
-            <input type="file" id="cpb-ai-json-file" accept=".json,application/json,text/plain" hidden />
-            <button type="button" id="cpb-ai-validate-btn" class="btn btn-amber btn-xs">🔍 فحص ومعاينة الأسئلة</button>
-            ${st.rawJson ? `<button type="button" id="cpb-ai-clear-json" class="btn btn-ghost btn-xs">مسح النص</button>` : ""}
-          </div>
-
-          <textarea id="cpb-ai-json-input" class="text-input cpb-ai-json-ta" rows="8" dir="ltr" style="text-align:left;" placeholder='Paste AI JSON response here... { "meta": { ... }, "questions": [ ... ] }'>${escapeHtml(st.rawJson)}</textarea>
-
-          ${validationHtml}
-
-          <div class="cpb-ai-submit-opt">
-            <label class="cpb-ai-check-row">
-              <input type="checkbox" id="cpb-ai-pub-check" ${st.submitForPublic ? "checked" : ""} />
-              <span>
-                <strong>🌍 اقتراح الفئة للنشر العام على السيرفر ليراها جميع اللاعبين</strong>
-                <small class="platform-muted-note" style="display:block;margin-top:2px;">
-                  تُحفظ الفئة فوراً في حسابك الخاص لتلعب بها مباشرةً، وفي حال تفعيل هذا الخيار تُرسل نسخة لمراجعة الإدارة قبل نشرها للجميع.
-                </small>
-              </span>
-            </label>
-            ${
-              !isSignedInGoogle && st.submitForPublic
-                ? `
-                  <div class="bank-feedback-box is-warning" style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                    <span>🔐 أنت تلعب كزائر حالياً: سيُحفظ الملف في متصفحك فوراً، ولإرسال اقتراح النشر العام يُرجى تسجيل الدخول بحساب جوجل.</span>
-                    <button type="button" id="cpb-ai-google-login" class="btn btn-primary btn-xs">🔐 تسجيل الدخول بجوجل</button>
-                  </div>
-                `
-                : ""
-            }
-          </div>
-
-          <div class="cpb-ai-save-bar">
-            <button type="button" id="cpb-ai-save-btn" class="btn btn-primary btn-md" ${st.saving ? "disabled" : ""}>
-              ${st.saving ? "⏳ جاري الحفظ..." : "💾 حفظ في حسابي واللعب بها فوراً"}
+          <div class="cpb-ai-instant-bar">
+            <button
+              type="button"
+              id="cpb-ai-instant-gen"
+              class="btn cpb-ai-instant-btn${st.generating ? " is-loading" : ""}"
+              ${st.generating ? "disabled aria-busy=\"true\"" : ""}
+            >
+              ${renderIcon(st.generating ? "refresh-cw" : "sparkles", st.generating ? "cpb-ui-icon cpb-spin-icon" : "cpb-ui-icon")}
+              <span>${st.generating ? "جاري التوليد بالذكاء الاصطناعي..." : "توليد فوري بالذكاء الاصطناعي"}</span>
             </button>
+            <div class="cpb-ai-instant-hint">
+              ${
+                st.generating
+                  ? `<span class="cpb-ai-inline-note">${renderIcon("clock", "cpb-ui-icon")} <span>يتم الآن بناء الأسئلة والتحقق من صيغتها تلقائياً...</span></span>`
+                  : `<span class="cpb-ai-inline-note">${renderIcon("zap", "cpb-ui-icon")} <span>توليد مباشر ومجاني حتى 5 محاولات يومياً لحسابك المسجّل.</span></span>`
+              }
+            </div>
           </div>
-        </div>
+
+          ${
+            !isSignedInGoogle
+              ? `
+                <div class="cpb-ai-auth-banner">
+                  <div class="cpb-ai-auth-copy">
+                    ${renderIcon("lock", "cpb-ui-icon")}
+                    <span>التوليد الفوري يتطلب تسجيل الدخول بحساب Google أولاً.</span>
+                  </div>
+                  <button type="button" id="cpb-ai-instant-login" class="btn btn-secondary btn-xs cpb-ai-icon-btn">
+                    ${renderIcon("user", "cpb-ui-icon")}
+                    <span>تسجيل الدخول</span>
+                  </button>
+                </div>
+              `
+              : ""
+          }
+        </section>
+
+        ${
+          showResultCard
+            ? `
+              <section id="cpb-ai-result-card" class="cpb-ai-step-card cpb-ai-result-card">
+                <div class="cpb-ai-step-title cpb-ai-step-title-compact">
+                  <span class="cpb-ai-step-badge is-result">${renderIcon("check-circle", "cpb-ui-icon")}</span>
+                  <div class="cpb-ai-title-copy">
+                    <strong>المعاينة والحفظ الفوري</strong>
+                    <p class="platform-muted-note cpb-ai-subcopy">راجع الأسئلة المولّدة واحفظها لتظهر مباشرةً في قائمة الفئات.</p>
+                  </div>
+                </div>
+
+                ${validationHtml}
+
+                <div class="cpb-ai-submit-opt">
+                  <label class="cpb-ai-check-row">
+                    <input type="checkbox" id="cpb-ai-pub-check" ${st.submitForPublic ? "checked" : ""} />
+                    <span>
+                      <strong class="cpb-ai-inline-heading">${renderIcon("globe", "cpb-ui-icon")} <span>اقتراح الفئة للنشر العام ليراها جميع اللاعبين</span></strong>
+                      <small class="platform-muted-note cpb-ai-check-desc">
+                        تُحفظ الفئة فوراً في حسابك الخاص لتلعب بها مباشرةً، وعند تفعيل هذا الخيار تُرسل نسخة لمراجعة الإدارة قبل نشرها للجميع.
+                      </small>
+                    </span>
+                  </label>
+                  ${
+                    !isSignedInGoogle && st.submitForPublic
+                      ? `
+                        <div class="cpb-ai-auth-banner is-compact">
+                          <div class="cpb-ai-auth-copy">
+                            ${renderIcon("lock", "cpb-ui-icon")}
+                            <span>أنت تلعب كزائر حالياً: ستُحفظ الفئة في متصفحك فوراً، ولاقتراحها للعامة يرجى تسجيل الدخول.</span>
+                          </div>
+                          <button type="button" id="cpb-ai-google-login" class="btn btn-primary btn-xs cpb-ai-icon-btn">
+                            ${renderIcon("user", "cpb-ui-icon")}
+                            <span>تسجيل الدخول بجوجل</span>
+                          </button>
+                        </div>
+                      `
+                      : ""
+                  }
+                </div>
+
+                <div class="cpb-ai-save-bar">
+                  <button type="button" id="cpb-ai-save-btn" class="btn btn-primary btn-md cpb-ai-icon-btn" ${st.saving || st.generating ? "disabled" : ""}>
+                    ${renderIcon(st.saving ? "refresh-cw" : "save", st.saving ? "cpb-ui-icon cpb-spin-icon" : "cpb-ui-icon")}
+                    <span>${st.saving ? "جاري الحفظ..." : "حفظ في حسابي واللعب بها فوراً"}</span>
+                  </button>
+                </div>
+              </section>
+            `
+            : ""
+        }
+
+        <details id="cpb-ai-manual-details" class="cpb-ai-manual-details"${st.manualOpen ? " open" : ""}>
+          <summary class="cpb-ai-manual-summary">
+            <span class="cpb-ai-manual-summary-title">
+              ${renderIcon("file-text", "cpb-ui-icon")}
+              <span>طريقة النسخ اليدوي (بديل احتياطي)</span>
+            </span>
+            <span class="cpb-ai-manual-chevron" aria-hidden="true">${renderIcon("chevron-down", "cpb-ui-icon")}</span>
+          </summary>
+
+          <div class="cpb-ai-manual-body">
+            <p class="platform-muted-note cpb-ai-manual-note">
+              يمكنك نسخ الأمر الجاهز ولصقه في Gemini أو ChatGPT أو Claude، ثم لصق رد الـ JSON هنا أو رفع ملف <bdi dir="ltr">.json</bdi>.
+            </p>
+
+            <div class="cpb-ai-prompt-wrap">
+              <div class="cpb-ai-prompt-bar">
+                <span class="cpb-ai-inline-heading">${renderIcon("copy", "cpb-ui-icon")} <span>الأمر الجاهز للنسخ (ببنية مطابقة للعبة)</span></span>
+                <button type="button" id="cpb-ai-copy-prompt" class="btn btn-secondary btn-xs cpb-ai-icon-btn">
+                  ${renderIcon("copy", "cpb-ui-icon")}
+                  <span>نسخ الأمر</span>
+                </button>
+              </div>
+              <textarea id="cpb-ai-prompt-out" class="text-input cpb-ai-prompt-ta" rows="6" dir="ltr" style="text-align:left;" readonly>${escapeHtml(generatedPrompt)}</textarea>
+            </div>
+
+            <div class="cpb-ai-manual-import">
+              <div class="cpb-ai-import-bar">
+                <label for="cpb-ai-json-file" class="btn btn-secondary btn-xs cpb-file-label cpb-ai-icon-btn">
+                  ${renderIcon("folder", "cpb-ui-icon")}
+                  <span>رفع ملف <bdi dir="ltr">.json</bdi></span>
+                </label>
+                <input type="file" id="cpb-ai-json-file" accept=".json,application/json,text/plain" hidden />
+                <button type="button" id="cpb-ai-validate-btn" class="btn btn-amber btn-xs cpb-ai-icon-btn">
+                  ${renderIcon("search", "cpb-ui-icon")}
+                  <span>فحص ومعاينة الأسئلة</span>
+                </button>
+                ${
+                  st.rawJson
+                    ? `<button type="button" id="cpb-ai-clear-json" class="btn btn-ghost btn-xs cpb-ai-icon-btn">${renderIcon("trash-2", "cpb-ui-icon")}<span>مسح النص</span></button>`
+                    : ""
+                }
+              </div>
+
+              <textarea id="cpb-ai-json-input" class="text-input cpb-ai-json-ta" rows="7" dir="ltr" style="text-align:left;" placeholder='Paste AI JSON response here... { "meta": { ... }, "questions": [ ... ] }'>${escapeHtml(st.rawJson)}</textarea>
+            </div>
+          </div>
+        </details>
       `;
 
-      // أحداث الخطوة 1
+      // أحداث الترويسة والإعدادات
       this.bodyEl.querySelector("#cpb-ai-back")?.addEventListener("click", () => {
+        if (st.generating) return;
         this.view = "list";
         this.feedback = { type: "", text: "" };
         this._render();
@@ -1090,6 +1463,36 @@
         this._updateAiPromptTextarea();
       });
 
+      // زر التوليد الفوري بالذكاء الاصطناعي
+      this.bodyEl.querySelector("#cpb-ai-instant-gen")?.addEventListener("click", () => {
+        this._handleInstantAiGenerate();
+      });
+
+      // زر تسجيل الدخول من شريط التوليد الفوري أو شريط النشر العام
+      const bindGoogleLogin = (selector) => {
+        this.bodyEl.querySelector(selector)?.addEventListener("click", async () => {
+          const cloud = window.SeenJeemCloudSync;
+          if (cloud && typeof cloud.signInWithGoogle === "function") {
+            try {
+              await cloud.signInWithGoogle();
+              this._toast("تم تسجيل الدخول بحساب Google بنجاح", "success");
+              this.feedback = { type: "", text: "" };
+              this._render();
+            } catch (_err) {
+              this._toast("لم يكتمل تسجيل الدخول.", "warning");
+            }
+          }
+        });
+      };
+      bindGoogleLogin("#cpb-ai-instant-login");
+      bindGoogleLogin("#cpb-ai-google-login");
+
+      // تتبع حالة فتح/طي قسم النسخ اليدوي
+      this.bodyEl.querySelector("#cpb-ai-manual-details")?.addEventListener("toggle", (e) => {
+        st.manualOpen = Boolean(e.currentTarget && e.currentTarget.open);
+      });
+
+      // أحداث قسم النسخ اليدوي الاحتياطي
       this.bodyEl.querySelector("#cpb-ai-copy-prompt")?.addEventListener("click", async (e) => {
         const promptTa = this.bodyEl.querySelector("#cpb-ai-prompt-out");
         const text = promptTa ? promptTa.value : generatedPrompt;
@@ -1101,17 +1504,18 @@
             document.execCommand("copy");
           }
           const btn = e.currentTarget;
-          btn.textContent = "✅ تم نسخ البرومبت!";
-          this._toast("📋 تم نسخ البرومبت! الصقه في ChatGPT أو Gemini أو Claude", "success");
+          btn.innerHTML = `${renderIcon("check", "cpb-ui-icon")}<span>تم النسخ</span>`;
+          this._toast("تم نسخ الأمر — الصقه في Gemini أو ChatGPT أو Claude", "success");
           setTimeout(() => {
-            if (btn) btn.textContent = "📋 نسخ البرومبت";
+            if (btn && btn.isConnected) {
+              btn.innerHTML = `${renderIcon("copy", "cpb-ui-icon")}<span>نسخ الأمر</span>`;
+            }
           }, 2200);
         } catch (_err) {
           this._toast("حدّد النص واضغط Ctrl+C للنسخ.", "warning");
         }
       });
 
-      // أحداث الخطوة 2
       const jsonTa = this.bodyEl.querySelector("#cpb-ai-json-input");
       jsonTa?.addEventListener("input", (e) => {
         st.rawJson = e.target.value;
@@ -1124,8 +1528,12 @@
           st.rawJson = await file.text();
           this._runAiValidation();
           this._render();
+          const resultEl = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-result-card");
+          if (resultEl && typeof resultEl.scrollIntoView === "function") {
+            resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
         } catch (_err) {
-          this._setFeedback("error", "❌ تعذّر قراءة الملف.");
+          this._setFeedback("error", "تعذّر قراءة الملف المختار.");
         }
         e.target.value = "";
       });
@@ -1140,24 +1548,15 @@
         if (jsonTa) st.rawJson = jsonTa.value;
         this._runAiValidation();
         this._render();
+        const resultEl = this.bodyEl && this.bodyEl.querySelector("#cpb-ai-result-card");
+        if (resultEl && typeof resultEl.scrollIntoView === "function") {
+          resultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
       });
 
       this.bodyEl.querySelector("#cpb-ai-pub-check")?.addEventListener("change", (e) => {
         st.submitForPublic = Boolean(e.target.checked);
         this._render();
-      });
-
-      this.bodyEl.querySelector("#cpb-ai-google-login")?.addEventListener("click", async () => {
-        const cloud = window.SeenJeemCloudSync;
-        if (cloud && typeof cloud.signInWithGoogle === "function") {
-          try {
-            await cloud.signInWithGoogle();
-            this._toast("✅ تم تسجيل الدخول بحساب جوجل!", "success");
-            this._render();
-          } catch (_err) {
-            this._toast("لم يكتمل تسجيل الدخول.", "warning");
-          }
-        }
       });
 
       this.bodyEl.querySelector("#cpb-ai-save-btn")?.addEventListener("click", async () => {
@@ -1183,20 +1582,20 @@
 
           const d = saveRes.entry;
           const gm = studio.getGameModeMeta(d.gameMode);
-          let msg = `✅ تم حفظ «${d.categoryName}» (${d.questions.length} ${gm.unitLabel}) في حسابك الخاص وهي جاهزة للعب فوراً في ${gm.shortLabel}!`;
+          let msg = `تم حفظ «${d.categoryName}» (${d.questions.length} ${gm.unitLabel}) في حسابك الخاص وهي جاهزة للعب فوراً في ${gm.shortLabel}.`;
           if (st.submitForPublic) {
             if (saveRes.submissionResult && saveRes.submissionResult.ok) {
-              msg += " كما تم إرسالها لإدارة تعليلة لمراجعتها ونشرها للجميع 🌍.";
+              msg += " كما تم إرسالها لإدارة تعليلة لمراجعتها ونشرها للجميع.";
             } else if (saveRes.submissionResult && saveRes.submissionResult.requiresLogin) {
-              msg += " (ملاحظة: لاقتراحها للنشر العام، سجّل الدخول بحساب جوجل ثم اضغط «🌍 اقتراح للعامة» بجانب الفئة).";
+              msg += " (ملاحظة: لاقتراحها للنشر العام، سجّل الدخول بحساب Google ثم اضغط «اقتراح للعامة» بجانب الفئة).";
             }
           }
           this.feedback = { type: "success", text: msg };
-          this._toast(`✅ تم حفظ الفئة «${d.categoryName}»!`, "success");
+          this._toast(`تم حفظ الفئة «${d.categoryName}» بنجاح`, "success");
           this._render();
         } catch (err) {
           st.saving = false;
-          this.feedback = { type: "error", text: `❌ ${(err && err.message) || "تعذّر حفظ الفئة."}` };
+          this.feedback = { type: "error", text: (err && err.message) || "تعذّر حفظ الفئة." };
           this._render();
         }
       });
