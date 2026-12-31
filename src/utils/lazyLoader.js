@@ -58,9 +58,12 @@
 
   function loadStylesheet(href) {
     if (!href) return Promise.resolve();
-    if (stylePromises[href]) return stylePromises[href];
-    stylePromises[href] = new Promise(function (resolve) {
-      var existing = document.querySelector('link[rel="stylesheet"][href="' + href + '"]');
+    var cleanHref = String(href).split("?")[0];
+    if (stylePromises[cleanHref]) return stylePromises[cleanHref];
+    stylePromises[cleanHref] = new Promise(function (resolve) {
+      var existing =
+        document.querySelector('link[rel="stylesheet"][href="' + href + '"]') ||
+        document.querySelector('link[rel="stylesheet"][href^="' + cleanHref + '"]');
       if (existing) {
         resolve();
         return;
@@ -72,89 +75,104 @@
         resolve();
       };
       link.onerror = function () {
+        delete stylePromises[cleanHref];
         resolve();
       };
       document.head.appendChild(link);
     });
-    return stylePromises[href];
+    return stylePromises[cleanHref];
   }
+
+  var PARTY_MODES_CSS = "src/css/modes-party.css?v=6.0.90";
 
   var BUNDLES = {
     "companion:tv": {
-      styles: ["src/css/tvRoom.css?v=6.0.89"],
+      styles: ["src/css/tvRoom.css?v=6.0.90"],
       scripts: [
-        "src/utils/tvSessionSync.js?v=6.0.89",
-        "src/utils/tvAudioEngine.js?v=6.0.89",
+        "src/utils/tvSessionSync.js?v=6.0.90",
+        "src/utils/tvAudioEngine.js?v=6.0.90",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js?v=6.0.89",
+        "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/taaleelahTvView.js?v=6.0.89"
+        "src/js/taaleelahTvView.js?v=6.0.90"
       ]
     },
     "companion:tv-join": {
-      styles: ["src/css/tvRoom.css?v=6.0.89"],
+      styles: ["src/css/tvRoom.css?v=6.0.90"],
       scripts: [
-        "src/utils/tvSessionSync.js?v=6.0.89",
+        "src/utils/tvSessionSync.js?v=6.0.90",
         "src/utils/baraSalfaBank.js",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js?v=6.0.89",
+        "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/tvRoomJoinView.js?v=6.0.89"
+        "src/js/tvRoomJoinView.js?v=6.0.90"
       ]
     },
-    "companion:display": { scripts: ["src/js/displayView.js"] },
+    "companion:display": {
+      styles: [PARTY_MODES_CSS],
+      scripts: ["src/js/displayView.js"]
+    },
     "companion:remote": { scripts: ["src/js/remoteHostView.js"] },
     "companion:player": { scripts: ["src/js/playerView.js"] },
     "companion:bara-player": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaPlayerView.js"]
     },
     "companion:mafia-player": {
-      styles: ["src/css/tvRoom.css?v=6.0.89"],
+      styles: [PARTY_MODES_CSS, "src/css/tvRoom.css?v=6.0.90"],
       scripts: [
-        "src/utils/tvSessionSync.js?v=6.0.89",
+        "src/utils/tvSessionSync.js?v=6.0.90",
         "src/utils/baraSalfaBank.js",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js?v=6.0.89",
+        "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/tvRoomJoinView.js?v=6.0.89"
+        "src/js/tvRoomJoinView.js?v=6.0.90"
       ]
     },
     "companion:quick-player": {
       scripts: ["src/utils/quickGamesSync.js", "src/js/quickGamePlayerView.js"]
     },
     "companion:quiz-race-player": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/quizRaceSync.js", "src/js/quizRacePlayerView.js"]
     },
     "companion:feud-player": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/familyFeudSync.js", "src/data/familyFeudQuestions.js", "src/js/familyFeudPlayerView.js"]
     },
     "companion:feud-host": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/familyFeudSync.js", "src/data/familyFeudQuestions.js", "src/js/familyFeudHostView.js"]
     },
     "mode:bara-salfa": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/baraSalfaBank.js", "src/utils/baraSalfaSync.js", "src/js/baraSalfaMode.js"]
     },
     "mode:mafia": {
-      styles: ["src/css/tvRoom.css?v=6.0.89"],
+      styles: [PARTY_MODES_CSS, "src/css/tvRoom.css?v=6.0.90"],
       scripts: [
-        "src/utils/tvSessionSync.js?v=6.0.89",
-        "src/utils/tvAudioEngine.js?v=6.0.89",
+        "src/utils/tvSessionSync.js?v=6.0.90",
+        "src/utils/tvAudioEngine.js?v=6.0.90",
         "src/utils/tvRecapCardGenerator.js",
-        "src/utils/tvRoomSync.js?v=6.0.89",
+        "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
         "src/js/mafiaHubMode.js"
       ]
     },
     "mode:quiz-race": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/quizRaceSync.js", "src/js/quizRaceMode.js"]
     },
     "mode:family-feud": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/familyFeudSync.js", "src/data/familyFeudQuestions.js", "src/js/familyFeudMode.js"]
     },
     "mode:audio-challenge": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/utils/quickGamesSync.js", "src/js/audioChallengeMode.js"]
     },
     "mode:tournament": {
+      styles: [PARTY_MODES_CSS],
       scripts: ["src/js/tournamentMode.js"]
     },
     "mode:custom-pack": {
@@ -173,7 +191,7 @@
       scripts: ["src/utils/videoScenePlayer.js"]
     },
     "feature:tv-sync": {
-      scripts: ["src/utils/tvSessionSync.js?v=6.0.89"]
+      scripts: ["src/utils/tvSessionSync.js?v=6.0.90"]
     },
     "sync:family-feud": {
       scripts: ["src/utils/familyFeudSync.js"]
