@@ -4928,6 +4928,12 @@
   }
 
   function showGameHub() {
+    if (
+      document.documentElement.classList.contains("is-tv-route") ||
+      document.body.classList.contains("is-taaleelah-tv-mode")
+    ) {
+      return;
+    }
     const hub = document.getElementById("game-hub-view");
     const sj = document.getElementById("seen-jeem-setup-view");
     const htp = document.getElementById("how-to-play-view");
@@ -17501,9 +17507,15 @@
 
   function isCompanionOrTvMode() {
     try {
-      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
+      if (
+        document.documentElement.classList.contains("is-tv-route") ||
+        (document.body && document.body.classList.contains("is-taaleelah-tv-mode"))
+      ) {
+        return true;
+      }
+      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase().replace(/\/+$/, "");
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
-      const isTvRoute = pathStr === "/tv" || pathStr === "/tv/" || /[?&]mode=tv(?:&|$)/i.test(searchStr);
+      const isTvRoute = pathStr === "/tv" || /[?&]mode=tv(?:&|$)/i.test(searchStr);
       return isTvRoute || /[?&]mode=(?!host(?:&|$))[^&]+/i.test(searchStr);
     } catch (_err) {
       return false;
@@ -25015,8 +25027,8 @@
     let rawMode = "";
     let hasJoinParam = false;
     try {
-      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase();
-      if (pathStr === "/tv" || pathStr === "/tv/") return "tv";
+      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase().replace(/\/+$/, "");
+      if (pathStr === "/tv") return "tv";
       const searchStr = String((window.location && window.location.search) || window.__TAALEELAH_INITIAL_SEARCH__ || "");
       const sp = new URLSearchParams(searchStr);
       rawMode = String(sp.get("mode") || "").trim().toLowerCase();
@@ -25044,6 +25056,59 @@
       gate.setAttribute("data-state", "bypassed");
     }
     document.documentElement.classList.remove("auth-gate-locked");
+  }
+
+  let _openingTaaleelahTv = false;
+  function openTaaleelahTvMode(options = null) {
+    if (_openingTaaleelahTv) return;
+    _openingTaaleelahTv = true;
+    const opts = options && typeof options === "object" ? options : {};
+    const shouldPushHistory = opts.pushHistory !== false;
+
+    try {
+      if (
+        shouldPushHistory &&
+        window.history &&
+        typeof window.history.pushState === "function" &&
+        window.location &&
+        /^https?:$/i.test(window.location.protocol)
+      ) {
+        const currentPath = String(window.location.pathname || "").trim().toLowerCase().replace(/\/+$/, "");
+        if (currentPath !== "/tv") {
+          window.history.pushState({ view: "tv" }, "", "/tv");
+        }
+      }
+    } catch (_histErr) {}
+
+    bypassAuthGateForCompanionView();
+    document.documentElement.classList.add("is-tv-route");
+    document.body.classList.add("is-taaleelah-tv-mode", "is-player-view");
+
+    const startTv = () => {
+      _openingTaaleelahTv = false;
+      if (window.TaaleelahTvView && typeof window.TaaleelahTvView.init === "function") {
+        window.TaaleelahTvView.init();
+      }
+    };
+
+    if (window.TaaleelahTvView && typeof window.TaaleelahTvView.init === "function") {
+      startTv();
+      return;
+    }
+    if (window.TaaleelahLazyLoader && typeof window.TaaleelahLazyLoader.ensureBundle === "function") {
+      window.TaaleelahLazyLoader
+        .ensureBundle("companion:tv")
+        .then(startTv)
+        .catch((err) => {
+          _openingTaaleelahTv = false;
+          document.documentElement.classList.remove("is-tv-route");
+          document.body.classList.remove("is-taaleelah-tv-mode", "is-player-view");
+          console.error("Failed loading Taaleelah TV bundle:", err);
+          showToast("تعذّر فتح شاشة تعليلة TV — حاول مرة أخرى", "warning");
+        });
+    } else {
+      _openingTaaleelahTv = false;
+    }
   }
 
   function init() {
@@ -25721,6 +25786,23 @@
     bindModalTrigger("btn-open-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-footer-suggest-category", () => window.AlMaidanSuggestModal && window.AlMaidanSuggestModal.open());
     bindModalTrigger("btn-open-feud-survey", () => window.AlMaidanFeudSurveyModal && window.AlMaidanFeudSurveyModal.open());
+    const hubOpenTvIconEl = document.getElementById("hub-open-tv-icon");
+    if (hubOpenTvIconEl && window.TaaleelahIcons && typeof window.TaaleelahIcons.getIcon === "function") {
+      const tvSvg = window.TaaleelahIcons.getIcon("tv", "ui-icon");
+      if (tvSvg) hubOpenTvIconEl.innerHTML = tvSvg;
+    }
+    bindModalTrigger("btn-open-taaleelah-tv", () => openTaaleelahTvMode({ pushHistory: true }));
+    window.addEventListener("popstate", () => {
+      const pathStr = String((window.location && window.location.pathname) || "").trim().toLowerCase().replace(/\/+$/, "");
+      const inTvDom =
+        document.documentElement.classList.contains("is-tv-route") ||
+        document.body.classList.contains("is-taaleelah-tv-mode");
+      if (pathStr === "/tv") {
+        if (!inTvDom) openTaaleelahTvMode({ pushHistory: false });
+      } else if (inTvDom) {
+        window.location.reload();
+      }
+    });
     bindModalTrigger("btn-join-tv-room", () => {
       const openJoin = () => {
         if (window.TaaleelahTvJoinView && typeof window.TaaleelahTvJoinView.open === "function") {

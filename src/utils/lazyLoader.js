@@ -12,21 +12,36 @@
   var stylePromises = Object.create(null);
   var bundlePromises = Object.create(null);
 
+  function resolveAssetUrl(rawPath) {
+    var str = String(rawPath || "").trim();
+    if (!str) return "";
+    if (/^(?:https?:|\/|\.)/i.test(str)) return str;
+    try {
+      if (window.location && /^https?:$/i.test(window.location.protocol)) {
+        return "/" + str;
+      }
+    } catch (_err) {}
+    return str;
+  }
+
   function loadScript(src) {
     if (!src) return Promise.resolve();
+    var resolvedSrc = resolveAssetUrl(src);
     if (scriptPromises[src]) return scriptPromises[src];
     scriptPromises[src] = new Promise(function (resolve, reject) {
-      var existing = document.querySelector('script[src="' + src + '"]');
+      var existing =
+        document.querySelector('script[src="' + resolvedSrc + '"]') ||
+        document.querySelector('script[src="' + src + '"]');
       if (existing && existing.dataset.lazyLoaded === "1") {
         resolve();
         return;
       }
       var el = document.createElement("script");
-      el.src = src;
+      el.src = resolvedSrc;
       el.async = false;
       el.onload = function () {
         el.dataset.lazyLoaded = "1";
-        var cleanSrc = String(src || "").split("?")[0];
+        var cleanSrc = String(src || "").split("?")[0].replace(/^\/+/, "");
         if (cleanSrc === "src/utils/aiCategoryStudio.js") {
           hydrateDeferredAiStudio();
         } else if (cleanSrc === "src/utils/tvSessionSync.js") {
@@ -38,7 +53,7 @@
       };
       el.onerror = function () {
         delete scriptPromises[src];
-        reject(new Error("Failed to load script: " + src));
+        reject(new Error("Failed to load script: " + resolvedSrc));
       };
       document.body.appendChild(el);
     });
@@ -58,11 +73,15 @@
 
   function loadStylesheet(href) {
     if (!href) return Promise.resolve();
+    var resolvedHref = resolveAssetUrl(href);
     var cleanHref = String(href).split("?")[0];
+    var cleanResolvedHref = String(resolvedHref).split("?")[0];
     if (stylePromises[cleanHref]) return stylePromises[cleanHref];
     stylePromises[cleanHref] = new Promise(function (resolve) {
       var existing =
+        document.querySelector('link[rel="stylesheet"][href="' + resolvedHref + '"]') ||
         document.querySelector('link[rel="stylesheet"][href="' + href + '"]') ||
+        document.querySelector('link[rel="stylesheet"][href^="' + cleanResolvedHref + '"]') ||
         document.querySelector('link[rel="stylesheet"][href^="' + cleanHref + '"]');
       if (existing) {
         resolve();
@@ -70,7 +89,7 @@
       }
       var link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = href;
+      link.href = resolvedHref;
       link.onload = function () {
         resolve();
       };
@@ -94,7 +113,7 @@
         "src/utils/tvRecapCardGenerator.js",
         "src/utils/tvRoomSync.js?v=6.0.90",
         "src/utils/tvPartyGames.js",
-        "src/js/taaleelahTvView.js?v=6.0.92"
+        "src/js/taaleelahTvView.js?v=6.0.93"
       ]
     },
     "companion:tv-join": {

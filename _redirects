@@ -1,2 +1,3 @@
-/tv /index.html 200
-/tv/ /index.html 200
+/tv / 200
+/tv/ /tv 301
+/tv/* /tv 301

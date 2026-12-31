@@ -5,7 +5,7 @@
  * - CacheFirst لخطوط Google Fonts (Cairo) والملفات الثابتة والصور المحلية
  * - navigateFallback يحافظ على معاملات الاستعلام مثل ?mode=display في وضع الأوفلاين
  */
-const CACHE_VERSION = "seen-jeem-v6.0.92";
+const CACHE_VERSION = "seen-jeem-v6.0.93";
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const SHEETS_CACHE = `${CACHE_VERSION}-sheets`;
 const FONTS_CACHE = `${CACHE_VERSION}-fonts`;
@@ -90,9 +90,16 @@ self.addEventListener("install", (event) => {
       .then(async (cache) => {
         // استخدام allSettled لضمان نجاح التثبيت حتى لو تعذّر ملف ثانوي (دون precache لصور /images/ الـ 220 لسرعة التثبيت)
         await Promise.allSettled(
-          APP_SHELL_URLS.map((url) =>
-            cache.add(new Request(url, { cache: "reload" })).catch(() => null)
-          )
+          APP_SHELL_URLS.map(async (url) => {
+            try {
+              const resp = await fetch(new Request(url, { cache: "reload" }));
+              if (!resp || !resp.ok) return null;
+              const cleanResp = resp.redirected ? await cloneAsNonRedirectedResponse(resp) : resp;
+              await cache.put(url, cleanResp);
+            } catch (_err) {
+              return null;
+            }
+          })
         );
       })
   );
@@ -402,6 +409,39 @@ function isAudioOrRangeRequest(request, url) {
   return /\.(mp3|wav|ogg|m4a|aac|opus|webm)$/i.test(url.pathname);
 }
 
+function isTvNavigatePath(pathname) {
+  const clean = String(pathname || "").trim().toLowerCase();
+  return clean === "/tv" || clean === "/tv/";
+}
+
+async function cloneAsNonRedirectedResponse(response) {
+  if (!response) return response;
+  if (!response.redirected) return response;
+  const headers = new Headers(response.headers);
+  const body = await response.clone().arrayBuffer();
+  return new Response(body, {
+    status: response.status || 200,
+    statusText: response.statusText || "OK",
+    headers
+  });
+}
+
+async function getCleanCachedAppShell(shellCache, request) {
+  const candidates = [
+    await shellCache.match("./"),
+    await shellCache.match("./index.html"),
+    request ? await shellCache.match(request) : null,
+    await caches.match("./"),
+    await caches.match("./index.html")
+  ];
+  for (const cand of candidates) {
+    if (cand && cand.ok) {
+      return cand.redirected ? cloneAsNonRedirectedResponse(cand) : cand;
+    }
+  }
+  return null;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -423,15 +463,44 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 1) تنقلات الصفحات (مع الحفاظ التام على معاملات الاستعلام مثل ?mode=display و?mode=remote و?mode=player و?mode=bara-player و?mode=mafia-player في وضع الأوفلاين)
+  // 1) تنقلات الصفحات (مع الحفاظ التام على مسار /tv ومعاملات الاستعلام مثل ?mode=display و?mode=remote و?mode=player في الأونلاين والأوفلاين)
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
+        const isSameOriginTv = url.origin === self.location.origin && isTvNavigatePath(url.pathname);
+        const shellCache = await caches.open(APP_SHELL_CACHE);
+
+        if (isSameOriginTv) {
+          try {
+            const networkResp = await fetch(request, { cache: "no-cache" });
+            if (networkResp && networkResp.ok && !networkResp.redirected && networkResp.type !== "opaqueredirect") {
+              shellCache.put("./", networkResp.clone()).catch(() => {});
+              shellCache.put(request, networkResp.clone()).catch(() => {});
+              return networkResp;
+            }
+            // حماية قاطعة: إذا أعاد الخادم أو كاش المتصفح تحويلاً (مثل 308 قديم) أو 404 لمسار /tv أو /tv/
+            // نجلب الجذر "/" داخلياً ونعيده بـ 200 OK مع إبقاء المتصفح على مسار /tv دون الارتداد للرئيسية
+            const rootResp = await fetch(new Request("/", { cache: "no-cache" }));
+            if (rootResp && rootResp.ok) {
+              const cleanRoot = await cloneAsNonRedirectedResponse(rootResp);
+              shellCache.put("./", cleanRoot.clone()).catch(() => {});
+              return cleanRoot;
+            }
+          } catch (_tvNetErr) {}
+
+          const tvFallback = await getCleanCachedAppShell(shellCache, request);
+          if (tvFallback) return tvFallback;
+          return new Response(
+            "<!DOCTYPE html><html lang='ar' dir='rtl'><body style='background:#060b19;color:#fff;font-family:sans-serif;text-align:center;padding:3rem'><h1>تعليلة TV</h1><p>أنت غير متصل بالإنترنت حالياً.</p></body></html>",
+            { headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
+        }
+
         try {
           const networkResp = await fetch(request, { cache: "no-cache" });
-          if (networkResp && networkResp.ok) {
-            const shellCache = await caches.open(APP_SHELL_CACHE);
+          if (networkResp && networkResp.ok && !networkResp.redirected) {
             if (url.pathname === "/" || url.pathname === "/index.html") {
+              shellCache.put("./", networkResp.clone()).catch(() => {});
               shellCache.put("./index.html", networkResp.clone()).catch(() => {});
             } else {
               shellCache.put(request, networkResp.clone()).catch(() => {});
@@ -439,12 +508,7 @@ self.addEventListener("fetch", (event) => {
           }
           return networkResp;
         } catch (_offlineErr) {
-          const shellCache = await caches.open(APP_SHELL_CACHE);
-          const fallback =
-            (await shellCache.match(request)) ||
-            (await shellCache.match("./index.html")) ||
-            (await shellCache.match("./")) ||
-            (await caches.match("./index.html"));
+          const fallback = await getCleanCachedAppShell(shellCache, request);
           if (fallback) return fallback;
           return new Response(
             "<!DOCTYPE html><html lang='ar' dir='rtl'><body style='background:#060b19;color:#fff;font-family:sans-serif;text-align:center;padding:3rem'><h1>سين جيم</h1><p>أنت غير متصل بالإنترنت حالياً.</p></body></html>",

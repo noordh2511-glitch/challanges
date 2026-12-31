@@ -1088,6 +1088,8 @@
       }
       const floatingBug = document.getElementById("btn-floating-bug-report");
       if (floatingBug) floatingBug.hidden = true;
+      const mobileBottomNav = document.getElementById("mobile-bottom-nav");
+      if (mobileBottomNav) mobileBottomNav.hidden = true;
 
       this.root.hidden = false;
       this.root.setAttribute("aria-hidden", "false");
@@ -1136,7 +1138,7 @@
       }
 
       this._bindGlobalDpad();
-      if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.onStateChange === "function") {
+      if (!this._audioStateUnsub && window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.onStateChange === "function") {
         this._audioStateUnsub = window.TaaleelahTvAudio.onStateChange((audioState) => {
           const waveEl = document.getElementById("ttv-narrator-wave");
           if (waveEl && audioState) {
@@ -1154,28 +1156,31 @@
           this._updateTvVoiceHostButtonState();
         });
       }
-      window.addEventListener("pagehide", () => {
-        this._stopTimerLoop();
-        this._stopMafiaNightCycle();
-        this._stopNarratorSpeech();
-        this._stopTvVoiceHost(true);
-        if (this._tvVoiceHostUnsub) {
-          this._tvVoiceHostUnsub();
-          this._tvVoiceHostUnsub = null;
-        }
-        if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setAmbienceMode === "function") {
-          window.TaaleelahTvAudio.setAmbienceMode("off");
-        }
-        this._destroyTriviaVideoPlayer();
-        this._cleanupBankAutoSync();
-        if (this._audioStateUnsub) this._audioStateUnsub();
-        if (this._adminAuthUnsub) this._adminAuthUnsub();
-        if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.close === "function") {
-          window.TaaleelahTvSimulator.close();
-        }
-        if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
-        if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
-      });
+      if (!this._pagehideBound) {
+        this._pagehideBound = true;
+        window.addEventListener("pagehide", () => {
+          this._stopTimerLoop();
+          this._stopMafiaNightCycle();
+          this._stopNarratorSpeech();
+          this._stopTvVoiceHost(true);
+          if (this._tvVoiceHostUnsub) {
+            this._tvVoiceHostUnsub();
+            this._tvVoiceHostUnsub = null;
+          }
+          if (window.TaaleelahTvAudio && typeof window.TaaleelahTvAudio.setAmbienceMode === "function") {
+            window.TaaleelahTvAudio.setAmbienceMode("off");
+          }
+          this._destroyTriviaVideoPlayer();
+          this._cleanupBankAutoSync();
+          if (this._audioStateUnsub) this._audioStateUnsub();
+          if (this._adminAuthUnsub) this._adminAuthUnsub();
+          if (window.TaaleelahTvSimulator && typeof window.TaaleelahTvSimulator.close === "function") {
+            window.TaaleelahTvSimulator.close();
+          }
+          if (window.TaaleelahTvSync) window.TaaleelahTvSync.disconnectTv();
+          if (window.TaaleelahTvRoomSync) window.TaaleelahTvRoomSync.disconnect();
+        });
+      }
 
       // تهيئة مسبقة لنطاقات يوتيوب وتحميل مشغّل الفيديو مسبقاً عند دخول ?mode=tv للأداء الفوري
       if (window.AlMaidanVideoScenePlayer) {

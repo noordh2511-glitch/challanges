@@ -388,7 +388,7 @@
     async _registerServiceWorker() {
       if (!this._canRegisterSW()) return;
       try {
-        const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         this._registration = reg;
         reg.update().catch(() => {});
 

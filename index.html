@@ -22,6 +22,28 @@
   <meta name="theme-color" content="#111322" />
   <script>
     (function () {
+      try {
+        var pathRaw = String((window.location && window.location.pathname) || "");
+        var pathLower = pathRaw.trim().toLowerCase();
+        var searchStr = String((window.location && window.location.search) || "");
+        if (
+          pathLower === "/tv/" &&
+          window.location &&
+          /^https?:$/i.test(window.location.protocol) &&
+          window.history &&
+          typeof window.history.replaceState === "function"
+        ) {
+          window.history.replaceState(null, "", "/tv" + searchStr + String(window.location.hash || ""));
+          pathLower = "/tv";
+        }
+        if (pathLower === "/tv" || /[?&]mode=tv(?:&|$)/i.test(searchStr)) {
+          document.documentElement.classList.add("is-tv-route");
+        }
+      } catch (_tvRouteBootErr) {}
+    })();
+  </script>
+  <script>
+    (function () {
       var STORAGE_KEY = "taaleelah_theme";
       var LEGACY_KEY = "seen_jeem_theme_v1";
       var VALID = { original: true, retro: true, majlis: true };
@@ -191,7 +213,7 @@
   <link rel="preconnect" href="https://www.youtube.com" crossorigin />
   <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
-  <link rel="stylesheet" href="src/css/styles.css?v=6.0.90" />
+  <link rel="stylesheet" href="src/css/styles.css?v=6.0.93" />
   <script>if (window.TaaleelahTheme && typeof window.TaaleelahTheme.ensureAssets === "function") window.TaaleelahTheme.ensureAssets();</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
@@ -533,7 +555,7 @@
                 </button>
                 <div class="hub-settings-version-row" aria-label="إصدار التطبيق">
                   <span>إصدار المنصة</span>
-                  <span class="hub-version-badge" dir="ltr">v6.0.90</span>
+                  <span class="hub-version-badge" dir="ltr">v6.0.93</span>
                 </div>
               </div>
             </div>
@@ -626,7 +648,7 @@
           </div>
         </div>
 
-        <!-- شريط الإجراءات السريع: سهرة فورية والانضمام لشاشة التلفزيون ودعوة الشلة -->
+        <!-- شريط الإجراءات السريع: سهرة فورية وتعليلة TV والانضمام لشاشة التلفزيون ودعوة الشلة -->
         <div class="hub-invite-bar" role="region" aria-label="إجراءات الغرفة والمشاركة">
           <div class="hub-invite-bar-actions">
             <button
@@ -637,6 +659,18 @@
             >
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               <span class="hub-quick-play-label">سهرة فورية</span>
+            </button>
+            <button
+              type="button"
+              id="btn-open-taaleelah-tv"
+              class="btn btn-sm hub-open-tv-btn"
+              title="افتح شاشة تعليلة TV التفاعلية على التلفزيون"
+              aria-label="تعليلة TV — افتح شاشة العرض للتلفزيون"
+            >
+              <span id="hub-open-tv-icon" class="hub-open-tv-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+              </span>
+              <span class="hub-open-tv-label">تعليلة TV</span>
             </button>
             <button type="button" id="btn-join-tv-room" class="btn btn-gold-outline btn-sm hub-tv-join-btn">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
@@ -5165,7 +5199,7 @@
   <!-- ربط الوحدات الأساسية بـ defer مع تحميل الوحدات المرافقة والأدمن وأطوار اللعب الفرعية عند الطلب عبر lazyLoader.js -->
   <script defer src="src/utils/safariCompat.js"></script>
   <script defer src="src/utils/icons.js?v=6.0.90"></script>
-  <script defer src="src/utils/lazyLoader.js?v=6.0.90"></script>
+  <script defer src="src/utils/lazyLoader.js?v=6.0.93"></script>
   <script defer src="src/utils/introSplash.js"></script>
   <script defer src="src/utils/analytics.js"></script>
   <script defer src="src/data/questions.js"></script>
@@ -5198,7 +5232,7 @@
   <script defer src="src/utils/cloudSyncManager.js"></script>
   <script defer src="src/utils/playerProfileManager.js?v=6.0.90"></script>
   <script defer src="src/utils/sheetReportSync.js"></script>
-  <script defer src="src/utils/pwaManager.js"></script>
+  <script defer src="src/utils/pwaManager.js?v=6.0.93"></script>
   <script defer src="src/utils/offlinePackManager.js?v=6.0.90"></script>
   <script defer src="src/utils/platformService.js"></script>
   <script defer src="src/js/adInterstitialModal.js?v=6.0.90"></script>
@@ -5215,6 +5249,6 @@
   <script defer src="src/utils/dnaCardGenerator.js?v=6.0.90"></script>
   <script defer src="src/js/olympiadMode.js?v=6.0.90"></script>
   <script defer src="src/utils/moodMatcher.js?v=6.0.90"></script>
-  <script defer src="src/js/app.js?v=6.0.90"></script>
+  <script defer src="src/js/app.js?v=6.0.93"></script>
 </body>
 </html>
